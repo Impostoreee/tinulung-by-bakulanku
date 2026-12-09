@@ -28,7 +28,7 @@ export default function Calculator() {
         <input type="range" min="1" max="35" value={km} onChange={(e) => setKm(Number(e.target.value))} style={{ width: "100%" }} />
         <div className="chips">{DISTANCES.map((d) => (<button key={d} className={`chip${km === d ? " active" : ""}`} onClick={() => setKm(d)}>{d} km</button>))}</div>
       </div>
-      <p style={{ fontSize: "0.9rem" }}>Jarak adalah estimasi rute jalan — cek rute dan jarak pastinya lewat Google Maps di halaman Pesan Cepat. Jarak final mengikuti rute yang ditempuh dan dikonfirmasi saat pesanan diproses.</p>
+      <p style={{ fontSize: "0.9rem" }}>Jarak adalah estimasi rute jalan — di halaman Pesan Cepat, jarak dihitung otomatis dari rute OpenStreetMap begitu alamat jemput dan tujuan dipilih. Jarak final mengikuti rute yang ditempuh dan dikonfirmasi saat pesanan diproses.</p>
       <div className="total-box">
         <div><p>Total yang kamu bayar</p><div className="amt">{svc.comingSoon ? "Segera" : rupiah(total)}</div><p>{svc.name} · {svc.variant} · jarak {km} km{svc.comingSoon ? " — tarif menyusul" : ""}</p></div>
       </div>

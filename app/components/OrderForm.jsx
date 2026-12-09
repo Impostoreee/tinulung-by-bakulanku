@@ -1,6 +1,9 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { SERVICES, totalFare, rupiah } from "../lib/fares";
+import { routeBetween, osmDirectionsUrl } from "../lib/osm";
+import OsmMap from "./OsmMap";
+import AddressInput from "./AddressInput";
 
 export default function OrderForm() {
   const [nama, setNama] = useState("");
@@ -8,6 +11,10 @@ export default function OrderForm() {
   const [svcId, setSvcId] = useState("hemat");
   const [jemput, setJemput] = useState("");
   const [tujuan, setTujuan] = useState("");
+  const [jemputPlace, setJemputPlace] = useState(null);
+  const [tujuanPlace, setTujuanPlace] = useState(null);
+  const [route, setRoute] = useState(null);
+  const [auto, setAuto] = useState({ status: "idle", km: null, minutes: null });
   const [jarak, setJarak] = useState(5);
   const [bayar, setBayar] = useState("Tunai ke driver");
   const [catatan, setCatatan] = useState("");
@@ -15,7 +22,32 @@ export default function OrderForm() {
   const [err, setErr] = useState("");
   const svc = SERVICES.find((s) => s.id === svcId);
   const total = totalFare(svc, jarak);
-  const routeUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(jemput || "Madiun")}&destination=${encodeURIComponent(tujuan || "Madiun")}`;
+
+  // Jarak otomatis dari rute jalan (OSRM) begitu jemput & tujuan dipilih.
+  // Gagal → tetap jarak manual, tanpa error mentah ke pelanggan.
+  useEffect(() => {
+    if (!jemputPlace || !tujuanPlace) return;
+    let cancelled = false;
+    setAuto({ status: "loading", km: null, minutes: null });
+    routeBetween(jemputPlace, tujuanPlace)
+      .then((r) => {
+        if (cancelled) return;
+        if (!r) {
+          setAuto({ status: "failed", km: null, minutes: null });
+          return;
+        }
+        setRoute(r.geometry);
+        setJarak(r.km);
+        setAuto({ status: "ok", km: r.km, minutes: r.minutes });
+      })
+      .catch(() => {
+        if (!cancelled) setAuto({ status: "failed", km: null, minutes: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [jemputPlace, tujuanPlace]);
+
   const text = useMemo(() => {
     return `Halo Tinulung, saya mau pesan:\nLayanan: ${svc.name} (${svc.variant})\nNama: ${nama || "-"}\nNo. HP: ${hp || "-"}\nJemput: ${jemput || "-"}\nTujuan: ${tujuan || "-"}\nJarak: ${jarak} km\nCara bayar: ${bayar}\nCatatan: ${catatan || "-"}\nTotal tarif: ${svc.comingSoon ? "Segera (tarif menyusul)" : rupiah(total)}`;
   }, [svc, nama, hp, jemput, tujuan, jarak, bayar, catatan, total]);
@@ -36,9 +68,13 @@ export default function OrderForm() {
         <div className="field"><label>Layanan</label>
           <select value={svcId} onChange={(e) => setSvcId(e.target.value)}>{SERVICES.map((s) => (<option key={s.id} value={s.id}>{s.name} — {s.variant}{s.comingSoon ? " (Segera)" : ""}</option>))}</select>
         </div>
-        <div className="field"><label>Alamat jemput / toko</label><input value={jemput} onChange={(e) => setJemput(e.target.value)} /></div>
-        <div className="field"><label>Alamat tujuan</label><input value={tujuan} onChange={(e) => setTujuan(e.target.value)} /></div>
-        <div className="field"><label>Perkiraan jarak (km)</label><input type="number" min="1" value={jarak} onChange={(e) => setJarak(Number(e.target.value) || 1)} /></div>
+        <AddressInput label="Alamat jemput / toko" value={jemput} onChange={(v) => { setJemput(v); setJemputPlace(null); }} onSelect={setJemputPlace} placeholder="Contoh: Alun-Alun Ponorogo" />
+        <AddressInput label="Alamat tujuan" value={tujuan} onChange={(v) => { setTujuan(v); setTujuanPlace(null); }} onSelect={setTujuanPlace} placeholder="Contoh: Stasiun Madiun" />
+        <div className="field"><label>Perkiraan jarak (km)</label><input type="number" min="1" value={jarak} onChange={(e) => setJarak(Number(e.target.value) || 1)} />
+          {auto.status === "loading" && <small style={{ color: "#5b6b8c" }}>Menghitung jarak dari rute…</small>}
+          {auto.status === "ok" && <small style={{ color: "#274ba7", fontWeight: 600 }}>Jarak dihitung otomatis dari rute: {auto.km} km · ±{auto.minutes} menit</small>}
+          {auto.status === "failed" && <small style={{ color: "#5b6b8c" }}>Jarak otomatis belum tersedia — isi jarak manual di atas ya.</small>}
+        </div>
         <div className="field"><label>Cara bayar</label>
           <select value={bayar} onChange={(e) => setBayar(e.target.value)}>
             <option>Tunai ke driver</option><option>QRIS</option><option>Saldo Bakulanku</option>
@@ -46,9 +82,9 @@ export default function OrderForm() {
         </div>
         <div className="field"><label>Catatan (opsional)</label><textarea rows={3} value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Jumlah penumpang, barang yang dibeli / isi paket, patokan, dsb." /></div>
         <div className="map-wrap" style={{ marginBottom: "1rem" }}>
-          <iframe title="Rute di Google Maps" loading="lazy" src={`https://www.google.com/maps?q=${encodeURIComponent(jemput || tujuan || "Madiun")}&output=embed`} />
+          <OsmMap pickup={jemputPlace} dest={tujuanPlace} route={route} />
         </div>
-        <a className="btn btn-ghost" href={routeUrl} target="_blank" rel="noreferrer">Buka Rute di Google Maps ↗</a>
+        <a className="btn btn-ghost" href={osmDirectionsUrl(jemputPlace, tujuanPlace)} target="_blank" rel="noreferrer">Buka Rute di OpenStreetMap ↗</a>
         {err && <p style={{ color: "#b91c1c" }}>{err}</p>}
         <div style={{ display: "flex", gap: "0.75rem", marginTop: "1rem", flexWrap: "wrap" }}>
           <button className="btn" onClick={buat}>Buat Ringkasan Pesanan</button>

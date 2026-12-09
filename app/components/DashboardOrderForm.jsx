@@ -1,7 +1,10 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SERVICES, totalFare, rupiah } from "../lib/fares";
+import { routeBetween } from "../lib/osm";
+import OsmMap from "./OsmMap";
+import AddressInput from "./AddressInput";
 import { getBalance, setBalance, getOrders, writeJSON, addMutation } from "../lib/dashboard";
 
 // Form pemesanan dashboard: pilih layanan, jarak, jemput/tujuan, bayar
@@ -13,12 +16,41 @@ export default function DashboardOrderForm() {
   const [km, setKm] = useState(5);
   const [jemput, setJemput] = useState("");
   const [tujuan, setTujuan] = useState("");
+  const [jemputPlace, setJemputPlace] = useState(null);
+  const [tujuanPlace, setTujuanPlace] = useState(null);
+  const [route, setRoute] = useState(null);
+  const [auto, setAuto] = useState({ status: "idle", km: null, minutes: null });
   const [catatan, setCatatan] = useState("");
   const [pay, setPay] = useState("Saldo");
   const [msg, setMsg] = useState("");
 
   const service = SERVICES.find((s) => s.id === serviceId) || SERVICES[0];
   const total = totalFare(service, km);
+
+  // Jarak otomatis dari rute jalan (OSRM, OpenStreetMap) begitu jemput &
+  // tujuan dipilih. Gagal → tetap jarak manual, tanpa error mentah.
+  useEffect(() => {
+    if (!jemputPlace || !tujuanPlace) return;
+    let cancelled = false;
+    setAuto({ status: "loading", km: null, minutes: null });
+    routeBetween(jemputPlace, tujuanPlace)
+      .then((r) => {
+        if (cancelled) return;
+        if (!r) {
+          setAuto({ status: "failed", km: null, minutes: null });
+          return;
+        }
+        setRoute(r.geometry);
+        setKm(r.km);
+        setAuto({ status: "ok", km: r.km, minutes: r.minutes });
+      })
+      .catch(() => {
+        if (!cancelled) setAuto({ status: "failed", km: null, minutes: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [jemputPlace, tujuanPlace]);
 
   function submit(e) {
     e.preventDefault();
@@ -65,9 +97,16 @@ export default function DashboardOrderForm() {
           ))}
         </select>
       </div>
-      <div className="field"><label>Jarak (km)</label><input type="number" min={1} max={100} value={km} onChange={(e) => setKm(Number(e.target.value))} /></div>
-      <div className="field"><label>Alamat jemput</label><input value={jemput} onChange={(e) => setJemput(e.target.value)} placeholder="cth. Alun-Alun Ponorogo" /></div>
-      <div className="field"><label>Alamat tujuan</label><input value={tujuan} onChange={(e) => setTujuan(e.target.value)} placeholder="cth. Stasiun Madiun" /></div>
+      <div className="field"><label>Jarak (km)</label><input type="number" min={1} max={100} value={km} onChange={(e) => setKm(Number(e.target.value))} />
+        {auto.status === "loading" && <small style={{ color: "#5b6b8c" }}>Menghitung jarak dari rute…</small>}
+        {auto.status === "ok" && <small style={{ color: "#274ba7", fontWeight: 600 }}>Jarak dihitung otomatis dari rute: {auto.km} km · ±{auto.minutes} menit</small>}
+        {auto.status === "failed" && <small style={{ color: "#5b6b8c" }}>Jarak otomatis belum tersedia — isi jarak manual di atas ya.</small>}
+      </div>
+      <AddressInput label="Alamat jemput" value={jemput} onChange={(v) => { setJemput(v); setJemputPlace(null); }} onSelect={setJemputPlace} placeholder="cth. Alun-Alun Ponorogo" />
+      <AddressInput label="Alamat tujuan" value={tujuan} onChange={(v) => { setTujuan(v); setTujuanPlace(null); }} onSelect={setTujuanPlace} placeholder="cth. Stasiun Madiun" />
+      <div className="map-wrap" style={{ marginBottom: "1rem" }}>
+        <OsmMap pickup={jemputPlace} dest={tujuanPlace} route={route} height={260} />
+      </div>
       <div className="field"><label>Catatan (opsional)</label><input value={catatan} onChange={(e) => setCatatan(e.target.value)} /></div>
       <div className="field">
         <label>Cara bayar</label>
