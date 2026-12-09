@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { DASHBOARD_URL } from "../lib/fares";
+import BrandLogo from "./BrandLogo";
 
 // Drawer sidebar khusus mobile: tombol hamburger ada di dalam topbar
 // (di samping logo "Tinulung.").
@@ -44,9 +45,7 @@ export default function MobileDrawer({ nav }) {
         inert={!open}
       >
         <div className="drawer-head">
-          <div className="logo">
-            Tinulung<span>.</span>
-          </div>
+          <BrandLogo variant="dark" />
           <button
             className="drawer-close"
             onClick={() => setOpen(false)}

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { DASHBOARD_URL } from "../lib/fares";
+import BrandLogo from "./BrandLogo";
 
 // Sidebar desktop (sticky, selalu terlihat di layar besar).
 // Versi mobile memakai MobileDrawer di topbar, jadi sidebar ini
@@ -10,7 +11,7 @@ export default function Sidebar({ nav }) {
   const pathname = usePathname();
   return (
     <aside className="sidebar" id="sidebar">
-      <div className="logo">Tinulung<span>.</span></div>
+      <BrandLogo variant="dark" />
       <div style={{ fontSize: "0.8rem", letterSpacing: "0.15em", color: "#8fa3d1", padding: "0.5rem 0.75rem" }}>MENU</div>
       {nav.map((n) => (
         <Link key={n.href} href={n.href} className={pathname === n.href ? "active" : ""}>
