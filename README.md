@@ -5,8 +5,10 @@ Ojek online Karesidenan Madiun — Kota/Kab. Madiun, Magetan, Ngawi, Ponorogo, P
 Website landing Tinulung (Next.js, App Router). Pemesanan utama lewat dashboard pelanggan di https://ordertinulung.bakulanku.web.id.
 
 ## Layanan (total tarif tampil langsung, tanpa rincian per km)
-- Ojek Motor, Mobil Hemat, Mobil XL
-- Delivery Motor, Delivery Mobil
+- T-Bike (Ojek Motor)
+- T-Car — Mobil Hemat, Mobil XL
+- T-Delivere — Delivery Motor, Delivery Mobil
+- T-Food (Pemesanan makanan) — segera, tarif menyusul
 
 ## Jalankan
 ```bash

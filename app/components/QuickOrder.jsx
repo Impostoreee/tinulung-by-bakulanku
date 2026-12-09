@@ -40,16 +40,17 @@ export default function QuickOrder() {
           {SERVICES.map((s) => (
             <button key={s.id} className={`svc-chip${s.id === svcId ? " active" : ""}`} onClick={() => setSvcId(s.id)}>
               <span className="nm">{s.name}</span>
-              <span className="badge"><span className="dot" /> Tersedia</span>
-              <span className="pr">{rupiah(totalFare(s, km))}</span>
+              <span style={{ display: "block", fontSize: "0.9rem", color: "#274ba7", fontWeight: 700 }}>{s.variant}</span>
+              <span className="badge"><span className="dot" /> {s.comingSoon ? "Segera" : "Tersedia"}</span>
+              <span className="pr">{s.comingSoon ? "Segera" : rupiah(totalFare(s, km))}</span>
             </button>
           ))}
         </div>
         <div className="total-box" style={{ marginTop: "1rem" }}>
-          <div><p>Total estimasi</p><div className="amt">{rupiah(total)}</div><p>{svc.name} · jarak {km} km — total sudah termasuk seluruh biaya perjalanan.</p></div>
+          <div><p>Total estimasi</p><div className="amt">{svc.comingSoon ? "Segera" : rupiah(total)}</div><p>{svc.name} · {svc.variant} · jarak {km} km — {svc.comingSoon ? "tarif menyusul, belum bisa dipesan." : "total sudah termasuk seluruh biaya perjalanan."}</p></div>
         </div>
         <div style={{ display: "flex", gap: "0.75rem", marginTop: "1rem", flexWrap: "wrap" }}>
-          <a className="btn" href={DASHBOARD_URL} target="_blank" rel="noreferrer">Pesan Sekarang →</a>
+          {svc.comingSoon ? <span className="btn" style={{ opacity: 0.55, cursor: "not-allowed" }}>Segera</span> : <a className="btn" href={DASHBOARD_URL} target="_blank" rel="noreferrer">Pesan Sekarang →</a>}
           <Link className="btn btn-ghost" href="/form-pemesanan">Pakai di Form ↓</Link>
         </div>
         <details style={{ marginTop: "1rem" }}>

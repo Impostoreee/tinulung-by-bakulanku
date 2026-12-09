@@ -88,13 +88,8 @@ p { color: var(--muted); line-height: 1.6; }
 .brand-link { display: inline-flex; align-items: center; flex-shrink: 0; line-height: 0; }
 .brand-link:hover { text-decoration: none; }
 .brand-img { height: 2.6rem; width: auto; display: block; }
-/* Varian gelap: chip putih supaya wordmark navy tetap terbaca di atas
-   latar gelap sidebar/drawer (#0c1b3f), tanpa mengubah wordmark-nya. */
-.brand-chip {
-  display: inline-flex; align-items: center; flex-shrink: 0; line-height: 0;
-  background: #fff; border-radius: 12px; padding: 0.45rem 0.7rem;
-}
-.brand-chip .brand-img { height: 2.3rem; }
+/* Varian gelap: wordmark PUTIH transparan langsung menempel di latar
+   gelap sidebar/drawer (#0c1b3f) — tanpa chip/kotak putih. */
 .topbar nav { display: flex; gap: 1.1rem; margin-left: 0.5rem; }
 .topbar nav a { color: var(--muted); font-weight: 500; }
 .topbar nav a.active { color: var(--blue1); font-weight: 700; }
@@ -238,7 +233,6 @@ p { color: var(--muted); line-height: 1.6; }
   .hamburger-btn { display: inline-flex; }
   .topbar nav { display: none; }
   .brand-img { height: 2.2rem; }
-  .brand-chip .brand-img { height: 2rem; }
   .bottomnav { display: flex; }
   .content { padding: 1rem 1rem 1rem; }
 }

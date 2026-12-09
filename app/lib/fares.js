@@ -1,10 +1,14 @@
 // Tarif internal Tinulung — dipakai HANYA untuk menghitung total.
 // JANGAN tampilkan rincian tarif ke pelanggan di UI mana pun.
 // Total yang tampil = base + perKm * jarak, dibulatkan ke rupiah terdekat.
+// Nama utama layanan: T-Bike (Motor), T-Car (Mobil), T-Delivere (Antar paket),
+// T-Food (Pemesanan makanan). Nama lama tetap disimpan di `variant` sebagai
+// penjelasan di bawah nama baru. T-Food belum punya tarif (comingSoon).
 export const SERVICES = [
   {
     id: "motor",
-    name: "Ojek Motor",
+    name: "T-Bike",
+    variant: "Ojek Motor",
     kind: "Penumpang",
     desc: "Paling lincah untuk ke kampus, kantor, stasiun, pasar, dan aktivitas harian di dalam kota.",
     meta: "1 penumpang",
@@ -13,7 +17,8 @@ export const SERVICES = [
   },
   {
     id: "hemat",
-    name: "Mobil Hemat",
+    name: "T-Car",
+    variant: "Mobil Hemat",
     kind: "Penumpang",
     desc: "Pilihan utama mobil untuk harian — kantor, stasiun, antar keluarga, dan perjalanan antarkabupaten.",
     meta: "Maks. 4 penumpang",
@@ -22,7 +27,8 @@ export const SERVICES = [
   },
   {
     id: "xl",
-    name: "Mobil XL",
+    name: "T-Car",
+    variant: "Mobil XL",
     kind: "Penumpang",
     desc: "Kabin lebih lega untuk rombongan sampai 6 penumpang, keluarga besar, atau barang bawaan banyak.",
     meta: "Maks. 6 penumpang",
@@ -31,7 +37,8 @@ export const SERVICES = [
   },
   {
     id: "dmotor",
-    name: "Delivery Motor",
+    name: "T-Delivere",
+    variant: "Delivery Motor",
     kind: "Delivery",
     desc: "Driver belikan makanan, belanjaan, obat, atau antar paket kecil dengan motor. Harga barang dibayar terpisah sesuai struk.",
     meta: "Beli / belanja / paket kecil",
@@ -40,16 +47,29 @@ export const SERVICES = [
   },
   {
     id: "dmobil",
-    name: "Delivery Mobil",
+    name: "T-Delivere",
+    variant: "Delivery Mobil",
     kind: "Delivery",
     desc: "Untuk belanjaan besar, paket usaha, dan barang yang tidak muat di motor.",
     meta: "Belanja besar / paket usaha",
     base: 8580,
     perKm: 4620,
   },
+  {
+    id: "tfood",
+    name: "T-Food",
+    variant: "Pemesanan makanan",
+    kind: "Makanan",
+    desc: "Pesan makanan dari warung, resto, dan kafe di Karesidenan Madiun — diantar hangat ke alamatmu.",
+    meta: "Segera",
+    comingSoon: true,
+    base: null,
+    perKm: null,
+  },
 ];
 
 export function totalFare(service, km) {
+  if (!service || service.comingSoon || service.base == null || service.perKm == null) return null;
   return Math.round(service.base + service.perKm * km);
 }
 

@@ -18,7 +18,8 @@ export default function Calculator() {
         {SERVICES.map((s) => (
           <button key={s.id} className={`svc-chip${s.id === svcId ? " active" : ""}`} onClick={() => setSvcId(s.id)}>
             <span className="nm">{s.name}</span>
-            <span className="badge"><span className="dot" /> Tersedia</span>
+            <span style={{ display: "block", fontSize: "0.9rem", color: "#274ba7", fontWeight: 700 }}>{s.variant}</span>
+            <span className="badge"><span className="dot" /> {s.comingSoon ? "Segera" : "Tersedia"}</span>
             <span style={{ display: "block", fontSize: "0.85rem", color: "#5b6b8c", marginTop: "0.25rem" }}>{s.meta}</span>
           </button>
         ))}
@@ -29,9 +30,9 @@ export default function Calculator() {
       </div>
       <p style={{ fontSize: "0.9rem" }}>Jarak adalah estimasi rute jalan — cek rute dan jarak pastinya lewat Google Maps di halaman Pesan Cepat. Jarak final mengikuti rute yang ditempuh dan dikonfirmasi saat pesanan diproses.</p>
       <div className="total-box">
-        <div><p>Total yang kamu bayar</p><div className="amt">{rupiah(total)}</div><p>{svc.name} · jarak {km} km</p></div>
+        <div><p>Total yang kamu bayar</p><div className="amt">{svc.comingSoon ? "Segera" : rupiah(total)}</div><p>{svc.name} · {svc.variant} · jarak {km} km{svc.comingSoon ? " — tarif menyusul" : ""}</p></div>
       </div>
-      <div style={{ marginTop: "1rem" }}><Link className="btn" href="/form-pemesanan">Pesan dengan tarif ini →</Link></div>
+      <div style={{ marginTop: "1rem" }}>{svc.comingSoon ? <Link className="btn" href="/layanan">Lihat Layanan →</Link> : <Link className="btn" href="/form-pemesanan">Pesan dengan tarif ini →</Link>}</div>
     </div>
   );
 }

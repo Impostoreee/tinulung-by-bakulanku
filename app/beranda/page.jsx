@@ -9,7 +9,7 @@ export default function Beranda() {
     <>
       <div className="hero">
         <h1>Ojek lokal Madiun Raya — semua layanan tersedia</h1>
-        <p className="lead">Tinulung — ojek motor, Mobil Hemat, Mobil XL &amp; delivery untuk Madiun, Magetan, Ngawi, Ponorogo, dan Pacitan. Cek ketersediaan layanannya di bawah, lalu pesan cepat dalam hitungan detik.</p>
+        <p className="lead">Tinulung — T-Bike, T-Car, T-Delivere &amp; T-Food untuk Madiun, Magetan, Ngawi, Ponorogo, dan Pacitan. Cek ketersediaan layanannya di bawah, lalu pesan cepat dalam hitungan detik.</p>
         <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", marginTop: "1rem" }}>
           <Link className="btn" href="/pesan-cepat">Pesan Cepat →</Link>
           <Link className="btn" href="/layanan" style={{ background: "rgba(255,255,255,0.2)", color: "#fff", boxShadow: "none" }}>Lihat Layanan</Link>
@@ -23,7 +23,7 @@ export default function Beranda() {
       <p className="lead">Dibuat untuk warga Madiun Raya</p>
       <div className="grid grid-3">
         <div className="card"><h3>100% Total tampil di depan</h3><p>Total tarif yang kamu lihat saat memesan adalah total yang kamu bayar — tampil langsung berdasarkan jarak, tanpa biaya tersembunyi di akhir.</p></div>
-        <div className="card"><h3>20% lebih hemat dari patokan</h3><p>Tarif Tinulung ditetapkan 80% dari patokan ojek online besar, dan delivery lebih murah lagi dari tarif penumpangnya. Totalnya tampil langsung saat kamu memesan.</p></div>
+        <div className="card"><h3>20% lebih hemat dari patokan</h3><p>Tarif Tinulung ditetapkan 80% dari patokan ojek online besar, dan T-Delivere lebih murah lagi dari tarif penumpangnya. Totalnya tampil langsung saat kamu memesan.</p></div>
         <div className="card"><h3>6 daerah, fokus wilayah lokal</h3><p>Fokus di Karesidenan Madiun saja — jemput dan antar di titik-titik yang paling sering dipakai warga sini, dari stasiun sampai gang kampung.</p></div>
         <div className="card"><h3>💵 Tunai</h3><p>Bayar langsung saat perjalanan selesai. Paling simpel untuk order mendadak.</p></div>
         <div className="card"><h3>▦ QRIS</h3><p>Scan QR, bisa dari e-wallet dan mobile banking apa pun. Pembayaranmu tercatat otomatis di sistem.</p></div>

@@ -3,14 +3,17 @@ import Image from "next/image";
 // Logo header Tinulung: wordmark HD (PNG transparan 1722x649) dengan
 // titik biru #1B9BFF yang sudah digambar ke dalam aset, tepat setelah
 // huruf "g" — jadi titik biru khas "Tinulung." tetap ada.
-// variant "light" (default): gambar langsung, untuk header terang.
-// variant "dark": gambar dibungkus chip putih supaya wordmark navy
-// tetap terbaca di atas latar gelap sidebar/drawer (#0c1b3f),
-// tanpa mengubah wordmark-nya.
+// variant "light" (default): wordmark navy, gambar langsung, untuk
+// header terang.
+// variant "dark": wordmark PUTIH transparan (tinulung-wordmark-white.png,
+// dibuat dari aset yang sama sehingga titik birunya tetap #1B9BFF),
+// langsung menempel di latar gelap sidebar/drawer (#0c1b3f) tanpa
+// chip/kotak putih.
 export default function BrandLogo({ variant = "light", priority = false }) {
-  const img = (
+  const dark = variant === "dark";
+  return (
     <Image
-      src="/tinulung-wordmark.png"
+      src={dark ? "/tinulung-wordmark-white.png" : "/tinulung-wordmark.png"}
       alt="Tinulung by Bakulanku"
       width={1722}
       height={649}
@@ -18,8 +21,4 @@ export default function BrandLogo({ variant = "light", priority = false }) {
       priority={priority}
     />
   );
-  if (variant === "dark") {
-    return <span className="brand-chip">{img}</span>;
-  }
-  return img;
 }

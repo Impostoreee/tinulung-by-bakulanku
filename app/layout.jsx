@@ -5,8 +5,8 @@ import MobileDrawer from "./components/MobileDrawer";
 import BrandLogo from "./components/BrandLogo";
 
 export const metadata = {
-  title: "Tinulung — Ojek Motor, Mobil & Delivery Karesidenan Madiun",
-  description: "Tinulung by Bakulanku: ojek motor, Mobil Hemat, Mobil XL, dan delivery beli/belanja & kirim paket untuk Karesidenan Madiun. Pesan lewat dashboard pelanggan.",
+  title: "Tinulung — T-Bike, T-Car, T-Delivere & T-Food Karesidenan Madiun",
+  description: "Tinulung by Bakulanku: T-Bike (motor), T-Car (mobil), T-Delivere (antar paket), dan T-Food (pemesanan makanan) untuk Karesidenan Madiun. Pesan lewat dashboard pelanggan.",
 };
 
 const NAV = [
@@ -44,7 +44,7 @@ export default function RootLayout({ children }) {
             </header>
             <main className="content">{children}</main>
             <footer className="footer">
-              <p>© 2026 Tinulung · by Bakulanku. Ojek motor, mobil &amp; delivery — Karesidenan Madiun.</p>
+              <p>© 2026 Tinulung · by Bakulanku. T-Bike, T-Car, T-Delivere &amp; T-Food — Karesidenan Madiun.</p>
               <p>
                 <Link href="/layanan">Layanan</Link> · <Link href="/kalkulator-tarif">Kalkulator tarif</Link> ·{" "}
                 <Link href="/wilayah-layanan">Wilayah</Link> ·{" "}

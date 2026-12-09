@@ -17,9 +17,10 @@ export default function OrderForm() {
   const total = totalFare(svc, jarak);
   const routeUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(jemput || "Madiun")}&destination=${encodeURIComponent(tujuan || "Madiun")}`;
   const text = useMemo(() => {
-    return `Halo Tinulung, saya mau pesan:\nLayanan: ${svc.name}\nNama: ${nama || "-"}\nNo. HP: ${hp || "-"}\nJemput: ${jemput || "-"}\nTujuan: ${tujuan || "-"}\nJarak: ${jarak} km\nCara bayar: ${bayar}\nCatatan: ${catatan || "-"}\nTotal tarif: ${rupiah(total)}`;
+    return `Halo Tinulung, saya mau pesan:\nLayanan: ${svc.name} (${svc.variant})\nNama: ${nama || "-"}\nNo. HP: ${hp || "-"}\nJemput: ${jemput || "-"}\nTujuan: ${tujuan || "-"}\nJarak: ${jarak} km\nCara bayar: ${bayar}\nCatatan: ${catatan || "-"}\nTotal tarif: ${svc.comingSoon ? "Segera (tarif menyusul)" : rupiah(total)}`;
   }, [svc, nama, hp, jemput, tujuan, jarak, bayar, catatan, total]);
   function buat() {
+    if (svc.comingSoon) { setErr("T-Food masih segera hadir — tarifnya menyusul, belum bisa dipesan dulu ya."); return; }
     if (!nama || !hp || !jemput || !tujuan) { setErr("Mohon lengkapi nama, nomor HP, alamat jemput, dan alamat tujuan dulu ya."); return; }
     setErr("");
     document.getElementById("ringkasan")?.scrollIntoView({ behavior: "smooth" });
@@ -33,7 +34,7 @@ export default function OrderForm() {
         <div className="field"><label>Nama kamu</label><input value={nama} onChange={(e) => setNama(e.target.value)} /></div>
         <div className="field"><label>No. HP / WhatsApp (untuk dihubungi)</label><input value={hp} onChange={(e) => setHp(e.target.value)} /></div>
         <div className="field"><label>Layanan</label>
-          <select value={svcId} onChange={(e) => setSvcId(e.target.value)}>{SERVICES.map((s) => (<option key={s.id} value={s.id}>{s.name}</option>))}</select>
+          <select value={svcId} onChange={(e) => setSvcId(e.target.value)}>{SERVICES.map((s) => (<option key={s.id} value={s.id}>{s.name} — {s.variant}{s.comingSoon ? " (Segera)" : ""}</option>))}</select>
         </div>
         <div className="field"><label>Alamat jemput / toko</label><input value={jemput} onChange={(e) => setJemput(e.target.value)} /></div>
         <div className="field"><label>Alamat tujuan</label><input value={tujuan} onChange={(e) => setTujuan(e.target.value)} /></div>
@@ -56,9 +57,9 @@ export default function OrderForm() {
       </div>
       <div className="card" id="ringkasan">
         <h3>Ringkasan tarif</h3>
-        <p>{svc.name} · {jarak} km</p>
-        <div className="svc-price">{rupiah(total)}</div>
-        <p>Sudah termasuk seluruh biaya perjalanan.</p>
+        <p>{svc.name} · {svc.variant} · {jarak} km</p>
+        <div className="svc-price">{svc.comingSoon ? "Segera" : rupiah(total)}</div>
+        <p>{svc.comingSoon ? "Tarif menyusul — T-Food segera hadir." : "Sudah termasuk seluruh biaya perjalanan."}</p>
         <div className="wa-note">
           <strong>📲 Pengiriman via WhatsApp — nomor menyusul</strong>
           <p>Nomor WhatsApp admin Tinulung sedang disiapkan. Sementara ini, buat ringkasannya lalu salin teks pesanannya — begitu nomor aktif, tombol kirim WhatsApp akan langsung terhubung ke admin tanpa perlu isi form lagi.</p>

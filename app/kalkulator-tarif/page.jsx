@@ -13,11 +13,11 @@ export default function KalkulatorTarif() {
           <thead><tr><th>Layanan</th><th>Status</th><th>5 km</th><th>10 km</th></tr></thead>
           <tbody>
             {SERVICES.map((s) => (
-              <tr key={s.id}><td><strong>{s.name}</strong></td><td><span className="badge"><span className="dot" /> Tersedia</span></td><td><strong>{rupiah(totalFare(s, 5))}</strong></td><td><strong>{rupiah(totalFare(s, 10))}</strong></td></tr>
+              <tr key={s.id}><td><strong>{s.name}</strong><br /><span style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{s.variant}</span></td><td><span className="badge"><span className="dot" /> {s.comingSoon ? "Segera" : "Tersedia"}</span></td><td><strong>{s.comingSoon ? "Segera" : rupiah(totalFare(s, 5))}</strong></td><td><strong>{s.comingSoon ? "Segera" : rupiah(totalFare(s, 10))}</strong></td></tr>
             ))}
           </tbody>
         </table>
-        <p>Untuk Delivery Beli/Belanja, harga barang dibayar terpisah sesuai struk. Tidak ada surge price.</p>
+        <p>Untuk T-Delivere Beli/Belanja, harga barang dibayar terpisah sesuai struk. Tidak ada surge price. T-Food segera hadir — tarif menyusul.</p>
       </div>
     </>
   );

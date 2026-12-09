@@ -40,7 +40,7 @@ export default function Daftar() {
         <div className="card">
           <h3 style={{ marginTop: 0 }}>Yang kamu dapatkan</h3>
           <p>Dompet Saldo Bakulanku × Tinulung — top up sekali, bisa dipakai di toko dan di ojek.</p>
-          <p>Pesan Motor, Mobil Hemat, Mobil XL, dan Delivery di Karesidenan Madiun, bayar Tunai, QRIS, atau Saldo.</p>
+          <p>Pesan T-Bike, T-Car, T-Delivere, dan T-Food (segera) di Karesidenan Madiun, bayar Tunai, QRIS, atau Saldo.</p>
         </div>
       </div>
     </>
