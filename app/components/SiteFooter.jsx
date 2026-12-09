@@ -114,14 +114,13 @@ export default function SiteFooter() {
           <BrandLogo variant="dark" />
         </div>
         <p className="ft-tagline">OJEK &amp; ANTAR PAKET LOKAL</p>
-        <p className="ft-brand-name">Tinulung by Bakulanku</p>
         <p>
           Wilayah layanan: Kota Madiun, Kabupaten Madiun, Magetan, Ngawi,
           Ponorogo, Pacitan.
         </p>
       </div>
 
-      <p className="ft-copy">© 2026 Tinulung · by Bakulanku.</p>
+      <p className="ft-copy">© 2026 Tinulung.</p>
     </footer>
   );
 }
