@@ -160,26 +160,55 @@ p { color: var(--muted); line-height: 1.6; }
   background: none; border: 1.5px solid var(--line); border-radius: 12px;
   font-size: 1.3rem; cursor: pointer; color: var(--ink); line-height: 1;
 }
-/* Drawer sidebar mobile (meluncur dari kiri) + overlay penutup */
+/* Drawer sidebar mobile (meluncur dari kiri) + overlay penutup.
+   Dirender lewat Portal ke document.body (lihat MobileDrawer.jsx),
+   jadi fixed di sini benar-benar terhadap viewport — overlay menutupi
+   SELURUH layar termasuk topbar, dan drawer full-height. */
 .drawer-overlay {
-  position: fixed; inset: 0; z-index: 45;
+  position: fixed; inset: 0; z-index: 60;
+  width: 100vw; height: 100vh; height: 100dvh;
   background: rgba(12, 27, 63, 0.55);
 }
 .drawer {
-  position: fixed; z-index: 50; left: 0; top: 0; bottom: 0;
-  width: min(300px, 84vw); background: #0c1b3f; color: #dbe6ff;
-  padding: 1.25rem 1rem; display: flex; flex-direction: column; gap: 0.25rem;
-  overflow-y: auto; transform: translateX(-105%);
-  transition: transform 0.25s ease; box-shadow: 0 0 40px rgba(0, 0, 0, 0.3);
+  position: fixed; z-index: 70; left: 0; top: 0; bottom: 0;
+  width: 300px; max-width: 84vw; height: 100vh; height: 100dvh;
+  background: #0c1b3f; color: #dbe6ff;
+  padding: 0 1rem 1.25rem; display: flex; flex-direction: column;
+  overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+  transform: translateX(-105%);
+  visibility: hidden;
+  transition: transform 0.25s ease, visibility 0s linear 0.25s;
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.3);
 }
-.drawer.open { transform: translateX(0); }
-.drawer-head { display: flex; align-items: center; justify-content: space-between; }
-.drawer .logo { font-size: 1.6rem; font-weight: 700; color: #fff; padding: 0.25rem 0.6rem 1rem; }
+.drawer.open {
+  transform: translateX(0);
+  visibility: visible;
+  transition: transform 0.25s ease, visibility 0s linear 0s;
+}
+/* Konten drawer yang bisa di-scroll; drawer sendiri tidak punya
+   scrollbar ganda dan tidak overflow horizontal. */
+.drawer-body {
+  display: flex; flex-direction: column; gap: 0.25rem;
+  flex: 1; min-height: 0; overflow-x: hidden;
+}
+.drawer-body .side-note { margin-top: auto; }
+.drawer-head {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-shrink: 0; gap: 0.5rem; min-height: 4rem; padding-top: 0.75rem;
+}
+.drawer .logo {
+  font-size: 1.6rem; font-weight: 700; color: #fff;
+  white-space: nowrap; flex-shrink: 0; line-height: 1;
+}
 .drawer .logo span { color: var(--cyan); }
 .drawer-close {
   background: none; border: 0; color: #fff; font-size: 1.3rem;
-  cursor: pointer; padding: 0.5rem; line-height: 1; align-self: flex-start;
+  cursor: pointer; line-height: 1; flex-shrink: 0;
+  width: 2.5rem; height: 2.5rem;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 12px;
 }
+.drawer-close:hover { background: rgba(255, 255, 255, 0.1); }
 .drawer-label { font-size: 0.8rem; letter-spacing: 0.15em; color: #8fa3d1; padding: 0.5rem 0.75rem; }
 .drawer a {
   display: flex; align-items: center; gap: 0.7rem; color: #c3d2f5;
