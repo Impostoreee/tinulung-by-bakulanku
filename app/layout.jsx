@@ -1,6 +1,7 @@
 import "./globals.css";
 import Link from "next/link";
 import Sidebar from "./components/Sidebar";
+import MobileDrawer from "./components/MobileDrawer";
 
 export const metadata = {
   title: "Tinulung — Ojek Motor, Mobil & Delivery Karesidenan Madiun",
@@ -26,6 +27,7 @@ export default function RootLayout({ children }) {
           <Sidebar nav={NAV} />
           <div className="main">
             <header className="topbar">
+              <MobileDrawer nav={NAV} />
               <span className="brand">Tinulung<span>.</span></span>
               <nav>
                 <Link href="/layanan">Layanan</Link>

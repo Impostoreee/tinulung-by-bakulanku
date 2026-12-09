@@ -153,15 +153,49 @@ p { color: var(--muted); line-height: 1.6; }
 .bottomnav a { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; color: var(--muted); font-size: 0.72rem; font-weight: 600; }
 .bottomnav a.active { color: var(--blue1); }
 .hamburger { display: none; background: none; border: 0; font-size: 1.5rem; cursor: pointer; color: var(--ink); }
+/* Tombol hamburger mobile — hanya di topbar, di samping logo */
+.hamburger-btn {
+  display: none; align-items: center; justify-content: center;
+  width: 2.5rem; height: 2.5rem; flex-shrink: 0;
+  background: none; border: 1.5px solid var(--line); border-radius: 12px;
+  font-size: 1.3rem; cursor: pointer; color: var(--ink); line-height: 1;
+}
+/* Drawer sidebar mobile (meluncur dari kiri) + overlay penutup */
+.drawer-overlay {
+  position: fixed; inset: 0; z-index: 45;
+  background: rgba(12, 27, 63, 0.55);
+}
+.drawer {
+  position: fixed; z-index: 50; left: 0; top: 0; bottom: 0;
+  width: min(300px, 84vw); background: #0c1b3f; color: #dbe6ff;
+  padding: 1.25rem 1rem; display: flex; flex-direction: column; gap: 0.25rem;
+  overflow-y: auto; transform: translateX(-105%);
+  transition: transform 0.25s ease; box-shadow: 0 0 40px rgba(0, 0, 0, 0.3);
+}
+.drawer.open { transform: translateX(0); }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; }
+.drawer .logo { font-size: 1.6rem; font-weight: 700; color: #fff; padding: 0.25rem 0.6rem 1rem; }
+.drawer .logo span { color: var(--cyan); }
+.drawer-close {
+  background: none; border: 0; color: #fff; font-size: 1.3rem;
+  cursor: pointer; padding: 0.5rem; line-height: 1; align-self: flex-start;
+}
+.drawer-label { font-size: 0.8rem; letter-spacing: 0.15em; color: #8fa3d1; padding: 0.5rem 0.75rem; }
+.drawer a {
+  display: flex; align-items: center; gap: 0.7rem; color: #c3d2f5;
+  padding: 0.65rem 0.75rem; border-radius: 12px; font-weight: 500;
+}
+.drawer a:hover { background: rgba(255, 255, 255, 0.08); text-decoration: none; color: #fff; }
+.drawer a.active { background: linear-gradient(135deg, var(--blue1), var(--blue2)); color: #fff; }
+.drawer .side-note { margin-top: auto; font-size: 0.85rem; color: #8fa3d1; padding: 0.75rem; line-height: 1.5; }
 .wa-note {
   border: 1.5px dashed var(--blue2); background: #eef7ff; border-radius: 14px;
   padding: 1rem 1.2rem; color: var(--ink);
 }
 .wa-note p { margin: 0.3rem 0 0; }
 @media (max-width: 900px) {
-  .sidebar { display: none; position: fixed; z-index: 40; left: 0; top: 0; bottom: 0; box-shadow: 0 0 40px rgba(0,0,0,0.3); }
-  .sidebar.open { display: flex; }
-  .hamburger { display: block; }
+  .sidebar { display: none; }
+  .hamburger-btn { display: inline-flex; }
   .topbar nav { display: none; }
   .bottomnav { display: flex; }
   .content { padding: 1rem 1rem 1rem; }
