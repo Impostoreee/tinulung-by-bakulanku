@@ -101,6 +101,97 @@ p { color: var(--muted); line-height: 1.6; }
 }
 .hero p { color: rgba(255,255,255,0.88); }
 .hero .btn { background: #fff; color: var(--blue1); box-shadow: none; }
+/* Hero baru Beranda ala RedByJek: latar biru sangat muda, badge pill,
+   headline besar dua warna (gradasi biru Bakulanku untuk nama Tinulung),
+   trust strip 3 item, dan visual mockup HP bertumpuk. */
+.hero-new {
+  display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 1.5rem; align-items: center;
+  border-radius: 24px; padding: 2.25rem 2rem;
+  background: linear-gradient(180deg, #eaf3ff 0%, #dbeafe 55%, #e6f4ff 100%);
+  border: 1px solid #cfe3ff;
+  overflow: hidden;
+}
+.hero-new h1 { font-size: 2.35rem; line-height: 1.15; }
+.hero-new .lead { color: #40507a; }
+.hero-badge {
+  display: inline-block; font-size: 0.85rem; font-weight: 700; color: var(--blue1);
+  background: #fff; border: 1.5px solid #bcd8ff; border-radius: 999px;
+  padding: 0.35rem 0.9rem; margin-bottom: 1rem;
+}
+.hero-ctas { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1.25rem; }
+.trust-strip {
+  list-style: none; margin: 1.5rem 0 0; padding: 0;
+  display: flex; gap: 1.25rem; flex-wrap: wrap;
+}
+.trust-strip li { display: flex; gap: 0.6rem; align-items: flex-start; }
+.trust-strip strong { display: block; color: var(--ink); font-size: 0.92rem; }
+.trust-strip li > div > span { display: block; color: var(--muted); font-size: 0.85rem; }
+.trust-icon {
+  flex: 0 0 2.4rem; width: 2.4rem; height: 2.4rem; border-radius: 50%;
+  background: linear-gradient(135deg, var(--blue1), var(--blue2)); color: #fff;
+  display: flex; align-items: center; justify-content: center; font-size: 1.05rem;
+}
+/* Mockup HP: ilustrasi kartu perjalanan bertumpuk — contoh rute dan total
+   diambil dari tarif yang sudah diputuskan, tanpa driver/nomor plat/nama. */
+.hero-visual { display: flex; justify-content: center; }
+.phone-mock {
+  position: relative; width: 280px; max-width: 100%;
+  background: #fff; border-radius: 28px; border: 1px solid var(--line);
+  box-shadow: 0 18px 40px rgba(39, 75, 167, 0.22);
+  padding: 0.9rem 0.9rem 1.1rem;
+}
+.phone-notch {
+  width: 90px; height: 8px; border-radius: 999px; background: #dfe7f5; margin: 0 auto 0.75rem;
+}
+.phone-title { color: var(--blue1); font-weight: 800; font-size: 1.05rem; margin: 0 0 0.6rem; }
+.phone-map {
+  height: 110px; border-radius: 16px; margin-bottom: 0.75rem;
+  background:
+    linear-gradient(135deg, rgba(27, 155, 255, 0.25), rgba(39, 75, 167, 0.25)),
+    repeating-linear-gradient(0deg, transparent 0 18px, rgba(39, 75, 167, 0.12) 18px 19px),
+    repeating-linear-gradient(90deg, transparent 0 18px, rgba(39, 75, 167, 0.12) 18px 19px),
+    #dbeafe;
+}
+.phone-trip {
+  border: 1px solid var(--line); border-radius: 14px; padding: 0.8rem 0.9rem;
+  background: #fff; box-shadow: 0 4px 14px rgba(15, 30, 61, 0.08);
+}
+.phone-trip-route { color: var(--ink); font-weight: 700; font-size: 0.9rem; margin: 0 0 0.2rem; }
+.phone-trip-svc { color: var(--muted); font-size: 0.85rem; margin: 0 0 0.4rem; }
+.phone-trip-total { color: var(--blue1); font-weight: 800; font-size: 1.05rem; margin: 0; }
+.phone-trip-total span { color: var(--muted); font-weight: 500; font-size: 0.8rem; }
+.phone-trip-btn {
+  display: inline-block; margin-top: 0.6rem; padding: 0.45rem 0.95rem; border-radius: 999px;
+  background: linear-gradient(135deg, var(--blue1), var(--blue2)); color: #fff;
+  font-weight: 700; font-size: 0.85rem;
+}
+.phone-trip-back { margin-top: 0.6rem; opacity: 0.85; transform: rotate(-1.2deg); }
+/* Kartu layanan: ikon pastel berbeda warna per layanan. */
+.svc-card { position: relative; }
+.svc-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 3.2rem; height: 3.2rem; border-radius: 16px; font-size: 1.6rem; margin-bottom: 0.75rem;
+}
+.tint-blue { background: #dbeafe; }
+.tint-green { background: #dcfce7; }
+.tint-amber { background: #fef3c7; }
+.tint-pink { background: #fce7f3; }
+.svc-variant { color: var(--blue1); font-weight: 700; margin: 0 0 0.35rem; }
+.svc-link { font-weight: 700; }
+.svc-link.disabled { color: var(--muted); font-weight: 700; }
+/* Band statistik — hanya angka nyata (6 daerah, 4 layanan, 3 cara bayar). */
+.stat-band {
+  margin-top: 2rem; border-radius: 20px; padding: 1.5rem 1rem; color: #fff;
+  background: linear-gradient(135deg, var(--blue1), var(--blue2));
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; text-align: center;
+}
+.stat-band strong { display: block; font-size: 2rem; font-weight: 800; line-height: 1.1; }
+.stat-band span { font-size: 0.9rem; color: rgba(255, 255, 255, 0.88); }
+/* Cara Pesan: 3 langkah bernomor, tiga kolom di layar lebar. */
+.how-steps { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.how-steps .step { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 1.25rem; }
+.how-steps .step h3 { margin: 0.35rem 0 0.35rem; }
+.how-steps .step p { margin: 0; }
 .map-wrap { border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: #dfe9f7; }
 .map-wrap iframe { display: block; width: 100%; height: 340px; border: 0; }
 .sheet { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 1.25rem; }
@@ -289,6 +380,9 @@ p { color: var(--muted); line-height: 1.6; }
   .brand-img { height: 2.2rem; }
   .bottomnav { display: flex; }
   .content { padding: 1rem 1rem 1rem; }
+  .hero-new { grid-template-columns: 1fr; padding: 1.5rem 1.25rem; }
+  .hero-new h1 { font-size: 1.9rem; }
+  .stat-band { grid-template-columns: 1fr; gap: 0.75rem; }
 }
 @media (min-width: 1280px) {
   .sidebar { width: 280px; }
