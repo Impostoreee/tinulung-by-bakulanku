@@ -1,0 +1,37 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { SERVICES, totalFare, rupiah } from "../lib/fares";
+
+const DISTANCES = [2, 5, 10, 20, 35];
+
+export default function Calculator() {
+  const [svcId, setSvcId] = useState("hemat");
+  const [km, setKm] = useState(5);
+  const svc = SERVICES.find((s) => s.id === svcId);
+  const total = totalFare(svc, km);
+  return (
+    <div className="card">
+      <h2 style={{ marginTop: 0 }}>Hitung tarifmu</h2>
+      <p>Pilih layanannya, lalu atur jarak tempuhnya — total tarif langsung terhitung dan tampil apa adanya.</p>
+      <div className="svc-row">
+        {SERVICES.map((s) => (
+          <button key={s.id} className={`svc-chip${s.id === svcId ? " active" : ""}`} onClick={() => setSvcId(s.id)}>
+            <span className="nm">{s.name}</span>
+            <span className="badge"><span className="dot" /> Tersedia</span>
+            <span style={{ display: "block", fontSize: "0.85rem", color: "#5b6b8c", marginTop: "0.25rem" }}>{s.meta}</span>
+          </button>
+        ))}
+      </div>
+      <div className="field" style={{ marginTop: "1rem" }}><label>Jarak tempuh: {km} km</label>
+        <input type="range" min="1" max="35" value={km} onChange={(e) => setKm(Number(e.target.value))} style={{ width: "100%" }} />
+        <div className="chips">{DISTANCES.map((d) => (<button key={d} className={`chip${km === d ? " active" : ""}`} onClick={() => setKm(d)}>{d} km</button>))}</div>
+      </div>
+      <p style={{ fontSize: "0.9rem" }}>Jarak adalah estimasi rute jalan — cek rute dan jarak pastinya lewat Google Maps di halaman Pesan Cepat. Jarak final mengikuti rute yang ditempuh dan dikonfirmasi saat pesanan diproses.</p>
+      <div className="total-box">
+        <div><p>Total yang kamu bayar</p><div className="amt">{rupiah(total)}</div><p>{svc.name} · jarak {km} km</p></div>
+      </div>
+      <div style={{ marginTop: "1rem" }}><Link className="btn" href="/form-pemesanan">Pesan dengan tarif ini →</Link></div>
+    </div>
+  );
+}

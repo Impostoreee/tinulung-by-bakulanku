@@ -1,0 +1,62 @@
+import "./globals.css";
+import Link from "next/link";
+import Sidebar from "./components/Sidebar";
+
+export const metadata = {
+  title: "Tinulung — Ojek Motor, Mobil & Delivery Karesidenan Madiun",
+  description: "Tinulung by Bakulanku: ojek motor, Mobil Hemat, Mobil XL, dan delivery beli/belanja & kirim paket untuk Karesidenan Madiun. Pesan lewat dashboard pelanggan.",
+};
+
+const NAV = [
+  { href: "/beranda", label: "Beranda", icon: "⌂" },
+  { href: "/pesan-cepat", label: "Pesan Cepat", icon: "◎" },
+  { href: "/layanan", label: "Layanan", icon: "▦" },
+  { href: "/kalkulator-tarif", label: "Kalkulator Tarif", icon: "▤" },
+  { href: "/wilayah-layanan", label: "Wilayah Layanan", icon: "▤" },
+  { href: "/cara-pesan", label: "Cara Pesan", icon: "☰" },
+  { href: "/form-pemesanan", label: "Form Pemesanan", icon: "✎" },
+  { href: "/tanya-jawab", label: "Tanya Jawab", icon: "?" },
+];
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="id">
+      <body>
+        <div className="shell">
+          <Sidebar nav={NAV} />
+          <div className="main">
+            <header className="topbar">
+              <span className="brand">Tinulung<span>.</span></span>
+              <nav>
+                <Link href="/layanan">Layanan</Link>
+                <Link href="/kalkulator-tarif">Tarif</Link>
+                <Link href="/wilayah-layanan">Wilayah</Link>
+                <Link href="/tanya-jawab">FAQ</Link>
+              </nav>
+              <span className="spacer" />
+              <Link className="btn btn-ghost" href="/masuk">Masuk</Link>
+              <Link className="btn" href="/daftar">Daftar</Link>
+            </header>
+            <main className="content">{children}</main>
+            <footer className="footer">
+              <p>© 2026 Tinulung · by Bakulanku. Ojek motor, mobil &amp; delivery — Karesidenan Madiun.</p>
+              <p>
+                <Link href="/layanan">Layanan</Link> · <Link href="/kalkulator-tarif">Kalkulator tarif</Link> ·{" "}
+                <Link href="/wilayah-layanan">Wilayah</Link> ·{" "}
+                <a href="https://bakulanku.web.id" target="_blank" rel="noreferrer">Toko Bakulanku ↗</a> ·{" "}
+                <a href="https://ordertinulung.bakulanku.web.id" target="_blank" rel="noreferrer">Dashboard pelanggan ↗</a>
+              </p>
+            </footer>
+          </div>
+        </div>
+        <nav className="bottomnav">
+          <Link href="/beranda">⌂<span>Beranda</span></Link>
+          <Link href="/layanan">▦<span>Layanan</span></Link>
+          <Link href="/pesan-cepat">◎<span>Pesan</span></Link>
+          <Link href="/kalkulator-tarif">▤<span>Tarif</span></Link>
+          <Link href="/masuk">◉<span>Masuk</span></Link>
+        </nav>
+      </body>
+    </html>
+  );
+}
