@@ -148,16 +148,70 @@ p { color: var(--muted); line-height: 1.6; }
 .faq details { border: 1px solid var(--line); border-radius: 14px; padding: 1rem 1.2rem; margin-bottom: 0.75rem; background: #fff; }
 .faq summary { font-weight: 700; cursor: pointer; }
 .faq p { margin: 0.6rem 0 0; }
-.footer { border-top: 1px solid var(--line); padding: 1.5rem 1.25rem; color: var(--muted); font-size: 0.9rem; }
-.footer a { color: var(--blue1); }
+/* Footer lama diganti SiteFooter (app/components/SiteFooter.jsx) —
+   gaya meniru footer Bakulanku: latar navy sangat gelap, judul putih
+   tebal, teks/link abu-abu, garis pemisah tipis antar blok, satu kolom
+   di HP, accordion tertutup dulu. Isi dibuat sendiri untuk Tinulung. */
+.site-footer {
+  background: #0a1730; color: #94a3c0; font-size: 0.92rem;
+  padding: 0.5rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
+  margin-top: 2rem;
+}
+.site-footer a { color: #94a3c0; }
+.site-footer a:hover { color: #fff; text-decoration: none; }
+.ft-acc { border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.ft-acc-btn {
+  display: flex; justify-content: space-between; align-items: center;
+  width: 100%; padding: 1.1rem 0; background: none; border: 0;
+  font: inherit; font-weight: 700; color: #fff; cursor: pointer; text-align: left;
+}
+.ft-chevron { color: #94a3c0; font-size: 0.9rem; }
+.ft-acc-links { list-style: none; margin: 0; padding: 0 0 1rem; display: grid; gap: 0.85rem; }
+.ft-acc-links a { font-size: 0.95rem; }
+.ft-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+  padding: 1.1rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.ft-row-label { color: #fff; font-weight: 600; }
+.ft-pays { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: flex-end; }
+.ft-pay { border-radius: 999px; padding: 0.35rem 0.8rem; font-size: 0.82rem; font-weight: 700; white-space: nowrap; }
+.ft-pay-light { background: #fff; color: #0a1730; }
+.ft-pay-blue { background: var(--blue2); color: #fff; }
+.ft-pay-outline { background: transparent; color: #dbe6ff; border: 1.5px solid #4a6bb3; }
+.ft-socials { display: flex; gap: 0.6rem; }
+.ft-social {
+  width: 2.3rem; height: 2.3rem; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12); color: #dbe6ff;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 1.05rem;
+}
+.ft-social:hover { background: rgba(255, 255, 255, 0.22); color: #fff; }
+.ft-block { padding: 1.25rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.ft-block h3 { color: #fff; font-size: 1rem; margin: 0 0 0.5rem; }
+.ft-block p { color: #94a3c0; margin: 0.3rem 0; }
+.ft-block a { color: var(--cyan); }
+.ft-brand-logo { max-width: 190px; padding: 0.25rem 0 0.5rem; }
+.ft-brand-logo .brand-img { height: auto; width: 100%; }
+.ft-tagline { font-size: 0.75rem; letter-spacing: 0.18em; color: #7d8db3; text-transform: uppercase; }
+.ft-brand-name { color: #fff; font-weight: 700; font-size: 1rem; }
+.ft-copy { text-align: center; color: #7d8db3; font-size: 0.85rem; padding: 1.25rem 0 0.25rem; margin: 0; }
+/* Menu bawah — gaya meniru bottom navigation Bakulanku: bar penuh
+   lebar menempel di bawah, latar navy gelap solid, garis tipis di
+   atas, 5 kolom sama lebar, ikon di atas + label kecil di bawah,
+   item aktif biru terang tebal, sisanya abu-abu kebiruan redup,
+   tanpa tombol tengah menonjol dan tanpa badge. */
 .bottomnav {
   display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
-  background: #fff; border-top: 1px solid var(--line);
-  padding: 0.55rem 0.5rem calc(0.55rem + env(safe-area-inset-bottom));
-  justify-content: space-around;
+  background: #0c1b3f; border-top: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 0.5rem 0 calc(0.5rem + env(safe-area-inset-bottom));
 }
-.bottomnav a { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; color: var(--muted); font-size: 0.72rem; font-weight: 600; }
-.bottomnav a.active { color: var(--blue1); }
+.bottomnav a {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0.15rem;
+  color: #8fa3d1; font-size: 0.72rem; font-weight: 500; text-align: center;
+}
+.bottomnav a:hover { text-decoration: none; color: #dbe6ff; }
+.bottomnav a.active { color: #7cc4ff; font-weight: 700; }
+.bottomnav .bn-icon { font-size: 1.25rem; line-height: 1.2; }
 .hamburger { display: none; background: none; border: 0; font-size: 1.5rem; cursor: pointer; color: var(--ink); }
 /* Tombol hamburger mobile — hanya di topbar, di samping logo */
 .hamburger-btn {

@@ -3,6 +3,8 @@ import Link from "next/link";
 import Sidebar from "./components/Sidebar";
 import MobileDrawer from "./components/MobileDrawer";
 import BrandLogo from "./components/BrandLogo";
+import SiteFooter from "./components/SiteFooter";
+import BottomNav from "./components/BottomNav";
 
 export const metadata = {
   title: "Tinulung — T-Bike, T-Car, T-Delivere & T-Food Karesidenan Madiun",
@@ -43,24 +45,10 @@ export default function RootLayout({ children }) {
               <Link className="btn" href="/daftar">Daftar</Link>
             </header>
             <main className="content">{children}</main>
-            <footer className="footer">
-              <p>© 2026 Tinulung · by Bakulanku. T-Bike, T-Car, T-Delivere &amp; T-Food — Karesidenan Madiun.</p>
-              <p>
-                <Link href="/layanan">Layanan</Link> · <Link href="/kalkulator-tarif">Kalkulator tarif</Link> ·{" "}
-                <Link href="/wilayah-layanan">Wilayah</Link> ·{" "}
-                <a href="https://bakulanku.web.id" target="_blank" rel="noreferrer">Toko Bakulanku ↗</a> ·{" "}
-                <a href="https://ordertinulung.bakulanku.web.id" target="_blank" rel="noreferrer">Dashboard pelanggan ↗</a>
-              </p>
-            </footer>
+            <SiteFooter />
           </div>
         </div>
-        <nav className="bottomnav">
-          <Link href="/beranda">⌂<span>Beranda</span></Link>
-          <Link href="/layanan">▦<span>Layanan</span></Link>
-          <Link href="/pesan-cepat">◎<span>Pesan</span></Link>
-          <Link href="/kalkulator-tarif">▤<span>Tarif</span></Link>
-          <Link href="/masuk">◉<span>Masuk</span></Link>
-        </nav>
+        <BottomNav />
       </body>
     </html>
   );
