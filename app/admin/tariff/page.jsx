@@ -1,8 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import AdminPinGate from "../../components/AdminPinGate";
-import LanguageSheet from "../../components/LanguageSheet";
-import ServiceIcon from "../../components/ServiceIcon";
+import AdminShell from "../../components/AdminShell";
 import { useLanguage } from "../../components/LanguageProvider";
 import { apiFetch } from "../../lib/tinulung-api";
 import { rupiah, SERVICES } from "../../lib/fares";
@@ -17,16 +15,15 @@ import { tAdmin } from "../../lib/i18n/admin";
 // surge_multiplier 1.00 dan komisi platform 5% di endpoint ini.
 export default function AdminTariff() {
   return (
-    <AdminPinGate>
+    <AdminShell>
       {(pin) => <TariffBody pin={pin} />}
-    </AdminPinGate>
+    </AdminShell>
   );
 }
 
 function TariffBody({ pin }) {
   const { lang } = useLanguage();
   const t = (key) => tAdmin(lang, key);
-  const [showLang, setShowLang] = useState(false);
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [apiDown, setApiDown] = useState(false);
@@ -88,12 +85,6 @@ function TariffBody({ pin }) {
 
   return (
     <>
-      <div style={{ display: "flex", justifyContent: "flex-end" }}>
-        <button type="button" className="ao-lang" onClick={() => setShowLang(true)} aria-label={t("adm.lang.choose")}>
-          <ServiceIcon name="languages" size={18} /> {lang === "en" ? t("adm.lang.en") : t("adm.lang.id")}
-        </button>
-      </div>
-      <LanguageSheet open={showLang} onClose={() => setShowLang(false)} />
       <h1>{t("adm.tar.title")}</h1>
       <p className="lead">{t("adm.tar.lead")}</p>
       <div className="card" style={{ borderColor: "#f5c542", background: "#fffbe6" }}>

@@ -1,8 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import AdminPinGate from "../../components/AdminPinGate";
-import LanguageSheet from "../../components/LanguageSheet";
-import ServiceIcon from "../../components/ServiceIcon";
+import AdminShell from "../../components/AdminShell";
 import { useLanguage } from "../../components/LanguageProvider";
 import { apiFetch, formatDateTime } from "../../lib/tinulung-api";
 import { tAdmin } from "../../lib/i18n/admin";
@@ -13,16 +11,15 @@ import { tomtomMapsPointUrl } from "../../lib/tomtom";
 // Nomor HP tampil termasker; tautan peta TomTom dibuka dari koordinat.
 export default function AdminSos() {
   return (
-    <AdminPinGate>
+    <AdminShell>
       {(pin) => <SosBody pin={pin} />}
-    </AdminPinGate>
+    </AdminShell>
   );
 }
 
 function SosBody({ pin }) {
   const { lang } = useLanguage();
   const t = (key) => tAdmin(lang, key);
-  const [showLang, setShowLang] = useState(false);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [apiDown, setApiDown] = useState(false);
@@ -51,12 +48,6 @@ function SosBody({ pin }) {
 
   return (
     <>
-      <div style={{ display: "flex", justifyContent: "flex-end" }}>
-        <button type="button" className="ao-lang" onClick={() => setShowLang(true)} aria-label={t("adm.lang.choose")}>
-          <ServiceIcon name="languages" size={18} /> {lang === "en" ? t("adm.lang.en") : t("adm.lang.id")}
-        </button>
-      </div>
-      <LanguageSheet open={showLang} onClose={() => setShowLang(false)} />
       <h1>{t("adm.sos.title")}</h1>
       <p className="lead">{t("adm.sos.lead")}</p>
       {msg && <p>{msg}</p>}

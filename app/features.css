@@ -717,3 +717,78 @@ a.hl-row { border-bottom: 1px solid var(--line); }
 .qo-sheet-drag-label { display: block; text-align: center; font-size: 0.82rem; font-weight: 600; color: var(--muted); margin-top: 0.35rem; }
 .qo-sheet-peek .qo-ride--peek { margin: 0.25rem 0 0.75rem; border: 0; box-shadow: none; background: transparent; }
 .qo-sheet-peek .qo-nav { margin-top: 0; }
+
+/* ===== AdminShell — dashboard admin ala Monitoring Bakulanku
+   (Andrea 11 Des 2026): sidebar kiri + header + KPI. CSS fitur
+   baru di features.css, BUKAN globals.css (batas deploy ~96 KB). */
+.adm-layout { display: flex; gap: 14px; align-items: flex-start; }
+.adm-sidebar {
+  width: 248px; flex-shrink: 0; position: sticky; top: 16px;
+  background: #fff; border: 1px solid var(--line); border-radius: 16px;
+  padding: 18px 14px; box-shadow: 0 2px 10px rgba(15, 30, 61, 0.05);
+}
+.adm-brand { font-size: 1.35rem; font-weight: 800; color: var(--blue1); padding: 2px 10px 12px; line-height: 1.15; }
+.adm-brand span { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.adm-nav { display: flex; flex-direction: column; gap: 2px; margin-bottom: 16px; }
+.adm-nav a {
+  display: flex; align-items: center; gap: 12px; text-align: left;
+  padding: 10px 12px; border-radius: 10px; font-size: 14px; font-weight: 600;
+  color: var(--ink); min-height: 42px;
+}
+.adm-nav a:hover { background: #f4f7fd; text-decoration: none; }
+.adm-nav a.active { background: #e8eefd; color: var(--blue1); }
+.adm-nav svg { flex-shrink: 0; }
+.adm-nav-label { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); padding: 0 12px 6px; }
+.adm-side-foot { margin-top: 4px; border-top: 1px solid var(--line); padding-top: 12px; }
+.adm-side-foot a { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; font-weight: 600; font-size: 14px; color: var(--muted); }
+.adm-side-foot a:hover { background: #f4f7fd; text-decoration: none; color: var(--ink); }
+.adm-side-close, .adm-menu-btn, .adm-backdrop { display: none; }
+.adm-main { flex: 1; min-width: 0; }
+.adm-topbar {
+  display: flex; align-items: center; gap: 10px; background: #fff;
+  border: 1px solid var(--line); border-radius: 16px; padding: 10px 14px;
+  margin-bottom: 14px; box-shadow: 0 2px 10px rgba(15, 30, 61, 0.05);
+}
+.adm-topbar-title { font-size: 1.05rem; }
+.adm-spacer { flex: 1; }
+.adm-logout { padding: 0.55rem 1rem; font-size: 0.92rem; white-space: nowrap; }
+.adm-content h1 { margin-top: 0; }
+.adm-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 14px; }
+.adm-kpi {
+  background: #fff; border: 1px solid var(--line); border-radius: 16px;
+  padding: 18px; box-shadow: 0 2px 10px rgba(15, 30, 61, 0.05);
+  text-decoration: none; color: inherit; display: block;
+}
+a.adm-kpi:hover { text-decoration: none; border-color: var(--blue2); }
+.adm-kpi small { color: var(--muted); font-size: 0.85rem; font-weight: 600; }
+.adm-kpi strong { display: block; font-size: 2rem; line-height: 1.1; margin: 0.35rem 0 0.25rem; color: var(--ink); }
+.adm-kpi p { margin: 0; font-size: 0.9rem; }
+.adm-kpi--danger strong { color: #c0392b; }
+.adm-panel {
+  background: #fff; border: 1px solid var(--line); border-radius: 16px;
+  padding: 18px; box-shadow: 0 2px 10px rgba(15, 30, 61, 0.05);
+}
+.adm-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.adm-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 14px; }
+@media (max-width: 860px) {
+  .adm-layout { flex-direction: column; }
+  .adm-sidebar {
+    position: fixed; top: 0; left: 0; bottom: 0; z-index: 1300;
+    width: 300px; max-width: 85vw; overflow-y: auto; border-radius: 0;
+    transform: translateX(-105%); transition: transform 0.2s ease;
+  }
+  .adm-sidebar.open { transform: none; }
+  .adm-side-close {
+    display: inline-flex; position: absolute; top: 10px; right: 10px;
+    border: 0; background: transparent; font-size: 1.1rem; cursor: pointer;
+    color: var(--muted); padding: 0.4rem 0.6rem;
+  }
+  .adm-backdrop { display: block; position: fixed; inset: 0; background: rgba(15, 30, 61, 0.45); z-index: 1250; }
+  .adm-menu-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 40px; height: 40px; flex-shrink: 0; border: 1.5px solid var(--line);
+    border-radius: 12px; background: #fff; font-size: 1.15rem; cursor: pointer; color: var(--ink);
+  }
+  .adm-kpis { grid-template-columns: repeat(2, 1fr); }
+  .adm-topbar-title { font-size: 0.95rem; }
+}

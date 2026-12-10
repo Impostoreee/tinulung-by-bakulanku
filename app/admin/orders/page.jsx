@@ -1,8 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import AdminPinGate from "../../components/AdminPinGate";
-import LanguageSheet from "../../components/LanguageSheet";
-import ServiceIcon from "../../components/ServiceIcon";
+import AdminShell from "../../components/AdminShell";
 import { useLanguage } from "../../components/LanguageProvider";
 import { apiFetch, statusLabel, formatDateTime, maskPhone } from "../../lib/tinulung-api";
 import { tAdmin } from "../../lib/i18n/admin";
@@ -15,16 +13,15 @@ import { tAdmin } from "../../lib/i18n/admin";
 // ditampilkan (tidak ada field itu di serialisasi).
 export default function AdminOrders() {
   return (
-    <AdminPinGate>
+    <AdminShell>
       {(pin) => <OrdersBody pin={pin} />}
-    </AdminPinGate>
+    </AdminShell>
   );
 }
 
 function OrdersBody({ pin }) {
   const { lang } = useLanguage();
   const t = (key) => tAdmin(lang, key);
-  const [showLang, setShowLang] = useState(false);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [apiDown, setApiDown] = useState(false);
@@ -56,12 +53,6 @@ function OrdersBody({ pin }) {
 
   return (
     <>
-      <div style={{ display: "flex", justifyContent: "flex-end" }}>
-        <button type="button" className="ao-lang" onClick={() => setShowLang(true)} aria-label={t("adm.lang.choose")}>
-          <ServiceIcon name="languages" size={18} /> {lang === "en" ? t("adm.lang.en") : t("adm.lang.id")}
-        </button>
-      </div>
-      <LanguageSheet open={showLang} onClose={() => setShowLang(false)} />
       <h1>{t("adm.ord.title")}</h1>
       <p className="lead">{t("adm.ord.lead")}</p>
       {loading && <p>{t("adm.ord.loading")}</p>}

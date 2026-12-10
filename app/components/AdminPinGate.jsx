@@ -94,12 +94,8 @@ export default function AdminPinGate({ children }) {
     );
   }
 
-  return (
-    <>
-      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "0.75rem" }}>
-        <button type="button" className="btn btn-ghost" onClick={logout}>{t("adm.gate.logout")}</button>
-      </div>
-      {typeof children === "function" ? children("") : children}
-    </>
-  );
+  // Children menerima (pin, logout): logout dipakai AdminShell
+  // di header dashboard (tombol "Keluar Admin"), bukan lagi
+  // baris tombol sendiri di atas konten (11 Des 2026).
+  return <>{typeof children === "function" ? children("", logout) : children}</>;
 }

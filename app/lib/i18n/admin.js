@@ -19,6 +19,15 @@ export const adminDict = {
     "adm.common.failed": "Gagal",
     "adm.common.unavailable": "layanan admin belum aktif.",
     "adm.common.saving": "Menyimpan…",
+    "adm.common.close": "Tutup menu",
+    // Navigasi sidebar AdminShell (gaya dashboard Bakulanku).
+    "adm.nav.summary": "Ringkasan",
+    "adm.nav.orders": "Pesanan",
+    "adm.nav.drivers": "Driver",
+    "adm.nav.tariff": "Tarif",
+    "adm.nav.sos": "SOS",
+    "adm.nav.menu": "Buka menu",
+    "adm.nav.backToSite": "Lihat website",
     // Gerbang PIN admin (AdminPinGate — semua halaman /admin).
     "adm.gate.checkingSession": "Memeriksa sesi admin…",
     "adm.gate.title": "Admin Tinulung",
@@ -191,6 +200,15 @@ export const adminDict = {
     "adm.common.failed": "Failed",
     "adm.common.unavailable": "the admin service is not active yet.",
     "adm.common.saving": "Saving…",
+    "adm.common.close": "Close menu",
+    // Navigasi sidebar AdminShell (gaya dashboard Bakulanku).
+    "adm.nav.summary": "Overview",
+    "adm.nav.orders": "Orders",
+    "adm.nav.drivers": "Drivers",
+    "adm.nav.tariff": "Fares",
+    "adm.nav.sos": "SOS",
+    "adm.nav.menu": "Open menu",
+    "adm.nav.backToSite": "View website",
     // Admin PIN gate (AdminPinGate — all /admin pages).
     "adm.gate.checkingSession": "Checking admin session…",
     "adm.gate.title": "Tinulung Admin",

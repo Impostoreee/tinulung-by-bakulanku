@@ -28,7 +28,11 @@ function AppShellInner({ nav, children }) {
   // bawah — peta jadi background penuh, alamat jemput/tujuan
   // pindah ke kartu di atas peta. Navigasi kembali ditangani
   // wizard sendiri (tombol kembali di peta + langkah 1).
-  const hideChrome = pathname === "/pesan-cepat";
+  // Halaman admin (/admin*) juga tanpa chrome pelanggan
+  // (Andrea 11 Des 02:21 WIB): AdminShell sendiri yang jadi
+  // kerangka dashboard ala Bakulanku (sidebar + header + KPI),
+  // supaya tidak ada sidebar pelanggan + sidebar admin ganda.
+  const hideChrome = pathname === "/pesan-cepat" || pathname === "/admin" || pathname.startsWith("/admin/");
   return (
     <>
       <div className="shell">
