@@ -1,0 +1,69 @@
+// GET /api/tinulung/dispatch/offers — tawaran order yang sedang menunggu
+// jawaban driver ini (status OFFERED, belum kedaluwarsa).
+// Dipakai kartu tawaran di dashboard driver (pola Kemana: dialog tawaran
+// menampilkan nama penumpang, tarif, jarak, jemput & tujuan, Terima/Tolak).
+// Hanya driver yang bersangkutan (sesi DRIVER). Tawaran kedaluwarsa
+// ditandai TIMEOUT di sini supaya tidak muncul lagi; tawaran yang sudah
+// dijawab tidak dikembalikan. Nomor HP penumpang TIDAK disertakan —
+// driver hanya melihat nama (chat dibuka setelah order diterima).
+import { ok, fail, maskPhone, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
+import { requireDriver } from "../../../../lib/tinulung-auth.js";
+import { query } from "../../../../lib/tinulung-db.js";
+import { OFFER_TIMEOUT_SECONDS } from "../../../../lib/tinulung-dispatch.js";
+
+export async function GET(request) {
+  const auth = await requireDriver(request);
+  if (auth.error) return auth.error;
+  const driverId = auth.driver.id;
+  try {
+    // Bersihkan tawaran kedaluwarsa milik driver ini (best-effort).
+    await query(
+      `UPDATE tinulung_dispatch_attempts
+          SET status = 'TIMEOUT', responded_at = now()
+        WHERE driver_id = $1 AND status = 'OFFERED'
+          AND COALESCE(expires_at, offered_at + interval '30 seconds') < now()`,
+      [driverId],
+    );
+    const { rows } = await query(
+      `SELECT a.id AS attempt_id, a.expires_at, a.offered_at,
+              o.id AS order_id, o.customer_name, o.customer_phone,
+              o.service_type, o.variant,
+              o.pickup_address, o.destination_address,
+              o.distance_km, o.total_fare, o.payment_method,
+              o.created_at AS order_created_at
+         FROM tinulung_dispatch_attempts a
+         JOIN tinulung_orders o ON o.id = a.order_id
+        WHERE a.driver_id = $1
+          AND a.status = 'OFFERED'
+          AND o.status = 'SEARCHING'
+          AND COALESCE(a.expires_at, a.offered_at + interval '30 seconds') > now()
+        ORDER BY a.offered_at ASC`,
+      [driverId],
+    );
+    const now = Date.now();
+    return ok({
+      offers: rows.map((r) => ({
+        attempt_id: r.attempt_id,
+        order_id: r.order_id,
+        customer_name: r.customer_name ?? "Penumpang",
+        customer_phone: maskPhone(r.customer_phone),
+        service_type: r.service_type ?? null,
+        variant: r.variant ?? null,
+        pickup_address: r.pickup_address ?? null,
+        destination_address: r.destination_address ?? null,
+        distance_km: r.distance_km != null ? Number(r.distance_km) : null,
+        total_fare: r.total_fare ?? null,
+        payment_method: r.payment_method ?? null,
+        offered_at: r.offered_at,
+        expires_at: r.expires_at,
+        seconds_left: Math.max(
+          0,
+          Math.ceil((new Date(r.expires_at).getTime() - now) / 1000),
+        ),
+        offer_timeout_seconds: OFFER_TIMEOUT_SECONDS,
+      })),
+    });
+  } catch (err) {
+    return dbErrorResponse(err);
+  }
+}

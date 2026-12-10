@@ -1,4 +1,7 @@
 // POST /api/tinulung/drivers/[id]/location — update lokasi GPS driver.
+// Body boleh menyertakan `bearing` (sudut arah 0–359,9 derajat, 0 = utara;
+// pola Kemana: Position.angle) supaya pin driver di peta pelanggan bisa
+// berputar mengikuti arah jalan. Bila tidak dikirim, bearing lama tetap.
 // GET  /api/tinulung/drivers/[id]/location — kesegaran lokasi.
 // Hanya driver itu sendiri atau admin. Kesegaran GPS:
 // FRESH < 15 detik, STALE < 5 menit, EXPIRED >= 5 menit.
@@ -44,23 +47,30 @@ export async function POST(request, context) {
   if (!isValidLatLng(lat, lng)) {
     return fail("lat/lng wajib angka koordinat valid.", 400, "INVALID_LOCATION");
   }
+  // Bearing opsional: 0–359,9 derajat. Nilai di luar itu diabaikan
+  // (bukan error) supaya klien lama tanpa bearing tetap jalan.
+  const bearingRaw = Number(body.bearing);
+  const bearing = Number.isFinite(bearingRaw) && bearingRaw >= 0 && bearingRaw < 360
+    ? Math.round(bearingRaw * 10) / 10
+    : null;
   const isOnline = body.is_online === true;
   try {
     const { rows } = await query(
       `UPDATE tinulung_drivers
           SET last_lat = $1, last_lng = $2, last_location_at = now(),
-              is_online = $3,
+              last_bearing = CASE WHEN $3::numeric IS NULL THEN last_bearing ELSE $3::numeric END,
+              is_online = $4,
               last_idle_at = CASE
-                WHEN $3 = true AND (is_online = false OR last_idle_at IS NULL)
+                WHEN $4 = true AND (is_online = false OR last_idle_at IS NULL)
                      AND NOT EXISTS (
                        SELECT 1 FROM tinulung_orders o
                         WHERE o.driver_id = tinulung_drivers.id
                           AND o.status IN ('ASSIGNED','ARRIVED','IN_TRIP'))
                 THEN now() ELSE last_idle_at END,
               updated_at = now()
-        WHERE id = $4
+        WHERE id = $5
         RETURNING *`,
-      [lat, lng, isOnline, id],
+      [lat, lng, bearing, isOnline, id],
     );
     if (!rows.length) return fail("Driver tidak ditemukan.", 404, "NOT_FOUND");
     const d = rows[0];
@@ -72,6 +82,7 @@ export async function POST(request, context) {
       driver_id: d.id,
       lat,
       lng,
+      bearing: d.last_bearing != null ? Number(d.last_bearing) : null,
       updated_at: d.last_location_at,
       ...freshnessOf(d.last_location_at),
     };
@@ -96,6 +107,7 @@ export async function POST(request, context) {
       is_online: d.is_online,
       last_lat: d.last_lat,
       last_lng: d.last_lng,
+      last_bearing: d.last_bearing != null ? Number(d.last_bearing) : null,
       last_location_at: d.last_location_at,
       ...freshnessOf(d.last_location_at),
     });
@@ -111,7 +123,7 @@ export async function GET(request, context) {
   }
   try {
     const { rows } = await query(
-      "SELECT id, is_online, last_lat, last_lng, last_location_at FROM tinulung_drivers WHERE id = $1 LIMIT 1",
+      "SELECT id, is_online, last_lat, last_lng, last_bearing, last_location_at FROM tinulung_drivers WHERE id = $1 LIMIT 1",
       [id],
     );
     if (!rows.length) return fail("Driver tidak ditemukan.", 404, "NOT_FOUND");
@@ -121,6 +133,7 @@ export async function GET(request, context) {
       is_online: d.is_online,
       last_lat: d.last_lat,
       last_lng: d.last_lng,
+      last_bearing: d.last_bearing != null ? Number(d.last_bearing) : null,
       last_location_at: d.last_location_at,
       ...freshnessOf(d.last_location_at),
     });

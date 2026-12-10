@@ -6,6 +6,7 @@ import { routeBetween, locateMe } from "../lib/osm";
 import OrderMapPanel from "./OrderMapPanel";
 import AddressInput from "./AddressInput";
 import { getBalance, setBalance, getOrders, writeJSON, addMutation } from "../lib/dashboard";
+import { useLeaveGuard } from "../lib/leave-guard";
 
 const CATEGORIES = [
   { id: "all", label: "Semua layanan", kinds: null },
@@ -45,6 +46,15 @@ export default function DashboardOrderForm() {
   const [msg, setMsg] = useState("");
   const [pickMode, setPickMode] = useState(null);
   const [locating, setLocating] = useState(false);
+  const [sending, setSending] = useState(false);
+
+  // Pengaman keluar halaman saat order sedang dikirim (pola Ayo-Jek:
+  // jangan sampai pelanggan pergi / menekan kembali tanpa sadar saat
+  // pemesanan berjalan dan order terkirim dua kali).
+  useLeaveGuard(
+    sending,
+    "Pesananmu sedang dikirim — yakin mau meninggalkan halaman ini? Pesanan bisa terkirim dua kali.",
+  );
 
   const cat = CATEGORIES.find((c) => c.id === category) || CATEGORIES[0];
   const visibleServices = cat.kinds
@@ -148,6 +158,7 @@ export default function DashboardOrderForm() {
 
   function submit(e) {
     e.preventDefault();
+    if (sending) return; // cegah kirim ganda (klik dua kali).
     if (service.comingSoon || total == null) { setMsg("T-Food masih Segera — tarifnya menyusul, belum bisa dipesan."); return; }
     if (!jemput || !tujuan) { setMsg("Isi alamat jemput dan tujuan dulu ya."); return; }
     if (!km || km < 1 || km > 100) { setMsg("Jarak 1–100 km."); return; }
@@ -156,6 +167,7 @@ export default function DashboardOrderForm() {
       setMsg(`Saldo kurang (Rp${balance.toLocaleString("id-ID")}). Top up dulu atau pilih Tunai/QRIS.`);
       return;
     }
+    setSending(true);
     if (pay === "Saldo") {
       setBalance(balance - total);
       addMutation({ kind: "order", label: `Bayar ${service.name} · ${service.variant}`, amount: -total, pay });
@@ -252,8 +264,8 @@ export default function DashboardOrderForm() {
           {pay === "Saldo" && <small style={{ color: "#5b6b8c" }}>Saldo kamu: {rupiah(getBalance())}</small>}
         </div>
         <p><strong>Total: {total == null ? "Segera" : rupiah(total)}</strong> <span style={{ color: "#5b6b8c" }}>· {service.name} {service.variant} · jarak {kmText(km)} km{ fareIsEstimate ? " (contoh)" : "" }</span></p>
-        <button className="btn btn-dark btn-block" type="submit" disabled={service.comingSoon}>
-          {service.comingSoon ? "Segera" : `Pesan sekarang · ${service.name} ${service.variant}`}
+        <button className="btn btn-dark btn-block" type="submit" disabled={service.comingSoon || sending}>
+          {sending ? "Mengirim pesanan…" : service.comingSoon ? "Segera" : `Pesan sekarang · ${service.name} ${service.variant}`}
         </button>
         {msg && <p>{msg}</p>}
       </form>

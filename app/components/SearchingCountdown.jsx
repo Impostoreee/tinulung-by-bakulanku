@@ -1,0 +1,49 @@
+"use client";
+import { useEffect, useState } from "react";
+
+// Hitung mundur 30 detik di layar tunggu order (pola Ayo-Jek:
+// FragmentTungguOrder — CountDownTimer 30.000 ms).
+// Dipakai di detail order dashboard pesanan saat status SEARCHING.
+// BEDA dari Ayo-Jek: hitung mundur habis TIDAK menutup/membatalkan
+// order — Tinulung tetap mencari driver (aturan dispatch: kandidat
+// habis -> order tetap SEARCHING). Siklus 30 detik diulang, dengan
+// pesan jujur bahwa pencarian dilanjutkan.
+const CYCLE_SECONDS = 30;
+
+export default function SearchingCountdown({ createdAt = null }) {
+  const [secondsLeft, setSecondsLeft] = useState(CYCLE_SECONDS);
+  const [cycles, setCycles] = useState(0);
+
+  useEffect(() => {
+    const start = createdAt ? new Date(createdAt).getTime() : Date.now();
+    function tick() {
+      const elapsed = Math.max(0, Math.floor((Date.now() - start) / 1000));
+      const inCycle = elapsed % CYCLE_SECONDS;
+      setSecondsLeft(CYCLE_SECONDS - inCycle);
+      setCycles(Math.floor(elapsed / CYCLE_SECONDS));
+    }
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [createdAt]);
+
+  return (
+    <div
+      className="card"
+      style={{
+        background: "#eef4ff",
+        border: "1px solid #c7dbff",
+        marginBottom: "0.75rem",
+      }}
+    >
+      <p style={{ margin: 0, fontWeight: 700, color: "#274ba7" }}>
+        Mencari driver… {secondsLeft} detik
+      </p>
+      <p style={{ margin: "0.25rem 0 0", fontSize: "0.9rem", color: "#5b6b8c" }}>
+        {cycles === 0
+          ? "Driver terdekat sedang dicari — mohon tunggu sebentar."
+          : "Belum ada driver yang mengambil order — pencarian dilanjutkan, order tidak dibatalkan."}
+      </p>
+    </div>
+  );
+}

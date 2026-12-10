@@ -8,6 +8,32 @@ import {
 } from "../../lib/tinulung-api";
 import FreshnessBadge from "../../components/FreshnessBadge";
 import OrderChat from "../../components/OrderChat";
+import DriverOfferCard from "../../components/DriverOfferCard";
+
+// Sudut arah (bearing) dari dua titik GPS, derajat 0–359,9 (0 = utara).
+// Dipakai supaya pin driver di peta pelanggan berputar mengikuti arah
+// jalan (pola Kemana: Position.angle). coords.heading dari browser
+// dipakai bila tersedia, kalau tidak dihitung dari posisi sebelumnya.
+function bearingBetween(a, b) {
+  const toRad = (d) => (d * Math.PI) / 180;
+  const toDeg = (r) => (r * 180) / Math.PI;
+  const dLng = toRad(b.lng - a.lng);
+  const y = Math.sin(dLng) * Math.cos(toRad(b.lat));
+  const x =
+    Math.cos(toRad(a.lat)) * Math.sin(toRad(b.lat)) -
+    Math.sin(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.cos(dLng);
+  return (toDeg(Math.atan2(y, x)) + 360) % 360;
+}
+
+// Jarak pendekatan dua titik GPS (meter) — untuk mengabaikan bearing
+// dari pergeseran GPS yang terlalu kecil (noise).
+function approxMeters(a, b) {
+  const mPerDegLat = 111320;
+  const mPerDegLng = 111320 * Math.cos((a.lat * Math.PI) / 180);
+  const dx = (b.lng - a.lng) * mPerDegLng;
+  const dy = (b.lat - a.lat) * mPerDegLat;
+  return Math.hypot(dx, dy);
+}
 
 // Dashboard driver: toggle ONLINE/OFFLINE (POST /drivers/[id]/location
 // dengan GPS segar + is_online), lokasi GPS terakhir + kesegaran
@@ -21,9 +47,10 @@ import OrderChat from "../../components/OrderChat";
 // halaman pelanggan.
 export default function DriverDashboard() {
   const [driver, setDriver] = useState(null);
+  const [profile, setProfile] = useState(null); // {name, vehicle_brand, vehicle_plate}
   const [driverIdInput, setDriverIdInput] = useState("");
   const [online, setOnline] = useState(false);
-  const [gps, setGps] = useState(null); // {lat, lng, updated_at, freshness}
+  const [gps, setGps] = useState(null); // {lat, lng, bearing, updated_at, freshness}
   const [gpsError, setGpsError] = useState("");
   const [activeOrder, setActiveOrder] = useState(null);
   const [trips, setTrips] = useState([]);
@@ -33,6 +60,7 @@ export default function DriverDashboard() {
   const [apiDown, setApiDown] = useState(false);
   const [msg, setMsg] = useState("");
   const sendingRef = useRef(false);
+  const prevPosRef = useRef(null); // posisi GPS sebelumnya (untuk bearing)
 
   // Trip aktif = ada order ASSIGNED/ARRIVED/IN_TRIP dan driver ONLINE.
   const tripActive =
@@ -60,11 +88,27 @@ export default function DriverDashboard() {
     if (me.ok) {
       const d = me.data?.driver || me.data || {};
       if (typeof d.is_online === "boolean") setOnline(d.is_online);
+      // Identitas kendaraan (plat) tampil di dashboard driver supaya
+      // driver bisa memastikan data yang dilihat penumpang sudah benar.
+      if (d.vehicle_plate || d.vehicle_brand || d.name) {
+        setProfile({
+          name: d.name || null,
+          vehicle_brand: d.vehicle_brand || null,
+          vehicle_plate: d.vehicle_plate || null,
+        });
+      }
     }
     if (loc.ok) {
       const l = loc.data || {};
       if (l.last_lat != null && l.last_lng != null) {
-        setGps({ lat: Number(l.last_lat), lng: Number(l.last_lng), updated_at: l.last_location_at || null, freshness: l.freshness || null });
+        setGps({
+          lat: Number(l.last_lat),
+          lng: Number(l.last_lng),
+          bearing: l.last_bearing != null ? Number(l.last_bearing) : null,
+          updated_at: l.last_location_at || null,
+          freshness: l.freshness || null,
+        });
+        prevPosRef.current = { lat: Number(l.last_lat), lng: Number(l.last_lng) };
       }
       if (typeof l.is_online === "boolean") setOnline(l.is_online);
     }
@@ -104,7 +148,12 @@ export default function DriverDashboard() {
       if (cancelled || !pos) return;
       sendingRef.current = true;
       try {
-        await postLocation(pos.coords.latitude, pos.coords.longitude, true);
+        await postLocation(
+          pos.coords.latitude,
+          pos.coords.longitude,
+          true,
+          bearingFromFix(pos),
+        );
       } finally {
         sendingRef.current = false;
       }
@@ -133,15 +182,41 @@ export default function DriverDashboard() {
     });
   }
 
-  async function postLocation(lat, lng, isOnline) {
+  // Bearing dari satu pembacaan GPS: pakai coords.heading bila ada
+  // (browser yang sedang bergerak), kalau tidak hitung dari posisi
+  // sebelumnya — hanya bila bergeser > 5 m supaya noise GPS tidak
+  // membuat panah berputar liar.
+  function bearingFromFix(pos) {
+    const heading = pos.coords.heading;
+    if (Number.isFinite(heading) && heading >= 0 && heading < 360) {
+      prevPosRef.current = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      return Math.round(heading * 10) / 10;
+    }
+    const prev = prevPosRef.current;
+    const next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    let bearing = null;
+    if (prev && approxMeters(prev, next) > 5) {
+      bearing = Math.round(bearingBetween(prev, next) * 10) / 10;
+    }
+    prevPosRef.current = next;
+    return bearing;
+  }
+
+  async function postLocation(lat, lng, isOnline, bearing = null) {
     const r = await apiFetch(`/drivers/${driver.id}/location`, {
       method: "POST",
       headers: driverHeaders(),
-      body: { lat, lng, is_online: isOnline },
+      body: { lat, lng, bearing, is_online: isOnline },
     });
     if (r.ok) {
       const d = r.data || {};
-      setGps({ lat, lng, updated_at: d.last_location_at || new Date().toISOString(), freshness: d.freshness || null });
+      setGps({
+        lat,
+        lng,
+        bearing: d.last_bearing != null ? Number(d.last_bearing) : bearing,
+        updated_at: d.last_location_at || new Date().toISOString(),
+        freshness: d.freshness || null,
+      });
       setOnline(d.is_online === true ? true : isOnline);
     }
     return r;
@@ -151,7 +226,7 @@ export default function DriverDashboard() {
     setGpsError("");
     const pos = await readGeolocation();
     if (!pos) { setGpsError("Lokasi tidak bisa dibaca — izinkan akses lokasi di browser."); return; }
-    const r = await postLocation(pos.coords.latitude, pos.coords.longitude, online);
+    const r = await postLocation(pos.coords.latitude, pos.coords.longitude, online, bearingFromFix(pos));
     if (!r.ok) setMsg("Lokasi terbaca, tapi belum terkirim — layanan lokasi belum aktif.");
   }
 
@@ -164,7 +239,7 @@ export default function DriverDashboard() {
       setMsg("Status ONLINE butuh lokasi GPS — izinkan akses lokasi di browser, lalu coba lagi.");
       return;
     }
-    const r = await postLocation(pos.coords.latitude, pos.coords.longitude, next);
+    const r = await postLocation(pos.coords.latitude, pos.coords.longitude, next, bearingFromFix(pos));
     if (!r.ok) {
       setMsg(r.error === "unavailable"
         ? "Status ONLINE belum bisa diubah — layanan driver belum aktif."
@@ -208,9 +283,17 @@ export default function DriverDashboard() {
     <>
       <h1>Dashboard driver</h1>
       <p className="lead">ID: {driver.id}{driver.name ? ` · ${driver.name}` : ""}</p>
+      {profile && (profile.vehicle_brand || profile.vehicle_plate) && (
+        <p className="lead">
+          Kendaraan: {profile.vehicle_brand || "—"}
+          {profile.vehicle_plate ? ` · Plat ${profile.vehicle_plate}` : ""}
+        </p>
+      )}
       {msg && <p>{msg}</p>}
       {loading && <p>Memuat dashboard…</p>}
       {apiDown && <p className="sheet-hint">Dashboard belum tersambung — layanan driver belum aktif. Data di bawah ini akan muncul begitu layanan berjalan.</p>}
+
+      <DriverOfferCard onRespond={() => loadAll(driver.id)} />
 
       <div className="grid grid-2">
         <div className="card">
@@ -228,6 +311,7 @@ export default function DriverDashboard() {
           {gps ? (
             <>
               <p>{gps.lat.toFixed(5)}, {gps.lng.toFixed(5)}</p>
+              {gps.bearing != null && <p>Arah: {Math.round(gps.bearing)}° (0° = utara)</p>}
               <p><FreshnessBadge updatedAt={gps.updated_at} serverFreshness={gps.freshness} /></p>
             </>
           ) : (

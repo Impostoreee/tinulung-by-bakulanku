@@ -48,7 +48,8 @@ export async function GET(request, context) {
   try {
     const { rows } = await query(
       `SELECT o.*, d.last_lat AS driver_last_lat, d.last_lng AS driver_last_lng,
-              d.last_location_at AS driver_last_location_at
+              d.last_location_at AS driver_last_location_at,
+              d.last_bearing AS driver_last_bearing
          FROM tinulung_orders o
          LEFT JOIN tinulung_drivers d ON d.id = o.driver_id
         WHERE o.id = $1 LIMIT 1`,
@@ -72,6 +73,7 @@ export async function GET(request, context) {
             last_lat: order.driver_last_lat,
             last_lng: order.driver_last_lng,
             last_location_at: order.driver_last_location_at,
+            last_bearing: order.driver_last_bearing,
           })
         : null;
 

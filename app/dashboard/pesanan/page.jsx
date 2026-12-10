@@ -11,6 +11,8 @@ import DriverTracker from "../../components/DriverTracker";
 import OrderChat from "../../components/OrderChat";
 import OrderRating from "../../components/OrderRating";
 import SosButton from "../../components/SosButton";
+import SearchingCountdown from "../../components/SearchingCountdown";
+import { useLeaveGuard } from "../../lib/leave-guard";
 
 // Riwayat pesanan dashboard: GET /api/tinulung/rides/history (header
 // x-tinulung-user) bila tersedia, fallback ke data lokal lama
@@ -41,6 +43,9 @@ function normalizeOrder(o, source) {
     catatan: o.note || o.catatan || "",
     at: o.created_at || o.at || null,
     driverAssigned: Boolean(o.driver_id),
+    driverName: o.driver_name || null,
+    driverVehicleBrand: o.driver_vehicle_brand || null,
+    driverVehiclePlate: o.driver_vehicle_plate || null,
     version: o.version ?? null,
   };
 }
@@ -53,6 +58,15 @@ export default function DashboardPesanan() {
   const [msg, setMsg] = useState("");
   const [openId, setOpenId] = useState(null);
   const [ratedIds, setRatedIds] = useState(new Set());
+
+  // Pengaman keluar halaman saat detail order yang dibuka masih
+  // SEARCHING (masih dicarikan driver) — pola Ayo-Jek: jangan sampai
+  // pelanggan pergi tanpa sadar saat pemesanan berjalan.
+  const openOrder = orders.find((o) => o.id === openId) || null;
+  useLeaveGuard(
+    Boolean(openOrder && openOrder.status === "SEARCHING"),
+    "Pesananmu masih dicarikan driver — yakin mau meninggalkan halaman ini? Pesanan tidak batal, tapi kamu tidak melihat perkembangannya.",
+  );
 
   useEffect(() => {
     if (!getSession()) { router.replace("/dashboard/masuk"); return; }
@@ -166,7 +180,15 @@ export default function DashboardPesanan() {
             {open && (
               <div style={{ marginTop: "1rem", borderTop: "1px solid var(--line)", paddingTop: "1rem" }}>
                 <p style={{ fontSize: "0.9rem" }}>Dipesan: {formatDateTime(o.at)}</p>
-                {o.driverAssigned && <p>Driver: sudah ditugaskan.</p>}
+                {o.status === "SEARCHING" && <SearchingCountdown createdAt={o.at} />}
+                {o.driverAssigned && (
+                  <p>
+                    Driver:{" "}
+                    {o.driverName || o.driverVehiclePlate
+                      ? `${o.driverName || "Driver"}${o.driverVehicleBrand ? ` · ${o.driverVehicleBrand}` : ""}${o.driverVehiclePlate ? ` · Plat ${o.driverVehiclePlate}` : ""}`
+                      : "sudah ditugaskan."}
+                  </p>
+                )}
                 {active && (
                   <>
                     <DriverTracker orderId={o.source === "api" ? o.id : null} pickup={pickup} dest={dest} />

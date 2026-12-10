@@ -51,6 +51,23 @@ function dotIcon(L, color, label) {
   });
 }
 
+// Ikon pin driver: lingkaran hijau + panah arah SVG yang berputar
+// mengikuti bearing (sudut arah 0–359,9 derajat, 0 = utara) — pola
+// Kemana: Position.angle. Bila bearing belum ada, tampil titik polos.
+// Panah memakai SVG (bukan karakter/emoji) sesuai disiplin ikon UI.
+function driverIcon(L, bearing) {
+  const hasBearing = Number.isFinite(bearing);
+  const arrow = hasBearing
+    ? `<span aria-hidden="true" style="display:block;transform:rotate(${bearing}deg);line-height:0"><svg width="13" height="13" viewBox="0 0 14 14" focusable="false"><polygon points="7,1 13,12 1,12" fill="#fff" /></svg></span>`
+    : "";
+  return L.divIcon({
+    className: "osm-driver-marker",
+    html: `<span title="Posisi driver" style="display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#16a34a;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.45)">${arrow}</span>`,
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
+  });
+}
+
 // Posisi driver diambil dari detail order:
 // d.driver_location = { lat, lng, updated_at, freshness, gps_age_seconds }.
 export default function DriverTracker({ orderId, pickup = null, dest = null, route = null, height = 300 }) {
@@ -63,7 +80,7 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
   const posRef = useRef(null);
   const [status, setStatus] = useState("loading"); // loading | ready | failed
   const [mapReady, setMapReady] = useState(false);
-  const [driverPos, setDriverPos] = useState(null); // {lat, lon, updated_at}
+  const [driverPos, setDriverPos] = useState(null); // {lat, lon, bearing, updated_at}
   const [driverAssigned, setDriverAssigned] = useState(false);
   const [apiDown, setApiDown] = useState(false);
 
@@ -74,7 +91,12 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
     pollIntervalMs: TRACK_POLL_MS,
     onLocation: (loc) => {
       if (!loc) return;
-      setDriverPos({ lat: loc.lat, lon: loc.lng, updated_at: loc.updated_at || null });
+      setDriverPos({
+        lat: loc.lat,
+        lon: loc.lng,
+        bearing: Number.isFinite(Number(loc.bearing)) ? Number(loc.bearing) : null,
+        updated_at: loc.updated_at || null,
+      });
       setDriverAssigned(true);
     },
   });
@@ -125,7 +147,13 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
       const lat = loc && Number(loc.lat ?? loc.latitude);
       const lon = loc && Number(loc.lon ?? loc.longitude ?? loc.lng);
       if (Number.isFinite(lat) && Number.isFinite(lon)) {
-        setDriverPos({ lat, lon, updated_at: loc.updated_at || loc.updatedAt || d.updated_at || null });
+        const b = Number(loc.bearing);
+        setDriverPos({
+          lat,
+          lon,
+          bearing: Number.isFinite(b) ? b : null,
+          updated_at: loc.updated_at || loc.updatedAt || d.updated_at || null,
+        });
       }
     })();
     return () => { cancelled = true; };
@@ -159,7 +187,8 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
   }, [pickup, dest, route, mapReady]);
 
   // Pin driver: dibuat sekali di layer sendiri, lalu dianimasikan
-  // (interpolasi halus ~1 detik) setiap kali posisi berubah.
+  // (interpolasi halus ~1 detik) setiap kali posisi berubah. Ikon
+  // diperbarui tiap update supaya panah arah mengikuti bearing terbaru.
   useEffect(() => {
     const map = mapRef.current;
     const layer = driverLayerRef.current;
@@ -168,11 +197,12 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
     const L = window.L;
     const to = { lat: driverPos.lat, lon: driverPos.lon };
     if (!markerRef.current) {
-      markerRef.current = L.marker([to.lat, to.lon], { icon: dotIcon(L, "#16a34a", "Posisi driver") }).addTo(layer);
+      markerRef.current = L.marker([to.lat, to.lon], { icon: driverIcon(L, driverPos.bearing) }).addTo(layer);
       posRef.current = to;
       map.panTo([to.lat, to.lon]);
       return;
     }
+    markerRef.current.setIcon(driverIcon(L, driverPos.bearing));
     const from = posRef.current || to;
     const start = performance.now();
     const duration = 1000;

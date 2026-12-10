@@ -139,6 +139,7 @@ export function useTinulungRealtime({
         cb.onLocation?.({
           lat: Number(loc.lat),
           lng: Number(loc.lng),
+          bearing: Number.isFinite(Number(loc.bearing)) ? Number(loc.bearing) : null,
           updated_at: loc.updated_at ?? null,
           freshness: loc.freshness ?? null,
           gps_age_seconds: loc.gps_age_seconds ?? null,
@@ -180,6 +181,7 @@ export function useTinulungRealtime({
       cb.onLocation?.({
         lat: Number(dl.lat),
         lng: Number(dl.lng),
+        bearing: Number.isFinite(Number(dl.bearing)) ? Number(dl.bearing) : null,
         updated_at: dl.updated_at,
         freshness: dl.freshness ?? null,
         gps_age_seconds: dl.gps_age_seconds ?? null,

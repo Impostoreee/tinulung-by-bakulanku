@@ -219,6 +219,11 @@ export function serializeOrder(row, { admin = false, driverLocation = null } = {
     payment_method: row.payment_method ?? null,
     status: row.status ?? null,
     driver_id: row.driver_id ?? null,
+    // Identitas driver untuk penumpang (identifikasi di titik jemput):
+    // nama + merk + plat kendaraan. Bukan info pendapatan / pembagian hasil.
+    driver_name: row.driver_name ?? null,
+    driver_vehicle_brand: row.driver_vehicle_brand ?? null,
+    driver_vehicle_plate: row.driver_vehicle_plate ?? null,
     // Posisi driver terakhir (diisi pemanggil via opsi driverLocation;
     // null bila belum ada / tidak boleh dilihat pihak ini). Hanya lat/lng
     // + kesegaran — tanpa info pendapatan / pembagian hasil.
@@ -283,16 +288,21 @@ export function gpsFreshnessOf(lastLocationAt) {
 }
 
 // Payload driver_location untuk respons ke pelanggan/driver/admin:
-// { lat, lng, updated_at, freshness, gps_age_seconds } atau null bila
-// driver belum pernah mengirim lokasi. Terima baris driver (last_lat /
-// last_lng / last_location_at) atau bentuk { lat, lng, updated_at }.
+// { lat, lng, bearing, updated_at, freshness, gps_age_seconds } atau null
+// bila driver belum pernah mengirim lokasi. Terima baris driver (last_lat /
+// last_lng / last_location_at / last_bearing) atau bentuk { lat, lng, bearing, updated_at }.
+// bearing = sudut arah 0–359,9 derajat (0 = utara), null bila belum ada.
 export function driverLocationPayload(driverRow) {
   if (!driverRow) return null;
   const lat = Number(driverRow.last_lat ?? driverRow.lat);
   const lng = Number(driverRow.last_lng ?? driverRow.lng ?? driverRow.lon);
   const updatedAt = driverRow.last_location_at ?? driverRow.updated_at ?? null;
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  return { lat, lng, updated_at: updatedAt, ...gpsFreshnessOf(updatedAt) };
+  const bearingRaw = Number(driverRow.last_bearing ?? driverRow.bearing);
+  const bearing = Number.isFinite(bearingRaw) && bearingRaw >= 0 && bearingRaw < 360
+    ? Math.round(bearingRaw * 10) / 10
+    : null;
+  return { lat, lng, bearing, updated_at: updatedAt, ...gpsFreshnessOf(updatedAt) };
 }
 
 // ---------- state machine order ----------
