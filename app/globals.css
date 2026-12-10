@@ -1779,3 +1779,160 @@ a.hb-mini:hover .hb-mini-icon, button.hb-mini:hover .hb-mini-icon { background: 
   background: #e8f1ff; color: var(--blue1);
   display: flex; align-items: center; justify-content: center; flex: none;
 }
+
+/* ============================================================
+   Halaman Promo & Voucher (10 Des 2026).
+   Pola "Promo buat kamu" + "Voucher & Paket" + "Punya kode
+   promo?" Gojek — TATA LETAK & ALUR saja, warna biru Tinulung,
+   tanpa aset/merek Gojek, tanpa promo/diskon/kode karangan.
+   Tinulung belum punya sistem promo/voucher (tidak ada tabel
+   promo): jumlah voucher 0 dan semua tab memakai keadaan kosong
+   yang jujur. Tab memakai .act-tabs/.act-chip yang sama seperti
+   Aktivitas (garis bawah biru, chip satu baris gulir).
+   ============================================================ */
+.pr-page { padding-bottom: 1rem; font-size: 0.875rem; }
+/* Header putih: kembali + judul (pola .act-head). */
+.pr-head {
+  display: flex; align-items: center; gap: 0.5rem;
+  margin: -1.5rem -1.25rem 0; padding: 1rem 1.25rem;
+  background: #fff; border-bottom: 1px solid var(--line);
+}
+.pr-back {
+  flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--ink);
+}
+.pr-back:hover { text-decoration: none; background: #eef4ff; }
+.pr-title { flex: 1; min-width: 0; font-size: 1.25rem; margin: 0; }
+/* Kartu ringkasan: dua sisi (voucher | langganan) dipisah garis
+   vertikal, pill kode promo di bawahnya dalam kartu yang sama. */
+.pr-summary {
+  background: #fff; border: 1px solid var(--line); border-radius: 28px;
+  box-shadow: 0 2px 10px rgba(15, 30, 61, 0.05);
+  padding: 1.25rem; margin-bottom: 1rem;
+}
+.pr-summary-top { display: flex; align-items: center; }
+.pr-summary-half {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.75rem;
+  background: none; border: 0; padding: 0.25rem 0; font: inherit;
+  text-align: left; cursor: pointer; min-height: 44px; color: var(--ink);
+}
+.pr-sum-icon {
+  flex: none; width: 56px; height: 56px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+}
+.pr-sum-icon--peach { background: #ffedd5; color: #ea580c; }
+.pr-sum-icon--blue { background: #e8f1ff; color: var(--blue1); }
+.pr-sum-text { display: flex; flex-direction: column; min-width: 0; }
+.pr-sum-big { font-size: 1rem; font-weight: 700; color: var(--ink); }
+.pr-sum-sub { font-size: 0.875rem; font-weight: 600; color: var(--blue1); }
+.pr-summary-div { width: 1px; align-self: stretch; background: var(--line); margin: 0 0.75rem; flex: none; }
+.pr-code-pill {
+  display: flex; align-items: center; gap: 0.75rem;
+  background: #f1f5fb; border: 1.5px solid var(--line); border-radius: 999px;
+  padding: 0.6rem 0.9rem; margin-top: 1rem; min-height: 52px; color: var(--ink);
+}
+.pr-code-pill:hover { text-decoration: none; border-color: var(--blue2); }
+.pr-code-badge {
+  flex: none; width: 36px; height: 36px; border-radius: 50%;
+  background: var(--ink); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+}
+.pr-code-pill-text { flex: 1; min-width: 0; font-weight: 600; color: var(--muted); }
+.pr-code-pill-chevron { color: var(--ink); flex: none; }
+/* Keadaan kosong tiap tab: judul + subteks di tengah, tombol
+   lebar penuh di bawah (pola tombol bawah Gojek). */
+.pr-empty {
+  text-align: center; padding: 1.5rem 0;
+  display: flex; flex-direction: column; align-items: center;
+  min-height: 55vh;
+}
+.pr-empty-art { margin-bottom: 1rem; }
+.pr-empty-title { font-size: 1.125rem; font-weight: 700; margin: 0 0 0.25rem; color: var(--ink); }
+.pr-empty-sub { color: var(--muted); font-size: 0.875rem; margin: 0 0 1rem; max-width: 32rem; }
+.pr-empty .btn { margin-top: auto; width: 100%; }
+
+/* Halaman "Punya kode promo?" (/dashboard/promo/kode) — tombol
+   kembali bundar + ilustrasi tiket + judul + input garis bawah +
+   tombol "VALIDASI KODEMU" di bawah (abu-abu bila kosong/disabled,
+   biru bila terisi). */
+.pr-code-page { display: flex; flex-direction: column; min-height: calc(100dvh - 12rem); padding-bottom: 1rem; }
+.pr-code-back {
+  width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid var(--line);
+  background: #fff; display: inline-flex; align-items: center; justify-content: center;
+  color: var(--ink); margin-bottom: 1.5rem;
+}
+.pr-code-back:hover { text-decoration: none; background: #eef4ff; }
+.pr-code-art { margin: 0 0 1.25rem; }
+.pr-code-title { font-size: 1.5rem; font-weight: 800; margin: 0 0 0.35rem; }
+.pr-code-sub { color: var(--ink); font-size: 1rem; margin: 0 0 1.5rem; }
+.pr-code-field { position: relative; display: flex; align-items: center; }
+.pr-code-input {
+  flex: 1; min-width: 0; border: 0; border-bottom: 2px solid var(--ink);
+  border-radius: 0; background: transparent; font: inherit;
+  font-size: 1.25rem; font-weight: 600; color: var(--ink);
+  padding: 0.5rem 2.25rem 0.5rem 0; text-transform: uppercase; outline: none;
+}
+.pr-code-input:focus { border-bottom-color: var(--blue2); }
+.pr-code-clear {
+  position: absolute; right: 0; width: 44px; height: 44px; border-radius: 50%;
+  background: #eef2f9; border: 0; display: flex; align-items: center; justify-content: center;
+  color: var(--muted); cursor: pointer;
+}
+.pr-code-error { color: #d92d20; font-size: 0.875rem; margin: 0.5rem 0 0; }
+.pr-code-submit { margin-top: auto; width: 100%; text-transform: uppercase; letter-spacing: 0.02em; }
+
+/* Kartu voucher (tab Voucher): banner gradasi biru buatan Tinulung
+   + teks diskon besar + isi kartu (layanan berlaku, masa berlaku,
+   tombol "Pakai"). Ketuk kartu -> bottom sheet detail S&K. */
+.pr-voucher {
+  background: #fff; border: 1px solid var(--line); border-radius: 18px;
+  box-shadow: 0 2px 10px rgba(15, 30, 61, 0.05);
+  overflow: hidden; margin-bottom: 1rem; cursor: pointer;
+}
+.pr-voucher-banner {
+  position: relative; overflow: hidden;
+  background: linear-gradient(135deg, var(--blue1), var(--blue2));
+  color: #fff; padding: 1.25rem;
+}
+.pr-voucher-banner::after {
+  content: ""; position: absolute; right: -2.5rem; top: -2.5rem;
+  width: 8rem; height: 8rem; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+}
+.pr-voucher-badge {
+  display: inline-block; background: #fff; color: var(--blue1);
+  font-size: 0.8rem; font-weight: 700; border-radius: 999px;
+  padding: 0.2rem 0.65rem; margin-bottom: 0.5rem;
+}
+.pr-voucher-disc { font-size: 1.5rem; font-weight: 800; margin: 0; color: #fff; line-height: 1.2; }
+.pr-voucher-body {
+  display: flex; align-items: center; gap: 0.75rem;
+  padding: 1rem 1.25rem;
+}
+.pr-voucher-meta { flex: 1; min-width: 0; }
+.pr-voucher-services { font-size: 0.9rem; font-weight: 700; margin: 0; color: var(--ink); }
+.pr-voucher-validity {
+  display: flex; align-items: center; gap: 0.35rem;
+  font-size: 0.8125rem; color: var(--muted); margin: 0.25rem 0 0;
+}
+.pr-voucher-pakai { flex: none; padding: 0.6rem 1.2rem; }
+/* Detail voucher di bottom sheet: banner yang sama + S&K. */
+.pr-detail-banner {
+  position: relative; overflow: hidden;
+  background: linear-gradient(135deg, var(--blue1), var(--blue2));
+  color: #fff; border-radius: 18px; padding: 1.25rem; margin-bottom: 1rem;
+}
+.pr-detail-banner::after {
+  content: ""; position: absolute; right: -2.5rem; top: -2.5rem;
+  width: 8rem; height: 8rem; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+}
+.pr-detail-meta {
+  display: flex; align-items: center; gap: 0.35rem;
+  font-size: 0.9rem; color: var(--ink); margin: 0 0 0.35rem;
+}
+.pr-detail-label { font-size: 0.9rem; font-weight: 700; margin: 1rem 0 0.5rem; color: var(--ink); }
+.pr-detail-terms { padding-left: 1.25rem; margin: 0 0 1rem; }
+.pr-detail-terms li { font-size: 0.9rem; color: var(--ink); line-height: 1.6; margin-bottom: 0.5rem; }
+.pr-detail-pakai { width: 100%; }

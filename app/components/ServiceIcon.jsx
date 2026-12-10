@@ -241,6 +241,15 @@ const PATHS = {
       <path d="M12 5v14" />
     </>
   ),
+  // Persen (ikon voucher di halaman Promo & Voucher, 10 Des 2026):
+  // garis miring + dua lingkaran — lucide "percent".
+  percent: (
+    <>
+      <path d="M19 5 5 19" />
+      <circle cx="6.5" cy="6.5" r="2.5" />
+      <circle cx="17.5" cy="17.5" r="2.5" />
+    </>
+  ),
   dots: (
     <>
       <circle cx="12" cy="12" r="1" />

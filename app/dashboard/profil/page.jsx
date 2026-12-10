@@ -19,8 +19,11 @@ import { useLogout } from "../../components/AuthMenu";
 // sama seperti halaman Dompet). Bila API poin belum menjawab, strip
 // menampilkan "Poin belum bisa dimuat" — tidak pernah angka 0 atau
 // angka contoh seolah-olah itu saldo poin.
-// Baris ber-badge "Segera" (Promo & voucher, Ajak teman) memang belum
-// ada fiturnya — tidak bisa diketuk. Baris "Alamat tersimpan" menaut
+// Baris "Promo & voucher" menaut ke /dashboard/promo (10 Des 2026)
+// — halamannya berisi struktur gaya Gojek dengan isi yang jujur
+// (0 voucher, keadaan kosong); sistem promo sungguhan belum ada.
+// Baris ber-badge "Segera" (Ajak teman) memang belum ada fiturnya
+// — tidak bisa diketuk. Baris "Alamat tersimpan" menaut
 // ke /dashboard/alamat (10 Des 2026).
 // Baris "Keamanan akun" menaut ke /dashboard/keamanan (alur reset kata
 // sandi pindah ke sana, 10 Des 2026).
@@ -501,7 +504,7 @@ export default function DashboardProfil() {
 
       <Section title="Aktivitas di Tinulung">
         <Row icon="history" label="Aktivitas" href="/dashboard/aktivitas" />
-        <Row icon="tag" label="Promo & voucher" soon />
+        <Row icon="tag" label="Promo & voucher" href="/dashboard/promo" />
       </Section>
 
       <Section title="Lebih banyak dari Tinulung">
