@@ -91,6 +91,41 @@ export async function POST(request) {
   }
   const durationMin = body.duration_min != null ? Math.max(1, Math.round(Number(body.duration_min))) : null;
 
+  // Order untuk orang lain (guest) + order terjadwal (alur bertahap gaya
+  // Uber, 10 Des 2026). Guest: nama & nomor HP harus berpasangan; nomor
+  // minimal 9 digit angka setelah dibersihkan dari spasi/tanda.
+  // scheduled_at: bila ada harus tanggal valid, di masa depan, maks 30
+  // hari ke depan. Batasan layanan yang sudah ada (dhemat, tmart/tshop,
+  // T-Food) tetap berlaku apa adanya — termasuk untuk order terjadwal.
+  const guestName = body.guest_name != null ? String(body.guest_name).trim() : null;
+  const guestPhone = body.guest_phone != null ? String(body.guest_phone).trim() : null;
+  const guestNameSet = Boolean(guestName);
+  const guestPhoneSet = Boolean(guestPhone);
+  if (guestNameSet !== guestPhoneSet) {
+    return fail("Nama dan nomor HP penumpang harus diisi berpasangan (keduanya diisi bila order untuk orang lain).", 400, "INVALID_BODY");
+  }
+  if (guestPhoneSet && guestPhone.replace(/\D/g, "").length < 9) {
+    return fail("Nomor HP penumpang minimal 9 digit angka.", 400, "INVALID_BODY");
+  }
+  let scheduledAt = null;
+  if (body.scheduled_at != null && String(body.scheduled_at).trim() !== "") {
+    const parsed = new Date(String(body.scheduled_at).trim());
+    if (Number.isNaN(parsed.getTime())) {
+      return fail("scheduled_at harus tanggal yang valid (format ISO 8601).", 400, "INVALID_BODY");
+    }
+    const nowMs = Date.now();
+    if (parsed.getTime() <= nowMs) {
+      return fail("Waktu penjemputan harus di masa depan.", 400, "INVALID_BODY");
+    }
+    if (parsed.getTime() > nowMs + 30 * 24 * 60 * 60 * 1000) {
+      return fail("Waktu penjemputan maksimal 30 hari ke depan.", 400, "INVALID_BODY");
+    }
+    scheduledAt = parsed.toISOString();
+  }
+  // Order terjadwal dibuat berstatus SCHEDULED (belum dicarikan driver);
+  // order biasa tetap SEARCHING seperti sebelumnya.
+  const initialStatus = scheduledAt ? "SCHEDULED" : "SEARCHING";
+
   const fare = await calculateFare(serviceKey, distanceKm);
   if (!fare) return fail("Layanan ini belum punya tarif.", 400, "NO_TARIFF");
 
@@ -102,8 +137,9 @@ export async function POST(request) {
           destination_address, destination_lat, destination_lng,
           distance_km, duration_min, fare_snapshot, total_fare,
           payment_method, status, version,
-          store_name, shopping_list, goods_estimate, package_weight_kg)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'SEARCHING',1,$17,$18,$19,$20)
+          store_name, shopping_list, goods_estimate, package_weight_kg,
+          guest_name, guest_phone, scheduled_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,1,$18,$19,$20,$21,$22,$23,$24)
        RETURNING *`,
       [
         customer.id,
@@ -122,20 +158,24 @@ export async function POST(request) {
         JSON.stringify(fare.snapshot),
         fare.total,
         paymentMethod,
+        initialStatus,
         storeName,
         shoppingList,
         goodsEstimate,
         packageWeightKg,
+        guestNameSet ? guestName : null,
+        guestPhoneSet ? guestPhone : null,
+        scheduledAt,
       ],
     );
     const order = rows[0];
     await writeStateLog(query, {
       order_id: order.id,
       from_status: null,
-      to_status: "SEARCHING",
+      to_status: initialStatus,
       actor_id: customer.id,
       actor_role: "CUSTOMER",
-      note: "Order dibuat.",
+      note: scheduledAt ? "Order terjadwal dibuat." : "Order dibuat.",
     }).catch(() => {});
     // Respons TANPA info driver/pendapatan (driver belum ditugaskan).
     return ok({ order: serializeOrder(order) }, 201);

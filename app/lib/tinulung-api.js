@@ -183,6 +183,7 @@ export function driverHeaders() {
 // dipetakan ke SEARCHING agar komponen baru bisa dipakai di kedua sumber).
 export const ORDER_STATUS_LABEL = {
   SEARCHING: "Mencari driver",
+  SCHEDULED: "Terjadwal",
   ASSIGNED: "Driver ditemukan",
   ARRIVED: "Driver sudah tiba",
   IN_TRIP: "Dalam perjalanan",

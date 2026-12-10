@@ -42,6 +42,10 @@ function normalizeOrder(o, source) {
     pay: o.payment_method || o.pay || "",
     catatan: o.note || o.catatan || "",
     at: o.created_at || o.at || null,
+    // Order guest + terjadwal (012): nama/HP penumpang + waktu jemput.
+    guestName: o.guest_name ?? null,
+    guestPhone: o.guest_phone ?? null,
+    scheduledAt: o.scheduled_at ?? null,
     driverAssigned: Boolean(o.driver_id),
     driverName: o.driver_name || null,
     driverVehicleBrand: o.driver_vehicle_brand || null,
@@ -157,7 +161,7 @@ export default function DashboardPesanan() {
         const completed = o.status === "COMPLETED";
         const isRated = ratedIds.has(o.id);
         const showRating = completed && !isRated;
-        const cancellable = o.status === "SEARCHING" || o.status === "ASSIGNED" || o.status === "ARRIVED" || o.rawStatus === "Menunggu driver";
+        const cancellable = o.status === "SCHEDULED" || o.status === "SEARCHING" || o.status === "ASSIGNED" || o.status === "ARRIVED" || o.rawStatus === "Menunggu driver";
         const pickup = o.jemputLat != null && o.jemputLon != null ? { lat: o.jemputLat, lon: o.jemputLon, label: o.jemput } : null;
         const dest = o.tujuanLat != null && o.tujuanLon != null ? { lat: o.tujuanLat, lon: o.tujuanLon, label: o.tujuan } : null;
         return (
@@ -180,6 +184,12 @@ export default function DashboardPesanan() {
             {open && (
               <div style={{ marginTop: "1rem", borderTop: "1px solid var(--line)", paddingTop: "1rem" }}>
                 <p style={{ fontSize: "0.9rem" }}>Dipesan: {formatDateTime(o.at)}</p>
+                {o.status === "SCHEDULED" && o.scheduledAt && (
+                  <p style={{ fontSize: "0.9rem" }}>Dijadwalkan berangkat: {formatDateTime(o.scheduledAt)}</p>
+                )}
+                {o.guestName && (
+                  <p style={{ fontSize: "0.9rem" }}>Untuk: {o.guestName}{o.guestPhone ? ` · ${o.guestPhone}` : ""}</p>
+                )}
                 {o.status === "SEARCHING" && <SearchingCountdown createdAt={o.at} />}
                 {o.driverAssigned && (
                   <p>

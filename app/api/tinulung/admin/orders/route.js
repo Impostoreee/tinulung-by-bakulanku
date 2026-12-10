@@ -1,5 +1,5 @@
 // GET /api/tinulung/admin/orders — admin only.
-// Order live: SEARCHING / ASSIGNED / ARRIVED / IN_TRIP.
+// Order live: SCHEDULED / SEARCHING / ASSIGNED / ARRIVED / IN_TRIP.
 // ?status= (satu status live) & paginasi. Admin melihat fare_snapshot lengkap.
 import { ok, fail, pagination, pageMeta, serializeOrder, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
 import { requireAdmin } from "../../../../lib/tinulung-auth.js";

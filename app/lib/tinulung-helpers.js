@@ -220,6 +220,16 @@ export function serializeOrder(row, { admin = false, driverLocation = null } = {
     shopping_list: row.shopping_list ?? null,
     goods_estimate: row.goods_estimate ?? null,
     package_weight_kg: row.package_weight_kg != null ? Number(row.package_weight_kg) : null,
+    // Order untuk orang lain (guest): nama penumpang tampil apa adanya —
+    // driver yang ditugaskan ke order ini perlu melihat nama guest (bukan
+    // nama pemilik akun) saat menjemput. Nomor HP guest termasker seperti
+    // customer_phone (pola yang sama: nomor lengkap tidak pernah keluar
+    // lewat serializeOrder; bila Andrea memutuskan driver boleh melihat
+    // nomor guest lengkap, itu perubahan terpisah).
+    guest_name: row.guest_name ?? null,
+    guest_phone: maskPhone(row.guest_phone),
+    // Waktu penjemputan yang diinginkan (order terjadwal); null = langsung.
+    scheduled_at: row.scheduled_at ?? null,
     fare: admin ? snap : publicFareSnapshot(snap),
     total_fare: row.total_fare ?? null,
     payment_method: row.payment_method ?? null,
@@ -316,6 +326,9 @@ export function driverLocationPayload(driverRow) {
 
 // ---------- state machine order ----------
 export const ORDER_TRANSITIONS = {
+  // SCHEDULED: hanya ke SEARCHING (aktivasi saat waktunya tiba) atau
+  // CANCELLED (batal sebelum aktif) — sama dengan trigger DB (012).
+  SCHEDULED: ["SEARCHING", "CANCELLED"],
   SEARCHING: ["ASSIGNED", "CANCELLED"],
   ASSIGNED: ["ARRIVED", "CANCELLED"],
   ARRIVED: ["IN_TRIP", "CANCELLED"],
@@ -324,7 +337,9 @@ export const ORDER_TRANSITIONS = {
   CANCELLED: [],
 };
 
-export const ACTIVE_ORDER_STATUSES = ["SEARCHING", "ASSIGNED", "ARRIVED", "IN_TRIP"];
+// SCHEDULED ikut "live" di daftar admin (belum jalan tapi menunggu
+// aktivasi) — order terjadwal harus terlihat admin sebelum waktunya tiba.
+export const ACTIVE_ORDER_STATUSES = ["SCHEDULED", "SEARCHING", "ASSIGNED", "ARRIVED", "IN_TRIP"];
 
 export async function writeStateLog(clientOrQueryFn, { order_id, from_status, to_status, actor_id, actor_role, note = null }) {
   const q =
@@ -371,12 +386,15 @@ export async function ledgerBalance(clientOrQueryFn, account) {
 }
 
 // ---------- batal order (dipakai PATCH status + POST /cancel) ----------
-// Hanya dari SEARCHING/ASSIGNED/ARRIVED. Bila order sudah dibayar Saldo
+// Hanya dari SCHEDULED/SEARCHING/ASSIGNED/ARRIVED. SCHEDULED bisa dibatalkan
+// sebelum diaktifkan (belum ada driver, belum ada pembayaran Saldo yang
+// tercatat — refund di bawah tetap aman karena memeriksa ledger dulu).
+// Bila order sudah dibayar Saldo
 // (ada entri ledger pay:<order_id>), refund penuh ke dompet pelanggan
 // dengan idempotency key refund:<order_id>. Tunai/QRIS tidak di-refund
 // lewat jalur ini (tunai belum dibayar; QRIS belum live).
 export async function cancelOrderInTx(client, order, actor) {
-  if (!["SEARCHING", "ASSIGNED", "ARRIVED"].includes(order.status)) {
+  if (!["SCHEDULED", "SEARCHING", "ASSIGNED", "ARRIVED"].includes(order.status)) {
     const err = new Error(`Order berstatus ${order.status} tidak bisa dibatalkan.`);
     err.code = "INVALID_TRANSITION";
     throw err;

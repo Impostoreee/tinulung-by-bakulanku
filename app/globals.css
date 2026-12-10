@@ -871,3 +871,56 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
   .fare-table-wrap { display: none; }
   .fare-cards { display: flex; flex-direction: column; gap: 0.6rem; }
 }
+
+/* ============================================================
+   Wizard pemesanan bertahap QuickOrder (10 Des 2026).
+   Indikator langkah + navigasi + ringkasan + panel login/error.
+   Identitas biru Bakulanku (#274BA7 -> #1B9BFF); tombol min 44px.
+   ============================================================ */
+.qo-steps {
+  list-style: none; margin: 0 0 0.25rem; padding: 0.75rem 0 0;
+  display: flex; gap: 0.35rem;
+}
+.qo-steps li { flex: 1; min-width: 0; }
+.qo-steps li button {
+  width: 100%; min-height: 44px; display: flex; flex-direction: column;
+  align-items: center; gap: 0.3rem; background: none; border: 0;
+  font: inherit; color: var(--muted); cursor: pointer; padding: 0.25rem 0;
+}
+.qo-steps li button:disabled { cursor: default; }
+.qo-step-num {
+  width: 2rem; height: 2rem; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: #eaf3ff; color: var(--blue1); font-weight: 800; font-size: 0.95rem;
+  border: 1.5px solid var(--line); flex-shrink: 0;
+}
+.qo-steps li.current .qo-step-num {
+  background: linear-gradient(135deg, var(--blue1), var(--blue2));
+  color: #fff; border-color: transparent;
+}
+.qo-steps li.done .qo-step-num { background: #eaf3ff; color: var(--blue1); }
+.qo-step-title { font-size: 0.72rem; font-weight: 600; text-align: center; line-height: 1.2; }
+.qo-steps li.current .qo-step-title { color: var(--blue1); font-weight: 800; }
+.qo-step-count { color: var(--muted); font-size: 0.9rem; margin: 0 0 0.75rem; }
+.qo-nav { display: flex; gap: 0.75rem; margin-top: 1rem; align-items: stretch; }
+.qo-nav .btn { flex: 1; justify-content: center; }
+.qo-nav .btn-ghost { flex: 0 0 auto; }
+.qo-error {
+  color: #b91c1c; background: #fef2f2; border: 1.5px solid #fecaca;
+  border-radius: 12px; padding: 0.9rem 1rem; margin: 0.75rem 0 0;
+}
+.qo-login {
+  background: #f2f8ff; border: 1.5px solid var(--blue2);
+  border-radius: 16px; padding: 1rem; margin-top: 1rem;
+}
+.qo-login p { margin: 0 0 0.5rem; }
+.qo-login .qo-nav { margin-top: 0.75rem; }
+.qo-summary {
+  background: #f4f7fd; border: 1.5px solid var(--line);
+  border-radius: 16px; padding: 0.9rem 1rem; margin-top: 0.5rem;
+}
+.qo-summary p { margin: 0.15rem 0; }
+.qo-summary p:first-child { font-size: 1rem; }
+@media (max-width: 900px) {
+  .qo-step-title { font-size: 0.68rem; }
+}

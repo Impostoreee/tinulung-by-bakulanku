@@ -9,13 +9,16 @@ export const metadata = { title: "Beranda | Tinulung" };
 // ikon bulat biru muda + nama; T-Food ber-badge "Segera" dan tidak
 // bisa diklik. Tarif tidak tampil di ubin ini — total tarif tampil
 // di menu Pesan setelah layanan dipilih.
+// Tiap ubin mengarah ke /pesan-cepat dengan param ?service=<id>:
+// QuickOrder memakai id itu sebagai layanan awal (kelompok layanannya
+// di sisi QuickOrder). T-Food (service: null) tidak bisa diklik.
 const SERVICE_TILES = [
-  { name: "T-Bike", icon: "motor", href: "/pesan-cepat", comingSoon: false },
-  { name: "T-Car", icon: "car", href: "/pesan-cepat", comingSoon: false },
-  { name: "T-Delivere", icon: "box", href: "/pesan-cepat", comingSoon: false },
-  { name: "T-Mart", icon: "home", href: "/pesan-cepat", comingSoon: false },
-  { name: "T-Shop", icon: "tag", href: "/pesan-cepat", comingSoon: false },
-  { name: "T-Food", icon: "food", href: null, comingSoon: true },
+  { name: "T-Bike", icon: "motor", service: "motor", comingSoon: false },
+  { name: "T-Car", icon: "car", service: "hemat", comingSoon: false },
+  { name: "T-Delivere", icon: "box", service: "dmotor", comingSoon: false },
+  { name: "T-Mart", icon: "home", service: "tmart", comingSoon: false },
+  { name: "T-Shop", icon: "tag", service: "tshop", comingSoon: false },
+  { name: "T-Food", icon: "food", service: null, comingSoon: true },
 ];
 
 // Langkah cara pesan — wording sama dengan pratinjau gaya Gojek.
@@ -59,7 +62,7 @@ export default function Beranda() {
               <span className="svc-tile-name">{t.name}</span>
             </div>
           ) : (
-            <Link className="svc-tile" key={t.name} href={t.href} aria-label={`Pesan ${t.name}`}>
+            <Link className="svc-tile" key={t.name} href={`/pesan-cepat?service=${t.service}`} aria-label={`Pesan ${t.name}`}>
               <span className="svc-tile-badge" aria-hidden="true" />
               <span className="svc-tile-icon"><ServiceIcon name={t.icon} size={34} /></span>
               <span className="svc-tile-name">{t.name}</span>
