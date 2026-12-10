@@ -216,7 +216,7 @@ export const adminDict = {
       "Ubah tarif dasar, per-km, dan minimum per layanan. Berlaku untuk order baru — order yang sudah berjalan tidak berubah.",
     "adm.tar.surgeTitle": "Surge selalu 1.00 (nonaktif).",
     "adm.tar.surgeBody":
-      "Tinulung tidak memakai lonjakan tarif — server selalu memaksa surge_multiplier 1.00 dan komisi platform 5%, tidak bisa diubah di sini.",
+      "Tinulung tidak memakai lonjakan tarif — server selalu memaksa surge_multiplier 1.00 dan komisi platform mengikuti layanan (5% biasa, 10% T-Delivere besar), tidak bisa diubah di sini.",
     "adm.tar.loading": "Memuat tarif…",
     "adm.tar.apiDown":
       "Tarif dari server belum bisa dimuat — layanan admin belum aktif. Nilai di bawah ini adalah tarif yang sedang berlaku di website (bukan dari server) dan belum bisa diubah sampai layanan aktif.",
@@ -434,7 +434,7 @@ export const adminDict = {
       "Change base, per-km, and minimum fares per service. Applies to new orders — orders already in progress do not change.",
     "adm.tar.surgeTitle": "Surge is always 1.00 (inactive).",
     "adm.tar.surgeBody":
-      "Tinulung does not use surge pricing — the server always forces surge_multiplier 1.00 and a 5% platform commission, which cannot be changed here.",
+      "Tinulung does not use surge pricing — the server always forces surge_multiplier 1.00 and a per-service platform commission (5% regular, 10% large T-Delivere), which cannot be changed here.",
     "adm.tar.loading": "Loading fares…",
     "adm.tar.apiDown":
       "Fares from the server could not be loaded — the admin service is not active yet. The values below are the fares currently in effect on the website (not from the server) and cannot be changed until the service is active.",

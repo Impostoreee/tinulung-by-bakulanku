@@ -116,7 +116,7 @@ function TariffBody({ pin }) {
                 <input type="number" min={0} step={100} value={row.minimum_fare ?? ""} onChange={(e) => setRow(s.id, "minimum_fare", e.target.value)} placeholder={t("adm.tar.minPlaceholder")} />
               </div>
             </div>
-            <p>{t("adm.tar.surge")} <strong>{t("adm.tar.surgeValue")}</strong> · {t("adm.tar.commission")} <strong>5%</strong></p>
+            <p>{t("adm.tar.surge")} <strong>{t("adm.tar.surgeValue")}</strong> · {t("adm.tar.commission")} <strong>{s.commission ?? 5}%</strong></p>
             <p style={{ fontSize: "0.9rem" }}>{t("adm.tar.example")} {rupiah(Math.max(base + perKm * 5, minimum))}</p>
             <button type="button" className="btn" disabled={saving === s.id || apiDown} onClick={() => save(s.id)}>
               {saving === s.id ? t("adm.common.saving") : t("adm.tar.saveBtn")}

@@ -15,7 +15,7 @@ import { serverErr } from "../../../lib/i18n/server-errors";
 import { getDriver, isAdmin } from "../../../lib/tinulung-auth.js";
 import { query } from "../../../lib/tinulung-db.js";
 
-const VEHICLE_TYPES = ["MOTOR", "MOBIL"];
+const VEHICLE_TYPES = ["MOTOR", "MOBIL", "PICKUP", "VAN", "BOX", "ENGKEL", "CDD", "FUSO"];
 // Kategori kendaraan: 'standard' (semua kendaraan) atau 'comfort'
 // (motor besar: NMAX, PCX, Aerox, ADV, Vario 160, dsb.). Comfort hanya
 // untuk MOTOR — T-Bike Comfort hanya didispatch ke driver MOTOR + comfort.

@@ -12,6 +12,8 @@ const TILE_GROUP = {
   motor: "motor", bike_comfort: "motor",
   hemat: "hemat", xl: "hemat",
   dmotor: "dmotor", dmobil: "dmotor", dhemat: "dmotor",
+  dpickup: "dmotor", dbox: "dmotor", dvan: "dmotor",
+  dcde: "dmotor", dcdd: "dmotor", dfuso: "dmotor",
   tmart: "tmart", tshop: "tshop",
 };
 

@@ -34,7 +34,24 @@ async function findEligibleDrivers(client, orderId, serviceKey) {
   // sebelumnya. CATATAN: kolom vehicle_category ditambahkan migrasi 011 —
   // migrasi HARUS sudah jalan sebelum deploy ini (pola yang sama seperti
   // migrasi 007–010).
+  // Jenis kendaraan per layanan (Andrea 11 Des 2026): T-Delivere besar
+  // hanya ke driver dengan kendaraan sejenis (Pickup/Box/Van/Engkel/
+  // CDD/Fuso); Delivere Motor/Mobil/Hemat ke MOTOR/MOBIL sejenis.
+  // Layanan penumpang tanpa filter kendaraan (aturan lama). null =
+  // tanpa filter.
+  const SERVICE_VEHICLE_TYPES = {
+    dmotor: ["MOTOR"],
+    dmobil: ["MOBIL"],
+    dhemt: ["MOTOR"],
+    dpickup: ["PICKUP"],
+    dbox: ["BOX"],
+    dvan: ["VAN"],
+    dcde: ["ENGKEL"],
+    dcdd: ["CDD"],
+    dfuso: ["FUSO"],
+  };
   const comfortOnly = serviceKey === "bike_comfort";
+  const vehicleTypes = SERVICE_VEHICLE_TYPES[serviceKey] ?? null;
   const { rows } = await client.query(
     `SELECT d.id, d.name, d.vehicle_type, d.vehicle_brand, d.vehicle_plate,
             d.vehicle_category,
@@ -45,6 +62,7 @@ async function findEligibleDrivers(client, orderId, serviceKey) {
         AND d.last_lat IS NOT NULL AND d.last_lng IS NOT NULL
         AND d.last_location_at >= now() - interval '${GPS_FRESH_SECONDS} seconds'
         AND ($2::boolean IS FALSE OR (d.vehicle_type = 'MOTOR' AND d.vehicle_category = 'comfort'))
+        AND ($5::text[] IS NULL OR d.vehicle_type = ANY ($5::text[]))
         AND NOT EXISTS (
           SELECT 1 FROM tinulung_orders o
            WHERE o.driver_id = d.id
@@ -65,7 +83,7 @@ async function findEligibleDrivers(client, orderId, serviceKey) {
             AND latest.status = 'APPROVED'
             AND (latest.expires_at IS NULL OR latest.expires_at > now())
         ) = $4`,
-    [orderId, comfortOnly, REQUIRED_DOCS, REQUIRED_DOCS.length],
+    [orderId, comfortOnly, REQUIRED_DOCS, REQUIRED_DOCS.length, vehicleTypes],
   );
   return rows;
 }

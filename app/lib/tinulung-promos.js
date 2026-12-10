@@ -5,10 +5,11 @@
 // /api/tinulung/orders (promo_id opsional).
 //
 // ATURAN BAGI HASIL (DIPUTUSKAN — perlu koreksi Andrea bila salah):
-// bagi hasil driver 95% / Bakulanku 5% dihitung dari TOTAL YANG
+// bagi hasil driver / Bakulanku dihitung dari TOTAL YANG
 // DIBAYAR pelanggan, yaitu total_fare SETELAH diskon (bukan tarif
 // sebelum diskon). Alasannya: wallet/pay dan pembatalan menghitung
-// driverShare = round(total_fare * 0.95) dari kolom total_fare —
+// driverShare dari kolom total_fare dengan komisi per layanan
+// (5% biasa, 10% T-Delivere besar) —
 // begitu order dibuat dengan total_fare yang sudah didiskon, bagi
 // hasil otomatis mengikuti total bayar. Artinya potongan voucher
 // ditanggung BERSAMA driver dan Tinulung secara proporsional

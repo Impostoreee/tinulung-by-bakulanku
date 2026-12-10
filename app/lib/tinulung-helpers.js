@@ -4,6 +4,7 @@
 
 import { query, withTransaction, isDbNotConfigured } from "./tinulung-db.js";
 import { serverErr } from "./i18n/server-errors.js";
+import { getCommissionPercent, resolveServiceKey } from "./tinulung-fare.js";
 
 // ---------- respons ----------
 export function ok(data, status = 200) {
@@ -497,7 +498,10 @@ export async function cancelOrderInTx(client, order, actor) {
     );
     if (paid.rows.length > 0) {
       const total = Number(order.total_fare) || 0;
-      const driverShare = Math.round(total * 0.95);
+      // Balikkan bagi hasil yang SAMA seperti saat pembayaran: komisi
+      // mengikuti layanan (5% biasa, 10% T-Delivere besar).
+      const commissionPct = await getCommissionPercent(resolveServiceKey(order.service_type, order.variant));
+      const driverShare = Math.round(total * (1 - commissionPct / 100));
       const platformShare = total - driverShare;
       const credit = await insertLedger(client, {
         account: `CUSTOMER_WALLET:${order.customer_id}`,

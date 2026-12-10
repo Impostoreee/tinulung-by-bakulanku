@@ -34,14 +34,28 @@
 // bisa ubah tanpa deploy; bila DB/tabel belum ada, fallback ke konstanta
 // di bawah (angka yang sama persis dengan app/lib/fares.js).
 // Surge JANGAN diaktifkan: surge_multiplier selalu 1.00.
-// Bagi hasil: 95% driver / 5% Bakulanku (platform_commission_percent = 5).
+// Bagi hasil: layanan biasa 95% driver / 5% Bakulanku; T-Delivere
+// besar (Pickup/Box/Van/Engkel/CDD/Fuso) 90% driver / 10% Bakulanku
+// (Andrea 11 Des 2026 04:48 WIB) — platform_commission_percent per
+// layanan di bawah; getCommissionPercent() membacanya.
 // JANGAN tampilkan base_fare / per_km_rate ke pelanggan — hanya total.
 // T-Food ("Segera") belum punya tarif: calculateFare mengembalikan null.
 import { query } from "./tinulung-db.js";
 
 export const SURGE_MULTIPLIER = 1.0;
+// Komisi default layanan biasa (5%). Layanan besar punya komisi sendiri
+// di FALLBACK_TARIFFS — pakai getCommissionPercent(serviceKey).
 export const COMMISSION_PERCENT = 5;
 export const DRIVER_SHARE_PERCENT = 95;
+
+// Komisi platform (%) untuk satu layanan, dari tarifnya (DB bila ada
+// barisnya, fallback bila tidak). Dipakai pembagian hasil di
+// wallet/pay dan refund pembatalan — jangan hardcode 0.95 lagi.
+export async function getCommissionPercent(serviceKey) {
+  const t = await getTariff(serviceKey);
+  const pct = Number(t?.platform_commission_percent ?? COMMISSION_PERCENT);
+  return Number.isFinite(pct) && pct >= 0 && pct <= 100 ? pct : COMMISSION_PERCENT;
+}
 
 // service_key = id layanan di app/lib/fares.js. service_type/variant = nama
 // yang tampil ke pelanggan (T-Bike / T-Car / T-Delivere).
@@ -157,6 +171,98 @@ export const FALLBACK_TARIFFS = {
     surge_multiplier: 1.0,
     is_active: true,
   },
+  // T-Delivere Pickup/Box/Van/Engkel/CDD/Fuso (Andrea 11 Des 2026
+  // 04:44 WIB; tarif ~20% di bawah Deliveree, lihat app/lib/fares.js).
+  dpickup: {
+    service_key: "dpickup",
+    service_type: "T-Delivere",
+    variant: "Pickup",
+    service_label: "T-Delivere — Pickup",
+    base_fare: 50000,
+    per_km_rate: 5500,
+    tier_threshold_km: 10,
+    per_km_rate_after_tier: 5000,
+    per_minute_rate: 0,
+    minimum_fare: 50000,
+    platform_commission_percent: 10,
+    surge_multiplier: 1.0,
+    is_active: true,
+  },
+  dbox: {
+    service_key: "dbox",
+    service_type: "T-Delivere",
+    variant: "Small Box",
+    service_label: "T-Delivere — Small Box",
+    base_fare: 50000,
+    per_km_rate: 6100,
+    tier_threshold_km: 10,
+    per_km_rate_after_tier: 5500,
+    per_minute_rate: 0,
+    minimum_fare: 50000,
+    platform_commission_percent: 10,
+    surge_multiplier: 1.0,
+    is_active: true,
+  },
+  dvan: {
+    service_key: "dvan",
+    service_type: "T-Delivere",
+    variant: "Van",
+    service_label: "T-Delivere — Van",
+    base_fare: 40000,
+    per_km_rate: 5500,
+    tier_threshold_km: 10,
+    per_km_rate_after_tier: 5000,
+    per_minute_rate: 0,
+    minimum_fare: 40000,
+    platform_commission_percent: 10,
+    surge_multiplier: 1.0,
+    is_active: true,
+  },
+  dcde: {
+    service_key: "dcde",
+    service_type: "T-Delivere",
+    variant: "Engkel (CDE)",
+    service_label: "T-Delivere — Engkel (CDE)",
+    base_fare: 185000,
+    per_km_rate: 6100,
+    tier_threshold_km: 10,
+    per_km_rate_after_tier: 5500,
+    per_minute_rate: 0,
+    minimum_fare: 185000,
+    platform_commission_percent: 10,
+    surge_multiplier: 1.0,
+    is_active: true,
+  },
+  dcdd: {
+    service_key: "dcdd",
+    service_type: "T-Delivere",
+    variant: "CDD",
+    service_label: "T-Delivere — CDD",
+    base_fare: 390000,
+    per_km_rate: 6300,
+    tier_threshold_km: 10,
+    per_km_rate_after_tier: 5700,
+    per_minute_rate: 0,
+    minimum_fare: 390000,
+    platform_commission_percent: 10,
+    surge_multiplier: 1.0,
+    is_active: true,
+  },
+  dfuso: {
+    service_key: "dfuso",
+    service_type: "T-Delivere",
+    variant: "Fuso",
+    service_label: "T-Delivere — Fuso",
+    base_fare: 970000,
+    per_km_rate: 8000,
+    tier_threshold_km: 10,
+    per_km_rate_after_tier: 7200,
+    per_minute_rate: 0,
+    minimum_fare: 970000,
+    platform_commission_percent: 10,
+    surge_multiplier: 1.0,
+    is_active: true,
+  },
   // T-Mart (belanja harian): ongkir = tarif Delivery Motor persis.
   tmart: {
     service_key: "tmart",
@@ -228,6 +334,14 @@ export function resolveServiceKey(service_type, variant) {
     "Delivery Motor": "dmotor",
     "Delivery Mobil": "dmobil",
     "Delivery Hemat": "dhemat",
+    Pickup: "dpickup",
+    "Small Box": "dbox",
+    Van: "dvan",
+    "Engkel (CDE)": "dcde",
+    Engkel: "dcde",
+    CDE: "dcde",
+    CDD: "dcdd",
+    Fuso: "dfuso",
     "Belanja harian": "tmart",
     "Personal shopper": "tshop",
   };
@@ -237,6 +351,12 @@ export function resolveServiceKey(service_type, variant) {
   if (st === "T-Delivere") {
     const lv = v.toLowerCase();
     if (lv.includes("hemat")) return "dhemat";
+    if (lv.includes("pickup")) return "dpickup";
+    if (lv.includes("box")) return "dbox";
+    if (lv.includes("van")) return "dvan";
+    if (lv.includes("engkel") || lv.includes("cde")) return "dcde";
+    if (lv.includes("cdd")) return "dcdd";
+    if (lv.includes("fuso")) return "dfuso";
     return lv.includes("mobil") ? "dmobil" : "dmotor";
   }
   if (st === "T-Mart") return "tmart";

@@ -1,12 +1,15 @@
 // POST /api/tinulung/wallet/pay — bayar order dari Saldo Bakulanku.
 // Dipanggil setelah order COMPLETED. Double-entry, satu transaksi:
 //   - debit  CUSTOMER_WALLET:<customer_id>  sebesar total_fare
-//   - credit DRIVER_PAYABLE:<driver_id>      95% total (dibulatkan)
-//   - credit PLATFORM                        5% (sisa, tanpa selisih Rp1)
+//   - credit DRIVER_PAYABLE:<driver_id>      (100 - komisi)% total (dibulatkan)
+//   - credit PLATFORM                        komisi% (sisa, tanpa selisih Rp1)
+// Komisi mengikuti layanan: 5% biasa, 10% T-Delivere besar
+// (Pickup/Box/Van/Engkel/CDD/Fuso, Andrea 11 Des 2026).
 // Idempotency: pay:<order_id> — 1 ride = 1 payment; replay mengembalikan
 // hasil yang sama tanpa memotong dua kali.
 // Respons TIDAK menyertakan bagi hasil driver (disembunyikan dari pelanggan).
 import { ok, fail, readJson, ledgerBalance, insertLedger, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
+import { getCommissionPercent, resolveServiceKey } from "../../../../lib/tinulung-fare.js";
 import { getServerLang } from "../../../../lib/i18n/server";
 import { serverErr } from "../../../../lib/i18n/server-errors";
 import { requireCustomer } from "../../../../lib/tinulung-auth.js";
@@ -63,7 +66,8 @@ export async function POST(request) {
           ),
         };
       }
-      const driverShare = Math.round(total * 0.95);
+      const commissionPct = await getCommissionPercent(resolveServiceKey(order.service_type, order.variant));
+      const driverShare = Math.round(total * (1 - commissionPct / 100));
       const platformShare = total - driverShare;
       await insertLedger(client, {
         account: `CUSTOMER_WALLET:${order.customer_id}`,

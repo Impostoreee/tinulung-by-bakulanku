@@ -95,9 +95,9 @@ export default function DriverDaftar() {
         <div className="field">
           <label>{td("drv.register.vehicleType")}</label>
           <div className="chips">
-            {["MOTOR", "MOBIL"].map((t) => (
+            {["MOTOR", "MOBIL", "PICKUP", "VAN", "BOX", "ENGKEL", "CDD", "FUSO"].map((t) => (
               <button key={t} type="button" className={"chip" + (form.vehicle_type === t ? " active" : "")} onClick={() => set("vehicle_type", t)}>
-                {t === "MOTOR" ? td("drv.register.motor") : td("drv.register.car")}
+                {td(`drv.register.${{ MOTOR: "motor", MOBIL: "car", PICKUP: "pickup", VAN: "van", BOX: "box", ENGKEL: "engkel", CDD: "cdd", FUSO: "fuso" }[t]}`)}
               </button>
             ))}
           </div>
