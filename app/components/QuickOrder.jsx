@@ -323,18 +323,6 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [category]);
-  // Voucher dilepas otomatis bila layanan diganti ke yang tidak
-  // berlaku untuk voucher itu (termasuk ?promo= yang tidak cocok
-  // dengan layanan awal) — pelanggan diberi tahu lewat promoNote.
-  useEffect(() => {
-    if (!promoId) return;
-    const p = findPromo(promoId);
-    if (p && !promoAppliesToService(p, svcId)) {
-      setPromoId(null);
-      setPromoNote(`Voucher ${p.title} tidak berlaku untuk layanan ini — voucher dilepas.`);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [svcId, promoId]);
   const svc = SERVICES.find((s) => s.id === svcId) || SERVICES[1];
   const total = totalFare(svc, km);
   // ---- Voucher (10 Des 2026): penerapan diskon di checkout ----
@@ -342,8 +330,10 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // langkah 4 atau ?promo= dari halaman Promo). Potongan dihitung
   // klien HANYA untuk tampilan (harga dicoret); server menghitung
   // ulang + menegakkan S&K saat order dibuat — angka klien tidak
-  // pernah dipercaya. Bila layanan diganti ke yang tidak berlaku
-  // untuk voucher terpilih, voucher otomatis dilepas (efek di bawah).
+  // pernah dipercaya. State voucher HARUS dideklarasikan SEBELUM
+  // efek pelepas otomatis di bawah: array dependensi efek itu
+  // membaca promoId saat render, jadi deklarasi yang terlambat
+  // menimbulkan ReferenceError TDZ dan /pesan-cepat 500.
   const [promoId, setPromoId] = useState(
     initialPromo && findPromo(initialPromo) ? initialPromo : null,
   );
@@ -364,6 +354,18 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     : { discount: 0, totalAfter: total };
   // Jumlah voucher yang berlaku untuk layanan terpilih (pill voucher).
   const applicablePromoCount = PROMOS.filter((p) => promoAppliesToService(p, svcId)).length;
+  // Voucher dilepas otomatis bila layanan diganti ke yang tidak
+  // berlaku untuk voucher itu (termasuk ?promo= yang tidak cocok
+  // dengan layanan awal) — pelanggan diberi tahu lewat promoNote.
+  useEffect(() => {
+    if (!promoId) return;
+    const p = findPromo(promoId);
+    if (p && !promoAppliesToService(p, svcId)) {
+      setPromoId(null);
+      setPromoNote(`Voucher ${p.title} tidak berlaku untuk layanan ini — voucher dilepas.`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [svcId, promoId]);
   // Tarif baru pasti setelah rute jemput→tujuan terhitung; sebelumnya
   // yang tampil adalah tarif jarak contoh.
   const fareIsEstimate = auto.status !== "ok";
