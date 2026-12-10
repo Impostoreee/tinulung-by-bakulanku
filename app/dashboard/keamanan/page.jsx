@@ -7,6 +7,7 @@ import { apiFetch, fetchMySession, formatDateTime } from "../../lib/tinulung-api
 import ServiceIcon from "../../components/ServiceIcon";
 import { useLogout } from "../../components/AuthMenu";
 import { useLanguage } from "../../components/LanguageProvider";
+import OtpBoxes from "../../components/OtpBoxes";
 
 // Halaman Keamanan akun pelanggan — meniru POLA tata letak & alur
 // halaman "Keamanan akun" Gojek (kartu skor + baris perlindungan +
@@ -530,15 +531,8 @@ export default function DashboardKeamanan() {
                   {pwStep === 2 && (
                     <form onSubmit={verifyResetCode}>
                       <div className="field">
-                        <label htmlFor="kb-reset-code">{t("dash.security.pw.codeLabel")}</label>
-                        <input
-                          id="kb-reset-code"
-                          value={pwCode}
-                          onChange={(e) => setPwCode(e.target.value)}
-                          inputMode="numeric"
-                          autoComplete="one-time-code"
-                          placeholder="123456"
-                        />
+                        <label htmlFor="kb-reset-code-0">{t("dash.security.pw.codeLabel")}</label>
+                        <OtpBoxes idPrefix="kb-reset-code" value={pwCode} onChange={setPwCode} disabled={pwBusy} autoFocus />
                       </div>
                       <button type="button" className="btn" disabled={pwBusy}>
                         {t("dash.security.pw.checkCode")}

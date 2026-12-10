@@ -474,13 +474,20 @@ a.hl-row { border-bottom: 1px solid var(--line); }
 }
 .ao-form-back:hover { background: #eef4ff; }
 .ao-form-logo { width: 60px; height: 60px; display: block; margin: 0.25rem auto 0.5rem; }
-/* ---- Layar "Masukkan nomor HP" ---- */
-.ao-phone { text-align: left; }
+/* ---- Layar "Masukkan nomor HP" ----
+   Isi diratakan ke ATAS (10 Des 2026, Andrea): `.ao-wrap` memakai
+   `justify-content: center` di dalam kotak `min-height: 100dvh`,
+   dan langkah kode OTP isinya lebih pendek daripada form nomor HP —
+   akibatnya judul "Masukkan kode OTP" mulai ~seperempat layar ke
+   bawah. Dengan `flex-start`, judul mulai di posisi wajar dekat
+   tepi atas di kedua langkah (nomor HP maupun kode OTP). */
+.ao-phone { text-align: left; justify-content: flex-start; }
 .ao-phone-top { display: flex; align-items: center; justify-content: space-between; }
 .ao-back {
-  width: 44px; height: 44px; border-radius: 50%; border: 0; background: none;
-  color: var(--ink); display: inline-flex; align-items: center; justify-content: center;
-  cursor: pointer; padding: 0;
+  width: 44px; height: 44px; border-radius: 50%; border: 1px solid #e6ebf5;
+  background: #fff; color: #274ba7; box-shadow: 0 2px 8px rgba(15, 35, 80, 0.10);
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; padding: 0; flex: none;
 }
 .ao-back:hover { background: #eef4ff; }
 .ao-phone-top-right { display: flex; align-items: center; gap: 0.25rem; }
@@ -514,8 +521,24 @@ a.hl-row { border-bottom: 1px solid var(--line); }
 .ao-trouble { color: var(--blue1); font-weight: 600; text-decoration: underline; font-size: 0.9375rem; }
 .ao-continue { width: 100%; min-height: 56px; margin-top: 1.25rem; }
 .ao-google { width: 100%; min-height: 56px; }
-/* Langkah kode OTP di layar nomor HP. */
-.ao-otp-input { letter-spacing: 0.35em; font-size: 1.5rem; font-weight: 700; text-align: center; }
+/* Kotak digit OTP terpisah (10 Des 2026, Andrea): layar "Masukkan
+   kode OTP" dulu satu kotak panjang berisi placeholder 6 titik —
+   diganti 6 kotak seperti layar OTP Gojek (lihat OtpBoxes.jsx:
+   ketik -> pindah ke kotak berikut, Backspace di kotak kosong ->
+   hapus digit sebelumnya, tempel 6 digit -> terisi semua, digit
+   tampil jelas). Selektor `.otp-boxes .otp-box` sengaja lebih
+   spesifik daripada `.field input` di globals.css supaya ukuran /
+   border / padding kotak tidak tertimpa aturan input umum. */
+.otp-boxes { display: flex; gap: 0.5rem; }
+.otp-boxes .otp-box {
+  flex: 1 1 0; min-width: 0; max-width: 52px; aspect-ratio: 1;
+  border: 1.5px solid var(--line); border-radius: 12px; background: #fff;
+  font-size: 1.5rem; font-weight: 700; text-align: center; color: var(--ink);
+  padding: 0; outline: none; min-height: 48px;
+}
+.otp-boxes .otp-box:focus { border-color: var(--blue2); box-shadow: 0 0 0 3px rgba(27, 155, 255, 0.25); }
+.otp-boxes .otp-box.filled { border-color: var(--blue1); background: #f2f7ff; }
+.otp-boxes .otp-box:disabled { opacity: 0.6; }
 .ao-code-links { text-align: center; margin-top: 1rem; }
 /* ---- Sheet "Pilih akun untuk lanjut" (bottom sheet .qo-*) ---- */
 .ao-sheet-title { text-align: left; }

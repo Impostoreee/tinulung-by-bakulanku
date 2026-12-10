@@ -6,6 +6,7 @@ import { apiFetch, setDriverSession } from "../../lib/tinulung-api";
 import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
 import LanguageChip from "../LanguageChip";
+import OtpBoxes from "../../components/OtpBoxes";
 
 // Masuk driver Tinulung — OTP nomor HP lewat WhatsApp (migrasi 002).
 // Pendaftaran (POST /drivers) TIDAK membuat sesi; sesi driver dibuat di
@@ -81,7 +82,7 @@ export default function DriverMasuk() {
         </form>
       ) : (
         <form onSubmit={verify} className="card" style={{ maxWidth: 560 }}>
-          <div className="field"><label>{td("drv.login.codeLabel", { phone })}</label><input value={code} onChange={(e) => setCode(e.target.value)} placeholder="••••••" inputMode="numeric" maxLength={6} /></div>
+          <div className="field"><label htmlFor="drv-code-0">{td("drv.login.codeLabel", { phone })}</label><OtpBoxes idPrefix="drv-code" value={code} onChange={setCode} disabled={busy} autoFocus /></div>
           <button className="btn" type="submit" disabled={busy} style={{ width: "100%" }}>{busy ? td("drv.login.checking") : td("drv.login.submit")}</button>
           <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={() => { setSent(false); setCode(""); }}>{td("drv.login.changeNumber")}</button></p>
           {error && <p>{error}</p>}

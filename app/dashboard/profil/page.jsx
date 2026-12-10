@@ -8,6 +8,7 @@ import ServiceIcon from "../../components/ServiceIcon";
 import { useLogout } from "../../components/AuthMenu";
 import { useLanguage } from "../../components/LanguageProvider";
 import { LanguageSheet } from "../../components/LanguageSheet";
+import OtpBoxes from "../../components/OtpBoxes";
 
 // Halaman Profil pelanggan — pola tampilan Profil Gojek, identitas
 // biru Tinulung (bukan kuning/hijau Gojek, bukan nama Gojek).
@@ -464,15 +465,8 @@ export default function DashboardProfil() {
                 {t("dash.profile.edit.otpNote")}
               </p>
               <div className="field">
-                <label htmlFor="pf-edit-code">{t("dash.profile.edit.codeLabel")}</label>
-                <input
-                  id="pf-edit-code"
-                  value={editCode}
-                  onChange={(e) => setEditCode(e.target.value)}
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  placeholder="123456"
-                />
+                <label htmlFor="pf-edit-code-0">{t("dash.profile.edit.codeLabel")}</label>
+                <OtpBoxes idPrefix="pf-edit-code" value={editCode} onChange={setEditCode} disabled={editBusy} autoFocus />
               </div>
               {editMsg && (
                 <p

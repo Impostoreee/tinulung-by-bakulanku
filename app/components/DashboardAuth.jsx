@@ -5,6 +5,7 @@ import Link from "next/link";
 import ServiceIcon from "./ServiceIcon";
 import { useLanguage } from "./LanguageProvider";
 import LanguageSheet from "./LanguageSheet";
+import OtpBoxes from "./OtpBoxes";
 import {
   GOOGLE_CLIENT_ID,
   getAccount,
@@ -1199,6 +1200,11 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
               <button type="button" className="btn btn-ghost ao-google" onClick={googleFallback}>
                 <GoogleG /> {t("auth.common.continueGoogle")}
               </button>
+              {msg && (
+                <p role="alert" className={msgError ? "auth-msg auth-msg-error" : "auth-msg auth-msg-info"}>
+                  {msg}
+                </p>
+              )}
             </>
           ) : (
             <>
@@ -1208,16 +1214,8 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
               </p>
               <form onSubmit={submitCode} noValidate>
                 <div className="ao-field">
-                  <label htmlFor="ao-otp">{t("auth.phone.otpLabel")}</label>
-                  <input
-                    id="ao-otp"
-                    value={codeValue}
-                    onChange={(e) => setCodeValue(e.target.value)}
-                    placeholder="••••••"
-                    inputMode="numeric"
-                    maxLength={6}
-                    className="ao-otp-input"
-                  />
+                  <label htmlFor="ao-otp-0">{t("auth.phone.otpLabel")}</label>
+                  <OtpBoxes idPrefix="ao-otp" value={codeValue} onChange={setCodeValue} disabled={phoneBusy} autoFocus />
                 </div>
                 <button
                   className="btn ao-continue"
@@ -1243,12 +1241,12 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
                   {t("auth.phone.changeNumber")}
                 </button>
               </p>
+              {msgError && msg && (
+                <p role="alert" className="auth-msg auth-msg-error">
+                  {msg}
+                </p>
+              )}
             </>
-          )}
-          {msg && (
-            <p role="alert" className={msgError ? "auth-msg auth-msg-error" : "auth-msg auth-msg-info"}>
-              {msg}
-            </p>
           )}
           <img src="/tinulung-logo-lockup.png" alt="Tinulung by Bakulanku" className="ao-lockup" />
         </div>
@@ -1366,7 +1364,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
                 ) : resetStep === 2 ? (
                   <form onSubmit={verifyResetCode}>
                     <p style={{ fontSize: "0.9rem" }}>{t("auth.reset.step2Text")}</p>
-                    <div className="field"><label>{t("auth.reset.codeLabel")}</label><input value={resetCode} onChange={(e) => setResetCode(e.target.value)} placeholder="••••••" inputMode="numeric" maxLength={6} /></div>
+                    <div className="field"><label htmlFor="reset-code-0">{t("auth.reset.codeLabel")}</label><OtpBoxes idPrefix="reset-code" value={resetCode} onChange={setResetCode} disabled={resetBusy} autoFocus /></div>
                     <button className="btn" type="submit" style={{ width: "100%" }} disabled={resetBusy}>{resetBusy ? t("auth.common.checking") : t("auth.reset.verifyButton")}</button>
                     <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={() => { setResetStep(1); setResetCode(""); }}>{t("auth.common.newCode")}</button></p>
                   </form>
@@ -1399,7 +1397,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
               </form>
             ) : (
               <form onSubmit={verifyOtpCode}>
-                <div className="field"><label>{t("auth.common.otpCodeLabel").replace("{phone}", otpPhone)}</label><input value={otpCode} onChange={(e) => setOtpCode(e.target.value)} placeholder="••••••" inputMode="numeric" maxLength={6} /></div>
+                <div className="field"><label htmlFor="otp-login-0">{t("auth.common.otpCodeLabel").replace("{phone}", otpPhone)}</label><OtpBoxes idPrefix="otp-login" value={otpCode} onChange={setOtpCode} disabled={otpBusy} autoFocus /></div>
                 <button className="btn" type="submit" style={{ width: "100%" }} disabled={otpBusy}>{otpBusy ? t("auth.common.checking") : t("auth.otp.verifyLoginButton")}</button>
                 <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={() => { setOtpSent(false); setOtpCode(""); }}>{t("auth.common.newCode")}</button></p>
               </form>
@@ -1438,7 +1436,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
               </form>
             ) : (
               <form onSubmit={verifyRegOtp}>
-                <div className="field"><label>{t("auth.common.otpCodeLabel").replace("{phone}", regPhone)}</label><input value={regCode} onChange={(e) => setRegCode(e.target.value)} placeholder="••••••" inputMode="numeric" maxLength={6} /></div>
+                <div className="field"><label htmlFor="otp-signup-0">{t("auth.common.otpCodeLabel").replace("{phone}", regPhone)}</label><OtpBoxes idPrefix="otp-signup" value={regCode} onChange={setRegCode} disabled={regBusy} autoFocus /></div>
                 <button className="btn" type="submit" style={{ width: "100%" }} disabled={regBusy}>{regBusy ? t("auth.common.checking") : t("auth.otp.createButton")}</button>
                 <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={() => { setRegSent(false); setRegCode(""); }}>{t("auth.common.newCode")}</button></p>
               </form>
