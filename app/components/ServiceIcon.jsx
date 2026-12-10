@@ -29,11 +29,16 @@ const PATHS = {
       <path d="m7.5 4.27 9 5.15" />
     </>
   ),
+  // Tudung saji (cloche): kubah + kenop + alas nampan. Bukan garpu/
+  // pisau (lucide "utensils") — yang lama tampil seperti trisula
+  // dan dikira huruf Ψ di ubin T-Food (laporan HP 10 Des 2026).
   food: (
     <>
-      <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" />
-      <path d="M7 2v20" />
-      <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
+      <path d="M4 17a8 8 0 0 1 16 0" />
+      <path d="M4 17h16" />
+      <path d="M12 7.5V6" />
+      <circle cx="12" cy="4.5" r="1" />
+      <path d="M2 20h20" />
     </>
   ),
   pin: (

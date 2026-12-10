@@ -692,7 +692,11 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
 .svc-tile {
   position: relative; display: flex; flex-direction: column; align-items: center;
   gap: 0.6rem; background: transparent; border: 0; cursor: pointer;
-  font: inherit; color: var(--ink); text-decoration: none; padding: 0.25rem 0;
+  font: inherit; color: var(--ink); text-decoration: none;
+  /* Ruang di atas ikon dicadangkan untuk badge "Segera": badge duduk
+     di strip ini (tengah, di atas ikon), bukan menumpuk menutupi ikon
+     seperti sebelumnya (badge absolute top:-0.4rem di sudut ubin). */
+  padding: 1.5rem 0 0.25rem;
   min-height: 44px;
 }
 .svc-tile:hover { text-decoration: none; }
@@ -707,9 +711,9 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
 .svc-tile-name { font-weight: 800; font-size: 1rem; text-align: center; }
 .svc-tile.disabled { cursor: default; }
 .badge-soon {
-  position: absolute; top: -0.4rem; right: 0.1rem;
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%);
   background: #fbbf24; color: #451a03; font-size: 0.8rem; font-weight: 800;
-  border-radius: 999px; padding: 0.25rem 0.7rem;
+  border-radius: 999px; padding: 0.25rem 0.7rem; white-space: nowrap;
   box-shadow: 0 2px 8px rgba(15, 30, 61, 0.2);
 }
 
@@ -745,4 +749,13 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
   .svc-row-desc { display: none; }
   .svc-tile-icon { width: 3.9rem; height: 3.9rem; border-radius: 22px; }
   .svc-tile-name { font-size: 0.9rem; }
+  /* Peta order di HP dipendekkan (380px -> 240px) supaya sheet
+     "Mau ke mana?" — kolom jemput/tujuan, layanan, tombol pesan —
+     terlihat tanpa harus menggulir jauh melewati peta yang memenuhi
+     layar. Tinggi inline OsmMap ditimpa dengan !important; sheet
+     sengaja TIDAK ditarik menumpuk ke atas peta supaya atribusi
+     OpenStreetMap di bawah peta tetap terlihat. Berlaku untuk
+     QuickOrder (Beranda/Pesan Cepat) dan DashboardOrderForm karena
+     keduanya memakai .order-nujek. Logika peta/OSRM tidak disentuh. */
+  .order-nujek .osm-map-wrap { height: 240px !important; }
 }
