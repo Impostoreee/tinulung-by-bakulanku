@@ -2,23 +2,23 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { getSession, getAccount, getBalance } from "../../lib/dashboard";
+import { getSession, getAccount } from "../../lib/dashboard";
 import { apiFetch, fetchMySession } from "../../lib/tinulung-api";
-import { rupiah } from "../../lib/fares";
 import ServiceIcon from "../../components/ServiceIcon";
 import { useLogout } from "../../components/AuthMenu";
 
 // Halaman Profil pelanggan — pola tampilan Profil Gojek, identitas
 // biru Tinulung (bukan kuning/hijau Gojek, bukan nama Gojek).
-// Header gradasi biru + kartu profil + strip Member Tinulung + seksi
+// Header gradasi biru + kartu profil + strip Poin Tinulung + seksi
 // baris (Preferensi / Aktivitas di Tinulung / Lebih banyak dari
 // Tinulung / Lainnya). Satu-satunya tombol "Keluar" di seluruh situs
 // ada di "Kelola akun" di halaman ini (Andrea, 10 Des 2026).
 //
 // Data ASLI dari sesi server (GET /auth/me) dengan fallback data
-// lokal perangkat; saldo dari GET /api/tinulung/wallet (sumber yang
-// sama seperti halaman Dompet). Tinulung TIDAK punya sistem poin /
-// level — strip member menampilkan saldo asli, bukan poin karangan.
+// lokal perangkat; poin dari GET /api/tinulung/points (sumber yang
+// sama seperti halaman Dompet). Bila API poin belum menjawab, strip
+// menampilkan "Poin belum bisa dimuat" — tidak pernah angka 0 atau
+// angka contoh seolah-olah itu saldo poin.
 // Baris ber-badge "Segera" (Alamat tersimpan, Promo & voucher, Ajak
 // teman) memang belum ada fiturnya — tidak bisa diketuk.
 // PEN pen (ubah profil): panel ubah NAMA + HP tampil, tapi belum ada
@@ -83,8 +83,9 @@ export default function DashboardProfil() {
   const logout = useLogout();
   const [session, setSession] = useState(null);
   const [user, setUser] = useState(null);
-  const [balance, setBalance] = useState(0);
-  const [balanceLoading, setBalanceLoading] = useState(true);
+  const [points, setPoints] = useState(null);
+  const [pointsLoading, setPointsLoading] = useState(true);
+  const [pointsError, setPointsError] = useState(false);
 
   // Panel ubah profil (pensil) — tampil, tapi Simpan belum aktif:
   // belum ada endpoint ubah profil di server.
@@ -121,9 +122,11 @@ export default function DashboardProfil() {
       email: s.email || "",
       phone: acc?.hp || "",
     });
-    setBalance(getBalance());
+    setPoints(null);
+    setPointsLoading(true);
+    setPointsError(false);
     let cancelled = false;
-    // Profil + saldo dari server (sumber kebenaran); gagal -> tetap
+    // Profil dari server (sumber kebenaran); gagal -> tetap
     // pakai data lokal perangkat.
     fetchMySession().then((u) => {
       if (cancelled || !u) return;
@@ -133,11 +136,15 @@ export default function DashboardProfil() {
         phone: u.phone || acc?.hp || "",
       });
     });
-    apiFetch("/wallet").then((r) => {
+    apiFetch("/points").then((r) => {
       if (cancelled) return;
-      setBalanceLoading(false);
-      if (r.ok && typeof (r.data?.balance ?? r.data?.saldo) === "number") {
-        setBalance(r.data.balance ?? r.data.saldo);
+      setPointsLoading(false);
+      if (r.ok && typeof r.data?.points_balance === "number") {
+        setPoints(r.data.points_balance);
+      } else {
+        // Termasuk POINTS_NOT_AVAILABLE (503): poin belum bisa
+        // dimuat — jangan tampilkan angka 0 seolah-olah itu saldo.
+        setPointsError(true);
       }
     });
     return () => {
@@ -325,15 +332,19 @@ export default function DashboardProfil() {
         </div>
       )}
 
-      {/* Strip member — saldo ASLI dari dompet (GET /wallet), bukan
-          poin karangan: Tinulung tidak punya sistem poin/level. */}
-      <Link href="/dashboard/dompet" className="pf-member" aria-label="Member Tinulung, lihat dompet">
+      {/* Strip poin — saldo poin ASLI dari GET /points; gagal ->
+          "Poin belum bisa dimuat", bukan angka 0 atau contoh. */}
+      <Link href="/dashboard/dompet" className="pf-member" aria-label="Poin Tinulung, tukar poin di dompet">
         <span className="pf-member-icon" aria-hidden="true">
           <ServiceIcon name="star" size={22} />
         </span>
-        <span className="pf-member-label">Member Tinulung</span>
+        <span className="pf-member-label">Poin Tinulung</span>
         <span className="pf-member-value">
-          {balanceLoading ? "Memuat saldo…" : `Saldo ${rupiah(balance)}`}
+          {pointsLoading
+            ? "Memuat poin…"
+            : pointsError
+              ? "Poin belum bisa dimuat"
+              : `${points.toLocaleString("id-ID")} Poin`}
         </span>
         <span className="pf-member-arrow" aria-hidden="true">
           <ServiceIcon name="chevron" size={20} />

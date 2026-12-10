@@ -473,4 +473,107 @@ export async function cancelOrderInTx(client, order, actor) {
   return { order: updated, refunded };
 }
 
+// ---------- poin pelanggan ----------
+// Aturan poin (ditiru dari toko Bakulanku, diputuskan 10 Des 2026):
+//   * Daftar akun baru          : +100 poin (SIGNUP, sekali per akun).
+//   * Belanja (order COMPLETED) : +1 poin per Rp1.000 total tarif.
+//   * Tukar poin ke Saldo       : 100 poin = Rp1.000 (min. 100,
+//                                 kelipatan 100).
+// Pola sama seperti ledger uang: saldo otoritatif = SUM(points),
+// idempotency_key unik (replay aman), balance_after = snapshot saldo
+// setelah entri ini. Pemberian poin TIDAK PERNAH menggagalkan alur
+// utama — pemanggil membungkusnya best-effort (try/catch) bila perlu.
+export const POINTS_SIGNUP_BONUS = 100;
+export const POINTS_EARN_PER_RUPIAH = 1000; // 1 poin per Rp1.000
+export const POINTS_REDEEM_UNIT = 100; // 100 poin ...
+export const POINTS_REDEEM_VALUE = 1000; // ... = Rp1.000 Saldo
+
+// Serialisasi satu entri poin untuk riwayat pelanggan. Tanpa info
+// pendapatan driver atau akun pihak lain — hanya poin milik sendiri.
+export function serializePointEntry(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    entry_type: row.entry_type ?? null,
+    ref_type: row.ref_type ?? null,
+    ref_id: row.ref_id ?? null,
+    points: Number(row.points) || 0,
+    balance_after: Number(row.balance_after) || 0,
+    description: row.description ?? null,
+    created_at: row.created_at ?? null,
+  };
+}
+
+export async function pointsBalance(clientOrQueryFn, userId) {
+  const q =
+    typeof clientOrQueryFn === "function"
+      ? clientOrQueryFn
+      : (text, params) => clientOrQueryFn.query(text, params);
+  const { rows } = await q(
+    "SELECT COALESCE(SUM(points), 0)::bigint AS balance FROM tinulung_point_entries WHERE user_id = $1",
+    [userId],
+  );
+  return Number(rows[0]?.balance ?? 0);
+}
+
+// Catat satu entri poin (+dapat / -tukar). Kunci baris user dulu supaya
+// balance_after konsisten antar pemberian bersamaan. Idempotency:
+// ON CONFLICT DO NOTHING -> mengembalikan null bila key sudah pernah
+// dicatat (replay). Error lain (mis. tabel belum ada) dilempar apa
+// adanya — pemanggil yang memutuskan best-effort vs gagal.
+export async function awardPoints(client, { userId, points, entryType, refType, refId, idempotencyKey, description = null }) {
+  const q =
+    typeof client === "function"
+      ? client
+      : (text, params) => client.query(text, params);
+  await q("SELECT id FROM tinulung_users WHERE id = $1 FOR UPDATE", [userId]);
+  const { rows } = await q(
+    `INSERT INTO tinulung_point_entries
+       (user_id, entry_type, ref_type, ref_id, points, balance_after, idempotency_key, description)
+     VALUES ($1, $2, $3, $4, $5, 0, $6, $7)
+     ON CONFLICT (idempotency_key) DO NOTHING
+     RETURNING *`,
+    [userId, entryType, refType, refId ?? null, points, idempotencyKey, description],
+  );
+  const entry = rows[0] ?? null;
+  if (!entry) return null; // sudah pernah dicatat (replay idempotency key)
+  const balance = await pointsBalance(q, userId);
+  const updated = await q(
+    "UPDATE tinulung_point_entries SET balance_after = $2 WHERE id = $1 RETURNING *",
+    [entry.id, balance],
+  );
+  return updated.rows[0] ?? entry;
+}
+
+// Poin order SELESAI: floor(total_fare / 1000). Total di bawah Rp1.000
+// -> 0 poin, tanpa entri. Key idempotency per order: order yang sama
+// tidak memberi poin dua kali.
+export async function awardOrderPoints(client, order) {
+  const total = Number(order?.total_fare) || 0;
+  const points = Math.floor(total / POINTS_EARN_PER_RUPIAH);
+  if (points <= 0) return null;
+  return awardPoints(client, {
+    userId: order.customer_id,
+    points,
+    entryType: "EARN",
+    refType: "ORDER",
+    refId: order.id,
+    idempotencyKey: `points:order:${order.id}`,
+    description: `Poin order ${order.id}`,
+  });
+}
+
+// Bonus daftar +100 poin (SIGNUP, sekali per akun — key per user).
+export async function awardSignupBonus(client, userId) {
+  return awardPoints(client, {
+    userId,
+    points: POINTS_SIGNUP_BONUS,
+    entryType: "SIGNUP",
+    refType: "SIGNUP",
+    refId: userId,
+    idempotencyKey: `points:signup:${userId}`,
+    description: "Bonus daftar Tinulung",
+  });
+}
+
 export { query, withTransaction };

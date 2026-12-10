@@ -39,7 +39,7 @@
 //     yang hanya butuh pemeriksaan sebagian — tapi JANGAN pakai header
 //     klaim lagi; semuanya baca cookie sesi.
 import crypto from "crypto";
-import { fail } from "./tinulung-helpers.js";
+import { fail, awardSignupBonus } from "./tinulung-helpers.js";
 import { query } from "./tinulung-db.js";
 
 export const SESSION_COOKIE = "tinulung_session";
@@ -263,10 +263,23 @@ export async function findOrCreateUserByPhone(phone, name = null) {
        name = COALESCE(tinulung_users.name, EXCLUDED.name),
        role = CASE WHEN $4 THEN 'DRIVER' ELSE tinulung_users.role END,
        updated_at = now()
-     RETURNING *`,
+     RETURNING *, (xmax = 0) AS _inserted`,
     [driver ? "DRIVER" : "CUSTOMER", name, phone, Boolean(driver)],
   );
   const user = rows[0];
+  // Akun BARU (xmax = 0: baris ter-insert, bukan hasil konflik) + pelanggan
+  // -> bonus daftar +100 poin. Akun lama TIDAK dapat bonus retroaktif.
+  // Best-effort: gagal catat (mis. tabel poin belum ada) tidak boleh
+  // menggagalkan login/daftar.
+  const inserted = user._inserted;
+  delete user._inserted;
+  if (inserted && user.role === "CUSTOMER") {
+    try {
+      await awardSignupBonus(query, user.id);
+    } catch (err) {
+      console.error("[tinulung] gagal memberi bonus daftar", user.id, err.message);
+    }
+  }
   if (driver && driver.user_id !== user.id) {
     await query("UPDATE tinulung_drivers SET user_id = $1 WHERE id = $2", [
       user.id,
@@ -311,10 +324,24 @@ export async function findOrCreateUserByGoogle(profile) {
          name = COALESCE(tinulung_users.name, EXCLUDED.name),
          email_verified = EXCLUDED.email_verified OR tinulung_users.email_verified,
          updated_at = now()
-       RETURNING *`,
+       RETURNING *, (xmax = 0) AS _inserted`,
       [profile.name, profile.email, profile.sub, profile.email_verified],
     );
-    if (rows[0]) return rows[0];
+    if (rows[0]) {
+      // Akun BARU (xmax = 0) -> bonus daftar +100 poin (best-effort;
+      // akun lama tidak dapat bonus retroaktif).
+      const user = rows[0];
+      const inserted = user._inserted;
+      delete user._inserted;
+      if (inserted && user.role === "CUSTOMER") {
+        try {
+          await awardSignupBonus(query, user.id);
+        } catch (err) {
+          console.error("[tinulung] gagal memberi bonus daftar", user.id, err.message);
+        }
+      }
+      return user;
+    }
   } catch (err) {
     // Bukan konflik google_sub (mis. email sudah terdaftar di akun lain)
     // -> jatuh ke penautan di bawah; error lain dilempar lagi.
@@ -364,7 +391,17 @@ export async function loginByEmail({ mode, email, password, name = null, phone =
          VALUES ('CUSTOMER', $1, $2, $3, $4) RETURNING *`,
         [name, mail, phone, hashPassword(password)],
       );
-      return { user: rows[0] };
+      const user = rows[0];
+      // INSERT biasa = selalu akun baru -> bonus daftar +100 poin
+      // (best-effort; gagal catat tidak menggagalkan pendaftaran).
+      if (user.role === "CUSTOMER") {
+        try {
+          await awardSignupBonus(query, user.id);
+        } catch (err) {
+          console.error("[tinulung] gagal memberi bonus daftar", user.id, err.message);
+        }
+      }
+      return { user };
     } catch (err) {
       if (err.code === "23505") {
         return { error: fail("Email atau nomor HP sudah terdaftar.", 409, "EMAIL_TAKEN") };

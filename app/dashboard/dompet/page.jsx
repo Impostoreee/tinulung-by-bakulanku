@@ -16,7 +16,11 @@ import { apiFetch, customerHeaders } from "../../lib/tinulung-api";
 // GET /api/tinulung/wallet/transactions (ledger server, paginasi);
 // bila endpoint itu belum menjawab, tampilkan mutasi perangkat lama
 // + catatan jujur. Top up TETAP simulasi lokal + label jelas —
-// gateway belum terhubung.
+// gateway belum terhubung. Poin dibaca dari GET /api/tinulung/points
+// (daftar +100; order SELESAI +1 per Rp1.000; tukar 100 poin =
+// Rp1.000 Saldo, min. 100, kelipatan 100). Bila API poin belum
+// menjawab, bagian Tukar Poin tetap tampil tapi tombol nonaktif —
+// tidak pernah menampilkan angka poin contoh.
 export default function DashboardDompet() {
   const router = useRouter();
   const [balance, setBalanceState] = useState(0);
@@ -28,6 +32,14 @@ export default function DashboardDompet() {
   const [amount, setAmount] = useState(50000);
   const [method, setMethod] = useState("QRIS");
   const [msg, setMsg] = useState("");
+  // Poin (GET /points): null = belum dimuat / gagal — jangan tampilkan 0.
+  const [points, setPoints] = useState(null);
+  const [pointsLoading, setPointsLoading] = useState(true);
+  const [pointsError, setPointsError] = useState(false);
+  const [redeemPoints, setRedeemPoints] = useState(100);
+  const [redeemBusy, setRedeemBusy] = useState(false);
+  const [redeemMsg, setRedeemMsg] = useState("");
+  const [redeemMsgErr, setRedeemMsgErr] = useState(false);
 
   useEffect(() => {
     if (!getSession()) { router.replace("/dashboard/masuk"); return; }
@@ -56,8 +68,96 @@ export default function DashboardDompet() {
       if (r.ok && Array.isArray(r.data?.transactions)) setServerTx(r.data.transactions);
       else setServerTx(null);
     });
+    // Saldo poin (GET /points). Gagal -> tetap tampil, tombol nonaktif.
+    apiFetch("/points", { headers: customerHeaders() }).then((r) => {
+      if (cancelled) return;
+      setPointsLoading(false);
+      if (r.ok && typeof r.data?.points_balance === "number") {
+        setPoints(r.data.points_balance);
+      } else {
+        setPoints(null);
+        setPointsError(true);
+      }
+    });
     return () => { cancelled = true; };
   }, [router]);
+
+  // Muat ulang saldo uang + riwayat + poin setelah penukaran berhasil.
+  function refreshAfterRedeem() {
+    apiFetch("/wallet", { headers: customerHeaders() }).then((r) => {
+      if (r.ok) {
+        const v = r.data?.balance ?? r.data?.saldo;
+        if (typeof v === "number" && v >= 0) {
+          setBalanceState(v);
+          setSynced(true);
+        }
+      }
+    });
+    apiFetch("/wallet/transactions?limit=20", { headers: customerHeaders() }).then((r) => {
+      if (r.ok && Array.isArray(r.data?.transactions)) setServerTx(r.data.transactions);
+    });
+    apiFetch("/points", { headers: customerHeaders() }).then((r) => {
+      if (r.ok && typeof r.data?.points_balance === "number") {
+        setPoints(r.data.points_balance);
+        setPointsError(false);
+      }
+    });
+  }
+
+  // Aturan tukar poin: 100 poin = Rp1.000 Saldo, min. 100, kelipatan 100.
+  const redeemValid =
+    typeof points === "number" &&
+    !pointsError &&
+    Number.isInteger(redeemPoints) &&
+    redeemPoints >= 100 &&
+    redeemPoints % 100 === 0 &&
+    redeemPoints <= points;
+  const redeemRupiah =
+    Number.isFinite(redeemPoints) && redeemPoints > 0
+      ? Math.floor(redeemPoints / 100) * 1000
+      : 0;
+
+  async function redeem(e) {
+    e.preventDefault();
+    if (!redeemValid || redeemBusy) return;
+    setRedeemBusy(true);
+    setRedeemMsg("");
+    setRedeemMsgErr(false);
+    const idempotencyKey =
+      typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `redeem-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const r = await apiFetch("/points/redeem", {
+      method: "POST",
+      headers: customerHeaders(),
+      body: { points: redeemPoints, idempotency_key: idempotencyKey },
+    });
+    setRedeemBusy(false);
+    if (!r.ok) {
+      const friendly =
+        r.error === "unavailable" || r.error === "not-configured"
+          ? "Poin belum bisa ditukar sekarang. Coba lagi nanti."
+          : r.error;
+      setRedeemMsg(friendly || "Gagal menukar poin. Coba lagi.");
+      setRedeemMsgErr(true);
+      return;
+    }
+    const d = r.data || {};
+    const pts = d.points ?? redeemPoints;
+    const rp = d.rupiah ?? redeemRupiah;
+    const left = d.points_balance ?? (typeof points === "number" ? points - redeemPoints : null);
+    if (typeof d.points_balance === "number") setPoints(d.points_balance);
+    if (typeof d.balance === "number") {
+      setBalanceState(d.balance);
+      setSynced(true);
+    }
+    refreshAfterRedeem();
+    setRedeemPoints(100);
+    setRedeemMsg(
+      `Berhasil menukar ${pts.toLocaleString("id-ID")} poin jadi saldo ${rupiah(rp)}.` +
+        (typeof left === "number" ? ` Poin tersisa ${left.toLocaleString("id-ID")}.` : ""),
+    );
+  }
 
   function topup(e) {
     e.preventDefault();
@@ -117,6 +217,77 @@ export default function DashboardDompet() {
           <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>Top-up masih simulasi, gateway belum terhubung. Uang tidak benar-benar berpindah.</p>
         </form>
         {msg && <p>{msg}</p>}
+      </div>
+      {/* Tukar Poin — 100 poin = Rp1.000 Saldo, min. 100, kelipatan 100.
+          Saldo poin ASLI dari GET /points; gagal -> tombol nonaktif. */}
+      <div className="card" id="tukar-poin">
+        <h2 style={{ marginTop: 0 }}>Tukar Poin</h2>
+        <p>
+          {pointsLoading
+            ? "Memuat poin…"
+            : pointsError
+              ? "Poin belum bisa dimuat."
+              : `Poin kamu: ${points.toLocaleString("id-ID")} Poin`}
+        </p>
+        <form onSubmit={redeem}>
+          <div className="field">
+            <label htmlFor="redeem-points">Jumlah poin yang ditukar</label>
+            <input
+              id="redeem-points"
+              type="number"
+              min={100}
+              step={100}
+              value={redeemPoints}
+              onChange={(e) => setRedeemPoints(Number(e.target.value))}
+              disabled={pointsLoading || pointsError}
+            />
+          </div>
+          <div className="field">
+            <label>Jumlah cepat</label>
+            <div className="chips">
+              {[100, 200, 500, 1000].map((p) => (
+                <button
+                  type="button"
+                  key={p}
+                  className={"chip" + (redeemPoints === p ? " active" : "")}
+                  aria-pressed={redeemPoints === p}
+                  disabled={pointsLoading || pointsError}
+                  onClick={() => setRedeemPoints(p)}
+                >
+                  {p.toLocaleString("id-ID")}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p>
+            {Number.isFinite(redeemPoints) && redeemPoints > 0
+              ? `${redeemPoints.toLocaleString("id-ID")} poin = ${rupiah(redeemRupiah)}`
+              : "Masukkan jumlah poin yang mau ditukar."}
+          </p>
+          <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>
+            100 poin = Rp1.000 Saldo. Minimal 100 poin, kelipatan 100.
+          </p>
+          {!redeemValid && !pointsLoading && !pointsError && (
+            <p style={{ fontSize: "0.85rem" }}>
+              {typeof points === "number" && redeemPoints > points
+                ? "Jumlah poin melebihi saldo poin kamu."
+                : "Jumlah poin minimal 100 dan kelipatan 100."}
+            </p>
+          )}
+          <button
+            className="btn"
+            type="submit"
+            style={{ width: "100%" }}
+            disabled={!redeemValid || redeemBusy}
+          >
+            {redeemBusy ? "Menukar poin…" : "Tukar Poin"}
+          </button>
+        </form>
+        {redeemMsg && (
+          <p role="alert" className={`auth-msg ${redeemMsgErr ? "auth-msg-error" : "auth-msg-info"}`}>
+            {redeemMsg}
+          </p>
+        )}
       </div>
       <h2 id="riwayat">Aktivitas saldo terakhir</h2>
       {txLoading && <p>Memuat riwayat mutasi…</p>}

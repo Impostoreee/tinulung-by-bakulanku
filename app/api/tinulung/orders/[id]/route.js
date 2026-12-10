@@ -15,6 +15,9 @@
 // version mismatch -> 409. Setiap transisi ditulis ke order_state_logs
 // dan diterbitkan sebagai event realtime `order:status` (best-effort;
 // gagal publish tidak menggagalkan transisi).
+// Transisi ke COMPLETED memberi poin ke pelanggan (+1 per Rp1.000 total
+// tarif, idempotent per order) — juga best-effort: gagal catat poin
+// tidak menggagalkan transisi.
 // Catatan: PATCH ke CANCELLED tidak me-refund saldo; refund hanya lewat
 // POST /orders/[id]/cancel (supaya pemanggil sadar ada pengembalian dana).
 import {
@@ -24,6 +27,7 @@ import {
   serializeOrder,
   writeStateLog,
   cancelOrderInTx,
+  awardOrderPoints,
   driverLocationPayload,
   CHAT_ACTIVE_STATUSES,
   ORDER_TRANSITIONS,
@@ -157,6 +161,16 @@ export async function PATCH(request, context) {
       const actor = auth.customer
         ? { id: auth.customer.id, role: "CUSTOMER" }
         : { id: auth.driver.id, role: "DRIVER" };
+      // Order SELESAI -> beri poin ke pelanggan (best-effort: tabel poin
+      // belum ada / gagal catat tidak boleh menggagalkan transisi —
+      // order tetap COMPLETED).
+      if (toStatus === "COMPLETED") {
+        try {
+          await awardOrderPoints(client, updated.rows[0]);
+        } catch (err) {
+          console.error("[tinulung] gagal memberi poin order", id, err.message);
+        }
+      }
       await writeStateLog(client, {
         order_id: id,
         from_status: order.status,
