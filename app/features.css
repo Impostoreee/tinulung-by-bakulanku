@@ -442,11 +442,17 @@ a.hl-row { border-bottom: 1px solid var(--line); }
    96px adalah saudara inline — keduanya muat dalam satu baris 390px,
    jadi logo mendarat di kanan atas dan tombol terdorong ke bawah-kiri
    (screenshot HP 10 Des 20:40 WIB). Kini tombol jadi baris flex
-   sendiri (rata kiri) dan logo mark 60px di tengah di atas judul. */
+   sendiri (rata kiri) dan logo mark 60px di tengah di atas judul.
+   Per 10 Des 2026 20:59 WIB (Andrea): tombol kembali jadi chip bundar
+   berisi panah saja, tanpa teks — seperti tombol kembali bundar di
+   layar "Masukkan nomor HP" referensi Gojek. */
 .ao-form-back {
-  display: flex; align-items: center; gap: 0.35rem;
-  margin-bottom: 0.25rem; min-height: 44px;
+  width: 44px; height: 44px; border-radius: 50%; border: 1px solid #e6ebf5;
+  background: #fff; color: #274ba7; box-shadow: 0 2px 8px rgba(15, 35, 80, 0.10);
+  display: inline-flex; align-items: center; justify-content: center;
+  margin-bottom: 0.25rem; cursor: pointer; padding: 0;
 }
+.ao-form-back:hover { background: #eef4ff; }
 .ao-form-logo { width: 60px; height: 60px; display: block; margin: 0.25rem auto 0.5rem; }
 /* ---- Layar "Masukkan nomor HP" ---- */
 .ao-phone { text-align: left; }

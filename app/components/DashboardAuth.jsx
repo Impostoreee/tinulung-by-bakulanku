@@ -1220,8 +1220,8 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
       )}
       {stage === "form" && (
       <>
-      <button type="button" className="link-btn ao-form-back" onClick={() => { say(""); setStage("welcome"); }}>
-        <ServiceIcon name="back" size={20} /> Kembali ke sambutan
+      <button type="button" className="ao-form-back" aria-label="Kembali ke sambutan" onClick={() => { say(""); setStage("welcome"); }}>
+        <ServiceIcon name="back" size={22} />
       </button>
       <img src="/tinulung-logo-hd.png" alt="Tinulung" className="ao-form-logo" />
       <h1>{isLogin ? "Masuk ke akunmu" : "Buat akunmu"}</h1>
