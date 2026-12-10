@@ -847,13 +847,17 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
   /* Kartu layanan di HP: satu baris ringkas — ikon + nama/varian +
      status sebaris, harga di kanan — supaya daftar 9 layanan tidak
      memanjang ke bawah. Sebelumnya kartu membungkus dua baris (harga
-     di baris kedua), itu yang membuat tiap kartu terlihat tinggi. */
+     di baris kedua), itu yang membuat tiap kartu terlihat tinggi.
+     Pill "Tersedia" dipindah sebaris dengan NAMA (bukan dengan varian):
+     varian panjang ("Motor Comfort", "Delivery Hemat") membuat pill
+     terlempar ke baris sendiri bila ditaruh setelah varian. */
   .svc-row { flex-wrap: nowrap; gap: 0.75rem; padding: 0.7rem 0.9rem; border-radius: 18px; }
   .svc-row-icon { flex-basis: 2.5rem; width: 2.5rem; height: 2.5rem; border-radius: 12px; }
-  .svc-row-body { flex: 1; min-width: 0; }
-  .svc-row-name { font-size: 1rem; }
-  .svc-row-variant { display: inline; font-size: 0.85rem; }
-  .svc-row .badge { font-size: 0.75rem; padding: 0.15rem 0.5rem; margin-left: 0.35rem; }
+  .svc-row-body { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.35rem; }
+  .svc-row-name { order: 1; font-size: 1rem; }
+  .svc-row .badge { order: 2; margin-left: 0; font-size: 0.75rem; padding: 0.15rem 0.5rem; }
+  .svc-row-variant { order: 3; flex-basis: 100%; display: block; font-size: 0.85rem; }
+  .svc-row-meta { order: 4; flex-basis: 100%; }
   .svc-row-price { flex: 0 0 auto; text-align: right; }
   .svc-row-price small { text-align: right; }
   /* Pemilih layanan kalkulator: grid 2 kolom supaya semua layanan
