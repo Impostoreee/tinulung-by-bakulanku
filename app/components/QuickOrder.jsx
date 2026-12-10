@@ -4,6 +4,8 @@ import Link from "next/link";
 import { SERVICES, totalFare, rupiah } from "../lib/fares";
 import { routeBetween, locateMe } from "../lib/osm";
 import { apiFetch, fetchMySession, formatDateTime } from "../lib/tinulung-api";
+import { getSession } from "../lib/dashboard";
+import { fetchSavedPlaces } from "./savedPlaces";
 import OrderMapPanel from "./OrderMapPanel";
 import AddressInput from "./AddressInput";
 import ServiceIcon from "./ServiceIcon";
@@ -177,7 +179,9 @@ function RouteMini({ pickup, dest, km, minutes, loading }) {
 // (tanpa /km), dihitung totalFare yang sama. Order dibuat lewat
 // POST /api/tinulung/orders; order biasa lalu dispatch + arah ke
 // /dashboard/pesanan, order terjadwal TIDAK dispatch dan menampilkan
-// panel konfirmasi di tempat. Tanpa tempat tersimpan (saved places) di v1.
+// panel konfirmasi di tempat. Alamat tersimpan (GET /places) tampil
+// di daftar saran langkah 1 bila pengguna masuk — lihat efek
+// savedPlaces di bawah.
 // Jarak: SATU sumber kebenaran — hanya jarak OSRM yang sudah terhitung
 // (routeKm) yang tampil sebagai jarak perjalanan; sebelum terhitung,
 // tampilkan status memuat, bukan angka contoh. Format jam 24 jam
@@ -245,6 +249,28 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   const [sessionKnown, setSessionKnown] = useState(null); // true/false/null(belum dicek)
   const [sessionUser, setSessionUser] = useState(null);
   const [scheduledOrder, setScheduledOrder] = useState(null);
+  // Alamat tersimpan untuk saran langkah 1 (hanya bila ada sesi).
+  const [savedPlaces, setSavedPlaces] = useState([]);
+
+  // Muat alamat tersimpan sekali saat wizard dibuka — HANYA bila ada
+  // sesi lokal. Tanpa sesi: tidak ada pemanggilan API sama sekali.
+  useEffect(() => {
+    if (!getSession()) return;
+    let cancelled = false;
+    fetchSavedPlaces().then((r) => {
+      if (cancelled) return;
+      if (r.status === "ok") {
+        setSavedPlaces(
+          r.places.filter((p) => typeof p.lat === "number" && typeof p.lng === "number")
+        );
+      }
+      // Gagal/503/401: diam saja, saran Nominatim tetap jalan.
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const cat = CATEGORIES.find((c) => c.id === category) || CATEGORIES[0];
   const visibleServices = groupIds
@@ -365,6 +391,14 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // melompat ke langkah 4 (pilih layanan) — seperti Uber: memilih
   // tujuan langsung ke layar "Choose a ride". Hanya bila tujuannya
   // BARU dipilih (bukan saat kembali ke langkah 1 dengan data lama).
+  // Alamat tersimpan: langkah 1 juga menampilkan alamat tersimpan
+  // milik pengguna yang masuk, di atas saran Nominatim (via props
+  // `saved` AddressInput) — ketuk mengisi kolom + koordinatnya.
+  // HANYA dipanggil bila ada sesi lokal (getSession): tanpa sesi,
+  // API tidak dipanggil sama sekali dan saran tersimpan tidak tampil.
+  // Bila API gagal/503, daftar diam-diam kosong — saran Nominatim
+  // tetap jalan normal. Hanya tempat yang punya koordinat yang
+  // ditawarkan (tanpa lat/lng, kolom tidak bisa dipetakan).
   const prevDestRef = useRef(destPlace);
   useEffect(() => {
     if (step !== 1 || !pickupPlace || !destPlace) {
@@ -784,6 +818,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           <h2 className="qo-plan-title">Rencanakan perjalanan</h2>
           <div className="qo-plan-fields">
             <AddressInput variant="uber" label="Titik jemput" icon="dot" inputRef={pickupInputRef} ariaLabel="Titik jemput" value={pickup} onChange={(v) => { setPickup(v); setPickupPlace(null); }} onSelect={(p) => placePicked("pickup", p)} placeholder="Titik jemput"
+              saved={savedPlaces} onSavedSelect={(p) => placePicked("pickup", { label: p.address, short: p.address, lat: p.lat, lon: p.lng })}
               footerRows={[
                 { icon: "pin", label: "Pilih dari peta", onClick: () => setMapPicker("pickup") },
                 { icon: "target", label: locating ? "Mendeteksi lokasi…" : "Pakai lokasi saya", onClick: useMyLocation, disabled: locating, asButton: true },
@@ -791,6 +826,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             />
             <span className="qo-plan-connector" aria-hidden="true" />
             <AddressInput variant="uber" label="Tujuan" icon="square" inputRef={destInputRef} ariaLabel="Tujuan" value={dest} onChange={(v) => { setDest(v); setDestPlace(null); }} onSelect={(p) => placePicked("dest", p)} placeholder="Mau ke mana?"
+              saved={savedPlaces} onSavedSelect={(p) => placePicked("dest", { label: p.address, short: p.address, lat: p.lat, lon: p.lng })}
               footerRows={[
                 { icon: "pin", label: "Pilih dari peta", onClick: () => setMapPicker("dest") },
               ]}

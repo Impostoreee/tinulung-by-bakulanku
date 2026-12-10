@@ -19,8 +19,9 @@ import { useLogout } from "../../components/AuthMenu";
 // sama seperti halaman Dompet). Bila API poin belum menjawab, strip
 // menampilkan "Poin belum bisa dimuat" — tidak pernah angka 0 atau
 // angka contoh seolah-olah itu saldo poin.
-// Baris ber-badge "Segera" (Alamat tersimpan, Promo & voucher, Ajak
-// teman) memang belum ada fiturnya — tidak bisa diketuk.
+// Baris ber-badge "Segera" (Promo & voucher, Ajak teman) memang belum
+// ada fiturnya — tidak bisa diketuk. Baris "Alamat tersimpan" menaut
+// ke /dashboard/alamat (10 Des 2026).
 // Baris "Keamanan akun" menaut ke /dashboard/keamanan (alur reset kata
 // sandi pindah ke sana, 10 Des 2026).
 // PEN pen (ubah profil): panel ubah NAMA + HP tampil, tapi belum ada
@@ -264,7 +265,7 @@ export default function DashboardProfil() {
       <Section title="Preferensi">
         <Row icon="shield" label="Keamanan akun" href="/dashboard/keamanan" />
         <Row icon="wallet" label="Metode pembayaran" href="/dashboard/dompet" />
-        <Row icon="pin" label="Alamat tersimpan" soon />
+        <Row icon="pin" label="Alamat tersimpan" href="/dashboard/alamat" />
       </Section>
 
       <Section title="Aktivitas di Tinulung">

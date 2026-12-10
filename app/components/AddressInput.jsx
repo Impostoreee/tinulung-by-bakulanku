@@ -20,7 +20,13 @@ import ServiceIcon from "./ServiceIcon";
 // footerRows = [{ icon, label, onClick, disabled?, asButton? }].
 // Dipakai juga DashboardOrderForm (tanpa variant/footerRows) — perilaku
 // default di sana TIDAK berubah.
-export default function AddressInput({ label, value, onChange, onSelect, placeholder, icon = null, inputRef = null, ariaLabel = null, variant = null, footerRows = null }) {
+// saved = [{ id, name, address, lat, lng }] (opsional, dari
+// GET /api/tinulung/places): alamat tersimpan tampil di ATAS saran
+// Nominatim, dengan judul "Alamat tersimpan", ikon bookmark, nama
+// tempat tebal + alamat kecil — ketuk memanggil onSavedSelect(place)
+// (pemanggil mengisi kolom + koordinatnya). Hanya tampil bila saved
+// terisi; tanpa saved, dropdown berperilaku seperti sebelumnya.
+export default function AddressInput({ label, value, onChange, onSelect, placeholder, icon = null, inputRef = null, ariaLabel = null, variant = null, footerRows = null, saved = null, onSavedSelect = null }) {
   const [suggest, setSuggest] = useState([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -36,6 +42,20 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
   // yang menggantung untuk alamat yang sudah punya titik di peta.
   const firstRun = useRef(true);
   const hasFooter = Array.isArray(footerRows) && footerRows.length > 0;
+  // Alamat tersimpan yang tampil: disaring kata kunci yang diketik
+  // (nama/alamat mengandung kueri), atau semuanya bila kolom kosong;
+  // maks. 5. Tanpa `saved`, daftar ini selalu kosong.
+  const q = (value || "").trim().toLowerCase();
+  const savedVisible = Array.isArray(saved)
+    ? saved
+        .filter(
+          (p) =>
+            q.length === 0 ||
+            (p.name || "").toLowerCase().includes(q) ||
+            (p.address || "").toLowerCase().includes(q)
+        )
+        .slice(0, 5)
+    : [];
 
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
@@ -89,7 +109,7 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
     return () => document.removeEventListener("click", outside);
   }, []);
 
-  const showDropdown = open && (suggest.length > 0 || loading || hasFooter);
+  const showDropdown = open && (suggest.length > 0 || loading || hasFooter || savedVisible.length > 0);
 
   return (
     <div className={`field${variant === "uber" ? " addr-uber-field" : ""}`}>
@@ -110,8 +130,9 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
           onFocus={() => {
             // Seperti Uber: daftar (saran + baris "Pilih dari peta" /
             // "Pakai lokasi saya") tampil begitu kolom difokuskan,
-            // bukan hanya setelah ada hasil pencarian.
-            if (suggest.length > 0 || hasFooter) setOpen(true);
+            // bukan hanya setelah ada hasil pencarian. Alamat
+            // tersimpan juga tampil saat fokus dengan kolom kosong.
+            if (suggest.length > 0 || hasFooter || savedVisible.length > 0) setOpen(true);
           }}
           placeholder={placeholder}
           autoComplete="off"
@@ -119,6 +140,30 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
         />
         {showDropdown && (
           <div className="addr-suggest">
+            {savedVisible.length > 0 && (
+              <div className="addr-saved">
+                <p className="addr-saved-title">Alamat tersimpan</p>
+                {savedVisible.map((p) => (
+                  <button
+                    key={p.id || `${p.name}-${p.address}`}
+                    type="button"
+                    onClick={() => {
+                      suppressSearch.current = true;
+                      setLoading(false);
+                      setSuggest([]);
+                      setOpen(false);
+                      if (onSavedSelect) onSavedSelect(p);
+                    }}
+                  >
+                    <span className="addr-suggest-ic" aria-hidden="true"><ServiceIcon name="bookmark" size={16} /></span>
+                    <span className="addr-suggest-text">
+                      <strong>{p.name}</strong>
+                      <span>{p.address}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
             {suggest.map((s) => (
               <button
                 key={`${s.lat},${s.lon}`}

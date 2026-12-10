@@ -1472,3 +1472,130 @@ button.pf-row:hover { background: #f8fbff; }
 .sec-session-main span { font-size: 0.88rem; color: var(--muted); }
 .sec-session .badge, .sec-session .sec-status-pill { flex-shrink: 0; }
 .sec-note { font-size: 0.92rem; color: var(--muted); padding: 0.9rem 0; margin: 0; }
+
+/* ===== Halaman Alamat tersimpan (/dashboard/alamat) — pola kartu
+   "Alamat favorit" Gojek, identitas biru Tinulung. Mengikuti pola
+   .pf-* (panel, panel-actions) dan .sec-* (tombol kembali). ===== */
+.sp-page { padding-bottom: 1rem; }
+/* Header putih: kembali + judul + "Tambah baru" (teks biru). */
+.sp-head {
+  display: flex; align-items: center; gap: 0.5rem;
+  margin: -1.5rem -1.25rem 0; padding: 1rem 1.25rem;
+  background: #fff; border-bottom: 1px solid var(--line);
+}
+.sp-back {
+  flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--ink);
+}
+.sp-back:hover { text-decoration: none; background: #eef4ff; }
+.sp-title { flex: 1; min-width: 0; font-size: 1.35rem; margin: 0; }
+.sp-add {
+  background: none; border: 0; padding: 0.5rem 0.25rem; min-height: 44px;
+  font: inherit; font-weight: 700; font-size: 0.95rem; color: var(--blue1);
+  cursor: pointer; white-space: nowrap; flex-shrink: 0;
+}
+.sp-add:hover { text-decoration: underline; }
+.sp-add:disabled { opacity: 0.55; cursor: default; text-decoration: none; }
+/* Tab Personal / Bisnis: ikon + label, aktif bergaris bawah biru. */
+.sp-tabs {
+  display: flex; gap: 1.5rem; margin-top: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.sp-tab {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  background: none; border: 0; border-bottom: 3px solid transparent;
+  padding: 0.75rem 0.25rem; min-height: 44px; font: inherit;
+  font-weight: 600; font-size: 1rem; color: var(--muted); cursor: pointer;
+}
+.sp-tab.active { color: var(--blue1); border-bottom-color: var(--blue1); }
+/* Pesan status (memuat / belum tersedia / sesi berakhir / gagal). */
+.sp-msg { font-size: 0.95rem; margin: 1rem 0; }
+/* Form tambah/ubah alamat (kartu panel pola .pf-panel). */
+.sp-form { margin-top: 1rem; }
+.sp-field-label { font-weight: 600; font-size: 0.9rem; }
+.sp-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.sp-chip {
+  border: 1.5px solid var(--line); background: #fff; border-radius: 999px;
+  padding: 0.45rem 0.95rem; min-height: 44px; font: inherit; cursor: pointer;
+  font-weight: 600; color: var(--ink);
+}
+.sp-chip.active {
+  background: linear-gradient(135deg, var(--blue1), var(--blue2));
+  color: #fff; border-color: transparent;
+}
+/* Pilihan jenis Personal/Bisnis (tersegmentasi, pola .qo-seg). */
+.sp-seg { display: flex; gap: 0.5rem; }
+.sp-seg button {
+  flex: 1; border: 1.5px solid var(--line); background: #fff;
+  border-radius: 12px; padding: 0.7rem 0.5rem; min-height: 44px;
+  font: inherit; font-weight: 600; color: var(--ink); cursor: pointer;
+}
+.sp-seg button[aria-pressed="true"] {
+  border-color: var(--blue2); background: #eef6ff; color: var(--blue1);
+}
+/* Keadaan kosong: teks jujur + tombol tambah. */
+.sp-empty { text-align: center; padding: 2rem 1rem; }
+.sp-empty p { font-size: 1rem; margin: 0 0 1rem; }
+/* Daftar kartu alamat. */
+.sp-list { list-style: none; margin: 1rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+.sp-card { position: relative; padding: 1rem 1.1rem; }
+.sp-card-top { display: flex; align-items: center; gap: 0.75rem; }
+.sp-card-icon { color: var(--ink); display: inline-flex; flex-shrink: 0; }
+.sp-card-name { flex: 1; min-width: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
+.sp-card-actions { display: inline-flex; gap: 0.25rem; flex-shrink: 0; }
+.sp-icon-btn {
+  width: 44px; height: 44px; border-radius: 50%; border: 0;
+  background: transparent; color: var(--ink); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.sp-icon-btn:hover { background: #eef4ff; color: var(--blue1); }
+.sp-card-address { font-size: 0.95rem; margin: 0.6rem 0 0; overflow-wrap: anywhere; }
+.sp-card-cat {
+  display: flex; align-items: center; gap: 0.4rem;
+  font-size: 0.9rem; margin: 0.5rem 0 0;
+}
+/* Menu titik tiga (Ubah / Hapus) di dalam kartu. */
+.sp-menu {
+  position: absolute; top: 3.75rem; right: 1rem; z-index: 10;
+  background: #fff; border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(12, 27, 63, 0.16); overflow: hidden;
+  min-width: 160px;
+}
+.sp-menu button {
+  display: block; width: 100%; text-align: left; background: #fff;
+  border: 0; border-bottom: 1px solid #eef2f9; padding: 0.8rem 1rem;
+  min-height: 44px; font: inherit; font-weight: 600; color: var(--ink);
+  cursor: pointer;
+}
+.sp-menu button:last-child { border-bottom: 0; }
+.sp-menu button:hover { background: #f4f7fd; }
+/* Konfirmasi hapus di dalam kartu. */
+.sp-confirm { border-top: 1px solid var(--line); margin-top: 0.9rem; padding-top: 0.9rem; }
+.sp-confirm p { margin: 0 0 0.75rem; color: var(--ink); font-weight: 600; }
+.sp-confirm .btn { margin-right: 0.5rem; margin-bottom: 0.5rem; }
+.sp-danger {
+  background: #fff; color: #b42318; border: 1.5px solid #d92d20;
+  box-shadow: none;
+}
+.sp-danger:hover { filter: none; background: #fef3f2; }
+/* Toast kecil (salin / simpan / hapus) di bawah daftar. */
+.sp-toast {
+  position: fixed; left: 50%; bottom: 5.5rem; transform: translateX(-50%);
+  z-index: 1700; margin: 0; background: #0c1b3f; color: #fff;
+  font-weight: 600; font-size: 0.92rem; padding: 0.75rem 1.25rem;
+  border-radius: 999px; box-shadow: 0 8px 24px rgba(12, 27, 63, 0.35);
+  max-width: calc(100vw - 2.5rem); text-align: center;
+}
+/* Badan peta di overlay "Pilih dari peta" (pola .qo-map-picker). */
+.sp-map-body { flex: 1; min-height: 0; }
+.sp-map-body .osm-map-wrap { height: 100% !important; }
+
+/* Alamat tersimpan di dropdown saran AddressInput (di atas saran
+   Nominatim): judul seksi + baris bookmark/nama/alamat. Tombol
+   memakai gaya .addr-suggest button yang sudah ada. */
+.addr-saved { border-bottom: 1px solid var(--line); }
+.addr-saved-title {
+  margin: 0; padding: 0.7rem 0.85rem 0.25rem;
+  font-size: 0.82rem; font-weight: 700; color: var(--muted);
+}
