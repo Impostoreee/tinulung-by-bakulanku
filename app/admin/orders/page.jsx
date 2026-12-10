@@ -6,8 +6,9 @@ import { apiFetch, statusLabel, formatDateTime, maskPhone } from "../../lib/tinu
 import { orderNeedsPhotos } from "../../lib/fares";
 import { tAdmin } from "../../lib/i18n/admin";
 
-// Admin — order live + detail. GET /api/tinulung/admin/orders (default
-// hanya order live: SEARCHING / ASSIGNED / ARRIVED / IN_TRIP).
+// Admin — order live + detail + filter riwayat (COMPLETED /
+// CANCELLED / ALL). GET /api/tinulung/admin/orders (default hanya
+// order live: SEARCHING / ASSIGNED / ARRIVED / IN_TRIP).
 // Detail: GET /api/tinulung/orders/[id] (admin melihat fare snapshot
 // lengkap; halaman ini hanya menampilkan total + jarak, tanpa rincian
 // per-km). Nomor HP tampil termasker; pendapatan driver TIDAK
@@ -59,21 +60,25 @@ function OrdersBody({ pin }) {
   const { lang } = useLanguage();
   const t = (key) => tAdmin(lang, key);
   const [orders, setOrders] = useState([]);
+  const [statusFilter, setStatusFilter] = useState("LIVE");
   const [loading, setLoading] = useState(true);
   const [apiDown, setApiDown] = useState(false);
   const [openId, setOpenId] = useState(null);
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
+  const isHistory = statusFilter !== "LIVE";
+
   const load = useCallback(async () => {
     setLoading(true);
-    const r = await apiFetch("/admin/orders", { pin });
+    const q = statusFilter === "LIVE" ? "" : `?status=${encodeURIComponent(statusFilter)}`;
+    const r = await apiFetch(`/admin/orders${q}`, { pin });
     setLoading(false);
     if (r.ok) {
       setOrders(Array.isArray(r.data) ? r.data : r.data?.orders || []);
       setApiDown(false);
     } else setApiDown(true);
-  }, [pin]);
+  }, [pin, statusFilter]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -89,11 +94,20 @@ function OrdersBody({ pin }) {
 
   return (
     <>
-      <h1>{t("adm.ord.title")}</h1>
-      <p className="lead">{t("adm.ord.lead")}</p>
+      <h1>{isHistory ? t("adm.ord.historyTitle") : t("adm.ord.title")}</h1>
+      <p className="lead">{isHistory ? t("adm.ord.historyLead") : t("adm.ord.lead")}</p>
+      <div className="field" style={{ maxWidth: 320 }}>
+        <label>{t("adm.ord.filterLabel")}</label>
+        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <option value="LIVE">{t("adm.ord.filter.live")}</option>
+          <option value="COMPLETED">{t("adm.ord.filter.completed")}</option>
+          <option value="CANCELLED">{t("adm.ord.filter.cancelled")}</option>
+          <option value="ALL">{t("adm.ord.filter.all")}</option>
+        </select>
+      </div>
       {loading && <p>{t("adm.ord.loading")}</p>}
       {apiDown && <p className="sheet-hint">{t("adm.ord.apiDown")}</p>}
-      {!loading && !apiDown && orders.length === 0 && <p>{t("adm.ord.empty")}</p>}
+      {!loading && !apiDown && orders.length === 0 && <p>{isHistory ? t("adm.ord.emptyHistory") : t("adm.ord.empty")}</p>}
       {orders.map((o) => (
         <div className="card" key={o.id} style={{ marginBottom: "1rem" }}>
           <p><strong>{o.id}</strong> — {statusLabel(o.status, lang)}</p>

@@ -1,6 +1,8 @@
 // GET /api/tinulung/admin/orders — admin only.
-// Order live: SCHEDULED / SEARCHING / ASSIGNED / ARRIVED / IN_TRIP.
-// ?status= (satu status live) & paginasi. Admin melihat fare_snapshot lengkap.
+// Default: order live (SCHEDULED / SEARCHING / ASSIGNED / ARRIVED /
+// IN_TRIP). Riwayat: ?status=COMPLETED | CANCELLED (satu status
+// riwayat), atau ?status=ALL (semua order). Paginasi: ?page=&limit=
+// (default 20/halaman, terbaru dulu). Admin melihat fare_snapshot lengkap.
 import { ok, fail, pagination, pageMeta, serializeOrder, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../lib/i18n/server";
 import { serverErr } from "../../../../lib/i18n/server-errors";
@@ -14,19 +16,25 @@ export async function GET(request) {
   if (auth.error) return auth.error;
   const params = new URL(request.url).searchParams;
   const status = (params.get("status") || "").toUpperCase();
-  if (status && !ACTIVE_ORDER_STATUSES.includes(status)) {
-    return fail(serverErr(lang, "srv.admin.orders_status_invalid", { statuses: ACTIVE_ORDER_STATUSES.join(", ") }), 400, "INVALID_STATUS");
+  const HISTORY_STATUSES = ["COMPLETED", "CANCELLED"];
+  const VALID_STATUSES = [...ACTIVE_ORDER_STATUSES, ...HISTORY_STATUSES, "ALL"];
+  if (status && !VALID_STATUSES.includes(status)) {
+    return fail(serverErr(lang, "srv.admin.orders_status_invalid", { statuses: VALID_STATUSES.join(", ") }), 400, "INVALID_STATUS");
   }
   const { page, limit, offset } = pagination(params);
   const values = [];
   // JOIN driver supaya daftar juga membawa nama + kendaraan driver
   // (serializeOrder meneruskannya bila ada di baris). `status` harus
   // dikualifikasi o.status karena tinulung_drivers juga punya status.
-  let where = `o.status = ANY ($1::text[])`;
-  values.push(ACTIVE_ORDER_STATUSES);
-  if (status) {
+  let where;
+  if (status === "ALL") {
+    where = "1 = 1";
+  } else if (status) {
     values.push(status);
     where = `o.status = $${values.length}`;
+  } else {
+    values.push(ACTIVE_ORDER_STATUSES);
+    where = `o.status = ANY ($1::text[])`;
   }
   const join = `tinulung_orders o LEFT JOIN tinulung_drivers d ON d.id = o.driver_id`;
   try {
