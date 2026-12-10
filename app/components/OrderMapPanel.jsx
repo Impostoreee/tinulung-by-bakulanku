@@ -3,13 +3,14 @@ import { useState } from "react";
 import TomTomMap from "./TomTomMap";
 import ServiceIcon from "./ServiceIcon";
 import { reverseGeocode } from "../lib/tomtom";
-import { getRecentDestinations } from "../lib/dashboard";
 import { useLanguage } from "./LanguageProvider";
 
 // Panel peta ala dashboard Nujek: peta TomTom full-width di atas,
-// dengan tombol Riwayat perjalanan dan ganti mode terang/gelap di
+// dengan tombol mode terang/gelap (ikon bulan saja, tanpa teks) di
 // sudut peta. Dipakai bersama oleh QuickOrder (Beranda / Pesan Cepat)
 // dan DashboardOrderForm (/dashboard/pesan) supaya polanya sama.
+// Chip "Riwayat" DIHAPUS atas perintah Andrea 11 Des 03:02 WIB
+// (riwayat tetap bisa dilihat di Aktivitas).
 //
 // Props:
 // - pickupPlace / destPlace / route: seperti TomTomMap
@@ -20,12 +21,12 @@ import { useLanguage } from "./LanguageProvider";
 // - onTextPicked(which, text): untuk riwayat lama tanpa koordinat —
 //   hanya isi teks alamat, titiknya dipilih dari saran.
 // - routePill: teks pill jarak & waktu, mis. "5,6 km ~8 menit" (null = sembunyikan).
-// - showTools: tampilkan tombol "Riwayat" / "Gelap" di sudut peta
-//   (default true — dipakai DashboardOrderForm; wizard langkah 4
-//   menyembunyikannya supaya peta bersih seperti layar Uber).
-// - darkOnly: tampilkan HANYA tombol "Gelap" (tanpa "Riwayat") —
-//   dipakai wizard QuickOrder (langkah 4 + pemilih titik di peta)
-//   atas permintaan Andrea 11 Des 01:35 WIB.
+// - showTools: tampilkan tombol "Gelap" di sudut peta
+//   (default true — dipakai DashboardOrderForm).
+// - darkOnly: tampilkan tombol "Gelap" — dipakai wizard QuickOrder
+//   (langkah 4 + pemilih titik di peta) atas permintaan Andrea
+//   11 Des 01:35 WIB. (Dulu darkOnly berarti "hanya Gelap tanpa
+//   Riwayat"; kini Riwayat sudah dihapus, jadi keduanya sama.)
 export default function OrderMapPanel({
   pickupPlace,
   destPlace,
@@ -42,8 +43,6 @@ export default function OrderMapPanel({
 }) {
   const { t } = useLanguage();
   const [dark, setDark] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
-  const history = getRecentDestinations();
 
   async function handleMapClick(latlng) {
     if (!pickMode) return;
@@ -75,23 +74,18 @@ export default function OrderMapPanel({
       />
       {(showTools || darkOnly) && (
         <div className="map-tools">
-          {showTools && (
-            <button
-              type="button"
-              className="map-tool-btn"
-              onClick={() => setShowHistory((v) => !v)}
-              title={t("dash.mappanel.historyTitle")}
-            >
-              <ServiceIcon name="history" size={16} /> {t("dash.mappanel.historyBtn")}
-            </button>
-          )}
+          {/* Tombol Gelap ikon saja, tanpa teks (Andrea 11 Des 03:02 WIB):
+              bulat 44px, ikon bulan/matahari; posisinya diatur CSS tepat
+              di bawah kartu alamat, pojok kanan bawah kartu. */}
           <button
             type="button"
-            className="map-tool-btn"
+            className="map-tool-btn map-tool-btn--icon"
             onClick={() => setDark((v) => !v)}
             title={t("dash.mappanel.darkTitle")}
+            aria-label={t("dash.mappanel.darkTitle")}
+            aria-pressed={dark}
           >
-            <ServiceIcon name={dark ? "sun" : "moon"} size={16} /> {dark ? t("dash.mappanel.light") : t("dash.mappanel.dark")}
+            <ServiceIcon name={dark ? "sun" : "moon"} size={20} />
           </button>
         </div>
       )}
@@ -102,31 +96,6 @@ export default function OrderMapPanel({
         </div>
       )}
       {routePill && <div className="route-pill">{routePill}</div>}
-      {showHistory && (
-        <div className="history-list">
-          <p><strong>{t("dash.mappanel.historyTitle")}</strong></p>
-          {history.length === 0 ? (
-            <p>{t("dash.mappanel.historyEmpty")}</p>
-          ) : (
-            history.map((h) => (
-              <button
-                key={h.label}
-                type="button"
-                onClick={() => {
-                  setShowHistory(false);
-                  if (h.lat != null && h.lon != null) {
-                    onPlacePicked("dest", { label: h.label, short: h.label, lat: h.lat, lon: h.lon });
-                  } else {
-                    onTextPicked("dest", h.label);
-                  }
-                }}
-              >
-                <span className="inline-icon"><ServiceIcon name="pin" size={16} /></span>{h.label}
-              </button>
-            ))
-          )}
-        </div>
-      )}
     </div>
   );
 }

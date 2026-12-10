@@ -250,7 +250,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // terlihat (sisanya terpotong di bawah stage). Transisi CSS
   // memberi snap yang halus; saat diseret transisi dimatikan
   // supaya sheet mengikuti jari 1:1.
-  const [sheetExpanded, setSheetExpanded] = useState(false);
+  const [sheetExpanded, setSheetExpanded] = useState(true);
   const sheetRef = useRef(null);
   const sheetPeekRef = useRef(null);
   const sheetFullRef = useRef(null);
@@ -258,7 +258,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   const footerHeightRef = useRef(96);
   const sheetDragRef = useRef(null);
   const sheetCollapsedRef = useRef(0);
-  const sheetExpandedRef = useRef(false);
+  const sheetExpandedRef = useRef(true);
   sheetExpandedRef.current = sheetExpanded;
   function sheetSetOffset(px, animate) {
     const el = sheetRef.current;

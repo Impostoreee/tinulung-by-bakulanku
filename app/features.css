@@ -688,10 +688,10 @@ a.hl-row { border-bottom: 1px solid var(--line); }
    panah kembali, di kiri tengah peta ala Gojek (bukan lagi di
    pojok kiri atas — tempat itu kini kartu alamat). */
 .qo-uber--step4 .qo-map-back { top: 44%; left: 0.75rem; width: 48px; height: 48px; }
-/* Tombol Riwayat/Gelap di bawah kartu alamat (kanan atas).
-   Jarak 10rem dari atas memberi ruang untuk kartu alamat yang
-   alamatnya membungkus sampai 2 baris. */
-.qo-uber--step4 .qo-map .map-tools { top: 10rem; }
+/* Tombol Gelap (ikon bulan saja, tanpa teks — Andrea 11 Des 03:02 WIB):
+   tepat di bawah kartu alamat, pojok kanan bawah kartu (kanan 0.75rem
+   sejajar tepi kanan kartu). Chip "Riwayat" sudah dihapus. */
+.qo-uber--step4 .qo-map .map-tools { top: calc(0.75rem + env(safe-area-inset-top, 0px) + 7rem); }
 /* Tombol kembali di sheet: chip bundar putih 48px + ikon panah
    (bukan lagi tombol teks "Kembali"). */
 .qo-back-chip { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid var(--line); background: #fff; color: var(--blue1); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
@@ -879,6 +879,15 @@ a.adm-kpi:hover { text-decoration: none; border-color: var(--blue2); }
    min-width 861px supaya drawer HP (blok media query di atas)
    tidak tertimpa aturan yang ditulis belakangan. */
 .content-admin { max-width: 1280px; }
+@media (max-width: 860px) {
+  /* .content-booking (dipakai halaman admin karena tanpa chrome)
+     menolkan padding .content — INILAH penyebab konten HP menempel
+     tepi tanpa tepi putih sama sekali (koreksi Andrea 11 Des 2026;
+     margin negatif yang dicabut sebelumnya ternyata bukan penyebabnya).
+     Kembalikan padding khusus admin; selektor ganda supaya menang
+     dari .content-booking. */
+  .content.content-admin { padding: 1rem 1rem calc(2rem + env(safe-area-inset-bottom)); }
+}
 .adm-layout { font-family: "Plus Jakarta Sans", "Outfit", system-ui, -apple-system, "Segoe UI", sans-serif; gap: 0; align-items: stretch; }
 .adm-panel { border-radius: 12px; }
 .adm-panel-head { align-items: flex-start; }

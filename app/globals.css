@@ -427,6 +427,9 @@ p { color: var(--muted); line-height: 1.6; }
 .order-map .tt-map { display: block; width: 100%; border: 0; }
 .map-tools { position: absolute; top: 0.75rem; right: 0.75rem; z-index: 500; display: flex; gap: 0.5rem; }
 .map-tool-btn { border: 1.5px solid var(--line); background: #fff; border-radius: 999px; padding: 0.45rem 0.85rem; font: inherit; font-size: 0.88rem; font-weight: 600; color: var(--ink); cursor: pointer; box-shadow: 0 2px 8px rgba(15, 30, 61, 0.15); }
+/* Tombol peta ikon saja (mode Gelap, Andrea 11 Des 03:02 WIB):
+   bulat 44px, tanpa teks. */
+.map-tool-btn--icon { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
 .map-tool-btn:hover { border-color: var(--blue2); }
 .pick-hint { position: absolute; left: 50%; bottom: 0.75rem; transform: translateX(-50%); z-index: 500; background: var(--ink); color: #fff; border-radius: 999px; padding: 0.5rem 0.9rem; font-size: 0.88rem; font-weight: 600; display: flex; gap: 0.75rem; align-items: center; white-space: nowrap; }
 .pick-hint button { border: 0; background: transparent; color: #7cc4ff; font: inherit; font-weight: 700; cursor: pointer; }
