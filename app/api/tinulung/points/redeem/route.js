@@ -20,10 +20,10 @@ import {
   POINTS_REDEEM_UNIT,
   POINTS_REDEEM_VALUE,
   dbErrorResponse,
-} from "../../../lib/tinulung-helpers.js";
-import { requireCustomer } from "../../../lib/tinulung-auth.js";
-import { withTransaction } from "../../../lib/tinulung-db.js";
-import { isMissingTableError } from "../../../lib/tinulung-gateway.js";
+} from "../../../../lib/tinulung-helpers.js";
+import { requireCustomer } from "../../../../lib/tinulung-auth.js";
+import { withTransaction } from "../../../../lib/tinulung-db.js";
+import { isMissingTableError } from "../../../../lib/tinulung-gateway.js";
 
 export async function POST(request) {
   const auth = await requireCustomer(request);
