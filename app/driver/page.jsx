@@ -4,7 +4,7 @@ import { driverDict } from "../lib/i18n/driver";
 import LanguageChip from "./LanguageChip";
 
 // Landing gabung driver Tinulung — Karesidenan Madiun.
-// Syarat dokumen: KTP + SIM + STNK + foto kendaraan (wajib),
+// Syarat dokumen: KTP + SIM + STNK + foto kendaraan + foto wajah (wajib),
 // SKCK OPSIONAL (ditulis jelas opsional). Tanpa angka pendapatan,
 // tanpa jumlah driver, tanpa janji palsu.
 // Server Component: bahasa dibaca dari cookie lewat getServerLang()
@@ -18,6 +18,7 @@ export default async function DriverLanding() {
     { doc: "SIM", note: d["drv.landing.docs.sim"] },
     { doc: "STNK", note: d["drv.landing.docs.stnk"] },
     { doc: d["drv.landing.docs.vehiclePhotoName"], note: d["drv.landing.docs.vehiclePhoto"] },
+    { doc: d["drv.landing.docs.facePhotoName"], note: d["drv.landing.docs.facePhoto"] },
     { doc: "SKCK", note: d["drv.landing.docs.skck"], optional: true },
   ];
   const steps = [
