@@ -1063,9 +1063,10 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             // tersembunyi di balik panel.
             fitPadding={{ top: 170, bottom: 230, left: 60, right: 80 }}
           />
-          <button type="button" className="qo-map-back" onClick={goBack} aria-label={t("order.mapBack")}>
-            <ServiceIcon name="back" size={22} />
-          </button>
+          {/* TIDAK ada lagi tombol kembali di peta: satu-satunya chip
+              kembali kini menempel di sheet (qo-sheet-back) dan ikut
+              naik-turun bersama sheet — seperti contoh Gojek
+              (Andrea 11 Des 02:15 WIB: jangan 3 chip, cukup 1). */}
           {/* Kartu alamat di atas peta ala Gojek (Andrea 11 Des
               01:58 WIB): baris jemput (ikon panah naik hijau) dan
               baris tujuan (titik oranye), ketuk baris untuk ubah
@@ -1372,6 +1373,13 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           pesan). Ketuk gagang juga mengganti mode. */}
       {step === 4 && (
         <div ref={sheetRef} className={`sheet qo-sheet qo-sheet--float${sheetExpanded ? " qo-sheet--expanded" : " qo-sheet--collapsed"}`}>
+          {/* SATU-SATUNYA tombol kembali (Andrea 11 Des 02:15 WIB):
+              chip bundar menempel di sudut kiri atas sheet, ikut
+              naik-turun bersama sheet seperti contoh Gojek. Tidak
+              ada lagi chip kembali di peta maupun di baris nav. */}
+          <button type="button" className="qo-back-chip qo-sheet-back" onClick={goBack} disabled={submitting} aria-label={t("common.back")}>
+            <ServiceIcon name="back" size={22} />
+          </button>
           {/* Ringkasan (gagang + layanan terpilih) selalu dirender di
               atas isi lengkap: saat ringkas, sheet bergeser ke bawah
               sehingga hanya bagian ini yang terlihat di atas peta;
@@ -1400,7 +1408,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                 <span className="qo-ride-price">{rupiah(promoAppliesNow ? discountedTotal : total)}</span>
               </button>
               <div className="qo-nav">
-                <button type="button" className="qo-back-chip" onClick={goBack} disabled={submitting} aria-label={t("common.back")}><ServiceIcon name="back" size={22} /></button>
+                
                 {selectedUnavailable ? (
                   <button type="button" className="btn qo-order-off" style={{ flex: 1 }} disabled>
                     {t("order.orderBtnUnavailable").replace("{name}", svc.name)}
@@ -1592,7 +1600,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           {promoNote && <p className="qo-error" role="alert">{promoNote}</p>}
           {err && <p className="qo-error" role="alert">{err}</p>}
           <div className="qo-nav">
-            <button type="button" className="qo-back-chip" onClick={goBack} disabled={submitting} aria-label={t("common.back")}><ServiceIcon name="back" size={22} /></button>
+            
             {selectedUnavailable ? (
               <button type="button" className="btn qo-order-off" style={{ flex: 1 }} disabled>
                 {t("order.orderBtnUnavailable").replace("{name}", svc.name)}

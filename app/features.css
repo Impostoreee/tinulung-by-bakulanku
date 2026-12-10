@@ -696,6 +696,11 @@ a.hl-row { border-bottom: 1px solid var(--line); }
    (bukan lagi tombol teks "Kembali"). */
 .qo-back-chip { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid var(--line); background: #fff; color: var(--blue1); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .qo-back-chip:disabled { opacity: 0.5; cursor: default; }
+/* SATU-SATUNYA chip kembali (Andrea 11 Des 02:15 WIB): menempel
+   di sudut kiri atas sheet — ikut naik-turun bersama sheet karena
+   ia anak dari sheet yang bergeser. Label gagang diberi ruang
+   samping supaya teks petunjuk tidak tertutup chip di layar sempit. */
+.qo-sheet-back { position: absolute; top: 12px; left: 12px; z-index: 3; box-shadow: 0 2px 10px rgba(15, 30, 61, 0.18); }
 .qo-uber--step4 .qo-map { position: absolute; inset: 0; height: auto; }
 .qo-uber--step4 .qo-map .order-map { height: 100%; }
 .qo-sheet--float { position: absolute; left: 0.75rem; right: 0.75rem; bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px)); z-index: 1100; margin: 0; transform: translateY(var(--qo-sheet-offset, 0px)); transition: transform 0.38s cubic-bezier(0.32, 0.72, 0.24, 1); will-change: transform; }
