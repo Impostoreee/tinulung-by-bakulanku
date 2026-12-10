@@ -11,10 +11,5 @@ export default async function PesanCepat({ searchParams }) {
   const sp = await searchParams;
   const service = sp?.service;
   const initialService = VALID_SERVICES.has(service) ? service : null;
-  return (
-    <>
-      <QuickOrder initialService={initialService} />
-      <p>Peta memakai OpenStreetMap — gratis, tanpa kartu. Ketik titik jemput dan tujuan, pilih alamat dari saran yang muncul, peta dan jarak rutenya tampil otomatis, dan total tarif langsung terhitung.</p>
-    </>
-  );
+  return <QuickOrder initialService={initialService} />;
 }
