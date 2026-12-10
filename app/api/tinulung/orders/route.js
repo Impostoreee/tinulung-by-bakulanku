@@ -17,6 +17,7 @@ import { serverErr, promoErrorMessage } from "../../../lib/i18n/server-errors";
 import { requireCustomer, isAdmin } from "../../../lib/tinulung-auth.js";
 import { query, withTransaction } from "../../../lib/tinulung-db.js";
 import { resolveServiceKey, calculateFare, FALLBACK_TARIFFS } from "../../../lib/tinulung-fare.js";
+import { SERVICES } from "../../../lib/fares.js";
 import { findPromo, calculateDiscount } from "../../../lib/promos.js";
 import { validatePromoForUser, recordPromoRedemption } from "../../../lib/tinulung-promos.js";
 
@@ -92,10 +93,20 @@ export async function POST(request) {
   if (packageWeightKg != null && (!Number.isFinite(packageWeightKg) || packageWeightKg <= 0)) {
     return fail(serverErr(lang, "srv.order.weight_invalid"), 400, "INVALID_BODY");
   }
+  // Batas jarak MAKSIMAL per layanan (DIPUTUSKAN Andrea 11 Des 2026
+  // 04:26 WIB, demi keselamatan driver & penumpang — maxDistanceKm di
+  // app/lib/fares.js): T-Bike & T-Car 300 km, Delivere Motor/Mobil
+  // 300 km, Delivere Hemat 15 km, T-Mart/T-Shop/T-Food 100 km.
+  // Ditegakkan di sini (server) + kartu layanan nonaktif di klien.
+  const svcDef = SERVICES.find((s) => s.id === serviceKey);
+  if (svcDef?.maxDistanceKm != null && distanceKm > svcDef.maxDistanceKm) {
+    return fail(
+      serverErr(lang, "srv.order.distance_limit", { max: svcDef.maxDistanceKm }),
+      400,
+      "DISTANCE_LIMIT",
+    );
+  }
   if (serviceKey === "dhemat") {
-    if (distanceKm > 15) {
-      return fail(serverErr(lang, "srv.order.dhemat_distance"), 400, "DISTANCE_LIMIT");
-    }
     if (packageWeightKg == null) {
       return fail(serverErr(lang, "srv.order.dhemat_weight_required"), 400, "INVALID_BODY");
     }

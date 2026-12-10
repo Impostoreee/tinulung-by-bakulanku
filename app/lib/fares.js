@@ -37,6 +37,17 @@
 // Nama utama layanan: T-Bike (Motor), T-Car (Mobil), T-Delivere (Antar paket),
 // T-Food (Pemesanan makanan). Nama lama tetap disimpan di `variant` sebagai
 // penjelasan di bawah nama baru. T-Food belum punya tarif (comingSoon).
+// Batas jarak MAKSIMAL per layanan (DIPUTUSKAN Andrea 11 Des 2026
+// 04:26 WIB, demi keselamatan driver & penumpang):
+//   T-Bike & T-Car (semua varian): 300 km.
+//   T-Delivere Motor & Mobil: 300 km.
+//   T-Delivere Hemat (Same Day): tetap 15 km (aturan lama 10 Des,
+//   produk hemat 5 kg) — lebih ketat dari 300 km, jadi tetap berlaku.
+//   T-Mart, T-Shop, T-Food: 100 km.
+//   T-Delivere Pickup/Box/Truck (baru): 500 km — BELUM dibuat, butuh
+//   tarif Andrea dulu (tidak dikarang di sini).
+// Ditegakkan server (orders route, kode DISTANCE_LIMIT) + klien
+// (kartu layanan nonaktif + pesan validasi di langkah 4).
 export const SERVICES = [
   {
     id: "motor",
@@ -50,6 +61,7 @@ export const SERVICES = [
     perKm: 2250,
     tierKm: 10,
     perKmAfter: 2100,
+    maxDistanceKm: 300,
   },
   {
     id: "bike_comfort",
@@ -63,6 +75,7 @@ export const SERVICES = [
     perKm: 2363,
     tierKm: 10,
     perKmAfter: 2205,
+    maxDistanceKm: 300,
   },
   {
     id: "hemat",
@@ -76,6 +89,7 @@ export const SERVICES = [
     perKm: 3900,
     tierKm: 10,
     perKmAfter: 3600,
+    maxDistanceKm: 300,
   },
   {
     id: "xl",
@@ -89,6 +103,7 @@ export const SERVICES = [
     perKm: 4680,
     tierKm: 10,
     perKmAfter: 4320,
+    maxDistanceKm: 300,
   },
   {
     id: "dmotor",
@@ -102,6 +117,7 @@ export const SERVICES = [
     perKm: 1350,
     tierKm: 10,
     perKmAfter: 1260,
+    maxDistanceKm: 300,
   },
   {
     id: "dmobil",
@@ -115,6 +131,7 @@ export const SERVICES = [
     perKm: 2925,
     tierKm: 10,
     perKmAfter: 2700,
+    maxDistanceKm: 300,
   },
   {
     id: "dhemat",
@@ -144,6 +161,7 @@ export const SERVICES = [
     tierKm: 10,
     perKmAfter: 1260,
     shopping: true,
+    maxDistanceKm: 100,
   },
   {
     id: "tshop",
@@ -158,6 +176,7 @@ export const SERVICES = [
     tierKm: 10,
     perKmAfter: 1260,
     shopping: true,
+    maxDistanceKm: 100,
   },
   {
     id: "tfood",
@@ -172,6 +191,7 @@ export const SERVICES = [
     perKm: 1800,
     tierKm: 10,
     perKmAfter: 1600,
+    maxDistanceKm: 100,
   },
 ];
 

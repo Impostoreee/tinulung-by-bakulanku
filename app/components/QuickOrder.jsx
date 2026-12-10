@@ -854,9 +854,10 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   function validateStep4() {
     if (svc.comingSoon) return t("order.valSoon");
     if (!step1Ready) return stopsReady ? t("order.valRoute") : t("order.stopsHint");
+    if (svc.maxDistanceKm != null && km > svc.maxDistanceKm) {
+      return t("order.valDistance").replace("{max}", String(svc.maxDistanceKm));
+    }
     if (svcId === "dhemat") {
-      if (km > 15) return t("order.valDhematDistance");
-      const w = Number(weightKg);
       if (!weightKg || !Number.isFinite(w) || w <= 0) return t("order.valDhematWeight");
       if (w > 5) return t("order.valDhematWeightMax");
     }
@@ -1088,7 +1089,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
       ? t("order.whoOther").replace("{name}", guestName.trim())
       : t("order.whoOtherFallback");
   const accountName = sessionUser?.name || sessionUser?.email || t("order.accountFallback");
-  const selectedUnavailable = svc.comingSoon || (svcId === "dhemat" && km > 15);
+  const selectedUnavailable = svc.comingSoon || (svc.maxDistanceKm != null && km > svc.maxDistanceKm);
 
   // Panel konfirmasi order terjadwal (menggantikan form setelah sukses).
   if (scheduledOrder) {
@@ -1563,7 +1564,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           <div className="qo-rides" role="group" aria-label={t("order.chooseService")}>
             {visibleServices.map((s) => {
               const fare = totalFare(s, km);
-              const overLimit = s.id === "dhemat" && km > 15;
+              const overLimit = s.maxDistanceKm != null && km > s.maxDistanceKm;
               const unavailable = Boolean(s.comingSoon || overLimit);
               // Voucher terpilih yang berlaku untuk layanan kartu ini
               // DAN memenuhi minimal order pada tarif kartu ini:
@@ -1590,7 +1591,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                       <span className="qo-ride-cap"><ServiceIcon name="user" size={14} /> {t(`order.capacity.${s.id}`)}</span>
                     </span>
                     <span className="qo-ride-sub">
-                      {s.comingSoon ? t("order.soonFare") : overLimit ? t("order.overLimit") : t(`home.variant.${s.id}`)}
+                      {s.comingSoon ? t("order.soonFare") : overLimit ? t("order.overLimit").replace("{max}", String(s.maxDistanceKm)) : t(`home.variant.${s.id}`)}
                     </span>
                   </span>
                   <span className="qo-ride-price">

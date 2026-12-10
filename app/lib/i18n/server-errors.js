@@ -131,6 +131,8 @@ export const serverErrorDict = {
     "srv.order.weight_invalid": "package_weight_kg harus angka > 0.",
     "srv.order.dhemat_distance":
       "Delivery Hemat (Same Day) hanya untuk jarak maks. 15 km. Untuk jarak lebih jauh, pilih Delivery Motor.",
+    "srv.order.distance_limit":
+      "Layanan ini hanya untuk jarak maks. {max} km — demi keselamatan driver dan penumpang.",
     "srv.order.dhemat_weight_required":
       "Berat paket wajib diisi untuk Delivery Hemat (maks. 5 kg).",
     "srv.order.dhemat_weight_limit":
@@ -512,6 +514,8 @@ export const serverErrorDict = {
       "package_weight_kg must be a number greater than 0.",
     "srv.order.dhemat_distance":
       "Delivery Hemat (Same Day) is only for distances up to 15 km. For longer distances, choose Delivery Motor.",
+    "srv.order.distance_limit":
+      "This service is only for distances up to {max} km — for driver and passenger safety.",
     "srv.order.dhemat_weight_required":
       "Package weight is required for Delivery Hemat (max 5 kg).",
     "srv.order.dhemat_weight_limit":
