@@ -869,3 +869,126 @@ a.adm-kpi:hover { text-decoration: none; border-color: var(--blue2); }
   .adm-logout-full { display: none; }
   .adm-logout-short { display: inline; }
 }
+
+/* ===== Admin ala Modernize (AdminMart, Andrea 11 Des 2026):
+   Referensi: modernize-nextjs.adminmart.com/dashboards/modern +
+   2 screenshot HP Andrea. Hanya POLA tampilannya (bukan aset,
+   kode, atau merek Modernize): font Plus Jakarta Sans, sidebar
+   putih full-height, topbar datar, ubin statistik pastel 3 kolom,
+   kartu Revenue Updates (grafik + ringkasan + tombol biru), donut
+   status order + sparkline pendapatan. Aksen biru Modernize
+   #5D87FF dipakai untuk grafik/tombol/nav aktif admin; merek
+   Tinulung tetap biru Bakulanku. Aturan desktop di bawah dibungkus
+   min-width 861px supaya drawer HP (blok media query di atas)
+   tidak tertimpa aturan yang ditulis belakangan. */
+.content-admin { max-width: 1280px; }
+.adm-layout { font-family: "Plus Jakarta Sans", "Outfit", system-ui, -apple-system, "Segoe UI", sans-serif; gap: 0; align-items: stretch; }
+.adm-panel { border-radius: 12px; }
+.adm-panel-head { align-items: flex-start; }
+.adm-panel-sub { margin: 2px 0 0; font-size: 0.88rem; color: var(--muted); }
+.adm-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+.adm-empty { color: var(--muted); font-size: 0.92rem; }
+/* Topbar datar ala Modernize: tanpa kartu/border/bayangan. */
+.adm-topbar { background: transparent; border: none; box-shadow: none; border-radius: 0; padding: 0; margin-bottom: 20px; }
+.adm-topbar-title { font-size: 1.1rem; font-weight: 700; }
+.adm-avatar {
+  width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%;
+  background: #5D87FF; color: #fff; font-weight: 800; font-size: 1rem;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+/* Ubin statistik pastel (3 kolom, seperti screenshot Modernize):
+   ikon di tengah, label + angka besar dengan warna senada. */
+.adm-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 18px; }
+.adm-tile {
+  border-radius: 12px; padding: 18px 10px 16px; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  text-decoration: none; color: inherit;
+}
+a.adm-tile:hover { text-decoration: none; filter: brightness(0.98); }
+.adm-tile-ico { display: inline-flex; margin-bottom: 8px; }
+.adm-tile-ico svg { display: block; }
+.adm-tile-label { font-size: 0.92rem; font-weight: 600; line-height: 1.25; }
+.adm-tile-value { font-size: clamp(1.15rem, 4.2vw, 1.6rem); font-weight: 800; line-height: 1.2; }
+.adm-tile--blue { background: #E5EFFF; color: #5D87FF; }
+.adm-tile--orange { background: #FDEFD8; color: #D97706; }
+.adm-tile--red { background: #FDE8E8; color: #DC2626; }
+.adm-tile--teal { background: #DFF7F3; color: #0D9488; }
+.adm-tile--green { background: #E2F7EA; color: #16A34A; }
+.adm-tile--purple { background: #EDE9FE; color: #7C3AED; }
+.adm-tile--danger { outline: 2px solid #DC2626; outline-offset: -2px; }
+/* Kartu Revenue Updates: grafik kiri + ringkasan kanan. */
+.adm-rev { margin-bottom: 18px; }
+.adm-rev-body { display: flex; gap: 24px; align-items: stretch; }
+.adm-rev-chart { flex: 1; min-width: 0; }
+.adm-rev-side { width: 210px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px; justify-content: center; }
+.adm-rev-total { display: flex; gap: 12px; align-items: center; }
+.adm-rev-total-ico {
+  width: 44px; height: 44px; border-radius: 10px; background: #E5EFFF;
+  color: #5D87FF; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.adm-rev-total strong { display: block; font-size: 1.45rem; font-weight: 800; color: var(--ink); line-height: 1.15; }
+.adm-rev-total small { display: block; font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+.adm-rev-legend { margin: 0; font-size: 0.92rem; color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.adm-rev-legend strong { color: var(--ink); margin-left: auto; }
+a.adm-btn-primary {
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #5D87FF; color: #fff; font-weight: 700; font-size: 0.95rem;
+  border-radius: 8px; padding: 0.7rem 1rem; text-decoration: none;
+}
+a.adm-btn-primary:hover { background: #4A6FE0; color: #fff; text-decoration: none; }
+/* Donut status order + sparkline pendapatan hari ini. */
+.adm-donut { display: flex; justify-content: center; margin: 4px 0 10px; }
+.adm-donut-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.9rem; color: var(--muted); }
+.adm-donut-legend strong { color: var(--ink); }
+.adm-spark { display: flex; flex-direction: column; }
+.adm-spark-ico {
+  width: 44px; height: 44px; border-radius: 50%; background: #5D87FF; color: #fff;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 0.85rem; flex-shrink: 0;
+}
+.adm-trend { margin: 0 0 10px; font-size: 0.9rem; font-weight: 700; color: #16a34a; }
+.adm-trend--down { color: #dc2626; }
+.adm-sparkline { margin-top: auto; }
+@media (min-width: 861px) {
+  .adm-layout { margin: -1.5rem -1.25rem 0; }
+  .adm-sidebar {
+    width: 260px; position: sticky; top: 0; height: 100vh; height: 100dvh;
+    border: none; border-right: 1px solid var(--line); border-radius: 0;
+    padding: 20px 16px; overflow-y: auto; box-shadow: none;
+  }
+  .adm-main { padding: 20px 24px 24px; }
+  .adm-brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 16px; font-size: 1.25rem; }
+  .adm-brand .adm-brand-mark {
+    width: 38px; height: 38px; flex-shrink: 0; border-radius: 10px;
+    background: linear-gradient(135deg, #274ba7, #1b9bff); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 1.2rem; font-weight: 800;
+  }
+  .adm-brand .adm-brand-text { display: flex; flex-direction: column; line-height: 1.15; font-size: 1.25rem; font-weight: 800; color: var(--blue1); }
+  .adm-brand .adm-brand-text span { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); }
+  .adm-nav a { border-radius: 8px; }
+  .adm-nav a.active { background: #E5EFFF; color: #5D87FF; }
+  .adm-nav-label { color: #8A9AB5; letter-spacing: 0.06em; padding: 0 12px 8px; }
+  .adm-side-foot a { border-radius: 8px; }
+}
+@media (max-width: 860px) {
+  .adm-layout { margin: -1rem -1rem 0; flex-direction: column; }
+  .adm-main { padding: 16px 16px 24px; }
+  .adm-sidebar { border-right: none; }
+  .adm-tiles { gap: 10px; }
+  .adm-tile { padding: 14px 6px 12px; }
+  .adm-tile-label { font-size: 0.82rem; }
+  .adm-tile-ico svg { width: 28px; height: 28px; }
+  .adm-brand .adm-brand-mark {
+    width: 34px; height: 34px; flex-shrink: 0; border-radius: 9px;
+    background: linear-gradient(135deg, #274ba7, #1b9bff); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 1.1rem; font-weight: 800;
+  }
+  .adm-brand { display: flex; align-items: center; gap: 10px; }
+  .adm-brand .adm-brand-text { display: flex; flex-direction: column; line-height: 1.15; font-size: 1.2rem; font-weight: 800; color: var(--blue1); }
+}
+@media (max-width: 720px) {
+  .adm-rev-body { flex-direction: column; gap: 16px; }
+  .adm-rev-side { width: auto; }
+}

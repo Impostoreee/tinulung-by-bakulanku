@@ -27,6 +27,7 @@ export const adminDict = {
     "adm.nav.tariff": "Tarif",
     "adm.nav.sos": "SOS",
     "adm.nav.menu": "Buka menu",
+    "adm.nav.menuLabel": "MENU",
     "adm.nav.backToSite": "Lihat website",
     // Gerbang PIN admin (AdminPinGate — semua halaman /admin).
     "adm.gate.checkingSession": "Memeriksa sesi admin…",
@@ -83,6 +84,17 @@ export const adminDict = {
     "adm.ov.pendingShort": "Periksa →",
     "adm.ov.sosShort": "Tangani →",
     "adm.ov.updated": "Diperbarui",
+    // Kartu ala Modernize: Revenue Updates + donut + sparkline.
+    "adm.ov.revTitle": "Pendapatan",
+    "adm.ov.revSub": "Ringkasan keuntungan",
+    "adm.ov.revTotal": "Total Pendapatan",
+    "adm.ov.revToday": "Pendapatan hari ini",
+    "adm.ov.revOrders7": "Order 7 hari",
+    "adm.ov.revFull": "Lihat Laporan Lengkap",
+    "adm.ov.todayRevenue": "Pendapatan hari ini",
+    "adm.ov.onlineTitle": "Driver online",
+    "adm.ov.vsYesterday": "vs kemarin",
+    "adm.ov.trendNew": "baru",
     "adm.ov.computedAt": "Dihitung server",
     "adm.ov.fallbackNote":
       "Ringkasan lengkap (order hari ini, driver online, pendapatan platform) belum tersedia — endpoint overview server belum aktif; angka di atas dihitung dari daftar.",
@@ -221,6 +233,7 @@ export const adminDict = {
     "adm.nav.tariff": "Fares",
     "adm.nav.sos": "SOS",
     "adm.nav.menu": "Open menu",
+    "adm.nav.menuLabel": "MENU",
     "adm.nav.backToSite": "View website",
     // Admin PIN gate (AdminPinGate — all /admin pages).
     "adm.gate.checkingSession": "Checking admin session…",
@@ -276,6 +289,17 @@ export const adminDict = {
     "adm.ov.pendingShort": "Review →",
     "adm.ov.sosShort": "Handle →",
     "adm.ov.updated": "Updated",
+    // Kartu ala Modernize: Revenue Updates + donut + sparkline.
+    "adm.ov.revTitle": "Revenue",
+    "adm.ov.revSub": "Profit overview",
+    "adm.ov.revTotal": "Total Earnings",
+    "adm.ov.revToday": "Earnings today",
+    "adm.ov.revOrders7": "Orders in 7 days",
+    "adm.ov.revFull": "View Full Report",
+    "adm.ov.todayRevenue": "Earnings today",
+    "adm.ov.onlineTitle": "Drivers online",
+    "adm.ov.vsYesterday": "vs yesterday",
+    "adm.ov.trendNew": "new",
     "adm.ov.computedAt": "Computed by server",
     "adm.ov.fallbackNote":
       "The full summary (today's orders, online drivers, platform revenue) is not available yet — the server overview endpoint is not active; the numbers above are computed from the lists.",

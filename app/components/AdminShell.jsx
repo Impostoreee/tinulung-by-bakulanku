@@ -8,14 +8,13 @@ import ServiceIcon from "./ServiceIcon";
 import { useLanguage } from "./LanguageProvider";
 import { tAdmin } from "../lib/i18n/admin";
 
-// Shell dashboard admin ala Monitoring Bakulanku (Andrea 11 Des 2026):
-// sidebar kiri (menu admin + portal driver) + header (bahasa + keluar)
-// + area konten. Di HP sidebar jadi drawer (tombol ☰ di header).
-// Dipakai semua halaman /admin — menggantikan halaman polos tanpa
-// navigasi. Data/API/PIN tidak berubah; hanya bungkus tampilannya.
+// Shell dashboard admin (Andrea 11 Des 2026): sidebar kiri (menu admin
+// + portal driver) + header (bahasa + keluar) + area konten. Di HP
+// sidebar jadi drawer (tombol ☰ di header). Tampilan ala Modernize
+// (AdminMart): sidebar putih full-height, kartu putih datar, ubin
+// statistik pastel, grafik biru. Dipakai semua halaman /admin.
 // Gerbang PIN tetap di AdminPinGate: sebelum login, yang tampil
-// hanya kartu PIN (tanpa sidebar/header), seperti landing Monitoring
-// Bakulanku yang berdiri sendiri tanpa chrome toko.
+// hanya kartu PIN (tanpa sidebar/header).
 const NAV = [
   { href: "/admin", icon: "grid", key: "adm.nav.summary" },
   { href: "/admin/orders", icon: "receipt", key: "adm.nav.orders" },
@@ -53,8 +52,9 @@ function ShellBody({ pin, logout, children }) {
       {sideOpen && <div className="adm-backdrop" onClick={() => setSideOpen(false)} aria-hidden="true" />}
       <aside className={`adm-sidebar${sideOpen ? " open" : ""}`} aria-label={t("adm.nav.summary")}>
         <button type="button" className="adm-side-close" onClick={() => setSideOpen(false)} aria-label={t("adm.common.close")}>✕</button>
-        <div className="adm-brand">Tinulung<span>Admin Panel</span></div>
+        <div className="adm-brand"><span className="adm-brand-mark">T</span><span className="adm-brand-text">Tinulung<span>Admin Panel</span></span></div>
         <nav className="adm-nav" aria-label={t("adm.nav.summary")}>
+          <div className="adm-nav-label">{t("adm.nav.menuLabel")}</div>
           {NAV.map((item) => (
             <Link key={item.href} href={item.href} className={isActive(item.href) ? "active" : ""} onClick={() => setSideOpen(false)}>
               <ServiceIcon name={item.icon} size={20} />{t(item.key)}
@@ -87,6 +87,7 @@ function ShellBody({ pin, logout, children }) {
             <span className="adm-logout-full">{t("adm.gate.logout")}</span>
             <span className="adm-logout-short">{t("adm.gate.logoutShort")}</span>
           </button>
+          <span className="adm-avatar" title="Admin">A</span>
         </header>
         <LanguageSheet open={showLang} onClose={() => setShowLang(false)} />
         <main className="adm-content">{typeof children === "function" ? children(pin) : children}</main>

@@ -28,6 +28,14 @@ export default async function RootLayout({ children }) {
   ];
   return (
     <html lang={lang}>
+      <head>
+        {/* Plus Jakarta Sans — font dashboard Modernize; hanya dipakai
+            area admin (.adm-layout), halaman lain tetap Outfit/system.
+            File font baru diunduh bila font dipakai (halaman admin). */}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+      </head>
       <body>
         <AppShell nav={NAV}>{children}</AppShell>
       </body>

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import AdminShell from "../components/AdminShell";
 import ServiceIcon from "../components/ServiceIcon";
-import { RevenueAreaChart, OrdersBarChart } from "../components/AdminCharts";
+import { RevenueAreaChart, OrdersBarChart, DonutChart, Sparkline } from "../components/AdminCharts";
 import { useLanguage } from "../components/LanguageProvider";
 import { apiFetch } from "../lib/tinulung-api";
 import { rupiah } from "../lib/fares";
@@ -11,19 +11,30 @@ import { tAdmin } from "../lib/i18n/admin";
 
 // Overview admin: angka dihitung DI SERVER (GET /admin/overview).
 // Bila endpoint itu belum tersedia (API lama), fallback ke perhitungan
-// dari tiga list (orders/drivers/sos) untuk tiga kartu lama, dan kartu
+// dari tiga list (orders/drivers/sos) untuk tiga ubin lama, dan ubin
 // baru menampilkan "—" + catatan jujur.
-// Tampilan lega ala Monitoring Bakulanku (11 Des 2026): judul ringkas
-// (bukan lagi "Admin Tinulung" besar + lead), KPI berikon tanpa
-// deskripsi panjang, grafik area pendapatan + bar order 7 hari
-// (data ASLI dari ov.daily — hari kosong = 0, total 0 = pesan jujur).
-// Logika data tidak berubah — hanya bungkus tampilannya.
+// Tampilan ala Modernize (AdminMart, Andrea 11 Des 2026): ubin
+// statistik pastel 3 kolom, kartu "Revenue Updates" (grafik + ringkasan
+// + tombol laporan), donut status order hari ini, sparkline pendapatan
+// hari ini dengan tren vs kemarin, dan bar order 7 hari (batang tertinggi
+// biru, sisanya abu muda). Semua grafik memakai DATA ASLI dari ov.daily
+// — hari kosong = 0, total 0 = pesan jujur. Logika data tidak berubah,
+// hanya bungkus tampilannya.
 export default function AdminOverview() {
   return (
     <AdminShell>
       {(pin) => <OverviewBody pin={pin} />}
     </AdminShell>
   );
+}
+
+// Rupiah ringkas untuk ubin (muat di ubin 3 kolom di HP).
+function rpCompact(n) {
+  if (n == null) return "—";
+  if (n >= 1e9) return `Rp${(n / 1e9).toLocaleString("id-ID", { maximumFractionDigits: 1 })} M`;
+  if (n >= 1e6) return `Rp${(n / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 1 })} jt`;
+  if (n >= 1e3) return `Rp${Math.round(n / 1e3)} rb`;
+  return rupiah(n);
 }
 
 function OverviewBody({ pin }) {
@@ -72,6 +83,36 @@ function OverviewBody({ pin }) {
   const daily = ov?.daily || [];
   const revenue7 = daily.reduce((a, p) => a + (p.revenue || 0), 0);
   const orders7 = daily.reduce((a, p) => a + (p.orders || 0), 0);
+  const revToday = ov?.platform?.revenue_today ?? null;
+  const revYesterday = daily.length >= 2 ? daily[daily.length - 2].revenue : null;
+  const todayTotal = ov?.orders_today?.total ?? null;
+
+  // Tren pendapatan hari ini vs kemarin (jujur: tanpa data kemarin,
+  // tampil "baru" bila hari ini > 0, atau "—" bila keduanya 0).
+  let trend = null;
+  if (revToday != null && revYesterday != null) {
+    if (revYesterday > 0) {
+      const pct = ((revToday - revYesterday) / revYesterday) * 100;
+      trend = { up: pct >= 0, text: `${pct >= 0 ? "+" : ""}${Math.round(pct)}% ${t("adm.ov.vsYesterday")}` };
+    } else if (revToday > 0) trend = { up: true, text: t("adm.ov.trendNew") };
+    else trend = { up: null, text: "—" };
+  }
+
+  const donutSegments = ov ? [
+    { label: t("adm.ov.today.completed"), value: ov.orders_today?.completed ?? 0, color: "#5D87FF" },
+    { label: t("adm.ov.today.running"), value: ov.orders_today?.running ?? 0, color: "#49BEFF" },
+    { label: t("adm.ov.today.searching"), value: ov.orders_today?.searching ?? 0, color: "#B7C9F5" },
+    { label: t("adm.ov.today.cancelled"), value: ov.orders_today?.cancelled ?? 0, color: "#E5EAF6" },
+  ] : [];
+
+  const tiles = [
+    { href: "/admin/orders", tone: "blue", icon: "receipt", label: t("adm.ov.liveTitle"), value: live ?? "—" },
+    { href: "/admin/drivers", tone: "orange", icon: "users", label: t("adm.drv.filter.pending"), value: pending ?? "—" },
+    { href: "/admin/sos", tone: "red", icon: "shield", label: t("adm.ov.sosTitle"), value: sos ?? "—", danger: !!sos },
+    { href: "/admin/orders", tone: "teal", icon: "clock", label: t("adm.ov.todayTitle"), value: todayTotal ?? "—" },
+    { href: "/admin/drivers", tone: "green", icon: "users", label: t("adm.ov.onlineTitle"), value: ov ? (ov.drivers?.online ?? "—") : "—" },
+    { href: null, tone: "purple", icon: "wallet", label: t("adm.ov.todayRevenue"), value: revToday != null ? rpCompact(revToday) : "—" },
+  ];
 
   return (
     <>
@@ -86,89 +127,125 @@ function OverviewBody({ pin }) {
       </div>
       {loading && <p>{t("adm.ov.loading")}</p>}
       {apiDown && <p className="sheet-hint">{t("adm.ov.apiDown")}</p>}
-      <div className="adm-kpis">
-        <Link href="/admin/orders" className="adm-kpi">
-          <span className="adm-kpi-ico t1"><ServiceIcon name="receipt" size={22} /></span>
-          <small>{t("adm.ov.liveTitle")}</small>
-          <strong>{live ?? "—"}</strong>
-          <p>{t("adm.ov.liveShort")}</p>
-        </Link>
-        <Link href="/admin/drivers" className="adm-kpi">
-          <span className="adm-kpi-ico t3"><ServiceIcon name="users" size={22} /></span>
-          <small>{t("adm.ov.pendingTitle")}</small>
-          <strong>{pending ?? "—"}</strong>
-          <p>{t("adm.ov.pendingShort")}</p>
-        </Link>
-        <Link href="/admin/sos" className={`adm-kpi${sos ? " adm-kpi--danger" : ""}`}>
-          <span className="adm-kpi-ico t4"><ServiceIcon name="shield" size={22} /></span>
-          <small>{t("adm.ov.sosTitle")}</small>
-          <strong>{sos ?? "—"}</strong>
-          <p>{t("adm.ov.sosShort")}</p>
-        </Link>
-        <div className="adm-kpi">
-          <span className="adm-kpi-ico t2"><ServiceIcon name="clock" size={22} /></span>
-          <small>{t("adm.ov.todayTitle")}</small>
-          <strong>{ov ? ov.orders_today?.total ?? "—" : "—"}</strong>
-          <p>
-            {t("adm.ov.today.completed")} {ov ? ov.orders_today?.completed ?? "—" : "—"} · {t("adm.ov.today.cancelled")} {ov ? ov.orders_today?.cancelled ?? "—" : "—"}
-          </p>
-        </div>
+
+      <div className="adm-tiles">
+        {tiles.map((tile) => {
+          const inner = (
+            <>
+              <span className="adm-tile-ico"><ServiceIcon name={tile.icon} size={34} /></span>
+              <span className="adm-tile-label">{tile.label}</span>
+              <strong className="adm-tile-value">{tile.value}</strong>
+            </>
+          );
+          const cls = `adm-tile adm-tile--${tile.tone}${tile.danger ? " adm-tile--danger" : ""}`;
+          return tile.href
+            ? <Link key={tile.label} href={tile.href} className={cls}>{inner}</Link>
+            : <div key={tile.label} className={cls}>{inner}</div>;
+        })}
       </div>
+
+      {ov && (
+        <div className="adm-panel adm-rev">
+          <div className="adm-panel-head">
+            <div>
+              <h3>{t("adm.ov.revTitle")}</h3>
+              <p className="adm-panel-sub">{t("adm.ov.revSub")}</p>
+            </div>
+            <span className="adm-chip">{t("adm.ov.chart7days")}</span>
+          </div>
+          <div className="adm-rev-body">
+            <div className="adm-rev-chart">
+              <RevenueAreaChart daily={daily} locale={locale} emptyLabel={t("adm.ov.chartEmpty")} tooltipSuffix={t("adm.ov.chartOrdersSuffix")} />
+            </div>
+            <div className="adm-rev-side">
+              <div className="adm-rev-total">
+                <span className="adm-rev-total-ico"><ServiceIcon name="grid" size={20} /></span>
+                <span>
+                  <strong>{rupiah(revenue7)}</strong>
+                  <small>{t("adm.ov.revTotal")}</small>
+                </span>
+              </div>
+              <p className="adm-rev-legend">
+                <span className="adm-dot" style={{ background: "#5D87FF" }} /> {t("adm.ov.revToday")}
+                <strong>{revToday != null ? rupiah(revToday) : "—"}</strong>
+              </p>
+              <p className="adm-rev-legend">
+                <span className="adm-dot" style={{ background: "#49BEFF" }} /> {t("adm.ov.revOrders7")}
+                <strong>{orders7}</strong>
+              </p>
+              <Link href="/admin/orders" className="adm-btn-primary">{t("adm.ov.revFull")}</Link>
+            </div>
+          </div>
+        </div>
+      )}
+
       {ov && (
         <div className="adm-grid-2">
           <div className="adm-panel">
             <div className="adm-panel-head">
-              <h3>{t("adm.ov.chartRevenueTitle")}</h3>
-              <span className="adm-chip">{t("adm.ov.chart7days")}</span>
+              <h3>{t("adm.ov.todayTitle")}</h3>
             </div>
-            <p className="adm-big">{rupiah(revenue7)}</p>
-            <RevenueAreaChart daily={daily} locale={locale} emptyLabel={t("adm.ov.chartEmpty")} tooltipSuffix={t("adm.ov.chartOrdersSuffix")} />
+            <p className="adm-big">{todayTotal ?? "—"}</p>
+            {todayTotal > 0 ? (
+              <>
+                <DonutChart segments={donutSegments} />
+                <div className="adm-donut-legend">
+                  {donutSegments.filter((s) => s.value > 0).map((s) => (
+                    <span key={s.label}><span className="adm-dot" style={{ background: s.color }} /> {s.label} <strong>{s.value}</strong></span>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p className="adm-empty">{t("adm.ov.chartEmpty")}</p>
+            )}
           </div>
-          <div className="adm-panel">
+          <div className="adm-panel adm-spark">
             <div className="adm-panel-head">
-              <h3>{t("adm.ov.chartOrdersTitle")}</h3>
-              <span className="adm-chip">{t("adm.ov.chart7days")}</span>
+              <h3>{t("adm.ov.todayRevenue")}</h3>
+              <span className="adm-spark-ico">Rp</span>
             </div>
-            <p className="adm-big">{orders7} <small style={{ fontSize: "1rem", fontWeight: 600, color: "var(--muted)" }}>{t("adm.ov.chartOrdersSuffix")}</small></p>
-            <OrdersBarChart daily={daily} locale={locale} emptyLabel={t("adm.ov.chartEmpty")} />
+            <p className="adm-big">{revToday != null ? rupiah(revToday) : "—"}</p>
+            {trend && (
+              <p className={`adm-trend${trend.up === false ? " adm-trend--down" : ""}`}>
+                {trend.up === true ? "↗" : trend.up === false ? "↘" : ""} {trend.text}
+              </p>
+            )}
+            <Sparkline daily={daily} emptyLabel={t("adm.ov.chartEmpty")} />
           </div>
         </div>
       )}
+
+      {ov && (
+        <div className="adm-panel">
+          <div className="adm-panel-head">
+            <h3>{t("adm.ov.chartOrdersTitle")}</h3>
+            <span className="adm-chip">{t("adm.ov.chart7days")}</span>
+          </div>
+          <p className="adm-big">{orders7} <small style={{ fontSize: "1rem", fontWeight: 600, color: "var(--muted)" }}>{t("adm.ov.chartOrdersSuffix")}</small></p>
+          <OrdersBarChart daily={daily} locale={locale} emptyLabel={t("adm.ov.chartEmpty")} />
+        </div>
+      )}
+
       {ov && (
         <div className="adm-grid-3">
           <div className="adm-panel">
-            <h3>{t("adm.ov.driversTitle")}</h3>
-            <p className="adm-big">{ov.drivers?.online ?? "—"} {t("adm.ov.drivers.online")}</p>
-            <p>
-              {t("adm.ov.drivers.total")} {ov.drivers?.total ?? "—"} · {t("adm.ov.drivers.approved")} {ov.drivers?.approved ?? "—"} ·
-              {t("adm.ov.drivers.suspended")} {ov.drivers?.suspended ?? "—"} · {t("adm.ov.drivers.docsPending")} {ov.drivers?.docs_pending_review ?? "—"}
-            </p>
-          </div>
-          <div className="adm-panel">
-            <h3>{t("adm.ov.revenueTitle")}</h3>
-            <p className="adm-big">{ov.platform ? rupiah(ov.platform.revenue_today ?? 0) : "—"}</p>
-            <p>{t("adm.ov.revenue.totalAll")} {ov.platform ? rupiah(ov.platform.revenue_total ?? 0) : "—"} · {t("adm.ov.revenue.customers")} {ov.customers?.total ?? "—"} ({ov.customers?.today ?? "—"} {t("adm.ov.revenue.newToday")})</p>
-          </div>
-          <div className="adm-panel">
             <h3>{t("adm.ov.walletsTotal")}</h3>
             <p className="adm-big">{rupiah(ov.wallets_total_balance ?? 0)}</p>
-            <p>{t("adm.ov.computedAt")} {ov.generated_at ? new Date(ov.generated_at).toLocaleString(locale) : ""} (WIB).</p>
+            <p>{t("adm.ov.revenue.customers")} {ov.customers?.total ?? "—"} ({ov.customers?.today ?? "—"} {t("adm.ov.revenue.newToday")})</p>
+          </div>
+          <Link href="/admin/tariff" className="adm-panel" style={{ textDecoration: "none", display: "block" }}>
+            <h3>{t("adm.ov.tariffTitle")}</h3>
+            <p>{t("adm.ov.tariffDesc")}</p>
+          </Link>
+          <div className="adm-panel">
+            <h3>{t("adm.ov.portalTitle")}</h3>
+            <p><Link href="/driver">{t("adm.ov.portalLanding")}</Link> · <Link href="/driver/daftar">{t("adm.ov.portalSignup")}</Link> · <Link href="/driver/dokumen">{t("adm.ov.portalDocs")}</Link></p>
           </div>
         </div>
       )}
       {!ov && !loading && !apiDown && (
         <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{t("adm.ov.fallbackNote")}</p>
       )}
-      <div className="adm-grid-2">
-        <Link href="/admin/tariff" className="adm-panel" style={{ textDecoration: "none", display: "block" }}>
-          <h3>{t("adm.ov.tariffTitle")}</h3>
-          <p>{t("adm.ov.tariffDesc")}</p>
-        </Link>
-        <div className="adm-panel">
-          <h3>{t("adm.ov.portalTitle")}</h3>
-          <p><Link href="/driver">{t("adm.ov.portalLanding")}</Link> · <Link href="/driver/daftar">{t("adm.ov.portalSignup")}</Link> · <Link href="/driver/dokumen">{t("adm.ov.portalDocs")}</Link></p>
-        </div>
-      </div>
     </>
   );
 }

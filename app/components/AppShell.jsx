@@ -32,7 +32,9 @@ function AppShellInner({ nav, children }) {
   // (Andrea 11 Des 02:21 WIB): AdminShell sendiri yang jadi
   // kerangka dashboard ala Bakulanku (sidebar + header + KPI),
   // supaya tidak ada sidebar pelanggan + sidebar admin ganda.
-  const hideChrome = pathname === "/pesan-cepat" || pathname === "/admin" || pathname.startsWith("/admin/");
+  // Lebar konten admin lebih lega (1280px, ala Modernize).
+  const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
+  const hideChrome = pathname === "/pesan-cepat" || isAdmin;
   return (
     <>
       <div className="shell">
@@ -54,7 +56,7 @@ function AppShellInner({ nav, children }) {
             <AuthMenu />
           </header>
           )}
-          <main className={`content${hideChrome ? " content-booking" : ""}`}>{children}</main>
+          <main className={`content${hideChrome ? " content-booking" : ""}${isAdmin ? " content-admin" : ""}`}>{children}</main>
         </div>
       </div>
       {!hideChrome && <BottomNav />}
