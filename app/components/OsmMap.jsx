@@ -40,10 +40,30 @@ function dotIcon(L, color, label) {
 }
 
 // Props: pickup / dest = { lat, lon, label } | null, route = [[lat, lon]] | null
-export default function OsmMap({ pickup, dest, route, height = 340 }) {
+// dark = pakai tile gelap (CARTO, tetap data OpenStreetMap)
+// pickMode = "pickup" | "dest" | null — bila aktif, ketukan di peta
+// memanggil onMapClick({ lat, lng }) untuk memilih titik dari peta.
+export default function OsmMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick }) {
   const elRef = useRef(null);
   const mapRef = useRef(null);
   const layerRef = useRef(null);
+  const tileRef = useRef(null);
+  const clickRef = useRef(null);
+  clickRef.current = onMapClick;
+  const pickRef = useRef(null);
+  pickRef.current = pickMode;
+
+  function tileLayerFor(L, isDark) {
+    return isDark
+      ? L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+          maxZoom: 19,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/">CARTO</a>',
+        })
+      : L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 19,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        });
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -54,11 +74,12 @@ export default function OsmMap({ pickup, dest, route, height = 340 }) {
           [MADIUN_CENTER.lat, MADIUN_CENTER.lon],
           MADIUN_ZOOM
         );
-        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          maxZoom: 19,
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-        }).addTo(map);
+        tileRef.current = tileLayerFor(L, dark);
+        tileRef.current.addTo(map);
         layerRef.current = L.layerGroup().addTo(map);
+        map.on("click", (e) => {
+          if (clickRef.current && pickRef.current) clickRef.current(e.latlng);
+        });
         mapRef.current = map;
       })
       .catch(() => {
@@ -73,9 +94,20 @@ export default function OsmMap({ pickup, dest, route, height = 340 }) {
         mapRef.current.remove();
         mapRef.current = null;
         layerRef.current = null;
+        tileRef.current = null;
       }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Ganti tile terang/gelap tanpa membuat ulang peta.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || typeof window === "undefined" || !window.L) return;
+    if (tileRef.current) map.removeLayer(tileRef.current);
+    tileRef.current = tileLayerFor(window.L, dark);
+    tileRef.current.addTo(map);
+  }, [dark]);
 
   useEffect(() => {
     const map = mapRef.current;

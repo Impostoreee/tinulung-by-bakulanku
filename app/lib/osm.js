@@ -71,6 +71,28 @@ export async function routeBetween(from, to) {
   };
 }
 
+// Balik geocoding: alamat terdekat dari satu titik peta (untuk
+// "Pilih dari peta"). Mengembalikan { label, short, lat, lon } atau null.
+export async function reverseGeocode(lat, lon) {
+  const params = new URLSearchParams({
+    format: "jsonv2",
+    lat: String(lat),
+    lon: String(lon),
+    zoom: "18",
+    "accept-language": "id",
+  });
+  const res = await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`);
+  if (!res.ok) return null;
+  const d = await res.json();
+  if (!d || !d.display_name) return null;
+  return {
+    label: d.display_name,
+    short: shortLabel(d.display_name),
+    lat: Number(d.lat),
+    lon: Number(d.lon),
+  };
+}
+
 // Tautan "Buka Rute" ke openstreetmap.org (bila koordinat diketahui),
 // kalau tidak, ke peta Madiun Raya.
 export function osmDirectionsUrl(from, to) {

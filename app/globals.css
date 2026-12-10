@@ -430,3 +430,31 @@ p { color: var(--muted); line-height: 1.6; }
 .agree input { margin-top: 0.2rem; }
 .wallet-head { display: flex; align-items: center; gap: 0.75rem; }
 .wallet-logo { width: 56px; height: 56px; }
+
+/* Sheet pesan ala dashboard Nujek: peta full-width di atas, sheet
+   "Mau ke mana?" menumpuk di bawahnya seperti bottom sheet. */
+.order-nujek { display: block; }
+.order-map { position: relative; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: #dfe9f7; }
+.order-map .osm-map { display: block; width: 100%; border: 0; }
+.order-map .osm-map .leaflet-container { font: inherit; }
+.map-tools { position: absolute; top: 0.75rem; right: 0.75rem; z-index: 500; display: flex; gap: 0.5rem; }
+.map-tool-btn { border: 1.5px solid var(--line); background: #fff; border-radius: 999px; padding: 0.45rem 0.85rem; font: inherit; font-size: 0.88rem; font-weight: 600; color: var(--ink); cursor: pointer; box-shadow: 0 2px 8px rgba(15, 30, 61, 0.15); }
+.map-tool-btn:hover { border-color: var(--blue2); }
+.pick-hint { position: absolute; left: 50%; bottom: 0.75rem; transform: translateX(-50%); z-index: 500; background: var(--ink); color: #fff; border-radius: 999px; padding: 0.5rem 0.9rem; font-size: 0.88rem; font-weight: 600; display: flex; gap: 0.75rem; align-items: center; white-space: nowrap; }
+.pick-hint button { border: 0; background: transparent; color: #7cc4ff; font: inherit; font-weight: 700; cursor: pointer; }
+.route-pill { position: absolute; left: 0.75rem; top: 0.75rem; z-index: 500; background: #fff; border: 1.5px solid var(--line); border-radius: 999px; padding: 0.45rem 0.9rem; font-weight: 700; font-size: 0.92rem; color: var(--blue1); box-shadow: 0 2px 8px rgba(15, 30, 61, 0.15); }
+.history-list { position: absolute; top: 3.25rem; right: 0.75rem; z-index: 500; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(12, 27, 63, 0.16); padding: 0.75rem; width: min(320px, calc(100% - 1.5rem)); }
+.history-list p { margin: 0 0 0.5rem; font-size: 0.9rem; }
+.history-list button { display: block; width: 100%; text-align: left; background: #fff; border: 0; border-bottom: 1px solid #eef2f9; padding: 0.55rem 0.25rem; font: inherit; font-size: 0.92rem; cursor: pointer; color: var(--ink); }
+.history-list button:last-child { border-bottom: 0; }
+.history-list button:hover { color: var(--blue1); }
+.order-sheet { position: relative; z-index: 10; margin-top: -2.5rem; border-radius: 20px 20px 18px 18px; box-shadow: 0 -4px 20px rgba(15, 30, 61, 0.1); }
+.sheet-sub { color: var(--muted); margin: -0.5rem 0 0.75rem; }
+.region-label { font-weight: 700; color: var(--blue1); margin: 0 0 0.9rem; }
+.sheet-hint { color: var(--muted); background: #f4f7fd; border: 1.5px dashed var(--line); border-radius: 12px; padding: 0.9rem 1rem; }
+.pick-map-btn { border: 0; background: transparent; color: var(--blue1); font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer; padding: 0; margin: -0.35rem 0 0.9rem; text-align: left; }
+.pick-map-btn:hover { text-decoration: underline; }
+.svc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0.6rem; }
+.svc-grid .svc-chip { min-width: 0; }
+.btn-dark { background: #0c1b3f; box-shadow: 0 6px 18px rgba(12, 27, 63, 0.35); }
+.btn-block { width: 100%; margin-top: 1rem; }

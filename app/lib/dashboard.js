@@ -53,6 +53,25 @@ export function setBalance(v) {
 export function getOrders() {
   return readJSON("tinulung-orders", []);
 }
+// Tujuan terakhir dari riwayat pesanan, untuk tombol "Riwayat
+// perjalanan" di sheet pesan. Mengembalikan [{ label, lat, lon }] —
+// lat/lon bisa null untuk pesanan lama yang belum menyimpan koordinat.
+export function getRecentDestinations() {
+  const seen = new Set();
+  const out = [];
+  for (const o of getOrders()) {
+    const label = (o && o.tujuan) || "";
+    if (!label || seen.has(label)) continue;
+    seen.add(label);
+    out.push({
+      label,
+      lat: typeof o.tujuanLat === "number" ? o.tujuanLat : null,
+      lon: typeof o.tujuanLon === "number" ? o.tujuanLon : null,
+    });
+    if (out.length >= 5) break;
+  }
+  return out;
+}
 export function getMutations() {
   return readJSON("tinulung-mutations", []);
 }
