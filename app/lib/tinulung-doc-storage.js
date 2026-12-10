@@ -118,3 +118,72 @@ export async function deleteDocumentFile(client, documentId) {
     documentId,
   ]);
 }
+
+// ---------- Foto bukti order (migrasi 018) ----------
+// Foto PICKUP/DELIVERY layanan antar/belanja/makanan: HARUS gambar
+// (JPG/PNG/WebP, maks 5 MB) — PDF tidak masuk akal untuk foto bukti.
+export const ALLOWED_ORDER_PHOTO_MIME_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+];
+export const ALLOWED_ORDER_PHOTO_EXTENSIONS = ["jpg", "jpeg", "png", "webp"];
+
+export function validateOrderPhotoFile({ fileName, mimeType, sizeBytes }) {
+  const name = String(fileName || "").trim();
+  if (!name) return { ok: false, error: "Nama file wajib diisi." };
+  const ext = name.split(".").pop()?.toLowerCase();
+  if (!ext || !ALLOWED_ORDER_PHOTO_EXTENSIONS.includes(ext)) {
+    return {
+      ok: false,
+      error: "Foto harus JPG, PNG, atau WebP.",
+    };
+  }
+  if (!ALLOWED_ORDER_PHOTO_MIME_TYPES.includes(mimeType)) {
+    return {
+      ok: false,
+      error: "Foto harus JPG, PNG, atau WebP.",
+    };
+  }
+  if (!Number.isFinite(sizeBytes) || sizeBytes <= 0) {
+    return { ok: false, error: "File kosong / tidak terbaca." };
+  }
+  if (sizeBytes > MAX_DOCUMENT_FILE_BYTES) {
+    return {
+      ok: false,
+      error: `Foto terlalu besar (maks ${MAX_DOCUMENT_FILE_BYTES / (1024 * 1024)} MB).`,
+    };
+  }
+  return { ok: true };
+}
+
+// Simpan isi foto bukti (backend 'db'). client = klien transaksi pg.
+// Upsert per photo_id: upload ulang menimpa foto lama.
+export async function saveOrderPhotoFile(client, { photoId, fileName, mimeType, buffer }) {
+  const q = (text, params) => client.query(text, params);
+  const { rows } = await q(
+    `INSERT INTO tinulung_order_photo_files
+       (photo_id, file_name, mime_type, file_size_bytes, data)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (photo_id) DO UPDATE SET
+       file_name = EXCLUDED.file_name,
+       mime_type = EXCLUDED.mime_type,
+       file_size_bytes = EXCLUDED.file_size_bytes,
+       data = EXCLUDED.data,
+       created_at = now()
+     RETURNING photo_id, file_name, mime_type, file_size_bytes, created_at`,
+    [photoId, safeFileName(fileName), mimeType, buffer.length, buffer],
+  );
+  return rows[0];
+}
+
+// Baca isi foto bukti (backend 'db'). null = tidak ada file tersimpan.
+export async function getOrderPhotoFile(photoId) {
+  const { rows } = await query(
+    `SELECT photo_id, file_name, mime_type, file_size_bytes, data, created_at
+       FROM tinulung_order_photo_files
+      WHERE photo_id = $1 LIMIT 1`,
+    [photoId],
+  );
+  return rows[0] ?? null;
+}

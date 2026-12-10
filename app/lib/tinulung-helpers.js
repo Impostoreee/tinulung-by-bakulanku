@@ -235,7 +235,29 @@ function parseSnapshot(row) {
   return row.fare_snapshot;
 }
 
-export function serializeOrder(row, { admin = false, driverLocation = null } = {}) {
+// ---------- foto bukti order layanan antar/belanja/makanan ----------
+// Aturan Andrea 11 Des 2026: layanan T-Delivere, T-Shop, T-Mart, T-Food
+// wajib foto PICKUP (pesanan diambil) sebelum mulai perjalanan dan foto
+// DELIVERY (pesanan diterima penerima) sebelum order selesai. Layanan
+// penumpang (T-Bike/T-Car) tidak wajib foto. Konstanta + helper tinggal
+// di lib/fares.js (modul murni) supaya komponen klien bisa memakainya
+// tanpa menarik driver database ke bundle browser.
+export const ORDER_PHOTO_TYPES = ["PICKUP", "DELIVERY"];
+export { PHOTO_REQUIRED_SERVICE_TYPES, orderNeedsPhotos } from "./fares.js";
+
+// Satu foto bukti order -> bentuk API (URL file lewat route /file).
+export function serializeOrderPhoto(row, orderId) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    photo_type: row.photo_type,
+    file_name: row.file_name ?? null,
+    created_at: row.created_at ?? null,
+    url: `/api/tinulung/orders/${orderId}/photos/${row.id}/file`,
+  };
+}
+
+export function serializeOrder(row, { admin = false, driverLocation = null, photos = null } = {}) {
   if (!row) return null;
   const snap = parseSnapshot(row);
   return {
@@ -293,6 +315,10 @@ export function serializeOrder(row, { admin = false, driverLocation = null } = {
     // null bila belum ada / tidak boleh dilihat pihak ini). Hanya lat/lng
     // + kesegaran — tanpa info pendapatan / pembagian hasil.
     driver_location: driverLocation,
+    // Foto bukti (diisi pemanggil via opsi photos; null bila pemanggil
+    // tidak memuatnya — mis. daftar order). Tiap foto: id, jenis, nama
+    // file, waktu unggah, URL file (route /file memeriksa sesi).
+    order_photos: photos ?? null,
     cancelled_at: row.cancelled_at ?? null,
     version: row.version ?? null,
     created_at: row.created_at ?? null,

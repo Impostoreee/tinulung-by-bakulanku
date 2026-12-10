@@ -25,6 +25,8 @@ import {
   fail,
   readJson,
   serializeOrder,
+  serializeOrderPhoto,
+  orderNeedsPhotos,
   writeStateLog,
   cancelOrderInTx,
   awardOrderPoints,
@@ -58,6 +60,15 @@ async function loadOrder(id) {
     [id],
   );
   return rows[0] ?? null;
+}
+
+async function loadOrderPhotos(orderId) {
+  const { rows } = await query(
+    `SELECT id, order_id, photo_type, file_name, created_at
+       FROM tinulung_order_photos WHERE order_id = $1 ORDER BY photo_type`,
+    [orderId],
+  );
+  return rows.map((r) => serializeOrderPhoto(r, orderId));
 }
 
 // Anti-IDOR dari SATU pembacaan sesi (bukan tiga query terpisah):
@@ -100,7 +111,7 @@ export async function GET(request, context) {
         });
       }
     }
-    return ok({ order: serializeOrder(order, { admin, driverLocation }) });
+    return ok({ order: serializeOrder(order, { admin, driverLocation, photos: await loadOrderPhotos(id) }) });
   } catch (err) {
     return dbErrorResponse(err, lang);
   }
@@ -145,6 +156,35 @@ export async function PATCH(request, context) {
         return {
           error: fail(serverErr(lang, "srv.order.transition_invalid", { from: order.status, to: toStatus }), 409, "INVALID_TRANSITION"),
         };
+      }
+      // Foto bukti wajib (aturan Andrea 11 Des 2026, migrasi 018):
+      // layanan antar/belanja/makanan harus punya foto PICKUP sebelum
+      // mulai perjalanan (IN_TRIP) dan foto DELIVERY sebelum selesai
+      // (COMPLETED). Layanan penumpang tidak wajib foto.
+      if (
+        orderNeedsPhotos(order.service_type) &&
+        (toStatus === "IN_TRIP" || toStatus === "COMPLETED")
+      ) {
+        const needType = toStatus === "IN_TRIP" ? "PICKUP" : "DELIVERY";
+        const has = await client.query(
+          "SELECT 1 FROM tinulung_order_photos WHERE order_id = $1 AND photo_type = $2 LIMIT 1",
+          [id, needType],
+        );
+        if (has.rows.length === 0) {
+          return {
+            error: fail(
+              serverErr(
+                lang,
+                needType === "PICKUP"
+                  ? "srv.order.photo_pickup_required"
+                  : "srv.order.photo_delivery_required",
+                { service: order.service_type },
+              ),
+              409,
+              needType === "PICKUP" ? "PHOTO_PICKUP_REQUIRED" : "PHOTO_DELIVERY_REQUIRED",
+            ),
+          };
+        }
       }
       if (order.version !== version) {
         return {

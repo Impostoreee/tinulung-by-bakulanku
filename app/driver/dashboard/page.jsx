@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { rupiah } from "../../lib/fares";
+import { rupiah, orderNeedsPhotos } from "../../lib/fares";
 import {
   apiFetch, getDriverSession, setDriverSession,
   statusLabel, formatDateTime, driverHeaders,
@@ -36,6 +36,87 @@ function approxMeters(a, b) {
   const dx = (b.lng - a.lng) * mPerDegLng;
   const dy = (b.lat - a.lat) * mPerDegLat;
   return Math.hypot(dx, dy);
+}
+
+// Kotak foto bukti untuk layanan antar/belanja/makanan (aturan Andrea
+// 11 Des 2026, migrasi 018): driver wajib mengunggah foto PICKUP
+// (pesanan diambil) sebelum mulai perjalanan dan foto DELIVERY (pesanan
+// diterima) sebelum menyelesaikan order. Server menolak transisi tanpa
+// foto; tombol di sini juga dikunci sampai fotonya ada supaya driver
+// tidak menekan sia-sia.
+function OrderPhotoBox({ order, onUploaded, td }) {
+  const [uploading, setUploading] = useState(null);
+  const [uploadMsg, setUploadMsg] = useState("");
+  const photos = Array.isArray(order.order_photos) ? order.order_photos : [];
+  const pickup = photos.find((p) => p.photo_type === "PICKUP") || null;
+  const delivery = photos.find((p) => p.photo_type === "DELIVERY") || null;
+  const status = String(order.status || "").toUpperCase();
+
+  async function uploadPhoto(type, file) {
+    if (!file) return;
+    setUploading(type);
+    setUploadMsg("");
+    const form = new FormData();
+    form.append("photo_type", type);
+    form.append("file", file);
+    let res;
+    try {
+      res = await fetch(`/api/tinulung/orders/${order.id}/photos`, {
+        method: "POST",
+        credentials: "include",
+        body: form,
+      });
+    } catch {
+      setUploading(null);
+      setUploadMsg(td("drv.dash.photoUploadFail"));
+      return;
+    }
+    let raw = null;
+    try { raw = await res.json(); } catch { raw = null; }
+    setUploading(null);
+    if (res.ok && raw?.ok) {
+      setUploadMsg(td("drv.dash.photoUploaded"));
+      onUploaded();
+    } else {
+      setUploadMsg(raw?.error ? td("drv.dash.photoUploadFailGeneric", { error: raw.error }) : td("drv.dash.photoUploadFail"));
+    }
+  }
+
+  function section(type, photo, titleKey, hintKey) {
+    const busy = uploading === type;
+    return (
+      <div style={{ borderTop: "1px solid var(--line)", paddingTop: "0.75rem", marginTop: "0.75rem" }}>
+        <p style={{ margin: "0 0 0.25rem", fontWeight: 700 }}>{td(titleKey)}</p>
+        <p style={{ margin: "0 0 0.5rem", fontSize: "0.9rem", color: "#5b6b8c" }}>{td(hintKey)}</p>
+        {photo && (
+          <p style={{ margin: "0 0 0.5rem" }}>
+            <img src={photo.url} alt={td(titleKey)} className="ord-photo-thumb" />
+          </p>
+        )}
+        <label className="btn btn-ghost" style={{ cursor: busy ? "wait" : "pointer", opacity: busy ? 0.6 : 1 }}>
+          {busy ? td("drv.dash.photoUploading") : td("drv.dash.photoChoose")}
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            style={{ display: "none" }}
+            disabled={busy}
+            onChange={(e) => { uploadPhoto(type, e.target.files?.[0]); e.target.value = ""; }}
+          />
+        </label>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      {(status === "ARRIVED" || status === "IN_TRIP") &&
+        section("PICKUP", pickup, "drv.dash.photoPickupTitle", "drv.dash.photoPickupHint")}
+      {status === "IN_TRIP" &&
+        section("DELIVERY", delivery, "drv.dash.photoDeliveryTitle", "drv.dash.photoDeliveryHint")}
+      {uploadMsg && <p style={{ margin: "0.5rem 0 0" }}>{uploadMsg}</p>}
+    </div>
+  );
 }
 
 // Dashboard driver: toggle ONLINE/OFFLINE (POST /drivers/[id]/location
@@ -130,6 +211,16 @@ export default function DriverDashboard() {
       const active = list.find((o) => ["SEARCHING", "ASSIGNED", "ARRIVED", "IN_TRIP"].includes((o.status || "").toUpperCase()));
       setActiveOrder(active || null);
       setTrips(list.filter((o) => (o.status || "").toUpperCase() === "COMPLETED"));
+      // Detail order aktif (GET /orders/[id]) membawa foto bukti —
+      // daftar riwayat tidak memuatnya. Gabungkan supaya kotak foto
+      // di bawah selalu menampilkan status unggahan terbaru.
+      if (active) {
+        const det = await apiFetch(`/orders/${active.id}`, { headers });
+        if (det.ok) {
+          const full = det.data?.order || det.data || {};
+          setActiveOrder((prev) => (prev && prev.id === active.id ? { ...prev, ...full } : prev));
+        }
+      }
     }
     // Pendapatan dari ledger DRIVER_PAYABLE (bukan kolom saldo).
     if (earn.ok) {
@@ -295,6 +386,16 @@ export default function DriverDashboard() {
     );
   }
 
+  // Foto bukti mengunci tombol transisi (aturan 11 Des 2026): tanpa
+  // foto PICKUP tidak bisa mulai perjalanan; tanpa foto DELIVERY tidak
+  // bisa menyelesaikan order. Server menegakkan hal yang sama.
+  const activeNeedsPhotos = activeOrder ? orderNeedsPhotos(activeOrder.service_type) : false;
+  const activePhotos = Array.isArray(activeOrder?.order_photos) ? activeOrder.order_photos : [];
+  const activeHasPickup = activePhotos.some((p) => p.photo_type === "PICKUP");
+  const activeHasDelivery = activePhotos.some((p) => p.photo_type === "DELIVERY");
+  const startLocked = activeOrder?.status === "ARRIVED" && activeNeedsPhotos && !activeHasPickup;
+  const completeLocked = activeOrder?.status === "IN_TRIP" && activeNeedsPhotos && !activeHasDelivery;
+
   return (
     <>
       <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "0.75rem" }}>
@@ -354,9 +455,12 @@ export default function DriverDashboard() {
           <p>{td("drv.dash.fareTotal")} {activeOrder.total_fare != null ? rupiah(activeOrder.total_fare) : "—"} · {td("drv.dash.payBy")} {activeOrder.payment_method || "—"}</p>
           <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
             {activeOrder.status === "ASSIGNED" && <button className="btn" onClick={() => updateOrderStatus("ARRIVED")}>{td("drv.dash.arrived")}</button>}
-            {activeOrder.status === "ARRIVED" && <button className="btn" onClick={() => updateOrderStatus("IN_TRIP")}>{td("drv.dash.startTrip")}</button>}
-            {activeOrder.status === "IN_TRIP" && <button className="btn" onClick={() => updateOrderStatus("COMPLETED")}>{td("drv.dash.completeTrip")}</button>}
+            {activeOrder.status === "ARRIVED" && <button className="btn" disabled={startLocked} style={startLocked ? { opacity: 0.5 } : undefined} onClick={() => updateOrderStatus("IN_TRIP")}>{td("drv.dash.startTrip")}</button>}
+            {activeOrder.status === "IN_TRIP" && <button className="btn" disabled={completeLocked} style={completeLocked ? { opacity: 0.5 } : undefined} onClick={() => updateOrderStatus("COMPLETED")}>{td("drv.dash.completeTrip")}</button>}
           </div>
+          {startLocked && <p style={{ margin: "0.5rem 0 0", fontSize: "0.9rem" }}>{td("drv.dash.photoNeedPickup")}</p>}
+          {completeLocked && <p style={{ margin: "0.5rem 0 0", fontSize: "0.9rem" }}>{td("drv.dash.photoNeedDelivery")}</p>}
+          {activeNeedsPhotos && <OrderPhotoBox order={activeOrder} onUploaded={() => loadAll(driver.id)} td={td} />}
           {["ASSIGNED", "ARRIVED", "IN_TRIP"].includes((activeOrder.status || "").toUpperCase()) && (
             <div style={{ marginTop: "1rem" }}>
               <OrderChat orderId={activeOrder.id} role="driver" />

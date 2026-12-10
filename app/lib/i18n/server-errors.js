@@ -157,6 +157,19 @@ export const serverErrorDict = {
       "Versi order sudah berubah (kirim version {version} terbaru).",
     "srv.order.cannot_cancel": "Order ini tidak bisa dibatalkan.",
     "srv.order.changed_retry": "Order sudah berubah status (coba lagi).",
+    "srv.order.photo_pickup_required":
+      "Foto pesanan diambil wajib diunggah dulu sebelum mulai perjalanan (layanan {service}).",
+    "srv.order.photo_delivery_required":
+      "Foto pesanan diterima wajib diunggah dulu sebelum order diselesaikan (layanan {service}).",
+    "srv.order.photo_type_invalid":
+      "Jenis foto tidak valid (pakai PICKUP atau DELIVERY).",
+    "srv.order.photo_not_required":
+      "Foto bukti hanya untuk layanan T-Delivere, T-Shop, T-Mart, dan T-Food.",
+    "srv.order.photo_wrong_status":
+      "Foto {type} hanya bisa diunggah saat order berstatus {statuses}.",
+    "srv.order.photo_driver_only":
+      "Hanya driver yang ditugaskan ke order ini yang bisa mengunggah foto.",
+    "srv.order.photo_file_required": "File foto wajib diunggah.",
     "srv.order.refund_full":
       "Pembayaran Saldo dikembalikan penuh ke dompet pelanggan.",
     "srv.order.refund_none_recorded":
@@ -525,6 +538,19 @@ export const serverErrorDict = {
     "srv.order.cannot_cancel": "This order cannot be cancelled.",
     "srv.order.changed_retry":
       "Order status has already changed (try again).",
+    "srv.order.photo_pickup_required":
+      "Pickup photo must be uploaded first before starting the trip ({service}).",
+    "srv.order.photo_delivery_required":
+      "Delivery photo must be uploaded first before completing the order ({service}).",
+    "srv.order.photo_type_invalid":
+      "Invalid photo type (use PICKUP or DELIVERY).",
+    "srv.order.photo_not_required":
+      "Proof photos are only for T-Delivere, T-Shop, T-Mart, and T-Food.",
+    "srv.order.photo_wrong_status":
+      "A {type} photo can only be uploaded while the order is {statuses}.",
+    "srv.order.photo_driver_only":
+      "Only the driver assigned to this order can upload photos.",
+    "srv.order.photo_file_required": "A photo file is required.",
     "srv.order.refund_full":
       "Saldo payment was refunded in full to the customer's wallet.",
     "srv.order.refund_none_recorded":

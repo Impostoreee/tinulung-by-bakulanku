@@ -948,6 +948,8 @@ a.adm-kpi:hover { text-decoration: none; border-color: var(--blue2); }
 .adm-driver-info { min-width: 0; }
 .adm-driver-label { display: block; font-size: 0.78rem; color: var(--muted); }
 .adm-driver-vehicle { color: var(--muted); font-weight: 400; }
+/* Foto bukti order (thumbnail; klik membuka file asli di tab baru). */
+.ord-photo-thumb { width: 120px; height: 120px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); display: block; margin-top: 4px; }
 /* Topbar datar ala Modernize: tanpa kartu/border/bayangan. */
 .adm-topbar { background: transparent; border: none; box-shadow: none; border-radius: 0; padding: 0; margin-bottom: 20px; }
 .adm-topbar-title { font-size: 1.1rem; font-weight: 700; }

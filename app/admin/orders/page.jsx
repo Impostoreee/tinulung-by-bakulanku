@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import AdminShell from "../../components/AdminShell";
 import { useLanguage } from "../../components/LanguageProvider";
 import { apiFetch, statusLabel, formatDateTime, maskPhone } from "../../lib/tinulung-api";
+import { orderNeedsPhotos } from "../../lib/fares";
 import { tAdmin } from "../../lib/i18n/admin";
 
 // Admin — order live + detail. GET /api/tinulung/admin/orders (default
@@ -112,6 +113,27 @@ function OrdersBody({ pin }) {
               <p>{t("adm.ord.distance")}: {detail.distance_km != null ? `${detail.distance_km} km` : "—"}{detail.duration_min != null ? ` · ±${detail.duration_min} ${t("adm.ord.minutes")}` : ""}</p>
               <p>{t("adm.ord.total")}: {detail.total_fare != null ? `Rp${Number(detail.total_fare).toLocaleString("id-ID")}` : "—"}</p>
               <p>{t("adm.ord.version")}: {detail.version ?? "—"} · {t("adm.ord.created")}: {formatDateTime(detail.created_at, lang)} · {t("adm.ord.updated")}: {formatDateTime(detail.updated_at, lang)}</p>
+              {orderNeedsPhotos(detail.service_type) && (
+                <div style={{ marginTop: "1rem", borderTop: "1px solid var(--line)", paddingTop: "1rem" }}>
+                  <p style={{ fontWeight: 700, margin: "0 0 0.5rem" }}>{t("adm.ord.photoTitle")}</p>
+                  {["PICKUP", "DELIVERY"].map((pt) => {
+                    const ph = (detail.order_photos || []).find((p) => p.photo_type === pt);
+                    const label = pt === "PICKUP" ? t("adm.ord.photoPickup") : t("adm.ord.photoDelivery");
+                    return (
+                      <div key={pt} style={{ marginBottom: "0.5rem" }}>
+                        <p style={{ margin: 0 }}>{label}</p>
+                        {ph ? (
+                          <a href={ph.url} target="_blank" rel="noreferrer">
+                            <img src={ph.url} alt={label} className="ord-photo-thumb" />
+                          </a>
+                        ) : (
+                          <p style={{ margin: 0, color: "var(--muted)" }}>{t("adm.ord.photoMissing")}</p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>

@@ -190,7 +190,16 @@ export function rupiah(n) {
 }
 
 export const DASHBOARD_URL = "https://ordertinulung.bakulanku.web.id";
-export const REGIONS = [
+
+// Layanan yang wajib foto bukti (aturan Andrea 11 Des 2026, migrasi
+// 018): T-Delivere, T-Shop, T-Mart, T-Food. Ditaruh di sini (modul
+// murni tanpa dependensi server) supaya bisa dipakai komponen klien
+// (dashboard driver, admin) tanpa menarik driver database `pg` ke
+// bundle browser.
+export const PHOTO_REQUIRED_SERVICE_TYPES = ["T-Delivere", "T-Shop", "T-Mart", "T-Food"];
+export function orderNeedsPhotos(serviceType) {
+  return PHOTO_REQUIRED_SERVICE_TYPES.includes(String(serviceType || ""));
+}export const REGIONS = [
   { code: "Md", name: "Kota Madiun", desc: "Pusat layanan · cakupan penuh" },
   { code: "Md", name: "Kab. Madiun", desc: "Mejayan, Dolopo, Geger & sekitarnya" },
   { code: "Mg", name: "Magetan", desc: "Magetan kota, Maospati, Sarangan" },
