@@ -927,9 +927,21 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
   }
 
   // --- Alur layar sambutan / nomor HP (10 Des 2026) ---
+  // "Lanjut dengan Akun Lain" SELALU ke halaman MASUK (form login),
+  // dari layar sambutan mana pun (cacat 10 Des 21:16 WIB: dari
+  // /daftar, tombol ini membuka form daftar lagi karena hanya
+  // setStage("form") di tempat — form yang terbuka mengikuti mode
+  // halaman saat itu). Di /masuk cukup buka form di tempat; di
+  // /daftar (dan /dashboard/daftar) pindah ke /masuk?form=1 — pindah
+  // halaman me-remount komponen sehingga initialStage="form" dipakai
+  // dan form login langsung tampil (tanpa splash).
   function openForm() {
     say("");
-    setStage("form");
+    if (isLogin) {
+      setStage("form");
+      return;
+    }
+    router.push("/masuk?form=1");
   }
 
   // Buka layar "Masukkan nomor HP", opsional dengan nomor yang
