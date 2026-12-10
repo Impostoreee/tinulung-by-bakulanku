@@ -81,11 +81,11 @@ export const orderDict = {
     "order.step3HintArrival": "Jadwal tiba butuh jarak rute — isi jemput & tujuan dulu di langkah 1.",
     // Wizard — langkah 4 (pilih layanan).
     "order.chooseService": "Pilih layanan",
-    // Sheet langkah 4 bisa digeser: ke atas = keterangan lengkap,
-    // ke bawah = ringkasan (total + layanan yang dipilih).
-    "order.sheetExpandHint": "Geser ke atas untuk lihat semua layanan",
+    // Sheet langkah 4 bisa digeser: ringkas = kartu layanan tetap
+    // terlihat; ke atas = voucher + cara bayar ikut muncul.
+    "order.sheetExpandHint": "Geser ke atas untuk voucher dan cara bayar",
     "order.sheetCollapseHint": "Geser ke bawah untuk ringkasan",
-    "order.sheetExpandLabel": "Lihat semua layanan",
+    "order.sheetExpandLabel": "Lihat voucher dan cara bayar",
     "order.sheetCollapseLabel": "Tampilkan ringkasan",
     "order.categoryLabel": "Kategori layanan",
     "order.catAll": "Semua layanan",
@@ -321,11 +321,11 @@ export const orderDict = {
     "order.step3HintArrival": "An arrival time needs the route distance — enter pickup & destination in step 1 first.",
     // Wizard — step 4 (choose a service).
     "order.chooseService": "Choose a service",
-    // Step 4 sheet can be dragged: up = full details,
-    // down = summary (total + selected service).
-    "order.sheetExpandHint": "Drag up to see all services",
+    // Step 4 sheet can be dragged: collapsed = service cards stay
+    // visible; up = vouchers + payment appear as well.
+    "order.sheetExpandHint": "Drag up for vouchers and payment",
     "order.sheetCollapseHint": "Drag down for the summary",
-    "order.sheetExpandLabel": "See all services",
+    "order.sheetExpandLabel": "See vouchers and payment",
     "order.sheetCollapseLabel": "Show summary",
     "order.categoryLabel": "Service category",
     "order.catAll": "All services",

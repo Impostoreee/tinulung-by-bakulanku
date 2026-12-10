@@ -731,6 +731,12 @@ a.hl-row { border-bottom: 1px solid var(--line); }
    diketuk dan sheet terkunci terbuka). */
 .qo-sheet--float.qo-sheet--expanded { max-height: calc(100% - 10rem); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .qo-sheet--float.qo-sheet--collapsed { overflow: hidden; }
+/* Saat ringkas, daftar layanan dibatasi ~3 kartu + bisa digulir di
+   dalam sheet (Andrea 11 Des 03:10 WIB): layanan tetap terlihat
+   saat digeser ke bawah, tapi sheet tidak menutupi peta bila
+   layanannya banyak. Saat terbuka penuh, daftar tampil utuh dan
+   sheet yang bergulir. */
+.qo-sheet--float.qo-sheet--collapsed .qo-rides { max-height: 15rem; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .qo-sheet-drag { display: block; width: 100%; border: 0; background: transparent; padding: 0.25rem 0 0.5rem; cursor: grab; touch-action: none; font: inherit; -webkit-user-select: none; user-select: none; }
 .qo-sheet-drag:active { cursor: grabbing; }
 .qo-sheet-drag-label { display: block; text-align: center; font-size: 0.82rem; font-weight: 600; color: var(--muted); margin-top: 0.35rem; }

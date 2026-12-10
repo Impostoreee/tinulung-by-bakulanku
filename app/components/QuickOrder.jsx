@@ -250,7 +250,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // terlihat (sisanya terpotong di bawah stage). Transisi CSS
   // memberi snap yang halus; saat diseret transisi dimatikan
   // supaya sheet mengikuti jari 1:1.
-  const [sheetExpanded, setSheetExpanded] = useState(true);
+  const [sheetExpanded, setSheetExpanded] = useState(false);
   const sheetRef = useRef(null);
   const sheetPeekRef = useRef(null);
   const sheetFullRef = useRef(null);
@@ -258,7 +258,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   const footerHeightRef = useRef(96);
   const sheetDragRef = useRef(null);
   const sheetCollapsedRef = useRef(0);
-  const sheetExpandedRef = useRef(true);
+  const sheetExpandedRef = useRef(false);
   sheetExpandedRef.current = sheetExpanded;
   function sheetSetOffset(px, animate) {
     const el = sheetRef.current;
@@ -1378,11 +1378,12 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
       )}
 
       {/* ============ LANGKAH 4 — Pilih layanan ============ */}
-      {/* Sheet bisa digeser dari gagangnya: ke atas = keterangan
-          lengkap (semua layanan, cara bayar, voucher), ke bawah =
-          ringkas (hanya gagang + petunjuk geser). Total + tombol
-          Pesan selalu di footer permanen paling bawah. Ketuk gagang
-          juga mengganti mode. */}
+      {/* Sheet bisa digeser dari gagangnya (Andrea 11 Des 03:10 WIB):
+          ringkas = gagang + kartu layanan (tetap terlihat saat
+          digeser ke bawah, tidak hilang); ke atas = keterangan
+          lengkap (filter kategori, cara bayar, voucher). Total +
+          tombol Pesan selalu di footer permanen paling bawah.
+          Ketuk gagang juga mengganti mode. */}
       {step === 4 && (
         <>
         <div ref={sheetRef} className={`sheet qo-sheet qo-sheet--float${sheetExpanded ? " qo-sheet--expanded" : " qo-sheet--collapsed"}`}>
@@ -1393,11 +1394,13 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           <button type="button" className="qo-back-chip qo-sheet-back" onClick={goBack} disabled={submitting} aria-label={t("common.back")}>
             <ServiceIcon name="back" size={22} />
           </button>
-          {/* Ringkasan (hanya gagang + petunjuk geser, Andrea
-              11 Des 02:52 WIB) selalu dirender di atas isi lengkap:
-              saat ringkas, sheet bergeser ke bawah sehingga hanya
-              bagian ini yang terlihat di atas peta; saat terbuka
-              penuh, isi lengkap ikut terlihat. */}
+          {/* Ringkasan (gagang + petunjuk geser + kartu layanan)
+              selalu dirender di atas isi lengkap: saat ringkas,
+              sheet bergeser ke bawah sehingga hanya bagian ini yang
+              terlihat di atas peta; saat terbuka penuh, isi lengkap
+              (filter, cara bayar, voucher) ikut terlihat. Daftar
+              layanan dibatasi tingginya saat ringkas (CSS) supaya
+              sheet tidak menutupi peta bila layanannya banyak. */}
           <div ref={sheetPeekRef}>
           <button
             type="button"
@@ -1412,42 +1415,15 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             <span className="qo-sheet-handle" aria-hidden="true" />
             <span className="qo-sheet-drag-label">{sheetExpanded ? t("order.sheetCollapseHint") : t("order.sheetExpandHint")}</span>
           </button>
-          </div>
-            <div ref={sheetFullRef} className="qo-sheet-full">
-
-          {/* Filter kategori + jarak perkiraan: hanya bila semua layanan
-              tampil (tanpa initialService) dan showOrderOptions aktif.
-              Jarak perkiraan manual hanya saat jarak rute belum terhitung
-              (bila rute sudah ada, jarak memakai rute itu). */}
-          {!groupIds && showOrderOptions && (
-            <div className="field" style={{ marginTop: "0.75rem" }}>
-              <span className="field-label" id="qo-cat-label" style={{ fontWeight: 600, fontSize: "0.9rem" }}>{t("order.categoryLabel")}</span>
-              <div className="pill-tabs" role="group" aria-labelledby="qo-cat-label">
-                {CATEGORIES.map((c) => (
-                  <button type="button" key={c.id} className="pill-tab" aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>{catLabel(c)}</button>
-                ))}
-              </div>
-            </div>
+          {auto.status === "loading" && (
+            <p className="sheet-hint">{t("order.loadingFareNote")}</p>
           )}
-          {!groupIds && showOrderOptions && auto.status !== "ok" && (
-            <div className="field"><label>{t("order.estDistance")}</label>
-              <div className="chips">{DISTANCES.map((d) => (<button type="button" key={d} className={`chip${km === d ? " active" : ""}`} onClick={() => setKm(d)}>{d} km</button>))}</div>
-              {auto.status === "failed" && <small style={{ color: "#5b6b8c" }}>{t("order.estDistanceFailed")}</small>}
-            </div>
-          )}
-          {groupIds && auto.status === "failed" && (
-            <p className="sheet-hint">{t("order.groupFailedHint").replace("{km}", kmText(km))}</p>
-          )}
-
           {/* Kartu layanan SELALU tampil — tidak menunggu rute selesai
               (dulu: macet di skeleton "Memuat pilihan layanan…" karena
               status rute tidak pernah selesai; lihat perbaikan bug di
               efek rute). Harga kartu & tombol pesan dihitung dari jarak
               yang sama, jadi keduanya selalu konsisten. Saat rute masih
               dihitung, tarifnya memakai jarak contoh (diberi label). */}
-          {auto.status === "loading" && (
-            <p className="sheet-hint">{t("order.loadingFareNote")}</p>
-          )}
           <div className="qo-rides" role="group" aria-label={t("order.chooseService")}>
             {visibleServices.map((s) => {
               const fare = totalFare(s, km);
@@ -1496,6 +1472,33 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
               );
             })}
           </div>
+          </div>
+            <div ref={sheetFullRef} className="qo-sheet-full">
+
+          {/* Filter kategori + jarak perkiraan: hanya bila semua layanan
+              tampil (tanpa initialService) dan showOrderOptions aktif.
+              Jarak perkiraan manual hanya saat jarak rute belum terhitung
+              (bila rute sudah ada, jarak memakai rute itu). */}
+          {!groupIds && showOrderOptions && (
+            <div className="field" style={{ marginTop: "0.75rem" }}>
+              <span className="field-label" id="qo-cat-label" style={{ fontWeight: 600, fontSize: "0.9rem" }}>{t("order.categoryLabel")}</span>
+              <div className="pill-tabs" role="group" aria-labelledby="qo-cat-label">
+                {CATEGORIES.map((c) => (
+                  <button type="button" key={c.id} className="pill-tab" aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>{catLabel(c)}</button>
+                ))}
+              </div>
+            </div>
+          )}
+          {!groupIds && showOrderOptions && auto.status !== "ok" && (
+            <div className="field"><label>{t("order.estDistance")}</label>
+              <div className="chips">{DISTANCES.map((d) => (<button type="button" key={d} className={`chip${km === d ? " active" : ""}`} onClick={() => setKm(d)}>{d} km</button>))}</div>
+              {auto.status === "failed" && <small style={{ color: "#5b6b8c" }}>{t("order.estDistanceFailed")}</small>}
+            </div>
+          )}
+          {groupIds && auto.status === "failed" && (
+            <p className="sheet-hint">{t("order.groupFailedHint").replace("{km}", kmText(km))}</p>
+          )}
+
           {svcId === "dhemat" && (
             <>
               <p className="sheet-hint">{t("order.dhematHint")}</p>
