@@ -7,11 +7,13 @@
 // dijawab tidak dikembalikan. Nomor HP penumpang TIDAK disertakan —
 // driver hanya melihat nama (chat dibuka setelah order diterima).
 import { ok, fail, maskPhone, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../lib/i18n/server";
 import { requireDriver } from "../../../../lib/tinulung-auth.js";
 import { query } from "../../../../lib/tinulung-db.js";
 import { OFFER_TIMEOUT_SECONDS } from "../../../../lib/tinulung-dispatch.js";
 
 export async function GET(request) {
+  const lang = await getServerLang();
   const auth = await requireDriver(request);
   if (auth.error) return auth.error;
   const driverId = auth.driver.id;
@@ -64,6 +66,6 @@ export async function GET(request) {
       })),
     });
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

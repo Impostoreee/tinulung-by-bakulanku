@@ -9,11 +9,14 @@
 // review per-dokumen untuk menyetujuinya). Bila semua sudah APPROVED,
 // endpoint ini hanya menegaskan status (idempotent).
 import { ok, fail, serializeDriver, dbErrorResponse } from "../../../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../../../lib/i18n/server";
+import { serverErr } from "../../../../../../lib/i18n/server-errors";
 import { requireAdmin } from "../../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../../lib/tinulung-db.js";
 import { REQUIRED_DOC_TYPES } from "../../../../../../lib/tinulung-helpers.js";
 
 export async function POST(request, context) {
+  const lang = await getServerLang();
   const auth = await requireAdmin(request);
   if (auth.error) return auth.error;
   const { id } = await context.params;
@@ -22,9 +25,9 @@ export async function POST(request, context) {
       "SELECT * FROM tinulung_drivers WHERE id = $1 LIMIT 1",
       [id],
     );
-    if (!driverRes.rows.length) return fail("Driver tidak ditemukan.", 404, "NOT_FOUND");
+    if (!driverRes.rows.length) return fail(serverErr(lang, "srv.driver.not_found"), 404, "NOT_FOUND");
     if (driverRes.rows[0].status === "SUSPENDED") {
-      return fail("Driver SUSPENDED — buka penangguhan dulu lewat aksi admin (bukan approve).", 409, "SUSPENDED");
+      return fail(serverErr(lang, "srv.admin.driver_suspended"), 409, "SUSPENDED");
     }
     const { rows } = await query(
       `SELECT doc_type, status FROM (
@@ -39,7 +42,7 @@ export async function POST(request, context) {
     const missing = REQUIRED_DOC_TYPES.filter((t) => latest[t] !== "APPROVED");
     if (missing.length > 0) {
       return fail(
-        `Dokumen wajib belum disetujui: ${missing.join(", ")}. Setujui per dokumen dulu lewat review dokumen.`,
+        serverErr(lang, "srv.admin.docs_missing", { missing: missing.join(", ") }),
         409,
         "DOCS_NOT_APPROVED",
       );
@@ -53,9 +56,9 @@ export async function POST(request, context) {
     );
     return ok({
       driver: serializeDriver(updated.rows[0], { selfOrAdmin: true }),
-      note: "Endpoint per-driver ini deprecated — pakai review per-dokumen.",
+      note: serverErr(lang, "srv.admin.approve_deprecated_note"),
     });
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

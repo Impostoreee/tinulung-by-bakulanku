@@ -41,6 +41,16 @@
 import crypto from "crypto";
 import { fail, awardSignupBonus } from "./tinulung-helpers.js";
 import { query } from "./tinulung-db.js";
+import { getServerLang } from "./i18n/server.js";
+import { serverErr } from "./i18n/server-errors.js";
+
+// Bahasa aktif untuk pesan error yang dilihat pengguna (i18n,
+// tindak lanjut 10 Des 2026): dibaca dari cookie 'tinulung-lang'
+// lewat getServerLang() batch pertama — di dalam lib ini supaya
+// semua route yang memakai guard tidak perlu meneruskannya satu
+// per satu (53 call site). Dipakai requireAuth/requireDriver/
+// requireAdmin; loginByEmail menerima lang dari route pemanggilnya
+// (hanya 1 route) karena ia tidak menerima request.
 
 export const SESSION_COOKIE = "tinulung_session";
 export const REFRESH_COOKIE = "tinulung_refresh";
@@ -369,13 +379,15 @@ export async function findOrCreateUserByGoogle(profile) {
 
 // Email + kata sandi. mode 'daftar': buat akun (email belum terpakai).
 // mode 'masuk': verifikasi kata sandi akun yang sudah ada.
-export async function loginByEmail({ mode, email, password, name = null, phone = null }) {
+// lang: bahasa pesan error (kamus srv.*, default "id") — diteruskan
+// route pemanggil (POST /auth/email sudah membaca getServerLang()).
+export async function loginByEmail({ mode, email, password, name = null, phone = null, lang = "id" }) {
   const mail = String(email || "").trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) {
-    return { error: fail("Email tidak valid.", 400, "INVALID_EMAIL") };
+    return { error: fail(serverErr(lang, "srv.auth.invalid_email"), 400, "INVALID_EMAIL") };
   }
   if (!password || String(password).length < 8) {
-    return { error: fail("Kata sandi minimal 8 karakter.", 400, "INVALID_PASSWORD") };
+    return { error: fail(serverErr(lang, "srv.auth.invalid_password"), 400, "INVALID_PASSWORD") };
   }
   if (mode === "daftar") {
     const existing = await query(
@@ -383,7 +395,7 @@ export async function loginByEmail({ mode, email, password, name = null, phone =
       [mail],
     );
     if (existing.rows.length > 0) {
-      return { error: fail("Email sudah terdaftar. Masuk saja.", 409, "EMAIL_TAKEN") };
+      return { error: fail(serverErr(lang, "srv.auth.email_taken"), 409, "EMAIL_TAKEN") };
     }
     try {
       const { rows } = await query(
@@ -404,7 +416,7 @@ export async function loginByEmail({ mode, email, password, name = null, phone =
       return { user };
     } catch (err) {
       if (err.code === "23505") {
-        return { error: fail("Email atau nomor HP sudah terdaftar.", 409, "EMAIL_TAKEN") };
+        return { error: fail(serverErr(lang, "srv.auth.email_or_phone_taken"), 409, "EMAIL_TAKEN") };
       }
       throw err;
     }
@@ -415,7 +427,7 @@ export async function loginByEmail({ mode, email, password, name = null, phone =
   );
   const user = rows[0];
   if (!user || !user.password_hash || !verifyPassword(password, user.password_hash)) {
-    return { error: fail("Email atau kata sandi salah.", 401, "INVALID_CREDENTIALS") };
+    return { error: fail(serverErr(lang, "srv.auth.invalid_credentials"), 401, "INVALID_CREDENTIALS") };
   }
   return { user };
 }
@@ -455,6 +467,7 @@ function authError(message, status, code) {
 // Sesi apa pun (CUSTOMER/DRIVER/ADMIN). Bentuk hasil:
 // { user, session, admin, customer?, driver? }
 export async function requireAuth(request, allowedRoles = null) {
+  const lang = await getServerLang();
   let found;
   try {
     found = await getSession(request);
@@ -463,7 +476,7 @@ export async function requireAuth(request, allowedRoles = null) {
     // Pesan ke pengguna tetap ramah — tanpa nama env/tabel.
     if (err && err.code === "DB_NOT_CONFIGURED") {
       return authError(
-        "Layanan masuk sedang bermasalah, coba lagi sebentar lagi.",
+        serverErr(lang, "srv.common.db_not_configured"),
         503,
         "DB_NOT_CONFIGURED",
       );
@@ -471,11 +484,11 @@ export async function requireAuth(request, allowedRoles = null) {
     throw err;
   }
   if (!found) {
-    return authError("Sesi tidak ditemukan atau sudah berakhir. Masuk dulu.", 401, "UNAUTHORIZED");
+    return authError(serverErr(lang, "srv.auth.unauthorized"), 401, "UNAUTHORIZED");
   }
   const { user, session } = found;
   if (allowedRoles && !allowedRoles.includes(user.role)) {
-    return authError("Peran akun ini tidak diizinkan di endpoint ini.", 403, "FORBIDDEN");
+    return authError(serverErr(lang, "srv.auth.forbidden"), 403, "FORBIDDEN");
   }
   const out = { user, session, admin: user.role === "ADMIN" };
   if (user.role === "CUSTOMER") out.customer = { ...user };
@@ -493,8 +506,9 @@ export async function requireDriver(request) {
   const auth = await requireAuth(request, ["DRIVER"]);
   // Aksi driver (terima tawaran, update lokasi) butuh driver_id nyata.
   if (!auth.error && !auth.user.driver_id) {
+    const lang = await getServerLang();
     return authError(
-      "Sesi driver ini belum tertaut ke profil driver. Daftar sebagai driver dulu.",
+      serverErr(lang, "srv.auth.driver_not_linked"),
       403,
       "DRIVER_NOT_LINKED",
     );
@@ -510,8 +524,9 @@ export async function requireCustomerOrDriver(request) {
 export async function requireAdmin(request) {
   const pin = process.env.TINULUNG_ADMIN_PIN;
   if (!pin) {
+    const lang = await getServerLang();
     return authError(
-      "Admin belum dikonfigurasi (env TINULUNG_ADMIN_PIN belum diset).",
+      serverErr(lang, "srv.auth.admin_not_configured"),
       503,
       "ADMIN_NOT_CONFIGURED",
     );

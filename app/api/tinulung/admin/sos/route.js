@@ -1,16 +1,19 @@
 // GET /api/tinulung/admin/sos — admin only. Daftar SOS, default yang terbuka.
 // ?status=OPEN|RESOLVED (default OPEN), ?page=&limit=
 import { ok, fail, pagination, pageMeta, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../lib/i18n/server";
+import { serverErr } from "../../../../lib/i18n/server-errors";
 import { requireAdmin } from "../../../../lib/tinulung-auth.js";
 import { query } from "../../../../lib/tinulung-db.js";
 
 export async function GET(request) {
+  const lang = await getServerLang();
   const auth = await requireAdmin(request);
   if (auth.error) return auth.error;
   const params = new URL(request.url).searchParams;
   const status = (params.get("status") || "OPEN").toUpperCase();
   if (!["OPEN", "RESOLVED", "ALL"].includes(status)) {
-    return fail("status harus OPEN, RESOLVED, atau ALL.", 400, "INVALID_STATUS");
+    return fail(serverErr(lang, "srv.admin.sos_status_invalid"), 400, "INVALID_STATUS");
   }
   const { page, limit, offset } = pagination(params);
   const values = [];
@@ -36,6 +39,6 @@ export async function GET(request) {
       pagination: pageMeta(page, limit, totalRes.rows[0]?.total ?? 0),
     });
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

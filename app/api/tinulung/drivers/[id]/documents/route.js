@@ -19,6 +19,8 @@
 //   sampai disetujui.
 // doc_type: KTP, SIM, STNK, FOTO_KENDARAAN, SKCK (SKCK opsional).
 import { ok, fail, readJson, serializeDriverDocument, refreshDriverStatus, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../../lib/i18n/server";
+import { serverErr, serverErrForMessage } from "../../../../../lib/i18n/server-errors";
 import { DOC_TYPES } from "../../../../../lib/tinulung-helpers.js";
 import { getDriver, isAdmin } from "../../../../../lib/tinulung-auth.js";
 import { query, withTransaction } from "../../../../../lib/tinulung-db.js";
@@ -28,7 +30,7 @@ import {
   DOCUMENT_STORAGE_BACKEND,
 } from "../../../../../lib/tinulung-doc-storage.js";
 
-async function authorize(request, id) {
+async function authorize(request, id, lang) {
   const driver = await getDriver(request);
   if (await isAdmin(request)) return { ok: true };
   if (driver && driver.id === id) return { ok: true };
@@ -36,17 +38,18 @@ async function authorize(request, id) {
 }
 
 export async function GET(request, context) {
+  const lang = await getServerLang();
   const { id } = await context.params;
-  const authz = await authorize(request, id);
+  const authz = await authorize(request, id, lang);
   if (!authz.ok) {
-    return fail("Hanya driver itu sendiri atau admin yang boleh melihat dokumen ini.", 403, "FORBIDDEN");
+    return fail(serverErr(lang, "srv.driver.docs_forbidden_view"), 403, "FORBIDDEN");
   }
   try {
     const driverRes = await query(
       "SELECT id, status FROM tinulung_drivers WHERE id = $1 LIMIT 1",
       [id],
     );
-    if (!driverRes.rows.length) return fail("Driver tidak ditemukan.", 404, "NOT_FOUND");
+    if (!driverRes.rows.length) return fail(serverErr(lang, "srv.driver.not_found"), 404, "NOT_FOUND");
     const { rows } = await query(
       `SELECT * FROM tinulung_driver_documents
         WHERE driver_id = $1
@@ -65,20 +68,21 @@ export async function GET(request, context) {
       latest_by_type: latest,
     });
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }
 
 export async function POST(request, context) {
+  const lang = await getServerLang();
   const { id } = await context.params;
-  const authz = await authorize(request, id);
+  const authz = await authorize(request, id, lang);
   if (!authz.ok) {
-    return fail("Hanya driver itu sendiri atau admin yang boleh mengunggah dokumen.", 403, "FORBIDDEN");
+    return fail(serverErr(lang, "srv.driver.docs_forbidden_upload"), 403, "FORBIDDEN");
   }
   const contentType = request.headers.get("content-type") || "";
   try {
     const exists = await query("SELECT id FROM tinulung_drivers WHERE id = $1 LIMIT 1", [id]);
-    if (!exists.rows.length) return fail("Driver tidak ditemukan.", 404, "NOT_FOUND");
+    if (!exists.rows.length) return fail(serverErr(lang, "srv.driver.not_found"), 404, "NOT_FOUND");
 
     // ---- (a) Upload file langsung (multipart) — jalur utama ----
     if (contentType.includes("multipart/form-data")) {
@@ -86,27 +90,27 @@ export async function POST(request, context) {
       try {
         form = await request.formData();
       } catch {
-        return fail("Form upload tidak terbaca.", 400, "INVALID_BODY");
+        return fail(serverErr(lang, "srv.driver.upload_form_invalid"), 400, "INVALID_BODY");
       }
       const docType = String(form.get("doc_type") ?? "").trim().toUpperCase();
       if (!DOC_TYPES.includes(docType)) {
-        return fail(`doc_type harus salah satu: ${DOC_TYPES.join(", ")}.`, 400, "INVALID_DOC_TYPE");
+        return fail(serverErr(lang, "srv.driver.doc_type_invalid", { types: DOC_TYPES.join(", ") }), 400, "INVALID_DOC_TYPE");
       }
       const file = form.get("file");
       if (!file || typeof file === "string" || typeof file.arrayBuffer !== "function") {
-        return fail("File dokumen wajib dilampirkan (JPG/PNG/WebP/PDF, maks 5 MB).", 400, "FILE_REQUIRED");
+        return fail(serverErr(lang, "srv.driver.file_required"), 400, "FILE_REQUIRED");
       }
       const check = validateDocumentFile({
         fileName: file.name,
         mimeType: file.type,
         sizeBytes: file.size,
       });
-      if (!check.ok) return fail(check.error, 400, "INVALID_FILE");
+      if (!check.ok) return fail(serverErrForMessage(lang, check.error), 400, "INVALID_FILE");
       let expiresAt = null;
       const expiresRaw = form.get("expires_at");
       if (expiresRaw) {
         const d = new Date(String(expiresRaw));
-        if (Number.isNaN(d.getTime())) return fail("expires_at tidak valid (format ISO).", 400, "INVALID_DATE");
+        if (Number.isNaN(d.getTime())) return fail(serverErr(lang, "srv.driver.expires_invalid"), 400, "INVALID_DATE");
         expiresAt = d.toISOString();
       }
       const buffer = Buffer.from(await file.arrayBuffer());
@@ -131,7 +135,7 @@ export async function POST(request, context) {
       return ok(
         {
           document: serializeDriverDocument(document),
-          note: "Dokumen tersimpan di server dengan status PENDING, menunggu persetujuan admin.",
+          note: serverErr(lang, "srv.driver.doc_saved_note"),
         },
         201,
       );
@@ -141,15 +145,15 @@ export async function POST(request, context) {
     const body = await readJson(request);
     const docType = String(body.doc_type ?? "").trim().toUpperCase();
     if (!DOC_TYPES.includes(docType)) {
-      return fail(`doc_type harus salah satu: ${DOC_TYPES.join(", ")}.`, 400, "INVALID_DOC_TYPE");
+      return fail(serverErr(lang, "srv.driver.doc_type_invalid", { types: DOC_TYPES.join(", ") }), 400, "INVALID_DOC_TYPE");
     }
     if (!body.file_url || typeof body.file_url !== "string") {
-      return fail("file_url wajib diisi (URL file yang sudah diunggah).", 400, "INVALID_BODY");
+      return fail(serverErr(lang, "srv.driver.file_url_required"), 400, "INVALID_BODY");
     }
     let expiresAt = null;
     if (body.expires_at) {
       const d = new Date(body.expires_at);
-      if (Number.isNaN(d.getTime())) return fail("expires_at tidak valid (format ISO).", 400, "INVALID_DATE");
+      if (Number.isNaN(d.getTime())) return fail(serverErr(lang, "srv.driver.expires_invalid"), 400, "INVALID_DATE");
       expiresAt = d.toISOString();
     }
     const document = await withTransaction(async (client) => {
@@ -166,11 +170,11 @@ export async function POST(request, context) {
     return ok(
       {
         document: serializeDriverDocument(document),
-        note: "Dokumen diterima dengan status PENDING, menunggu persetujuan admin. (Tautan eksternal — unggah file langsung lebih disarankan.)",
+        note: serverErr(lang, "srv.driver.doc_received_note"),
       },
       201,
     );
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

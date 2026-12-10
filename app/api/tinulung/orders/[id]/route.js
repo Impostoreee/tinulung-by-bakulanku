@@ -33,6 +33,8 @@ import {
   ORDER_TRANSITIONS,
   dbErrorResponse,
 } from "../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../lib/i18n/server";
+import { serverErr } from "../../../../lib/i18n/server-errors";
 import { requireCustomerOrDriver, getSessionUser, isAdmin } from "../../../../lib/tinulung-auth.js";
 import { query, withTransaction } from "../../../../lib/tinulung-db.js";
 import { publishOrderEvent } from "../../../../lib/tinulung-realtime.js";
@@ -66,12 +68,13 @@ async function canView(request, order) {
 }
 
 export async function GET(request, context) {
+  const lang = await getServerLang();
   const { id } = await context.params;
   try {
     const order = await loadOrder(id);
-    if (!order) return fail("Order tidak ditemukan.", 404, "NOT_FOUND");
+    if (!order) return fail(serverErr(lang, "srv.order.not_found"), 404, "NOT_FOUND");
     if (!(await canView(request, order))) {
-      return fail("Tidak berhak melihat order ini.", 403, "FORBIDDEN");
+      return fail(serverErr(lang, "srv.order.forbidden_view"), 403, "FORBIDDEN");
     }
     const user = await getSessionUser(request);
     const admin = user?.role === "ADMIN";
@@ -94,11 +97,12 @@ export async function GET(request, context) {
     }
     return ok({ order: serializeOrder(order, { admin, driverLocation }) });
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }
 
 export async function PATCH(request, context) {
+  const lang = await getServerLang();
   const auth = await requireCustomerOrDriver(request);
   if (auth.error) return auth.error;
   const { id } = await context.params;
@@ -106,7 +110,7 @@ export async function PATCH(request, context) {
   const toStatus = String(body.to_status ?? "").trim().toUpperCase();
   const version = Number(body.version);
   if (!toStatus || !Number.isInteger(version)) {
-    return fail("Body wajib berisi to_status dan version (angka).", 400, "INVALID_BODY");
+    return fail(serverErr(lang, "srv.order.patch_body_invalid"), 400, "INVALID_BODY");
   }
   try {
     const result = await withTransaction(async (client) => {
@@ -115,15 +119,15 @@ export async function PATCH(request, context) {
         [id],
       );
       const order = rows[0];
-      if (!order) return { error: fail("Order tidak ditemukan.", 404, "NOT_FOUND") };
+      if (!order) return { error: fail(serverErr(lang, "srv.order.not_found"), 404, "NOT_FOUND") };
       if (!(await canView(request, order))) {
-        return { error: fail("Tidak berhak mengubah order ini.", 403, "FORBIDDEN") };
+        return { error: fail(serverErr(lang, "srv.order.forbidden_edit"), 403, "FORBIDDEN") };
       }
       if (toStatus === "CANCELLED") {
         // Batal via PATCH: status saja — refund saldo hanya lewat /cancel.
         if (!ORDER_TRANSITIONS[order.status]?.includes("CANCELLED")) {
           return {
-            error: fail(`Order ${order.status} tidak bisa dibatalkan.`, 409, "INVALID_TRANSITION"),
+            error: fail(serverErr(lang, "srv.order.cannot_cancel_status", { status: order.status }), 409, "INVALID_TRANSITION"),
           };
         }
         const actor = auth.customer
@@ -134,13 +138,13 @@ export async function PATCH(request, context) {
       }
       if (!ORDER_TRANSITIONS[order.status]?.includes(toStatus)) {
         return {
-          error: fail(`Transisi ${order.status} -> ${toStatus} tidak diizinkan.`, 409, "INVALID_TRANSITION"),
+          error: fail(serverErr(lang, "srv.order.transition_invalid", { from: order.status, to: toStatus }), 409, "INVALID_TRANSITION"),
         };
       }
       if (order.version !== version) {
         return {
           error: fail(
-            `Versi order sudah berubah (kirim version ${order.version} terbaru).`,
+            serverErr(lang, "srv.order.version_conflict_send", { version: order.version }),
             409,
             "VERSION_CONFLICT",
           ),
@@ -155,7 +159,7 @@ export async function PATCH(request, context) {
       );
       if (updated.rows.length === 0) {
         return {
-          error: fail("Versi order sudah berubah (coba lagi dengan version terbaru).", 409, "VERSION_CONFLICT"),
+          error: fail(serverErr(lang, "srv.order.version_conflict"), 409, "VERSION_CONFLICT"),
         };
       }
       const actor = auth.customer
@@ -198,8 +202,17 @@ export async function PATCH(request, context) {
     return ok(result.data);
   } catch (err) {
     if (err.code === "INVALID_TRANSITION" || err.code === "VERSION_CONFLICT") {
-      return fail(err.message, 409, err.code);
+      return fail(
+        serverErr(
+          lang,
+          err.code === "VERSION_CONFLICT"
+            ? "srv.order.changed_retry"
+            : "srv.order.cannot_cancel",
+        ),
+        409,
+        err.code,
+      );
     }
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

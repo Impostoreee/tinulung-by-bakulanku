@@ -3,11 +3,22 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch, setDriverSession } from "../../lib/tinulung-api";
+import { useLanguage } from "../../components/LanguageProvider";
+import { driverDict } from "../../lib/i18n/driver";
+import LanguageChip from "../LanguageChip";
 
 // Formulir pendaftaran driver. POST /api/tinulung/drivers.
 // Sukses → simpan sesi driver (id) di localStorage, lanjut ke /driver/dokumen.
+// Dua bahasa (10 Des 2026, i18n batch kedua): kamus drv.* di
+// app/lib/i18n/driver.js, dipakai lewat helper td() di bawah.
 export default function DriverDaftar() {
   const router = useRouter();
+  const { lang } = useLanguage();
+  const td = (key, vars) => {
+    let s = driverDict[lang]?.[key] ?? driverDict.id[key] ?? key;
+    if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
+    return s;
+  };
   const [form, setForm] = useState({
     name: "", phone: "", email: "",
     vehicle_type: "MOTOR", vehicle_category: "standard",
@@ -30,15 +41,15 @@ export default function DriverDaftar() {
     setError("");
     setMsg("");
     if (!form.name.trim() || !form.phone.trim() || !form.vehicle_brand.trim() || !form.plate.trim()) {
-      setError("Lengkapi nama, nomor HP, merk kendaraan, dan plat nomor.");
+      setError(td("drv.register.errRequired"));
       return;
     }
     if (!validPhone(form.phone)) {
-      setError("Nomor HP tidak valid — pakai format +62… atau 08…");
+      setError(td("drv.register.errPhone"));
       return;
     }
     if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
-      setError("Alamat email tidak valid.");
+      setError(td("drv.register.errEmail"));
       return;
     }
     setSending(true);
@@ -61,33 +72,36 @@ export default function DriverDaftar() {
       const d = r.data?.driver || r.data || {};
       if (d.id) {
         setDriverSession({ id: d.id, name: form.name.trim(), phone });
-        setMsg("Pendaftaran terkirim! Lanjut unggah dokumen.");
+        setMsg(td("drv.register.okWithId"));
         setTimeout(() => router.push("/driver/dokumen"), 800);
       } else {
-        setMsg("Pendaftaran terkirim. Simpan ID pendaftaranmu, lalu lanjut unggah dokumen.");
+        setMsg(td("drv.register.okNoId"));
         setTimeout(() => router.push("/driver/dokumen"), 800);
       }
     } else if (r.error === "unavailable") {
-      setError("Pendaftaran belum bisa dikirim — layanan pendaftaran driver belum aktif. Coba lagi nanti.");
+      setError(td("drv.register.errUnavailable"));
     } else {
-      setError(`Pendaftaran gagal: ${r.error}`);
+      setError(td("drv.register.errFailed", { error: r.error }));
     }
   }
 
   return (
     <>
-      <h1>Daftar jadi driver</h1>
-      <p className="lead">Isi data dirimu dan kendaraanmu. Setelah ini kamu akan diminta mengunggah dokumen (KTP, SIM, STNK, foto kendaraan).</p>
+      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "0.75rem" }}>
+        <LanguageChip />
+      </div>
+      <h1>{td("drv.register.title")}</h1>
+      <p className="lead">{td("drv.register.lead")}</p>
       <form onSubmit={submit} className="card" style={{ maxWidth: 560 }}>
-        <div className="field"><label>Nama lengkap</label><input value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="cth. Budi Santoso" /></div>
-        <div className="field"><label>Nomor HP</label><input value={form.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+62…" inputMode="tel" /><small style={{ color: "#5b6b8c" }}>Format +62… atau 08…</small></div>
-        <div className="field"><label>Email (opsional)</label><input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} placeholder="nama@email.com" /></div>
+        <div className="field"><label>{td("drv.register.name")}</label><input value={form.name} onChange={(e) => set("name", e.target.value)} placeholder={td("drv.register.namePh")} /></div>
+        <div className="field"><label>{td("drv.register.phone")}</label><input value={form.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+62…" inputMode="tel" /><small style={{ color: "#5b6b8c" }}>{td("drv.register.phoneHint")}</small></div>
+        <div className="field"><label>{td("drv.register.email")}</label><input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} placeholder="nama@email.com" /></div>
         <div className="field">
-          <label>Jenis kendaraan</label>
+          <label>{td("drv.register.vehicleType")}</label>
           <div className="chips">
             {["MOTOR", "MOBIL"].map((t) => (
               <button key={t} type="button" className={"chip" + (form.vehicle_type === t ? " active" : "")} onClick={() => set("vehicle_type", t)}>
-                {t === "MOTOR" ? "Motor" : "Mobil"}
+                {t === "MOTOR" ? td("drv.register.motor") : td("drv.register.car")}
               </button>
             ))}
           </div>
@@ -96,25 +110,25 @@ export default function DriverDaftar() {
             Comfort bisa mengambil order T-Bike Comfort (tarif 1,05x). */}
         {form.vehicle_type === "MOTOR" && (
           <div className="field">
-            <label>Kategori motor</label>
+            <label>{td("drv.register.motorCategory")}</label>
             <div className="chips">
               <button type="button" className={"chip" + (form.vehicle_category === "standard" ? " active" : "")} onClick={() => set("vehicle_category", "standard")}>
-                Motor standar
+                {td("drv.register.standard")}
               </button>
               <button type="button" className={"chip" + (form.vehicle_category === "comfort" ? " active" : "")} onClick={() => set("vehicle_category", "comfort")}>
-                Motor besar (Comfort)
+                {td("drv.register.comfort")}
               </button>
             </div>
-            <small style={{ color: "#5b6b8c" }}>Motor besar: NMAX, PCX, Aerox, ADV, Vario 160, dan sekelasnya. Driver Comfort bisa mengambil order T-Bike Comfort.</small>
+            <small style={{ color: "#5b6b8c" }}>{td("drv.register.comfortHint")}</small>
           </div>
         )}
-        <div className="field"><label>Merk &amp; tipe kendaraan</label><input value={form.vehicle_brand} onChange={(e) => set("vehicle_brand", e.target.value)} placeholder="cth. Honda Vario 160" /></div>
-        <div className="field"><label>Plat nomor</label><input value={form.plate} onChange={(e) => set("plate", e.target.value.toUpperCase())} placeholder="cth. AE 1234 XY" /></div>
-        <button className="btn" type="submit" disabled={sending} style={{ width: "100%" }}>{sending ? "Mengirim…" : "Kirim pendaftaran"}</button>
+        <div className="field"><label>{td("drv.register.brand")}</label><input value={form.vehicle_brand} onChange={(e) => set("vehicle_brand", e.target.value)} placeholder={td("drv.register.brandPh")} /></div>
+        <div className="field"><label>{td("drv.register.plate")}</label><input value={form.plate} onChange={(e) => set("plate", e.target.value.toUpperCase())} placeholder={td("drv.register.platePh")} /></div>
+        <button className="btn" type="submit" disabled={sending} style={{ width: "100%" }}>{sending ? td("drv.register.sending") : td("drv.register.submit")}</button>
         {msg && <p>{msg}</p>}
         {error && <p>{error}</p>}
       </form>
-      <p><Link href="/driver">← Kembali ke info driver</Link></p>
+      <p><Link href="/driver">{td("drv.register.back")}</Link></p>
     </>
   );
 }

@@ -15,17 +15,20 @@ import {
   POINTS_REDEEM_VALUE,
   dbErrorResponse,
 } from "../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../lib/i18n/server";
+import { serverErr } from "../../../lib/i18n/server-errors";
 import { requireCustomer, isAdmin } from "../../../lib/tinulung-auth.js";
 import { query } from "../../../lib/tinulung-db.js";
 import { isMissingTableError } from "../../../lib/tinulung-gateway.js";
 
 export async function GET(request) {
+  const lang = await getServerLang();
   const auth = await requireCustomer(request);
   if (auth.error) return auth.error;
   const params = new URL(request.url).searchParams;
   const customerId = params.get("customer_id") || auth.customer.id;
   if (customerId !== auth.customer.id && !await isAdmin(request)) {
-    return fail("Hanya boleh melihat poin sendiri.", 403, "FORBIDDEN");
+    return fail(serverErr(lang, "srv.points.forbidden"), 403, "FORBIDDEN");
   }
   try {
     const balance = await pointsBalance(query, customerId);
@@ -50,8 +53,8 @@ export async function GET(request) {
     });
   } catch (err) {
     if (isMissingTableError(err)) {
-      return fail("Sistem poin belum tersedia.", 503, "POINTS_NOT_AVAILABLE");
+      return fail(serverErr(lang, "srv.points.unavailable"), 503, "POINTS_NOT_AVAILABLE");
     }
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

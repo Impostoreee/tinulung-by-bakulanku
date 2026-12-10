@@ -15,16 +15,18 @@ import {
   pageMeta,
   dbErrorResponse,
 } from "../../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../../lib/i18n/server";
+import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { requireCustomerOrDriver, getSessionUser } from "../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../lib/tinulung-db.js";
 import { publishOrderEvent, realtimeEnabled } from "../../../../../lib/tinulung-realtime.js";
 
 const CHAT_ACTIVE_STATUSES = ["ASSIGNED", "ARRIVED", "IN_TRIP"];
 
-async function authorize(request, orderId) {
+async function authorize(request, orderId, lang) {
   const { rows } = await query("SELECT * FROM tinulung_orders WHERE id = $1 LIMIT 1", [orderId]);
   const order = rows[0];
-  if (!order) return { error: fail("Order tidak ditemukan.", 404, "NOT_FOUND") };
+  if (!order) return { error: fail(serverErr(lang, "srv.order.not_found"), 404, "NOT_FOUND") };
   const user = await getSessionUser(request);
   let sender = null;
   if (user?.role === "CUSTOMER" && order.customer_id === user.id) {
@@ -32,11 +34,12 @@ async function authorize(request, orderId) {
   } else if (user?.role === "DRIVER" && user.driver_id && order.driver_id === user.driver_id) {
     sender = { id: user.driver_id, role: "DRIVER" };
   }
-  if (!sender) return { error: fail("Chat hanya untuk pelanggan & driver order ini.", 403, "FORBIDDEN") };
+  if (!sender) return { error: fail(serverErr(lang, "srv.chat.only_parties"), 403, "FORBIDDEN") };
   return { order, sender };
 }
 
 export async function GET(request, context) {
+  const lang = await getServerLang();
   const auth = await requireCustomerOrDriver(request);
   if (auth.error) return auth.error;
   const { id } = await context.params;
@@ -48,11 +51,11 @@ export async function GET(request, context) {
   const since =
     sinceDate && !Number.isNaN(sinceDate.getTime()) ? sinceDate.toISOString() : null;
   try {
-    const authz = await authorize(request, id);
+    const authz = await authorize(request, id, lang);
     if (authz.error) return authz.error;
     const { order } = authz;
     if (!CHAT_ACTIVE_STATUSES.includes(order.status)) {
-      return fail(`Chat hanya aktif saat order ${CHAT_ACTIVE_STATUSES.join("/")} (status saat ini: ${order.status}).`, 409, "CHAT_CLOSED");
+      return fail(serverErr(lang, "srv.chat.closed", { statuses: CHAT_ACTIVE_STATUSES.join("/"), status: order.status }), 409, "CHAT_CLOSED");
     }
     const totalRes = await query(
       `SELECT COUNT(*)::int AS total FROM tinulung_chat_messages
@@ -72,30 +75,31 @@ export async function GET(request, context) {
       order_id: id,
       realtime: realtimeEnabled() ? "pusher" : "polling",
       realtime_note: realtimeEnabled()
-        ? "Realtime aktif (WebSocket via Pusher); polling hanya fallback."
-        : "Realtime belum dikonfigurasi — lakukan polling GET berkala (?since= untuk pesan baru).",
+        ? serverErr(lang, "srv.chat.realtime_on")
+        : serverErr(lang, "srv.chat.realtime_off"),
       messages: rows,
       pagination: pageMeta(page, limit, totalRes.rows[0]?.total ?? 0),
     });
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }
 
 export async function POST(request, context) {
+  const lang = await getServerLang();
   const auth = await requireCustomerOrDriver(request);
   if (auth.error) return auth.error;
   const { id } = await context.params;
   const body = await readJson(request);
   const message = String(body.message ?? "").trim();
-  if (!message) return fail("message wajib diisi.", 400, "INVALID_BODY");
-  if (message.length > 2000) return fail("message maksimal 2000 karakter.", 400, "INVALID_BODY");
+  if (!message) return fail(serverErr(lang, "srv.chat.message_required"), 400, "INVALID_BODY");
+  if (message.length > 2000) return fail(serverErr(lang, "srv.chat.message_too_long"), 400, "INVALID_BODY");
   try {
-    const authz = await authorize(request, id);
+    const authz = await authorize(request, id, lang);
     if (authz.error) return authz.error;
     const { order, sender } = authz;
     if (!CHAT_ACTIVE_STATUSES.includes(order.status)) {
-      return fail(`Chat hanya aktif saat order ${CHAT_ACTIVE_STATUSES.join("/")} (status saat ini: ${order.status}).`, 409, "CHAT_CLOSED");
+      return fail(serverErr(lang, "srv.chat.closed", { statuses: CHAT_ACTIVE_STATUSES.join("/"), status: order.status }), 409, "CHAT_CLOSED");
     }
     const receiverId = sender.role === "CUSTOMER" ? order.driver_id : order.customer_id;
     const { rows } = await query(
@@ -114,6 +118,6 @@ export async function POST(request, context) {
     });
     return ok({ message: rows[0] }, 201);
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

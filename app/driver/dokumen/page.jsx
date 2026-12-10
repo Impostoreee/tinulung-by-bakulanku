@@ -2,6 +2,9 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { apiFetch, getDriverSession, setDriverSession, DRIVER_DOC_TYPES, driverHeaders, formatDateTime } from "../../lib/tinulung-api";
+import { useLanguage } from "../../components/LanguageProvider";
+import { driverDict } from "../../lib/i18n/driver";
+import LanguageChip from "../LanguageChip";
 
 // Dokumen driver: 5 jenis (KTP, SIM, STNK, FOTO_KENDARAAN wajib;
 // SKCK opsional — ditulis jelas).
@@ -15,14 +18,25 @@ import { apiFetch, getDriverSession, setDriverSession, DRIVER_DOC_TYPES, driverH
 //     yang ditolak membuat statusnya PENDING lagi.
 //   Unduh: tautan download_url (route /file, butuh sesi) untuk melihat
 //     file yang sudah tersimpan.
-const STATUS_LABEL = {
-  PENDING: "Menunggu verifikasi",
-  APPROVED: "Disetujui",
-  REJECTED: "Ditolak",
-  EXPIRED: "Kedaluwarsa",
+//
+// Dua bahasa (10 Des 2026, i18n batch kedua): kamus drv.* di
+// app/lib/i18n/driver.js lewat helper td(); label/catatan tiap jenis
+// dokumen memakai field label_en/note_en dari DRIVER_DOC_TYPES bila
+// bahasa aktif English; tanggal lewat formatDateTime(..., lang).
+const STATUS_LABEL_KEY = {
+  PENDING: "drv.docs.status.pending",
+  APPROVED: "drv.docs.status.approved",
+  REJECTED: "drv.docs.status.rejected",
+  EXPIRED: "drv.docs.status.expired",
 };
 
 export default function DriverDokumen() {
+  const { lang } = useLanguage();
+  const td = (key, vars) => {
+    let s = driverDict[lang]?.[key] ?? driverDict.id[key] ?? key;
+    if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
+    return s;
+  };
   const [driver, setDriver] = useState(null);
   const [driverIdInput, setDriverIdInput] = useState("");
   const [files, setFiles] = useState({}); // type -> File
@@ -61,7 +75,7 @@ export default function DriverDokumen() {
   async function submit(typeId) {
     const file = files[typeId];
     if (!file) {
-      setMsg("Pilih dulu file dokumennya.");
+      setMsg(td("drv.docs.noFile"));
       return;
     }
     setSending(typeId);
@@ -78,73 +92,81 @@ export default function DriverDokumen() {
       });
     } catch {
       setSending(null);
-      setMsg("Pengiriman belum bisa dilakukan — layanan dokumen belum aktif. Coba lagi nanti.");
+      setMsg(td("drv.docs.sendFail"));
       return;
     }
     let raw = null;
     try { raw = await res.json(); } catch { raw = null; }
     setSending(null);
     if (res.ok && raw?.ok) {
-      setMsg(`${typeId}: file tersimpan — status Menunggu verifikasi (admin yang menyetujui).`);
+      setMsg(td("drv.docs.saved", { type: typeId }));
       setFiles((m) => ({ ...m, [typeId]: null }));
       loadStatus(driver.id);
     } else if (res.status === 401) {
-      setMsg("Sesi berakhir — masuk lagi sebagai driver, lalu coba lagi.");
+      setMsg(td("drv.docs.sessionExpired"));
     } else {
-      setMsg(`Pengiriman gagal: ${raw?.error || `HTTP ${res.status}`}`);
+      setMsg(td("drv.docs.uploadFailed", { error: raw?.error || `HTTP ${res.status}` }));
     }
   }
 
   if (!driver) {
     return (
       <>
-        <h1>Dokumen driver</h1>
-        <p className="lead">Masukkan ID driver kamu untuk melihat dan mengunggah dokumen.</p>
+        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "0.75rem" }}>
+          <LanguageChip />
+        </div>
+        <h1>{td("drv.docs.title")}</h1>
+        <p className="lead">{td("drv.docs.enterIdLead")}</p>
         <form onSubmit={saveDriverId} className="card" style={{ maxWidth: 480 }}>
-          <div className="field"><label>ID driver</label><input value={driverIdInput} onChange={(e) => setDriverIdInput(e.target.value)} placeholder="ID dari pendaftaran" /></div>
-          <button className="btn" type="submit">Lanjut</button>
+          <div className="field"><label>{td("drv.docs.idLabel")}</label><input value={driverIdInput} onChange={(e) => setDriverIdInput(e.target.value)} placeholder={td("drv.docs.idPh")} /></div>
+          <button className="btn" type="submit">{td("drv.docs.continue")}</button>
         </form>
-        <p>Belum daftar? <Link href="/driver/daftar">Daftar jadi driver</Link></p>
+        <p>{td("drv.docs.notRegistered")} <Link href="/driver/daftar">{td("drv.docs.registerHere")}</Link></p>
       </>
     );
   }
 
   return (
     <>
-      <h1>Dokumen driver</h1>
-      <p className="lead">Unggah dokumenmu untuk verifikasi admin. SKCK bersifat opsional.</p>
-      {driverStatus && <p>Status pendaftaranmu: <strong>{driverStatus}</strong>{driverStatus === "APPROVED" ? " — kamu bisa menerima order." : driverStatus === "REJECTED" ? " — ada dokumen yang ditolak, perbaiki di bawah." : " — menunggu semua dokumen wajib disetujui admin."}</p>}
-      {!loaded && <p>Memuat status dokumen…</p>}
+      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "0.75rem" }}>
+        <LanguageChip />
+      </div>
+      <h1>{td("drv.docs.title")}</h1>
+      <p className="lead">{td("drv.docs.lead")}</p>
+      {driverStatus && <p>{td("drv.docs.regStatus")} <strong>{driverStatus}</strong>{driverStatus === "APPROVED" ? td("drv.docs.regApproved") : driverStatus === "REJECTED" ? td("drv.docs.regRejected") : td("drv.docs.regPending")}</p>}
+      {!loaded && <p>{td("drv.docs.loading")}</p>}
       {msg && <p>{msg}</p>}
       <div className="grid grid-2">
         {DRIVER_DOC_TYPES.map((t) => {
           const file = files[t.id];
           const doc = latest[t.id];
           const status = doc?.status;
+          const label = lang === "en" && t.label_en ? t.label_en : t.label;
+          const note = lang === "en" && t.note_en ? t.note_en : t.note;
           return (
             <div className="card" key={t.id}>
-              <h3>{t.label} {t.optional && <span className="badge" style={{ background: "#eef2f9", color: "#5b6b8c" }}>Opsional</span>}</h3>
-              <p>{t.note}</p>
+              <h3>{label} {t.optional && <span className="badge" style={{ background: "#eef2f9", color: "#5b6b8c" }}>{td("drv.docs.optional")}</span>}</h3>
+              <p>{note}</p>
               {status ? (
                 <p>
-                  <span className={`doc-badge ${status === "APPROVED" ? "doc-approved" : status === "REJECTED" ? "doc-rejected" : status === "EXPIRED" ? "doc-expired" : "doc-pending"}`}>{STATUS_LABEL[status] || status}</span>
+                  <span className={`doc-badge ${status === "APPROVED" ? "doc-approved" : status === "REJECTED" ? "doc-rejected" : status === "EXPIRED" ? "doc-expired" : "doc-pending"}`}>{STATUS_LABEL_KEY[status] ? td(STATUS_LABEL_KEY[status]) : status}</span>
                   {" "}
-                  <span style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{formatDateTime(doc.created_at)}{doc.file_name ? ` · ${doc.file_name}` : ""}</span>
+                  <span style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{formatDateTime(doc.created_at, lang)}{doc.file_name ? ` · ${doc.file_name}` : ""}</span>
                 </p>
               ) : (
-                <p style={{ fontSize: "0.9rem" }}>Belum diunggah.</p>
+                <p style={{ fontSize: "0.9rem" }}>{td("drv.docs.notUploaded")}</p>
               )}
               {status === "REJECTED" && doc.rejection_reason && (
-                <p style={{ fontSize: "0.9rem", color: "#c0392b" }}>Alasan ditolak: {doc.rejection_reason}</p>
+                <p style={{ fontSize: "0.9rem", color: "#c0392b" }}>{td("drv.docs.rejectReason", { reason: doc.rejection_reason })}</p>
               )}
               {status === "EXPIRED" && (
-                <p style={{ fontSize: "0.9rem", color: "#92400e" }}>Dokumen kedaluwarsa — unggah yang baru.</p>
+                <p style={{ fontSize: "0.9rem", color: "#92400e" }}>{td("drv.docs.expiredNote")}</p>
               )}
               {doc?.download_url && (
-                <p><a href={doc.download_url} target="_blank" rel="noreferrer">Lihat file yang tersimpan →</a></p>
+                <p><a href={doc.download_url} target="_blank" rel="noreferrer">{td("drv.docs.viewFile")}</a></p>
               )}
               <div className="field">
-                <label>{status ? "Unggah ulang file (foto/scan, JPG/PNG/PDF, maks 5 MB)" : "Pilih file (foto/scan, JPG/PNG/PDF, maks 5 MB)"}</label>
+                <label>{status ? td("drv.docs.reuploadLabel") : td("drv.docs.uploadLabel")}</label>
                 <input
                   type="file"
                   accept="image/*,.pdf"
@@ -153,7 +175,7 @@ export default function DriverDokumen() {
                     if (f) setFiles((m) => ({ ...m, [t.id]: f }));
                   }}
                 />
-                {file && <small style={{ color: "#5b6b8c" }}>Dipilih: {file.name} ({Math.round(file.size / 1024)} KB) — file dikirim langsung ke server saat tombol di bawah ditekan.</small>}
+                {file && <small style={{ color: "#5b6b8c" }}>{td("drv.docs.chosen", { name: file.name, kb: Math.round(file.size / 1024) })}</small>}
               </div>
               <button
                 type="button"
@@ -161,13 +183,13 @@ export default function DriverDokumen() {
                 disabled={sending === t.id || !file}
                 onClick={() => submit(t.id)}
               >
-                {sending === t.id ? "Mengunggah…" : status ? "Unggah ulang" : "Unggah dokumen"}
+                {sending === t.id ? td("drv.docs.uploading") : status ? td("drv.docs.reupload") : td("drv.docs.upload")}
               </button>
             </div>
           );
         })}
       </div>
-      <p><Link href="/driver/dashboard">Ke dashboard driver →</Link></p>
+      <p><Link href="/driver/dashboard">{td("drv.docs.toDashboard")}</Link></p>
     </>
   );
 }

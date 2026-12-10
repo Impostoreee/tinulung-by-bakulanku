@@ -5,11 +5,14 @@
 //      tampil karena sudah tampil di Profil. DB/tabel belum ada ->
 //      dbErrorResponse (pesan ramah, tanpa nama tabel/env).
 import { ok, fail, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../lib/i18n/server";
+import { serverErr } from "../../../../lib/i18n/server-errors";
 import { requireCustomer } from "../../../../lib/tinulung-auth.js";
 import { query } from "../../../../lib/tinulung-db.js";
 import { isMissingTableError } from "../../../../lib/tinulung-gateway.js";
 
 export async function GET(request) {
+  const lang = await getServerLang();
   const auth = await requireCustomer(request);
   if (auth.error) return auth.error;
   try {
@@ -24,7 +27,7 @@ export async function GET(request) {
     );
     const row = rows[0];
     if (!row) {
-      return fail("Akun tidak ditemukan.", 404, "USER_NOT_FOUND");
+      return fail(serverErr(lang, "srv.auth.account_not_found"), 404, "USER_NOT_FOUND");
     }
     return ok({
       has_password: Boolean(row.has_password),
@@ -36,8 +39,8 @@ export async function GET(request) {
     });
   } catch (err) {
     if (isMissingTableError(err)) {
-      return fail("Layanan keamanan akun belum tersedia.", 503, "SECURITY_NOT_AVAILABLE");
+      return fail(serverErr(lang, "srv.auth.security_unavailable"), 503, "SECURITY_NOT_AVAILABLE");
     }
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

@@ -1,8 +1,12 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import AdminPinGate from "../../components/AdminPinGate";
+import LanguageSheet from "../../components/LanguageSheet";
+import ServiceIcon from "../../components/ServiceIcon";
+import { useLanguage } from "../../components/LanguageProvider";
 import { apiFetch } from "../../lib/tinulung-api";
 import { rupiah, SERVICES } from "../../lib/fares";
+import { tAdmin } from "../../lib/i18n/admin";
 
 // Admin — ubah tarif per layanan/varian: dasar (base_fare), per-km
 // (per_km_rate), minimum (minimum_fare).
@@ -20,6 +24,9 @@ export default function AdminTariff() {
 }
 
 function TariffBody({ pin }) {
+  const { lang } = useLanguage();
+  const t = (key) => tAdmin(lang, key);
+  const [showLang, setShowLang] = useState(false);
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [apiDown, setApiDown] = useState(false);
@@ -70,10 +77,10 @@ function TariffBody({ pin }) {
     });
     setSaving(null);
     if (r.ok) {
-      setMsg(`Tarif ${serviceId} tersimpan. Berlaku untuk order baru.`);
+      setMsg(t("adm.tar.saved").replace("{id}", serviceId));
       load();
     } else {
-      setMsg(r.error === "unavailable" ? "Tarif belum bisa disimpan — layanan admin belum aktif." : `Gagal menyimpan: ${r.error}`);
+      setMsg(r.error === "unavailable" ? t("adm.tar.saveUnavailable") : `${t("adm.tar.saveFailed")} ${r.error}`);
     }
   }
 
@@ -81,14 +88,20 @@ function TariffBody({ pin }) {
 
   return (
     <>
-      <h1>Tarif layanan</h1>
-      <p className="lead">Ubah tarif dasar, per-km, dan minimum per layanan. Berlaku untuk order baru — order yang sudah berjalan tidak berubah.</p>
+      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <button type="button" className="ao-lang" onClick={() => setShowLang(true)} aria-label={t("adm.lang.choose")}>
+          <ServiceIcon name="languages" size={18} /> {lang === "en" ? t("adm.lang.en") : t("adm.lang.id")}
+        </button>
+      </div>
+      <LanguageSheet open={showLang} onClose={() => setShowLang(false)} />
+      <h1>{t("adm.tar.title")}</h1>
+      <p className="lead">{t("adm.tar.lead")}</p>
       <div className="card" style={{ borderColor: "#f5c542", background: "#fffbe6" }}>
-        <p style={{ margin: 0 }}><strong>⚠ Surge selalu 1.00 (nonaktif).</strong> Tinulung tidak memakai lonjakan tarif — server selalu memaksa surge_multiplier 1.00 dan komisi platform 5%, tidak bisa diubah di sini.</p>
+        <p style={{ margin: 0 }}><strong>⚠ {t("adm.tar.surgeTitle")}</strong> {t("adm.tar.surgeBody")}</p>
       </div>
       {msg && <p>{msg}</p>}
-      {loading && <p>Memuat tarif…</p>}
-      {apiDown && <p className="sheet-hint">Tarif dari server belum bisa dimuat — layanan admin belum aktif. Nilai di bawah ini adalah tarif yang sedang berlaku di website (bukan dari server) dan belum bisa diubah sampai layanan aktif.</p>}
+      {loading && <p>{t("adm.tar.loading")}</p>}
+      {apiDown && <p className="sheet-hint">{t("adm.tar.apiDown")}</p>}
       {editable.map((s) => {
         const row = rowFor(s);
         const base = row.base_fare ?? 0;
@@ -97,30 +110,30 @@ function TariffBody({ pin }) {
         return (
           <div className="card" key={s.id} style={{ marginBottom: "1rem" }}>
             <h3 style={{ marginTop: 0 }}>{s.name} · {s.variant}</h3>
-            <p style={{ color: "#5b6b8c" }}>{s.desc}</p>
+            <p style={{ color: "#5b6b8c" }}>{lang === "en" ? (s.desc_en ?? s.desc) : s.desc}</p>
             <div className="grid grid-3">
               <div className="field">
-                <label>Tarif dasar (Rp)</label>
+                <label>{t("adm.tar.baseLabel")}</label>
                 <input type="number" min={0} step={100} value={row.base_fare ?? ""} onChange={(e) => setRow(s.id, "base_fare", e.target.value)} />
               </div>
               <div className="field">
-                <label>Per km (Rp)</label>
+                <label>{t("adm.tar.perKmLabel")}</label>
                 <input type="number" min={0} step={10} value={row.per_km_rate ?? ""} onChange={(e) => setRow(s.id, "per_km_rate", e.target.value)} />
               </div>
               <div className="field">
-                <label>Minimum (Rp)</label>
-                <input type="number" min={0} step={100} value={row.minimum_fare ?? ""} onChange={(e) => setRow(s.id, "minimum_fare", e.target.value)} placeholder="Sama dengan tarif dasar" />
+                <label>{t("adm.tar.minLabel")}</label>
+                <input type="number" min={0} step={100} value={row.minimum_fare ?? ""} onChange={(e) => setRow(s.id, "minimum_fare", e.target.value)} placeholder={t("adm.tar.minPlaceholder")} />
               </div>
             </div>
-            <p>Surge: <strong>1.00 (nonaktif)</strong> · Komisi platform: <strong>5%</strong></p>
-            <p style={{ fontSize: "0.9rem" }}>Contoh total 5 km dengan tarif ini: {rupiah(Math.max(base + perKm * 5, minimum))}</p>
+            <p>{t("adm.tar.surge")} <strong>{t("adm.tar.surgeValue")}</strong> · {t("adm.tar.commission")} <strong>5%</strong></p>
+            <p style={{ fontSize: "0.9rem" }}>{t("adm.tar.example")} {rupiah(Math.max(base + perKm * 5, minimum))}</p>
             <button type="button" className="btn" disabled={saving === s.id || apiDown} onClick={() => save(s.id)}>
-              {saving === s.id ? "Menyimpan…" : "Simpan tarif"}
+              {saving === s.id ? t("adm.common.saving") : t("adm.tar.saveBtn")}
             </button>
           </div>
         );
       })}
-      <p style={{ fontSize: "0.9rem" }}>T-Food belum punya tarif (status Segera) — tarifnya menyusul bila layanan dibuka.</p>
+      <p style={{ fontSize: "0.9rem" }}>{t("adm.tar.tfoodNote")}</p>
     </>
   );
 }

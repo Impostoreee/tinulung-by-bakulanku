@@ -10,6 +10,8 @@ import {
   normalizePhone,
   dbErrorResponse,
 } from "../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../lib/i18n/server";
+import { serverErr } from "../../../lib/i18n/server-errors";
 import { getDriver, isAdmin } from "../../../lib/tinulung-auth.js";
 import { query } from "../../../lib/tinulung-db.js";
 
@@ -20,6 +22,7 @@ const VEHICLE_TYPES = ["MOTOR", "MOBIL"];
 const VEHICLE_CATEGORIES = ["standard", "comfort"];
 
 export async function POST(request) {
+  const lang = await getServerLang();
   const body = await readJson(request);
   const name = String(body.name ?? "").trim();
   const phone = normalizePhone(body.phone);
@@ -28,27 +31,27 @@ export async function POST(request) {
   const vehicleBrand = String(body.vehicle_brand ?? "").trim();
   const vehiclePlate = String(body.vehicle_plate ?? "").trim().toUpperCase();
   const vehicleCategory = String(body.vehicle_category ?? "standard").trim().toLowerCase();
-  if (!name) return fail("name wajib diisi.", 400, "INVALID_BODY");
-  if (!phone) return fail("phone wajib nomor HP Indonesia valid (cth. 0812xxxx / +62812xxxx).", 400, "INVALID_PHONE");
+  if (!name) return fail(serverErr(lang, "srv.driver.name_required"), 400, "INVALID_BODY");
+  if (!phone) return fail(serverErr(lang, "srv.driver.phone_invalid"), 400, "INVALID_PHONE");
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return fail("email tidak valid.", 400, "INVALID_EMAIL");
+    return fail(serverErr(lang, "srv.driver.email_invalid"), 400, "INVALID_EMAIL");
   }
   if (!VEHICLE_TYPES.includes(vehicleType)) {
-    return fail("vehicle_type harus MOTOR atau MOBIL.", 400, "INVALID_VEHICLE");
+    return fail(serverErr(lang, "srv.driver.vehicle_type"), 400, "INVALID_VEHICLE");
   }
   if (!VEHICLE_CATEGORIES.includes(vehicleCategory)) {
-    return fail("vehicle_category harus standard atau comfort.", 400, "INVALID_VEHICLE");
+    return fail(serverErr(lang, "srv.driver.vehicle_category"), 400, "INVALID_VEHICLE");
   }
   if (vehicleCategory === "comfort" && vehicleType !== "MOTOR") {
-    return fail("Kategori comfort hanya untuk motor besar (vehicle_type MOTOR).", 400, "INVALID_VEHICLE");
+    return fail(serverErr(lang, "srv.driver.comfort_motor_only"), 400, "INVALID_VEHICLE");
   }
   if (!vehicleBrand || !vehiclePlate) {
-    return fail("vehicle_brand dan vehicle_plate wajib diisi.", 400, "INVALID_VEHICLE");
+    return fail(serverErr(lang, "srv.driver.vehicle_required"), 400, "INVALID_VEHICLE");
   }
   try {
     const dup = await query("SELECT id FROM tinulung_drivers WHERE phone = $1 LIMIT 1", [phone]);
     if (dup.rows.length > 0) {
-      return fail("Nomor HP sudah terdaftar sebagai driver.", 409, "DUPLICATE_PHONE");
+      return fail(serverErr(lang, "srv.driver.phone_duplicate"), 409, "DUPLICATE_PHONE");
     }
     const { rows } = await query(
       `INSERT INTO tinulung_drivers
@@ -58,29 +61,30 @@ export async function POST(request) {
       [name, phone, email, vehicleType, vehicleBrand, vehiclePlate, vehicleCategory],
     );
     return ok(
-      { driver: serializeDriver(rows[0], { selfOrAdmin: true }), note: "Pendaftaran diterima. Status PENDING — menunggu verifikasi admin dan dokumen." },
+      { driver: serializeDriver(rows[0], { selfOrAdmin: true }), note: serverErr(lang, "srv.driver.registered_note") },
       201,
     );
   } catch (err) {
-    if (err.code === "23505") return fail("Nomor HP sudah terdaftar sebagai driver.", 409, "DUPLICATE_PHONE");
-    return dbErrorResponse(err);
+    if (err.code === "23505") return fail(serverErr(lang, "srv.driver.phone_duplicate"), 409, "DUPLICATE_PHONE");
+    return dbErrorResponse(err, lang);
   }
 }
 
 export async function GET(request) {
+  const lang = await getServerLang();
   const params = new URL(request.url).searchParams;
   const id = params.get("id") ?? params.get("driver_id");
-  if (!id) return fail("Parameter id wajib diisi.", 400, "INVALID_BODY");
+  if (!id) return fail(serverErr(lang, "srv.driver.id_required"), 400, "INVALID_BODY");
   const driver = await getDriver(request);
   const selfOrAdmin = await isAdmin(request) || (driver && driver.id === id);
   if (!selfOrAdmin) {
-    return fail("Hanya boleh melihat profil driver sendiri.", 403, "FORBIDDEN");
+    return fail(serverErr(lang, "srv.driver.forbidden_profile"), 403, "FORBIDDEN");
   }
   try {
     const { rows } = await query("SELECT * FROM tinulung_drivers WHERE id = $1 LIMIT 1", [id]);
-    if (!rows.length) return fail("Driver tidak ditemukan.", 404, "NOT_FOUND");
+    if (!rows.length) return fail(serverErr(lang, "srv.driver.not_found"), 404, "NOT_FOUND");
     return ok({ driver: serializeDriver(rows[0], { selfOrAdmin: true }) });
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

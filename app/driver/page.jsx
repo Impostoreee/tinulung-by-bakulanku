@@ -1,51 +1,67 @@
 import Link from "next/link";
+import { getServerLang } from "../lib/i18n/server";
+import { driverDict } from "../lib/i18n/driver";
+import LanguageChip from "./LanguageChip";
 
 // Landing gabung driver Tinulung — Karesidenan Madiun.
 // Syarat dokumen: KTP + SIM + STNK + foto kendaraan (wajib),
 // SKCK OPSIONAL (ditulis jelas opsional). Tanpa angka pendapatan,
 // tanpa jumlah driver, tanpa janji palsu.
-export default function DriverLanding() {
+// Server Component: bahasa dibaca dari cookie lewat getServerLang()
+// (10 Des 2026, i18n batch kedua); chip bahasa di atas adalah
+// client component (LanguageChip) yang di-render dari sini.
+export default async function DriverLanding() {
+  const lang = await getServerLang();
+  const d = driverDict[lang] || driverDict.id;
   const syarat = [
-    { doc: "KTP", note: "Kartu Tanda Penduduk yang masih berlaku." },
-    { doc: "SIM", note: "SIM C untuk motor, SIM A untuk mobil, masih berlaku." },
-    { doc: "STNK", note: "STNK kendaraan yang dipakai narik, masih berlaku." },
-    { doc: "Foto kendaraan", note: "Foto kendaraan tampak depan + plat nomor terbaca." },
-    { doc: "SKCK", note: "Opsional — boleh dilampirkan bila ada, tidak wajib.", optional: true },
+    { doc: "KTP", note: d["drv.landing.docs.ktp"] },
+    { doc: "SIM", note: d["drv.landing.docs.sim"] },
+    { doc: "STNK", note: d["drv.landing.docs.stnk"] },
+    { doc: d["drv.landing.docs.vehiclePhotoName"], note: d["drv.landing.docs.vehiclePhoto"] },
+    { doc: "SKCK", note: d["drv.landing.docs.skck"], optional: true },
+  ];
+  const steps = [
+    { title: d["drv.landing.steps.s1.title"], text: d["drv.landing.steps.s1.text"] },
+    { title: d["drv.landing.steps.s2.title"], text: d["drv.landing.steps.s2.text"] },
+    { title: d["drv.landing.steps.s3.title"], text: d["drv.landing.steps.s3.text"] },
+    { title: d["drv.landing.steps.s4.title"], text: d["drv.landing.steps.s4.text"] },
   ];
   return (
     <>
+      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "0.75rem" }}>
+        <LanguageChip />
+      </div>
       <div className="hero">
-        <h1>Jadi Driver Tinulung</h1>
-        <p>Narik di Karesidenan Madiun — Kota Madiun, Kab. Madiun, Magetan, Ngawi, Ponorogo, dan Pacitan. Daftar online, verifikasi dokumen, lalu atur sendiri kapan ONLINE.</p>
+        <h1>{d["drv.landing.title"]}</h1>
+        <p>{d["drv.landing.lead"]}</p>
         <div className="hero-ctas">
-          <Link href="/driver/daftar" className="btn">Daftar jadi driver</Link>
-          <Link href="/driver/masuk" className="btn btn-ghost" style={{ background: "transparent", color: "#fff", borderColor: "#fff" }}>Masuk driver</Link>
-          <Link href="/driver/dashboard" className="btn btn-ghost" style={{ background: "transparent", color: "#fff", borderColor: "#fff" }}>Dashboard driver</Link>
+          <Link href="/driver/daftar" className="btn">{d["drv.landing.cta.register"]}</Link>
+          <Link href="/driver/masuk" className="btn btn-ghost" style={{ background: "transparent", color: "#fff", borderColor: "#fff" }}>{d["drv.landing.cta.login"]}</Link>
+          <Link href="/driver/dashboard" className="btn btn-ghost" style={{ background: "transparent", color: "#fff", borderColor: "#fff" }}>{d["drv.landing.cta.dashboard"]}</Link>
         </div>
       </div>
 
-      <h2>Syarat dokumen</h2>
+      <h2>{d["drv.landing.docs.title"]}</h2>
       <div className="grid grid-2">
         {syarat.map((s) => (
           <div className="card" key={s.doc}>
-            <h3>{s.doc} {s.optional && <span className="badge" style={{ background: "#eef2f9", color: "#5b6b8c" }}>Opsional</span>}</h3>
+            <h3>{s.doc} {s.optional && <span className="badge" style={{ background: "#eef2f9", color: "#5b6b8c" }}>{d["drv.landing.optional"]}</span>}</h3>
             <p>{s.note}</p>
           </div>
         ))}
       </div>
 
-      <h2>Cara bergabung</h2>
+      <h2>{d["drv.landing.steps.title"]}</h2>
       <div className="steps">
-        <div className="step"><div><h3>Isi formulir pendaftaran</h3><p>Nama, nomor HP, email, dan data kendaraan (jenis, merk, plat).</p></div></div>
-        <div className="step"><div><h3>Unggah dokumen</h3><p>KTP, SIM, STNK, dan foto kendaraan. SKCK boleh menyusul — opsional.</p></div></div>
-        <div className="step"><div><h3>Menunggu verifikasi admin</h3><p>Admin memeriksa tiap dokumen. Status tiap dokumen bisa dicek di halaman Dokumen.</p></div></div>
-        <div className="step"><div><h3>Nyalakan ONLINE dan mulai narik</h3><p>Setelah semua dokumen wajib disetujui, aktifkan status ONLINE di dashboard driver.</p></div></div>
+        {steps.map((s) => (
+          <div className="step" key={s.title}><div><h3>{s.title}</h3><p>{s.text}</p></div></div>
+        ))}
       </div>
 
       <div className="card" style={{ marginTop: "1.5rem" }}>
-        <h3 style={{ marginTop: 0 }}>Yang perlu diketahui</h3>
-        <p>Pendapatan driver dihitung dari setiap perjalanan yang diselesaikan dan tercatat di ledger — rinciannya hanya bisa dilihat di dashboard driver setelah masuk, bukan di halaman publik. Pembayaran tunai dan non-tunai mengikuti cara bayar yang dipilih penumpang.</p>
-        <Link href="/driver/daftar" className="btn">Daftar sekarang</Link>
+        <h3 style={{ marginTop: 0 }}>{d["drv.landing.note.title"]}</h3>
+        <p>{d["drv.landing.note.text"]}</p>
+        <Link href="/driver/daftar" className="btn">{d["drv.landing.note.cta"]}</Link>
       </div>
     </>
   );

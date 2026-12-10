@@ -191,6 +191,18 @@ export const ORDER_STATUS_LABEL = {
   CANCELLED: "Dibatalkan",
 };
 
+// Padanan English — ejaan mengikuti kamus batch pertama
+// ("Order cancelled.", app/lib/i18n/dashboard.js).
+export const ORDER_STATUS_LABEL_EN = {
+  SEARCHING: "Finding a driver",
+  SCHEDULED: "Scheduled",
+  ASSIGNED: "Driver found",
+  ARRIVED: "Driver has arrived",
+  IN_TRIP: "On the way",
+  COMPLETED: "Completed",
+  CANCELLED: "Cancelled",
+};
+
 export function normalizeStatus(status) {
   if (!status) return null;
   if (status === "Menunggu driver") return "SEARCHING";
@@ -199,9 +211,16 @@ export function normalizeStatus(status) {
   return String(status).toUpperCase();
 }
 
-export function statusLabel(status) {
+// lang: "id" (default — pemanggil lama tanpa argumen tidak berubah) atau
+// "en". Pemanggil yang sudah memakai useLanguage() dari batch pertama
+// meneruskan lang aktif supaya label mengikuti bahasa yang dipilih.
+// Sengaja TIDAK membaca localStorage di sini: pembacaan saat render akan
+// membuat hasil server ('id') berbeda dengan hasil client ('en') dan
+// memicu hydration mismatch.
+export function statusLabel(status, lang = "id") {
   const n = normalizeStatus(status);
-  return ORDER_STATUS_LABEL[n] || status || "—";
+  const map = lang === "en" ? ORDER_STATUS_LABEL_EN : ORDER_STATUS_LABEL;
+  return map[n] || status || "—";
 }
 
 // Status saat chat / SOS / tracking aktif.
@@ -212,13 +231,17 @@ export function isTripActive(status) {
 
 // Kesegaran GPS driver (acuan API: FRESH < 15 detik, STALE < 5 menit,
 // EXPIRED >= 5 menit). Bila server mengirim freshness, pakai itu.
-export function gpsFreshness(updatedAt, serverFreshness = null) {
-  if (!updatedAt) return { key: "EXPIRED", label: "Lokasi belum tersedia", ageSec: null };
+// lang: "id" (default) atau "en" — pemanggil meneruskan bahasa aktif
+// (lihat statusLabel soal kenapa tidak membaca localStorage di sini).
+// Catatan: FreshnessBadge (batch pertama) hanya memakai key + ageSec dan
+// menerjemahkan labelnya sendiri; label di sini dipakai pemanggil lain.
+export function gpsFreshness(updatedAt, serverFreshness = null, lang = "id") {
+  if (!updatedAt) return { key: "EXPIRED", label: lang === "en" ? "Location not available yet" : "Lokasi belum tersedia", ageSec: null };
   const ageSec = Math.max(0, Math.round((Date.now() - new Date(updatedAt).getTime()) / 1000));
   const key = serverFreshness || (ageSec < 15 ? "FRESH" : ageSec < 300 ? "STALE" : "EXPIRED");
-  const label = key === "FRESH" ? "Lokasi terkini"
-    : key === "STALE" ? `Lokasi ${ageSec} dtk lalu`
-    : `Lokasi kedaluwarsa (${Math.floor(ageSec / 60)} mnt lalu)`;
+  const label = key === "FRESH" ? (lang === "en" ? "Live location" : "Lokasi terkini")
+    : key === "STALE" ? (lang === "en" ? `Location ${ageSec} sec ago` : `Lokasi ${ageSec} dtk lalu`)
+    : (lang === "en" ? `Location expired (${Math.floor(ageSec / 60)} min ago)` : `Lokasi kedaluwarsa (${Math.floor(ageSec / 60)} mnt lalu)`);
   return { key, label, ageSec };
 }
 
@@ -231,10 +254,13 @@ export function maskPhone(phone) {
   return `${clean.slice(0, 6)}****${clean.slice(-4)}`;
 }
 
-export function formatDateTime(iso) {
+// lang: "id" (default — pemanggil lama tanpa argumen tidak berubah) atau
+// "en" (locale en-US). Pemanggil meneruskan bahasa aktif dari useLanguage()
+// batch pertama; lihat statusLabel soal kenapa tidak membaca localStorage.
+export function formatDateTime(iso, lang = "id") {
   if (!iso) return "—";
   try {
-    return new Date(iso).toLocaleString("id-ID", {
+    return new Date(iso).toLocaleString(lang === "en" ? "en-US" : "id-ID", {
       day: "numeric", month: "short", year: "numeric",
       hour: "2-digit", minute: "2-digit",
     });
@@ -267,10 +293,13 @@ export function setDriverSession(s) {
 
 // Jenis dokumen driver: KTP, SIM, STNK, FOTO_KENDARAAN wajib;
 // SKCK opsional — selalu tulis jelas opsional di UI.
+// label/note = Bahasa Indonesia (pemanggil lama tidak berubah);
+// label_en/note_en = padanan English; halaman driver/admin yang sudah
+// memakai useLanguage() batch pertama memilih berdasarkan lang aktif.
 export const DRIVER_DOC_TYPES = [
-  { id: "KTP", label: "KTP", note: "Foto KTP yang masih berlaku.", optional: false },
-  { id: "SIM", label: "SIM", note: "SIM C (motor) / SIM A (mobil), masih berlaku.", optional: false },
-  { id: "STNK", label: "STNK", note: "STNK kendaraan yang dipakai narik.", optional: false },
-  { id: "FOTO_KENDARAAN", label: "Foto kendaraan", note: "Foto kendaraan tampak depan, plat terbaca.", optional: false },
-  { id: "SKCK", label: "SKCK", note: "Opsional — boleh dilampirkan bila ada, tidak wajib.", optional: true },
+  { id: "KTP", label: "KTP", label_en: "KTP", note: "Foto KTP yang masih berlaku.", note_en: "A photo of your valid KTP (ID card).", optional: false },
+  { id: "SIM", label: "SIM", label_en: "SIM", note: "SIM C (motor) / SIM A (mobil), masih berlaku.", note_en: "SIM C (motorbike) / SIM A (car), still valid.", optional: false },
+  { id: "STNK", label: "STNK", label_en: "STNK", note: "STNK kendaraan yang dipakai narik.", note_en: "STNK of the vehicle you use for rides.", optional: false },
+  { id: "FOTO_KENDARAAN", label: "Foto kendaraan", label_en: "Vehicle photo", note: "Foto kendaraan tampak depan, plat terbaca.", note_en: "Front photo of the vehicle, plate clearly readable.", optional: false },
+  { id: "SKCK", label: "SKCK", label_en: "SKCK", note: "Opsional — boleh dilampirkan bila ada, tidak wajib.", note_en: "Optional — attach it if you have one, not required.", optional: true },
 ];

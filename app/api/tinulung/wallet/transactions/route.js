@@ -10,23 +10,26 @@
 // Entri top-up PENDING_GATEWAY (credit 0, debit 0) tetap tampil dengan
 // amount 0 + description-nya, supaya riwayat jujur (tidak disembunyikan).
 import { ok, fail, pagination, pageMeta, serializeLedgerEntry, ledgerBalance, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../lib/i18n/server";
+import { serverErr } from "../../../../lib/i18n/server-errors";
 import { requireCustomer, isAdmin } from "../../../../lib/tinulung-auth.js";
 import { query } from "../../../../lib/tinulung-db.js";
 
 const REF_TYPES = ["PAYMENT", "REFUND", "TOPUP"];
 
 export async function GET(request) {
+  const lang = await getServerLang();
   const auth = await requireCustomer(request);
   if (auth.error) return auth.error;
   const params = new URL(request.url).searchParams;
   const customerId = params.get("customer_id") || auth.customer.id;
   if (customerId !== auth.customer.id && !await isAdmin(request)) {
-    return fail("Hanya boleh melihat mutasi dompet sendiri.", 403, "FORBIDDEN");
+    return fail(serverErr(lang, "srv.wallet.tx_forbidden"), 403, "FORBIDDEN");
   }
   const { page, limit, offset } = pagination(params);
   const refType = (params.get("ref_type") || "").toUpperCase();
   if (refType && !REF_TYPES.includes(refType)) {
-    return fail(`ref_type harus salah satu: ${REF_TYPES.join(", ")}.`, 400, "INVALID_REF_TYPE");
+    return fail(serverErr(lang, "srv.wallet.tx_ref_type", { types: REF_TYPES.join(", ") }), 400, "INVALID_REF_TYPE");
   }
   const account = `CUSTOMER_WALLET:${customerId}`;
   const where = ["account = $1"];
@@ -55,6 +58,6 @@ export async function GET(request) {
       pagination: pageMeta(page, limit, totalRes.rows[0]?.total ?? 0),
     });
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

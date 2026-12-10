@@ -20,6 +20,8 @@ import {
   readJson,
   dbErrorResponse,
 } from "../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../lib/i18n/server";
+import { serverErr, promoErrorMessage } from "../../../../lib/i18n/server-errors";
 import { requireCustomer } from "../../../../lib/tinulung-auth.js";
 import { query } from "../../../../lib/tinulung-db.js";
 import { resolveServiceKey, calculateFare } from "../../../../lib/tinulung-fare.js";
@@ -27,6 +29,7 @@ import { PROMOS } from "../../../../lib/promos.js";
 import { validatePromoForUser } from "../../../../lib/tinulung-promos.js";
 
 export async function POST(request) {
+  const lang = await getServerLang();
   const auth = await requireCustomer(request);
   if (auth.error) return auth.error;
   const { customer } = auth;
@@ -35,17 +38,17 @@ export async function POST(request) {
   const serviceKey = resolveServiceKey(body.service_key, body.variant);
   if (!serviceKey) {
     return fail(
-      "service_key tidak dikenal atau belum punya tarif (T-Food masih Segera).",
+      serverErr(lang, "srv.promo.service_unknown"),
       400,
       "INVALID_SERVICE",
     );
   }
   const distanceKm = Number(body.distance_km);
   if (!Number.isFinite(distanceKm) || distanceKm <= 0) {
-    return fail("distance_km wajib angka > 0.", 400, "INVALID_DISTANCE");
+    return fail(serverErr(lang, "srv.promo.distance_invalid"), 400, "INVALID_DISTANCE");
   }
   const fare = await calculateFare(serviceKey, distanceKm);
-  if (!fare) return fail("Layanan ini belum punya tarif.", 400, "NO_TARIFF");
+  if (!fare) return fail(serverErr(lang, "srv.order.no_tariff"), 400, "NO_TARIFF");
 
   try {
     const results = [];
@@ -57,7 +60,7 @@ export async function POST(request) {
         totalFare: fare.total,
       });
       if (!v.ok && v.code === "PROMO_NOT_AVAILABLE") {
-        return fail("Voucher belum tersedia.", 503, "PROMO_NOT_AVAILABLE");
+        return fail(serverErr(lang, "srv.promo.not_available"), 503, "PROMO_NOT_AVAILABLE");
       }
       results.push({
         promo_id: promo.id,
@@ -69,7 +72,7 @@ export async function POST(request) {
         eligible: v.ok,
         discount_amount: v.ok ? v.discount : 0,
         total_after_discount: v.ok ? v.totalAfter : fare.total,
-        reason: v.ok ? null : v.error,
+        reason: v.ok ? null : (promoErrorMessage(lang, promo, fare.total, v.code) ?? v.error),
       });
     }
     return ok({
@@ -78,6 +81,6 @@ export async function POST(request) {
       promos: results,
     });
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

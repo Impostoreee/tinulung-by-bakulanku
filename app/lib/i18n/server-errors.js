@@ -1,0 +1,811 @@
+// Kamus pesan error server Tinulung (i18n, batch kedua, 10 Des 2026).
+// Satu-satunya kamus untuk teks respons API yang dilihat pengguna
+// (error/message di route app/api/tinulung/**). Semua kunci berawalan
+// "srv." supaya tidak bentrok dengan kamus batch pertama
+// (auth/home/order/dashboard/help/common) maupun kamus admin ("adm.").
+// Dipakai route handler lewat serverErr(lang, key, vars) — bahasa dibaca
+// dari cookie 'tinulung-lang' lewat getServerLang() (app/lib/i18n/server).
+//
+// JANGAN terjemahkan: nama merek/layanan (Tinulung, Bakulanku, T-Bike,
+// T-Car, T-Delivere, T-Mart, T-Shop, T-Food, Saldo Bakulanku,
+// Poin Tinulung), tarif/Rp, nama tempat/orang, kode promo, dan kode
+// status mentah (SEARCHING, COMPLETED, APPROVED, ...). Nilai `code`
+// respons error TIDAK PERNAH diubah — hanya teksnya.
+//
+// Pesan yang asalnya dari lib yang tidak boleh diedit batch ini
+// (tinulung-otp.js, tinulung-password-reset.js, tinulung-profile.js,
+// tinulung-promos.js, tinulung-doc-storage.js, cancelOrderInTx di
+// tinulung-helpers.js) dipetakan DI ROUTE-nya lewat kode error yang
+// stabil (atau pesan persis untuk doc-storage) — lihat
+// promoErrorMessage() dan serverErrForMessage() di bawah.
+export const serverErrorDict = {
+  id: {
+    // ---- Auth: email / Google / logout / admin / refresh ----
+    "srv.auth.mode_invalid": "mode harus 'masuk' atau 'daftar'.",
+    "srv.auth.name_required": "name wajib diisi saat daftar.",
+    "srv.auth.phone_invalid": "phone tidak valid (contoh: 0812xxxx).",
+    "srv.auth.signup_welcome": "Akun dibuat. Selamat datang di Tinulung.",
+    "srv.auth.signin_ok": "Masuk berhasil.",
+    "srv.auth.google_token_required": "id_token Google wajib diisi.",
+    "srv.auth.google_token_invalid":
+      "Token Google tidak valid atau sudah kedaluwarsa.",
+    "srv.auth.google_link_failed": "Akun Google tidak bisa ditautkan.",
+    "srv.auth.google_signin_ok": "Masuk dengan Google berhasil.",
+    "srv.auth.google_email_mismatch":
+      "Gunakan akun Google dengan email yang sama dengan akun ini.",
+    "srv.auth.google_already_linked":
+      "Akun Google ini sudah tertaut ke akun lain.",
+    "srv.auth.google_link_unavailable": "Penautan Google belum tersedia.",
+    "srv.auth.signout_ok": "Keluar berhasil.",
+    "srv.auth.admin_not_configured":
+      "Admin belum dikonfigurasi (env TINULUNG_ADMIN_PIN belum diset).",
+    "srv.auth.admin_pin_wrong": "PIN admin salah.",
+    "srv.auth.admin_signin_ok": "Masuk sebagai admin.",
+    "srv.auth.refresh_invalid":
+      "Sesi refresh tidak valid atau sudah berakhir. Masuk lagi.",
+    "srv.auth.account_not_found": "Akun tidak ditemukan.",
+    "srv.auth.security_unavailable":
+      "Layanan keamanan akun belum tersedia.",
+    "srv.auth.sessions_unavailable": "Riwayat masuk belum tersedia.",
+    "srv.auth.phone_otp_unavailable":
+      "Verifikasi nomor HP belum tersedia. Coba lagi nanti.",
+    // Pesan dari tinulung-auth.js (loginByEmail + guard requireAuth,
+    // tindak lanjut i18n 10 Des 2026) — bahasa dibaca dari cookie
+    // 'tinulung-lang' lewat getServerLang() di dalam lib itu sendiri.
+    "srv.auth.invalid_email": "Email tidak valid.",
+    "srv.auth.invalid_password": "Kata sandi minimal 8 karakter.",
+    "srv.auth.email_taken": "Email sudah terdaftar. Masuk saja.",
+    "srv.auth.email_or_phone_taken": "Email atau nomor HP sudah terdaftar.",
+    "srv.auth.invalid_credentials": "Email atau kata sandi salah.",
+    "srv.auth.unauthorized":
+      "Sesi tidak ditemukan atau sudah berakhir. Masuk dulu.",
+    "srv.auth.forbidden":
+      "Peran akun ini tidak diizinkan di endpoint ini.",
+    "srv.auth.driver_not_linked":
+      "Sesi driver ini belum tertaut ke profil driver. Daftar sebagai driver dulu.",
+    // ---- OTP (pesan dari tinulung-otp.js, dipetakan lewat err.code) ----
+    "srv.otp.invalid_purpose": "Purpose OTP tidak dikenal.",
+    "srv.otp.invalid_phone":
+      "Nomor HP tidak valid (contoh: 0812xxxx atau +62812xxxx).",
+    "srv.otp.too_many_requests":
+      "Terlalu banyak permintaan kode. Coba lagi 1 jam lagi.",
+    "srv.otp.cooldown": "Tunggu {wait} detik sebelum minta kode baru.",
+    "srv.otp.not_configured":
+      "Layanan kode OTP belum tersedia. Coba lagi nanti.",
+    "srv.otp.send_failed":
+      "Gagal mengirim kode OTP. Coba lagi sebentar lagi.",
+    "srv.otp.invalid_body": "Nomor HP dan kode 6 digit wajib diisi.",
+    "srv.otp.no_active_code": "Belum ada kode aktif. Minta kode baru.",
+    "srv.otp.too_many_attempts":
+      "Terlalu banyak percobaan salah. Minta kode baru.",
+    "srv.otp.wrong_code": "Kode salah. Periksa lagi kode yang kamu terima.",
+    "srv.otp.sent_whatsapp":
+      "Kode OTP dikirim lewat WhatsApp. Berlaku 5 menit.",
+    "srv.otp.signin_driver": "Masuk sebagai driver.",
+    "srv.otp.signin_welcome": "Masuk berhasil. Selamat datang di Tinulung.",
+    // ---- Reset kata sandi (pesan dari tinulung-password-reset.js) ----
+    "srv.reset.request_generic":
+      "Bila akun dengan email/nomor HP itu ada dan punya nomor HP terdaftar, kode reset dikirim lewat WhatsApp. Berlaku 5 menit.",
+    "srv.reset.code_ok": "Kode benar. Masukkan kata sandi baru.",
+    "srv.reset.password_changed":
+      "Kata sandi berhasil diubah. Semua perangkat lain keluar otomatis — masuk lagi dengan kata sandi baru.",
+    "srv.reset.invalid_token":
+      "Token reset tidak valid atau sudah kedaluwarsa.",
+    "srv.reset.password_too_short":
+      "Kata sandi baru minimal 8 karakter.",
+    "srv.reset.password_too_long":
+      "Kata sandi baru terlalu panjang (maks 128 karakter).",
+    "srv.reset.password_mismatch": "Konfirmasi kata sandi tidak cocok.",
+    "srv.reset.password_same_as_old":
+      "Kata sandi baru tidak boleh sama dengan kata sandi lama.",
+    // ---- Profil (pesan dari tinulung-profile.js) ----
+    "srv.profile.name_invalid":
+      "Nama lengkap minimal 2 karakter (maks 100).",
+    "srv.profile.nothing_to_update": "Tidak ada perubahan yang disimpan.",
+    "srv.profile.account_not_found": "Akun tidak ditemukan. Masuk lagi.",
+    "srv.profile.otp_required":
+      "Masukkan kode verifikasi 6 digit yang dikirim ke nomor HP baru.",
+    "srv.profile.phone_unchanged":
+      "Nomor HP itu sudah terdaftar di akun ini.",
+    "srv.profile.phone_taken": "Nomor HP itu sudah dipakai akun lain.",
+    // ---- Order ----
+    "srv.order.not_found": "Order tidak ditemukan.",
+    "srv.order.forbidden_view": "Tidak berhak melihat order ini.",
+    "srv.order.forbidden_edit": "Tidak berhak mengubah order ini.",
+    "srv.order.forbidden_cancel": "Tidak berhak membatalkan order ini.",
+    "srv.order.forbidden_own": "Hanya boleh melihat order milik sendiri.",
+    "srv.order.id_required": "order_id wajib diisi.",
+    "srv.order.invalid_service":
+      "service_type/variant tidak dikenal atau belum punya tarif (T-Food masih Segera).",
+    "srv.order.invalid_payment":
+      "payment_method harus salah satu: {methods}.",
+    "srv.order.invalid_location":
+      "pickup_lat/lng dan destination_lat/lng wajib angka koordinat valid.",
+    "srv.order.invalid_address":
+      "pickup_address dan destination_address wajib diisi.",
+    "srv.order.invalid_distance":
+      "distance_km wajib angka > 0 (dihitung OSRM di klien).",
+    "srv.order.goods_estimate_invalid": "goods_estimate harus angka >= 0.",
+    "srv.order.weight_invalid": "package_weight_kg harus angka > 0.",
+    "srv.order.dhemat_distance":
+      "Delivery Hemat (Same Day) hanya untuk jarak maks. 15 km. Untuk jarak lebih jauh, pilih Delivery Motor.",
+    "srv.order.dhemat_weight_required":
+      "Berat paket wajib diisi untuk Delivery Hemat (maks. 5 kg).",
+    "srv.order.dhemat_weight_limit":
+      "Delivery Hemat (Same Day) hanya untuk paket maks. 5 kg. Untuk paket lebih berat, pilih Delivery Motor.",
+    "srv.order.store_name_required":
+      "Nama toko wajib diisi (toko yang ditunjuk pelanggan).",
+    "srv.order.shopping_list_required": "Daftar belanja wajib diisi.",
+    "srv.order.guest_pair":
+      "Nama dan nomor HP penumpang harus diisi berpasangan (keduanya diisi bila order untuk orang lain).",
+    "srv.order.guest_phone": "Nomor HP penumpang minimal 9 digit angka.",
+    "srv.order.scheduled_invalid":
+      "scheduled_at harus tanggal yang valid (format ISO 8601).",
+    "srv.order.scheduled_past": "Waktu penjemputan harus di masa depan.",
+    "srv.order.scheduled_too_far":
+      "Waktu penjemputan maksimal 30 hari ke depan.",
+    "srv.order.no_tariff": "Layanan ini belum punya tarif.",
+    "srv.order.patch_body_invalid":
+      "Body wajib berisi to_status dan version (angka).",
+    "srv.order.cannot_cancel_status":
+      "Order {status} tidak bisa dibatalkan.",
+    "srv.order.transition_invalid":
+      "Transisi {from} -> {to} tidak diizinkan.",
+    "srv.order.version_conflict":
+      "Versi order sudah berubah (coba lagi dengan version terbaru).",
+    "srv.order.version_conflict_send":
+      "Versi order sudah berubah (kirim version {version} terbaru).",
+    "srv.order.cannot_cancel": "Order ini tidak bisa dibatalkan.",
+    "srv.order.changed_retry": "Order sudah berubah status (coba lagi).",
+    "srv.order.refund_full":
+      "Pembayaran Saldo dikembalikan penuh ke dompet pelanggan.",
+    "srv.order.refund_none_recorded":
+      "Belum ada pembayaran Saldo yang tercatat, jadi tidak ada yang di-refund.",
+    "srv.order.refund_none_cash":
+      "Tidak ada refund (pembayaran Tunai/QRIS).",
+    "srv.order.activate_wrong_status":
+      "Order berstatus {status}, bukan Terjadwal — tidak diaktifkan.",
+    "srv.order.activate_too_early":
+      "Waktu penjemputan belum tiba — order belum diaktifkan.",
+    // ---- Chat order ----
+    "srv.chat.only_parties":
+      "Chat hanya untuk pelanggan & driver order ini.",
+    "srv.chat.closed":
+      "Chat hanya aktif saat order {statuses} (status saat ini: {status}).",
+    "srv.chat.message_required": "message wajib diisi.",
+    "srv.chat.message_too_long": "message maksimal 2000 karakter.",
+    "srv.chat.realtime_on":
+      "Realtime aktif (WebSocket via Pusher); polling hanya fallback.",
+    "srv.chat.realtime_off":
+      "Realtime belum dikonfigurasi — lakukan polling GET berkala (?since= untuk pesan baru).",
+    // ---- Dispatch ----
+    "srv.dispatch.only_owner":
+      "Hanya pemilik order yang boleh memanggil dispatch.",
+    "srv.dispatch.wrong_status":
+      "Order sudah {status}, tidak lagi dicarikan driver.",
+    "srv.dispatch.no_driver":
+      "Belum ada driver layak di sekitar titik jemput. Order tetap SEARCHING.",
+    "srv.dispatch.action_invalid": 'action harus "ACCEPT" atau "REJECT".',
+    "srv.dispatch.offer_not_found": "Tawaran tidak ditemukan.",
+    "srv.dispatch.offer_not_yours": "Tawaran ini bukan untuk Anda.",
+    "srv.dispatch.offer_closed": "Tawaran sudah {status}.",
+    "srv.dispatch.order_taken_status":
+      "Order sudah {status} (diambil driver lain).",
+    "srv.dispatch.order_taken": "Order sudah diambil driver lain.",
+    "srv.dispatch.no_more_candidates":
+      "Tidak ada kandidat lain. Order tetap SEARCHING.",
+    // ---- Driver ----
+    "srv.driver.name_required": "name wajib diisi.",
+    "srv.driver.phone_invalid":
+      "phone wajib nomor HP Indonesia valid (cth. 0812xxxx / +62812xxxx).",
+    "srv.driver.email_invalid": "email tidak valid.",
+    "srv.driver.vehicle_type": "vehicle_type harus MOTOR atau MOBIL.",
+    "srv.driver.vehicle_category":
+      "vehicle_category harus standard atau comfort.",
+    "srv.driver.comfort_motor_only":
+      "Kategori comfort hanya untuk motor besar (vehicle_type MOTOR).",
+    "srv.driver.vehicle_required":
+      "vehicle_brand dan vehicle_plate wajib diisi.",
+    "srv.driver.phone_duplicate":
+      "Nomor HP sudah terdaftar sebagai driver.",
+    "srv.driver.registered_note":
+      "Pendaftaran diterima. Status PENDING — menunggu verifikasi admin dan dokumen.",
+    "srv.driver.id_required": "Parameter id wajib diisi.",
+    "srv.driver.forbidden_profile":
+      "Hanya boleh melihat profil driver sendiri.",
+    "srv.driver.not_found": "Driver tidak ditemukan.",
+    "srv.driver.docs_forbidden_view":
+      "Hanya driver itu sendiri atau admin yang boleh melihat dokumen ini.",
+    "srv.driver.docs_forbidden_upload":
+      "Hanya driver itu sendiri atau admin yang boleh mengunggah dokumen.",
+    "srv.driver.docs_forbidden_download":
+      "Hanya driver itu sendiri atau admin yang boleh mengunduh dokumen ini.",
+    "srv.driver.doc_not_found": "Dokumen tidak ditemukan.",
+    "srv.driver.doc_file_missing":
+      "File dokumen tidak tersimpan di server.",
+    "srv.driver.upload_form_invalid": "Form upload tidak terbaca.",
+    "srv.driver.doc_type_invalid":
+      "doc_type harus salah satu: {types}.",
+    "srv.driver.file_required":
+      "File dokumen wajib dilampirkan (JPG/PNG/WebP/PDF, maks 5 MB).",
+    "srv.driver.file_invalid_name": "Nama file wajib diisi.",
+    "srv.driver.file_invalid_type":
+      "Jenis file tidak didukung. Pakai JPG, PNG, WebP, atau PDF.",
+    "srv.driver.file_empty": "File kosong / tidak terbaca.",
+    "srv.driver.file_too_big": "File terlalu besar (maks 5 MB).",
+    "srv.driver.file_url_required":
+      "file_url wajib diisi (URL file yang sudah diunggah).",
+    "srv.driver.expires_invalid":
+      "expires_at tidak valid (format ISO).",
+    "srv.driver.doc_saved_note":
+      "Dokumen tersimpan di server dengan status PENDING, menunggu persetujuan admin.",
+    "srv.driver.doc_received_note":
+      "Dokumen diterima dengan status PENDING, menunggu persetujuan admin. (Tautan eksternal — unggah file langsung lebih disarankan.)",
+    "srv.driver.location_forbidden_update":
+      "Hanya driver itu sendiri atau admin yang boleh memperbarui lokasi.",
+    "srv.driver.location_forbidden_view":
+      "Hanya driver itu sendiri atau admin yang boleh melihat lokasi.",
+    "srv.driver.location_invalid": "lat/lng wajib angka koordinat valid.",
+    "srv.driver.payout_note":
+      "Penarikan pendapatan belum tersedia — angka di atas adalah catatan ledger (hak driver yang tercatat), bukan uang yang sudah ditransfer.",
+    // ---- Admin ----
+    "srv.admin.drivers_status_invalid": "status tidak valid.",
+    "srv.admin.driver_suspended":
+      "Driver SUSPENDED — buka penangguhan dulu lewat aksi admin (bukan approve).",
+    "srv.admin.docs_missing":
+      "Dokumen wajib belum disetujui: {missing}. Setujui per dokumen dulu lewat review dokumen.",
+    "srv.admin.approve_deprecated_note":
+      "Endpoint per-driver ini deprecated — pakai review per-dokumen.",
+    "srv.admin.doc_review_status":
+      "status harus APPROVED, REJECTED, atau EXPIRED.",
+    "srv.admin.doc_review_reason":
+      "Alasan penolakan wajib diisi (min. 3 karakter) supaya driver tahu apa yang harus diperbaiki.",
+    "srv.admin.doc_not_found": "Dokumen tidak ditemukan untuk driver ini.",
+    "srv.admin.doc_review_approved":
+      "Semua dokumen wajib disetujui — driver kini APPROVED dan bisa menerima order.",
+    "srv.admin.doc_review_rejected":
+      "Ada dokumen wajib ditolak — status driver menjadi REJECTED sampai driver mengunggah ulang dokumen itu.",
+    "srv.admin.doc_review_pending":
+      "Status driver menjadi PENDING (masih ada dokumen wajib yang belum disetujui).",
+    "srv.admin.sos_status_invalid":
+      "status harus OPEN, RESOLVED, atau ALL.",
+    "srv.admin.sos_not_found": "SOS tidak ditemukan.",
+    "srv.admin.sos_already_resolved": "SOS sudah resolved.",
+    "srv.admin.orders_status_invalid":
+      "status harus salah satu: {statuses}.",
+    "srv.admin.tariff_service_invalid":
+      "service_key tidak dikenal. Pilihan: {choices}.",
+    "srv.admin.tariff_invalid":
+      "base_fare, per_km_rate, minimum_fare, tier_threshold_km, dan per_km_rate_after_tier harus angka >= 0.",
+    // ---- Dompet / Saldo ----
+    "srv.wallet.forbidden_view": "Hanya boleh melihat saldo sendiri.",
+    "srv.wallet.topup_forbidden": "Top-up hanya untuk akun sendiri.",
+    "srv.wallet.topup_amount": "amount harus Rp{min}–Rp{max}.",
+    "srv.wallet.topup_key_required":
+      "idempotency_key wajib diisi (dari klien, unik per percobaan top-up).",
+    "srv.wallet.gateway_invalid": "gateway harus 'duitku' atau 'dana'.",
+    "srv.wallet.topup_duplicate":
+      "Top-up ini sudah pernah dicatat (idempotency_key sama). Saldo belum bertambah; pembayaran belum diproses.",
+    "srv.wallet.topup_pending":
+      "Top-up dicatat sebagai PENDING_GATEWAY. Gateway pembayaran produksi belum terhubung, jadi saldo belum bertambah dan pembayaran belum diproses. Jangan klaim top-up berhasil sampai gateway live.",
+    "srv.wallet.gateway_not_configured":
+      "Gateway {gateway} belum terkonfigurasi (kredensial env belum diisi). Top-up hanya tercatat sebagai niat; saldo belum bertambah dan tidak ada halaman bayar.",
+    "srv.wallet.topup_table_missing":
+      "Tabel top-up gateway belum dibuat (migrasi 005 belum dijalankan). Top-up hanya tercatat sebagai niat; saldo belum bertambah.",
+    "srv.wallet.invoice_created":
+      "Invoice gateway dibuat. Saldo baru bertambah setelah pembayaran di gateway selesai dan callback terverifikasi diterima.",
+    "srv.wallet.gateway_invoice_failed":
+      "Gateway {gateway} gagal membuat halaman pembayaran. Coba lagi sebentar lagi.",
+    "srv.wallet.pay_only_owner": "Hanya pemilik order yang boleh membayar.",
+    "srv.wallet.pay_wrong_status":
+      "Order {status} belum bisa dibayar Saldo (bayar setelah COMPLETED).",
+    "srv.wallet.pay_no_driver":
+      "Order tanpa driver tidak bisa dibayar Saldo.",
+    "srv.wallet.pay_invalid_fare": "Total fare tidak valid.",
+    "srv.wallet.pay_insufficient":
+      "Saldo tidak cukup (saldo Rp{balance}, butuh Rp{total}).",
+    "srv.wallet.tx_forbidden":
+      "Hanya boleh melihat mutasi dompet sendiri.",
+    "srv.wallet.tx_ref_type": "ref_type harus salah satu: {types}.",
+    // ---- Poin ----
+    "srv.points.forbidden": "Hanya boleh melihat poin sendiri.",
+    "srv.points.unavailable": "Sistem poin belum tersedia.",
+    "srv.points.redeem_invalid":
+      "Jumlah poin minimal 100 dan kelipatan 100.",
+    "srv.points.redeem_key_required":
+      "idempotency_key wajib diisi (dari klien, unik per percobaan penukaran).",
+    "srv.points.insufficient": "Poin tidak cukup untuk penukaran ini.",
+    // ---- Alamat tersimpan ----
+    "srv.place.type_invalid":
+      "Jenis alamat hanya boleh PERSONAL atau BUSINESS.",
+    "srv.place.name_required": "Nama alamat wajib diisi.",
+    "srv.place.name_too_long": "Nama alamat maksimal {max} karakter.",
+    "srv.place.address_required": "Alamat wajib diisi.",
+    "srv.place.lat_invalid": "Latitude harus angka antara -90 dan 90.",
+    "srv.place.lng_invalid": "Longitude harus angka antara -180 dan 180.",
+    "srv.place.latlng_pair":
+      "Latitude dan longitude harus diisi berpasangan.",
+    "srv.place.category_too_long": "Kategori maksimal {max} karakter.",
+    "srv.place.unavailable": "Alamat tersimpan belum tersedia.",
+    "srv.place.not_found": "Alamat tidak ditemukan.",
+    "srv.place.no_changes": "Tidak ada field yang diubah.",
+    // ---- Voucher ----
+    "srv.promo.service_unknown":
+      "service_key tidak dikenal atau belum punya tarif (T-Food masih Segera).",
+    "srv.promo.distance_invalid": "distance_km wajib angka > 0.",
+    "srv.promo.unknown": "Voucher tidak dikenal.",
+    "srv.promo.not_available": "Voucher belum tersedia.",
+    "srv.promo.not_eligible":
+      "Voucher {title} tidak berlaku untuk order ini.",
+    "srv.promo.min_order":
+      "Voucher {title} hanya berlaku bila total tarif minimal Rp{min}.",
+    // ---- Rating ----
+    "srv.rating.stars_invalid": "stars harus bilangan bulat 1–5.",
+    "srv.rating.tip_invalid": "tip harus angka >= 0.",
+    "srv.rating.only_completed": "Rating hanya untuk order COMPLETED.",
+    "srv.rating.only_owner": "Hanya pemilik order yang boleh menilai.",
+    "srv.rating.only_driver":
+      "Hanya driver order itu yang boleh menilai.",
+    "srv.rating.no_reviewee": "Tidak ada pihak lain untuk dinilai.",
+    "srv.rating.self": "Tidak boleh menilai diri sendiri.",
+    "srv.rating.duplicate":
+      "Satu reviewer hanya boleh satu rating per order.",
+    "srv.rating.params_required":
+      "Parameter driver_id atau order_id wajib diisi.",
+    "srv.rating.forbidden_view":
+      "Tidak berhak melihat rating order ini.",
+    // ---- Realtime ----
+    "srv.realtime.not_configured":
+      "Realtime belum dikonfigurasi (env Pusher belum diisi). Pakai polling berkala.",
+    "srv.realtime.socket_invalid": "socket_id tidak valid.",
+    "srv.realtime.channel_invalid": "channel_name tidak valid.",
+    "srv.realtime.channel_forbidden":
+      "Channel ini hanya untuk pelanggan & driver order tersebut.",
+    // ---- SOS ----
+    "srv.sos.user_id_mismatch": "user_id tidak sama dengan sesi login.",
+    "srv.sos.user_role_mismatch": "user_role tidak sama dengan sesi login.",
+    "srv.sos.order_not_found": "order_id tidak ditemukan.",
+    "srv.sos.recorded_note":
+      "SOS tercatat sebagai OPEN. Admin akan menindaklanjuti.",
+    "srv.sos.forbidden_view": "Hanya boleh melihat SOS milik sendiri.",
+    // ---- Tarif publik ----
+    "srv.tariff.note":
+      "Total contoh untuk jarak 5 km. Total pasti dihitung saat order dibuat.",
+    // ---- Umum (helper dbErrorResponse di tinulung-helpers.js) ----
+    "srv.common.db_not_configured":
+      "Layanan masuk sedang bermasalah, coba lagi sebentar lagi.",
+    "srv.common.internal": "Kesalahan server.",
+  },
+  en: {
+    // ---- Auth: email / Google / logout / admin / refresh ----
+    "srv.auth.mode_invalid": "mode must be 'masuk' or 'daftar'.",
+    "srv.auth.name_required": "name is required when signing up.",
+    "srv.auth.phone_invalid": "phone is not valid (e.g. 0812xxxx).",
+    "srv.auth.signup_welcome": "Account created. Welcome to Tinulung.",
+    "srv.auth.signin_ok": "Signed in successfully.",
+    "srv.auth.google_token_required": "Google id_token is required.",
+    "srv.auth.google_token_invalid":
+      "Google token is invalid or expired.",
+    "srv.auth.google_link_failed":
+      "Google account could not be linked.",
+    "srv.auth.google_signin_ok": "Signed in with Google.",
+    "srv.auth.google_email_mismatch":
+      "Use the Google account with the same email as this account.",
+    "srv.auth.google_already_linked":
+      "This Google account is already linked to another account.",
+    "srv.auth.google_link_unavailable":
+      "Google linking is not available yet.",
+    "srv.auth.signout_ok": "Signed out successfully.",
+    "srv.auth.admin_not_configured":
+      "Admin is not configured yet (env TINULUNG_ADMIN_PIN is not set).",
+    "srv.auth.admin_pin_wrong": "Wrong admin PIN.",
+    "srv.auth.admin_signin_ok": "Signed in as admin.",
+    "srv.auth.refresh_invalid":
+      "Refresh session is invalid or expired. Please sign in again.",
+    "srv.auth.account_not_found": "Account not found.",
+    "srv.auth.security_unavailable":
+      "Account security service is not available yet.",
+    "srv.auth.sessions_unavailable": "Sign-in history is not available yet.",
+    "srv.auth.phone_otp_unavailable":
+      "Phone verification is not available yet. Please try again later.",
+    // Messages from tinulung-auth.js (loginByEmail + requireAuth guards).
+    "srv.auth.invalid_email": "Invalid email.",
+    "srv.auth.invalid_password": "Password must be at least 8 characters.",
+    "srv.auth.email_taken": "This email is already registered. Please sign in.",
+    "srv.auth.email_or_phone_taken":
+      "This email or phone number is already registered.",
+    "srv.auth.invalid_credentials": "Incorrect email or password.",
+    "srv.auth.unauthorized":
+      "Session not found or expired. Please sign in.",
+    "srv.auth.forbidden":
+      "This account role is not allowed on this endpoint.",
+    "srv.auth.driver_not_linked":
+      "This driver session is not linked to a driver profile. Please register as a driver first.",
+    // ---- OTP ----
+    "srv.otp.invalid_purpose": "Unknown OTP purpose.",
+    "srv.otp.invalid_phone":
+      "Phone number is not valid (e.g. 0812xxxx or +62812xxxx).",
+    "srv.otp.too_many_requests":
+      "Too many code requests. Try again in 1 hour.",
+    "srv.otp.cooldown":
+      "Wait {wait} seconds before requesting a new code.",
+    "srv.otp.not_configured":
+      "OTP service is not available yet. Please try again later.",
+    "srv.otp.send_failed":
+      "Failed to send the OTP code. Please try again shortly.",
+    "srv.otp.invalid_body":
+      "Phone number and 6-digit code are required.",
+    "srv.otp.no_active_code": "No active code. Request a new code.",
+    "srv.otp.too_many_attempts":
+      "Too many wrong attempts. Request a new code.",
+    "srv.otp.wrong_code": "Wrong code. Check the code you received.",
+    "srv.otp.sent_whatsapp":
+      "OTP code sent via WhatsApp. Valid for 5 minutes.",
+    "srv.otp.signin_driver": "Signed in as driver.",
+    "srv.otp.signin_welcome": "Signed in successfully. Welcome to Tinulung.",
+    // ---- Password reset ----
+    "srv.reset.request_generic":
+      "If an account with that email/phone number exists and has a registered phone number, a reset code was sent via WhatsApp. Valid for 5 minutes.",
+    "srv.reset.code_ok": "Code correct. Enter your new password.",
+    "srv.reset.password_changed":
+      "Password changed. All other devices were signed out automatically — please sign in again with your new password.",
+    "srv.reset.invalid_token": "Reset token is invalid or expired.",
+    "srv.reset.password_too_short":
+      "New password must be at least 8 characters.",
+    "srv.reset.password_too_long":
+      "New password is too long (max 128 characters).",
+    "srv.reset.password_mismatch": "Password confirmation does not match.",
+    "srv.reset.password_same_as_old":
+      "New password must be different from the old password.",
+    // ---- Profile ----
+    "srv.profile.name_invalid":
+      "Full name must be at least 2 characters (max 100).",
+    "srv.profile.nothing_to_update": "No changes to save.",
+    "srv.profile.account_not_found":
+      "Account not found. Please sign in again.",
+    "srv.profile.otp_required":
+      "Enter the 6-digit verification code sent to your new phone number.",
+    "srv.profile.phone_unchanged":
+      "That phone number is already registered on this account.",
+    "srv.profile.phone_taken":
+      "That phone number is already used by another account.",
+    // ---- Orders ----
+    "srv.order.not_found": "Order not found.",
+    "srv.order.forbidden_view":
+      "You don't have permission to view this order.",
+    "srv.order.forbidden_edit":
+      "You don't have permission to change this order.",
+    "srv.order.forbidden_cancel":
+      "You don't have permission to cancel this order.",
+    "srv.order.forbidden_own": "You can only view your own orders.",
+    "srv.order.id_required": "order_id is required.",
+    "srv.order.invalid_service":
+      "service_type/variant is unknown or has no tariff yet (T-Food is coming soon).",
+    "srv.order.invalid_payment":
+      "payment_method must be one of: {methods}.",
+    "srv.order.invalid_location":
+      "pickup_lat/lng and destination_lat/lng must be valid coordinates.",
+    "srv.order.invalid_address":
+      "pickup_address and destination_address are required.",
+    "srv.order.invalid_distance":
+      "distance_km must be a number greater than 0 (calculated by OSRM on the client).",
+    "srv.order.goods_estimate_invalid":
+      "goods_estimate must be a number >= 0.",
+    "srv.order.weight_invalid":
+      "package_weight_kg must be a number greater than 0.",
+    "srv.order.dhemat_distance":
+      "Delivery Hemat (Same Day) is only for distances up to 15 km. For longer distances, choose Delivery Motor.",
+    "srv.order.dhemat_weight_required":
+      "Package weight is required for Delivery Hemat (max 5 kg).",
+    "srv.order.dhemat_weight_limit":
+      "Delivery Hemat (Same Day) is only for packages up to 5 kg. For heavier packages, choose Delivery Motor.",
+    "srv.order.store_name_required":
+      "Store name is required (the store chosen by the customer).",
+    "srv.order.shopping_list_required": "Shopping list is required.",
+    "srv.order.guest_pair":
+      "Passenger name and phone number must be filled in together (both, when ordering for someone else).",
+    "srv.order.guest_phone":
+      "Passenger phone number must be at least 9 digits.",
+    "srv.order.scheduled_invalid":
+      "scheduled_at must be a valid date (ISO 8601 format).",
+    "srv.order.scheduled_past": "Pickup time must be in the future.",
+    "srv.order.scheduled_too_far":
+      "Pickup time can be at most 30 days ahead.",
+    "srv.order.no_tariff": "This service has no tariff yet.",
+    "srv.order.patch_body_invalid":
+      "Body must contain to_status and version (number).",
+    "srv.order.cannot_cancel_status":
+      "Order with status {status} cannot be cancelled.",
+    "srv.order.transition_invalid":
+      "Transition {from} -> {to} is not allowed.",
+    "srv.order.version_conflict":
+      "Order version has changed (try again with the latest version).",
+    "srv.order.version_conflict_send":
+      "Order version has changed (send the latest version {version}).",
+    "srv.order.cannot_cancel": "This order cannot be cancelled.",
+    "srv.order.changed_retry":
+      "Order status has already changed (try again).",
+    "srv.order.refund_full":
+      "Saldo payment was refunded in full to the customer's wallet.",
+    "srv.order.refund_none_recorded":
+      "No Saldo payment was recorded, so there is nothing to refund.",
+    "srv.order.refund_none_cash": "No refund (Cash/QRIS payment).",
+    "srv.order.activate_wrong_status":
+      "Order has status {status}, not Scheduled — not activated.",
+    "srv.order.activate_too_early":
+      "Pickup time has not arrived yet — order not activated yet.",
+    // ---- Order chat ----
+    "srv.chat.only_parties":
+      "Chat is only for this order's customer & driver.",
+    "srv.chat.closed":
+      "Chat is only active while the order is {statuses} (current status: {status}).",
+    "srv.chat.message_required": "message is required.",
+    "srv.chat.message_too_long":
+      "message must be at most 2000 characters.",
+    "srv.chat.realtime_on":
+      "Realtime is active (WebSocket via Pusher); polling is only a fallback.",
+    "srv.chat.realtime_off":
+      "Realtime is not configured yet — poll GET regularly (?since= for new messages).",
+    // ---- Dispatch ----
+    "srv.dispatch.only_owner":
+      "Only the order owner may call dispatch.",
+    "srv.dispatch.wrong_status":
+      "Order is already {status}; no longer searching for a driver.",
+    "srv.dispatch.no_driver":
+      "No suitable driver near the pickup point yet. Order stays SEARCHING.",
+    "srv.dispatch.action_invalid": 'action must be "ACCEPT" or "REJECT".',
+    "srv.dispatch.offer_not_found": "Offer not found.",
+    "srv.dispatch.offer_not_yours": "This offer is not for you.",
+    "srv.dispatch.offer_closed": "Offer is already {status}.",
+    "srv.dispatch.order_taken_status":
+      "Order is already {status} (taken by another driver).",
+    "srv.dispatch.order_taken":
+      "Order has already been taken by another driver.",
+    "srv.dispatch.no_more_candidates":
+      "No other candidates. Order stays SEARCHING.",
+    // ---- Driver ----
+    "srv.driver.name_required": "name is required.",
+    "srv.driver.phone_invalid":
+      "phone must be a valid Indonesian phone number (e.g. 0812xxxx / +62812xxxx).",
+    "srv.driver.email_invalid": "email is not valid.",
+    "srv.driver.vehicle_type": "vehicle_type must be MOTOR or MOBIL.",
+    "srv.driver.vehicle_category":
+      "vehicle_category must be standard or comfort.",
+    "srv.driver.comfort_motor_only":
+      "The comfort category is only for big bikes (vehicle_type MOTOR).",
+    "srv.driver.vehicle_required":
+      "vehicle_brand and vehicle_plate are required.",
+    "srv.driver.phone_duplicate":
+      "Phone number is already registered as a driver.",
+    "srv.driver.registered_note":
+      "Registration received. Status is PENDING — waiting for admin verification and documents.",
+    "srv.driver.id_required": "The id parameter is required.",
+    "srv.driver.forbidden_profile":
+      "You can only view your own driver profile.",
+    "srv.driver.not_found": "Driver not found.",
+    "srv.driver.docs_forbidden_view":
+      "Only that driver or an admin may view these documents.",
+    "srv.driver.docs_forbidden_upload":
+      "Only that driver or an admin may upload documents.",
+    "srv.driver.docs_forbidden_download":
+      "Only that driver or an admin may download this document.",
+    "srv.driver.doc_not_found": "Document not found.",
+    "srv.driver.doc_file_missing":
+      "Document file is not stored on the server.",
+    "srv.driver.upload_form_invalid": "Upload form could not be read.",
+    "srv.driver.doc_type_invalid": "doc_type must be one of: {types}.",
+    "srv.driver.file_required":
+      "Document file is required (JPG/PNG/WebP/PDF, max 5 MB).",
+    "srv.driver.file_invalid_name": "File name is required.",
+    "srv.driver.file_invalid_type":
+      "File type is not supported. Use JPG, PNG, WebP, or PDF.",
+    "srv.driver.file_empty": "File is empty / unreadable.",
+    "srv.driver.file_too_big": "File is too large (max 5 MB).",
+    "srv.driver.file_url_required":
+      "file_url is required (URL of the already-uploaded file).",
+    "srv.driver.expires_invalid": "expires_at is not valid (ISO format).",
+    "srv.driver.doc_saved_note":
+      "Document saved on the server with status PENDING, waiting for admin approval.",
+    "srv.driver.doc_received_note":
+      "Document received with status PENDING, waiting for admin approval. (External link — direct file upload is recommended.)",
+    "srv.driver.location_forbidden_update":
+      "Only that driver or an admin may update the location.",
+    "srv.driver.location_forbidden_view":
+      "Only that driver or an admin may view the location.",
+    "srv.driver.location_invalid": "lat/lng must be valid coordinates.",
+    "srv.driver.payout_note":
+      "Payouts are not available yet — the figures above are ledger records (the driver's recorded entitlement), not money already transferred.",
+    // ---- Admin ----
+    "srv.admin.drivers_status_invalid": "status is not valid.",
+    "srv.admin.driver_suspended":
+      "Driver is SUSPENDED — lift the suspension first via the admin action (not approve).",
+    "srv.admin.docs_missing":
+      "Required documents not yet approved: {missing}. Approve them per document first via document review.",
+    "srv.admin.approve_deprecated_note":
+      "This per-driver endpoint is deprecated — use per-document review.",
+    "srv.admin.doc_review_status":
+      "status must be APPROVED, REJECTED, or EXPIRED.",
+    "srv.admin.doc_review_reason":
+      "Rejection reason is required (min. 3 characters) so the driver knows what to fix.",
+    "srv.admin.doc_not_found": "Document not found for this driver.",
+    "srv.admin.doc_review_approved":
+      "All required documents are approved — the driver is now APPROVED and can accept orders.",
+    "srv.admin.doc_review_rejected":
+      "A required document was rejected — the driver is now REJECTED until they re-upload that document.",
+    "srv.admin.doc_review_pending":
+      "Driver status is now PENDING (some required documents are still not approved).",
+    "srv.admin.sos_status_invalid":
+      "status must be OPEN, RESOLVED, or ALL.",
+    "srv.admin.sos_not_found": "SOS not found.",
+    "srv.admin.sos_already_resolved": "SOS is already resolved.",
+    "srv.admin.orders_status_invalid":
+      "status must be one of: {statuses}.",
+    "srv.admin.tariff_service_invalid":
+      "service_key is unknown. Options: {choices}.",
+    "srv.admin.tariff_invalid":
+      "base_fare, per_km_rate, minimum_fare, tier_threshold_km, and per_km_rate_after_tier must be numbers >= 0.",
+    // ---- Wallet / Saldo ----
+    "srv.wallet.forbidden_view": "You can only view your own balance.",
+    "srv.wallet.topup_forbidden": "Top-up is only for your own account.",
+    "srv.wallet.topup_amount": "amount must be Rp{min}–Rp{max}.",
+    "srv.wallet.topup_key_required":
+      "idempotency_key is required (from the client, unique per top-up attempt).",
+    "srv.wallet.gateway_invalid": "gateway must be 'duitku' or 'dana'.",
+    "srv.wallet.topup_duplicate":
+      "This top-up was already recorded (same idempotency_key). Balance has not increased; payment has not been processed.",
+    "srv.wallet.topup_pending":
+      "Top-up recorded as PENDING_GATEWAY. The production payment gateway is not connected yet, so the balance has not increased and the payment has not been processed. Do not claim the top-up succeeded until the gateway is live.",
+    "srv.wallet.gateway_not_configured":
+      "Gateway {gateway} is not configured (env credentials are not set). The top-up is only recorded as intent; the balance has not increased and there is no payment page.",
+    "srv.wallet.topup_table_missing":
+      "Gateway top-up table has not been created (migration 005 has not been run). The top-up is only recorded as intent; the balance has not increased.",
+    "srv.wallet.invoice_created":
+      "Gateway invoice created. Balance will only increase after the gateway payment is completed and a verified callback is received.",
+    "srv.wallet.gateway_invoice_failed":
+      "Gateway {gateway} failed to create the payment page. Please try again shortly.",
+    "srv.wallet.pay_only_owner": "Only the order owner may pay.",
+    "srv.wallet.pay_wrong_status":
+      "Order with status {status} cannot be paid with Saldo yet (pay after COMPLETED).",
+    "srv.wallet.pay_no_driver":
+      "An order without a driver cannot be paid with Saldo.",
+    "srv.wallet.pay_invalid_fare": "Total fare is not valid.",
+    "srv.wallet.pay_insufficient":
+      "Insufficient balance (balance Rp{balance}, need Rp{total}).",
+    "srv.wallet.tx_forbidden":
+      "You can only view your own wallet transactions.",
+    "srv.wallet.tx_ref_type": "ref_type must be one of: {types}.",
+    // ---- Points ----
+    "srv.points.forbidden": "You can only view your own points.",
+    "srv.points.unavailable": "Points system is not available yet.",
+    "srv.points.redeem_invalid":
+      "Points amount must be at least 100 and a multiple of 100.",
+    "srv.points.redeem_key_required":
+      "idempotency_key is required (from the client, unique per redemption attempt).",
+    "srv.points.insufficient": "Not enough points for this redemption.",
+    // ---- Saved places ----
+    "srv.place.type_invalid":
+      "Address type must be PERSONAL or BUSINESS.",
+    "srv.place.name_required": "Address name is required.",
+    "srv.place.name_too_long":
+      "Address name must be at most {max} characters.",
+    "srv.place.address_required": "Address is required.",
+    "srv.place.lat_invalid":
+      "Latitude must be a number between -90 and 90.",
+    "srv.place.lng_invalid":
+      "Longitude must be a number between -180 and 180.",
+    "srv.place.latlng_pair":
+      "Latitude and longitude must be filled in as a pair.",
+    "srv.place.category_too_long":
+      "Category must be at most {max} characters.",
+    "srv.place.unavailable": "Saved addresses are not available yet.",
+    "srv.place.not_found": "Address not found.",
+    "srv.place.no_changes": "No fields were changed.",
+    // ---- Vouchers ----
+    "srv.promo.service_unknown":
+      "service_key is unknown or has no tariff yet (T-Food is coming soon).",
+    "srv.promo.distance_invalid":
+      "distance_km must be a number greater than 0.",
+    "srv.promo.unknown": "Unknown voucher.",
+    "srv.promo.not_available": "Voucher is not available yet.",
+    "srv.promo.not_eligible":
+      "Voucher {title} does not apply to this order.",
+    "srv.promo.min_order":
+      "Voucher {title} only applies when the total fare is at least Rp{min}.",
+    // ---- Ratings ----
+    "srv.rating.stars_invalid": "stars must be an integer from 1–5.",
+    "srv.rating.tip_invalid": "tip must be a number >= 0.",
+    "srv.rating.only_completed": "Ratings are only for COMPLETED orders.",
+    "srv.rating.only_owner": "Only the order owner may rate.",
+    "srv.rating.only_driver": "Only that order's driver may rate.",
+    "srv.rating.no_reviewee": "There is no other party to rate.",
+    "srv.rating.self": "You cannot rate yourself.",
+    "srv.rating.duplicate":
+      "One reviewer may only submit one rating per order.",
+    "srv.rating.params_required":
+      "The driver_id or order_id parameter is required.",
+    "srv.rating.forbidden_view":
+      "You don't have permission to view this order's ratings.",
+    // ---- Realtime ----
+    "srv.realtime.not_configured":
+      "Realtime is not configured yet (Pusher env is not set). Use regular polling.",
+    "srv.realtime.socket_invalid": "socket_id is not valid.",
+    "srv.realtime.channel_invalid": "channel_name is not valid.",
+    "srv.realtime.channel_forbidden":
+      "This channel is only for that order's customer & driver.",
+    // ---- SOS ----
+    "srv.sos.user_id_mismatch":
+      "user_id does not match the login session.",
+    "srv.sos.user_role_mismatch":
+      "user_role does not match the login session.",
+    "srv.sos.order_not_found": "order_id not found.",
+    "srv.sos.recorded_note":
+      "SOS recorded as OPEN. An admin will follow up.",
+    "srv.sos.forbidden_view": "You can only view your own SOS alerts.",
+    // ---- Public tariffs ----
+    "srv.tariff.note":
+      "Example total for a 5 km distance. The exact total is calculated when the order is created.",
+    // ---- Common (dbErrorResponse helper in tinulung-helpers.js) ----
+    "srv.common.db_not_configured":
+      "Sign-in service is having trouble, please try again shortly.",
+    "srv.common.internal": "Server error.",
+  },
+};
+
+// serverErr(lang, key, vars): terjemahan bahasa aktif; fallback ke 'id',
+// lalu ke key itu sendiri bila tidak ada di kedua bahasa. Placeholder
+// {nama} diganti dari vars (mis. {status}, {title}, {min}).
+export function serverErr(lang, key, vars = null) {
+  const dict = serverErrorDict[lang] || serverErrorDict.id;
+  let text = dict[key];
+  if (text === undefined && lang !== "id") text = serverErrorDict.id[key];
+  if (text === undefined) return key;
+  if (vars) {
+    for (const [name, value] of Object.entries(vars)) {
+      text = text.replaceAll(`{${name}}`, String(value ?? ""));
+    }
+  }
+  return text;
+}
+
+// Pesan persis dari tinulung-doc-storage.js (validateDocumentFile tidak
+// mengembalikan kode — hanya { ok, error }) dipetakan ke kunci kamus.
+// Bila pesan tidak dikenal (mis. batas ukuran berubah), kembalikan pesan
+// apa adanya supaya tidak ada teks yang hilang.
+const LIB_MESSAGE_KEYS = {
+  "Nama file wajib diisi.": "srv.driver.file_invalid_name",
+  "Jenis file tidak didukung. Pakai JPG, PNG, WebP, atau PDF.":
+    "srv.driver.file_invalid_type",
+  "File kosong / tidak terbaca.": "srv.driver.file_empty",
+  "File terlalu besar (maks 5 MB).": "srv.driver.file_too_big",
+};
+
+export function serverErrForMessage(lang, message) {
+  const key = LIB_MESSAGE_KEYS[message];
+  return key ? serverErr(lang, key) : message;
+}
+
+// Pesan error voucher (tinulung-promos.js, tidak boleh diedit): dipetakan
+// dari kode + data promo yang sudah ada di route. PROMO_NOT_ELIGIBLE
+// punya beberapa penyebab (layanan tidak berlaku / minimal order /
+// pengguna baru / sudah dipakai); hanya minimal order yang bisa dibedakan
+// dari route (promo.minOrder vs total tarif) — sisanya memakai pesan umum
+// (judul voucher ikut ditampilkan). Mengembalikan null bila kode tidak
+// dikenal — pemanggil memakai pesan asal sebagai fallback.
+export function promoErrorMessage(lang, promo, totalFare, code) {
+  if (code === "INVALID_PROMO") return serverErr(lang, "srv.promo.unknown");
+  if (code === "PROMO_NOT_AVAILABLE")
+    return serverErr(lang, "srv.promo.not_available");
+  if (code !== "PROMO_NOT_ELIGIBLE") return null;
+  const title = promo
+    ? lang === "en"
+      ? (promo.title_en ?? promo.title)
+      : promo.title
+    : "";
+  if (promo && promo.minOrder && totalFare < promo.minOrder) {
+    return serverErr(lang, "srv.promo.min_order", {
+      title,
+      min: promo.minOrder.toLocaleString("id-ID"),
+    });
+  }
+  return serverErr(lang, "srv.promo.not_eligible", { title });
+}

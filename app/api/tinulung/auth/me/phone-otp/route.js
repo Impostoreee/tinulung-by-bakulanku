@@ -14,10 +14,25 @@ import {
   readJson,
   dbErrorResponse,
 } from "../../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../../lib/i18n/server";
+import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { requireCustomer } from "../../../../../lib/tinulung-auth.js";
 import { requestPhoneChangeOtp } from "../../../../../lib/tinulung-profile.js";
 
+// Kode error tinulung-profile.js / tinulung-otp.js -> kunci kamus
+// (pesan asalnya di lib, tidak boleh diedit batch ini).
+const PHONE_OTP_CODE_KEYS = {
+  INVALID_PHONE: "srv.otp.invalid_phone",
+  PHONE_UNCHANGED: "srv.profile.phone_unchanged",
+  PHONE_TAKEN: "srv.profile.phone_taken",
+  RATE_LIMITED: "srv.otp.too_many_requests",
+  COOLDOWN: "srv.otp.cooldown",
+  OTP_SEND_FAILED: "srv.otp.send_failed",
+  OTP_NOT_CONFIGURED: "srv.otp.not_configured",
+};
+
 export async function POST(request) {
+  const lang = await getServerLang();
   const auth = await requireCustomer(request);
   if (auth.error) return auth.error;
   const body = await readJson(request);
@@ -26,15 +41,22 @@ export async function POST(request) {
     return ok({ phone: r.masked_phone, expires_in: r.expires_in });
   } catch (err) {
     if (err && err.status) {
-      return fail(err.message, err.status, err.code ?? null);
+      const key = PHONE_OTP_CODE_KEYS[err.code];
+      return fail(
+        key
+          ? serverErr(lang, key, { wait: err.retryAfter ?? 60 })
+          : err.message,
+        err.status,
+        err.code ?? null,
+      );
     }
     if (err && err.code === "23514") {
       return fail(
-        "Verifikasi nomor HP belum tersedia. Coba lagi nanti.",
+        serverErr(lang, "srv.auth.phone_otp_unavailable"),
         503,
         "OTP_PURPOSE_NOT_AVAILABLE",
       );
     }
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

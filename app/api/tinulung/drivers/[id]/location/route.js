@@ -14,6 +14,8 @@ import {
   isValidLatLng,
   dbErrorResponse,
 } from "../../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../../lib/i18n/server";
+import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { getSessionUser } from "../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../lib/tinulung-db.js";
 import { GPS_FRESH_SECONDS } from "../../../../../lib/tinulung-dispatch.js";
@@ -37,15 +39,16 @@ async function authorize(request, id) {
 }
 
 export async function POST(request, context) {
+  const lang = await getServerLang();
   const { id } = await context.params;
   if (!(await authorize(request, id))) {
-    return fail("Hanya driver itu sendiri atau admin yang boleh memperbarui lokasi.", 403, "FORBIDDEN");
+    return fail(serverErr(lang, "srv.driver.location_forbidden_update"), 403, "FORBIDDEN");
   }
   const body = await readJson(request);
   const lat = Number(body.lat);
   const lng = Number(body.lng);
   if (!isValidLatLng(lat, lng)) {
-    return fail("lat/lng wajib angka koordinat valid.", 400, "INVALID_LOCATION");
+    return fail(serverErr(lang, "srv.driver.location_invalid"), 400, "INVALID_LOCATION");
   }
   // Bearing opsional: 0–359,9 derajat. Nilai di luar itu diabaikan
   // (bukan error) supaya klien lama tanpa bearing tetap jalan.
@@ -72,7 +75,7 @@ export async function POST(request, context) {
         RETURNING *`,
       [lat, lng, bearing, isOnline, id],
     );
-    if (!rows.length) return fail("Driver tidak ditemukan.", 404, "NOT_FOUND");
+    if (!rows.length) return fail(serverErr(lang, "srv.driver.not_found"), 404, "NOT_FOUND");
     const d = rows[0];
     // Teruskan posisi ke pelanggan order aktif driver ini lewat realtime
     // (best-effort; update DB sudah tersimpan — publish gagal tidak
@@ -112,21 +115,22 @@ export async function POST(request, context) {
       ...freshnessOf(d.last_location_at),
     });
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }
 
 export async function GET(request, context) {
+  const lang = await getServerLang();
   const { id } = await context.params;
   if (!(await authorize(request, id))) {
-    return fail("Hanya driver itu sendiri atau admin yang boleh melihat lokasi.", 403, "FORBIDDEN");
+    return fail(serverErr(lang, "srv.driver.location_forbidden_view"), 403, "FORBIDDEN");
   }
   try {
     const { rows } = await query(
       "SELECT id, is_online, last_lat, last_lng, last_bearing, last_location_at FROM tinulung_drivers WHERE id = $1 LIMIT 1",
       [id],
     );
-    if (!rows.length) return fail("Driver tidak ditemukan.", 404, "NOT_FOUND");
+    if (!rows.length) return fail(serverErr(lang, "srv.driver.not_found"), 404, "NOT_FOUND");
     const d = rows[0];
     return ok({
       driver_id: d.id,
@@ -138,6 +142,6 @@ export async function GET(request, context) {
       ...freshnessOf(d.last_location_at),
     });
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

@@ -2,10 +2,13 @@
 // Driver -> SUSPENDED + dipaksa offline (tidak lagi menerima dispatch).
 // Body opsional: { reason }.
 import { ok, fail, readJson, serializeDriver, dbErrorResponse } from "../../../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../../../lib/i18n/server";
+import { serverErr } from "../../../../../../lib/i18n/server-errors";
 import { requireAdmin } from "../../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../../lib/tinulung-db.js";
 
 export async function POST(request, context) {
+  const lang = await getServerLang();
   const auth = await requireAdmin(request);
   if (auth.error) return auth.error;
   const { id } = await context.params;
@@ -18,9 +21,9 @@ export async function POST(request, context) {
         RETURNING *`,
       [id],
     );
-    if (!rows.length) return fail("Driver tidak ditemukan.", 404, "NOT_FOUND");
+    if (!rows.length) return fail(serverErr(lang, "srv.driver.not_found"), 404, "NOT_FOUND");
     return ok({ driver: serializeDriver(rows[0], { selfOrAdmin: true }) });
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

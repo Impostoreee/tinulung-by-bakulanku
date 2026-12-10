@@ -10,6 +10,8 @@ import {
   readJson,
   dbErrorResponse,
 } from "../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../lib/i18n/server";
+import { serverErr } from "../../../../lib/i18n/server-errors";
 import { requireCustomer } from "../../../../lib/tinulung-auth.js";
 import { query } from "../../../../lib/tinulung-db.js";
 import { isMissingTableError } from "../../../../lib/tinulung-gateway.js";
@@ -20,12 +22,12 @@ import {
 
 const PLACE_COLUMNS = "id, type, name, address, lat, lng, category, created_at, updated_at";
 
-function placesUnavailable() {
-  return fail("Alamat tersimpan belum tersedia.", 503, "PLACES_NOT_AVAILABLE");
+function placesUnavailable(lang) {
+  return fail(serverErr(lang, "srv.place.unavailable"), 503, "PLACES_NOT_AVAILABLE");
 }
 
-function notFound() {
-  return fail("Alamat tidak ditemukan.", 404, "PLACE_NOT_FOUND");
+function notFound(lang) {
+  return fail(serverErr(lang, "srv.place.not_found"), 404, "PLACE_NOT_FOUND");
 }
 
 // ---------------------------------------------------------------------------
@@ -34,14 +36,15 @@ function notFound() {
 // ---------------------------------------------------------------------------
 
 export async function PATCH(request, context) {
+  const lang = await getServerLang();
   const auth = await requireCustomer(request);
   if (auth.error) return auth.error;
   const { id } = await context.params;
   const body = await readJson(request);
-  const { values, error } = validatePlaceFields(body, "update");
+  const { values, error } = validatePlaceFields(body, "update", lang);
   if (error) return error;
   if (Object.keys(values).length === 0) {
-    return fail("Tidak ada field yang diubah.", 400, "INVALID_BODY");
+    return fail(serverErr(lang, "srv.place.no_changes"), 400, "INVALID_BODY");
   }
   // SET dinamis dari field yang divalidasi saja (nama kolom sudah
   // divalidasi di validatePlaceFields — bukan dari input mentah).
@@ -55,14 +58,14 @@ export async function PATCH(request, context) {
         RETURNING ${PLACE_COLUMNS}`,
       [id, auth.customer.id, ...keys.map((key) => values[key])],
     );
-    if (rows.length === 0) return notFound();
+    if (rows.length === 0) return notFound(lang);
     return Response.json(
       { ok: true, place: serializePlace(rows[0]) },
       { status: 200 },
     );
   } catch (err) {
-    if (isMissingTableError(err)) return placesUnavailable();
-    return dbErrorResponse(err);
+    if (isMissingTableError(err)) return placesUnavailable(lang);
+    return dbErrorResponse(err, lang);
   }
 }
 
@@ -71,6 +74,7 @@ export async function PATCH(request, context) {
 // ---------------------------------------------------------------------------
 
 export async function DELETE(request, context) {
+  const lang = await getServerLang();
   const auth = await requireCustomer(request);
   if (auth.error) return auth.error;
   const { id } = await context.params;
@@ -81,10 +85,10 @@ export async function DELETE(request, context) {
         RETURNING id`,
       [id, auth.customer.id],
     );
-    if (rows.length === 0) return notFound();
+    if (rows.length === 0) return notFound(lang);
     return Response.json({ ok: true }, { status: 200 });
   } catch (err) {
-    if (isMissingTableError(err)) return placesUnavailable();
-    return dbErrorResponse(err);
+    if (isMissingTableError(err)) return placesUnavailable(lang);
+    return dbErrorResponse(err, lang);
   }
 }

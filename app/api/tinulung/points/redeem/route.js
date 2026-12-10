@@ -21,11 +21,14 @@ import {
   POINTS_REDEEM_VALUE,
   dbErrorResponse,
 } from "../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../lib/i18n/server";
+import { serverErr } from "../../../../lib/i18n/server-errors";
 import { requireCustomer } from "../../../../lib/tinulung-auth.js";
 import { withTransaction } from "../../../../lib/tinulung-db.js";
 import { isMissingTableError } from "../../../../lib/tinulung-gateway.js";
 
 export async function POST(request) {
+  const lang = await getServerLang();
   const auth = await requireCustomer(request);
   if (auth.error) return auth.error;
   const body = await readJson(request);
@@ -35,12 +38,12 @@ export async function POST(request) {
     points < POINTS_REDEEM_UNIT ||
     points % POINTS_REDEEM_UNIT !== 0
   ) {
-    return fail("Jumlah poin minimal 100 dan kelipatan 100.", 400, "INVALID_POINTS");
+    return fail(serverErr(lang, "srv.points.redeem_invalid"), 400, "INVALID_POINTS");
   }
   const clientKey = String(body.idempotency_key ?? "").trim();
   if (!clientKey) {
     return fail(
-      "idempotency_key wajib diisi (dari klien, unik per percobaan penukaran).",
+      serverErr(lang, "srv.points.redeem_key_required"),
       400,
       "INVALID_BODY",
     );
@@ -71,7 +74,7 @@ export async function POST(request) {
       }
       const balanceBefore = await pointsBalance(client, userId);
       if (balanceBefore < points) {
-        return { error: fail("Poin tidak cukup untuk penukaran ini.", 409, "INSUFFICIENT_POINTS") };
+        return { error: fail(serverErr(lang, "srv.points.insufficient"), 409, "INSUFFICIENT_POINTS") };
       }
       const rupiah = (points / POINTS_REDEEM_UNIT) * POINTS_REDEEM_VALUE;
       const entry = await awardPoints(client, {
@@ -124,8 +127,8 @@ export async function POST(request) {
     });
   } catch (err) {
     if (isMissingTableError(err)) {
-      return fail("Sistem poin belum tersedia.", 503, "POINTS_NOT_AVAILABLE");
+      return fail(serverErr(lang, "srv.points.unavailable"), 503, "POINTS_NOT_AVAILABLE");
     }
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

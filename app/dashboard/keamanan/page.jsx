@@ -632,8 +632,8 @@ export default function DashboardKeamanan() {
               <div className="sec-session" key={s.id || `${s.device}-${s.created_at}`}>
                 <div className="sec-session-main">
                   <strong>{s.device || t("dash.security.session.unknown")}</strong>
-                  <span>{t("dash.security.session.signedIn").replace("{time}", formatDateTime(s.created_at))}</span>
-                  {s.last_used_at && <span>{t("dash.security.session.lastActive").replace("{time}", formatDateTime(s.last_used_at))}</span>}
+                  <span>{t("dash.security.session.signedIn").replace("{time}", formatDateTime(s.created_at, lang))}</span>
+                  {s.last_used_at && <span>{t("dash.security.session.lastActive").replace("{time}", formatDateTime(s.last_used_at, lang))}</span>}
                 </div>
                 {s.is_current && <span className="badge">{t("dash.security.session.current")}</span>}
                 {status && <span className="sec-status-pill">{status}</span>}

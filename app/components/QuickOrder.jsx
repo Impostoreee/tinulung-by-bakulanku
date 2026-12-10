@@ -889,7 +889,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           <p className="sheet-sub">{t("order.scheduledSub")}</p>
           <div className="qo-summary">
             <p><strong>{scheduledOrder.serviceLabel}</strong></p>
-            <p>{t("order.sumPickupTime").replace("{value}", formatDateTime(scheduledOrder.when))}</p>
+            <p>{t("order.sumPickupTime").replace("{value}", formatDateTime(scheduledOrder.when, lang))}</p>
             <p>{t("order.sumPickup").replace("{value}", pickup)}</p>
             <p>{t("order.sumDest").replace("{value}", dest)}</p>
             <p>{t("order.sumDistance").replace("{value}", routeKm != null ? `${kmText(routeKm)} km` : t("order.sumDistanceEst").replace("{km}", kmText(km)))}{routeMinutes ? ` · ±${routeMinutes} ${t("order.minutesUnit")}` : ""}</p>

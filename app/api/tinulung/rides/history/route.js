@@ -5,10 +5,12 @@
 // - admin (sesi ADMIN): semua; boleh filter ?customer_id= / ?driver_id=.
 // ?status= & ?page= & ?limit=.
 import { ok, fail, pagination, pageMeta, serializeOrder, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../lib/i18n/server";
 import { requireCustomerOrDriver, getCustomer, getDriver, isAdmin } from "../../../../lib/tinulung-auth.js";
 import { query } from "../../../../lib/tinulung-db.js";
 
 export async function GET(request) {
+  const lang = await getServerLang();
   const auth = await requireCustomerOrDriver(request);
   if (auth.error) return auth.error;
   const params = new URL(request.url).searchParams;
@@ -60,6 +62,6 @@ export async function GET(request) {
       pagination: pageMeta(page, limit, totalRes.rows[0]?.total ?? 0),
     });
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

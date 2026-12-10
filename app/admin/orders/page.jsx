@@ -1,7 +1,11 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import AdminPinGate from "../../components/AdminPinGate";
+import LanguageSheet from "../../components/LanguageSheet";
+import ServiceIcon from "../../components/ServiceIcon";
+import { useLanguage } from "../../components/LanguageProvider";
 import { apiFetch, statusLabel, formatDateTime, maskPhone } from "../../lib/tinulung-api";
+import { tAdmin } from "../../lib/i18n/admin";
 
 // Admin — order live + detail. GET /api/tinulung/admin/orders (default
 // hanya order live: SEARCHING / ASSIGNED / ARRIVED / IN_TRIP).
@@ -18,6 +22,9 @@ export default function AdminOrders() {
 }
 
 function OrdersBody({ pin }) {
+  const { lang } = useLanguage();
+  const t = (key) => tAdmin(lang, key);
+  const [showLang, setShowLang] = useState(false);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [apiDown, setApiDown] = useState(false);
@@ -49,29 +56,35 @@ function OrdersBody({ pin }) {
 
   return (
     <>
-      <h1>Order live</h1>
-      <p className="lead">Order yang sedang berjalan (mencari driver sampai dalam perjalanan).</p>
-      {loading && <p>Memuat order live…</p>}
-      {apiDown && <p className="sheet-hint">Order live belum bisa dimuat — layanan admin belum aktif.</p>}
-      {!loading && !apiDown && orders.length === 0 && <p>Tidak ada order live saat ini.</p>}
+      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <button type="button" className="ao-lang" onClick={() => setShowLang(true)} aria-label={t("adm.lang.choose")}>
+          <ServiceIcon name="languages" size={18} /> {lang === "en" ? t("adm.lang.en") : t("adm.lang.id")}
+        </button>
+      </div>
+      <LanguageSheet open={showLang} onClose={() => setShowLang(false)} />
+      <h1>{t("adm.ord.title")}</h1>
+      <p className="lead">{t("adm.ord.lead")}</p>
+      {loading && <p>{t("adm.ord.loading")}</p>}
+      {apiDown && <p className="sheet-hint">{t("adm.ord.apiDown")}</p>}
+      {!loading && !apiDown && orders.length === 0 && <p>{t("adm.ord.empty")}</p>}
       {orders.map((o) => (
         <div className="card" key={o.id} style={{ marginBottom: "1rem" }}>
-          <p><strong>{o.id}</strong> — {statusLabel(o.status)}</p>
+          <p><strong>{o.id}</strong> — {statusLabel(o.status, lang)}</p>
           <p>{o.service_type || ""} {o.variant ? `· ${o.variant}` : ""} · {o.pickup_address || ""} → {o.destination_address || ""}</p>
-          <p>{formatDateTime(o.created_at)} · Bayar {o.payment_method || "—"}</p>
+          <p>{formatDateTime(o.created_at, lang)} · {t("adm.ord.pay")} {o.payment_method || "—"}</p>
           <button type="button" className="btn btn-ghost" onClick={() => toggleDetail(o)}>
-            {openId === o.id ? "Tutup detail" : "Lihat detail"}
+            {openId === o.id ? t("adm.ord.closeDetail") : t("adm.ord.viewDetail")}
           </button>
           {openId === o.id && detail && (
             <div style={{ marginTop: "1rem", borderTop: "1px solid var(--line)", paddingTop: "1rem" }}>
-              {detailLoading && <p>Memuat detail…</p>}
-              <p>Penumpang: {detail.customer_name || "—"} · {maskPhone(detail.customer_phone)}</p>
-              <p>Driver: {detail.driver_id ? `sudah ditugaskan (ID ${detail.driver_id})` : "Belum ada driver"}</p>
-              <p>Jemput: {detail.pickup_address || "—"}</p>
-              <p>Tujuan: {detail.destination_address || "—"}</p>
-              <p>Jarak: {detail.distance_km != null ? `${detail.distance_km} km` : "—"}{detail.duration_min != null ? ` · ±${detail.duration_min} menit` : ""}</p>
-              <p>Total: {detail.total_fare != null ? `Rp${Number(detail.total_fare).toLocaleString("id-ID")}` : "—"}</p>
-              <p>Versi: {detail.version ?? "—"} · Dibuat: {formatDateTime(detail.created_at)} · Diubah: {formatDateTime(detail.updated_at)}</p>
+              {detailLoading && <p>{t("adm.ord.detailLoading")}</p>}
+              <p>{t("adm.ord.passenger")}: {detail.customer_name || "—"} · {maskPhone(detail.customer_phone)}</p>
+              <p>{t("adm.ord.driver")}: {detail.driver_id ? t("adm.ord.driverAssigned").replace("{id}", String(detail.driver_id)) : t("adm.ord.driverNone")}</p>
+              <p>{t("adm.ord.pickup")}: {detail.pickup_address || "—"}</p>
+              <p>{t("adm.ord.destination")}: {detail.destination_address || "—"}</p>
+              <p>{t("adm.ord.distance")}: {detail.distance_km != null ? `${detail.distance_km} km` : "—"}{detail.duration_min != null ? ` · ±${detail.duration_min} ${t("adm.ord.minutes")}` : ""}</p>
+              <p>{t("adm.ord.total")}: {detail.total_fare != null ? `Rp${Number(detail.total_fare).toLocaleString("id-ID")}` : "—"}</p>
+              <p>{t("adm.ord.version")}: {detail.version ?? "—"} · {t("adm.ord.created")}: {formatDateTime(detail.created_at, lang)} · {t("adm.ord.updated")}: {formatDateTime(detail.updated_at, lang)}</p>
             </div>
           )}
         </div>

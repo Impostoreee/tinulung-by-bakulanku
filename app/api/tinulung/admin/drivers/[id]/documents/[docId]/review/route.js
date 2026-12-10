@@ -11,22 +11,25 @@
 // driver REJECTED; selain itu PENDING. SUSPENDED tidak disentuh.
 // Satu transaksi: update dokumen + turunan status + kembalikan keduanya.
 import { ok, fail, readJson, serializeDriverDocument, serializeDriver, refreshDriverStatus, dbErrorResponse } from "../../../../../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../../../../../lib/i18n/server";
+import { serverErr } from "../../../../../../../../lib/i18n/server-errors";
 import { requireAdmin } from "../../../../../../../../lib/tinulung-auth.js";
 import { withTransaction } from "../../../../../../../../lib/tinulung-db.js";
 import { DOC_STATUSES } from "../../../../../../../../lib/tinulung-helpers.js";
 
 export async function POST(request, context) {
+  const lang = await getServerLang();
   const auth = await requireAdmin(request);
   if (auth.error) return auth.error;
   const { id, docId } = await context.params;
   const body = await readJson(request);
   const status = String(body.status ?? "").trim().toUpperCase();
   if (!DOC_STATUSES.includes(status) || status === "PENDING") {
-    return fail("status harus APPROVED, REJECTED, atau EXPIRED.", 400, "INVALID_STATUS");
+    return fail(serverErr(lang, "srv.admin.doc_review_status"), 400, "INVALID_STATUS");
   }
   const reason = String(body.reason ?? body.rejection_reason ?? "").trim();
   if (status === "REJECTED" && reason.length < 3) {
-    return fail("Alasan penolakan wajib diisi (min. 3 karakter) supaya driver tahu apa yang harus diperbaiki.", 400, "REASON_REQUIRED");
+    return fail(serverErr(lang, "srv.admin.doc_review_reason"), 400, "REASON_REQUIRED");
   }
   try {
     const result = await withTransaction(async (client) => {
@@ -50,19 +53,19 @@ export async function POST(request, context) {
       );
       return { document, driverStatus, driver: driverRes.rows[0] ?? null };
     });
-    if (!result) return fail("Dokumen tidak ditemukan untuk driver ini.", 404, "NOT_FOUND");
+    if (!result) return fail(serverErr(lang, "srv.admin.doc_not_found"), 404, "NOT_FOUND");
     return ok({
       document: serializeDriverDocument(result.document),
       driver: serializeDriver(result.driver, { selfOrAdmin: true }),
       driver_status: result.driverStatus,
       note:
         result.driverStatus === "APPROVED"
-          ? "Semua dokumen wajib disetujui — driver kini APPROVED dan bisa menerima order."
+          ? serverErr(lang, "srv.admin.doc_review_approved")
           : result.driverStatus === "REJECTED"
-            ? "Ada dokumen wajib ditolak — status driver menjadi REJECTED sampai driver mengunggah ulang dokumen itu."
-            : "Status driver menjadi PENDING (masih ada dokumen wajib yang belum disetujui).",
+            ? serverErr(lang, "srv.admin.doc_review_rejected")
+            : serverErr(lang, "srv.admin.doc_review_pending"),
     });
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

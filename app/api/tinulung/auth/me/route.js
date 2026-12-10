@@ -11,8 +11,25 @@
 //   TIDAK bisa diubah dari sini. 409 PHONE_TAKEN bila nomor dipakai akun
 //   lain. Hanya pelanggan, hanya profilnya sendiri (anti-IDOR).
 import { ok, fail, readJson, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../lib/i18n/server";
+import { serverErr } from "../../../../lib/i18n/server-errors";
 import { requireAuth, requireCustomer, publicUser } from "../../../../lib/tinulung-auth.js";
 import { updateProfile } from "../../../../lib/tinulung-profile.js";
+
+// Kode error tinulung-profile.js / tinulung-otp.js -> kunci kamus
+// (pesan asalnya di lib, tidak boleh diedit batch ini).
+const PROFILE_CODE_KEYS = {
+  INVALID_NAME: "srv.profile.name_invalid",
+  NOTHING_TO_UPDATE: "srv.profile.nothing_to_update",
+  INVALID_PHONE: "srv.otp.invalid_phone",
+  UNAUTHORIZED: "srv.profile.account_not_found",
+  OTP_REQUIRED: "srv.profile.otp_required",
+  INVALID_BODY: "srv.otp.invalid_body",
+  NO_ACTIVE_CODE: "srv.otp.no_active_code",
+  WRONG_CODE: "srv.otp.wrong_code",
+  RATE_LIMITED: "srv.otp.too_many_attempts",
+  PHONE_TAKEN: "srv.profile.phone_taken",
+};
 
 export async function GET(request) {
   const auth = await requireAuth(request);
@@ -21,6 +38,7 @@ export async function GET(request) {
 }
 
 export async function PATCH(request) {
+  const lang = await getServerLang();
   const auth = await requireCustomer(request);
   if (auth.error) return auth.error;
   const body = await readJson(request);
@@ -33,8 +51,13 @@ export async function PATCH(request) {
     return ok({ user: result.user, phone_changed: result.phone_changed });
   } catch (err) {
     if (err && err.status) {
-      return fail(err.message, err.status, err.code ?? null);
+      const key = PROFILE_CODE_KEYS[err.code];
+      return fail(
+        key ? serverErr(lang, key) : err.message,
+        err.status,
+        err.code ?? null,
+      );
     }
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

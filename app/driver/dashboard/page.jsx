@@ -6,6 +6,9 @@ import {
   apiFetch, getDriverSession, setDriverSession,
   statusLabel, formatDateTime, driverHeaders,
 } from "../../lib/tinulung-api";
+import { useLanguage } from "../../components/LanguageProvider";
+import { driverDict } from "../../lib/i18n/driver";
+import LanguageChip from "../LanguageChip";
 import FreshnessBadge from "../../components/FreshnessBadge";
 import OrderChat from "../../components/OrderChat";
 import DriverOfferCard from "../../components/DriverOfferCard";
@@ -45,7 +48,17 @@ function approxMeters(a, b) {
 // total & hari ini + bulan ini + riwayat mutasi DRIVER_PAYABLE.
 // Pendapatan HANYA tampil di portal driver — tidak pernah di
 // halaman pelanggan.
+//
+// Dua bahasa (10 Des 2026, i18n batch kedua): kamus drv.* di
+// app/lib/i18n/driver.js lewat helper td(); bahasa aktif diteruskan ke
+// statusLabel()/formatDateTime() dari tinulung-api.
 export default function DriverDashboard() {
+  const { lang } = useLanguage();
+  const td = (key, vars) => {
+    let s = driverDict[lang]?.[key] ?? driverDict.id[key] ?? key;
+    if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
+    return s;
+  };
   const [driver, setDriver] = useState(null);
   const [profile, setProfile] = useState(null); // {name, vehicle_brand, vehicle_plate}
   const [driverIdInput, setDriverIdInput] = useState("");
@@ -225,9 +238,9 @@ export default function DriverDashboard() {
   async function refreshGps() {
     setGpsError("");
     const pos = await readGeolocation();
-    if (!pos) { setGpsError("Lokasi tidak bisa dibaca — izinkan akses lokasi di browser."); return; }
+    if (!pos) { setGpsError(td("drv.dash.gpsError")); return; }
     const r = await postLocation(pos.coords.latitude, pos.coords.longitude, online, bearingFromFix(pos));
-    if (!r.ok) setMsg("Lokasi terbaca, tapi belum terkirim — layanan lokasi belum aktif.");
+    if (!r.ok) setMsg(td("drv.dash.gpsNotSent"));
   }
 
   async function toggleOnline() {
@@ -236,18 +249,18 @@ export default function DriverDashboard() {
     setGpsError("");
     const pos = await readGeolocation();
     if (!pos) {
-      setMsg("Status ONLINE butuh lokasi GPS — izinkan akses lokasi di browser, lalu coba lagi.");
+      setMsg(td("drv.dash.onlineNeedGps"));
       return;
     }
     const r = await postLocation(pos.coords.latitude, pos.coords.longitude, next, bearingFromFix(pos));
     if (!r.ok) {
       setMsg(r.error === "unavailable"
-        ? "Status ONLINE belum bisa diubah — layanan driver belum aktif."
-        : `Gagal mengubah status: ${r.error}`);
+        ? td("drv.dash.onlineFail")
+        : td("drv.dash.onlineFailGeneric", { error: r.error }));
       return;
     }
     setOnline(next);
-    setMsg(next ? "Kamu ONLINE — siap menerima order." : "Kamu OFFLINE — order tidak akan masuk.");
+    setMsg(next ? td("drv.dash.onlineOn") : td("drv.dash.onlineOff"));
   }
 
   async function updateOrderStatus(nextStatus) {
@@ -258,85 +271,91 @@ export default function DriverDashboard() {
       body: { to_status: nextStatus, version: activeOrder.version },
     });
     if (r.ok) {
-      setMsg(`Status order diubah: ${statusLabel(nextStatus)}.`);
+      setMsg(td("drv.dash.statusChanged", { status: statusLabel(nextStatus, lang) }));
       loadAll(driver.id);
     } else {
-      setMsg(r.error === "unavailable" ? "Status order belum bisa diubah — layanan order belum aktif." : `Gagal: ${r.error}`);
+      setMsg(r.error === "unavailable" ? td("drv.dash.statusFail") : td("drv.dash.statusFailGeneric", { error: r.error }));
     }
   }
 
   if (!driver) {
     return (
       <>
-        <h1>Dashboard driver</h1>
-        <p className="lead">Masukkan ID driver kamu untuk masuk ke dashboard.</p>
+        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "0.75rem" }}>
+          <LanguageChip />
+        </div>
+        <h1>{td("drv.dash.title")}</h1>
+        <p className="lead">{td("drv.dash.enterIdLead")}</p>
         <form onSubmit={saveDriverId} className="card" style={{ maxWidth: 480 }}>
-          <div className="field"><label>ID driver</label><input value={driverIdInput} onChange={(e) => setDriverIdInput(e.target.value)} placeholder="ID dari pendaftaran" /></div>
-          <button className="btn" type="submit">Masuk dashboard</button>
+          <div className="field"><label>{td("drv.dash.idLabel")}</label><input value={driverIdInput} onChange={(e) => setDriverIdInput(e.target.value)} placeholder={td("drv.dash.idPh")} /></div>
+          <button className="btn" type="submit">{td("drv.dash.enter")}</button>
         </form>
-        <p>Belum daftar? <Link href="/driver/daftar">Daftar jadi driver</Link> · <Link href="/driver/dokumen">Dokumen</Link></p>
+        <p>{td("drv.dash.notRegistered")} <Link href="/driver/daftar">{td("drv.dash.registerHere")}</Link> · <Link href="/driver/dokumen">{td("drv.dash.documents")}</Link></p>
       </>
     );
   }
 
   return (
     <>
-      <h1>Dashboard driver</h1>
+      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "0.75rem" }}>
+        <LanguageChip />
+      </div>
+      <h1>{td("drv.dash.title")}</h1>
       <p className="lead">ID: {driver.id}{driver.name ? ` · ${driver.name}` : ""}</p>
       {profile && (profile.vehicle_brand || profile.vehicle_plate) && (
         <p className="lead">
-          Kendaraan: {profile.vehicle_brand || "—"}
-          {profile.vehicle_plate ? ` · Plat ${profile.vehicle_plate}` : ""}
-          {profile.vehicle_category === "comfort" ? " · Motor besar (Comfort)" : ""}
+          {td("drv.dash.vehicle")}: {profile.vehicle_brand || "—"}
+          {profile.vehicle_plate ? ` · ${td("drv.dash.plate")} ${profile.vehicle_plate}` : ""}
+          {profile.vehicle_category === "comfort" ? ` · ${td("drv.dash.comfortTag")}` : ""}
         </p>
       )}
       {msg && <p>{msg}</p>}
-      {loading && <p>Memuat dashboard…</p>}
-      {apiDown && <p className="sheet-hint">Dashboard belum tersambung — layanan driver belum aktif. Data di bawah ini akan muncul begitu layanan berjalan.</p>}
+      {loading && <p>{td("drv.dash.loading")}</p>}
+      {apiDown && <p className="sheet-hint">{td("drv.dash.apiDown")}</p>}
 
       <DriverOfferCard onRespond={() => loadAll(driver.id)} />
 
       <div className="grid grid-2">
         <div className="card">
-          <h3 style={{ marginTop: 0 }}>Status narik</h3>
+          <h3 style={{ marginTop: 0 }}>{td("drv.dash.onlineTitle")}</h3>
           <p>
             <button type="button" className={"btn " + (online ? "" : "btn-ghost")} onClick={toggleOnline} style={{ minWidth: 160 }}>
               {online ? "● ONLINE" : "○ OFFLINE"}
             </button>
           </p>
-          <p>{online ? "Kamu sedang ONLINE dan bisa menerima order." : "Kamu OFFLINE — nyalakan untuk menerima order. Mengubah status butuh lokasi GPS."}</p>
-          <p><Link href="/driver/dokumen">Periksa dokumen →</Link></p>
+          <p>{online ? td("drv.dash.onlineText") : td("drv.dash.offlineText")}</p>
+          <p><Link href="/driver/dokumen">{td("drv.dash.checkDocs")}</Link></p>
         </div>
         <div className="card">
-          <h3 style={{ marginTop: 0 }}>Lokasi GPS terakhir</h3>
+          <h3 style={{ marginTop: 0 }}>{td("drv.dash.gpsTitle")}</h3>
           {gps ? (
             <>
               <p>{gps.lat.toFixed(5)}, {gps.lng.toFixed(5)}</p>
-              {gps.bearing != null && <p>Arah: {Math.round(gps.bearing)}° (0° = utara)</p>}
+              {gps.bearing != null && <p>{td("drv.dash.gpsBearing", { deg: Math.round(gps.bearing) })}</p>}
               <p><FreshnessBadge updatedAt={gps.updated_at} serverFreshness={gps.freshness} /></p>
             </>
           ) : (
-            <p>Lokasi belum tersedia.</p>
+            <p>{td("drv.dash.gpsNone")}</p>
           )}
           {gpsError && <p>{gpsError}</p>}
-          <button type="button" className="btn btn-ghost" onClick={refreshGps}>Perbarui lokasi saya</button>
+          <button type="button" className="btn btn-ghost" onClick={refreshGps}>{td("drv.dash.refreshGps")}</button>
           {tripActive && (
-            <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>Lokasi dikirim otomatis tiap 10 detik selama trip aktif — pelanggan melihat posisimu langsung di peta.</p>
+            <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{td("drv.dash.gpsAuto")}</p>
           )}
         </div>
       </div>
 
-      <h2>Order aktif</h2>
-      {!activeOrder && <p>Tidak ada order aktif saat ini.</p>}
+      <h2>{td("drv.dash.activeTitle")}</h2>
+      {!activeOrder && <p>{td("drv.dash.noActive")}</p>}
       {activeOrder && (
         <div className="card">
-          <p><strong>{activeOrder.service_type || ""} · {activeOrder.variant || ""}</strong> — {statusLabel(activeOrder.status)}</p>
+          <p><strong>{activeOrder.service_type || ""} · {activeOrder.variant || ""}</strong> — {statusLabel(activeOrder.status, lang)}</p>
           <p>{activeOrder.pickup_address || ""} → {activeOrder.destination_address || ""}</p>
-          <p>Total {activeOrder.total_fare != null ? rupiah(activeOrder.total_fare) : "—"} · Bayar {activeOrder.payment_method || "—"}</p>
+          <p>{td("drv.dash.fareTotal")} {activeOrder.total_fare != null ? rupiah(activeOrder.total_fare) : "—"} · {td("drv.dash.payBy")} {activeOrder.payment_method || "—"}</p>
           <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-            {activeOrder.status === "ASSIGNED" && <button className="btn" onClick={() => updateOrderStatus("ARRIVED")}>Saya sudah tiba</button>}
-            {activeOrder.status === "ARRIVED" && <button className="btn" onClick={() => updateOrderStatus("IN_TRIP")}>Mulai perjalanan</button>}
-            {activeOrder.status === "IN_TRIP" && <button className="btn" onClick={() => updateOrderStatus("COMPLETED")}>Selesaikan perjalanan</button>}
+            {activeOrder.status === "ASSIGNED" && <button className="btn" onClick={() => updateOrderStatus("ARRIVED")}>{td("drv.dash.arrived")}</button>}
+            {activeOrder.status === "ARRIVED" && <button className="btn" onClick={() => updateOrderStatus("IN_TRIP")}>{td("drv.dash.startTrip")}</button>}
+            {activeOrder.status === "IN_TRIP" && <button className="btn" onClick={() => updateOrderStatus("COMPLETED")}>{td("drv.dash.completeTrip")}</button>}
           </div>
           {["ASSIGNED", "ARRIVED", "IN_TRIP"].includes((activeOrder.status || "").toUpperCase()) && (
             <div style={{ marginTop: "1rem" }}>
@@ -346,21 +365,21 @@ export default function DriverDashboard() {
         </div>
       )}
 
-      <h2>Pendapatan (dari ledger)</h2>
+      <h2>{td("drv.dash.earningsTitle")}</h2>
       <div className="card">
         {earnings ? (
           <>
             <p style={{ fontSize: "1.6rem", fontWeight: 800, margin: "0.25rem 0" }}>{rupiah(earnings.balance_payable ?? 0)}</p>
-            <p>Saldo hak driver yang tercatat (belum ditarik).</p>
-            <p>Hari ini: <strong>{rupiah(earnings.earned_today ?? 0)}</strong> · {earnings.trips_today ?? 0} trip · Bulan ini: <strong>{rupiah(earnings.earned_this_month ?? 0)}</strong> · Total: <strong>{rupiah(earnings.total_earned ?? 0)}</strong> ({earnings.trips_paid ?? 0} trip dibayar)</p>
-            {(earnings.refunded ?? 0) > 0 && <p>Dipotong karena refund pembatalan: {rupiah(earnings.refunded)}.</p>}
-            <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{earnings.payout_note || "Penarikan pendapatan belum tersedia — angka di atas adalah catatan ledger, bukan uang yang sudah ditransfer."}</p>
+            <p>{td("drv.dash.balanceNote")}</p>
+            <p>{td("drv.dash.today")}: <strong>{rupiah(earnings.earned_today ?? 0)}</strong> · {(earnings.trips_today ?? 0) === 1 ? td("drv.dash.tripOne", { n: earnings.trips_today ?? 0 }) : td("drv.dash.tripMany", { n: earnings.trips_today ?? 0 })} · {td("drv.dash.thisMonth")}: <strong>{rupiah(earnings.earned_this_month ?? 0)}</strong> · {td("drv.dash.total")}: <strong>{rupiah(earnings.total_earned ?? 0)}</strong> ({(earnings.trips_paid ?? 0) === 1 ? td("drv.dash.paidOne", { n: earnings.trips_paid ?? 0 }) : td("drv.dash.paidMany", { n: earnings.trips_paid ?? 0 })})</p>
+            {(earnings.refunded ?? 0) > 0 && <p>{td("drv.dash.refunded", { amount: rupiah(earnings.refunded) })}</p>}
+            <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{earnings.payout_note || td("drv.dash.payoutDefault")}</p>
             {Array.isArray(earnings.entries) && earnings.entries.length > 0 && (
               <>
-                <h3 style={{ marginBottom: "0.25rem" }}>Mutasi terakhir</h3>
+                <h3 style={{ marginBottom: "0.25rem" }}>{td("drv.dash.recentTitle")}</h3>
                 {earnings.entries.slice(0, 5).map((e) => (
                   <p key={e.id} style={{ fontSize: "0.9rem", margin: "0.25rem 0" }}>
-                    {formatDateTime(e.created_at)} · {e.description || e.ref_type || ""} ·{" "}
+                    {formatDateTime(e.created_at, lang)} · {e.description || e.ref_type || ""} ·{" "}
                     <span style={{ color: e.amount >= 0 ? "#0a7d3b" : "#c0392b" }}>
                       {e.amount >= 0 ? "+" : "−"}{rupiah(Math.abs(e.amount))}
                     </span>
@@ -369,24 +388,24 @@ export default function DriverDashboard() {
               </>
             )}
             {(!earnings.entries || earnings.entries.length === 0) && (
-              <p>Belum ada pendapatan — mutasi akan muncul di sini setelah trip selesai dan dibayar dari Saldo.</p>
+              <p>{td("drv.dash.noEarnings")}</p>
             )}
           </>
         ) : (
           <>
-            <p>Data pendapatan dari ledger belum bisa dibaca{earningsError && earningsError !== "unavailable" ? `: ${earningsError}` : " — layanan pendapatan belum aktif"}. Bagian ini akan menampilkan total pendapatanmu begitu layanan berjalan.</p>
-            <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>Pendapatan dihitung dari catatan ledger, bukan dari saldo yang bisa diubah manual.</p>
+            <p>{earningsError && earningsError !== "unavailable" ? td("drv.dash.earningsErr", { error: earningsError }) : td("drv.dash.earningsDown")}</p>
+            <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{td("drv.dash.earningsNote")}</p>
           </>
         )}
       </div>
 
-      <h2>Riwayat trip</h2>
-      {trips.length === 0 && <p>Belum ada trip selesai.</p>}
+      <h2>{td("drv.dash.tripsTitle")}</h2>
+      {trips.length === 0 && <p>{td("drv.dash.noTrips")}</p>}
       {trips.slice(0, 20).map((t) => (
         <div className="card" key={t.id}>
-          <p><strong>{t.service_type || ""} · {t.variant || ""}</strong> — {statusLabel(t.status)}</p>
+          <p><strong>{t.service_type || ""} · {t.variant || ""}</strong> — {statusLabel(t.status, lang)}</p>
           <p>{t.pickup_address || ""} → {t.destination_address || ""}</p>
-          <p>{formatDateTime(t.updated_at || t.created_at)} · {t.total_fare != null ? rupiah(t.total_fare) : ""}</p>
+          <p>{formatDateTime(t.updated_at || t.created_at, lang)} · {t.total_fare != null ? rupiah(t.total_fare) : ""}</p>
         </div>
       ))}
     </>

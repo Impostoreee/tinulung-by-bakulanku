@@ -7,15 +7,18 @@
 // hasil yang sama tanpa memotong dua kali.
 // Respons TIDAK menyertakan bagi hasil driver (disembunyikan dari pelanggan).
 import { ok, fail, readJson, ledgerBalance, insertLedger, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../lib/i18n/server";
+import { serverErr } from "../../../../lib/i18n/server-errors";
 import { requireCustomer } from "../../../../lib/tinulung-auth.js";
 import { withTransaction } from "../../../../lib/tinulung-db.js";
 
 export async function POST(request) {
+  const lang = await getServerLang();
   const auth = await requireCustomer(request);
   if (auth.error) return auth.error;
   const body = await readJson(request);
   const orderId = body.order_id;
-  if (!orderId) return fail("order_id wajib diisi.", 400, "INVALID_BODY");
+  if (!orderId) return fail(serverErr(lang, "srv.order.id_required"), 400, "INVALID_BODY");
   try {
     const result = await withTransaction(async (client) => {
       const { rows } = await client.query(
@@ -23,20 +26,20 @@ export async function POST(request) {
         [orderId],
       );
       const order = rows[0];
-      if (!order) return { error: fail("Order tidak ditemukan.", 404, "NOT_FOUND") };
+      if (!order) return { error: fail(serverErr(lang, "srv.order.not_found"), 404, "NOT_FOUND") };
       if (order.customer_id !== auth.customer.id) {
-        return { error: fail("Hanya pemilik order yang boleh membayar.", 403, "FORBIDDEN") };
+        return { error: fail(serverErr(lang, "srv.wallet.pay_only_owner"), 403, "FORBIDDEN") };
       }
       if (order.status !== "COMPLETED") {
         return {
-          error: fail(`Order ${order.status} belum bisa dibayar Saldo (bayar setelah COMPLETED).`, 409, "INVALID_STATUS"),
+          error: fail(serverErr(lang, "srv.wallet.pay_wrong_status", { status: order.status }), 409, "INVALID_STATUS"),
         };
       }
       if (!order.driver_id) {
-        return { error: fail("Order tanpa driver tidak bisa dibayar Saldo.", 409, "NO_DRIVER") };
+        return { error: fail(serverErr(lang, "srv.wallet.pay_no_driver"), 409, "NO_DRIVER") };
       }
       const total = Number(order.total_fare) || 0;
-      if (total <= 0) return { error: fail("Total fare tidak valid.", 409, "INVALID_FARE") };
+      if (total <= 0) return { error: fail(serverErr(lang, "srv.wallet.pay_invalid_fare"), 409, "INVALID_FARE") };
 
       // Idempotency: sudah dibayar -> kembalikan hasil yang sama.
       const existing = await client.query(
@@ -51,7 +54,10 @@ export async function POST(request) {
       if (balance < total) {
         return {
           error: fail(
-            `Saldo tidak cukup (saldo Rp${balance.toLocaleString("id-ID")}, butuh Rp${total.toLocaleString("id-ID")}).`,
+            serverErr(lang, "srv.wallet.pay_insufficient", {
+              balance: balance.toLocaleString("id-ID"),
+              total: total.toLocaleString("id-ID"),
+            }),
             402,
             "INSUFFICIENT_BALANCE",
           ),
@@ -97,6 +103,6 @@ export async function POST(request) {
     if (result.error) return result.error;
     return ok(result.data);
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

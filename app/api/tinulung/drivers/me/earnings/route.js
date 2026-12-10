@@ -15,10 +15,13 @@
 // (95/5) — hanya hak driver sendiri. Endpoint ini HANYA untuk driver;
 // penumpang tidak punya akses (route pelanggan tidak memanggilnya).
 import { ok, pagination, pageMeta, serializeLedgerEntry, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../../lib/i18n/server";
+import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { requireDriver } from "../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../lib/tinulung-db.js";
 
 export async function GET(request) {
+  const lang = await getServerLang();
   const auth = await requireDriver(request);
   if (auth.error) return auth.error;
   const driverId = auth.driver.id;
@@ -65,12 +68,11 @@ export async function GET(request) {
       // Catatan jujur: penarikan belum ada — saldo di sini hanya
       // catatan ledger, bukan uang yang sudah ditransfer.
       payout_available: false,
-      payout_note:
-        "Penarikan pendapatan belum tersedia — angka di atas adalah catatan ledger (hak driver yang tercatat), bukan uang yang sudah ditransfer.",
+      payout_note: serverErr(lang, "srv.driver.payout_note"),
       entries: recent.rows.map(serializeLedgerEntry),
       pagination: pageMeta(page, limit, totalRes.rows[0]?.total ?? 0),
     });
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

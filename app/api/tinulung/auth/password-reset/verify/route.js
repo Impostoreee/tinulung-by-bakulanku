@@ -9,23 +9,31 @@
 // (aturan yang sama dengan OTP login: hash, 5 menit, maks 5 percobaan,
 // sekali pakai). OTP login TIDAK bisa dipakai di sini (purpose berbeda).
 import { ok, fail, readJson, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../../lib/i18n/server";
+import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { verifyResetOtp } from "../../../../../lib/tinulung-password-reset.js";
 
 export async function POST(request) {
+  const lang = await getServerLang();
   const body = await readJson(request);
   try {
     const result = await verifyResetOtp(body.identifier, body.code);
     return ok({
       reset_token: result.resetToken,
       expires_in: result.expires_in,
-      message: "Kode benar. Masukkan kata sandi baru.",
+      message: serverErr(lang, "srv.reset.code_ok"),
     });
   } catch (err) {
-    if (err.code === "INVALID_BODY") return fail(err.message, 400, err.code);
-    if (err.code === "INVALID_PURPOSE") return fail(err.message, 400, err.code);
-    if (err.code === "NO_ACTIVE_CODE") return fail(err.message, 400, err.code);
-    if (err.code === "WRONG_CODE") return fail(err.message, 401, err.code);
-    if (err.code === "RATE_LIMITED") return fail(err.message, 429, err.code);
-    return dbErrorResponse(err);
+    if (err.code === "INVALID_BODY")
+      return fail(serverErr(lang, "srv.otp.invalid_body"), 400, err.code);
+    if (err.code === "INVALID_PURPOSE")
+      return fail(serverErr(lang, "srv.otp.invalid_purpose"), 400, err.code);
+    if (err.code === "NO_ACTIVE_CODE")
+      return fail(serverErr(lang, "srv.otp.no_active_code"), 400, err.code);
+    if (err.code === "WRONG_CODE")
+      return fail(serverErr(lang, "srv.otp.wrong_code"), 401, err.code);
+    if (err.code === "RATE_LIMITED")
+      return fail(serverErr(lang, "srv.otp.too_many_attempts"), 429, err.code);
+    return dbErrorResponse(err, lang);
   }
 }

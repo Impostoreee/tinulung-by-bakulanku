@@ -6,19 +6,22 @@
 // - REJECT / tawaran kedaluwarsa: tawaran ditandai REJECTED/TIMEOUT lalu
 //   otomatis tawarkan kandidat berikut; kandidat habis -> order TETAP SEARCHING.
 import { ok, fail, serializeOrder, writeStateLog, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../../lib/i18n/server";
+import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { requireDriver } from "../../../../../lib/tinulung-auth.js";
 import { withTransaction } from "../../../../../lib/tinulung-db.js";
 import { publishOrderEvent } from "../../../../../lib/tinulung-realtime.js";
 import { offerNextCandidate, expireStaleAttempts } from "../../../../../lib/tinulung-dispatch.js";
 
 export async function POST(request, context) {
+  const lang = await getServerLang();
   const auth = await requireDriver(request);
   if (auth.error) return auth.error;
   const { attemptId } = await context.params;
   const body = await request.json().catch(() => ({}));
   const action = String(body.action ?? "").trim().toUpperCase();
   if (!["ACCEPT", "ACCEPTED", "REJECT", "REJECTED"].includes(action)) {
-    return fail('action harus "ACCEPT" atau "REJECT".', 400, "INVALID_ACTION");
+    return fail(serverErr(lang, "srv.dispatch.action_invalid"), 400, "INVALID_ACTION");
   }
   const accept = action.startsWith("ACCEPT");
   try {
@@ -28,13 +31,13 @@ export async function POST(request, context) {
         [attemptId],
       );
       const attempt = rows[0];
-      if (!attempt) return { error: fail("Tawaran tidak ditemukan.", 404, "NOT_FOUND") };
+      if (!attempt) return { error: fail(serverErr(lang, "srv.dispatch.offer_not_found"), 404, "NOT_FOUND") };
       if (attempt.driver_id !== auth.driver.id) {
-        return { error: fail("Tawaran ini bukan untuk Anda.", 403, "FORBIDDEN") };
+        return { error: fail(serverErr(lang, "srv.dispatch.offer_not_yours"), 403, "FORBIDDEN") };
       }
       if (attempt.status !== "OFFERED") {
         return {
-          error: fail(`Tawaran sudah ${attempt.status}.`, 409, "ATTEMPT_CLOSED"),
+          error: fail(serverErr(lang, "srv.dispatch.offer_closed", { status: attempt.status }), 409, "ATTEMPT_CLOSED"),
         };
       }
       const orderRes = await client.query(
@@ -42,7 +45,7 @@ export async function POST(request, context) {
         [attempt.order_id],
       );
       const order = orderRes.rows[0];
-      if (!order) return { error: fail("Order tidak ditemukan.", 404, "NOT_FOUND") };
+      if (!order) return { error: fail(serverErr(lang, "srv.order.not_found"), 404, "NOT_FOUND") };
 
       const expired = new Date(attempt.expires_at).getTime() < Date.now();
       if (expired) {
@@ -60,7 +63,7 @@ export async function POST(request, context) {
       if (accept) {
         if (order.status !== "SEARCHING") {
           return {
-            error: fail(`Order sudah ${order.status} (diambil driver lain).`, 409, "ORDER_TAKEN"),
+            error: fail(serverErr(lang, "srv.dispatch.order_taken_status", { status: order.status }), 409, "ORDER_TAKEN"),
           };
         }
         const updated = await client.query(
@@ -71,7 +74,7 @@ export async function POST(request, context) {
           [auth.driver.id, order.id],
         );
         if (updated.rows.length === 0) {
-          return { error: fail("Order sudah diambil driver lain.", 409, "ORDER_TAKEN") };
+          return { error: fail(serverErr(lang, "srv.dispatch.order_taken"), 409, "ORDER_TAKEN") };
         }
         await client.query(
           "UPDATE tinulung_dispatch_attempts SET status='ACCEPTED', responded_at=now() WHERE id=$1",
@@ -108,7 +111,7 @@ export async function POST(request, context) {
           matched: Boolean(next),
           next_offer: next ?? null,
           order: serializeOrder(order),
-          message: next ? undefined : "Tidak ada kandidat lain. Order tetap SEARCHING.",
+          message: next ? undefined : serverErr(lang, "srv.dispatch.no_more_candidates"),
         },
       };
     });
@@ -129,6 +132,6 @@ export async function POST(request, context) {
     }
     return ok(result.data);
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

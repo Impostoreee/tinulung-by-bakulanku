@@ -3,6 +3,7 @@
 // Semua respons API: { ok: true, data } atau { ok: false, error, code }.
 
 import { query, withTransaction, isDbNotConfigured } from "./tinulung-db.js";
+import { serverErr } from "./i18n/server-errors.js";
 
 // ---------- respons ----------
 export function ok(data, status = 200) {
@@ -19,17 +20,19 @@ export function fail(message, status = 400, code = null) {
 // sisanya 500 tanpa membocorkan detail SQL ke klien. Pesan yang
 // dikirim ke pengguna SELALU ramah — nama env var / tabel tidak pernah
 // bocor ke layar (kode DB_NOT_CONFIGURED tetap ada untuk debugging
-// di log server).
-export function dbErrorResponse(err) {
+// di log server). lang: bahasa pesan (kamus srv.*, default "id") —
+// diteruskan route pemanggil yang sudah membaca getServerLang()
+// (helper ini sinkron dan tidak bisa membaca cookie sendiri).
+export function dbErrorResponse(err, lang = "id") {
   if (isDbNotConfigured(err)) {
     return fail(
-      "Layanan masuk sedang bermasalah, coba lagi sebentar lagi.",
+      serverErr(lang, "srv.common.db_not_configured"),
       503,
       "DB_NOT_CONFIGURED",
     );
   }
   console.error("[tinulung]", err);
-  return fail("Kesalahan server.", 500, "INTERNAL");
+  return fail(serverErr(lang, "srv.common.internal"), 500, "INTERNAL");
 }
 
 export async function readJson(request) {

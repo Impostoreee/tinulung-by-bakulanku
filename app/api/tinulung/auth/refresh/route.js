@@ -4,6 +4,8 @@
 // (tinulung-api.js) sekali saat API menjawab 401 karena access habis.
 // 401 bila refresh tidak ada / kedaluwarsa / sudah dicabut.
 import { ok, fail, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../lib/i18n/server";
+import { serverErr } from "../../../../lib/i18n/server-errors";
 import {
   refreshSession,
   attachSessionCookies,
@@ -12,14 +14,15 @@ import {
 import { query } from "../../../../lib/tinulung-db.js";
 
 export async function POST(request) {
+  const lang = await getServerLang();
   let tokens;
   try {
     tokens = await refreshSession(request);
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
   if (!tokens) {
-    return fail("Sesi refresh tidak valid atau sudah berakhir. Masuk lagi.", 401, "UNAUTHORIZED");
+    return fail(serverErr(lang, "srv.auth.refresh_invalid"), 401, "UNAUTHORIZED");
   }
   const { rows } = await query(
     "SELECT id, role, name, email, phone FROM tinulung_users WHERE id = $1 LIMIT 1",

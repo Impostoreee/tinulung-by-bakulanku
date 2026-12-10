@@ -13,27 +13,30 @@
 //      JANGAN pakai findOrCreateUserByGoogle di sini — fungsi itu untuk
 //      login (membuat akun / menautkan lewat email saat login).
 import { ok, fail, readJson, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../../lib/i18n/server";
+import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { requireCustomer, verifyGoogleIdToken } from "../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../lib/tinulung-db.js";
 import { isMissingTableError } from "../../../../../lib/tinulung-gateway.js";
 
 export async function POST(request) {
+  const lang = await getServerLang();
   const auth = await requireCustomer(request);
   if (auth.error) return auth.error;
   const body = await readJson(request);
   if (!body.id_token) {
-    return fail("id_token Google wajib diisi.", 400, "INVALID_BODY");
+    return fail(serverErr(lang, "srv.auth.google_token_required"), 400, "INVALID_BODY");
   }
   try {
     const profile = await verifyGoogleIdToken(body.id_token);
     if (!profile) {
-      return fail("Token Google tidak valid atau sudah kedaluwarsa.", 401, "INVALID_GOOGLE_TOKEN");
+      return fail(serverErr(lang, "srv.auth.google_token_invalid"), 401, "INVALID_GOOGLE_TOKEN");
     }
     // (a) Email Google harus sama dengan email akun yang sedang masuk.
     const accountEmail = String(auth.user.email || "").trim().toLowerCase();
     if (!accountEmail || profile.email !== accountEmail) {
       return fail(
-        "Gunakan akun Google dengan email yang sama dengan akun ini.",
+        serverErr(lang, "srv.auth.google_email_mismatch"),
         400,
         "GOOGLE_EMAIL_MISMATCH",
       );
@@ -45,7 +48,7 @@ export async function POST(request) {
     );
     if (other.rows.length > 0) {
       return fail(
-        "Akun Google ini sudah tertaut ke akun lain.",
+        serverErr(lang, "srv.auth.google_already_linked"),
         409,
         "GOOGLE_ALREADY_LINKED",
       );
@@ -67,8 +70,8 @@ export async function POST(request) {
     return ok({ linked: true, google_email: profile.email });
   } catch (err) {
     if (isMissingTableError(err)) {
-      return fail("Penautan Google belum tersedia.", 503, "GOOGLE_LINK_NOT_AVAILABLE");
+      return fail(serverErr(lang, "srv.auth.google_link_unavailable"), 503, "GOOGLE_LINK_NOT_AVAILABLE");
     }
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

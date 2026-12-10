@@ -10,16 +10,27 @@
 // Bila Pusher belum dikonfigurasi: 503 REALTIME_NOT_CONFIGURED — klien
 // lalu memakai polling cerdas.
 import { ok, fail, readJson, authorizeOrderParty, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../lib/i18n/server";
+import { serverErr } from "../../../../lib/i18n/server-errors";
 import { requireAuth, getSessionUser } from "../../../../lib/tinulung-auth.js";
 import { authorizePusherChannel, realtimeEnabled } from "../../../../lib/tinulung-realtime.js";
 import { query } from "../../../../lib/tinulung-db.js";
 
+// Kode error authorizePusherChannel (tinulung-realtime.js) -> kunci kamus
+// (pesan asalnya di lib, tidak boleh diedit batch ini).
+const REALTIME_CODE_KEYS = {
+  REALTIME_NOT_CONFIGURED: "srv.realtime.not_configured",
+  INVALID_SOCKET_ID: "srv.realtime.socket_invalid",
+  INVALID_CHANNEL: "srv.realtime.channel_invalid",
+};
+
 export async function POST(request) {
+  const lang = await getServerLang();
   const auth = await requireAuth(request);
   if (auth.error) return auth.error;
   if (!realtimeEnabled()) {
     return fail(
-      "Realtime belum dikonfigurasi (env Pusher belum diisi). Pakai polling berkala.",
+      serverErr(lang, "srv.realtime.not_configured"),
       503,
       "REALTIME_NOT_CONFIGURED",
     );
@@ -31,20 +42,21 @@ export async function POST(request) {
     const signed = authorizePusherChannel({ socketId, channelName });
     if (signed.error) {
       const status = signed.code === "REALTIME_NOT_CONFIGURED" ? 503 : 400;
-      return fail(signed.error, status, signed.code);
+      const key = REALTIME_CODE_KEYS[signed.code];
+      return fail(key ? serverErr(lang, key) : signed.error, status, signed.code);
     }
     // Pemohon harus pihak order yang channel-nya diminta.
     const { rows } = await query("SELECT * FROM tinulung_orders WHERE id = $1 LIMIT 1", [
       signed.orderId,
     ]);
     const order = rows[0];
-    if (!order) return fail("Order tidak ditemukan.", 404, "NOT_FOUND");
+    if (!order) return fail(serverErr(lang, "srv.order.not_found"), 404, "NOT_FOUND");
     const user = await getSessionUser(request);
     if (!authorizeOrderParty(user, order).allowed) {
-      return fail("Channel ini hanya untuk pelanggan & driver order tersebut.", 403, "FORBIDDEN");
+      return fail(serverErr(lang, "srv.realtime.channel_forbidden"), 403, "FORBIDDEN");
     }
     return ok({ auth: signed.auth, channel: signed.channel });
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

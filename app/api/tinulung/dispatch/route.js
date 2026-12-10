@@ -5,16 +5,19 @@
 // Menulis dispatch_attempts OFFERED (offer 30 detik, expires_at di respons).
 // Tidak ada kandidat -> order TETAP SEARCHING (bukan dibatalkan).
 import { ok, fail, dbErrorResponse } from "../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../lib/i18n/server";
+import { serverErr } from "../../../lib/i18n/server-errors";
 import { requireCustomerOrDriver, getCustomer, isAdmin } from "../../../lib/tinulung-auth.js";
 import { query, withTransaction } from "../../../lib/tinulung-db.js";
 import { offerNextCandidate, OFFER_TIMEOUT_SECONDS } from "../../../lib/tinulung-dispatch.js";
 
 export async function POST(request) {
+  const lang = await getServerLang();
   const auth = await requireCustomerOrDriver(request);
   if (auth.error) return auth.error;
   const body = await request.json().catch(() => ({}));
   const orderId = body.order_id;
-  if (!orderId) return fail("order_id wajib diisi.", 400, "INVALID_BODY");
+  if (!orderId) return fail(serverErr(lang, "srv.order.id_required"), 400, "INVALID_BODY");
   try {
     const result = await withTransaction(async (client) => {
       const { rows } = await client.query(
@@ -22,14 +25,14 @@ export async function POST(request) {
         [orderId],
       );
       const order = rows[0];
-      if (!order) return { error: fail("Order tidak ditemukan.", 404, "NOT_FOUND") };
+      if (!order) return { error: fail(serverErr(lang, "srv.order.not_found"), 404, "NOT_FOUND") };
       const customer = await getCustomer(request);
       if (customer && order.customer_id !== customer.id && !await isAdmin(request)) {
-        return { error: fail("Hanya pemilik order yang boleh memanggil dispatch.", 403, "FORBIDDEN") };
+        return { error: fail(serverErr(lang, "srv.dispatch.only_owner"), 403, "FORBIDDEN") };
       }
       if (order.status !== "SEARCHING") {
         return {
-          error: fail(`Order sudah ${order.status}, tidak lagi dicarikan driver.`, 409, "INVALID_STATUS"),
+          error: fail(serverErr(lang, "srv.dispatch.wrong_status", { status: order.status }), 409, "INVALID_STATUS"),
         };
       }
       const offer = await offerNextCandidate(client, order);
@@ -39,7 +42,7 @@ export async function POST(request) {
             order_id: order.id,
             matched: false,
             status: "SEARCHING",
-            message: "Belum ada driver layak di sekitar titik jemput. Order tetap SEARCHING.",
+            message: serverErr(lang, "srv.dispatch.no_driver"),
           },
         };
       }
@@ -62,6 +65,6 @@ export async function POST(request) {
     if (result.error) return result.error;
     return ok(result.data);
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

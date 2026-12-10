@@ -23,11 +23,14 @@ import {
   writeStateLog,
   dbErrorResponse,
 } from "../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../lib/i18n/server";
+import { serverErr } from "../../../../lib/i18n/server-errors";
 import { requireAdmin } from "../../../../lib/tinulung-auth.js";
 import { withTransaction } from "../../../../lib/tinulung-db.js";
 import { publishOrderEvent } from "../../../../lib/tinulung-realtime.js";
 
 export async function POST(request) {
+  const lang = await getServerLang();
   const auth = await requireAdmin(request);
   if (auth.error) return auth.error;
   const body = await readJson(request);
@@ -51,7 +54,7 @@ export async function POST(request) {
             [orderId],
           );
           if (existing.rows.length === 0) {
-            return { error: fail("Order tidak ditemukan.", 404, "NOT_FOUND") };
+            return { error: fail(serverErr(lang, "srv.order.not_found"), 404, "NOT_FOUND") };
           }
           const found = existing.rows[0];
           return {
@@ -60,8 +63,8 @@ export async function POST(request) {
               activated_count: 0,
               note:
                 found.status !== "SCHEDULED"
-                  ? `Order berstatus ${found.status}, bukan Terjadwal — tidak diaktifkan.`
-                  : "Waktu penjemputan belum tiba — order belum diaktifkan.",
+                  ? serverErr(lang, "srv.order.activate_wrong_status", { status: found.status })
+                  : serverErr(lang, "srv.order.activate_too_early"),
             },
           };
         }
@@ -113,6 +116,6 @@ export async function POST(request) {
     const { activated_rows: _drop, ...data } = result.data;
     return ok(data);
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

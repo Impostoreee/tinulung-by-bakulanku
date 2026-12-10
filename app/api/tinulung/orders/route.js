@@ -12,6 +12,8 @@ import {
   dbErrorResponse,
   isValidLatLng,
 } from "../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../lib/i18n/server";
+import { serverErr, promoErrorMessage } from "../../../lib/i18n/server-errors";
 import { requireCustomer, isAdmin } from "../../../lib/tinulung-auth.js";
 import { query, withTransaction } from "../../../lib/tinulung-db.js";
 import { resolveServiceKey, calculateFare, FALLBACK_TARIFFS } from "../../../lib/tinulung-fare.js";
@@ -21,6 +23,7 @@ import { validatePromoForUser, recordPromoRedemption } from "../../../lib/tinulu
 const PAYMENT_METHODS = ["Tunai", "QRIS", "Saldo"];
 
 export async function POST(request) {
+  const lang = await getServerLang();
   const auth = await requireCustomer(request);
   if (auth.error) return auth.error;
   const { customer } = auth;
@@ -29,28 +32,28 @@ export async function POST(request) {
   const serviceKey = resolveServiceKey(body.service_type, body.variant);
   if (!serviceKey) {
     return fail(
-      "service_type/variant tidak dikenal atau belum punya tarif (T-Food masih Segera).",
+      serverErr(lang, "srv.order.invalid_service"),
       400,
       "INVALID_SERVICE",
     );
   }
   const paymentMethod = String(body.payment_method ?? "").trim();
   if (!PAYMENT_METHODS.includes(paymentMethod)) {
-    return fail(`payment_method harus salah satu: ${PAYMENT_METHODS.join(", ")}.`, 400, "INVALID_PAYMENT");
+    return fail(serverErr(lang, "srv.order.invalid_payment", { methods: PAYMENT_METHODS.join(", ") }), 400, "INVALID_PAYMENT");
   }
   const pickupLat = Number(body.pickup_lat);
   const pickupLng = Number(body.pickup_lng);
   const destLat = Number(body.destination_lat);
   const destLng = Number(body.destination_lng);
   if (!isValidLatLng(pickupLat, pickupLng) || !isValidLatLng(destLat, destLng)) {
-    return fail("pickup_lat/lng dan destination_lat/lng wajib angka koordinat valid.", 400, "INVALID_LOCATION");
+    return fail(serverErr(lang, "srv.order.invalid_location"), 400, "INVALID_LOCATION");
   }
   if (!body.pickup_address || !body.destination_address) {
-    return fail("pickup_address dan destination_address wajib diisi.", 400, "INVALID_ADDRESS");
+    return fail(serverErr(lang, "srv.order.invalid_address"), 400, "INVALID_ADDRESS");
   }
   const distanceKm = Number(body.distance_km);
   if (!Number.isFinite(distanceKm) || distanceKm <= 0) {
-    return fail("distance_km wajib angka > 0 (dihitung OSRM di klien).", 400, "INVALID_DISTANCE");
+    return fail(serverErr(lang, "srv.order.invalid_distance"), 400, "INVALID_DISTANCE");
   }
   // Batas layanan baru (DIPUTUSKAN 10 Des 2026):
   // - T-Delivere Hemat (Same Day): maks jarak 15 km, maks berat 5 kg.
@@ -64,31 +67,31 @@ export async function POST(request) {
     ? Math.round(Number(body.goods_estimate))
     : null;
   if (goodsEstimate != null && (!Number.isFinite(goodsEstimate) || goodsEstimate < 0)) {
-    return fail("goods_estimate harus angka >= 0.", 400, "INVALID_BODY");
+    return fail(serverErr(lang, "srv.order.goods_estimate_invalid"), 400, "INVALID_BODY");
   }
   const packageWeightKg = body.package_weight_kg != null && body.package_weight_kg !== ""
     ? Number(body.package_weight_kg)
     : null;
   if (packageWeightKg != null && (!Number.isFinite(packageWeightKg) || packageWeightKg <= 0)) {
-    return fail("package_weight_kg harus angka > 0.", 400, "INVALID_BODY");
+    return fail(serverErr(lang, "srv.order.weight_invalid"), 400, "INVALID_BODY");
   }
   if (serviceKey === "dhemat") {
     if (distanceKm > 15) {
-      return fail("Delivery Hemat (Same Day) hanya untuk jarak maks. 15 km. Untuk jarak lebih jauh, pilih Delivery Motor.", 400, "DISTANCE_LIMIT");
+      return fail(serverErr(lang, "srv.order.dhemat_distance"), 400, "DISTANCE_LIMIT");
     }
     if (packageWeightKg == null) {
-      return fail("Berat paket wajib diisi untuk Delivery Hemat (maks. 5 kg).", 400, "INVALID_BODY");
+      return fail(serverErr(lang, "srv.order.dhemat_weight_required"), 400, "INVALID_BODY");
     }
     if (packageWeightKg > 5) {
-      return fail("Delivery Hemat (Same Day) hanya untuk paket maks. 5 kg. Untuk paket lebih berat, pilih Delivery Motor.", 400, "WEIGHT_LIMIT");
+      return fail(serverErr(lang, "srv.order.dhemat_weight_limit"), 400, "WEIGHT_LIMIT");
     }
   }
   if (serviceKey === "tmart" || serviceKey === "tshop") {
     if (!storeName) {
-      return fail("Nama toko wajib diisi (toko yang ditunjuk pelanggan).", 400, "INVALID_BODY");
+      return fail(serverErr(lang, "srv.order.store_name_required"), 400, "INVALID_BODY");
     }
     if (!shoppingList) {
-      return fail("Daftar belanja wajib diisi.", 400, "INVALID_BODY");
+      return fail(serverErr(lang, "srv.order.shopping_list_required"), 400, "INVALID_BODY");
     }
   }
   const durationMin = body.duration_min != null ? Math.max(1, Math.round(Number(body.duration_min))) : null;
@@ -104,23 +107,23 @@ export async function POST(request) {
   const guestNameSet = Boolean(guestName);
   const guestPhoneSet = Boolean(guestPhone);
   if (guestNameSet !== guestPhoneSet) {
-    return fail("Nama dan nomor HP penumpang harus diisi berpasangan (keduanya diisi bila order untuk orang lain).", 400, "INVALID_BODY");
+    return fail(serverErr(lang, "srv.order.guest_pair"), 400, "INVALID_BODY");
   }
   if (guestPhoneSet && guestPhone.replace(/\D/g, "").length < 9) {
-    return fail("Nomor HP penumpang minimal 9 digit angka.", 400, "INVALID_BODY");
+    return fail(serverErr(lang, "srv.order.guest_phone"), 400, "INVALID_BODY");
   }
   let scheduledAt = null;
   if (body.scheduled_at != null && String(body.scheduled_at).trim() !== "") {
     const parsed = new Date(String(body.scheduled_at).trim());
     if (Number.isNaN(parsed.getTime())) {
-      return fail("scheduled_at harus tanggal yang valid (format ISO 8601).", 400, "INVALID_BODY");
+      return fail(serverErr(lang, "srv.order.scheduled_invalid"), 400, "INVALID_BODY");
     }
     const nowMs = Date.now();
     if (parsed.getTime() <= nowMs) {
-      return fail("Waktu penjemputan harus di masa depan.", 400, "INVALID_BODY");
+      return fail(serverErr(lang, "srv.order.scheduled_past"), 400, "INVALID_BODY");
     }
     if (parsed.getTime() > nowMs + 30 * 24 * 60 * 60 * 1000) {
-      return fail("Waktu penjemputan maksimal 30 hari ke depan.", 400, "INVALID_BODY");
+      return fail(serverErr(lang, "srv.order.scheduled_too_far"), 400, "INVALID_BODY");
     }
     scheduledAt = parsed.toISOString();
   }
@@ -129,7 +132,7 @@ export async function POST(request) {
   const initialStatus = scheduledAt ? "SCHEDULED" : "SEARCHING";
 
   const fare = await calculateFare(serviceKey, distanceKm);
-  if (!fare) return fail("Layanan ini belum punya tarif.", 400, "NO_TARIFF");
+  if (!fare) return fail(serverErr(lang, "srv.order.no_tariff"), 400, "NO_TARIFF");
 
   // Voucher (opsional, promo_id dari wizard): server menghitung ulang
   // potongan dari tarif DB + menegakkan S&K (layanan berlaku,
@@ -144,10 +147,11 @@ export async function POST(request) {
   // lihat app/lib/tinulung-promos.js. Bila Andrea mau Tinulung yang
   // menanggung penuh potongan, itu perubahan terpisah.
   const promoId = body.promo_id != null ? String(body.promo_id).trim() : "";
+  const promo = promoId ? findPromo(promoId) : null;
   let promoApplied = null;
   if (promoId) {
-    if (!findPromo(promoId)) {
-      return fail("Voucher tidak dikenal.", 400, "INVALID_PROMO");
+    if (!promo) {
+      return fail(serverErr(lang, "srv.promo.unknown"), 400, "INVALID_PROMO");
     }
     // Pra-cek di luar transaksi (pesan cepat bila tidak layak).
     // Di dalam transaksi dicek ULANG setelah kunci baris user, supaya
@@ -158,7 +162,7 @@ export async function POST(request) {
       serviceKey,
       totalFare: fare.total,
     });
-    if (!pre.ok) return fail(pre.error, pre.status, pre.code);
+    if (!pre.ok) return fail(promoErrorMessage(lang, promo, fare.total, pre.code) ?? pre.error, pre.status, pre.code);
     promoApplied = {
       id: pre.promo.id,
       title: pre.promo.title,
@@ -279,20 +283,25 @@ export async function POST(request) {
         err.code === "PROMO_NOT_AVAILABLE" ||
         err.code === "INVALID_PROMO")
     ) {
-      return fail(err.message, err.status || 409, err.code);
+      return fail(
+        promoErrorMessage(lang, promo, fare.total, err.code) ?? err.message,
+        err.status || 409,
+        err.code,
+      );
     }
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }
 
 export async function GET(request) {
+  const lang = await getServerLang();
   const auth = await requireCustomer(request);
   if (auth.error) return auth.error;
   const { customer } = auth;
   const params = new URL(request.url).searchParams;
   const customerId = params.get("customer_id");
   if (customerId && customerId !== customer.id && !await isAdmin(request)) {
-    return fail("Hanya boleh melihat order milik sendiri.", 403, "FORBIDDEN");
+    return fail(serverErr(lang, "srv.order.forbidden_own"), 403, "FORBIDDEN");
   }
   const { page, limit, offset } = pagination(params);
   const status = params.get("status");
@@ -319,6 +328,6 @@ export async function GET(request) {
       pagination: pageMeta(page, limit, totalRes.rows[0]?.total ?? 0),
     });
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

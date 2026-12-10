@@ -27,6 +27,8 @@ import {
   insertLedger,
   dbErrorResponse,
 } from "../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../lib/i18n/server";
+import { serverErr } from "../../../lib/i18n/server-errors";
 import { requireCustomer, getCustomer, isAdmin } from "../../../lib/tinulung-auth.js";
 import { query, withTransaction } from "../../../lib/tinulung-db.js";
 import {
@@ -43,40 +45,42 @@ const TOPUP_MIN = 10000;
 const TOPUP_MAX = 500000;
 
 export async function GET(request) {
+  const lang = await getServerLang();
   const auth = await requireCustomer(request);
   if (auth.error) return auth.error;
   const params = new URL(request.url).searchParams;
   const customerId = params.get("customer_id") || auth.customer.id;
   if (customerId !== auth.customer.id && !await isAdmin(request)) {
-    return fail("Hanya boleh melihat saldo sendiri.", 403, "FORBIDDEN");
+    return fail(serverErr(lang, "srv.wallet.forbidden_view"), 403, "FORBIDDEN");
   }
   try {
     const balance = await ledgerBalance(query, `CUSTOMER_WALLET:${customerId}`);
     return ok({ customer_id: customerId, balance, currency: "IDR" });
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }
 
 export async function POST(request) {
+  const lang = await getServerLang();
   const auth = await requireCustomer(request);
   if (auth.error) return auth.error;
   const body = await readJson(request);
   const customerId = body.customer_id || auth.customer.id;
   if (customerId !== auth.customer.id) {
-    return fail("Top-up hanya untuk akun sendiri.", 403, "FORBIDDEN");
+    return fail(serverErr(lang, "srv.wallet.topup_forbidden"), 403, "FORBIDDEN");
   }
   const amount = Number(body.amount);
   if (!Number.isFinite(amount) || amount < TOPUP_MIN || amount > TOPUP_MAX) {
-    return fail(`amount harus Rp${TOPUP_MIN.toLocaleString("id-ID")}–Rp${TOPUP_MAX.toLocaleString("id-ID")}.`, 400, "INVALID_AMOUNT");
+    return fail(serverErr(lang, "srv.wallet.topup_amount", { min: TOPUP_MIN.toLocaleString("id-ID"), max: TOPUP_MAX.toLocaleString("id-ID") }), 400, "INVALID_AMOUNT");
   }
   const idempotencyKey = String(body.idempotency_key ?? "").trim();
   if (!idempotencyKey) {
-    return fail("idempotency_key wajib diisi (dari klien, unik per percobaan top-up).", 400, "INVALID_BODY");
+    return fail(serverErr(lang, "srv.wallet.topup_key_required"), 400, "INVALID_BODY");
   }
   const gateway = String(body.gateway ?? "").trim().toLowerCase();
   if (gateway && gateway !== "duitku" && gateway !== "dana") {
-    return fail("gateway harus 'duitku' atau 'dana'.", 400, "INVALID_GATEWAY");
+    return fail(serverErr(lang, "srv.wallet.gateway_invalid"), 400, "INVALID_GATEWAY");
   }
   try {
     const result = await withTransaction(async (client) => {
@@ -114,8 +118,8 @@ export async function POST(request) {
           idempotency_key: idempotencyKey,
           duplicate: result.duplicate,
           message: result.duplicate
-            ? "Top-up ini sudah pernah dicatat (idempotency_key sama). Saldo belum bertambah; pembayaran belum diproses."
-            : "Top-up dicatat sebagai PENDING_GATEWAY. Gateway pembayaran produksi belum terhubung, jadi saldo belum bertambah dan pembayaran belum diproses. Jangan klaim top-up berhasil sampai gateway live.",
+            ? serverErr(lang, "srv.wallet.topup_duplicate")
+            : serverErr(lang, "srv.wallet.topup_pending"),
         },
         result.duplicate ? 200 : 202,
       );
@@ -127,7 +131,7 @@ export async function POST(request) {
     if (!configured) {
       const balance = await ledgerBalance(query, `CUSTOMER_WALLET:${customerId}`);
       return fail(
-        `Gateway ${gateway} belum terkonfigurasi (kredensial env belum diisi). Top-up hanya tercatat sebagai niat; saldo belum bertambah dan tidak ada halaman bayar.`,
+        serverErr(lang, "srv.wallet.gateway_not_configured", { gateway }),
         503,
         "GATEWAY_NOT_CONFIGURED",
       );
@@ -147,7 +151,7 @@ export async function POST(request) {
     } catch (err) {
       if (isMissingTableError(err)) {
         return fail(
-          "Tabel top-up gateway belum dibuat (migrasi 005 belum dijalankan). Top-up hanya tercatat sebagai niat; saldo belum bertambah.",
+          serverErr(lang, "srv.wallet.topup_table_missing"),
           503,
           "GATEWAY_TOPUP_TABLE_MISSING",
         );
@@ -192,8 +196,7 @@ export async function POST(request) {
           currency: "IDR",
           idempotency_key: idempotencyKey,
           duplicate: false,
-          message:
-            "Invoice gateway dibuat. Saldo baru bertambah setelah pembayaran di gateway selesai dan callback terverifikasi diterima.",
+          message: serverErr(lang, "srv.wallet.invoice_created"),
         },
         202,
       );
@@ -204,9 +207,9 @@ export async function POST(request) {
         [topupRow.id],
       ).catch(() => {});
       console.error(`[tinulung] gagal membuat invoice ${gateway}`, merchantOrderId, err.message);
-      return fail(`Gateway ${gateway} gagal membuat halaman pembayaran: ${err.message}`, 502, "GATEWAY_ERROR");
+      return fail(serverErr(lang, "srv.wallet.gateway_invoice_failed", { gateway }), 502, "GATEWAY_ERROR");
     }
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

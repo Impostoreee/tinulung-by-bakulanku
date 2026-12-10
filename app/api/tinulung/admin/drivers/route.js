@@ -3,10 +3,13 @@
 // ?status=PENDING|APPROVED|REJECTED|SUSPENDED (atau "all"), ?page=&limit=
 // Setiap baris menyertakan ringkasan dokumen (jumlah APPROVED per jenis).
 import { ok, fail, pagination, pageMeta, serializeDriver, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../lib/i18n/server";
+import { serverErr } from "../../../../lib/i18n/server-errors";
 import { requireAdmin } from "../../../../lib/tinulung-auth.js";
 import { query } from "../../../../lib/tinulung-db.js";
 
 export async function GET(request) {
+  const lang = await getServerLang();
   const auth = await requireAdmin(request);
   if (auth.error) return auth.error;
   const params = new URL(request.url).searchParams;
@@ -16,7 +19,7 @@ export async function GET(request) {
   const values = [];
   if (status !== "ALL") {
     if (!["PENDING", "APPROVED", "REJECTED", "SUSPENDED"].includes(status)) {
-      return fail("status tidak valid.", 400, "INVALID_STATUS");
+      return fail(serverErr(lang, "srv.admin.drivers_status_invalid"), 400, "INVALID_STATUS");
     }
     values.push(status);
     where.push(`d.status = $${values.length}`);
@@ -52,6 +55,6 @@ export async function GET(request) {
       pagination: pageMeta(page, limit, totalRes.rows[0]?.total ?? 0),
     });
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

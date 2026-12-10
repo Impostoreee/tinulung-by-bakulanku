@@ -1,7 +1,11 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import AdminPinGate from "../../components/AdminPinGate";
+import LanguageSheet from "../../components/LanguageSheet";
+import ServiceIcon from "../../components/ServiceIcon";
+import { useLanguage } from "../../components/LanguageProvider";
 import { apiFetch, formatDateTime } from "../../lib/tinulung-api";
+import { tAdmin } from "../../lib/i18n/admin";
 
 // Admin — daftar SOS + resolve. GET /api/tinulung/admin/sos,
 // POST /api/tinulung/admin/sos/[id]/resolve { note? }.
@@ -15,6 +19,9 @@ export default function AdminSos() {
 }
 
 function SosBody({ pin }) {
+  const { lang } = useLanguage();
+  const t = (key) => tAdmin(lang, key);
+  const [showLang, setShowLang] = useState(false);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [apiDown, setApiDown] = useState(false);
@@ -37,39 +44,45 @@ function SosBody({ pin }) {
     setBusy(id);
     const r = await apiFetch(`/admin/sos/${id}/resolve`, { method: "POST", pin, body: {} });
     setBusy(null);
-    if (r.ok) { setMsg(`SOS ${id} ditandai selesai.`); load(); }
-    else setMsg(`Gagal: ${r.error === "unavailable" ? "layanan admin belum aktif." : r.error}`);
+    if (r.ok) { setMsg(`SOS ${id} ${t("adm.sos.resolved")}`); load(); }
+    else setMsg(`${t("adm.common.failed")}: ${r.error === "unavailable" ? t("adm.common.unavailable") : r.error}`);
   }
 
   return (
     <>
-      <h1>Sinyal darurat (SOS)</h1>
-      <p className="lead">Sinyal darurat dari penumpang/driver. Tangani yang terbuka dulu, lalu tandai selesai.</p>
+      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <button type="button" className="ao-lang" onClick={() => setShowLang(true)} aria-label={t("adm.lang.choose")}>
+          <ServiceIcon name="languages" size={18} /> {lang === "en" ? t("adm.lang.en") : t("adm.lang.id")}
+        </button>
+      </div>
+      <LanguageSheet open={showLang} onClose={() => setShowLang(false)} />
+      <h1>{t("adm.sos.title")}</h1>
+      <p className="lead">{t("adm.sos.lead")}</p>
       {msg && <p>{msg}</p>}
-      {loading && <p>Memuat daftar SOS…</p>}
-      {apiDown && <p className="sheet-hint">Daftar SOS belum bisa dimuat — layanan admin belum aktif.</p>}
-      {!loading && !apiDown && items.length === 0 && <p>Tidak ada sinyal darurat.</p>}
+      {loading && <p>{t("adm.sos.loading")}</p>}
+      {apiDown && <p className="sheet-hint">{t("adm.sos.apiDown")}</p>}
+      {!loading && !apiDown && items.length === 0 && <p>{t("adm.sos.empty")}</p>}
       {items.map((s) => {
         const open = (s.status || "OPEN").toUpperCase() === "OPEN";
         const lat = s.lat ?? s.latitude;
         const lon = s.lng ?? s.lon ?? s.longitude;
         return (
           <div className="card" key={s.id} style={{ marginBottom: "1rem", borderColor: open ? "#e11d48" : undefined }}>
-            <p><strong>SOS {s.id}</strong> — {open ? "TERBUKA" : s.status}</p>
-            <p>Order: {s.order_id || "—"} · {formatDateTime(s.created_at)}</p>
-            <p>Pelapor: {s.user_role === "DRIVER" ? "Driver" : "Penumpang"} · {s.user_id || "—"}</p>
-            <p>Lokasi: {lat != null && lon != null ? (
+            <p><strong>SOS {s.id}</strong> — {open ? t("adm.sos.open") : s.status}</p>
+            <p>{t("adm.sos.order")}: {s.order_id || "—"} · {formatDateTime(s.created_at, lang)}</p>
+            <p>{t("adm.sos.reporter")}: {s.user_role === "DRIVER" ? t("adm.sos.driver") : t("adm.sos.passenger")} · {s.user_id || "—"}</p>
+            <p>{t("adm.sos.location")}: {lat != null && lon != null ? (
               <a href={`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}`} target="_blank" rel="noreferrer">
-                {Number(lat).toFixed(5)}, {Number(lon).toFixed(5)} (buka di OpenStreetMap)
+                {Number(lat).toFixed(5)}, {Number(lon).toFixed(5)} ({t("adm.sos.openMap")})
               </a>
-            ) : "Tidak ada koordinat"}</p>
-            {s.note ? <p>Catatan: {s.note}</p> : null}
+            ) : t("adm.sos.noCoords")}</p>
+            {s.note ? <p>{t("adm.sos.note")} {s.note}</p> : null}
             {open && (
               <button type="button" className="btn" disabled={busy === s.id} onClick={() => resolve(s.id)}>
-                {busy === s.id ? "Menyimpan…" : "Tandai selesai (resolve)"}
+                {busy === s.id ? t("adm.common.saving") : t("adm.sos.resolveBtn")}
               </button>
             )}
-            {!open && s.resolved_at ? <p style={{ fontSize: "0.9rem" }}>Diselesaikan: {formatDateTime(s.resolved_at)}</p> : null}
+            {!open && s.resolved_at ? <p style={{ fontSize: "0.9rem" }}>{t("adm.sos.resolvedAt")} {formatDateTime(s.resolved_at, lang)}</p> : null}
           </div>
         );
       })}

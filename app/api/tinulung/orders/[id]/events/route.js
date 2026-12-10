@@ -21,6 +21,8 @@ import {
   CHAT_ACTIVE_STATUSES,
   dbErrorResponse,
 } from "../../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../../lib/i18n/server";
+import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { requireCustomerOrDriver, getSessionUser } from "../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../lib/tinulung-db.js";
 import { realtimeEnabled } from "../../../../../lib/tinulung-realtime.js";
@@ -38,6 +40,7 @@ function parsePayload(raw) {
 }
 
 export async function GET(request, context) {
+  const lang = await getServerLang();
   const auth = await requireCustomerOrDriver(request);
   if (auth.error) return auth.error;
   const { id } = await context.params;
@@ -56,11 +59,11 @@ export async function GET(request, context) {
       [id],
     );
     const order = rows[0];
-    if (!order) return fail("Order tidak ditemukan.", 404, "NOT_FOUND");
+    if (!order) return fail(serverErr(lang, "srv.order.not_found"), 404, "NOT_FOUND");
     const user = await getSessionUser(request);
     const party = authorizeOrderParty(user, order);
     if (!party.allowed) {
-      return fail("Tidak berhak melihat order ini.", 403, "FORBIDDEN");
+      return fail(serverErr(lang, "srv.order.forbidden_view"), 403, "FORBIDDEN");
     }
 
     const isAdmin = user?.role === "ADMIN";
@@ -141,6 +144,6 @@ export async function GET(request, context) {
       events,
     });
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

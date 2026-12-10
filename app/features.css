@@ -385,16 +385,30 @@ a.hl-row { border-bottom: 1px solid var(--line); }
   background: #fff; min-height: 44px;
 }
 /* Carousel sambutan: kartu ilustrasi membulat + judul + subteks
-   + titik pagination (titik aktif biru Tinulung). */
+   + titik pagination (titik aktif biru Tinulung).
+   UKURAN KARTU DIKUNCI (10 Des 2026 21:57 WIB, Andrea): keempat
+   slide harus sama persis ukurannya supaya teks di bawahnya tidak
+   naik-turun. `.ao-art` tingginya HANYA dari `aspect-ratio: 16/9`
+   (lebar 100%); isi slide (foto maupun SVG) diposisikan absolut
+   mengisi kartu penuh, jadi tidak bisa memengaruhi tinggi kartu.
+   Foto tetap `object-fit: contain` (tampil FULL tanpa terpotong,
+   keputusan Andrea 20:53 WIB); SVG viewBox 800×450 mengisi
+   tepat 16/9. Jangan kembalikan `cover` atau `max-height: 22dvh`.
+   Judul/subteks diberi `min-height` untuk jumlah baris terbanyak
+   (judul 1 baris, subteks 2 baris — subteks "Pembayaran" hanya
+   1 baris, jadi tanpa ini dots/consent/pill di bawahnya lompat;
+   ditambah `.ao-wrap` yang `justify-content: center`, seluruh
+   kolom ikut bergeser). */
 .ao-carousel { margin-top: 0.75rem; }
 .ao-art {
+  position: relative; width: 100%;
   border-radius: 28px; overflow: hidden; aspect-ratio: 16/9;
   background: linear-gradient(135deg, #e8f1ff, #dbeafe);
 }
-.ao-art-img { width: 100%; height: 100%; object-fit: contain; display: block; }
-.ao-art-scene { width: 100%; height: 100%; display: block; }
-.ao-slide-title { font-size: 1.5rem; font-weight: 800; margin: 0.75rem 0 0.25rem; color: var(--ink); }
-.ao-slide-sub { color: var(--muted); font-size: 0.95rem; margin: 0 auto; max-width: 26rem; }
+.ao-art-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+.ao-art-scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ao-slide-title { font-size: 1.5rem; font-weight: 800; line-height: 1.25; min-height: 1.875rem; margin: 0.75rem 0 0.25rem; color: var(--ink); }
+.ao-slide-sub { color: var(--muted); font-size: 0.95rem; line-height: 1.5; min-height: 2.85rem; margin: 0 auto; max-width: 26rem; }
 .ao-dots { display: flex; justify-content: center; gap: 0.5rem; margin: 0.75rem 0 0; }
 .ao-dot {
   width: 10px; height: 10px; border-radius: 50%; border: 0; padding: 0;

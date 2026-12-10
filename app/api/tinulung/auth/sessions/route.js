@@ -7,11 +7,14 @@
 //      perangkat. `revoked` = revoked_at terisi; `is_current` = sesi
 //      yang sedang dipakai saat ini.
 import { ok, fail, dbErrorResponse, deviceLabelFromUserAgent } from "../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../lib/i18n/server";
+import { serverErr } from "../../../../lib/i18n/server-errors";
 import { requireCustomer } from "../../../../lib/tinulung-auth.js";
 import { query } from "../../../../lib/tinulung-db.js";
 import { isMissingTableError } from "../../../../lib/tinulung-gateway.js";
 
 export async function GET(request) {
+  const lang = await getServerLang();
   const auth = await requireCustomer(request);
   if (auth.error) return auth.error;
   try {
@@ -37,8 +40,8 @@ export async function GET(request) {
     });
   } catch (err) {
     if (isMissingTableError(err)) {
-      return fail("Riwayat masuk belum tersedia.", 503, "SESSIONS_NOT_AVAILABLE");
+      return fail(serverErr(lang, "srv.auth.sessions_unavailable"), 503, "SESSIONS_NOT_AVAILABLE");
     }
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

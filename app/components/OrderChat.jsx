@@ -16,7 +16,7 @@ import { useLanguage } from "./LanguageProvider";
 // Bila API belum live: tampilkan daftar kosong yang jujur + pesan kirim
 // gagal dengan penjelasan, bukan balasan otomatis/palsu.
 export default function OrderChat({ orderId, role = "customer" }) {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [apiDown, setApiDown] = useState(false);
@@ -118,7 +118,7 @@ export default function OrderChat({ orderId, role = "customer" }) {
         {messages.map((m) => (
           <div key={m.id || `${m.created_at}-${m.message}`} className={`chat-msg ${mine(m) ? "chat-mine" : "chat-theirs"}`}>
             <p>{m.message || m.text}</p>
-            <span>{formatDateTime(m.created_at || m.at)}</span>
+            <span>{formatDateTime(m.created_at || m.at, lang)}</span>
           </div>
         ))}
         <div ref={bottomRef} />

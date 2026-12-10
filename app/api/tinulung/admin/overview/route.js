@@ -16,6 +16,7 @@
 //   wallets_total_balance: total saldo semua dompet pelanggan
 //     (SUM akun CUSTOMER_WALLET:*)
 import { ok, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../lib/i18n/server";
 import { requireAdmin } from "../../../../lib/tinulung-auth.js";
 import { query } from "../../../../lib/tinulung-db.js";
 
@@ -23,6 +24,7 @@ const ORDER_STATUSES = ["SEARCHING", "ASSIGNED", "ARRIVED", "IN_TRIP", "COMPLETE
 const ACTIVE_ORDER_STATUSES = ["SEARCHING", "ASSIGNED", "ARRIVED", "IN_TRIP"];
 
 export async function GET(request) {
+  const lang = await getServerLang();
   const auth = await requireAdmin(request);
   if (auth.error) return auth.error;
   try {
@@ -124,6 +126,6 @@ export async function GET(request) {
       wallets_total_balance: Number(wallets.rows[0]?.total ?? 0),
     });
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

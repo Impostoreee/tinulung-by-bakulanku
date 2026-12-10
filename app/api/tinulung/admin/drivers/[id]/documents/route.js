@@ -7,11 +7,14 @@
 // lama). Status driver keseluruhan + ringkasan dokumen wajib ikut
 // dikembalikan supaya admin tidak perlu menebak.
 import { ok, fail, serializeDriver, serializeDriverDocument, dbErrorResponse } from "../../../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../../../lib/i18n/server";
+import { serverErr } from "../../../../../../lib/i18n/server-errors";
 import { requireAdmin } from "../../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../../lib/tinulung-db.js";
 import { REQUIRED_DOC_TYPES } from "../../../../../../lib/tinulung-helpers.js";
 
 export async function GET(request, context) {
+  const lang = await getServerLang();
   const auth = await requireAdmin(request);
   if (auth.error) return auth.error;
   const { id } = await context.params;
@@ -20,7 +23,7 @@ export async function GET(request, context) {
       "SELECT * FROM tinulung_drivers WHERE id = $1 LIMIT 1",
       [id],
     );
-    if (!driverRes.rows.length) return fail("Driver tidak ditemukan.", 404, "NOT_FOUND");
+    if (!driverRes.rows.length) return fail(serverErr(lang, "srv.driver.not_found"), 404, "NOT_FOUND");
     const { rows } = await query(
       `SELECT * FROM tinulung_driver_documents
         WHERE driver_id = $1
@@ -44,6 +47,6 @@ export async function GET(request, context) {
       required_missing: REQUIRED_DOC_TYPES.filter((t) => !latest[t]),
     });
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

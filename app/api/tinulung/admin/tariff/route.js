@@ -10,11 +10,14 @@ import {
   readJson,
   dbErrorResponse,
 } from "../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../lib/i18n/server";
+import { serverErr } from "../../../../lib/i18n/server-errors";
 import { requireAdmin } from "../../../../lib/tinulung-auth.js";
 import { query } from "../../../../lib/tinulung-db.js";
 import { FALLBACK_TARIFFS } from "../../../../lib/tinulung-fare.js";
 
 export async function GET(request) {
+  const lang = await getServerLang();
   const auth = await requireAdmin(request);
   if (auth.error) return auth.error;
   try {
@@ -27,18 +30,19 @@ export async function GET(request) {
     );
     return ok({ tariffs: rows });
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }
 
 export async function POST(request) {
+  const lang = await getServerLang();
   const auth = await requireAdmin(request);
   if (auth.error) return auth.error;
   const body = await readJson(request);
   const serviceKey = String(body.service_key ?? "").trim();
   if (!FALLBACK_TARIFFS[serviceKey]) {
     return fail(
-      `service_key tidak dikenal. Pilihan: ${Object.keys(FALLBACK_TARIFFS).join(", ")}.`,
+      serverErr(lang, "srv.admin.tariff_service_invalid", { choices: Object.keys(FALLBACK_TARIFFS).join(", ") }),
       400,
       "INVALID_SERVICE",
     );
@@ -52,7 +56,7 @@ export async function POST(request) {
     : perKmRate;
   if (![baseFare, perKmRate, minimumFare, tierThresholdKm, perKmAfterTier]
       .every((n) => Number.isFinite(n) && n >= 0)) {
-    return fail("base_fare, per_km_rate, minimum_fare, tier_threshold_km, dan per_km_rate_after_tier harus angka >= 0.", 400, "INVALID_TARIFF");
+    return fail(serverErr(lang, "srv.admin.tariff_invalid"), 400, "INVALID_TARIFF");
   }
   const isActive = body.is_active !== false;
   try {
@@ -78,6 +82,6 @@ export async function POST(request) {
     );
     return ok({ tariff: rows[0] });
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

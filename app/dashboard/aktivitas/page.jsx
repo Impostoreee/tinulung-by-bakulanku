@@ -100,9 +100,9 @@ const SERVICE_FILTERS = ["Semua", "T-Bike", "T-Car", "T-Delivere", "T-Mart", "T-
 
 // Label status di kartu: COMPLETED memakai "Perjalanan selesai"
 // (pola Gojek), sisanya memakai label API (statusLabel).
-function activityStatusLabel(status, t) {
+function activityStatusLabel(status, t, lang) {
   if (status === "COMPLETED") return t("dash.act.status.completed");
-  return statusLabel(status);
+  return statusLabel(status, lang);
 }
 
 // Tanggal kartu ala Gojek: "23 Sep, 13:43" (tanpa tahun).
@@ -361,7 +361,7 @@ export default function DashboardAktivitas() {
           >
             <option value="all">{t("dash.act.filter.status")}</option>
             {TAB_STATUS_OPTIONS[tab].map((s) => (
-              <option key={s} value={s}>{statusLabel(s)}</option>
+              <option key={s} value={s}>{statusLabel(s, lang)}</option>
             ))}
           </select>
         </div>
@@ -416,7 +416,7 @@ export default function DashboardAktivitas() {
                   ) : (
                     <span className={`act-dot${o.status === "CANCELLED" ? " act-dot-grey" : ""}`} aria-hidden="true" />
                   )}
-                  {activityStatusLabel(o.status, t)}
+                  {activityStatusLabel(o.status, t, lang)}
                 </p>
               </div>
               <div className="act-card-side">
@@ -436,9 +436,9 @@ export default function DashboardAktivitas() {
             </div>
             {open && (
               <div className="act-detail" style={{ marginTop: "1rem", borderTop: "1px solid var(--line)", paddingTop: "1rem" }}>
-                <p>{t("dash.act.detail.ordered")}{formatDateTime(o.at)}</p>
+                <p>{t("dash.act.detail.ordered")}{formatDateTime(o.at, lang)}</p>
                 {o.status === "SCHEDULED" && o.scheduledAt && (
-                  <p>{t("dash.act.detail.scheduled")}{formatDateTime(o.scheduledAt)}</p>
+                  <p>{t("dash.act.detail.scheduled")}{formatDateTime(o.scheduledAt, lang)}</p>
                 )}
                 {o.guestName && (
                   <p>{t("dash.act.detail.for")}{o.guestName}{o.guestPhone ? ` · ${o.guestPhone}` : ""}</p>

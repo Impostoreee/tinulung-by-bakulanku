@@ -7,15 +7,18 @@
 // sesi di route ini. Tidak ada daftar file, tidak ada tebakan id:
 // docId harus milik driver [id] (404 bila tidak cocok).
 import { fail, dbErrorResponse } from "../../../../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../../../../lib/i18n/server";
+import { serverErr } from "../../../../../../../lib/i18n/server-errors";
 import { getDriver, isAdmin } from "../../../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../../../lib/tinulung-db.js";
 import { getDocumentFile, safeFileName } from "../../../../../../../lib/tinulung-doc-storage.js";
 
 export async function GET(request, context) {
+  const lang = await getServerLang();
   const { id, docId } = await context.params;
   const driver = await getDriver(request);
   if (!await isAdmin(request) && (!driver || driver.id !== id)) {
-    return fail("Hanya driver itu sendiri atau admin yang boleh mengunduh dokumen ini.", 403, "FORBIDDEN");
+    return fail(serverErr(lang, "srv.driver.docs_forbidden_download"), 403, "FORBIDDEN");
   }
   try {
     const { rows } = await query(
@@ -25,11 +28,11 @@ export async function GET(request, context) {
       [docId, id],
     );
     const doc = rows[0];
-    if (!doc) return fail("Dokumen tidak ditemukan.", 404, "NOT_FOUND");
+    if (!doc) return fail(serverErr(lang, "srv.driver.doc_not_found"), 404, "NOT_FOUND");
 
     if (doc.storage_backend === "db") {
       const stored = await getDocumentFile(docId);
-      if (!stored) return fail("File dokumen tidak tersimpan di server.", 404, "FILE_NOT_FOUND");
+      if (!stored) return fail(serverErr(lang, "srv.driver.doc_file_missing"), 404, "FILE_NOT_FOUND");
       const body = stored.data; // Buffer dari bytea
       return new Response(body, {
         status: 200,
@@ -49,8 +52,8 @@ export async function GET(request, context) {
     if (doc.file_url) {
       return Response.redirect(doc.file_url, 302);
     }
-    return fail("File dokumen tidak tersimpan di server.", 404, "FILE_NOT_FOUND");
+    return fail(serverErr(lang, "srv.driver.doc_file_missing"), 404, "FILE_NOT_FOUND");
   } catch (err) {
-    return dbErrorResponse(err);
+    return dbErrorResponse(err, lang);
   }
 }

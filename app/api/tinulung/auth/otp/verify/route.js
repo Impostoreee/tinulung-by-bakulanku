@@ -5,6 +5,8 @@
 // Peran: DRIVER bila nomor terdaftar sebagai driver (tinulung_drivers),
 // bila tidak CUSTOMER. Kode hanya sekali pakai; maks 5 percobaan.
 import { ok, fail, readJson, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../../lib/i18n/server";
+import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { verifyOtp } from "../../../../../lib/tinulung-otp.js";
 import {
   findOrCreateUserByPhone,
@@ -15,6 +17,7 @@ import {
 } from "../../../../../lib/tinulung-auth.js";
 
 export async function POST(request) {
+  const lang = await getServerLang();
   const body = await readJson(request);
   try {
     const { phone } = await verifyOtp(body.phone, body.code);
@@ -34,15 +37,19 @@ export async function POST(request) {
       user: publicUser({ ...user, driver_id: driver ? driver.id : null }),
       message:
         user.role === "DRIVER"
-          ? "Masuk sebagai driver."
-          : "Masuk berhasil. Selamat datang di Tinulung.",
+          ? serverErr(lang, "srv.otp.signin_driver")
+          : serverErr(lang, "srv.otp.signin_welcome"),
     });
     return attachSessionCookies(res, tokens);
   } catch (err) {
-    if (err.code === "INVALID_BODY") return fail(err.message, 400, err.code);
-    if (err.code === "NO_ACTIVE_CODE") return fail(err.message, 400, err.code);
-    if (err.code === "WRONG_CODE") return fail(err.message, 401, err.code);
-    if (err.code === "RATE_LIMITED") return fail(err.message, 429, err.code);
-    return dbErrorResponse(err);
+    if (err.code === "INVALID_BODY")
+      return fail(serverErr(lang, "srv.otp.invalid_body"), 400, err.code);
+    if (err.code === "NO_ACTIVE_CODE")
+      return fail(serverErr(lang, "srv.otp.no_active_code"), 400, err.code);
+    if (err.code === "WRONG_CODE")
+      return fail(serverErr(lang, "srv.otp.wrong_code"), 401, err.code);
+    if (err.code === "RATE_LIMITED")
+      return fail(serverErr(lang, "srv.otp.too_many_attempts"), 429, err.code);
+    return dbErrorResponse(err, lang);
   }
 }
