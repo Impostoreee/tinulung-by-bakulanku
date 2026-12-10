@@ -5,6 +5,17 @@ import Link from "next/link";
 import { SERVICES, totalFare, rupiah, REGIONS } from "../lib/fares";
 import { getSession, getBalance } from "../lib/dashboard";
 import DashboardOrderForm from "../components/DashboardOrderForm";
+import ServiceIcon from "../components/ServiceIcon";
+
+// Ikon SVG per layanan (bukan emoji).
+const SERVICE_ICON = {
+  motor: "motor",
+  hemat: "car",
+  xl: "car",
+  dmotor: "box",
+  dmobil: "box",
+  tfood: "food",
+};
 
 // Beranda dashboard pelanggan: kartu Saldo Bakulanku × Tinulung, tombol
 // Top Up dan Pesan Sekarang, lima layanan berstatus Tersedia (T-Food Segera),
@@ -29,25 +40,34 @@ export default function DashboardHome() {
     <>
       <h1>Halo, {session.name}</h1>
       <p className="lead">Selamat datang di dashboard pelanggan Tinulung.</p>
-      <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))" }}>
-        <div className="card">
-          <div className="wallet-head">
-            <img src="/dompet-bakulanku-tinulung.png" alt="Dompet Bakulanku × Tinulung" className="wallet-logo" />
-            <h3 style={{ margin: 0 }}>Saldo Bakulanku × Tinulung</h3>
+      {/* Kartu saldo ala GoPay: navy gelap, saldo putih besar, aksi pill. */}
+      <div className="wallet-hero">
+        <div className="wallet-hero-head">
+          <img src="/dompet-bakulanku-tinulung.png" alt="Dompet Bakulanku × Tinulung" className="wallet-logo" />
+          <div>
+            <h2 className="wallet-hero-title">Saldo Bakulanku × Tinulung</h2>
+            <p className="wallet-hero-sub">Satu dompet untuk toko Bakulanku dan Tinulung.</p>
           </div>
-          <p style={{ fontSize: "1.6rem", fontWeight: 800 }}>{rupiah(balance)}</p>
-          <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>Satu dompet untuk toko Bakulanku dan Tinulung.</p>
-          <Link className="btn" href="/dashboard/dompet">Top Up</Link>{" "}
-          <Link className="btn btn-ghost" href="/dashboard/pesan">Pesan Sekarang</Link>
         </div>
-        <div className="card">
-          <h3 style={{ marginTop: 0 }}>Layanan tersedia</h3>
-          {SERVICES.map((s) => (
-            <p key={s.id}>
-              <strong>{s.name} · {s.variant}</strong> — {s.comingSoon ? "Segera" : `mulai ${rupiah(totalFare(s, 5))} (5 km)`}
-            </p>
-          ))}
+        <p className="wallet-balance">{rupiah(balance)}</p>
+        <div className="wallet-hero-actions">
+          <Link className="btn btn-light" href="/dashboard/dompet">Top Up</Link>
+          <Link className="btn btn-outline-light" href="/dashboard/pesan">Pesan Sekarang</Link>
         </div>
+      </div>
+      <h2>Layanan tersedia</h2>
+      <div className="svc-list">
+        {SERVICES.map((s) => (
+          <Link className="svc-row" key={s.id} href="/dashboard/pesan">
+            <span className="svc-row-icon tint-blue"><ServiceIcon name={SERVICE_ICON[s.id]} size={26} /></span>
+            <span className="svc-row-body">
+              <span className="svc-row-name">{s.name}</span>
+              <span className="svc-row-variant">{s.variant}</span>
+            </span>
+            <span className="svc-row-price">{s.comingSoon ? "Segera" : <>mulai {rupiah(totalFare(s, 5))}<small>jarak 5 km</small></>}</span>
+            <span className="svc-row-chev"><ServiceIcon name="chevron" size={22} /></span>
+          </Link>
+        ))}
       </div>
       <h2>Pesan cepat</h2>
       <DashboardOrderForm />

@@ -517,3 +517,158 @@ p { color: var(--muted); line-height: 1.6; }
 .sos-numbers-inline { font-size: 0.9rem; color: var(--muted); }
 .tracker-box { margin-top: 0.5rem; }
 .tracker-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+
+/* ============================================================
+   Lapisan gaya Gojek untuk Tinulung (10 Des 2026, pilihan Andrea).
+   Hanya POLA layout/alur Gojek yang dipakai: tombol pill penuh,
+   kartu sudut sangat besar (24-28px), gambar di atas + teks di
+   bawah, baris layanan ikon+nama+tarif, kartu saldo navy, hero
+   foto full-bleed + kartu translusen, daftar langkah cara pesan.
+   Identitas tetap Tinulung: gradasi biru #274BA7 -> #1B9BFF,
+   navy Bakulanku #0c1b3f, logo Tinulung. JANGAN pakai hijau Gojek.
+   ============================================================ */
+
+/* Aksesibilitas (UI/UX Pro Max prioritas 1): fokus terlihat di semua
+   kontrol interaktif; target sentuh min 44px (prioritas 2). */
+:focus-visible { outline: 3px solid var(--blue2); outline-offset: 2px; }
+.btn { min-height: 44px; }
+.chip { min-height: 44px; }
+.field input, .field select, .field textarea { min-height: 44px; }
+.map-tool-btn { min-height: 44px; }
+
+/* Kartu sudut besar ala Gojek (~24-32px), menggantikan 18px lama. */
+.card { border-radius: 24px; }
+.sheet { border-radius: 24px; }
+.order-sheet { border-radius: 24px 24px 20px 20px; }
+
+/* Tombol di atas latar gelap: putih solid dan outline putih. */
+.btn-light { background: #fff; color: var(--blue1); box-shadow: none; }
+.btn-light:hover { filter: none; background: #eaf3ff; }
+.btn-outline-light {
+  background: transparent; color: #fff;
+  border: 1.5px solid rgba(255, 255, 255, 0.7); box-shadow: none;
+}
+.btn-outline-light:hover { filter: none; background: rgba(255, 255, 255, 0.12); }
+
+/* Hero Gojek: full-bleed (melebar sampai tepi layar), latar gradasi
+   biru Bakulanku dengan pola garis halus, kartu putih translusen
+   berisi headline besar di atasnya, visual mockup di kanan. */
+.hero-gojek {
+  margin-left: calc(-50vw + 50%);
+  margin-right: calc(-50vw + 50%);
+  padding: 2.5rem 1.25rem 2.25rem;
+  background:
+    radial-gradient(circle at 85% 15%, rgba(0, 194, 255, 0.35), transparent 55%),
+    linear-gradient(135deg, var(--blue1) 0%, var(--blue2) 100%);
+}
+.hero-gojek-inner {
+  max-width: 1080px; margin: 0 auto;
+  display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 1.5rem; align-items: center;
+}
+.hero-gojek-card {
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 28px; padding: 1.75rem 1.75rem 1.5rem;
+  box-shadow: 0 18px 40px rgba(12, 27, 63, 0.28);
+}
+.hero-gojek-card h1 { font-size: 2.5rem; line-height: 1.12; }
+.hero-gojek-card .lead { color: #40507a; }
+.hero-gojek-card .trust-strip li > div > span { color: #5b6b8c; }
+
+/* Kartu saldo ala GoPay: navy gelap, saldo putih besar, aksi pill. */
+.wallet-hero {
+  background: linear-gradient(135deg, #0c1b3f 0%, var(--blue1) 100%);
+  color: #fff; border-radius: 28px; padding: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+.wallet-hero-head { display: flex; align-items: center; gap: 0.75rem; }
+.wallet-hero-title { color: #fff; margin: 0; font-size: 1.15rem; }
+.wallet-hero-sub { color: rgba(255, 255, 255, 0.82); margin: 0.25rem 0 0; font-size: 0.92rem; }
+.wallet-balance { color: #fff; font-size: 2.1rem; font-weight: 800; margin: 1rem 0 0.25rem; line-height: 1.1; }
+.wallet-hero-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 1rem; }
+.wallet-hero-note {
+  display: flex; align-items: center; gap: 0.4rem;
+  color: rgba(255, 255, 255, 0.75); font-size: 0.88rem; margin: 1rem 0 0;
+}
+.wallet-hero .wallet-logo { width: 52px; height: 52px; }
+/* Varian kartu saldo di dashboard (kartu putih lama diganti navy). */
+.wallet-hero p { color: rgba(255, 255, 255, 0.85); }
+.wallet-hero .wallet-hero-note { color: rgba(255, 255, 255, 0.75); }
+
+/* Daftar layanan ala Gojek ("Meet our products"): baris penuh lebar,
+   ikon di kiri, nama + varian di tengah, tarif total di kanan. */
+.svc-list { display: flex; flex-direction: column; gap: 0.75rem; }
+.svc-row {
+  display: flex; align-items: center; gap: 0.9rem; width: 100%;
+  text-align: left; background: #fff; border: 1.5px solid var(--line);
+  border-radius: 24px; padding: 1rem 1.1rem; font: inherit; color: var(--ink);
+  min-height: 64px; cursor: pointer; text-decoration: none;
+}
+a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decoration: none; }
+.svc-row[aria-pressed="true"] {
+  border-color: var(--blue2); background: #f2f8ff;
+  box-shadow: 0 0 0 2px rgba(27, 155, 255, 0.35);
+}
+.svc-row-icon {
+  flex: 0 0 3rem; width: 3rem; height: 3rem; border-radius: 16px;
+  display: flex; align-items: center; justify-content: center; color: var(--blue1);
+}
+.svc-row-body { flex: 1; min-width: 0; }
+.svc-row-name { font-weight: 800; font-size: 1.05rem; display: block; }
+.svc-row-variant { color: var(--blue1); font-weight: 700; font-size: 0.92rem; display: block; }
+.svc-row-desc { color: var(--muted); font-size: 0.88rem; display: block; margin-top: 0.15rem; }
+.svc-row-price { font-weight: 800; color: var(--blue1); font-size: 1.1rem; white-space: nowrap; text-align: right; }
+.svc-row-price small { display: block; font-size: 0.8rem; font-weight: 500; color: var(--muted); }
+.svc-row-chev { color: var(--muted); flex-shrink: 0; display: flex; }
+.svc-row.disabled { cursor: default; opacity: 0.85; }
+.svc-row.disabled:hover { border-color: var(--line); }
+
+/* Tab pill ala sub-nav Gojek: dipakai untuk kategori layanan dan
+   cara bayar (menggantikan <select> native di form pesan). */
+.pill-tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.pill-tab {
+  border: 1.5px solid var(--line); background: #fff; border-radius: 999px;
+  padding: 0.55rem 1.1rem; font: inherit; font-weight: 600; color: var(--ink);
+  cursor: pointer; min-height: 44px; text-decoration: none; display: inline-flex;
+  align-items: center;
+}
+.pill-tab:hover { border-color: var(--blue2); text-decoration: none; }
+.pill-tab[aria-pressed="true"], .pill-tab.active {
+  background: linear-gradient(135deg, var(--blue1), var(--blue2));
+  color: #fff; border-color: transparent;
+}
+
+/* Riwayat mutasi ala GoPay: baris ikon + label + jumlah. */
+.tx-list { display: flex; flex-direction: column; gap: 0.6rem; }
+.tx-row {
+  display: flex; align-items: center; gap: 0.85rem;
+  background: #fff; border: 1px solid var(--line); border-radius: 20px;
+  padding: 0.9rem 1rem;
+}
+.tx-row-icon {
+  flex: 0 0 2.5rem; width: 2.5rem; height: 2.5rem; border-radius: 50%;
+  background: #eaf3ff; color: var(--blue1);
+  display: flex; align-items: center; justify-content: center;
+}
+.tx-row-body { flex: 1; min-width: 0; }
+.tx-row-body strong { display: block; }
+.tx-row-body span { font-size: 0.85rem; color: var(--muted); }
+.tx-row-amt { font-weight: 800; white-space: nowrap; }
+.tx-row-amt.pos { color: #0a7d3b; }
+.tx-row-amt.neg { color: #c0392b; }
+
+/* Ikon inline di dalam label/baris teks (pin, jam, dll). */
+.inline-icon { display: inline-flex; vertical-align: -3px; margin-right: 0.3rem; color: var(--blue1); }
+.pick-map-btn { display: inline-flex; align-items: center; gap: 0.35rem; }
+
+/* Daftar 5 langkah cara pesan ala Gojek: nomor besar, teks di kanan. */
+.steps-five .step { align-items: flex-start; }
+
+@media (max-width: 900px) {
+  .hero-gojek { padding: 1.75rem 1rem 1.5rem; }
+  .hero-gojek-inner { grid-template-columns: 1fr; }
+  .hero-gojek-card { padding: 1.4rem 1.25rem; }
+  .hero-gojek-card h1 { font-size: 1.9rem; }
+  .hero-gojek .hero-visual { display: none; }
+  .svc-row-price { font-size: 1rem; }
+  .svc-row-desc { display: none; }
+}

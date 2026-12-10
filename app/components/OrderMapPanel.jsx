@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import OsmMap from "./OsmMap";
+import ServiceIcon from "./ServiceIcon";
 import { reverseGeocode } from "../lib/osm";
 import { getRecentDestinations } from "../lib/dashboard";
 
@@ -67,7 +68,7 @@ export default function OrderMapPanel({
           onClick={() => setShowHistory((v) => !v)}
           title="Riwayat perjalanan"
         >
-          🕐 Riwayat
+          <ServiceIcon name="history" size={16} /> Riwayat
         </button>
         <button
           type="button"
@@ -75,7 +76,7 @@ export default function OrderMapPanel({
           onClick={() => setDark((v) => !v)}
           title="Ganti mode terang/gelap peta"
         >
-          {dark ? "☀️ Terang" : "🌙 Gelap"}
+          <ServiceIcon name={dark ? "sun" : "moon"} size={16} /> {dark ? "Terang" : "Gelap"}
         </button>
       </div>
       {pickMode && (
@@ -104,7 +105,7 @@ export default function OrderMapPanel({
                   }
                 }}
               >
-                📍 {h.label}
+                <span className="inline-icon"><ServiceIcon name="pin" size={16} /></span>{h.label}
               </button>
             ))
           )}

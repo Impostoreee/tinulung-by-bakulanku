@@ -5,6 +5,17 @@ import { SERVICES, totalFare, rupiah, DASHBOARD_URL } from "../lib/fares";
 import { routeBetween, osmDirectionsUrl, locateMe } from "../lib/osm";
 import OrderMapPanel from "./OrderMapPanel";
 import AddressInput from "./AddressInput";
+import ServiceIcon from "./ServiceIcon";
+
+// Ikon SVG per layanan (bukan emoji): motor, mobil, paket, makanan.
+const SERVICE_ICON = {
+  motor: "motor",
+  hemat: "car",
+  xl: "car",
+  dmotor: "box",
+  dmobil: "box",
+  tfood: "food",
+};
 
 const DISTANCES = [2, 5, 10, 20];
 const CATEGORIES = [
@@ -156,59 +167,66 @@ export default function QuickOrder() {
       <div className="sheet order-sheet">
         <h2>Mau ke mana?</h2>
         <p className="sheet-sub">Pilih lokasi tujuan Anda</p>
-        <p className="region-label">📍 Karesidenan Madiun</p>
+        <p className="region-label"><span className="inline-icon"><ServiceIcon name="pin" size={18} /></span>Karesidenan Madiun</p>
         <AddressInput label="Titik jemput" value={pickup} onChange={(v) => { setPickup(v); setPickupPlace(null); }} onSelect={(p) => placePicked("pickup", p)} placeholder="Contoh: Alun-Alun Ponorogo" />
         <button type="button" className="pick-map-btn" onClick={() => setPickMode(pickMode === "pickup" ? null : "pickup")}>
-          📍 Pilih dari peta
+          <ServiceIcon name="pin" size={16} /> Pilih dari peta
         </button>
         <button type="button" className="pick-map-btn" onClick={useMyLocation} disabled={locating} style={{ marginLeft: "1rem" }}>
-          {locating ? "Mendeteksi lokasi…" : "◎ Pakai lokasi saya"}
+          <ServiceIcon name="target" size={16} /> {locating ? "Mendeteksi lokasi…" : "Pakai lokasi saya"}
         </button>
-        <AddressInput label="Tujuan — Mau kemana?" value={dest} onChange={(v) => { setDest(v); setDestPlace(null); }} onSelect={(p) => placePicked("dest", p)} placeholder="Contoh: Stasiun Madiun" />
+        <AddressInput label="Tujuan: Mau kemana?" value={dest} onChange={(v) => { setDest(v); setDestPlace(null); }} onSelect={(p) => placePicked("dest", p)} placeholder="Contoh: Stasiun Madiun" />
         <button type="button" className="pick-map-btn" onClick={() => setPickMode(pickMode === "dest" ? null : "dest")}>
-          📍 Pilih dari peta
+          <ServiceIcon name="pin" size={16} /> Pilih dari peta
         </button>
         <a className="btn btn-ghost" href={osmDirectionsUrl(pickupPlace, destPlace)} target="_blank" rel="noreferrer">Buka Rute di OpenStreetMap ↗</a>
 
         {fareIsEstimate && (
-          <p className="sheet-hint">Tarif di bawah ini memakai jarak contoh {kmText(km)} km — isi jemput &amp; tujuan untuk tarif pasti dari jarak sebenarnya.</p>
+          <p className="sheet-hint">Tarif di bawah ini memakai jarak contoh {kmText(km)} km, isi jemput &amp; tujuan untuk tarif pasti dari jarak sebenarnya.</p>
         )}
 
+        {/* Tab pill ala sub-nav Gojek: menggantikan <select> native. */}
         <div className="field" style={{ marginTop: "1rem" }}>
-          <label>Kategori layanan</label>
-          <select value={category} onChange={(e) => setCategory(e.target.value)}>
+          <span className="field-label" id="qo-cat-label" style={{ fontWeight: 600, fontSize: "0.9rem" }}>Kategori layanan</span>
+          <div className="pill-tabs" role="group" aria-labelledby="qo-cat-label">
             {CATEGORIES.map((c) => (
-              <option key={c.id} value={c.id}>{c.label}</option>
+              <button type="button" key={c.id} className="pill-tab" aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>{c.label}</button>
             ))}
-          </select>
+          </div>
         </div>
         <div className="field"><label>Jarak perkiraan (km)</label>
           <div className="chips">{DISTANCES.map((d) => (<button type="button" key={d} className={`chip${km === d ? " active" : ""}`} onClick={() => setKm(d)}>{d} km</button>))}</div>
           {auto.status === "loading" && <small style={{ color: "#5b6b8c" }}>Menghitung jarak dari rute…</small>}
           {auto.status === "ok" && <small style={{ color: "#274ba7", fontWeight: 600 }}>Jarak dihitung otomatis dari rute: {kmText(auto.km)} km · ±{auto.minutes} menit</small>}
-          {auto.status === "failed" && <small style={{ color: "#5b6b8c" }}>Jarak otomatis belum tersedia — isi jemput &amp; tujuan untuk jarak sebenarnya, atau pilih jarak perkiraan di atas.</small>}
-          {auto.status === "idle" && <small style={{ color: "#5b6b8c" }}>Jarak perkiraan — isi jemput &amp; tujuan untuk jarak sebenarnya.</small>}
+          {auto.status === "failed" && <small style={{ color: "#5b6b8c" }}>Jarak otomatis belum tersedia, isi jemput &amp; tujuan untuk jarak sebenarnya, atau pilih jarak perkiraan di atas.</small>}
+          {auto.status === "idle" && <small style={{ color: "#5b6b8c" }}>Jarak perkiraan, isi jemput &amp; tujuan untuk jarak sebenarnya.</small>}
         </div>
-        <div className="svc-grid">
+        {/* Baris layanan ala Gojek: ikon + nama + tarif total, satu baris
+            penuh lebar per layanan; yang terpilih ditandai penuh. */}
+        <div className="svc-list">
           {visibleServices.map((s) => (
-            <button key={s.id} type="button" className={`svc-chip${s.id === svcId ? " active" : ""}`} onClick={() => setSvcId(s.id)}>
-              <span className="nm">{s.name}</span>
-              <span style={{ display: "block", fontSize: "0.9rem", color: "#274ba7", fontWeight: 700 }}>{s.variant}</span>
-              <span className="badge"><span className="dot" /> {s.comingSoon ? "Segera" : "Tersedia"}</span>
-              <span className="pr">{s.comingSoon ? "Segera" : rupiah(totalFare(s, km))}</span>
+            <button key={s.id} type="button" className="svc-row" aria-pressed={s.id === svcId} onClick={() => setSvcId(s.id)}>
+              <span className="svc-row-icon tint-blue"><ServiceIcon name={SERVICE_ICON[s.id]} size={26} /></span>
+              <span className="svc-row-body">
+                <span className="svc-row-name">{s.name}</span>
+                <span className="svc-row-variant">{s.variant}</span>
+                <span className="badge"><span className="dot" /> {s.comingSoon ? "Segera" : "Tersedia"}</span>
+              </span>
+              <span className="svc-row-price">{s.comingSoon ? "Segera" : rupiah(totalFare(s, km))}</span>
+              <span className="svc-row-chev"><ServiceIcon name="chevron" size={22} /></span>
             </button>
           ))}
         </div>
         <div className="field" style={{ marginTop: "1rem" }}>
-          <label>Cara bayar</label>
-          <select value={pay} onChange={(e) => setPay(e.target.value)}>
+          <span className="field-label" id="qo-pay-label" style={{ fontWeight: 600, fontSize: "0.9rem" }}>Cara bayar</span>
+          <div className="pill-tabs" role="group" aria-labelledby="qo-pay-label">
             {PAYMENTS.map((p) => (
-              <option key={p} value={p}>{p}</option>
+              <button type="button" key={p} className="pill-tab" aria-pressed={pay === p} onClick={() => setPay(p)}>{p}</button>
             ))}
-          </select>
+          </div>
         </div>
         <div className="total-box" style={{ marginTop: "1rem" }}>
-          <div><p>Total estimasi</p><div className="amt">{svc.comingSoon ? "Segera" : rupiah(total)}</div><p>{svc.name} · {svc.variant} · jarak {kmText(km)} km{ fareIsEstimate ? " (contoh)" : "" } — {svc.comingSoon ? "tarif menyusul, belum bisa dipesan." : "total sudah termasuk seluruh biaya perjalanan."}</p></div>
+          <div><p>Total estimasi</p><div className="amt">{svc.comingSoon ? "Segera" : rupiah(total)}</div><p>{svc.name} · {svc.variant} · jarak {kmText(km)} km{ fareIsEstimate ? " (contoh)" : "" } : {svc.comingSoon ? "tarif menyusul, belum bisa dipesan." : "total sudah termasuk seluruh biaya perjalanan."}</p></div>
         </div>
         {svc.comingSoon ? (
           <span className="btn btn-dark btn-block" style={{ opacity: 0.55, cursor: "not-allowed" }}>Segera</span>

@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { rupiah } from "../../lib/fares";
+import ServiceIcon from "../../components/ServiceIcon";
 import {
   getSession, getBalance, setBalance, getMutations, addMutation,
   TOPUP_MIN, TOPUP_MAX,
@@ -61,7 +62,7 @@ export default function DashboardDompet() {
   function topup(e) {
     e.preventDefault();
     if (!amount || amount < TOPUP_MIN || amount > TOPUP_MAX) {
-      setMsg(`Top up Rp${TOPUP_MIN.toLocaleString("id-ID")}–Rp${TOPUP_MAX.toLocaleString("id-ID")}.`);
+      setMsg(`Top up Rp${TOPUP_MIN.toLocaleString("id-ID")} sampai Rp${TOPUP_MAX.toLocaleString("id-ID")}.`);
       return;
     }
     // Top-up masih simulasi lokal (gateway belum terhubung) — dicatat
@@ -78,35 +79,41 @@ export default function DashboardDompet() {
     <>
       <h1>Dompet</h1>
       <p className="lead">Dompet Saldo Bakulanku × Tinulung.</p>
-      <div className="card">
-        <div className="wallet-head">
+      {/* Kartu saldo ala GoPay: navy gelap, saldo putih besar, aksi pill. */}
+      <div className="wallet-hero">
+        <div className="wallet-hero-head">
           <img src="/dompet-bakulanku-tinulung.png" alt="Dompet Bakulanku × Tinulung" className="wallet-logo" />
-          <h3 style={{ margin: 0 }}>Saldo Bakulanku × Tinulung</h3>
+          <div>
+            <h2 className="wallet-hero-title">Saldo Bakulanku × Tinulung</h2>
+            <p className="wallet-hero-sub">Satu dompet untuk toko Bakulanku dan Tinulung.</p>
+          </div>
         </div>
-        {loading && <p>Memuat saldo…</p>}
-        {!loading && <p style={{ fontSize: "1.6rem", fontWeight: 800 }}>{rupiah(balance)}</p>}
+        {loading && <p className="wallet-balance">Memuat saldo…</p>}
+        {!loading && <p className="wallet-balance">{rupiah(balance)}</p>}
         {!loading && !synced && (
-          <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>
-            Saldo belum tersinkron — masih saldo perangkat. Saldo server belum bisa dibaca.
+          <p className="wallet-hero-sub">
+            Saldo belum tersinkron, masih saldo perangkat. Saldo server belum bisa dibaca.
           </p>
         )}
         {synced && (
-          <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>
-            Satu dompet untuk toko Bakulanku dan Tinulung — saldo tersinkron dengan server.
+          <p className="wallet-hero-sub">
+            Saldo tersinkron dengan server.
           </p>
         )}
+      </div>
+      <div className="card">
         <form onSubmit={topup}>
           <div className="field"><label>Jumlah top up (Rp)</label><input type="number" min={TOPUP_MIN} max={TOPUP_MAX} value={amount} onChange={(e) => setAmount(Number(e.target.value))} /></div>
           <div className="field">
             <label>Metode</label>
             <div className="chips">
               {["QRIS", "Transfer", "E-Wallet"].map((m) => (
-                <button type="button" key={m} className={"chip" + (method === m ? " active" : "")} onClick={() => setMethod(m)}>{m}</button>
+                <button type="button" key={m} className={"chip" + (method === m ? " active" : "")} aria-pressed={method === m} onClick={() => setMethod(m)}>{m}</button>
               ))}
             </div>
           </div>
           <button className="btn" type="submit" style={{ width: "100%" }}>Top Up Saldo</button>
-          <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>Top-up masih simulasi — gateway belum terhubung. Uang tidak benar-benar berpindah.</p>
+          <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>Top-up masih simulasi, gateway belum terhubung. Uang tidak benar-benar berpindah.</p>
         </form>
         {msg && <p>{msg}</p>}
       </div>
@@ -114,32 +121,42 @@ export default function DashboardDompet() {
       {txLoading && <p>Memuat riwayat mutasi…</p>}
       {!txLoading && serverTx && (
         <>
-          <p style={{ fontSize: "0.85rem" }}>Mutasi di bawah ini dari server (ledger) — riwayat resmi dompetmu.</p>
+          <p style={{ fontSize: "0.85rem" }}>Mutasi di bawah ini dari server (ledger), riwayat resmi dompetmu.</p>
           {serverTx.length === 0 && <p>Belum ada mutasi saldo.</p>}
-          {serverTx.map((t) => (
-            <div className="card" key={t.id}>
-              <p><strong>{t.description || t.ref_type || t.entry_type || "Mutasi"}</strong></p>
-              <p style={{ color: t.amount >= 0 ? "#0a7d3b" : "#c0392b" }}>
-                {t.amount >= 0 ? "+" : "−"}{rupiah(Math.abs(t.amount))}
-              </p>
-              <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{new Date(t.created_at).toLocaleString("id-ID")}</p>
-            </div>
-          ))}
+          <div className="tx-list">
+            {serverTx.map((t) => (
+              <div className="tx-row" key={t.id}>
+                <span className="tx-row-icon"><ServiceIcon name="wallet" size={20} /></span>
+                <span className="tx-row-body">
+                  <strong>{t.description || t.ref_type || t.entry_type || "Mutasi"}</strong>
+                  <span>{new Date(t.created_at).toLocaleString("id-ID")}</span>
+                </span>
+                <span className={`tx-row-amt ${t.amount >= 0 ? "pos" : "neg"}`}>
+                  {t.amount >= 0 ? "+" : "−"}{rupiah(Math.abs(t.amount))}
+                </span>
+              </div>
+            ))}
+          </div>
         </>
       )}
       {!txLoading && !serverTx && (
         <>
-          <p style={{ fontSize: "0.85rem" }}>Mutasi di bawah ini dari perangkat ini — riwayat mutasi server belum bisa dibaca.</p>
+          <p style={{ fontSize: "0.85rem" }}>Mutasi di bawah ini dari perangkat ini, riwayat mutasi server belum bisa dibaca.</p>
           {mutations.length === 0 && <p>Belum ada mutasi saldo.</p>}
-          {mutations.map((m) => (
-            <div className="card" key={m.id}>
-              <p><strong>{m.label}</strong></p>
-              <p style={{ color: m.amount >= 0 ? "#0a7d3b" : "#c0392b" }}>
-                {m.amount >= 0 ? "+" : "−"}{rupiah(Math.abs(m.amount))} · {m.pay || ""}
-              </p>
-              <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{new Date(m.at).toLocaleString("id-ID")}</p>
-            </div>
-          ))}
+          <div className="tx-list">
+            {mutations.map((m) => (
+              <div className="tx-row" key={m.id}>
+                <span className="tx-row-icon"><ServiceIcon name="wallet" size={20} /></span>
+                <span className="tx-row-body">
+                  <strong>{m.label}</strong>
+                  <span>{new Date(m.at).toLocaleString("id-ID")}{m.pay ? ` · ${m.pay}` : ""}</span>
+                </span>
+                <span className={`tx-row-amt ${m.amount >= 0 ? "pos" : "neg"}`}>
+                  {m.amount >= 0 ? "+" : "−"}{rupiah(Math.abs(m.amount))}
+                </span>
+              </div>
+            ))}
+          </div>
         </>
       )}
     </>
