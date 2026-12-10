@@ -16,11 +16,14 @@ export function fail(message, status = 400, code = null) {
 }
 
 // Ubah error DB menjadi respons HTTP. DB belum dikonfigurasi -> 503,
-// sisanya 500 tanpa membocorkan detail SQL ke klien.
+// sisanya 500 tanpa membocorkan detail SQL ke klien. Pesan yang
+// dikirim ke pengguna SELALU ramah — nama env var / tabel tidak pernah
+// bocor ke layar (kode DB_NOT_CONFIGURED tetap ada untuk debugging
+// di log server).
 export function dbErrorResponse(err) {
   if (isDbNotConfigured(err)) {
     return fail(
-      "Database belum dikonfigurasi (DATABASE_URL kosong atau tabel tinulung_* belum dibuat).",
+      "Layanan masuk sedang bermasalah, coba lagi sebentar lagi.",
       503,
       "DB_NOT_CONFIGURED",
     );

@@ -445,6 +445,18 @@ p { color: var(--muted); line-height: 1.6; }
 .auth-wrap { max-width: 480px; margin: 0 auto; text-align: center; }
 .auth-logo { width: 96px; height: 96px; }
 .auth-card { text-align: left; }
+/* Pesan status auth (10 Des 2026): error teknis backend (nama env/tabel)
+   tidak pernah tampil — klien memetakan ke kalimat ramah; pesan
+   .auth-msg-error merah muda, .auth-msg-info biru muda. */
+.auth-msg { border-radius: 12px; padding: 0.6rem 0.9rem; font-size: 0.9rem; text-align: left; }
+.auth-msg-error { color: #b42318; background: #fef3f2; border: 1px solid #fecdca; }
+.auth-msg-info { color: #274ba7; background: #eef4ff; border: 1px solid #c7dbff; }
+/* Error inline per kolom + petunjuk kolom. */
+.field-error { color: #b42318; font-size: 0.85rem; margin: 0.25rem 0 0; }
+.field-hint { color: #5b6b8c; font-size: 0.85rem; margin: 0.25rem 0 0; }
+.field.invalid input { border-color: #d92d20; }
+.pw-hints { list-style: none; margin: 0.25rem 0 0; padding: 0; font-size: 0.85rem; color: #5b6b8c; }
+.pw-hints li.ok { color: #067647; }
 .google-btn { display: flex; justify-content: center; margin-bottom: 0.5rem; }
 .agree { display: flex; gap: 0.5rem; align-items: flex-start; font-size: 0.9rem; margin: 0.75rem 0; }
 .agree input { margin-top: 0.2rem; }
@@ -834,6 +846,10 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
      antara footer dan menu bawah hilang karena ruangnya kini di
      dalam footer (bukan padding .main di bawah footer). */
   .site-footer { padding-bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
+  /* Halaman Masuk/Daftar: elemen terakhir (tombol OTP / checkbox
+     syarat / pesan error) harus lolos dari menu bawah fixed — footer
+     yang menciut tidak cukup, jadi beri ruang langsung di .auth-wrap. */
+  .auth-wrap { padding-bottom: calc(5.75rem + env(safe-area-inset-bottom)); }
 }
 
 @media (max-width: 640px) {

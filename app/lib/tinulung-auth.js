@@ -423,9 +423,10 @@ export async function requireAuth(request, allowedRoles = null) {
     found = await getSession(request);
   } catch (err) {
     // DB belum dikonfigurasi -> 503 (bukan 401), supaya jelas.
+    // Pesan ke pengguna tetap ramah — tanpa nama env/tabel.
     if (err && err.code === "DB_NOT_CONFIGURED") {
       return authError(
-        "Database belum dikonfigurasi (DATABASE_URL kosong atau tabel tinulung_* belum dibuat).",
+        "Layanan masuk sedang bermasalah, coba lagi sebentar lagi.",
         503,
         "DB_NOT_CONFIGURED",
       );
