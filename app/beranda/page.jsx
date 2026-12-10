@@ -1,5 +1,4 @@
 import Link from "next/link";
-import QuickOrder from "../components/QuickOrder";
 import HeroScene from "../components/HeroScene";
 import ServiceIcon from "../components/ServiceIcon";
 import { DASHBOARD_URL } from "../lib/fares";
@@ -69,9 +68,11 @@ export default function Beranda() {
         ))}
       </div>
 
-      <h2>Mau ke mana hari ini?</h2>
-      <QuickOrder showOrderOptions={false} />
-
+      {/* Form pesan ("Mau ke mana hari ini?") DIHAPUS dari Beranda
+          (Andrea, 10 Des 2026 14:37 WIB): halaman depan terlalu panjang
+          — pilihan layanan, tarif, dan pemesanan hanya di halaman Pesan
+          Cepat / Form Pemesanan / dashboard. Pelanggan masuk lewat
+          tombol "Pesan sekarang" di hero atau ubin layanan di atas. */}
       {/* Cara Pesan ala Gojek: daftar 5 langkah bernomor dengan garis
           putus-putus antar langkah. */}
       <h2>Cara pesan, 5 langkah</h2>
