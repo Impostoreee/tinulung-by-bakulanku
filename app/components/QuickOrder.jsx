@@ -43,7 +43,12 @@ function kmText(km) {
 // halaman tidak terlihat kosong/rusak. Setelah jemput & tujuan terisi,
 // jarak dihitung otomatis dari rute OSRM dan peta berpindah ke rute.
 // Tanpa harga /km, tanpa jumlah driver.
-export default function QuickOrder() {
+// Prop showOrderOptions: di Beranda (halaman depan) disembunyikan —
+// filter kategori + pilihan jarak perkiraan hanya tampil di halaman
+// Pesan Cepat, tempat pelanggan memang sedang memilih order. Tanpa
+// keduanya, jarak memakai contoh 5 km (atau rute otomatis bila jemput
+// & tujuan terisi) dan semua layanan tampil.
+export default function QuickOrder({ showOrderOptions = true }) {
   const [pickup, setPickup] = useState("");
   const [dest, setDest] = useState("");
   const [pickupPlace, setPickupPlace] = useState(null);
@@ -191,22 +196,28 @@ export default function QuickOrder() {
           <p className="sheet-hint">Tarif di bawah ini memakai jarak contoh {kmText(km)} km, isi jemput &amp; tujuan untuk tarif pasti dari jarak sebenarnya.</p>
         )}
 
-        {/* Tab pill ala sub-nav Gojek: menggantikan <select> native. */}
-        <div className="field" style={{ marginTop: "1rem" }}>
-          <span className="field-label" id="qo-cat-label" style={{ fontWeight: 600, fontSize: "0.9rem" }}>Kategori layanan</span>
-          <div className="pill-tabs" role="group" aria-labelledby="qo-cat-label">
-            {CATEGORIES.map((c) => (
-              <button type="button" key={c.id} className="pill-tab" aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>{c.label}</button>
-            ))}
+        {/* Tab pill kategori + jarak perkiraan: hanya di halaman order
+            (Pesan Cepat). Di Beranda disembunyikan supaya halaman depan
+            tidak terlalu panjang. */}
+        {showOrderOptions && (
+          <div className="field" style={{ marginTop: "1rem" }}>
+            <span className="field-label" id="qo-cat-label" style={{ fontWeight: 600, fontSize: "0.9rem" }}>Kategori layanan</span>
+            <div className="pill-tabs" role="group" aria-labelledby="qo-cat-label">
+              {CATEGORIES.map((c) => (
+                <button type="button" key={c.id} className="pill-tab" aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>{c.label}</button>
+              ))}
+            </div>
           </div>
-        </div>
-        <div className="field"><label>Jarak perkiraan (km)</label>
-          <div className="chips">{DISTANCES.map((d) => (<button type="button" key={d} className={`chip${km === d ? " active" : ""}`} onClick={() => setKm(d)}>{d} km</button>))}</div>
-          {auto.status === "loading" && <small style={{ color: "#5b6b8c" }}>Menghitung jarak dari rute…</small>}
-          {auto.status === "ok" && <small style={{ color: "#274ba7", fontWeight: 600 }}>Jarak dihitung otomatis dari rute: {kmText(auto.km)} km · ±{auto.minutes} menit</small>}
-          {auto.status === "failed" && <small style={{ color: "#5b6b8c" }}>Jarak otomatis belum tersedia, isi jemput &amp; tujuan untuk jarak sebenarnya, atau pilih jarak perkiraan di atas.</small>}
-          {auto.status === "idle" && <small style={{ color: "#5b6b8c" }}>Jarak perkiraan, isi jemput &amp; tujuan untuk jarak sebenarnya.</small>}
-        </div>
+        )}
+        {showOrderOptions && (
+          <div className="field"><label>Jarak perkiraan (km)</label>
+            <div className="chips">{DISTANCES.map((d) => (<button type="button" key={d} className={`chip${km === d ? " active" : ""}`} onClick={() => setKm(d)}>{d} km</button>))}</div>
+            {auto.status === "loading" && <small style={{ color: "#5b6b8c" }}>Menghitung jarak dari rute…</small>}
+            {auto.status === "ok" && <small style={{ color: "#274ba7", fontWeight: 600 }}>Jarak dihitung otomatis dari rute: {kmText(auto.km)} km · ±{auto.minutes} menit</small>}
+            {auto.status === "failed" && <small style={{ color: "#5b6b8c" }}>Jarak otomatis belum tersedia, isi jemput &amp; tujuan untuk jarak sebenarnya, atau pilih jarak perkiraan di atas.</small>}
+            {auto.status === "idle" && <small style={{ color: "#5b6b8c" }}>Jarak perkiraan, isi jemput &amp; tujuan untuk jarak sebenarnya.</small>}
+          </div>
+        )}
         {/* Baris layanan ala Gojek: ikon + nama + tarif total, satu baris
             penuh lebar per layanan; yang terpilih ditandai penuh. */}
         <div className="svc-list">

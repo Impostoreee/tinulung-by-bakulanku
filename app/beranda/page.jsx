@@ -70,7 +70,7 @@ export default function Beranda() {
       </div>
 
       <h2>Mau ke mana hari ini?</h2>
-      <QuickOrder />
+      <QuickOrder showOrderOptions={false} />
 
       {/* Cara Pesan ala Gojek: daftar 5 langkah bernomor dengan garis
           putus-putus antar langkah. */}
