@@ -228,7 +228,7 @@ export default function DashboardOrderForm() {
       at: new Date().toISOString(),
     });
     writeJSON("tinulung-orders", orders.slice(0, 100));
-    router.push("/dashboard/pesanan");
+    router.push("/dashboard/aktivitas");
   }
 
   return (

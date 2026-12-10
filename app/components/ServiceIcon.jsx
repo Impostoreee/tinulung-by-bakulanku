@@ -197,6 +197,18 @@ const PATHS = {
       <path d="M12 18h.01" />
     </>
   ),
+  // Ikon menu bawah baru (10 Des 2026): aktivitas (garis denyut,
+  // lucide "activity") untuk item Aktivitas, dan chat (gelembung
+  // percakapan, lucide "message-circle") untuk item Chat.
+  activity: <path d="M22 12h-4l-3 9L9 3l-3 9H2" />,
+  chat: <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />,
+  // Centang berlingkar (status "Perjalanan selesai" di Aktivitas).
+  check: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="m9 12 2 2 4-4" />
+    </>
+  ),
   // Ikon halaman Alamat tersimpan (pola "Alamat favorit" Gojek,
   // identitas Tinulung): bookmark (kartu alamat), bagikan, bendera
   // (kategori), tas kerja (tab Bisnis), titik tiga (menu kartu).

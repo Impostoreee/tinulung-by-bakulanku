@@ -178,7 +178,7 @@ function RouteMini({ pickup, dest, km, minutes, loading }) {
 // langkah maju/mundur. Tarif & rumus TIDAK berubah: total tampil saja
 // (tanpa /km), dihitung totalFare yang sama. Order dibuat lewat
 // POST /api/tinulung/orders; order biasa lalu dispatch + arah ke
-// /dashboard/pesanan, order terjadwal TIDAK dispatch dan menampilkan
+// /dashboard/aktivitas, order terjadwal TIDAK dispatch dan menampilkan
 // panel konfirmasi di tempat. Alamat tersimpan (GET /places) tampil
 // di daftar saran langkah 1 bila pengguna masuk — lihat efek
 // savedPlaces di bawah.
@@ -187,19 +187,41 @@ function RouteMini({ pickup, dest, km, minutes, loading }) {
 // tampilkan status memuat, bukan angka contoh. Format jam 24 jam
 // (konvensi Indonesia), bukan 12 jam seperti Uber.
 // Props: showOrderOptions (filter kategori + jarak perkiraan, hanya bila
-// tanpa initialService) dan initialService (id layanan dari ubin Beranda).
-export default function QuickOrder({ showOrderOptions = true, initialService = null }) {
+// tanpa initialService), initialService (id layanan dari ubin Beranda),
+// initialSvc (id varian persis, mis. "bike_comfort" dari "Pesan lagi"),
+// dan initialRoute (jemput + tujuan terisi otomatis dari "Pesan lagi"
+// — lihat pesan-cepat/page.jsx).
+export default function QuickOrder({ showOrderOptions = true, initialService = null, initialSvc = null, initialRoute = null }) {
   const groupIds = TILE_GROUPS[initialService] || null;
-  const initialSvcId = groupIds ? groupIds[0] : "hemat";
+  // "Pesan lagi": varian persis dari order sebelumnya bila valid
+  // (dan tidak comingSoon); bila tidak, varian pertama kelompok
+  // (atau Hemat bila tanpa kelompok).
+  const initialSvcId = initialSvc && SERVICES.some((s) => s.id === initialSvc && !s.comingSoon)
+    ? initialSvc
+    : groupIds ? groupIds[0] : "hemat";
 
-  const [step, setStep] = useState(1);
+  // "Pesan lagi" (dari Aktivitas): jemput + tujuan terisi otomatis
+  // (label + koordinat dari query param). Bila keduanya lengkap,
+  // wizard langsung dibuka di langkah 4 ("Choose a ride") seperti
+  // alur "Mau lagi" Gojek; bila tidak lengkap, dibuka kosong seperti
+  // biasa (tanpa prefill sebagian).
+  const hasInitialRoute = Boolean(
+    initialRoute && initialRoute.pickup && initialRoute.dest
+    && Number.isFinite(initialRoute.pickup.lat) && Number.isFinite(initialRoute.pickup.lon)
+    && Number.isFinite(initialRoute.dest.lat) && Number.isFinite(initialRoute.dest.lon),
+  );
+  const [step, setStep] = useState(hasInitialRoute ? 4 : 1);
   // Bila chip "Sekarang" ditekan dari langkah 1, "Lanjut"/"Kembali" di
   // langkah 3 kembali ke langkah 1 (bukan maju ke langkah 4).
   const [returnStep, setReturnStep] = useState(null);
-  const [pickup, setPickup] = useState("");
-  const [dest, setDest] = useState("");
-  const [pickupPlace, setPickupPlace] = useState(null);
-  const [destPlace, setDestPlace] = useState(null);
+  const [pickup, setPickup] = useState(hasInitialRoute ? initialRoute.pickup.label : "");
+  const [dest, setDest] = useState(hasInitialRoute ? initialRoute.dest.label : "");
+  const [pickupPlace, setPickupPlace] = useState(hasInitialRoute
+    ? { label: initialRoute.pickup.label, short: initialRoute.pickup.label, lat: initialRoute.pickup.lat, lon: initialRoute.pickup.lon }
+    : null);
+  const [destPlace, setDestPlace] = useState(hasInitialRoute
+    ? { label: initialRoute.dest.label, short: initialRoute.dest.label, lat: initialRoute.dest.lat, lon: initialRoute.dest.lon }
+    : null);
   const [route, setRoute] = useState(null);
   const [auto, setAuto] = useState({ status: "idle", km: null, minutes: null });
   const [km, setKm] = useState(5);
@@ -634,10 +656,10 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     const disp = await apiFetch("/dispatch", { method: "POST", body: { order_id: orderId } });
     setSubmitting(false);
     if (!disp.ok) {
-      setErr(`${friendlyError(disp)} Pesananmu sudah dibuat — buka halaman Pesanan untuk melihat statusnya.`);
+      setErr(`${friendlyError(disp)} Pesananmu sudah dibuat — buka halaman Aktivitas untuk melihat statusnya.`);
       return;
     }
-    window.location.href = "/dashboard/pesanan";
+    window.location.href = "/dashboard/aktivitas";
   }
 
   // ---- Navigasi langkah ----
@@ -742,7 +764,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             <p>Cara bayar: {pay}</p>
             {who === "other" && <p>Penumpang: {guestName.trim()} ({guestPhone.trim()})</p>}
           </div>
-          <Link className="btn btn-order btn-block" href="/dashboard/pesanan">Lihat Pesanan</Link>
+          <Link className="btn btn-order btn-block" href="/dashboard/aktivitas">Lihat Aktivitas</Link>
           <button
             type="button"
             className="btn btn-ghost btn-block"
@@ -1056,11 +1078,11 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             </div>
             <div className="qo-benefit">
               <ServiceIcon name="user" size={22} />
-              <div><strong>Driver dicari untukmu</strong><p>Begitu jadwal hampir tiba, driver terdekat dicari dan detailnya muncul di halaman Pesanan.</p></div>
+              <div><strong>Driver dicari untukmu</strong><p>Begitu jadwal hampir tiba, driver terdekat dicari dan detailnya muncul di halaman Aktivitas.</p></div>
             </div>
             <div className="qo-benefit">
               <ServiceIcon name="clock" size={22} />
-              <div><strong>Fleksibel</strong><p>Order terjadwal bisa dibatalkan dari halaman Pesanan sebelum driver dicari.</p></div>
+              <div><strong>Fleksibel</strong><p>Order terjadwal bisa dibatalkan dari halaman Aktivitas sebelum driver dicari.</p></div>
             </div>
             <Link href="/tanya-jawab">Lihat syarat</Link>
           </div>

@@ -326,26 +326,36 @@ p { color: var(--muted); line-height: 1.6; }
 .ft-tagline { font-size: 0.75rem; letter-spacing: 0.18em; color: #7d8db3; text-transform: uppercase; }
 .ft-brand-name { color: #fff; font-weight: 700; font-size: 1rem; }
 .ft-copy { text-align: center; color: #7d8db3; font-size: 0.85rem; padding: 1.25rem 0 0.25rem; margin: 0; }
-/* Menu bawah — gaya meniru bottom navigation Bakulanku: bar penuh
-   lebar menempel di bawah, latar navy gelap solid, garis tipis di
-   atas, 5 kolom sama lebar, ikon di atas + label kecil di bawah,
-   item aktif biru terang tebal, sisanya abu-abu kebiruan redup,
-   tanpa tombol tengah menonjol dan tanpa badge.
+/* Menu bawah — floating pill putih (10 Des 2026, pola Gojek):
+   pill mengambang rounded-full + bayangan di atas konten, 5 item
+   sama lebar, ikon di atas + label kecil di bawah. Item aktif:
+   latar pill abu-abu membulat + ikon/label BIRU Tinulung; tidak
+   aktif: abu-abu gelap. Tombol tengah "Bayar": pill gradasi biru
+   Bakulanku dengan ikon + label putih.
    z-index 1200 — HARUS di atas pane/kontrol Leaflet (400–1000):
    laporan HP 10 Des 2026: saat halaman digulir, peta menutupi menu
    bawah karena z-index lama (30) kalah dari Leaflet. */
 .bottomnav {
-  display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1200;
-  background: #0c1b3f; border-top: 1px solid rgba(255, 255, 255, 0.12);
-  padding: 0.5rem 0 calc(0.5rem + env(safe-area-inset-bottom));
+  display: none; position: fixed; left: 0.75rem; right: 0.75rem; z-index: 1200;
+  bottom: calc(0.75rem + env(safe-area-inset-bottom));
+  background: #fff; border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(12, 27, 63, 0.18);
+  padding: 0.35rem;
 }
 .bottomnav a {
-  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0.15rem;
-  color: #8fa3d1; font-size: 0.72rem; font-weight: 500; text-align: center;
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15rem;
+  color: #5b6b8c; font-size: 0.72rem; font-weight: 500; text-align: center;
+  border-radius: 999px; padding: 0.4rem 0; min-height: 44px;
 }
-.bottomnav a:hover { text-decoration: none; color: #dbe6ff; }
-.bottomnav a.active { color: #7cc4ff; font-weight: 700; }
-.bottomnav .bn-icon { font-size: 1.25rem; line-height: 1.2; }
+.bottomnav a:hover { text-decoration: none; color: var(--blue1); }
+.bottomnav a.active { background: #eef2f9; color: var(--blue1); font-weight: 700; }
+.bottomnav a.bn-pay {
+  background: linear-gradient(135deg, var(--blue1), var(--blue2));
+  color: #fff;
+}
+.bottomnav a.bn-pay:hover { color: #fff; }
+.bottomnav a.bn-pay.active { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.65); font-weight: 700; }
+.bottomnav .bn-icon { font-size: 1.25rem; line-height: 1.2; display: inline-flex; }
 .hamburger { display: none; background: none; border: 0; font-size: 1.5rem; cursor: pointer; color: var(--ink); }
 /* Tombol hamburger mobile — hanya di topbar, di samping logo */
 .hamburger-btn {
@@ -1599,3 +1609,85 @@ button.pf-row:hover { background: #f8fbff; }
   margin: 0; padding: 0.7rem 0.85rem 0.25rem;
   font-size: 0.82rem; font-weight: 700; color: var(--muted);
 }
+
+/* Halaman Aktivitas (pola "Aktivitas" Gojek, biru Tinulung — 10 Des 2026):
+   header kembali + judul + pill "Bantuan"; tab Riwayat/Dalam proses/
+   Terjadwal/Draf (garis bawah biru pada tab aktif); chip filter layanan
+   + dropdown status; baris Transaksi Saldo; kartu aktivitas (tanggal,
+   ikon layanan, tujuan, status, tarif, tombol "Pesan lagi"). */
+.act-page { padding-bottom: 1rem; }
+/* Header putih: kembali + judul + pill "Bantuan" (pola .sp-head). */
+.act-head {
+  display: flex; align-items: center; gap: 0.5rem;
+  margin: -1.5rem -1.25rem 0; padding: 1rem 1.25rem;
+  background: #fff; border-bottom: 1px solid var(--line);
+}
+.act-back {
+  flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--ink);
+}
+.act-back:hover { text-decoration: none; background: #eef4ff; }
+.act-title { flex: 1; min-width: 0; font-size: 1.35rem; margin: 0; }
+.act-help {
+  flex-shrink: 0; display: inline-flex; align-items: center; gap: 0.35rem;
+  border: 1.5px solid var(--line); border-radius: 999px; background: #fff;
+  color: var(--ink); font-weight: 600; font-size: 0.9rem;
+  padding: 0.5rem 0.9rem; min-height: 44px;
+}
+.act-help:hover { text-decoration: none; border-color: var(--blue2); color: var(--blue1); }
+/* Tab: teks + garis bawah biru pada tab aktif (pola Gojek). */
+.act-tabs {
+  display: flex; gap: 1.25rem; overflow-x: auto;
+  border-bottom: 1px solid var(--line); margin-bottom: 1rem;
+}
+.act-tabs button {
+  background: none; border: 0; padding: 0.6rem 0.1rem; min-height: 44px;
+  font: inherit; font-weight: 600; color: var(--muted); cursor: pointer;
+  border-bottom: 3px solid transparent; margin-bottom: -1px; white-space: nowrap;
+}
+.act-tabs button.active { color: var(--ink); border-bottom-color: var(--blue2); }
+/* Chip filter layanan + dropdown status (pill putih ber-border). */
+.act-filters { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; }
+.act-chip {
+  border: 1.5px solid var(--line); background: #fff; border-radius: 999px;
+  padding: 0.5rem 1rem; min-height: 44px; font: inherit; font-weight: 600;
+  color: var(--ink); cursor: pointer; white-space: nowrap;
+}
+.act-chip.active { border-color: var(--blue2); color: var(--blue1); background: #eef4ff; }
+.act-status {
+  border: 1.5px solid var(--line); background: #fff; border-radius: 999px;
+  padding: 0.5rem 0.75rem; min-height: 44px; font: inherit; font-weight: 600;
+  color: var(--ink); cursor: pointer; max-width: 100%;
+}
+/* Baris Transaksi Saldo (padanan "Transaksi GoPay" di screenshot). */
+.act-saldo {
+  display: flex; align-items: center; gap: 0.75rem;
+  background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+  padding: 1rem 1.1rem; margin-bottom: 1rem; color: var(--ink); font-weight: 600;
+}
+.act-saldo:hover { text-decoration: none; border-color: var(--blue2); }
+.act-saldo-icon { color: var(--blue2); display: inline-flex; flex-shrink: 0; }
+.act-saldo span { flex: 1; }
+.act-saldo .act-saldo-chev { color: var(--muted); flex-shrink: 0; display: inline-flex; }
+/* Kartu aktivitas per order (pola kartu Gojek: tanggal kecil di atas,
+   ikon layanan di kiri, tujuan + status di tengah, tarif + tombol di kanan). */
+.act-card { margin-bottom: 1rem; }
+.act-card-date { font-size: 0.9rem; color: var(--muted); margin: 0 0 0.6rem; }
+.act-card-main { display: flex; gap: 0.75rem; align-items: flex-start; }
+.act-card-icon {
+  flex-shrink: 0; width: 56px; height: 56px; border-radius: 16px;
+  background: #eaf3ff; color: var(--blue1);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.act-card-body { flex: 1; min-width: 0; }
+.act-card-dest { font-size: 1.05rem; margin: 0; overflow-wrap: anywhere; }
+.act-card-route { font-size: 0.9rem; color: var(--muted); margin: 0.25rem 0 0; overflow-wrap: anywhere; }
+.act-card-status { display: flex; align-items: center; gap: 0.4rem; margin: 0.5rem 0 0; font-weight: 600; }
+.act-card-status .act-check { color: #067647; display: inline-flex; flex-shrink: 0; }
+.act-card-status .act-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--blue2); display: inline-block; flex-shrink: 0; }
+.act-card-status .act-dot-grey { background: #98a2b3; }
+.act-card-side { flex-shrink: 0; text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 0.5rem; }
+.act-card-price { font-size: 1.05rem; font-weight: 700; white-space: nowrap; }
+.act-card-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem; }
+.act-empty { color: var(--muted); }

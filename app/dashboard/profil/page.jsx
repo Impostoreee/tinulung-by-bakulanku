@@ -500,7 +500,7 @@ export default function DashboardProfil() {
       </Section>
 
       <Section title="Aktivitas di Tinulung">
-        <Row icon="history" label="Aktivitas" href="/dashboard/pesanan" />
+        <Row icon="history" label="Aktivitas" href="/dashboard/aktivitas" />
         <Row icon="tag" label="Promo & voucher" soon />
       </Section>
 
