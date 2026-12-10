@@ -178,9 +178,15 @@ Semua respons JSON: `{ ok: true, data }` atau `{ ok: false, error, code }`.
   bertingkat 008 yang masih lebih mahal dari Gojek di 5 dan 10 km) —
   10 km pertama: Motor Rp5.000+Rp2.250/km, Mobil Hemat Rp11.000+Rp3.900/km;
   setelah 10 km: Motor Rp2.100/km, Mobil Hemat Rp3.600/km. Mobil XL 1,2×
-  total Hemat (setelah 10 km Rp4.320/km), Delivery Motor 70% total Motor
-  (setelah 10 km Rp1.470/km), Delivery Mobil 75% total Hemat (setelah 10 km
-  Rp2.700/km). T-Food belum punya tarif. Surge selalu 1.00.
+  total Hemat (setelah 10 km Rp4.320/km), Delivery Motor 60% total Motor
+  (DIPUTUSKAN 10 Des 2026, diubah dari 70% supaya di bawah GoSend Madiun
+  Rp2.000/km min Rp10.000: dasar Rp3.000+Rp1.350/km, setelah 10 km
+  Rp1.260/km), Delivery Mobil 75% total Hemat (setelah 10 km
+  Rp2.700/km; sudah di bawah GoSend Car, tidak berubah). Ongkir T-Food
+  terdefinisi (dasar Rp3.000+Rp1.800/km, setelah 10 km Rp1.600/km; di bawah
+  GoFood Madiun) tapi is_active = false — layanan tetap "Segera", order
+  T-Food ditolak server (NO_TARIFF) sampai merchant diluncurkan. Surge
+  selalu 1.00.
 - Bagi hasil 95% driver / 5% Bakulanku; aritmetika integer Rupiah
   (platform = total − driver, tanpa selisih Rp1).
 - Ke pelanggan TIDAK PERNAH dikirim: base_fare/per_km_rate, info pendapatan

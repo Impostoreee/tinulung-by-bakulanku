@@ -9,8 +9,17 @@
 // total = base + perKm * min(jarak, 10 km) + perKmAfter * max(jarak - 10 km, 0),
 // dibulatkan ke rupiah terdekat. 10 km pertama pakai tarif baru;
 // setelah 10 km per-km lebih murah supaya trip antarkota bersaing.
-// Mobil XL = 1,2x total Mobil Hemat; Delivery Motor = 70% total T-Bike;
+// Mobil XL = 1,2x total Mobil Hemat; Delivery Motor = 60% total T-Bike;
 // Delivery Mobil = 75% total Mobil Hemat (sudah dihitung ke perKmAfter).
+// Delivery Motor diubah 70% -> 60% (DIPUTUSKAN 10 Des 2026) supaya di bawah
+// GoSend Madiun (Rp2.000/km, minimum Rp10.000) di semua jarak.
+// T-Food (ongkir antar makanan) DIPUTUSKAN 10 Des 2026 di bawah GoFood
+// Madiun Zona I (~Rp2.300/km + layanan Rp2.500 + jasa aplikasi ~Rp3.000):
+// dasar Rp3.000 + Rp1.800/km, lalu Rp1.600/km setelah 10 km.
+// Nilai T-Food SUDAH terdefinisi di bawah (base/perKm/perKmAfter) tapi
+// layanan tetap comingSoon: totalFare() mengembalikan null untuknya dan
+// semua UI tetap menampilkan "Segera" / "Tarif menyusul" /
+// "Belum bisa dipesan" — T-Food BELUM bisa dipesan (belum ada merchant).
 // Nama utama layanan: T-Bike (Motor), T-Car (Mobil), T-Delivere (Antar paket),
 // T-Food (Pemesanan makanan). Nama lama tetap disimpan di `variant` sebagai
 // penjelasan di bawah nama baru. T-Food belum punya tarif (comingSoon).
@@ -58,10 +67,10 @@ export const SERVICES = [
     kind: "Delivery",
     desc: "Driver belikan makanan, belanjaan, obat, atau antar paket kecil dengan motor. Harga barang dibayar terpisah sesuai struk.",
     meta: "Beli / belanja / paket kecil",
-    base: 3500,
-    perKm: 1575,
+    base: 3000,
+    perKm: 1350,
     tierKm: 10,
-    perKmAfter: 1470,
+    perKmAfter: 1260,
   },
   {
     id: "dmobil",
@@ -83,8 +92,10 @@ export const SERVICES = [
     desc: "Pesan makanan dari warung, resto, dan kafe di Karesidenan Madiun — diantar hangat ke alamatmu.",
     meta: "Pesan makanan",
     comingSoon: true,
-    base: null,
-    perKm: null,
+    base: 3000,
+    perKm: 1800,
+    tierKm: 10,
+    perKmAfter: 1600,
   },
 ];
 

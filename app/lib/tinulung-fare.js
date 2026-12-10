@@ -7,8 +7,16 @@
 // total = max(base + round(min(jarak, ambang) * per_km)
 //             + round(max(jarak - ambang, 0) * per_km_setelah_ambang), minimum)
 // Ambang default 10 km. Mobil XL = 1,2x total Mobil Hemat;
-// Delivery Motor = 70% total T-Bike; Delivery Mobil = 75% total Mobil
-// Hemat (sudah dihitung ke per_km_setelah_ambang masing-masing).
+// Delivery Motor = 60% total T-Bike (diubah 70% -> 60% pada 10 Des 2026
+// supaya di bawah GoSend Madiun: Rp2.000/km, minimum Rp10.000);
+// Delivery Mobil = 75% total Mobil Hemat (sudah dihitung ke
+// per_km_setelah_ambang masing-masing).
+// T-Food (ongkir antar makanan, DIPUTUSKAN 10 Des 2026 di bawah GoFood
+// Madiun Zona I: ~Rp2.300/km + layanan Rp2.500 + jasa aplikasi ~Rp3.000):
+// dasar Rp3.000 + Rp1.800/km, lalu Rp1.600/km setelah 10 km. Entri T-Food
+// ADA di FALLBACK_TARIFFS dan di DB, tapi is_active = false sehingga
+// getTariff() mengembalikannya sebagai null dan calculateFare() menolak
+// order T-Food (NO_TARIFF) — T-Food tetap "Segera", belum bisa dipesan.
 // Tarif utama dibaca dari tabel tinulung_tariff_configurations supaya admin
 // bisa ubah tanpa deploy; bila DB/tabel belum ada, fallback ke konstanta
 // di bawah (angka yang sama persis dengan app/lib/fares.js).
@@ -75,12 +83,12 @@ export const FALLBACK_TARIFFS = {
     service_type: "T-Delivere",
     variant: "Delivery Motor",
     service_label: "T-Delivere — Delivery Motor",
-    base_fare: 3500,
-    per_km_rate: 1575,
+    base_fare: 3000,
+    per_km_rate: 1350,
     tier_threshold_km: 10,
-    per_km_rate_after_tier: 1470,
+    per_km_rate_after_tier: 1260,
     per_minute_rate: 0,
-    minimum_fare: 3500,
+    minimum_fare: 3000,
     platform_commission_percent: 5,
     surge_multiplier: 1.0,
     is_active: true,
@@ -99,6 +107,24 @@ export const FALLBACK_TARIFFS = {
     platform_commission_percent: 5,
     surge_multiplier: 1.0,
     is_active: true,
+  },
+  // Ongkir T-Food terdefinisi tapi NONAKTIF: getTariff() mengembalikan
+  // null untuknya (lihat guard di bawah) sehingga order T-Food ditolak
+  // dengan NO_TARIFF sampai merchant dan layanan T-Food diluncurkan.
+  tfood: {
+    service_key: "tfood",
+    service_type: "T-Food",
+    variant: "Pemesanan makanan",
+    service_label: "T-Food — Ongkir Antar Makanan",
+    base_fare: 3000,
+    per_km_rate: 1800,
+    tier_threshold_km: 10,
+    per_km_rate_after_tier: 1600,
+    per_minute_rate: 0,
+    minimum_fare: 3000,
+    platform_commission_percent: 5,
+    surge_multiplier: 1.0,
+    is_active: false,
   },
 };
 
@@ -152,7 +178,10 @@ export async function getTariff(serviceKey) {
   } catch {
     // DB/tabel/kolom baru belum ada -> fallback konstanta (bukan error).
   }
-  return FALLBACK_TARIFFS[serviceKey] ?? null;
+  // Fallback juga menghormati is_active: layanan nonaktif (T-Food)
+  // tetap tanpa tarif walaupun nilai ongkirnya sudah terdefinisi.
+  const fallback = FALLBACK_TARIFFS[serviceKey];
+  return fallback && fallback.is_active !== false ? fallback : null;
 }
 
 export async function listTariffs() {
