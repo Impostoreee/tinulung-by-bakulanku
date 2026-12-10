@@ -1336,3 +1336,92 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
   text-align: center; font-size: 0.9rem; color: var(--muted);
   border-top: 1px solid var(--line);
 }
+
+/* ===== Halaman Profil (pola Profil Gojek, identitas biru Tinulung) ===== */
+/* Hero gradasi biru menembus padding .content (1.5rem 1.25rem) lewat
+   margin negatif; sudut bawah membulat seperti header kuning Gojek. */
+.pf-page { padding-bottom: 1rem; }
+.pf-hero {
+  margin: -1.5rem -1.25rem 0;
+  padding: 1.75rem 1.25rem 3.5rem;
+  background: linear-gradient(135deg, var(--blue1), var(--blue2));
+  border-radius: 0 0 24px 24px;
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+}
+.pf-title { color: #fff; font-size: 1.9rem; margin: 0; }
+.pf-help {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  background: #fff; color: var(--ink); font-weight: 600; font-size: 0.95rem;
+  border-radius: 999px; padding: 0.6rem 1rem; min-height: 44px;
+  box-shadow: 0 2px 8px rgba(15, 30, 61, 0.2); flex-shrink: 0;
+}
+.pf-help:hover { text-decoration: none; filter: brightness(0.97); }
+/* Kartu profil putih menumpuk ke atas hero (pola Gojek). */
+.pf-profile-card {
+  position: relative; z-index: 1; margin-top: -2.25rem;
+  display: flex; align-items: center; gap: 1rem;
+}
+.pf-avatar {
+  width: 64px; height: 64px; flex-shrink: 0; border-radius: 50%;
+  background: linear-gradient(135deg, var(--blue1), var(--blue2));
+  color: #fff; font-weight: 800; font-size: 1.4rem;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.pf-identity { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+.pf-name { font-size: 1.15rem; color: var(--ink); overflow-wrap: anywhere; }
+.pf-contact { font-size: 0.95rem; color: var(--muted); overflow-wrap: anywhere; }
+.pf-edit {
+  flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: transparent; color: var(--muted); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.pf-edit:hover { background: #eef4ff; color: var(--blue1); }
+/* Strip member: gradasi biru muda, bintang + "Member Tinulung" +
+   saldo asli + panah — tautan ke Dompet. */
+.pf-member {
+  display: flex; align-items: center; gap: 0.75rem;
+  margin-top: 1rem; padding: 0.9rem 1.1rem; border-radius: 18px;
+  background: linear-gradient(90deg, #dbeafe, #e0f2fe);
+  color: var(--ink); font-weight: 600;
+}
+.pf-member:hover { text-decoration: none; filter: brightness(0.98); }
+.pf-member-icon { color: var(--blue1); display: inline-flex; flex-shrink: 0; }
+.pf-member-label { flex: 1; font-size: 1rem; }
+.pf-member-value { font-size: 0.95rem; color: var(--blue1); white-space: nowrap; }
+.pf-member-arrow { color: var(--blue1); display: inline-flex; flex-shrink: 0; }
+/* Seksi baris ala Gojek: judul kecil + kartu putih berisi baris
+   ikon + label + chevron dengan garis pemisah tipis. */
+.pf-section-block { margin-top: 1.5rem; }
+.pf-section { font-size: 1rem; font-weight: 700; color: var(--muted); margin: 0 0 0.6rem; }
+.pf-card { padding: 0.25rem 1.25rem; }
+.pf-row {
+  display: flex; align-items: center; gap: 0.9rem; width: 100%;
+  padding: 1rem 0; min-height: 44px; background: none; border: 0;
+  font: inherit; font-size: 1rem; font-weight: 600; color: var(--ink);
+  text-align: left; cursor: pointer;
+}
+.pf-row + .pf-row { border-top: 1px solid var(--line); }
+a.pf-row:hover { text-decoration: none; background: #f8fbff; }
+button.pf-row:hover { background: #f8fbff; }
+.pf-row-icon { color: #334155; display: inline-flex; flex-shrink: 0; }
+.pf-row-label { flex: 1; }
+.pf-row-chevron { color: var(--muted); flex-shrink: 0; }
+.pf-row-soon { cursor: default; }
+.pf-row-soon .pf-row-label { color: var(--muted); }
+/* Panel inline di dalam kartu (ubah profil / keamanan / kelola akun). */
+.pf-panel { margin-top: 1rem; }
+.pf-panel-title { font-size: 1.15rem; margin: 0 0 0.75rem; }
+.pf-note { font-size: 0.9rem; }
+.pf-panel-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+.pf-inline {
+  border-top: 1px solid var(--line); padding: 1rem 0;
+}
+.pf-inline-text { font-size: 0.95rem; margin: 0 0 0.75rem; }
+.pf-inline .btn { margin-bottom: 0.5rem; }
+.pf-inline-close { margin-left: 0.5rem; }
+/* Satu-satunya tombol Keluar di situs — merah semantik, bukan biru. */
+.pf-logout {
+  background: #fff; color: #b42318; border: 1.5px solid #d92d20;
+  box-shadow: none;
+}
+.pf-logout:hover { filter: none; background: #fef3f2; }

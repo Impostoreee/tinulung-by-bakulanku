@@ -41,7 +41,9 @@ function initialOf(name) {
   return n ? n.charAt(0).toUpperCase() : "?";
 }
 
-function useLogout() {
+// Dipakai juga oleh satu-satunya tombol Keluar di "Kelola akun"
+// halaman Profil — supaya semua jalan keluar memakai logika yang sama.
+export function useLogout() {
   const router = useRouter();
   return () => {
     // Cabut sesi server juga (cookie httpOnly) — bukan hanya cache lokal.
@@ -52,13 +54,12 @@ function useLogout() {
 }
 
 // Header topbar: belum masuk → tombol Masuk + Daftar; sudah masuk → nama
-// pelanggan + chip saldo berlogo dompet (ke /dashboard/dompet) + tombol
-// Keluar. Saldo diambil dari sumber yang sama seperti sebelumnya
-// (getBalance dari lib/dashboard); chip saldo tidak tampil bila belum masuk.
+// pelanggan + chip saldo berlogo dompet (ke /dashboard/dompet). Tombol
+// Keluar TIDAK ada di header lagi (Andrea, 10 Des 2026): satu-satunya
+// tombol Keluar ada di "Kelola akun" halaman Profil.
 export default function AuthMenu() {
   const pathname = usePathname();
   const { session, balance, ready } = useTinulungSession();
-  const logout = useLogout();
   if (!ready || !session) {
     // Di halaman masuk/daftar, tombol yang sama dengan halaman ini
     // disembunyikan; yang tampil hanya tautan silang ke halaman satunya.
@@ -86,18 +87,18 @@ export default function AuthMenu() {
         <Image src="/dompet-bakulanku-tinulung.png" alt="" width={24} height={24} className="header-wallet-logo" />
         <span className="header-wallet-balance">{rupiah(balance)}</span>
       </Link>
-      <button className="btn btn-ghost auth-logout" onClick={logout}>Keluar</button>
     </span>
   );
 }
 
 // Tautan akun di sidebar desktop dan drawer mobile: belum masuk → tidak
 // menampilkan apa pun (Masuk/Daftar hanya ada di header); sudah masuk →
-// tautan Dashboard/Profil + Keluar.
+// tautan Dashboard/Profil. Tautan Keluar TIDAK ada di sini lagi
+// (Andrea, 10 Des 2026): satu-satunya tombol Keluar ada di "Kelola akun"
+// halaman Profil.
 export function AuthMenuLinks({ onNavigate }) {
   const pathname = usePathname();
   const { session, ready } = useTinulungSession();
-  const logout = useLogout();
   if (!ready || !session) {
     return null;
   }
@@ -106,16 +107,6 @@ export function AuthMenuLinks({ onNavigate }) {
     <>
       <Link href="/dashboard" onClick={onNavigate} className={pathname === "/dashboard" ? "active" : ""}><span>◉</span> {name}</Link>
       <Link href="/dashboard/profil" onClick={onNavigate} className={pathname === "/dashboard/profil" ? "active" : ""}><span>✚</span> Profil</Link>
-      <a
-        href="#"
-        onClick={(e) => {
-          e.preventDefault();
-          if (onNavigate) onNavigate();
-          logout();
-        }}
-      >
-        <span>↩</span> Keluar
-      </a>
     </>
   );
 }
