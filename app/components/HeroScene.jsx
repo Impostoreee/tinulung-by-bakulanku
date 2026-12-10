@@ -13,13 +13,13 @@ export default function HeroScene() {
     >
       <defs>
         <linearGradient id="hs-sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#7cc6f5" />
-          <stop offset="60%" stopColor="#b8e0fb" />
-          <stop offset="100%" stopColor="#dff2fe" />
+          <stop offset="0%" stopColor="#4fb3f2" />
+          <stop offset="60%" stopColor="#9fd8fa" />
+          <stop offset="100%" stopColor="#cfeefc" />
         </linearGradient>
         <linearGradient id="hs-road" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#9db8d9" />
-          <stop offset="100%" stopColor="#7d9cc4" />
+          <stop offset="0%" stopColor="#7d9cc4" />
+          <stop offset="100%" stopColor="#5f83ad" />
         </linearGradient>
       </defs>
       <rect width="800" height="460" fill="url(#hs-sky)" />
@@ -31,7 +31,7 @@ export default function HeroScene() {
         <ellipse cx="520" cy="96" rx="40" ry="13" />
       </g>
       {/* Gedung-gedung kota di kejauhan */}
-      <g fill="#a8c8ec">
+      <g fill="#7fb0e6">
         <rect x="30" y="220" width="70" height="140" rx="6" />
         <rect x="115" y="190" width="60" height="170" rx="6" />
         <rect x="620" y="200" width="66" height="160" rx="6" />
@@ -52,11 +52,11 @@ export default function HeroScene() {
       {/* Pohon dan palem */}
       <g>
         <rect x="238" y="300" width="10" height="60" fill="#8a6b46" />
-        <circle cx="243" cy="280" r="42" fill="#5cb85c" />
-        <circle cx="210" cy="298" r="28" fill="#6fc76f" />
-        <circle cx="276" cy="298" r="28" fill="#4da64d" />
+        <circle cx="243" cy="280" r="42" fill="#2f9e44" />
+        <circle cx="210" cy="298" r="28" fill="#40b34a" />
+        <circle cx="276" cy="298" r="28" fill="#27913a" />
         <path d="M560 360 Q566 300 560 260" stroke="#8a6b46" strokeWidth="8" fill="none" strokeLinecap="round" />
-        <g stroke="#3d9e4d" strokeWidth="7" fill="none" strokeLinecap="round">
+        <g stroke="#27913a" strokeWidth="7" fill="none" strokeLinecap="round">
           <path d="M560 262 Q520 240 496 258" />
           <path d="M560 262 Q600 238 626 256" />
           <path d="M560 262 Q540 224 516 214" />

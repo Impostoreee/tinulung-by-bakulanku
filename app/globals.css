@@ -20,6 +20,9 @@ body {
 a { color: var(--blue1); text-decoration: none; }
 a:hover { text-decoration: underline; }
 h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 0.5rem; }
+/* Judul jangkar (mis. #penumpang di /layanan) tidak tertutup header
+   sticky saat dilompati dari tab pill: beri ruang di atasnya. */
+h1, h2 { scroll-margin-top: 5rem; }
 h2 { font-size: 1.35rem; margin: 2rem 0 0.75rem; }
 h3 { margin: 0 0 0.35rem; }
 p { color: var(--muted); line-height: 1.6; }
@@ -76,10 +79,17 @@ p { color: var(--muted); line-height: 1.6; }
 .sidebar a:hover { background: rgba(255,255,255,0.08); text-decoration: none; color: #fff; }
 .sidebar a.active { background: linear-gradient(135deg, var(--blue1), var(--blue2)); color: #fff; }
 .sidebar .side-note { margin-top: auto; font-size: 0.85rem; color: #8fa3d1; padding: 0.75rem; line-height: 1.5; }
-.main { flex: 1; min-width: 0; padding-bottom: 5.5rem; }
+/* Ruang kosong di bawah footer TIDAK lagi di .main: menu bawah fixed
+   sudah diberi ruang lewat padding bawah footer di HP (lihat media
+   query di akhir file), jadi tidak ada pita putih lebar antara footer
+   dan menu bawah, dan tidak ada ruang kosong di bawah footer desktop. */
+.main { flex: 1; min-width: 0; }
+/* Header sticky berlatar SOLID putih (bukan translusen): isi halaman
+   yang digulir tidak boleh terlihat menembus dan bertabrakan dengan
+   tombol Masuk/Daftar di header (laporan HP 10 Des 2026). */
 .topbar {
-  position: sticky; top: 0; z-index: 20; background: rgba(255,255,255,0.92);
-  backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
+  position: sticky; top: 0; z-index: 20; background: #fff;
+  border-bottom: 1px solid var(--line);
   display: flex; align-items: center; gap: 1rem; padding: 0.75rem 1.25rem;
 }
 /* Logo header: wordmark HD (PNG transparan) + titik biru #1B9BFF sudah
@@ -613,9 +623,12 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
   display: flex; align-items: center; justify-content: center; color: var(--blue1);
 }
 .svc-row-body { flex: 1; min-width: 0; }
-.svc-row-name { font-weight: 800; font-size: 1.05rem; display: block; }
+.svc-row-name { font-weight: 800; font-size: 1.05rem; display: block; white-space: nowrap; }
 .svc-row-variant { color: var(--blue1); font-weight: 700; font-size: 0.92rem; display: block; }
 .svc-row-desc { color: var(--muted); font-size: 0.88rem; display: block; margin-top: 0.15rem; }
+/* Catatan singkat di bawah deskripsi (mis. "1 penumpang" di /layanan):
+   kelas sendiri supaya tidak ikut disembunyikan .svc-row-desc di HP. */
+.svc-row-meta { display: block; font-size: 0.85rem; color: var(--muted); margin-top: 0.15rem; }
 .svc-row-price { font-weight: 800; color: var(--blue1); font-size: 1.1rem; white-space: nowrap; text-align: right; }
 .svc-row-price small { display: block; font-size: 0.8rem; font-weight: 500; color: var(--muted); }
 .svc-row-chev { color: var(--muted); flex-shrink: 0; display: flex; }
@@ -676,8 +689,8 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
 .hero-gojek-inner { position: relative; z-index: 1; grid-template-columns: 1fr; }
 .hero-gojek-card.blue { max-width: 620px; }
 .hero-gojek-card.blue {
-  background: rgba(23, 52, 130, 0.88);
-  backdrop-filter: blur(4px);
+  background: rgba(23, 52, 130, 0.8);
+  backdrop-filter: blur(6px);
   box-shadow: 0 18px 40px rgba(12, 27, 63, 0.35);
 }
 .hero-gojek-card.blue h1 { color: #fff; }
@@ -693,10 +706,7 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
   position: relative; display: flex; flex-direction: column; align-items: center;
   gap: 0.6rem; background: transparent; border: 0; cursor: pointer;
   font: inherit; color: var(--ink); text-decoration: none;
-  /* Ruang di atas ikon dicadangkan untuk badge "Segera": badge duduk
-     di strip ini (tengah, di atas ikon), bukan menumpuk menutupi ikon
-     seperti sebelumnya (badge absolute top:-0.4rem di sudut ubin). */
-  padding: 1.5rem 0 0.25rem;
+  padding: 0.25rem 0;
   min-height: 44px;
 }
 .svc-tile:hover { text-decoration: none; }
@@ -710,8 +720,12 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
 }
 .svc-tile-name { font-weight: 800; font-size: 1rem; text-align: center; }
 .svc-tile.disabled { cursor: default; }
+/* Slot badge di atas ikon: badge "Segera" duduk di dalam alur ubin
+   (bukan absolute), jadi menempel rapi pada kartu dan tidak melayang
+   lepas di tepi kanan. Slot kosong di ubin lain menjaga keempat ubin
+   tetap sejajar. */
+.svc-tile-badge { display: flex; justify-content: center; min-height: 1.6rem; }
 .badge-soon {
-  position: absolute; top: 0; left: 50%; transform: translateX(-50%);
   background: #fbbf24; color: #451a03; font-size: 0.8rem; font-weight: 800;
   border-radius: 999px; padding: 0.25rem 0.7rem; white-space: nowrap;
   box-shadow: 0 2px 8px rgba(15, 30, 61, 0.2);
@@ -758,4 +772,69 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
      QuickOrder (Beranda/Pesan Cepat) dan DashboardOrderForm karena
      keduanya memakai .order-nujek. Logika peta/OSRM tidak disentuh. */
   .order-nujek .osm-map-wrap { height: 240px !important; }
+}
+
+/* ============================================================
+   Perbaikan laporan HP 10 Des 2026 (10:58 WIB).
+   ============================================================ */
+
+/* Kartu tarif per layanan untuk HP: menggantikan tabel di
+   /kalkulator-tarif yang meluber dan memotong kolom 10 km.
+   Tersembunyi di desktop (tabel dipakai di sana). */
+.fare-cards { display: none; }
+.fare-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; }
+.fare-card-prices { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.75rem; }
+.fare-card-prices span { display: block; font-size: 0.85rem; color: var(--muted); }
+.fare-card-prices strong { color: var(--blue1); font-size: 1.05rem; }
+
+/* Skeleton tombol Google di /masuk: saat Google Identity Services
+   belum termuat, tampilkan rangka tombol yang jelas sedang memuat,
+   bukan teks polos yang terlihat seperti tombol rusak. */
+.google-skeleton {
+  display: flex; align-items: center; justify-content: center; gap: 0.6rem;
+  min-height: 44px; border: 1.5px solid var(--line); border-radius: 999px;
+  color: var(--muted); font-size: 0.92rem; font-weight: 600;
+  background: #f4f7fd; margin-bottom: 0.5rem;
+}
+.google-skeleton .spin {
+  width: 18px; height: 18px; border-radius: 50%;
+  border: 2.5px solid #b9cdf3; border-top-color: var(--blue1);
+  animation: osm-spin 0.8s linear infinite; flex-shrink: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .google-skeleton .spin { animation: none; }
+}
+
+/* Tautan teks kecil (mis. "Lupa kata sandi?"). */
+.link-btn {
+  border: 0; background: none; color: var(--blue1);
+  font: inherit; font-weight: 600; cursor: pointer; padding: 0.25rem 0;
+}
+.link-btn:hover { text-decoration: underline; }
+
+@media (max-width: 900px) {
+  /* Ruang di bawah footer untuk menu bawah fixed: pita putih lebar
+     antara footer dan menu bawah hilang karena ruangnya kini di
+     dalam footer (bukan padding .main di bawah footer). */
+  .site-footer { padding-bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 640px) {
+  /* Kartu layanan di HP membungkus ke dua baris: ikon + teks di baris
+     pertama, harga + tombol di baris kedua. Pill status tidak lagi
+     menutupi catatan harga, dan nama layanan tidak patah di hubung. */
+  .svc-row { flex-wrap: wrap; row-gap: 0.75rem; }
+  .svc-row-body { flex: 1 1 calc(100% - 3.9rem); }
+  .svc-row-price { flex: 1; text-align: left; }
+  .svc-row-price small { text-align: left; }
+  /* Pemilih layanan kalkulator: grid 2 kolom supaya semua layanan
+     terlihat, bukan strip horizontal yang terpotong di tepi kanan. */
+  .calc-picker {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: visible; padding-bottom: 0;
+  }
+  .calc-picker .svc-chip { min-width: 0; }
+  /* Tabel tarif disembunyikan di HP, diganti kartu per layanan. */
+  .fare-table-wrap { display: none; }
+  .fare-cards { display: flex; flex-direction: column; gap: 0.6rem; }
 }

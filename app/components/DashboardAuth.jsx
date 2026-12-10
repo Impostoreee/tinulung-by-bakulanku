@@ -36,6 +36,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
   const [msg, setMsg] = useState("");
   const [googleReady, setGoogleReady] = useState(false);
   const googleBtn = useRef(null);
+  const otpPhoneRef = useRef(null);
   // OTP HP (jalur tambahan untuk mode masuk).
   const [showOtp, setShowOtp] = useState(false);
   const [otpPhone, setOtpPhone] = useState("");
@@ -170,7 +171,12 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
       </p>
       <div className="card auth-card">
         <div ref={googleBtn} className="google-btn" />
-        {!googleReady && <p style={{ fontSize: "0.9rem" }}>Memuat tombol Google…</p>}
+        {!googleReady && (
+          <div className="google-skeleton" role="status">
+            <span className="spin" aria-hidden="true" />
+            Memuat tombol Google…
+          </div>
+        )}
         <p style={{ textAlign: "center", color: "#5b6b8c" }}>— atau pakai email —</p>
         <form onSubmit={submit}>
           {!isLogin && (
@@ -181,6 +187,20 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
           )}
           <div className="field"><label>Email</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
           <div className="field"><label>Kata sandi</label><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></div>
+          {isLogin && (
+            <p style={{ textAlign: "right", margin: "0.25rem 0 0" }}>
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => {
+                  setShowOtp(true);
+                  setTimeout(() => otpPhoneRef.current && otpPhoneRef.current.focus(), 50);
+                }}
+              >
+                Lupa kata sandi?
+              </button>
+            </p>
+          )}
           <label className="agree">
             <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
             <span>Saya menyetujui Syarat &amp; Ketentuan dan Kebijakan Privasi Tinulung by Bakulanku.</span>
@@ -197,7 +217,8 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
               </button>
             ) : !otpSent ? (
               <form onSubmit={requestOtpCode}>
-                <div className="field"><label>No. HP / WhatsApp</label><input value={otpPhone} onChange={(e) => setOtpPhone(e.target.value)} placeholder="0812xxxx" inputMode="tel" /></div>
+                <p style={{ fontSize: "0.9rem" }}>Masuk dengan OTP tidak memerlukan kata sandi.</p>
+                <div className="field"><label>No. HP / WhatsApp</label><input ref={otpPhoneRef} value={otpPhone} onChange={(e) => setOtpPhone(e.target.value)} placeholder="0812xxxx" inputMode="tel" /></div>
                 <button className="btn" type="submit" style={{ width: "100%" }} disabled={otpBusy}>{otpBusy ? "Mengirim…" : "Kirim kode OTP"}</button>
               </form>
             ) : (

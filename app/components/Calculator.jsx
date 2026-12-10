@@ -14,7 +14,7 @@ export default function Calculator() {
     <div className="card">
       <h2 style={{ marginTop: 0 }}>Hitung tarifmu</h2>
       <p>Pilih layanannya, lalu atur jarak tempuhnya — total tarif langsung terhitung dan tampil apa adanya.</p>
-      <div className="svc-row">
+      <div className="svc-row calc-picker">
         {SERVICES.map((s) => (
           <button key={s.id} className={`svc-chip${s.id === svcId ? " active" : ""}`} onClick={() => setSvcId(s.id)}>
             <span className="nm">{s.name}</span>

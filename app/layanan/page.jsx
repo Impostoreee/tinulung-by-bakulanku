@@ -25,13 +25,13 @@ export default function Layanan() {
         <span className="svc-row-variant">{s.variant}</span>
         <span className="svc-row-desc">{s.desc}</span>
         <span className="badge"><span className="dot" /> {s.comingSoon ? "Segera" : "Tersedia, siap dipesan"}</span>
-        <span className="svc-row-desc" style={{ display: "block" }}>{s.meta}</span>
+        <span className="svc-row-meta">{s.meta}</span>
       </span>
       <span className="svc-row-price">
-        {s.comingSoon ? "Segera" : <>{rupiah(totalFare(s, 5))}<small>contoh total · jarak 5 km</small></>}
+        {s.comingSoon ? <small>Tarif menyusul</small> : <>{rupiah(totalFare(s, 5))}<small>contoh total · jarak 5 km</small></>}
       </span>
       {s.comingSoon ? (
-        <span className="btn" style={{ opacity: 0.55, cursor: "not-allowed" }}>Segera</span>
+        <span className="btn" style={{ opacity: 0.55, cursor: "not-allowed" }}>Belum bisa dipesan</span>
       ) : (
         <a className="btn" href={DASHBOARD_URL} target="_blank" rel="noreferrer">Pesan</a>
       )}

@@ -60,12 +60,13 @@ export default function Beranda() {
         {SERVICE_TILES.map((t) => (
           t.comingSoon ? (
             <div className="svc-tile disabled" key={t.name} aria-disabled="true">
-              <span className="badge-soon">Segera</span>
+              <span className="svc-tile-badge"><span className="badge-soon">Segera</span></span>
               <span className="svc-tile-icon"><ServiceIcon name={t.icon} size={34} /></span>
               <span className="svc-tile-name">{t.name}</span>
             </div>
           ) : (
             <Link className="svc-tile" key={t.name} href={t.href} aria-label={`Pesan ${t.name}`}>
+              <span className="svc-tile-badge" aria-hidden="true" />
               <span className="svc-tile-icon"><ServiceIcon name={t.icon} size={34} /></span>
               <span className="svc-tile-name">{t.name}</span>
             </Link>

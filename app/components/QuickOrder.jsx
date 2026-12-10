@@ -168,14 +168,14 @@ export default function QuickOrder() {
         <h2>Mau ke mana?</h2>
         <p className="sheet-sub">Pilih lokasi tujuan Anda</p>
         <p className="region-label"><span className="inline-icon"><ServiceIcon name="pin" size={18} /></span>Karesidenan Madiun</p>
-        <AddressInput label="Titik jemput" value={pickup} onChange={(v) => { setPickup(v); setPickupPlace(null); }} onSelect={(p) => placePicked("pickup", p)} placeholder="Contoh: Alun-Alun Ponorogo" />
+        <AddressInput label="Titik jemput" value={pickup} onChange={(v) => { setPickup(v); setPickupPlace(null); }} onSelect={(p) => placePicked("pickup", p)} placeholder="Alun-Alun Ponorogo" />
         <button type="button" className="pick-map-btn" onClick={() => setPickMode(pickMode === "pickup" ? null : "pickup")}>
           <ServiceIcon name="pin" size={16} /> Pilih dari peta
         </button>
         <button type="button" className="pick-map-btn" onClick={useMyLocation} disabled={locating} style={{ marginLeft: "1rem" }}>
           <ServiceIcon name="target" size={16} /> {locating ? "Mendeteksi lokasi…" : "Pakai lokasi saya"}
         </button>
-        <AddressInput label="Tujuan: Mau kemana?" value={dest} onChange={(v) => { setDest(v); setDestPlace(null); }} onSelect={(p) => placePicked("dest", p)} placeholder="Contoh: Stasiun Madiun" />
+        <AddressInput label="Tujuan: Mau kemana?" value={dest} onChange={(v) => { setDest(v); setDestPlace(null); }} onSelect={(p) => placePicked("dest", p)} placeholder="Stasiun Madiun" />
         <button type="button" className="pick-map-btn" onClick={() => setPickMode(pickMode === "dest" ? null : "dest")}>
           <ServiceIcon name="pin" size={16} /> Pilih dari peta
         </button>
@@ -212,7 +212,7 @@ export default function QuickOrder() {
                 <span className="svc-row-variant">{s.variant}</span>
                 <span className="badge"><span className="dot" /> {s.comingSoon ? "Segera" : "Tersedia"}</span>
               </span>
-              <span className="svc-row-price">{s.comingSoon ? "Segera" : rupiah(totalFare(s, km))}</span>
+              <span className="svc-row-price">{s.comingSoon ? <small>Tarif menyusul</small> : rupiah(totalFare(s, km))}</span>
               <span className="svc-row-chev"><ServiceIcon name="chevron" size={22} /></span>
             </button>
           ))}
@@ -229,7 +229,7 @@ export default function QuickOrder() {
           <div><p>Total estimasi</p><div className="amt">{svc.comingSoon ? "Segera" : rupiah(total)}</div><p>{svc.name} · {svc.variant} · jarak {kmText(km)} km{ fareIsEstimate ? " (contoh)" : "" } : {svc.comingSoon ? "tarif menyusul, belum bisa dipesan." : "total sudah termasuk seluruh biaya perjalanan."}</p></div>
         </div>
         {svc.comingSoon ? (
-          <span className="btn btn-order btn-block" style={{ opacity: 0.55, cursor: "not-allowed" }}>Segera</span>
+          <span className="btn btn-order btn-block" style={{ opacity: 0.55, cursor: "not-allowed" }}>Belum bisa dipesan</span>
         ) : (
           <a className="btn btn-order btn-block" href={DASHBOARD_URL} target="_blank" rel="noreferrer">Pesan sekarang · {svc.name} {svc.variant} · {rupiah(total)}</a>
         )}

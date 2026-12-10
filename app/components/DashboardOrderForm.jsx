@@ -264,7 +264,7 @@ export default function DashboardOrderForm() {
                 <span className="svc-row-variant">{s.variant}</span>
                 <span className="badge"><span className="dot" /> {s.comingSoon ? "Segera" : "Tersedia"}</span>
               </span>
-              <span className="svc-row-price">{s.comingSoon ? "Segera" : rupiah(totalFare(s, km))}</span>
+              <span className="svc-row-price">{s.comingSoon ? <small>Tarif menyusul</small> : rupiah(totalFare(s, km))}</span>
               <span className="svc-row-chev"><ServiceIcon name="chevron" size={22} /></span>
             </button>
           ))}
@@ -281,7 +281,7 @@ export default function DashboardOrderForm() {
         </div>
         <p><strong>Total: {total == null ? "Segera" : rupiah(total)}</strong> <span style={{ color: "#5b6b8c" }}>· {service.name} {service.variant} · jarak {kmText(km)} km{ fareIsEstimate ? " (contoh)" : "" }</span></p>
         <button className="btn btn-order btn-block" type="submit" disabled={service.comingSoon || sending}>
-          {sending ? "Mengirim pesanan…" : service.comingSoon ? "Segera" : `Pesan sekarang · ${service.name} ${service.variant} · ${rupiah(total)}`}
+          {sending ? "Mengirim pesanan…" : service.comingSoon ? "Belum bisa dipesan" : `Pesan sekarang · ${service.name} ${service.variant} · ${rupiah(total)}`}
         </button>
         {msg && <p>{msg}</p>}
       </form>

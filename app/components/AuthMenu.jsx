@@ -53,9 +53,18 @@ function useLogout() {
 // Header topbar: belum masuk → tombol Masuk + Daftar; sudah masuk → nama
 // pelanggan + saldo singkat + tombol Keluar (tombol Masuk/Daftar disembunyikan).
 export default function AuthMenu() {
+  const pathname = usePathname();
   const { session, balance, ready } = useTinulungSession();
   const logout = useLogout();
   if (!ready || !session) {
+    // Di halaman masuk/daftar, tombol yang sama dengan halaman ini
+    // disembunyikan; yang tampil hanya tautan silang ke halaman satunya.
+    if (pathname === "/masuk" || pathname === "/dashboard/masuk") {
+      return <Link className="btn" href="/daftar">Daftar</Link>;
+    }
+    if (pathname === "/daftar" || pathname === "/dashboard/daftar") {
+      return <Link className="btn btn-ghost" href="/masuk">Masuk</Link>;
+    }
     return (
       <>
         <Link className="btn btn-ghost" href="/masuk">Masuk</Link>

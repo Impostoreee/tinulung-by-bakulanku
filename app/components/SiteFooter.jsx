@@ -82,7 +82,7 @@ export default function SiteFooter() {
             className="ft-social"
             aria-label="Facebook Bakulanku"
           >
-            f
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M13.5 21.9v-7.8h2.6l.4-3h-3V9.2c0-.9.3-1.5 1.5-1.5h1.6V5c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.4H8.1v3h2.6v7.8h2.8z" /></svg>
           </a>
           <a
             href="https://x.com/Bakulanku_store"
@@ -91,7 +91,7 @@ export default function SiteFooter() {
             className="ft-social"
             aria-label="X Bakulanku"
           >
-            𝕏
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M17.7 3H21l-7.3 8.3L22.2 21h-6.7l-5.2-6.3L4.3 21H1l7.8-8.9L1.8 3h6.9l4.7 5.7L17.7 3Zm-1.2 16.1h1.9L7.1 4.9H5.1l11.4 14.1Z" /></svg>
           </a>
         </span>
       </div>

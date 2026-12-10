@@ -61,7 +61,7 @@ export const SERVICES = [
     variant: "Pemesanan makanan",
     kind: "Makanan",
     desc: "Pesan makanan dari warung, resto, dan kafe di Karesidenan Madiun — diantar hangat ke alamatmu.",
-    meta: "Segera",
+    meta: "Pesan makanan",
     comingSoon: true,
     base: null,
     perKm: null,
