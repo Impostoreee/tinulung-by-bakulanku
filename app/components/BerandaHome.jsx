@@ -251,34 +251,36 @@ export default function BerandaHome() {
         </div>
       )}
 
-      {/* 3. Kartu Saldo (putih): saldo asli, bukan angka contoh. */}
+      {/* 3. Kartu Saldo (putih, satu baris): saldo kiri, aksi bulat kanan. */}
       <section className="hb-wallet" aria-label="Saldo Bakulanku">
-        <p className="hb-wallet-label">
-          <ServiceIcon name="wallet" size={22} /> Saldo Bakulanku
-        </p>
-        {walletLoading && <p className="hb-wallet-balance">Memuat saldo…</p>}
-        {!walletLoading && !loggedIn && (
-          <>
-            <p className="hb-wallet-balance">Masuk untuk melihat saldo</p>
-            <p className="hb-wallet-note">
-              <Link href="/masuk">Masuk</Link> untuk melihat saldo dan riwayat dompetmu.
-            </p>
-          </>
-        )}
-        {!walletLoading && loggedIn && (
-          <>
-            <p className="hb-wallet-balance">{rupiah(balance)}</p>
-            {!synced && (
-              <p className="hb-wallet-note">Saldo perangkat, belum tersinkron dengan server.</p>
-            )}
-          </>
-        )}
+        <div className="hb-wallet-left">
+          <p className="hb-wallet-label">Saldo Bakulanku</p>
+          {walletLoading && <p className="hb-wallet-balance hb-wallet-balance--text">Memuat saldo…</p>}
+          {!walletLoading && !loggedIn && (
+            <>
+              <p className="hb-wallet-balance hb-wallet-balance--text">Masuk untuk melihat saldo</p>
+              <p className="hb-wallet-note">
+                <Link href="/masuk">Masuk</Link> untuk melihat saldo dan riwayat dompetmu.
+              </p>
+            </>
+          )}
+          {!walletLoading && loggedIn && (
+            <>
+              <p className="hb-wallet-balance">{rupiah(balance)}</p>
+              {!synced && (
+                <p className="hb-wallet-note">Saldo perangkat, belum tersinkron dengan server.</p>
+              )}
+            </>
+          )}
+        </div>
         <div className="hb-wallet-actions">
-          <Link className="btn" href="/dashboard/dompet#topup">
-            <ServiceIcon name="plus" size={18} /> Isi saldo
+          <Link className="hb-wallet-action" href="/dashboard/dompet#topup">
+            <span className="hb-wallet-circle"><ServiceIcon name="plus" size={28} /></span>
+            <span>Isi saldo</span>
           </Link>
-          <Link className="btn btn-ghost" href="/dashboard/dompet#riwayat">
-            <ServiceIcon name="history" size={18} /> Riwayat
+          <Link className="hb-wallet-action" href="/dashboard/dompet#riwayat">
+            <span className="hb-wallet-circle"><ServiceIcon name="history" size={28} /></span>
+            <span>Riwayat</span>
           </Link>
         </div>
       </section>

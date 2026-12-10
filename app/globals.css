@@ -1801,18 +1801,28 @@ a.hb-mini:hover .hb-mini-icon, button.hb-mini:hover .hb-mini-icon { background: 
 .hb-sheet-links a:hover { text-decoration: none; color: var(--blue1); }
 .hb-sheet-links a svg { color: var(--muted); flex: none; }
 
-/* 5. Kartu Saldo (putih): label + jumlah besar + aksi pill. */
+/* 5. Kartu Saldo (putih, satu baris): saldo kiri, aksi bulat kanan. */
 .hb-wallet {
-  background: #fff; border: 1px solid var(--line); border-radius: 20px;
-  padding: 1.25rem; margin-bottom: 1.5rem;
+  background: #fff; border: 1px solid var(--line); border-radius: 28px;
+  padding: 1.25rem 1.25rem 1rem; margin-bottom: 1.5rem;
   box-shadow: 0 2px 10px rgba(15, 30, 61, 0.05);
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
 }
-.hb-wallet-label {
-  display: flex; align-items: center; gap: 0.5rem;
-  font-size: 1.05rem; font-weight: 700; margin: 0; color: var(--ink);
-}
-.hb-wallet-label svg { color: var(--blue1); }
-.hb-wallet-balance { font-size: 1.9rem; font-weight: 800; margin: 0.75rem 0 0.25rem; line-height: 1.1; }
-.hb-wallet-note { font-size: 0.9rem; color: var(--muted); margin: 0.25rem 0 0; }
+.hb-wallet-left { min-width: 0; flex: 1 1 auto; }
+.hb-wallet-label { font-size: 0.95rem; font-weight: 700; margin: 0; color: var(--blue1); }
+.hb-wallet-balance { font-size: 2rem; font-weight: 800; margin: 0.35rem 0 0; line-height: 1.1; color: var(--ink); }
+.hb-wallet-balance--text { font-size: 1.15rem; font-weight: 700; }
+.hb-wallet-note { font-size: 0.85rem; color: var(--muted); margin: 0.25rem 0 0; }
 .hb-wallet-note a { font-weight: 700; }
-.hb-wallet-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 1rem; }
+.hb-wallet-actions { display: flex; gap: 1rem; flex: none; }
+.hb-wallet-action {
+  display: flex; flex-direction: column; align-items: center; gap: 0.4rem;
+  min-width: 64px; min-height: 44px; padding: 0.25rem 0.25rem 0;
+  font-size: 0.9rem; font-weight: 700; color: var(--ink); text-decoration: none;
+}
+.hb-wallet-action:hover { text-decoration: none; color: var(--blue1); }
+.hb-wallet-circle {
+  width: 60px; height: 60px; border-radius: 50%;
+  background: #e8f1ff; color: var(--blue1);
+  display: flex; align-items: center; justify-content: center; flex: none;
+}
