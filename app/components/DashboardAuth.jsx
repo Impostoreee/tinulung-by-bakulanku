@@ -478,6 +478,8 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
   // dengan ketuk. Hanya saat pertama membuka /masuk dalam satu sesi
   // browser (sessionStorage) supaya tidak mengganggu tiap kali
   // kembali ke /masuk. /daftar langsung ke sambutan tanpa splash.
+  // Logo di-preload dulu sebelum splash tampil, supaya splash tidak
+  // pernah hanya menampilkan latar kosong (temuan HP 10 Des 20:32).
   function dismissSplash() {
     setSplash(false);
     try {
@@ -495,11 +497,31 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
       /* abaikan */
     }
     if (shown) return;
-    setSplash(true);
+    let done = false;
+    let cancelled = false;
+    const show = () => {
+      if (done || cancelled) return;
+      done = true;
+      setSplash(true);
+    };
+    const img = new window.Image();
+    img.onload = show;
+    img.onerror = show; // tetap tampil (latar navy saja) bila gambar gagal
+    img.src = "/tinulung-logo-lockup-white.png";
+    const fallback = setTimeout(show, 600); // jangan tunggu selamanya
+    return () => {
+      cancelled = true;
+      clearTimeout(fallback);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Timer penutup splash, mulai dihitung sejak splash benar-benar tampil.
+  useEffect(() => {
+    if (!splash) return;
     const t = setTimeout(() => dismissSplash(), 1000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [splash]);
 
   // Carousel sambutan jalan otomatis tiap 4,5 detik (berhenti saat
   // pindah stage); geser/dots mengubah slide manual.
@@ -507,6 +529,13 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
     if (stage !== "welcome") return;
     const t = setInterval(() => setSlide((s) => (s + 1) % SLIDES.length), 4500);
     return () => clearInterval(t);
+  }, [stage]);
+
+  // Setiap ganti tampilan (sambutan -> form, form -> sambutan, dst.)
+  // mulai dari atas halaman, supaya logo/kepala tidak terpotong
+  // oleh posisi gulir sebelumnya (temuan HP 10 Des 20:32).
+  useEffect(() => {
+    window.scrollTo(0, 0);
   }, [stage]);
 
   // Fallback bila tombol GIS tidak ter-render: One Tap prompt
@@ -817,13 +846,11 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
             if (e.key === "Enter" || e.key === " ") dismissSplash();
           }}
         >
-          <div className="ao-splash-card">
-            <img
-              src="/tinulung-logo-lockup.png"
-              alt="Tinulung by Bakulanku"
-              className="ao-splash-logo"
-            />
-          </div>
+          <img
+            src="/tinulung-logo-lockup-white.png"
+            alt="Tinulung by Bakulanku"
+            className="ao-splash-logo"
+          />
         </div>
       )}
       {stage === "welcome" && (

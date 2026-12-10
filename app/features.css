@@ -362,7 +362,17 @@ a.hl-row { border-bottom: 1px solid var(--line); }
    bawah (koreksi Andrea 10 Des 2026: pakai
    public/tinulung-logo-lockup.png, bukan wordmark lama), tanpa
    merek/warna/teks/logo/aset aplikasi lain. */
-.ao-wrap { max-width: 480px; margin: 0 auto; padding: 0.5rem 0 2rem; text-align: center; }
+/* Layar sambutan harus MUAT dalam tinggi layar HP tanpa menggulir
+   (temuan HP 10 Des 20:32: logo bawah terpotong di bawah lipatan).
+   .ao-wrap memenuhi tinggi viewport (dikurangi padding main
+   .content 1.5rem atas + 1.5rem bawah dan .auth-wrap 1.5rem) dan
+   menengahkan isinya; kartu ilustrasi dibatasi tingginya dan
+   jarak antar-bagian dirapatkan. */
+.ao-wrap {
+  max-width: 480px; margin: 0 auto; padding: 0.25rem 0 1rem; text-align: center;
+  min-height: calc(100vh - 4.5rem); min-height: calc(100dvh - 4.5rem);
+  display: flex; flex-direction: column; justify-content: center;
+}
 /* Pill "Bahasa Indonesia" kanan atas (tampilan saja — Tinulung
    hanya berbahasa Indonesia). */
 .ao-top { display: flex; justify-content: flex-end; }
@@ -374,9 +384,10 @@ a.hl-row { border-bottom: 1px solid var(--line); }
 }
 /* Carousel sambutan: kartu ilustrasi membulat + judul + subteks
    + titik pagination (titik aktif biru Tinulung). */
-.ao-carousel { margin-top: 2rem; }
+.ao-carousel { margin-top: 0.75rem; }
 .ao-art {
   border-radius: 28px; overflow: hidden; aspect-ratio: 16/9;
+  max-height: 22dvh;
   background: linear-gradient(135deg, #e8f1ff, #dbeafe);
 }
 .ao-art-img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -384,16 +395,16 @@ a.hl-row { border-bottom: 1px solid var(--line); }
   width: 100%; height: 100%; display: flex; align-items: center;
   justify-content: center; gap: 1.25rem; color: var(--blue1);
 }
-.ao-slide-title { font-size: 1.75rem; font-weight: 800; margin: 1.25rem 0 0.35rem; color: var(--ink); }
-.ao-slide-sub { color: var(--muted); font-size: 1rem; margin: 0 auto; max-width: 26rem; }
-.ao-dots { display: flex; justify-content: center; gap: 0.5rem; margin: 1rem 0 0; }
+.ao-slide-title { font-size: 1.5rem; font-weight: 800; margin: 0.75rem 0 0.25rem; color: var(--ink); }
+.ao-slide-sub { color: var(--muted); font-size: 0.95rem; margin: 0 auto; max-width: 26rem; }
+.ao-dots { display: flex; justify-content: center; gap: 0.5rem; margin: 0.75rem 0 0; }
 .ao-dot {
   width: 10px; height: 10px; border-radius: 50%; border: 0; padding: 0;
   background: #d7dee9; cursor: pointer;
 }
 .ao-dot.on { background: var(--blue1); }
 /* Teks persetujuan (tautan bergaris bawah seperti referensi). */
-.ao-consent { font-size: 0.875rem; color: var(--muted); margin: 1.5rem 0 1rem; }
+.ao-consent { font-size: 0.875rem; color: var(--muted); margin: 0.9rem 0 0.75rem; }
 .ao-consent a { color: var(--blue1); font-weight: 600; text-decoration: underline; }
 /* Pill akun penuh (gradasi biru Tinulung): avatar + nama + nomor
    HP + chevron. */
@@ -419,13 +430,14 @@ a.hl-row { border-bottom: 1px solid var(--line); }
 .ao-account-phone { font-size: 0.9rem; opacity: 0.92; }
 .ao-account-chev { flex: none; }
 /* Pemisah "atau" (garis — teks — garis). */
-.ao-or { display: flex; align-items: center; gap: 0.75rem; color: var(--muted); margin: 1.25rem 0; font-size: 0.9375rem; }
+.ao-or { display: flex; align-items: center; gap: 0.75rem; color: var(--muted); margin: 0.85rem 0; font-size: 0.9375rem; }
 .ao-or::before, .ao-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .ao-other { width: 100%; min-height: 56px; }
 /* Logo lockup Tinulung di bawah kedua layar (posisi logo di
-   referensi): lebar tampil ~110px, tinggi mengikuti rasio, di
-   tengah, di atas latar putih. */
-.ao-lockup { width: 110px; height: auto; margin: 1.75rem auto 0; display: block; }
+   referensi): lebar tampil ~96px, tinggi mengikuti rasio, di
+   tengah, di atas latar putih. Pakai versi transparan teks gelap
+   (public/tinulung-logo-lockup.png) — jangan versi berlatar putih. */
+.ao-lockup { width: 96px; height: auto; margin: 0.85rem auto 0; display: block; }
 /* Tautan kembali ke sambutan di atas form lama. */
 .ao-form-back {
   display: inline-flex; align-items: center; gap: 0.35rem;
@@ -482,10 +494,11 @@ a.hl-row { border-bottom: 1px solid var(--line); }
 .ao-sheet-foot { display: flex; justify-content: center; margin-top: 0.75rem; }
 
 /* ---- Splash singkat /masuk (video referensi 10 Des 2026) ----
-   Layar navy gelap + logo lockup di tengah, maks ~1 detik, bisa
-   diketuk untuk lewat. Lockup memakai PNG berlatar putih (tanpa
-   kanal alpha), jadi ditampilkan di dalam kartu putih membulat
-   supaya tidak tampak seperti kotak putih mentah di atas navy. */
+   Layar navy gelap + logo lockup putih transparan langsung di
+   atas navy, TANPA kartu/wadah putih (temuan HP 10 Des 20:32:
+   kartu putih tampil kosong karena logo belum termuat). Logo
+   di-preload sebelum splash tampil (lihat DashboardAuth.jsx),
+   maks ~1 detik, bisa diketuk untuk lewat. */
 .ao-splash {
   position: fixed; inset: 0; z-index: 2000;
   background: linear-gradient(160deg, #0b1e4b, #12306e 60%, #274ba7);
@@ -493,11 +506,7 @@ a.hl-row { border-bottom: 1px solid var(--line); }
   cursor: pointer; animation: ao-splash-in 0.25s ease;
 }
 @keyframes ao-splash-in { from { opacity: 0; } to { opacity: 1; } }
-.ao-splash-card {
-  background: #fff; border-radius: 28px; padding: 1.75rem 1.5rem 1.25rem;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
-}
-.ao-splash-logo { width: 168px; height: auto; display: block; }
+.ao-splash-logo { width: 180px; height: auto; display: block; }
 
 /* ---- Halaman tanpa chrome aplikasi (/masuk, /daftar,
    /dashboard/masuk, /dashboard/daftar) ----
