@@ -45,14 +45,25 @@ export default async function DriverLanding() {
       <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "0.75rem" }}>
         <LanguageChip />
       </div>
-      <div className="hero">
-        <h1>{d["drv.landing.title"]}</h1>
-        <p>{d["drv.landing.lead"]}</p>
-        <div className="hero-ctas">
-          <Link href="/daftar" className="btn">{d["drv.landing.cta.register"]}</Link>
-          <Link href="/masuk" className="btn btn-ghost" style={{ background: "transparent", color: "#fff", borderColor: "#fff" }}>{d["drv.landing.cta.login"]}</Link>
-          <Link href="/dashboard" className="btn btn-ghost" style={{ background: "transparent", color: "#fff", borderColor: "#fff" }}>{d["drv.landing.cta.dashboard"]}</Link>
+      {/* Layar sambutan ala GoPartner (Andrea, 11 Des 2026): kartu
+          sambutan jadi tampilan awal portal driver — logo, sapaan,
+          tombol Login (utama) + Daftar jadi Mitra Driver (outline),
+          catatan lanjutkan pendaftaran + lihat status. Daftar
+          DIWAJIBKAN dulu: dashboard tidak ditautkan di sini, dan
+          halaman dashboard/dokumen memang terkunci sesi (middleware).
+          Identitas tetap biru Tinulung — bukan hijau/logo/ilustrasi
+          Gojek. Konten rekrutmen (keuntungan, syarat, cara gabung)
+          tetap ada di bawah kartu sambutan. */}
+      <div className="hero" style={{ textAlign: "center" }}>
+        <img src="/tinulung-logo-lockup-white.png" alt="Tinulung by Bakulanku" className="ao-lockup" style={{ width: 110, margin: "0 auto 1rem" }} />
+        <h1>{d["drv.landing.welcome.title"]}</h1>
+        <p>{d["drv.landing.welcome.text"]}</p>
+        <div className="hero-ctas" style={{ flexDirection: "column", alignItems: "stretch" }}>
+          <Link href="/masuk" className="btn">{d["drv.landing.cta.login"]}</Link>
+          <Link href="/daftar" className="btn btn-ghost" style={{ background: "transparent", color: "#fff", borderColor: "#fff" }}>{d["drv.landing.cta.register"]}</Link>
         </div>
+        <p style={{ fontSize: "0.85rem", marginTop: "1rem" }}>{d["drv.landing.welcome.registerNote"]}</p>
+        <p style={{ fontSize: "0.8rem", marginTop: "0.5rem", color: "rgba(255,255,255,0.7)" }}>{d["drv.landing.welcome.rights"]}</p>
       </div>
 
       <h2>{d["drv.landing.benefits.title"]}</h2>

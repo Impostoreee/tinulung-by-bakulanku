@@ -13,6 +13,13 @@ export const driverDict = {
     "drv.lang.en": "English",
     "drv.lang.choose": "Pilih bahasa",
 
+    // Layar sambutan ala GoPartner (11 Des 2026): kartu sambutan
+    // jadi tampilan awal portal driver — daftar diwajibkan dulu.
+    "drv.landing.welcome.title": "Hi, Mitra Driver! Siap narik?",
+    "drv.landing.welcome.text": "Masuk untuk mulai menerima order.",
+    "drv.landing.welcome.registerNote":
+      "Klik Daftar untuk mulai atau lanjutkan pendaftaranmu, dan lihat status pendaftaranmu.",
+    "drv.landing.welcome.rights": "© 2026 Tinulung.",
     // Landing gabung driver (app/driver/page.jsx — Server Component).
     "drv.landing.title": "Jadi Driver Tinulung",
     "drv.landing.lead":
@@ -235,6 +242,13 @@ export const driverDict = {
     "drv.lang.en": "English",
     "drv.lang.choose": "Choose language",
 
+    // GoPartner-style welcome screen (11 Dec 2026): the welcome
+    // card is the driver portal's first screen — registration first.
+    "drv.landing.welcome.title": "Hi, Driver-partner! Ready to hit the road?",
+    "drv.landing.welcome.text": "Sign in to start receiving orders.",
+    "drv.landing.welcome.registerNote":
+      "Tap Register to start or continue signing up, and view your registration status.",
+    "drv.landing.welcome.rights": "© 2026 Tinulung.",
     // Driver join landing (app/driver/page.jsx — Server Component).
     "drv.landing.title": "Become a Tinulung Driver",
     "drv.landing.lead":
