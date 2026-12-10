@@ -9,8 +9,11 @@ import { useLogout } from "../../components/AuthMenu";
 
 // Halaman Profil pelanggan — pola tampilan Profil Gojek, identitas
 // biru Tinulung (bukan kuning/hijau Gojek, bukan nama Gojek).
-// Header gradasi biru + kartu profil + strip Poin Tinulung + seksi
-// baris (Preferensi / Aktivitas di Tinulung / Lebih banyak dari
+// Header gradasi biru + SATU kartu profil utuh (avatar + nama +
+// email + HP + pensil, strip "Poin Tinulung" menempel sebagai pita
+// bawah kartu — komposisi dari screenshot referensi Andrea,
+// 10 Des 2026; strip poin TIDAK terpisah) + seksi baris
+// (Preferensi / Aktivitas di Tinulung / Lebih banyak dari
 // Tinulung / Lainnya). Satu-satunya tombol "Keluar" di seluruh situs
 // ada di "Kelola akun" di halaman ini (Andrea, 10 Des 2026).
 //
@@ -334,24 +337,52 @@ export default function DashboardProfil() {
         </Link>
       </div>
 
-      {/* Kartu profil: avatar + nama + email + HP + pensil. */}
+      {/* SATU kartu profil utuh (Andrea, 10 Des 2026): baris atas
+          avatar + nama + email + HP + pensil, strip "Poin Tinulung"
+          menempel sebagai pita bawah kartu — bukan kartu terpisah. */}
       <div className="card pf-profile-card">
-        <span className="pf-avatar" aria-hidden="true">
-          {initialsOf(name)}
-        </span>
-        <span className="pf-identity">
-          <strong className="pf-name">{name || "Pelanggan Tinulung"}</strong>
-          <span className="pf-contact">{email}</span>
-          <span className="pf-contact">{phone || "Belum diisi"}</span>
-        </span>
-        <button
-          type="button"
-          className="pf-edit"
-          onClick={openEdit}
-          aria-label="Ubah nama dan nomor HP"
+        <div className="pf-profile-top">
+          <span className="pf-avatar" aria-hidden="true">
+            {initialsOf(name)}
+          </span>
+          <span className="pf-identity">
+            <strong className="pf-name">{name || "Pelanggan Tinulung"}</strong>
+            <span className="pf-contact">{email}</span>
+            <span className="pf-contact">{phone || "Belum diisi"}</span>
+          </span>
+          <button
+            type="button"
+            className="pf-edit"
+            onClick={openEdit}
+            aria-label="Ubah nama dan nomor HP"
+          >
+            <ServiceIcon name="pencil" size={20} />
+          </button>
+        </div>
+        {/* Strip poin — pita bawah kartu yang sama: bintang +
+            "Poin Tinulung" + jumlah poin ASLI dari GET /points +
+            panah bundar; gagal -> "Poin belum bisa dimuat", bukan
+            angka 0 atau contoh. Tautan ke bagian Tukar Poin Dompet. */}
+        <Link
+          href="/dashboard/dompet#tukar-poin"
+          className="pf-member"
+          aria-label="Poin Tinulung, tukar poin di dompet"
         >
-          <ServiceIcon name="pencil" size={20} />
-        </button>
+          <span className="pf-member-icon" aria-hidden="true">
+            <ServiceIcon name="star" size={22} />
+          </span>
+          <span className="pf-member-label">Poin Tinulung</span>
+          <span className="pf-member-value">
+            {pointsLoading
+              ? "Memuat poin…"
+              : pointsError
+                ? "Poin belum bisa dimuat"
+                : `${points.toLocaleString("id-ID")} Poin`}
+          </span>
+          <span className="pf-member-arrow" aria-hidden="true">
+            <ServiceIcon name="chevron" size={20} />
+          </span>
+        </Link>
       </div>
 
       {/* Panel ubah profil — Simpan aktif (PATCH /auth/me). Nama saja ->
@@ -476,25 +507,6 @@ export default function DashboardProfil() {
           )}
         </div>
       )}
-
-      {/* Strip poin — saldo poin ASLI dari GET /points; gagal ->
-          "Poin belum bisa dimuat", bukan angka 0 atau contoh. */}
-      <Link href="/dashboard/dompet" className="pf-member" aria-label="Poin Tinulung, tukar poin di dompet">
-        <span className="pf-member-icon" aria-hidden="true">
-          <ServiceIcon name="star" size={22} />
-        </span>
-        <span className="pf-member-label">Poin Tinulung</span>
-        <span className="pf-member-value">
-          {pointsLoading
-            ? "Memuat poin…"
-            : pointsError
-              ? "Poin belum bisa dimuat"
-              : `${points.toLocaleString("id-ID")} Poin`}
-        </span>
-        <span className="pf-member-arrow" aria-hidden="true">
-          <ServiceIcon name="chevron" size={20} />
-        </span>
-      </Link>
 
       <Section title="Preferensi">
         <Row icon="shield" label="Keamanan akun" href="/dashboard/keamanan" />

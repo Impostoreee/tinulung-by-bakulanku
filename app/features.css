@@ -323,3 +323,32 @@ a.hl-row { border-bottom: 1px solid var(--line); }
 .kl-section ul { margin: 0 0 0.75rem; padding-left: 1.25rem; }
 .kl-section li { margin-bottom: 0.5rem; }
 .kl-section a { color: var(--blue1); font-weight: 600; }
+
+/* ---- Profil: kartu utuh + strip poin menempel (10 Des 2026) ----
+   Komposisi dari screenshot referensi Andrea: strip "Poin
+   Tinulung" MENYATU sebagai pita bawah kartu profil (bukan kartu
+   terpisah — koreksi Andrea 10 Des 2026: "gabungkan poin tinulung
+   seperti itu jangan pisah"). Override .pf-* dari globals.css —
+   file ini di-import setelah globals.css, jadi aturan di sini
+   menang. Biru Tinulung; tanpa merek/warna/teks/logo/aset
+   aplikasi lain. */
+/* Kartu jadi wadah kolom (tanpa padding sendiri — padding ada di
+   baris atas dan pita bawah); sudut membulat besar seperti
+   screenshot, pita bawah terpotong mengikuti sudut kartu. */
+.pf-profile-card { display: block; padding: 0; overflow: hidden; border-radius: 28px; }
+/* Baris atas kartu: avatar + identitas + pensil. */
+.pf-profile-top { display: flex; align-items: center; gap: 1rem; padding: 1.25rem; }
+/* Nama lebih besar dan tebal seperti screenshot. */
+.pf-name { font-size: 1.35rem; font-weight: 800; }
+/* Cincin biru muda di sekeliling avatar (gema cincin pada
+   screenshot, warna Tinulung). */
+.pf-avatar { box-shadow: 0 0 0 3px #dbeafe; }
+/* Pita bawah kartu: menempel langsung tanpa jarak, sudut bawah
+   mengikuti kartu (overflow hidden); panah jadi tombol bundar
+   biru berisi chevron putih seperti screenshot. */
+.pf-member { margin-top: 0; border-radius: 0; }
+.pf-member-arrow {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: var(--blue1); color: #fff;
+  align-items: center; justify-content: center;
+}
