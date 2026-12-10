@@ -26,7 +26,7 @@
 // atau pemohon bukan pihak order itu. Bila 401 karena access habis,
 // dicoba refresh sekali lalu otorisasi diulang.
 // pusher-js dimuat dari CDN resmi (js.pusher.com) secara malas — pola
-// yang sama seperti Leaflet di DriverTracker; tanpa dependensi npm baru.
+// yang sama seperti MapLibre di DriverTracker; tanpa dependensi npm baru.
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, CHAT_POLL_MS } from "./tinulung-api";
 

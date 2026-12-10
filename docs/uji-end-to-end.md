@@ -4,7 +4,7 @@
 Alasan: migrasi 002/003/004/005 belum dijalankan ke VPS dan kode terbaru belum di-deploy. Uji live hanya bermakna setelah prasyarat di bawah beres dan disetujui pemilik.
 
 **Aturan keras selama uji:**
-- Tarif tetap rumus Nujek ×80%, bagi hasil 95% driver / 5% Bakulanku, surge 1.00, peta OpenStreetMap.
+- Tarif tetap rumus Nujek ×80%, bagi hasil 95% driver / 5% Bakulanku, surge 1.00, peta TomTom.
 - Jangan tampilkan ke pelanggan: harga /km, pendapatan driver, atau pembagian 95/5.
 - **Semua akun/order/driver uji HARUS dihapus setelah uji selesai** (lihat bagian 7). Tidak ada data demo/palsu yang boleh tertinggal di produksi.
 - Jangan pakai nomor HP / KTP / SIM / STNK asli untuk akun uji — pakai data uji yang jelas-jelas fiktif dan mudah dikenali (mis. nama diawali `UJI-`).
@@ -50,7 +50,7 @@ Alasan: migrasi 002/003/004/005 belum dijalankan ke VPS dan kode terbaru belum d
 
 | Langkah | Cara | Lolos ✅ | Gagal ❌ |
 |---------|------|----------|----------|
-| 3.1 | `/pesan-cepat` atau `/dashboard/pesan`: isi jemput + tujuan (pilih dari saran Nominatim) | Peta OSM tampil, rute tergambar, jarak + durasi OSRM muncul | Peta kosong / jarak tidak terhitung |
+| 3.1 | `/pesan-cepat` atau `/dashboard/pesan`: isi jemput + tujuan (pilih dari saran TomTom) | Peta TomTom tampil, rute tergambar, jarak + durasi TomTom muncul | Peta kosong / jarak tidak terhitung |
 | 3.2 | Pilih layanan T-Bike, lalu ganti ke T-Car Hemat dan T-Delivere Motor | Tarif berubah sesuai layanan; **tarif = Nujek ×80%** (cek: T-Bike 5 km = Rp19.360; T-Car Hemat 5 km = Rp42.240) | Tarif tidak sama dengan rumus / harga /km tampil ke pelanggan |
 | 3.3 | Pilih pembayaran **Saldo** → Pesan sekarang | Order dibuat, status `SEARCHING`, muncul di Riwayat; state log tercatat | Order tidak dibuat / status bukan SEARCHING |
 | 3.4 | Buat order tanpa tujuan | Ditolak dengan pesan jelas | Order kosong tercipta |
@@ -67,7 +67,7 @@ Alasan: migrasi 002/003/004/005 belum dijalankan ke VPS dan kode terbaru belum d
 | 4.3 | Driver kedua (bila ada) ACCEPT order yang sama | Ditolak 409 (sudah diambil) | Dua driver ter-assign ke satu order |
 | 4.4 | Driver REJECT (uji dengan order kedua) | Tawaran lanjut ke kandidat berikut / tetap SEARCHING bila kandidat habis | Order menggantung tanpa status jelas |
 | 4.5 | Driver tekan "Sudah tiba" → "Mulai perjalanan" → "Selesai" | Status berurutan `ARRIVED` → `IN_TRIP` → `COMPLETED`; tiap transisi tercatat di state log | Lompat status (mis. SEARCHING → COMPLETED) lolos |
-| 4.6 | Selama IN_TRIP: cek live tracking di HP pelanggan | Posisi driver bergerak di peta OSM + kesegaran GPS tampil | Posisi tidak update / peta kosong |
+| 4.6 | Selama IN_TRIP: cek live tracking di HP pelanggan | Posisi driver bergerak di peta TomTom + kesegaran GPS tampil | Posisi tidak update / peta kosong |
 | 4.7 | Cek chat order (pelanggan ↔ driver) | Pesan terkirim + diterima (WS bila Pusher ada, polling bila tidak) | Pesan hilang / hanya satu arah |
 | 4.8 | Cek tombol SOS (tanpa menekan darurat sungguhan — cukup buka dan batalkan) | Nomor darurat 112/110/118/119 tampil; SOS tercatat bila ditekan | SOS tidak tercatat / nomor salah |
 

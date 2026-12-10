@@ -351,6 +351,7 @@ export const dashboardDict = {
     "dash.tracker.pickupLabel": "Titik jemput",
     "dash.tracker.destLabel": "Tujuan",
     "dash.tracker.driverLabel": "Posisi driver",
+    "dash.tracker.notConfigured": "Peta TomTom belum dikonfigurasi — posisi driver belum bisa ditampilkan di peta.",
     "dash.fresh.fresh": "Lokasi terkini",
     "dash.fresh.stale": "Lokasi {sec} dtk lalu",
     "dash.fresh.expired": "Lokasi kedaluwarsa ({min} mnt lalu)",
@@ -418,6 +419,7 @@ export const dashboardDict = {
     "dash.map.reload": "Muat ulang peta",
     "dash.map.pickupLabel": "Titik jemput",
     "dash.map.destLabel": "Tujuan",
+    "dash.map.notConfigured": "Peta TomTom belum dikonfigurasi — hubungi pemilik untuk mengaktifkannya. Kamu tetap bisa mengetik alamat jemput dan tujuan.",
   },
   en: {
     "dash.nav.home": "Home",
@@ -762,6 +764,7 @@ export const dashboardDict = {
     "dash.tracker.pickupLabel": "Pickup point",
     "dash.tracker.destLabel": "Destination",
     "dash.tracker.driverLabel": "Driver location",
+    "dash.tracker.notConfigured": "TomTom Maps isn't configured yet — the driver's location can't be shown on the map.",
     "dash.fresh.fresh": "Live location",
     "dash.fresh.stale": "Location {sec} sec ago",
     "dash.fresh.expired": "Location expired ({min} min ago)",
@@ -829,5 +832,6 @@ export const dashboardDict = {
     "dash.map.reload": "Reload map",
     "dash.map.pickupLabel": "Pickup point",
     "dash.map.destLabel": "Destination",
+    "dash.map.notConfigured": "TomTom Maps isn't configured yet — ask the owner to enable it. You can still type your pickup and destination addresses.",
   },
 };
