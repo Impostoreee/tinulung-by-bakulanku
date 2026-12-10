@@ -10,6 +10,7 @@ import { fetchSavedPlaces } from "./savedPlaces";
 import { useLanguage } from "./LanguageProvider";
 import OrderMapPanel from "./OrderMapPanel";
 import AddressInput from "./AddressInput";
+import ScheduleSheet from "./ScheduleSheet";
 import ServiceIcon from "./ServiceIcon";
 
 // Ikon SVG per layanan (bukan emoji): motor, mobil, paket, makanan,
@@ -404,6 +405,9 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   const [guestPhone, setGuestPhone] = useState("");
   // Dialog penumpang dibuka dari chip (overlay) atau sebagai langkah 2.
   const [riderOverlay, setRiderOverlay] = useState(false);
+  // Bottom sheet pilih jadwal ala Gojek — dibuka dari ikon kalender
+  // di footer langkah 4 (Andrea 11 Des 03:18 WIB).
+  const [schedSheetOpen, setSchedSheetOpen] = useState(false);
   // Langkah 3 — kapan dijemput.
   const [when, setWhen] = useState("now");
   const [schedDate, setSchedDate] = useState("");
@@ -1593,7 +1597,11 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             saat ringkas maupun terbuka penuh. Satu-satunya tombol
             Pesan di langkah 4. */}
         <div ref={footerRef} className="qo-book-footer">
-          <button type="button" className={`qo-book-cal${when === "scheduled" && schedDt ? " on" : ""}`} onClick={() => openSchedule(4)} aria-label={t("order.scheduleTitle")} disabled={submitting}>
+          {/* Ikon kalender footer -> bottom sheet pilih jadwal ala
+              Gojek (Andrea 11 Des 03:18 WIB), bukan lagi halaman
+              jadwal langkah 3. Halaman langkah 3 tetap ada lewat
+              chip "Sekarang" di langkah 1. */}
+          <button type="button" className={`qo-book-cal${when === "scheduled" && schedDt ? " on" : ""}`} onClick={() => setSchedSheetOpen(true)} aria-label={t("order.scheduleTitle")} disabled={submitting}>
             <ServiceIcon name="calendar" size={22} />
           </button>
           {/* "Untuk saya" pindah ke footer sebagai ikon saja (Andrea
@@ -1615,6 +1623,24 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           )}
         </div>
         </>
+      )}
+
+      {/* ============ BOTTOM SHEET PILIH JADWAL (ikon kalender footer) ============ */}
+      {schedSheetOpen && (
+        <ScheduleSheet
+          initialWhen={when}
+          initialDate={schedDate}
+          initialTime={schedTime}
+          schedMode={schedMode}
+          routeMinutes={auto.minutes}
+          todayStr={todayStr}
+          maxDateStr={maxDateStr}
+          weekdays={WEEKDAYS}
+          t={t}
+          onConfirm={({ date, time }) => { setWhen("scheduled"); setSchedDate(date); setSchedTime(time); setSchedSheetOpen(false); }}
+          onClear={() => { clearSchedule(); setSchedSheetOpen(false); }}
+          onClose={() => setSchedSheetOpen(false)}
+        />
       )}
 
       {/* ============ DIALOG PENUMPANG (langkah 2 / chip) ============ */}
