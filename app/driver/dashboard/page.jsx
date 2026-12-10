@@ -381,7 +381,7 @@ export default function DriverDashboard() {
           <div className="field"><label>{td("drv.dash.idLabel")}</label><input value={driverIdInput} onChange={(e) => setDriverIdInput(e.target.value)} placeholder={td("drv.dash.idPh")} /></div>
           <button className="btn" type="submit">{td("drv.dash.enter")}</button>
         </form>
-        <p>{td("drv.dash.notRegistered")} <Link href="/driver/daftar">{td("drv.dash.registerHere")}</Link> · <Link href="/driver/dokumen">{td("drv.dash.documents")}</Link></p>
+        <p>{td("drv.dash.notRegistered")} <Link href="/daftar">{td("drv.dash.registerHere")}</Link> · <Link href="/dokumen">{td("drv.dash.documents")}</Link></p>
       </>
     );
   }
@@ -425,7 +425,7 @@ export default function DriverDashboard() {
             </button>
           </p>
           <p>{online ? td("drv.dash.onlineText") : td("drv.dash.offlineText")}</p>
-          <p><Link href="/driver/dokumen">{td("drv.dash.checkDocs")}</Link></p>
+          <p><Link href="/dokumen">{td("drv.dash.checkDocs")}</Link></p>
         </div>
         <div className="card">
           <h3 style={{ marginTop: 0 }}>{td("drv.dash.gpsTitle")}</h3>

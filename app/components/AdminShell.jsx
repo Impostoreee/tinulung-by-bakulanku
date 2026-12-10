@@ -24,9 +24,9 @@ const NAV = [
 ];
 
 const PORTAL = [
-  { href: "/driver", key: "adm.ov.portalLanding" },
-  { href: "/driver/daftar", key: "adm.ov.portalSignup" },
-  { href: "/driver/dokumen", key: "adm.ov.portalDocs" },
+  { href: "https://driver.tinulung.web.id/", key: "adm.ov.portalLanding" },
+  { href: "https://driver.tinulung.web.id/daftar", key: "adm.ov.portalSignup" },
+  { href: "https://driver.tinulung.web.id/dokumen", key: "adm.ov.portalDocs" },
 ];
 
 export default function AdminShell({ children }) {

@@ -63,7 +63,7 @@ export default function DriverMasuk() {
     }
     setDriverSession({ id: u.driver_id, name: u.name || "", phone: u.phone || phone.trim() });
     setMsg(td("drv.login.ok"));
-    setTimeout(() => router.push("/driver/dashboard"), 600);
+    setTimeout(() => router.push("/dashboard"), 600);
   }
 
   return (
@@ -89,8 +89,8 @@ export default function DriverMasuk() {
           {msg && <p>{msg}</p>}
         </form>
       )}
-      <p>{td("drv.login.notRegistered")} <Link href="/driver/daftar">{td("drv.login.registerHere")}</Link></p>
-      <p><Link href="/driver">{td("drv.login.back")}</Link></p>
+      <p>{td("drv.login.notRegistered")} <Link href="/daftar">{td("drv.login.registerHere")}</Link></p>
+      <p><Link href="/">{td("drv.login.back")}</Link></p>
     </>
   );
 }

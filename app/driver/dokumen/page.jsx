@@ -121,7 +121,7 @@ export default function DriverDokumen() {
           <div className="field"><label>{td("drv.docs.idLabel")}</label><input value={driverIdInput} onChange={(e) => setDriverIdInput(e.target.value)} placeholder={td("drv.docs.idPh")} /></div>
           <button className="btn" type="submit">{td("drv.docs.continue")}</button>
         </form>
-        <p>{td("drv.docs.notRegistered")} <Link href="/driver/daftar">{td("drv.docs.registerHere")}</Link></p>
+        <p>{td("drv.docs.notRegistered")} <Link href="/daftar">{td("drv.docs.registerHere")}</Link></p>
       </>
     );
   }
@@ -189,7 +189,7 @@ export default function DriverDokumen() {
           );
         })}
       </div>
-      <p><Link href="/driver/dashboard">{td("drv.docs.toDashboard")}</Link></p>
+      <p><Link href="/dashboard">{td("drv.docs.toDashboard")}</Link></p>
     </>
   );
 }

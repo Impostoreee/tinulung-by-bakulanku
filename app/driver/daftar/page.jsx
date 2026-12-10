@@ -8,7 +8,7 @@ import { driverDict } from "../../lib/i18n/driver";
 import LanguageChip from "../LanguageChip";
 
 // Formulir pendaftaran driver. POST /api/tinulung/drivers.
-// Sukses → simpan sesi driver (id) di localStorage, lanjut ke /driver/dokumen.
+// Sukses → simpan sesi driver (id) di localStorage, lanjut ke /dokumen.
 // Dua bahasa (10 Des 2026, i18n batch kedua): kamus drv.* di
 // app/lib/i18n/driver.js, dipakai lewat helper td() di bawah.
 export default function DriverDaftar() {
@@ -73,10 +73,10 @@ export default function DriverDaftar() {
       if (d.id) {
         setDriverSession({ id: d.id, name: form.name.trim(), phone });
         setMsg(td("drv.register.okWithId"));
-        setTimeout(() => router.push("/driver/dokumen"), 800);
+        setTimeout(() => router.push("/dokumen"), 800);
       } else {
         setMsg(td("drv.register.okNoId"));
-        setTimeout(() => router.push("/driver/dokumen"), 800);
+        setTimeout(() => router.push("/dokumen"), 800);
       }
     } else if (r.error === "unavailable") {
       setError(td("drv.register.errUnavailable"));
@@ -128,7 +128,7 @@ export default function DriverDaftar() {
         {msg && <p>{msg}</p>}
         {error && <p>{error}</p>}
       </form>
-      <p><Link href="/driver">{td("drv.register.back")}</Link></p>
+      <p><Link href="/">{td("drv.register.back")}</Link></p>
     </>
   );
 }

@@ -526,7 +526,7 @@ export default function DashboardProfil() {
       </Section>
 
       <Section title={t("dash.profile.section.more")}>
-        <Row icon="motor" label={t("dash.profile.row.driver")} href="/driver" />
+        <Row icon="motor" label={t("dash.profile.row.driver")} href="https://driver.tinulung.web.id/" />
         <Row icon="users" label={t("dash.profile.row.invite")} soon />
       </Section>
 

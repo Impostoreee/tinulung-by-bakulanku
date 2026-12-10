@@ -11,12 +11,26 @@ import { NextResponse } from "next/server";
 // - /ketentuan-layanan, /tanya-jawab — ditaut dari layar login
 //   (teks persetujuan, ikon "?", "Ada kendala atau lupa nomor?");
 //   /tanya-jawab mencakup sub-rutenya (/tanya-jawab/laporan).
-// - /driver/masuk, /driver/daftar — jalur masuk/daftar DRIVER
-//   (bukan pelanggan); portal driver sendiri tetap terkunci.
+// - /driver, /driver/masuk, /driver/daftar — portal driver
+//   (landing rekrutmen mitra + jalur masuk/daftar DRIVER, bukan
+//   pelanggan); halaman driver lain (dashboard, dokumen) tetap
+//   terkunci dan butuh sesi driver.
 // - /admin — halaman PIN admin; halaman admin lain tetap
 //   terkunci untuk tamu.
 // Pengecualian driver/admin di atas disengaja: tanpanya, driver
 // tidak bisa masuk dan Andrea tidak bisa membuka PIN admin.
+//
+// SUBDOMAIN DRIVER (Andrea, 11 Des 2026): seluruh portal driver
+// pindah ke driver.tinulung.web.id — host itu memetakan /X ke
+// rute aplikasi /driver/X (mis. /daftar → /driver/daftar).
+// Di domain utama, /driver/* dialihkan permanen (308) ke
+// subdomain yang sama. Di host preview Vercel, /driver/* tetap
+// jalan seperti biasa supaya bisa diuji sebelum deploy.
+// Cookie sesi httpOnly tanpa atribut Domain (lihat
+// app/lib/tinulung-auth.js) bersifat host-only: sesi driver yang
+// dibuat lewat OTP di subdomain berlaku di subdomain itu saja,
+// terpisah dari sesi pelanggan di domain utama — memang begitu
+// maunya, portal driver berdiri sendiri di subdomainnya.
 //
 // MEKANISME: middleware (Edge) hanya memeriksa KEBERADAAN cookie
 // sesi httpOnly `tinulung_session` (60 menit) ATAU
@@ -41,21 +55,79 @@ const PUBLIC_EXACT = [
   "/dashboard/daftar",
   "/ketentuan-layanan",
   "/admin",
+  "/driver",
   "/driver/masuk",
   "/driver/daftar",
 ];
 const PUBLIC_PREFIX = ["/tanya-jawab"];
 
+// Subdomain khusus portal driver.
+const DRIVER_HOST = "driver.tinulung.web.id";
+// Host produksi yang /driver-nya dialihkan ke subdomain driver.
+const MAIN_HOSTS = [
+  "tinulung.web.id",
+  "www.tinulung.web.id",
+  "tinulung.bakulanku.web.id",
+];
+
+function isPublicPath(pathname) {
+  return (
+    PUBLIC_EXACT.includes(pathname) ||
+    PUBLIC_PREFIX.some((p) => pathname === p || pathname.startsWith(`${p}/`))
+  );
+}
+
+function hasSession(request) {
+  return (
+    request.cookies.has("tinulung_session") ||
+    request.cookies.has("tinulung_refresh")
+  );
+}
+
 export function middleware(request) {
   const { pathname } = request.nextUrl;
-  const isPublic =
-    PUBLIC_EXACT.includes(pathname) ||
-    PUBLIC_PREFIX.some((p) => pathname === p || pathname.startsWith(`${p}/`));
-  if (isPublic) return NextResponse.next();
-  const hasSession =
-    request.cookies.has("tinulung_session") ||
-    request.cookies.has("tinulung_refresh");
-  if (hasSession) return NextResponse.next();
+  const host = (request.headers.get("host") || "")
+    .split(":")[0]
+    .toLowerCase();
+
+  // --- Portal driver di subdomain sendiri ---
+  if (host === DRIVER_HOST) {
+    // Bentuk lama /driver/... di subdomain diarahkan ke bentuk baru /...
+    // supaya tidak ada dua alamat untuk halaman yang sama.
+    if (pathname === "/driver" || pathname.startsWith("/driver/")) {
+      const url = request.nextUrl.clone();
+      url.pathname =
+        pathname === "/driver" ? "/" : pathname.slice("/driver".length);
+      return NextResponse.redirect(url, 308);
+    }
+    // Petakan /X di subdomain ke rute aplikasi /driver/X.
+    const mapped = pathname === "/" ? "/driver" : `/driver${pathname}`;
+    if (isPublicPath(mapped) || hasSession(request)) {
+      const url = request.nextUrl.clone();
+      url.pathname = mapped;
+      return NextResponse.rewrite(url);
+    }
+    const login = request.nextUrl.clone();
+    login.pathname = "/masuk";
+    login.search = "";
+    return NextResponse.redirect(login);
+  }
+
+  // --- Domain utama: /driver/* pindah permanen ke subdomain ---
+  if (
+    MAIN_HOSTS.includes(host) &&
+    (pathname === "/driver" || pathname.startsWith("/driver/"))
+  ) {
+    const rest = pathname === "/driver" ? "/" : pathname.slice("/driver".length);
+    return NextResponse.redirect(
+      new URL(`https://${DRIVER_HOST}${rest}${request.nextUrl.search}`),
+      308,
+    );
+  }
+
+  // --- Gerbang auth domain utama / preview (perilaku lama) ---
+  if (isPublicPath(pathname)) return NextResponse.next();
+  if (hasSession(request)) return NextResponse.next();
   const url = request.nextUrl.clone();
   url.pathname = "/masuk";
   url.search = "";

@@ -30,6 +30,19 @@ export const driverDict = {
     "drv.landing.docs.facePhoto": "Foto wajah/selfie terbaru, wajah terlihat jelas.",
     "drv.landing.docs.skck": "Opsional — boleh dilampirkan bila ada, tidak wajib.",
     "drv.landing.optional": "Opsional",
+    "drv.landing.benefits.title": "Kenapa jadi Mitra Driver Tinulung",
+    "drv.landing.benefits.splitTitle": "Driver menerima 95%",
+    "drv.landing.benefits.splitText":
+      "Dari setiap tarif yang dibayar pelanggan, 95% untuk driver dan 5% untuk Tinulung.",
+    "drv.landing.benefits.flexTitle": "Jam kerja fleksibel",
+    "drv.landing.benefits.flexText":
+      "Atur sendiri kapan ONLINE — narik saat kamu sempat.",
+    "drv.landing.benefits.servicesTitle": "Banyak layanan",
+    "drv.landing.benefits.servicesText":
+      "T-Bike, T-Car, T-Delivere, T-Mart, dan T-Shop — T-Food segera.",
+    "drv.landing.benefits.payTitle": "Tunai & non-tunai",
+    "drv.landing.benefits.payText":
+      "Pembayaran mengikuti cara bayar yang dipilih penumpang.",
     "drv.landing.steps.title": "Cara bergabung",
     "drv.landing.steps.s1.title": "Isi formulir pendaftaran",
     "drv.landing.steps.s1.text": "Nama, nomor HP, email, dan data kendaraan (jenis, merk, plat).",
@@ -239,6 +252,19 @@ export const driverDict = {
     "drv.landing.docs.facePhoto": "Recent face photo/selfie, face clearly visible.",
     "drv.landing.docs.skck": "Optional — attach it if you have one, not required.",
     "drv.landing.optional": "Optional",
+    "drv.landing.benefits.title": "Why become a Tinulung Driver Partner",
+    "drv.landing.benefits.splitTitle": "Drivers keep 95%",
+    "drv.landing.benefits.splitText":
+      "Of every fare the passenger pays, 95% goes to the driver and 5% to Tinulung.",
+    "drv.landing.benefits.flexTitle": "Flexible hours",
+    "drv.landing.benefits.flexText":
+      "Choose when to go ONLINE — drive when it suits you.",
+    "drv.landing.benefits.servicesTitle": "Many services",
+    "drv.landing.benefits.servicesText":
+      "T-Bike, T-Car, T-Delivere, T-Mart, and T-Shop — T-Food coming soon.",
+    "drv.landing.benefits.payTitle": "Cash & cashless",
+    "drv.landing.benefits.payText":
+      "Payment follows the method chosen by the passenger.",
     "drv.landing.steps.title": "How to join",
     "drv.landing.steps.s1.title": "Fill in the registration form",
     "drv.landing.steps.s1.text": "Name, phone number, email, and vehicle details (type, brand, plate).",

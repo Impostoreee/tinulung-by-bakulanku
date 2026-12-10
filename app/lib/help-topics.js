@@ -393,7 +393,7 @@ export const HELP_TOPICS = [
     label: "Gabung jadi Mitra Driver",
     label_en: "Become a Driver Partner",
     icon: "users",
-    href: "/driver",
+    href: "https://driver.tinulung.web.id/",
     faqs: [],
   },
   {

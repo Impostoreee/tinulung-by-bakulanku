@@ -3,10 +3,17 @@ import { getServerLang } from "../lib/i18n/server";
 import { driverDict } from "../lib/i18n/driver";
 import LanguageChip from "./LanguageChip";
 
-// Landing gabung driver Tinulung — Karesidenan Madiun.
-// Syarat dokumen: KTP + SIM + STNK + foto kendaraan + foto wajah (wajib),
-// SKCK OPSIONAL (ditulis jelas opsional). Tanpa angka pendapatan,
-// tanpa jumlah driver, tanpa janji palsu.
+// Landing rekrutmen Mitra Driver Tinulung — Karesidenan Madiun.
+// Halaman ini adalah beranda subdomain driver.tinulung.web.id
+// (middleware memetakan / di subdomain ke rute ini); di domain
+// utama, /driver dialihkan permanen ke subdomain itu.
+// Syarat dokumen: KTP + SIM + STNK + foto kendaraan + foto wajah
+// (wajib), SKCK OPSIONAL (ditulis jelas opsional).
+// Yang ditulis di sini hanya fakta yang sudah ada: bagi hasil
+// 95% driver / 5% Tinulung, jam ONLINE diatur sendiri, layanan
+// T-Bike/T-Car/T-Delivere/T-Mart/T-Shop (+ T-Food segera).
+// JANGAN tulis angka penghasilan, jumlah driver, bonus, atau
+// testimoni — tidak ada sumbernya di sistem.
 // Server Component: bahasa dibaca dari cookie lewat getServerLang()
 // (10 Des 2026, i18n batch kedua); chip bahasa di atas adalah
 // client component (LanguageChip) yang di-render dari sini.
@@ -20,6 +27,12 @@ export default async function DriverLanding() {
     { doc: d["drv.landing.docs.vehiclePhotoName"], note: d["drv.landing.docs.vehiclePhoto"] },
     { doc: d["drv.landing.docs.facePhotoName"], note: d["drv.landing.docs.facePhoto"] },
     { doc: "SKCK", note: d["drv.landing.docs.skck"], optional: true },
+  ];
+  const benefits = [
+    { title: d["drv.landing.benefits.splitTitle"], text: d["drv.landing.benefits.splitText"] },
+    { title: d["drv.landing.benefits.flexTitle"], text: d["drv.landing.benefits.flexText"] },
+    { title: d["drv.landing.benefits.servicesTitle"], text: d["drv.landing.benefits.servicesText"] },
+    { title: d["drv.landing.benefits.payTitle"], text: d["drv.landing.benefits.payText"] },
   ];
   const steps = [
     { title: d["drv.landing.steps.s1.title"], text: d["drv.landing.steps.s1.text"] },
@@ -36,10 +49,20 @@ export default async function DriverLanding() {
         <h1>{d["drv.landing.title"]}</h1>
         <p>{d["drv.landing.lead"]}</p>
         <div className="hero-ctas">
-          <Link href="/driver/daftar" className="btn">{d["drv.landing.cta.register"]}</Link>
-          <Link href="/driver/masuk" className="btn btn-ghost" style={{ background: "transparent", color: "#fff", borderColor: "#fff" }}>{d["drv.landing.cta.login"]}</Link>
-          <Link href="/driver/dashboard" className="btn btn-ghost" style={{ background: "transparent", color: "#fff", borderColor: "#fff" }}>{d["drv.landing.cta.dashboard"]}</Link>
+          <Link href="/daftar" className="btn">{d["drv.landing.cta.register"]}</Link>
+          <Link href="/masuk" className="btn btn-ghost" style={{ background: "transparent", color: "#fff", borderColor: "#fff" }}>{d["drv.landing.cta.login"]}</Link>
+          <Link href="/dashboard" className="btn btn-ghost" style={{ background: "transparent", color: "#fff", borderColor: "#fff" }}>{d["drv.landing.cta.dashboard"]}</Link>
         </div>
+      </div>
+
+      <h2>{d["drv.landing.benefits.title"]}</h2>
+      <div className="grid grid-2">
+        {benefits.map((b) => (
+          <div className="card" key={b.title}>
+            <h3>{b.title}</h3>
+            <p>{b.text}</p>
+          </div>
+        ))}
       </div>
 
       <h2>{d["drv.landing.docs.title"]}</h2>
@@ -62,7 +85,7 @@ export default async function DriverLanding() {
       <div className="card" style={{ marginTop: "1.5rem" }}>
         <h3 style={{ marginTop: 0 }}>{d["drv.landing.note.title"]}</h3>
         <p>{d["drv.landing.note.text"]}</p>
-        <Link href="/driver/daftar" className="btn">{d["drv.landing.note.cta"]}</Link>
+        <Link href="/daftar" className="btn">{d["drv.landing.note.cta"]}</Link>
       </div>
     </>
   );
