@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { SERVICES, totalFare, rupiah } from "../lib/fares";
-import { PROMOS, findPromo, promoAppliesToService, promoUnavailableReason, calculateDiscount } from "../lib/promos";
+import { PROMOS, findPromo, promoAppliesToService, promoMeetsMinOrder, promoUnavailableReason, calculateDiscount } from "../lib/promos";
 import { routeBetween, locateMe } from "../lib/osm";
 import { apiFetch, fetchMySession, formatDateTime } from "../lib/tinulung-api";
 import { getSession } from "../lib/dashboard";
@@ -347,25 +347,37 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   const [promoNote, setPromoNote] = useState("");
   const appliedPromo = promoId ? findPromo(promoId) : null;
   const promoAppliesNow = Boolean(
-    appliedPromo && promoAppliesToService(appliedPromo, svcId),
+    appliedPromo
+      && promoAppliesToService(appliedPromo, svcId)
+      && promoMeetsMinOrder(appliedPromo, total),
   );
   const { discount: promoDiscount, totalAfter: discountedTotal } = promoAppliesNow
     ? calculateDiscount(appliedPromo, total)
     : { discount: 0, totalAfter: total };
-  // Jumlah voucher yang berlaku untuk layanan terpilih (pill voucher).
-  const applicablePromoCount = PROMOS.filter((p) => promoAppliesToService(p, svcId)).length;
+  // Jumlah voucher yang berlaku untuk layanan terpilih DAN memenuhi
+  // minimal order pada tarif saat ini (pill voucher).
+  const applicablePromoCount = PROMOS.filter(
+    (p) => promoAppliesToService(p, svcId) && promoMeetsMinOrder(p, total),
+  ).length;
   // Voucher dilepas otomatis bila layanan diganti ke yang tidak
-  // berlaku untuk voucher itu (termasuk ?promo= yang tidak cocok
-  // dengan layanan awal) — pelanggan diberi tahu lewat promoNote.
+  // berlaku untuk voucher itu, ATAU bila tarif berubah di bawah
+  // minimal order voucher itu (mis. ganti layanan ke yang lebih
+  // murah, atau jarak rute terhitung lebih pendek dari contoh) —
+  // termasuk ?promo= yang tidak cocok dengan layanan awal.
+  // Pelanggan diberi tahu lewat promoNote.
   useEffect(() => {
     if (!promoId) return;
     const p = findPromo(promoId);
-    if (p && !promoAppliesToService(p, svcId)) {
+    if (!p) return;
+    if (!promoAppliesToService(p, svcId)) {
       setPromoId(null);
       setPromoNote(`Voucher ${p.title} tidak berlaku untuk layanan ini — voucher dilepas.`);
+    } else if (!promoMeetsMinOrder(p, total)) {
+      setPromoId(null);
+      setPromoNote(`Total tarif di bawah Rp${(p.minOrder || 0).toLocaleString("id-ID")} — voucher ${p.title} dilepas.`);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [svcId, promoId]);
+  }, [svcId, promoId, total]);
   // Tarif baru pasti setelah rute jemput→tujuan terhitung; sebelumnya
   // yang tampil adalah tarif jarak contoh.
   const fareIsEstimate = auto.status !== "ok";
@@ -665,10 +677,11 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   }
   // Daftar voucher untuk sheet: gabungkan pencocokan layanan klien
   // + hasil cek server (bila ada). eligible=false -> seksi "Gak
-  // tersedia sekarang" beserta alasannya.
+  // tersedia sekarang" beserta alasannya (termasuk minimal order:
+  // voucher dengan tarif di bawah minimal masuk seksi ini).
   const promoSheetItems = PROMOS.map((p) => {
     const serverEntry = promoCheck?.promos?.find((e) => e.promo_id === p.id) || null;
-    const clientApplies = promoAppliesToService(p, svcId);
+    const clientApplies = promoAppliesToService(p, svcId) && promoMeetsMinOrder(p, total);
     const serverDiscount = serverEntry && serverEntry.eligible
       ? serverEntry.discount_amount
       : null;
@@ -682,7 +695,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
         : clientCalc?.totalAfter ?? total,
       reason: serverEntry
         ? serverEntry.reason
-        : promoUnavailableReason(p, svcId),
+        : promoUnavailableReason(p, svcId, total),
     };
   });
   const promoAvailable = promoSheetItems
@@ -1248,9 +1261,13 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
               const fare = totalFare(s, km);
               const overLimit = s.id === "dhemat" && km > 15;
               const unavailable = Boolean(s.comingSoon || overLimit);
-              // Voucher terpilih yang berlaku untuk layanan kartu ini:
+              // Voucher terpilih yang berlaku untuk layanan kartu ini
+              // DAN memenuhi minimal order pada tarif kartu ini:
               // harga asli DICORET + harga setelah diskon di sampingnya.
-              const cardPromo = appliedPromo && promoAppliesToService(appliedPromo, s.id)
+              // Tarif kartu di bawah minimal -> harga normal, tanpa coret.
+              const cardPromo = appliedPromo
+                && promoAppliesToService(appliedPromo, s.id)
+                && promoMeetsMinOrder(appliedPromo, fare)
                 ? calculateDiscount(appliedPromo, fare)
                 : null;
               return (

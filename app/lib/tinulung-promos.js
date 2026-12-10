@@ -75,6 +75,19 @@ export async function validatePromoForUser(q, { userId, promoId, serviceKey, tot
     return { ok: false, error: "Voucher belum tersedia.", code: "PROMO_NOT_AVAILABLE", status: 503 };
   }
   const total = Math.max(0, Math.round(Number(totalFare) || 0));
+  // Syarat minimal order (Andrea, 10 Des 2026 19:16 & 19:17 WIB):
+  // voucher Rp5.000 hanya bila total tarif minimal Rp15.000,
+  // voucher 50% hanya bila total tarif minimal Rp17.000. Dicek
+  // dari tarif yang dihitung server, bukan dari angka klien.
+  const minOrder = promo.minOrder || 0;
+  if (total < minOrder) {
+    return {
+      ok: false,
+      error: `Voucher ${promo.title} hanya berlaku bila total tarif minimal Rp${minOrder.toLocaleString("id-ID")}.`,
+      code: "PROMO_NOT_ELIGIBLE",
+      status: 409,
+    };
+  }
   // Syarat pengguna baru: belum pernah menyelesaikan satu pun order.
   if (promo.id === "diskon-50-pengguna-baru") {
     const done = await q(

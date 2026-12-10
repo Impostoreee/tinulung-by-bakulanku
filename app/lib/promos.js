@@ -15,6 +15,11 @@
 //   masih "Segera").
 // - "Pengguna baru" = pelanggan yang belum pernah menyelesaikan
 //   satu pun order.
+// - Minimal order (Andrea, 10 Des 2026 19:16 & 19:17 WIB):
+//   voucher 1 (Rp5.000) hanya bila total tarif minimal Rp15.000;
+//   voucher 2 (50%) hanya bila total tarif minimal Rp17.000.
+//   Aturan lama voucher 1 ("tidak berlaku bila total tarif kurang
+//   dari Rp5.000 — diskon maksimal sebesar tarif") DIHAPUS.
 // - Tidak ada tanggal berakhir yang ditetapkan — masa berlaku
 //   ditulis "Berlaku selama promo berjalan".
 //
@@ -38,13 +43,16 @@ export const PROMOS = [
     // "T-Car") dan S&K.
     services: ["T-Bike", "T-Car"],
     serviceLabel: "T-Bike & T-Car",
+    // Total tarif minimal supaya voucher bisa dipakai (Andrea,
+    // 10 Des 2026 19:16 WIB).
+    minOrder: 15000,
     validity: "Berlaku selama promo berjalan",
     // S&K lengkap — hanya tampil di detail voucher (bottom sheet).
     terms: [
       "Diskon Rp5.000 untuk satu perjalanan T-Bike atau T-Car.",
+      "Berlaku bila total tarif minimal Rp15.000.",
       "Berlaku satu kali per pelanggan per hari.",
       "Tidak bisa digabung dengan voucher lain.",
-      "Tidak berlaku bila total tarif kurang dari Rp5.000 — diskon maksimal sebesar tarif.",
     ],
   },
   {
@@ -54,9 +62,13 @@ export const PROMOS = [
     badge: "Pengguna baru",
     services: ["T-Bike", "T-Car", "T-Delivere", "T-Mart", "T-Shop"],
     serviceLabel: "Semua layanan",
+    // Total tarif minimal supaya voucher bisa dipakai (Andrea,
+    // 10 Des 2026 19:17 WIB).
+    minOrder: 17000,
     validity: "Berlaku selama promo berjalan",
     terms: [
       "Diskon 50% dari total tarif, maksimum potongan Rp7.000.",
+      "Berlaku bila total tarif minimal Rp17.000.",
       "Khusus pengguna baru — pelanggan yang belum pernah menyelesaikan satu pun order.",
       "Berlaku satu kali per pelanggan.",
       "Tidak bisa digabung dengan voucher lain.",
@@ -96,16 +108,33 @@ export function promoAppliesToService(promo, serviceKey) {
   return promo.services.includes(label);
 }
 
+// Apakah total tarif memenuhi syarat minimal order voucher ini
+// (Andrea, 10 Des 2026 19:16 & 19:17 WIB: Rp5.000 -> min Rp15.000;
+// 50% -> min Rp17.000). Dipakai klien (tampilan) dan server
+// (penegakan) — server selalu menghitung ulang dari tarif DB.
+export function promoMeetsMinOrder(promo, totalFare) {
+  if (!promo) return false;
+  const total = Math.max(0, Math.round(Number(totalFare) || 0));
+  return total >= (promo.minOrder || 0);
+}
+
 // Hitung potongan dari total tarif (angka server yang dihitung ulang
 // dari tarif DB — JANGAN percaya angka dari klien). Aturan:
 //   * diskon-5000: Rp5.000, dibatasi maksimal sebesar tarif
-//     (tarif Rp4.000 -> diskon Rp4.000, total Rp0).
+//     (jaring pengaman — tarif di bawah Rp15.000 sudah ditolak
+//     syarat minimal order, jadi kasus ini tidak terjadi lewat
+//     alur normal; tarif Rp4.000 -> diskon Rp4.000, total Rp0).
 //   * diskon-50-pengguna-baru: 50% dari tarif, dibatasi maks Rp7.000
 //     (tarif Rp16.250 -> 50% = Rp8.125 -> dibatasi Rp7.000).
+//   * Tarif di bawah minimal order -> diskon 0 (voucher tidak
+//     berlaku), totalAfter = total.
 // Mengembalikan { discount, totalAfter } (keduanya integer >= 0).
 export function calculateDiscount(promo, totalFare) {
   const total = Math.max(0, Math.round(Number(totalFare) || 0));
   if (!promo || total <= 0) return { discount: 0, totalAfter: total };
+  if (!promoMeetsMinOrder(promo, total)) {
+    return { discount: 0, totalAfter: total };
+  }
   let discount = 0;
   if (promo.id === "diskon-5000") {
     discount = Math.min(5000, total);
@@ -117,11 +146,16 @@ export function calculateDiscount(promo, totalFare) {
 
 // Alasan singkat voucher tidak berlaku untuk layanan terpilih —
 // tampil di seksi "Gak tersedia sekarang" pada sheet voucher.
-export function promoUnavailableReason(promo, serviceKey) {
+// totalFare opsional: bila diisi dan layanan berlaku tapi tarif di
+// bawah minimal order, alasannya minimal order.
+export function promoUnavailableReason(promo, serviceKey, totalFare) {
   const label = SERVICE_KEY_TO_LABEL[serviceKey];
   if (!label) return "Layanan ini belum bisa dipesan.";
   if (!promo.services.includes(label)) {
     return `Hanya berlaku untuk ${promo.serviceLabel}.`;
+  }
+  if (totalFare != null && !promoMeetsMinOrder(promo, totalFare)) {
+    return `Minimal order Rp${(promo.minOrder || 0).toLocaleString("id-ID")}.`;
   }
   return null;
 }
