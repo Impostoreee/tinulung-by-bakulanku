@@ -12,7 +12,15 @@ import ServiceIcon from "./ServiceIcon";
 // yang tampil di dalam kolom (titik/kotak ala Uber); inputRef = ref ke
 // <input> supaya wizard bisa memindahkan fokus antar-kolom; ariaLabel =
 // label aksesibel input bila label visual disembunyikan wizard.
-export default function AddressInput({ label, value, onChange, onSelect, placeholder, icon = null, inputRef = null, ariaLabel = null }) {
+// variant="uber" (wizard langkah 1, layar "Plan your ride" Uber):
+// label visual disembunyikan, kolom abu-abu tanpa border (border tebal
+// BIRU saat fokus, diatur CSS), dan dropdown saran menampilkan baris
+// footerRows di bawah hasil — mis. "Pilih dari peta" (baris saran) dan
+// "Pakai lokasi saya" (tombol di bawah daftar, asButton: true).
+// footerRows = [{ icon, label, onClick, disabled?, asButton? }].
+// Dipakai juga DashboardOrderForm (tanpa variant/footerRows) — perilaku
+// default di sana TIDAK berubah.
+export default function AddressInput({ label, value, onChange, onSelect, placeholder, icon = null, inputRef = null, ariaLabel = null, variant = null, footerRows = null }) {
   const [suggest, setSuggest] = useState([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -27,6 +35,7 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
   // ulang itu membuka dropdown saran basi + teks "Mencari alamat…"
   // yang menggantung untuk alamat yang sudah punya titik di peta.
   const firstRun = useRef(true);
+  const hasFooter = Array.isArray(footerRows) && footerRows.length > 0;
 
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
@@ -41,7 +50,7 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
     const q = (value || "").trim();
     if (q.length < 3) {
       setSuggest([]);
-      setOpen(false);
+      // Tanpa kueri, dropdown hanya dibuka oleh fokus (baris footer).
       return undefined;
     }
     // Pemasangan pertama dengan nilai yang sudah terpilih: lewati
@@ -59,10 +68,10 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
       try {
         const results = await geocodeAddress(q);
         setSuggest(results);
-        setOpen(results.length > 0);
+        setOpen(results.length > 0 || hasFooter);
       } catch {
         setSuggest([]);
-        setOpen(false);
+        setOpen(hasFooter);
       } finally {
         setLoading(false);
       }
@@ -80,10 +89,12 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
     return () => document.removeEventListener("click", outside);
   }, []);
 
+  const showDropdown = open && (suggest.length > 0 || loading || hasFooter);
+
   return (
-    <div className="field">
-      <label>{label}</label>
-      <div className="addr-wrap" ref={boxRef}>
+    <div className={`field${variant === "uber" ? " addr-uber-field" : ""}`}>
+      {variant === "uber" ? null : <label>{label}</label>}
+      <div className={`addr-wrap${icon ? " addr-wrap-icon" : ""}`} ref={boxRef}>
         {icon && (
           <span className="addr-icon" aria-hidden="true">
             <ServiceIcon name={icon} size={18} />
@@ -96,12 +107,17 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
             onChange(e.target.value);
             setOpen(true);
           }}
-          onFocus={() => suggest.length > 0 && setOpen(true)}
+          onFocus={() => {
+            // Seperti Uber: daftar (saran + baris "Pilih dari peta" /
+            // "Pakai lokasi saya") tampil begitu kolom difokuskan,
+            // bukan hanya setelah ada hasil pencarian.
+            if (suggest.length > 0 || hasFooter) setOpen(true);
+          }}
           placeholder={placeholder}
           autoComplete="off"
           aria-label={ariaLabel || label}
         />
-        {open && suggest.length > 0 && (
+        {showDropdown && (
           <div className="addr-suggest">
             {suggest.map((s) => (
               <button
@@ -117,14 +133,38 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
                 }}
               >
                 <span className="addr-suggest-ic" aria-hidden="true"><ServiceIcon name="pin" size={16} /></span>
-                {s.short}
-                <span>{s.label}</span>
+                <span className="addr-suggest-text">
+                  <strong>{s.short}</strong>
+                  <span>{s.label}</span>
+                </span>
               </button>
             ))}
+            {loading && (
+              <p className="addr-suggest-loading">Mencari alamat…</p>
+            )}
+            {hasFooter && (
+              <div className="addr-suggest-foot">
+                {footerRows.map((r, i) => (
+                  <button
+                    key={`${r.label}-${i}`}
+                    type="button"
+                    className={r.asButton ? "addr-suggest-btn" : "addr-suggest-row"}
+                    disabled={r.disabled}
+                    onClick={() => {
+                      setOpen(false);
+                      r.onClick();
+                    }}
+                  >
+                    <span className="addr-suggest-ic" aria-hidden="true"><ServiceIcon name={r.icon} size={16} /></span>
+                    <span className="addr-suggest-text"><strong>{r.label}</strong></span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>
-      {loading && <small style={{ color: "#5b6b8c" }}>Mencari alamat…</small>}
+      {loading && variant !== "uber" && <small style={{ color: "#5b6b8c" }}>Mencari alamat…</small>}
     </div>
   );
 }

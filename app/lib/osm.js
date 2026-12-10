@@ -70,22 +70,44 @@ function rankSuggestions(query, results) {
 }
 
 // Cari alamat (debounce di pemanggil). Utamakan hasil di Madiun Raya;
-// bila tidak ada, coba lagi tanpa batas wilayah.
+// bila tidak ada, coba lagi tanpa batas wilayah. Bila hasil lokal ADA
+// tapi tidak ada yang diawali kata kunci ("Stasiun" → hanya "Stasiun
+// Babadan"/"Stasiun Caruban", tanpa "Stasiun Madiun" sendiri), gabungkan
+// juga hasil tanpa batas wilayah lalu urutkan — supaya tempat terkenal
+// tidak hilang hanya karena pencarian lokal mengembalikan hasil lain.
 export async function geocodeAddress(query) {
   const q = (query || "").trim();
   if (q.length < 3) return [];
   const local = await nominatim(q, true);
-  if (local.length > 0) return rankSuggestions(q, local);
-  return rankSuggestions(q, await nominatim(q, false));
+  const startsWithQuery = (s) =>
+    (s.short || s.label || "").split(",")[0].trim().toLowerCase().startsWith(q.toLowerCase());
+  if (local.length > 0 && local.some(startsWithQuery)) return rankSuggestions(q, local);
+  const global = await nominatim(q, false).catch(() => []);
+  const merged = local.concat(
+    global.filter((g) => !local.some((l) => l.lat === g.lat && l.lon === g.lon))
+  );
+  return rankSuggestions(q, merged);
 }
 
 // Jarak & rute jalan antar dua titik (driving). Mengembalikan
 // { km (1 desimal), minutes, geometry: [[lat, lon], ...] } atau null bila gagal.
+// Batas waktu 12 detik: tanpa ini, fetch yang menggantung membuat
+// pemanggil menunggu selamanya (pernah membuat daftar layanan macet
+// di "Memuat…" karena status rute tidak pernah selesai).
 export async function routeBetween(from, to) {
   const url =
     `https://router.project-osrm.org/route/v1/driving/` +
     `${from.lon},${from.lat};${to.lon},${to.lat}?overview=full&geometries=geojson`;
-  const res = await fetch(url);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12000);
+  let res;
+  try {
+    res = await fetch(url, { signal: ctrl.signal });
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
   if (!res.ok) return null;
   const data = await res.json();
   const route = data && data.routes && data.routes[0];

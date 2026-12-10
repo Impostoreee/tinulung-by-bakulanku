@@ -60,6 +60,16 @@ const PATHS = {
       <path d="M12 6v6l4 2" />
     </>
   ),
+  // Kalender (dipakai kolom tanggal langkah 3): kotak + dua kait atas
+  // + garis pemisah — bukan jam.
+  calendar: (
+    <>
+      <rect x="3" y="4" width="18" height="18" rx="2" />
+      <path d="M16 2v4" />
+      <path d="M8 2v4" />
+      <path d="M3 10h18" />
+    </>
+  ),
   sun: (
     <>
       <circle cx="12" cy="12" r="4" />

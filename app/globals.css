@@ -240,7 +240,6 @@ p { color: var(--muted); line-height: 1.6; }
 .addr-suggest button { display: block; width: 100%; text-align: left; background: #fff; border: 0; border-bottom: 1px solid #eef2f9; padding: 0.6rem 0.85rem; font: inherit; font-size: 0.92rem; font-weight: 600; color: var(--ink); cursor: pointer; }
 .addr-suggest button:last-child { border-bottom: 0; }
 .addr-suggest button:hover { background: #f4f7fd; }
-.addr-suggest button span { display: block; font-size: 0.8rem; font-weight: 400; color: #5b6b8c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sheet { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 1.25rem; }
 .sheet h2 { margin-top: 0; }
 .field { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.9rem; }
@@ -877,31 +876,6 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
    Indikator langkah + navigasi + ringkasan + panel login/error.
    Identitas biru Bakulanku (#274BA7 -> #1B9BFF); tombol min 44px.
    ============================================================ */
-.qo-steps {
-  list-style: none; margin: 0 0 0.25rem; padding: 0.75rem 0 0;
-  display: flex; gap: 0.35rem;
-}
-.qo-steps li { flex: 1; min-width: 0; }
-.qo-steps li button {
-  width: 100%; min-height: 44px; display: flex; flex-direction: column;
-  align-items: center; gap: 0.3rem; background: none; border: 0;
-  font: inherit; color: var(--muted); cursor: pointer; padding: 0.25rem 0;
-}
-.qo-steps li button:disabled { cursor: default; }
-.qo-step-num {
-  width: 2rem; height: 2rem; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  background: #eaf3ff; color: var(--blue1); font-weight: 800; font-size: 0.95rem;
-  border: 1.5px solid var(--line); flex-shrink: 0;
-}
-.qo-steps li.current .qo-step-num {
-  background: linear-gradient(135deg, var(--blue1), var(--blue2));
-  color: #fff; border-color: transparent;
-}
-.qo-steps li.done .qo-step-num { background: #eaf3ff; color: var(--blue1); }
-.qo-step-title { font-size: 0.72rem; font-weight: 600; text-align: center; line-height: 1.2; }
-.qo-steps li.current .qo-step-title { color: var(--blue1); font-weight: 800; }
-.qo-step-count { color: var(--muted); font-size: 0.9rem; margin: 0 0 0.75rem; }
 .qo-nav { display: flex; gap: 0.75rem; margin-top: 1rem; align-items: stretch; }
 .qo-nav .btn { flex: 1; justify-content: center; }
 .qo-nav .btn-ghost { flex: 0 0 auto; }
@@ -921,9 +895,6 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
 }
 .qo-summary p { margin: 0.15rem 0; }
 .qo-summary p:first-child { font-size: 1rem; }
-@media (max-width: 900px) {
-  .qo-step-title { font-size: 0.68rem; }
-}
 
 /* ===== Wizard pemesanan gaya Uber (10 Des 2026) =====
    Pola yang ditiru hanya TATA LETAK & ALUR dari observasi m.uber.com:
@@ -933,41 +904,15 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
    tetap biru Bakulanku; garis rute biru; Bahasa Indonesia; no-emoji.
    Sheet TIDAK menumpuk ke atas peta supaya atribusi OSM tetap
    terlihat; peta tetap isolation:isolate dan menu bawah/header
-   (z-index 1200) tetap di atas peta. */
+   (z-index 1200) tetap di atas peta.
+   Revisi 10 Des 2026 (perbandingan visual HP): langkah 1 halaman
+   putih polos TANPA peta dan TANPA indikator langkah (Uber tidak
+   punya) — navigasi cukup tombol kembali + chip; peta hanya di
+   langkah 4; kalender & daftar jam jadi kartu mengambang. */
 .qo-uber { margin: 0 -1.25rem; }
 @media (max-width: 900px) {
   .qo-uber { margin: 0 -1rem; }
 }
-
-/* Indikator langkah — sticky di bawah header (tinggi ≈ 67px) supaya
-   tidak terpotong saat digulir; hanya langkah yang sudah pernah
-   dicapai yang bisa diklik kembali. */
-.qo-steps-bar {
-  position: sticky; top: 67px; z-index: 900;
-  background: #fff; border-bottom: 1px solid var(--line);
-  padding: 0.6rem 1rem 0.5rem;
-}
-.qo-steps {
-  display: flex; gap: 0.25rem; list-style: none; margin: 0; padding: 0;
-}
-.qo-steps li { flex: 1; min-width: 0; }
-.qo-steps li button {
-  width: 100%; display: flex; align-items: center; gap: 0.35rem;
-  background: none; border: 0; cursor: pointer; font: inherit;
-  padding: 0.35rem 0.25rem; min-height: 44px; color: var(--muted);
-}
-.qo-steps li button:disabled { cursor: default; opacity: 0.55; }
-.qo-step-num {
-  width: 1.5rem; height: 1.5rem; border-radius: 50%;
-  background: #e6edf9; color: var(--muted);
-  display: inline-flex; align-items: center; justify-content: center;
-  font-size: 0.8rem; font-weight: 800; flex: none;
-}
-.qo-steps li.current button { color: var(--blue1); font-weight: 700; }
-.qo-steps li.current .qo-step-num { background: var(--blue1); color: #fff; }
-.qo-steps li.done .qo-step-num { background: var(--blue2); color: #fff; }
-.qo-step-title { font-size: 0.72rem; line-height: 1.15; text-align: left; }
-.qo-step-count { margin: 0.15rem 0 0; font-size: 0.8rem; color: var(--muted); }
 
 /* Peta full-width ~55% layar; tinggi lama (240/200px !important) ditimpa. */
 .qo-map { position: relative; }
@@ -978,15 +923,21 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
 .qo-map .osm-map-wrap { height: 100% !important; }
 .qo-map .osm-map-wrap .leaflet-container { height: 100% !important; }
 /* Zoom +/− Leaflet dipindah ke kanan tengah peta (bukan kiri atas),
-   tombol 44px — supaya tidak tertutup pill rute (pill sudah dihapus)
-   dan tidak menumpuk tombol peta kanan atas. */
+   tombol 44px, dan digabung jadi SATU pill putih bertumpuk (seperti
+   Uber) — bukan dua tombol kotak terpisah. */
 .qo-map .leaflet-top.leaflet-left {
   top: 50%; left: auto; right: 12px; transform: translateY(-50%);
+}
+.qo-map .leaflet-control-zoom {
+  border: 0 !important; border-radius: 12px !important;
+  overflow: hidden; box-shadow: 0 2px 10px rgba(15, 30, 61, 0.18) !important;
 }
 .qo-map .leaflet-control-zoom a {
   width: 44px !important; height: 44px !important;
   line-height: 44px !important; font-size: 1.4rem;
+  border: 0 !important; border-radius: 0 !important;
 }
+.qo-map .leaflet-control-zoom a + a { border-top: 1px solid var(--line) !important; }
 /* Tombol kembali bundar putih di kiri atas peta. */
 .qo-map-back {
   position: absolute; top: 12px; left: 12px; z-index: 1000;
@@ -995,23 +946,22 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
   display: flex; align-items: center; justify-content: center;
   box-shadow: 0 2px 10px rgba(15, 30, 61, 0.18);
 }
-/* Chip callout "Dari…"/"Ke…" di kiri bawah peta (langkah 4) — ketuk
-   untuk ubah titik itu di langkah 1. */
-.qo-callouts {
-  position: absolute; left: 12px; bottom: 12px; z-index: 1000;
-  display: flex; flex-direction: column; gap: 6px;
-  max-width: calc(100% - 24px);
-}
+/* Callout "Ke…"/"Dari…" jadi KARTU PUTIH seperti Uber: "Ke [tujuan]"
+   di atas (di bawah tombol kembali), "Dari [jemput]" di bawah tengah.
+   Ketuk untuk ubah titik itu di langkah 1. */
+.qo-callouts { position: absolute; inset: 0; z-index: 1000; pointer-events: none; }
 .qo-callouts button {
-  display: flex; align-items: center; gap: 0.35rem;
-  background: #fff; border: 0; border-radius: 999px;
-  padding: 0.5rem 0.75rem; font: inherit; font-size: 0.85rem;
+  position: absolute; display: flex; align-items: center; gap: 0.4rem;
+  background: #fff; border: 0; border-radius: 12px;
+  padding: 0.6rem 0.75rem; font: inherit; font-size: 0.9rem;
   font-weight: 600; color: var(--ink); cursor: pointer;
   box-shadow: 0 2px 10px rgba(15, 30, 61, 0.18);
-  max-width: 100%; overflow: hidden; text-overflow: ellipsis;
-  white-space: nowrap; min-height: 44px;
+  min-height: 44px; max-width: calc(100% - 24px); pointer-events: auto;
 }
-.qo-callouts button svg { flex: none; color: var(--blue1); }
+.qo-callouts button:first-child { top: 68px; left: 12px; }
+.qo-callouts button:last-child { bottom: 12px; left: 50%; transform: translateX(-50%); }
+.qo-callouts button svg { flex: none; color: var(--muted); }
+.qo-callout-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Bottom sheet: putih, sudut atas 24px, gagang tarik pill abu-abu. */
 .qo-sheet {
@@ -1058,24 +1008,11 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
 }
 .qo-route-mini-meta { margin: 0.25rem 0 0 1.35rem; font-size: 0.85rem; color: var(--muted); }
 
-.qo-loc-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.5rem 0 0.75rem; }
 .qo-error {
   color: #b3261e; background: #fdecea; border-radius: 10px;
   padding: 0.6rem 0.75rem; font-size: 0.9rem; margin: 0.75rem 0;
 }
 .qo-fare-note { font-size: 0.85rem; color: var(--muted); margin: 0.75rem 0 0; text-align: center; }
-
-/* Skeleton kartu layanan saat rute memuat. */
-.qo-skeleton { display: flex; flex-direction: column; gap: 0.75rem; margin: 0.75rem 0; }
-.qo-skeleton span {
-  display: block; height: 4.5rem; border-radius: 16px;
-  background: linear-gradient(90deg, #eef2f9, #e2eaf8, #eef2f9);
-  background-size: 200% 100%; animation: qo-shimmer 1.2s infinite linear;
-}
-@keyframes qo-shimmer {
-  from { background-position: 200% 0; }
-  to { background-position: -200% 0; }
-}
 
 /* Kartu layanan horizontal: ikon | nama + kapasitas | harga. */
 .qo-rides { display: flex; flex-direction: column; gap: 0.75rem; margin: 0.75rem 0; }
@@ -1159,9 +1096,11 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
 .qo-dialog-x {
   position: absolute; top: 0.75rem; right: 0.75rem;
   width: 44px; height: 44px; border-radius: 50%; border: 0;
-  background: #eef2f9; color: var(--ink); font-size: 1.1rem;
+  background: transparent; color: var(--ink); font-size: 1.1rem;
   cursor: pointer; display: flex; align-items: center; justify-content: center;
 }
+/* Catatan polos di dialog penumpang (tanpa kotak garis putus-putus). */
+.qo-rider-note { font-size: 0.9rem; color: var(--muted); margin: 0.5rem 0 0; }
 .qo-rider-rows { display: flex; flex-direction: column; margin: 0.75rem 0; }
 .qo-rider-row {
   display: flex; align-items: center; gap: 0.75rem; width: 100%;
@@ -1261,3 +1200,123 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
 .qo-benefit strong { display: block; font-size: 0.95rem; }
 .qo-benefit p { margin: 0.15rem 0 0; font-size: 0.85rem; color: var(--muted); }
 .qo-benefits > a { font-size: 0.9rem; text-align: center; display: block; }
+
+/* ===== Revisi 10 Des 2026 — samakan dengan layar Uber (tetap biru) ===== */
+
+/* Langkah 1 "Rencanakan perjalanan": halaman putih polos tanpa peta
+   dan tanpa indikator langkah — tombol kembali, judul besar di tengah,
+   dua kolom abu-abu, chip, tombol Lanjut. */
+.qo-plan { padding: 0.75rem 1rem 1.5rem; background: #fff; }
+.qo-plan-back {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; border-radius: 50%; border: 0;
+  background: transparent; color: var(--ink); cursor: pointer;
+}
+.qo-plan-title { text-align: center; font-size: 1.6rem; font-weight: 800; margin: 0.25rem 0 1rem; }
+.qo-plan-fields { display: flex; flex-direction: column; }
+.qo-plan-fields .field { margin-bottom: 0; }
+.qo-plan-connector {
+  display: block; width: 0; height: 0.6rem; margin-left: 1.55rem;
+  border-left: 2px dotted #b9c6de;
+}
+/* Kolom lokasi ala Uber: abu-abu muda terisi, tanpa border; kolom yang
+   difokuskan mendapat border TEBAL BIRU. Ikon titik/kotak di dalam kolom. */
+.addr-uber-field .field { margin-bottom: 0; }
+.addr-wrap { display: flex; align-items: center; }
+.addr-wrap input { flex: 1; min-width: 0; width: 100%; }
+.addr-icon {
+  position: absolute; left: 0.85rem; z-index: 1;
+  color: var(--ink); display: inline-flex; pointer-events: none;
+}
+.addr-wrap-icon input { padding-left: 2.6rem; }
+.addr-uber-field .field input {
+  background: #f4f7fd; border: 2px solid transparent; border-radius: 16px;
+  padding-top: 0.9rem; padding-bottom: 0.9rem;
+}
+.addr-uber-field .field input:focus {
+  outline: none; border-color: var(--blue2); background: #fff;
+  box-shadow: 0 0 0 1px var(--blue2);
+}
+/* Baris saran alamat ala Uber: ikon lingkaran abu-abu di kiri, nama
+   tebal + alamat abu-abu di kanan, garis pemisah tipis antar-baris. */
+.addr-suggest button {
+  display: flex; align-items: flex-start; gap: 0.6rem;
+  padding: 0.7rem 0.85rem;
+}
+.addr-suggest button span { display: block; }
+.addr-suggest-ic {
+  width: 2rem; height: 2rem; border-radius: 50%; background: #eef2f9;
+  color: var(--muted); display: inline-flex !important; align-items: center;
+  justify-content: center; flex: none;
+}
+.addr-suggest-text { flex: 1; min-width: 0; }
+.addr-suggest-text strong { display: block; font-size: 0.92rem; font-weight: 700; color: var(--ink); }
+.addr-suggest-text span { font-size: 0.8rem; font-weight: 400; color: #5b6b8c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.addr-suggest-loading { margin: 0; padding: 0.6rem 0.85rem; font-size: 0.85rem; color: #5b6b8c; }
+/* Baris footer di dalam dropdown saran: "Pilih dari peta" (baris) dan
+   "Pakai lokasi saya" (tombol di bawah daftar). */
+.addr-suggest-foot { border-top: 1px solid var(--line); }
+.addr-suggest-foot button { display: flex; align-items: center; gap: 0.6rem; width: 100%; }
+.addr-suggest-foot .addr-suggest-row { border-bottom: 1px solid #eef2f9; }
+.addr-suggest-foot .addr-suggest-row:last-child { border-bottom: 0; }
+.addr-suggest-foot .addr-suggest-btn {
+  justify-content: center; color: var(--blue1); font-weight: 700;
+  padding: 0.85rem;
+}
+.addr-suggest-foot .addr-suggest-btn:disabled { opacity: 0.6; cursor: default; }
+
+/* Kalender & daftar jam MENGAMBANG (langkah 3): kartu putih dengan
+   bayangan, tepat di bawah kolomnya, di atas overlay transparan. */
+.qo-dt-wrap { position: relative; z-index: 60; }
+.qo-popover-backdrop {
+  position: fixed; inset: 0; z-index: 55;
+  background: transparent;
+}
+.qo-calendar {
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 60;
+  margin: 0;
+}
+.qo-time-list {
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 60;
+  margin: 0;
+}
+.qo-cal-title { display: inline-flex; gap: 0.25rem; }
+.qo-cal-title button {
+  border: 0; background: transparent; font: inherit; font-weight: 800;
+  font-size: 1rem; cursor: pointer; color: var(--ink);
+  padding: 0.5rem 0.35rem; border-radius: 8px; min-height: 44px;
+}
+.qo-cal-title button:hover { background: #f4f7fd; }
+/* Pemilih bulan/tahun di dalam kartu kalender (grid 3 kolom bulan). */
+.qo-cal-picker {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem;
+  padding: 0.25rem 0;
+}
+.qo-cal-picker button {
+  border: 2px solid var(--line); background: #fff; border-radius: 10px;
+  padding: 0.6rem 0.25rem; font: inherit; font-weight: 600;
+  cursor: pointer; min-height: 44px; color: var(--ink);
+}
+.qo-cal-picker button.selected { border-color: var(--blue2); background: #eef6ff; color: var(--blue1); }
+.qo-cal-picker button:disabled { color: #b9c6de; cursor: default; }
+
+/* Overlay pemilih titik di peta ("Pilih dari peta", langkah 1):
+   layar penuh di atas wizard, peta mengisi sisa layar. */
+.qo-map-picker {
+  position: fixed; inset: 0; z-index: 1600;
+  background: #fff; display: flex; flex-direction: column;
+}
+.qo-map-picker-bar {
+  display: flex; align-items: center; gap: 0.5rem;
+  padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--line);
+}
+.qo-map-picker-bar strong { flex: 1; text-align: center; font-size: 1rem; }
+.qo-map-picker-spacer { width: 44px; flex: none; }
+.qo-map-picker .order-map { flex: 1; min-height: 0; border: 0; border-radius: 0; }
+.qo-map-picker .osm-map-wrap { height: 100% !important; }
+.qo-map-picker .osm-map-wrap .leaflet-container { height: 100% !important; }
+.qo-map-picker-hint {
+  margin: 0; padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  text-align: center; font-size: 0.9rem; color: var(--muted);
+  border-top: 1px solid var(--line);
+}

@@ -136,7 +136,10 @@ export default function OsmMap({ pickup, dest, route, height = 340, dark = false
       bounds.push([dest.lat, dest.lon]);
     }
     if (route && route.length > 1) {
-      L.polyline(route, { color: "#1b9bff", weight: 5, opacity: 0.9 }).addTo(layer);
+      // Casing putih di bawah garis biru supaya garis rute BIRU terbaca
+      // jelas di atas jalan oranye pada tile OSM (pernah dikira oranye).
+      L.polyline(route, { color: "#ffffff", weight: 9, opacity: 0.95 }).addTo(layer);
+      L.polyline(route, { color: "#1b9bff", weight: 6, opacity: 0.95 }).addTo(layer);
       route.forEach((p) => bounds.push(p));
     }
     if (bounds.length >= 2) {

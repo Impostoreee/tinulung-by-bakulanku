@@ -19,6 +19,9 @@ import { getRecentDestinations } from "../lib/dashboard";
 // - onTextPicked(which, text): untuk riwayat lama tanpa koordinat —
 //   hanya isi teks alamat, titiknya dipilih dari saran.
 // - routePill: teks pill jarak & waktu, mis. "5,6 km ~8 menit" (null = sembunyikan).
+// - showTools: tampilkan tombol "Riwayat" / "Gelap" di sudut peta
+//   (default true — dipakai DashboardOrderForm; wizard langkah 4
+//   menyembunyikannya supaya peta bersih seperti layar Uber).
 export default function OrderMapPanel({
   pickupPlace,
   destPlace,
@@ -29,6 +32,7 @@ export default function OrderMapPanel({
   onTextPicked,
   routePill,
   height = 380,
+  showTools = true,
 }) {
   const [dark, setDark] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -61,24 +65,26 @@ export default function OrderMapPanel({
         pickMode={pickMode}
         onMapClick={handleMapClick}
       />
-      <div className="map-tools">
-        <button
-          type="button"
-          className="map-tool-btn"
-          onClick={() => setShowHistory((v) => !v)}
-          title="Riwayat perjalanan"
-        >
-          <ServiceIcon name="history" size={16} /> Riwayat
-        </button>
-        <button
-          type="button"
-          className="map-tool-btn"
-          onClick={() => setDark((v) => !v)}
-          title="Ganti mode terang/gelap peta"
-        >
-          <ServiceIcon name={dark ? "sun" : "moon"} size={16} /> {dark ? "Terang" : "Gelap"}
-        </button>
-      </div>
+      {showTools && (
+        <div className="map-tools">
+          <button
+            type="button"
+            className="map-tool-btn"
+            onClick={() => setShowHistory((v) => !v)}
+            title="Riwayat perjalanan"
+          >
+            <ServiceIcon name="history" size={16} /> Riwayat
+          </button>
+          <button
+            type="button"
+            className="map-tool-btn"
+            onClick={() => setDark((v) => !v)}
+            title="Ganti mode terang/gelap peta"
+          >
+            <ServiceIcon name={dark ? "sun" : "moon"} size={16} /> {dark ? "Terang" : "Gelap"}
+          </button>
+        </div>
+      )}
       {pickMode && (
         <div className="pick-hint">
           Ketuk peta untuk memilih titik {pickMode === "pickup" ? "jemput" : "tujuan"}

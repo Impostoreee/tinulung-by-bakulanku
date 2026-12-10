@@ -62,18 +62,13 @@ const TILE_GROUPS = {
   tshop: ["tshop"],
 };
 
-const STEPS = [
-  { id: 1, title: "Rencanakan perjalanan" },
-  { id: 2, title: "Untuk siapa" },
-  { id: 3, title: "Kapan dijemput" },
-  { id: 4, title: "Pilih layanan" },
-];
 
 const MONTHS_ID = [
   "Januari", "Februari", "Maret", "April", "Mei", "Juni",
   "Juli", "Agustus", "September", "Oktober", "November", "Desember",
 ];
-const WEEKDAYS_ID = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+// Kalender ala Uber: minggu diawali Minggu.
+const WEEKDAYS_ID = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 
 function kmText(km) {
   return String(km).replace(".", ",");
@@ -134,43 +129,59 @@ function WhenWhoChips({ whenLabel, whoLabel, onWhen, onWho }) {
 }
 
 // Ringkasan rute kecil (jemput → tujuan + jarak/menit) — tampil di
-// langkah 2 dan 3, seperti Uber yang selalu menampilkan ringkasan
-// perjalanan di tiap layarnya.
-function RouteMini({ pickup, dest, km, minutes }) {
+// langkah 3, seperti Uber yang selalu menampilkan ringkasan perjalanan
+// di tiap layarnya. km = null berarti jarak BELUM terhitung: tampilkan
+// status memuat, JANGAN angka contoh sebagai jarak nyata (satu sumber
+// kebenaran: hanya jarak OSRM yang sudah terhitung yang ditampilkan).
+function RouteMini({ pickup, dest, km, minutes, loading }) {
   return (
     <div className="qo-route-mini">
       <p className="qo-route-mini-line">
         <span className="qo-route-mini-dot" aria-hidden="true" />
         <span className="qo-route-mini-text">{pickup} → {dest}</span>
       </p>
-      <p className="qo-route-mini-meta">{kmText(km)} km{minutes ? ` · ±${minutes} menit` : ""}</p>
+      <p className="qo-route-mini-meta">
+        {km != null
+          ? `${kmText(km)} km${minutes ? ` · ±${minutes} menit` : ""}`
+          : loading
+            ? "Menghitung jarak dari rute…"
+            : "Jarak belum terhitung — isi jemput & tujuan dulu."}
+      </p>
     </div>
   );
 }
 
 // Wizard pemesanan bertahap (pola langkah-demi-langkah ala Uber —
 // yang ditiru hanya POLANYA, bukan merek/warna/teks/aset Uber).
-// Tata letak per layar (observasi m.uber.com, 10 Des 2026):
-//   - Peta OSM full-width di atas (~55% layar) + bottom sheet putih
-//     di bawahnya; tombol kembali bundar di kiri atas peta, zoom +/−
-//     di kanan tengah peta, atribusi OSM tetap terlihat.
+// Tata letak per layar (observasi m.uber.com, 10 Des 2026; revisi
+// perbandingan visual HP, 10 Des 2026 — tetap BIRU Bakulanku):
 //   - Langkah 1 "Rencanakan perjalanan" (layar "Plan your ride"):
-//     dua kolom lokasi abu-abu (ikon titik/kotak), saran alamat,
-//     chip "Sekarang"/"Untuk saya", tombol lokasi/peta.
+//     halaman putih polos TANPA peta dan TANPA indikator langkah —
+//     tombol kembali, judul besar di tengah, dua kolom lokasi abu-abu
+//     (ikon titik/kotak), saran alamat + baris "Pilih dari peta" dan
+//     tombol "Pakai lokasi saya", chip "Sekarang"/"Untuk saya".
+//     "Pilih dari peta" membuka pemilih titik di peta (overlay).
 //   - Langkah 2 "Untuk siapa" (dialog "Choose a rider"): bottom sheet
 //     di atas overlay redup — "Saya" / "Pesan untuk orang lain".
 //   - Langkah 3 "Kapan dijemput" (halaman penuh "When do you want to
-//     be picked up?"): kolom tanggal (kalender) + jam (slot 10 menit),
+//     be picked up?"): toggle tersegmentasi, kolom tanggal (kalender
+//     mengambang) + jam (dropdown mengambang, format 24 jam),
 //     toggle "Dijemput pukul"/"Tiba pukul", manfaat, "Lanjut"/"Hapus".
-//   - Langkah 4 "Pilih layanan" (layar "Choose a ride"): kartu layanan
-//     horizontal (ikon, nama + kapasitas, harga), chip jadwal/penumpang,
-//     baris cara bayar, tombol pesan full-width.
+//   - Langkah 4 "Pilih layanan" (layar "Choose a ride"): peta OSM
+//     full-width di atas + bottom sheet — kartu layanan horizontal
+//     (ikon, nama + kapasitas, harga) SELALU tampil (tidak menunggu
+//     rute), chip jadwal/penumpang, baris cara bayar, tombol pesan.
+//     Zoom jadi satu pill bertumpuk; callout "Dari/Ke" jadi kartu putih.
 // Semua state hidup di komponen ini, jadi isian BERTAHAN saat pindah
 // langkah maju/mundur. Tarif & rumus TIDAK berubah: total tampil saja
 // (tanpa /km), dihitung totalFare yang sama. Order dibuat lewat
 // POST /api/tinulung/orders; order biasa lalu dispatch + arah ke
 // /dashboard/pesanan, order terjadwal TIDAK dispatch dan menampilkan
 // panel konfirmasi di tempat. Tanpa tempat tersimpan (saved places) di v1.
+// Jarak: SATU sumber kebenaran — hanya jarak OSRM yang sudah terhitung
+// (routeKm) yang tampil sebagai jarak perjalanan; sebelum terhitung,
+// tampilkan status memuat, bukan angka contoh. Format jam 24 jam
+// (konvensi Indonesia), bukan 12 jam seperti Uber.
 // Props: showOrderOptions (filter kategori + jarak perkiraan, hanya bila
 // tanpa initialService) dan initialService (id layanan dari ubin Beranda).
 export default function QuickOrder({ showOrderOptions = true, initialService = null }) {
@@ -178,9 +189,6 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   const initialSvcId = groupIds ? groupIds[0] : "hemat";
 
   const [step, setStep] = useState(1);
-  // Langkah tertinggi yang pernah dicapai — indikator hanya membuka
-  // langkah yang sudah pernah dicapai (bukan me-reset ke 1 saat kembali).
-  const [maxStep, setMaxStep] = useState(1);
   // Bila chip "Sekarang" ditekan dari langkah 1, "Lanjut"/"Kembali" di
   // langkah 3 kembali ke langkah 1 (bukan maju ke langkah 4).
   const [returnStep, setReturnStep] = useState(null);
@@ -195,7 +203,10 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   const [category, setCategory] = useState("all");
   const [pay, setPay] = useState("Tunai");
   const [payOpen, setPayOpen] = useState(false);
-  const [pickMode, setPickMode] = useState(null);
+  // "Pilih dari peta" membuka pemilih titik di peta sebagai overlay
+  // layar penuh (langkah 1 tidak lagi punya peta inline): "pickup" |
+  // "dest" | null. Di dalam overlay, ketukan di peta memilih titik itu.
+  const [mapPicker, setMapPicker] = useState(null);
   const [locating, setLocating] = useState(false);
   const pickupInputRef = useRef(null);
   const destInputRef = useRef(null);
@@ -220,6 +231,8 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
   });
+  // Pemilih bulan/tahun di dalam kartu kalender: null | "month" | "year".
+  const [calPicker, setCalPicker] = useState(null);
   // Langkah 4 — detail layanan.
   const [weightKg, setWeightKg] = useState("");
   const [storeName, setStoreName] = useState("");
@@ -254,6 +267,13 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // Tarif baru pasti setelah rute jemput→tujuan terhitung; sebelumnya
   // yang tampil adalah tarif jarak contoh.
   const fareIsEstimate = auto.status !== "ok";
+  // SATU sumber kebenaran jarak: hanya jarak OSRM yang sudah terhitung
+  // (auto.status === "ok") yang boleh tampil sebagai jarak perjalanan.
+  // Sebelum itu (idle/loading/failed) jaraknya null — komponen tampilan
+  // WAJIB menampilkan status memuat/belum terhitung, bukan angka contoh
+  // 5 km seolah-olah nyata (pernah tampil "5 km" di samping "~65 km").
+  const routeKm = auto.status === "ok" ? auto.km : null;
+  const routeMinutes = auto.status === "ok" ? auto.minutes : null;
 
   // Jemput diisi otomatis dari geolokasi perangkat bila diizinkan,
   // supaya jarak rute bisa dihitung tanpa menunggu ketikan manual.
@@ -290,6 +310,11 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // Jarak otomatis dari rute jalan (OSRM) begitu jemput & tujuan dipilih.
   // Bila salah satu titik belum terisi, rute dibersihkan dan tarif kembali
   // ke jarak contoh — jangan pakai jarak manual sebagai jarak sebenarnya.
+  // PERBAIKAN BUG (10 Des 2026): penjaga pembatalan di bawah pernah
+  // tertulis terbalik ("if (!cancelled) return") sehingga rute TIDAK
+  // PERNAH selesai — status macet di "loading", kartu layanan langkah 4
+  // macet di skeleton, dan km macet di jarak contoh. Sekarang benar:
+  // abaikan hasil hanya bila efeknya sudah dibatalkan.
   useEffect(() => {
     if (!pickupPlace || !destPlace) {
       setRoute(null);
@@ -300,7 +325,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     setAuto({ status: "loading", km: null, minutes: null });
     routeBetween(pickupPlace, destPlace)
       .then((r) => {
-        if (!cancelled) return;
+        if (cancelled) return;
         if (!r) {
           setAuto({ status: "failed", km: null, minutes: null });
           return;
@@ -350,7 +375,6 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
       prevDestRef.current = destPlace;
       if (riderOverlay) return;
       const t = setTimeout(() => {
-        setMaxStep(4);
         setStep(4);
       }, 450);
       return () => clearTimeout(t);
@@ -471,11 +495,12 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     return slots;
   }
 
-  // Kalender: sel-sel tanggal bulan yang ditampilkan (mulai Senin).
+  // Kalender: sel-sel tanggal bulan yang ditampilkan (mulai Minggu,
+  // seperti kalender Uber).
   function calCells() {
     const y = calMonth.getFullYear();
     const m = calMonth.getMonth();
-    const offset = (new Date(y, m, 1).getDay() + 6) % 7;
+    const offset = new Date(y, m, 1).getDay();
     const daysIn = new Date(y, m + 1, 0).getDate();
     const cells = [];
     for (let i = 0; i < offset; i++) cells.push(null);
@@ -582,19 +607,16 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   }
 
   // ---- Navigasi langkah ----
+  // Tanpa indikator langkah (Uber tidak punya): maju lewat tombol
+  // "Lanjut"/chip, mundur lewat tombol "Kembali" di tiap langkah.
   function goNext() {
     setErr("");
     const next = Math.min(4, step + 1);
-    setMaxStep((m) => Math.max(m, next));
     setStep(next);
   }
   function goBack() {
     setErr("");
     setStep((s) => Math.max(1, s - 1));
-  }
-  function jumpToStep(n) {
-    setErr("");
-    setStep(n);
   }
   // Chip "Sekarang" (langkah 1/4) → halaman jadwal (langkah 3).
   // Dari langkah 1, "Lanjut"/"Kembali" di langkah 3 kembali ke langkah 1.
@@ -630,6 +652,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     setSchedMode("pickup");
     setDateOpen(false);
     setTimeOpen(false);
+    setCalPicker(null);
     setErr("");
   }
 
@@ -680,7 +703,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             <p>Jadwal jemput: {formatDateTime(scheduledOrder.when)}</p>
             <p>Jemput: {pickup}</p>
             <p>Tujuan: {dest}</p>
-            <p>Jarak: {kmText(km)} km{auto.minutes ? ` · ±${auto.minutes} menit` : ""}</p>
+            <p>Jarak: {routeKm != null ? `${kmText(routeKm)} km` : `${kmText(km)} km (perkiraan)`}{routeMinutes ? ` · ±${routeMinutes} menit` : ""}</p>
             <p>Total ongkir: {rupiah(scheduledOrder.total)}</p>
             <p>Cara bayar: {pay}</p>
             {who === "other" && <p>Penumpang: {guestName.trim()} ({guestPhone.trim()})</p>}
@@ -703,94 +726,75 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
 
   return (
     <div className="order-nujek qo-uber">
-      {/* Indikator progres — sticky di bawah header supaya tidak
-          terpotong saat digulir; hanya membuka langkah yang sudah
-          pernah dicapai (maxStep), bukan me-reset saat kembali. */}
-      <div className="qo-steps-bar">
-        <ol className="qo-steps" aria-label="Langkah pemesanan">
-          {STEPS.map((s) => (
-            <li key={s.id} className={s.id === step ? "current" : s.id < step ? "done" : ""}>
-              <button
-                type="button"
-                disabled={s.id > maxStep}
-                onClick={() => jumpToStep(s.id)}
-                aria-current={s.id === step ? "step" : undefined}
-              >
-                <span className="qo-step-num" aria-hidden="true">{s.id}</span>
-                <span className="qo-step-title">{s.title}</span>
-              </button>
-            </li>
-          ))}
-        </ol>
-        <p className="qo-step-count">Langkah {step} dari 4 — {STEPS[step - 1].title}</p>
-      </div>
-
-      {/* Peta OSM full-width (~55% layar) — tampil di langkah 1, 2,
-          dan 4; langkah 3 adalah halaman penuh tanpa peta. Tombol
-          kembali bundar di kiri atas peta, zoom +/− di kanan tengah
-          (diatur CSS), atribusi OSM tetap terlihat di kanan bawah. */}
-      {step !== 3 && (
+      {/* Peta OSM full-width (~55% layar) — HANYA di langkah 4
+          ("Choose a ride"). Langkah 1 adalah halaman putih polos
+          tanpa peta (seperti "Plan your ride" Uber); langkah 3 halaman
+          penuh tanpa peta. Tombol kembali bundar di kiri atas peta,
+          zoom +/− jadi satu pill di kanan tengah (diatur CSS),
+          atribusi OSM tetap terlihat. Tanpa tombol "Riwayat"/"Gelap". */}
+      {step === 4 && (
         <div className="qo-map">
           <OrderMapPanel
             pickupPlace={pickupPlace}
             destPlace={destPlace}
             route={route}
-            pickMode={step === 1 ? pickMode : null}
-            onPickMode={step === 1 ? setPickMode : () => {}}
+            pickMode={null}
+            onPickMode={() => {}}
             onPlacePicked={placePicked}
             onTextPicked={textPicked}
             routePill={null}
+            showTools={false}
             height={380}
           />
-          {step === 1 ? (
-            <Link className="qo-map-back" href="/beranda" aria-label="Kembali ke Beranda">
-              <ServiceIcon name="back" size={22} />
-            </Link>
-          ) : step === 4 ? (
-            <button type="button" className="qo-map-back" onClick={goBack} aria-label="Kembali ke langkah sebelumnya">
-              <ServiceIcon name="back" size={22} />
+          <button type="button" className="qo-map-back" onClick={goBack} aria-label="Kembali ke langkah sebelumnya">
+            <ServiceIcon name="back" size={22} />
+          </button>
+          <div className="qo-callouts">
+            <button
+              type="button"
+              onClick={() => { setFocusTarget("dest"); setStep(1); }}
+            >
+              <span className="qo-callout-text">Ke {dest || "tujuan"}</span>
+              <ServiceIcon name="chevron" size={16} />
             </button>
-          ) : null}
-          {step === 4 && (
-            <div className="qo-callouts">
-              <button
-                type="button"
-                onClick={() => { setFocusTarget("pickup"); setStep(1); }}
-              >
-                <ServiceIcon name="pin" size={14} /> Dari {pickup || "titik jemput"}
-              </button>
-              <button
-                type="button"
-                onClick={() => { setFocusTarget("dest"); setStep(1); }}
-              >
-                <ServiceIcon name="pin" size={14} /> Ke {dest || "tujuan"}
-              </button>
-            </div>
-          )}
+            <button
+              type="button"
+              onClick={() => { setFocusTarget("pickup"); setStep(1); }}
+            >
+              <span className="qo-callout-text">Dari {pickup || "titik jemput"}</span>
+              <ServiceIcon name="chevron" size={16} />
+            </button>
+          </div>
         </div>
       )}
 
       {/* ============ LANGKAH 1 — Rencanakan perjalanan ============ */}
+      {/* Halaman putih polos TANPA peta dan TANPA indikator langkah
+          (seperti "Plan your ride" Uber): tombol kembali, judul besar
+          di tengah, dua kolom abu-abu (titik jemput, kotak tujuan),
+          chip "Sekarang"/"Untuk saya". "Pilih dari peta" adalah baris
+          di dalam daftar saran; "Pakai lokasi saya" tombol di bawah
+          daftar saran (keduanya via footerRows AddressInput).
+          Jarak yang tampil HANYA jarak OSRM yang sudah terhitung. */}
       {step === 1 && (
-        <div className="sheet qo-sheet">
-          <span className="qo-sheet-handle" aria-hidden="true" />
-          <h2 className="qo-sheet-title">Rencanakan perjalanan</h2>
-          <p className="sheet-sub">Pilih lokasi jemput dan tujuan Anda</p>
-          <p className="region-label"><span className="inline-icon"><ServiceIcon name="pin" size={18} /></span>Karesidenan Madiun</p>
-          <AddressInput label="Titik jemput" icon="dot" inputRef={pickupInputRef} ariaLabel="Titik jemput" value={pickup} onChange={(v) => { setPickup(v); setPickupPlace(null); }} onSelect={(p) => placePicked("pickup", p)} placeholder="Alun-Alun Ponorogo" />
-          <div className="qo-loc-actions">
-            <button type="button" className="pick-map-btn" onClick={() => setPickMode(pickMode === "pickup" ? null : "pickup")}>
-              <ServiceIcon name="pin" size={16} /> Pilih dari peta
-            </button>
-            <button type="button" className="pick-map-btn" onClick={useMyLocation} disabled={locating}>
-              <ServiceIcon name="target" size={16} /> {locating ? "Mendeteksi lokasi…" : "Pakai lokasi saya"}
-            </button>
-          </div>
-          <AddressInput label="Tujuan: Mau kemana?" icon="square" inputRef={destInputRef} ariaLabel="Tujuan" value={dest} onChange={(v) => { setDest(v); setDestPlace(null); }} onSelect={(p) => placePicked("dest", p)} placeholder="Stasiun Madiun" />
-          <div className="qo-loc-actions">
-            <button type="button" className="pick-map-btn" onClick={() => setPickMode(pickMode === "dest" ? null : "dest")}>
-              <ServiceIcon name="pin" size={16} /> Pilih dari peta
-            </button>
+        <div className="qo-plan">
+          <Link className="qo-plan-back" href="/beranda" aria-label="Kembali ke Beranda">
+            <ServiceIcon name="back" size={22} />
+          </Link>
+          <h2 className="qo-plan-title">Rencanakan perjalanan</h2>
+          <div className="qo-plan-fields">
+            <AddressInput variant="uber" label="Titik jemput" icon="dot" inputRef={pickupInputRef} ariaLabel="Titik jemput" value={pickup} onChange={(v) => { setPickup(v); setPickupPlace(null); }} onSelect={(p) => placePicked("pickup", p)} placeholder="Titik jemput"
+              footerRows={[
+                { icon: "pin", label: "Pilih dari peta", onClick: () => setMapPicker("pickup") },
+                { icon: "target", label: locating ? "Mendeteksi lokasi…" : "Pakai lokasi saya", onClick: useMyLocation, disabled: locating, asButton: true },
+              ]}
+            />
+            <span className="qo-plan-connector" aria-hidden="true" />
+            <AddressInput variant="uber" label="Tujuan" icon="square" inputRef={destInputRef} ariaLabel="Tujuan" value={dest} onChange={(v) => { setDest(v); setDestPlace(null); }} onSelect={(p) => placePicked("dest", p)} placeholder="Mau ke mana?"
+              footerRows={[
+                { icon: "pin", label: "Pilih dari peta", onClick: () => setMapPicker("dest") },
+              ]}
+            />
           </div>
           <WhenWhoChips
             whenLabel={whenChipLabel}
@@ -799,28 +803,31 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             onWho={() => setRiderOverlay(true)}
           />
           {auto.status === "loading" && <p className="sheet-hint">Menghitung jarak dari rute…</p>}
-          {auto.status === "ok" && <p className="sheet-hint">Jarak dihitung otomatis dari rute: {kmText(auto.km)} km · ±{auto.minutes} menit. Tarif pasti dihitung dari jarak ini.</p>}
-          {auto.status === "failed" && <p className="sheet-hint">Jarak otomatis belum tersedia — tarif memakai jarak contoh {kmText(km)} km. Coba pilih titik lain dari saran atau peta.</p>}
-          {auto.status === "idle" && <p className="sheet-hint">Tarif memakai jarak contoh {kmText(km)} km — isi jemput &amp; tujuan untuk tarif pasti dari jarak sebenarnya.</p>}
+          {auto.status === "ok" && <p className="sheet-hint">Jarak rute: {kmText(auto.km)} km · ±{auto.minutes} menit. Tarif pasti dihitung dari jarak ini.</p>}
+          {auto.status === "failed" && <p className="sheet-hint">Jarak otomatis belum tersedia — coba pilih titik lain dari saran atau peta.</p>}
+          {auto.status === "idle" && <p className="sheet-hint">Isi jemput dan tujuan untuk jarak dan tarif pasti.</p>}
           {step1Hint && <p className="qo-error" role="alert">{step1Hint}</p>}
           <button type="button" className="btn btn-order btn-block" onClick={goNext} disabled={!step1Ready}>Lanjut</button>
         </div>
       )}
 
       {/* ============ LANGKAH 3 — Kapan dijemput (halaman penuh) ============ */}
+      {/* Ala "When do you want to be picked up?" Uber: toggle
+          tersegmentasi, kolom tanggal (kalender kartu mengambang) +
+          jam (dropdown mengambang, format 24 jam), manfaat. */}
       {step === 3 && (
         <div className="qo-schedule">
           <button type="button" className="btn btn-ghost qo-back-btn" onClick={scheduleBack}>
             <ServiceIcon name="back" size={18} /> Kembali
           </button>
           <h2 className="qo-sheet-title">Kapan dijemput?</h2>
-          <RouteMini pickup={pickup} dest={dest} km={km} minutes={auto.minutes} />
-          <div className="pill-tabs" role="group" aria-label="Kapan dijemput" style={{ marginTop: "1rem" }}>
-            <button type="button" className="pill-tab" aria-pressed={when === "now"} onClick={() => { setWhen("now"); setDateOpen(false); setTimeOpen(false); }}>
-              <ServiceIcon name="bolt" size={16} /> Sekarang
+          <RouteMini pickup={pickup} dest={dest} km={routeKm} minutes={routeMinutes} loading={auto.status === "loading"} />
+          <div className="qo-seg" role="group" aria-label="Kapan dijemput" style={{ marginTop: "1rem" }}>
+            <button type="button" aria-pressed={when === "now"} onClick={() => { setWhen("now"); setDateOpen(false); setTimeOpen(false); setCalPicker(null); }}>
+              Sekarang
             </button>
-            <button type="button" className="pill-tab" aria-pressed={when === "scheduled"} onClick={() => setWhen("scheduled")}>
-              <ServiceIcon name="clock" size={16} /> Jadwalkan
+            <button type="button" aria-pressed={when === "scheduled"} onClick={() => setWhen("scheduled")}>
+              Jadwalkan
             </button>
           </div>
           {when === "scheduled" && (
@@ -832,110 +839,174 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                 </div>
               )}
               <p className="qo-context">{schedMode === "dropoff" ? `Ke ${dest || "tujuan"}` : `Dari ${pickup || "titik jemput"}`}</p>
-              <button
-                type="button"
-                className={`qo-datetime-field${dateOpen ? " active" : ""}`}
-                onClick={() => { setWhen("scheduled"); setDateOpen((v) => !v); setTimeOpen(false); }}
-                aria-expanded={dateOpen}
-              >
-                <span className="qo-dt-icon"><ServiceIcon name="clock" size={20} /></span>
-                <span className="qo-dt-body"><span className="qo-dt-label">Tanggal</span><span className="qo-dt-value">{dateLabel(schedDate)}</span></span>
-                <ServiceIcon name="chevron" size={20} />
-              </button>
-              {dateOpen && (
-                <div className="qo-calendar" role="group" aria-label="Pilih tanggal">
-                  <div className="qo-cal-head">
-                    <button
-                      type="button"
-                      aria-label="Bulan sebelumnya"
-                      disabled={calMonth <= thisMonthStart}
-                      onClick={() => setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1))}
-                    >
-                      <ServiceIcon name="back" size={18} />
-                    </button>
-                    <strong>{MONTHS_ID[calMonth.getMonth()]} {calMonth.getFullYear()}</strong>
-                    <button
-                      type="button"
-                      aria-label="Bulan berikutnya"
-                      disabled={calMonth >= maxMonthStart}
-                      onClick={() => setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1))}
-                    >
-                      <ServiceIcon name="chevron" size={18} />
-                    </button>
-                  </div>
-                  <div className="qo-cal-grid" aria-hidden="true">
-                    {WEEKDAYS_ID.map((d) => (<span key={d}>{d}</span>))}
-                  </div>
-                  <div className="qo-cal-grid">
-                    {calCells().map((d, i) => {
-                      if (!d) return <span key={`blank-${i}`} />;
-                      const ds = toDateInput(d);
-                      const disabled = ds < todayStr || ds > maxDateStr;
-                      return (
-                        <button
-                          key={ds}
-                          type="button"
-                          disabled={disabled}
-                          className={`${ds === todayStr ? "today" : ""}${ds === schedDate ? " selected" : ""}`}
-                          onClick={() => {
-                            setSchedDate(ds);
-                            setCalMonth(new Date(d.getFullYear(), d.getMonth(), 1));
-                            setDateOpen(false);
-                          }}
-                        >
-                          {d.getDate()}
+              {(dateOpen || timeOpen) && (
+                <div
+                  className="qo-popover-backdrop"
+                  aria-hidden="true"
+                  onClick={() => { setDateOpen(false); setTimeOpen(false); setCalPicker(null); }}
+                />
+              )}
+              <div className="qo-dt-wrap">
+                <button
+                  type="button"
+                  className={`qo-datetime-field${dateOpen ? " active" : ""}`}
+                  onClick={() => { setWhen("scheduled"); setDateOpen((v) => !v); setTimeOpen(false); setCalPicker(null); }}
+                  aria-expanded={dateOpen}
+                >
+                  <span className="qo-dt-icon"><ServiceIcon name="calendar" size={20} /></span>
+                  <span className="qo-dt-body"><span className="qo-dt-label">Tanggal</span><span className="qo-dt-value">{dateLabel(schedDate)}</span></span>
+                  <ServiceIcon name="chevron" size={20} />
+                </button>
+                {dateOpen && (
+                  <div className="qo-calendar" role="group" aria-label="Pilih tanggal">
+                    <div className="qo-cal-head">
+                      <button
+                        type="button"
+                        aria-label="Bulan sebelumnya"
+                        disabled={calMonth <= thisMonthStart}
+                        onClick={() => { setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1)); setCalPicker(null); }}
+                      >
+                        <ServiceIcon name="back" size={18} />
+                      </button>
+                      <span className="qo-cal-title">
+                        <button type="button" aria-label="Pilih bulan" onClick={() => setCalPicker(calPicker === "month" ? null : "month")}>
+                          {MONTHS_ID[calMonth.getMonth()]}
                         </button>
-                      );
-                    })}
+                        <button type="button" aria-label="Pilih tahun" onClick={() => setCalPicker(calPicker === "year" ? null : "year")}>
+                          {calMonth.getFullYear()}
+                        </button>
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Bulan berikutnya"
+                        disabled={calMonth >= maxMonthStart}
+                        onClick={() => { setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1)); setCalPicker(null); }}
+                      >
+                        <ServiceIcon name="chevron" size={18} />
+                      </button>
+                    </div>
+                    {calPicker === "month" ? (
+                      <div className="qo-cal-picker" role="group" aria-label="Pilih bulan">
+                        {MONTHS_ID.map((name, i) => {
+                          const first = new Date(calMonth.getFullYear(), i, 1);
+                          const disabled = first < thisMonthStart || first > maxMonthStart;
+                          return (
+                            <button
+                              key={name}
+                              type="button"
+                              disabled={disabled}
+                              className={i === calMonth.getMonth() ? "selected" : ""}
+                              onClick={() => { setCalMonth(new Date(calMonth.getFullYear(), i, 1)); setCalPicker(null); }}
+                            >
+                              {name.slice(0, 3)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : calPicker === "year" ? (
+                      <div className="qo-cal-picker" role="group" aria-label="Pilih tahun">
+                        {Array.from(
+                          { length: maxMonthStart.getFullYear() - thisMonthStart.getFullYear() + 1 },
+                          (_, i) => thisMonthStart.getFullYear() + i
+                        ).map((y) => (
+                          <button
+                            key={y}
+                            type="button"
+                            className={y === calMonth.getFullYear() ? "selected" : ""}
+                            onClick={() => {
+                              let m = calMonth.getMonth();
+                              const first = new Date(y, m, 1);
+                              if (first < thisMonthStart) m = thisMonthStart.getMonth();
+                              if (first > maxMonthStart) m = maxMonthStart.getMonth();
+                              setCalMonth(new Date(y, m, 1));
+                              setCalPicker(null);
+                            }}
+                          >
+                            {y}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <>
+                        <div className="qo-cal-grid" aria-hidden="true">
+                          {WEEKDAYS_ID.map((d) => (<span key={d}>{d}</span>))}
+                        </div>
+                        <div className="qo-cal-grid">
+                          {calCells().map((d, i) => {
+                            if (!d) return <span key={`blank-${i}`} />;
+                            const ds = toDateInput(d);
+                            const disabled = ds < todayStr || ds > maxDateStr;
+                            return (
+                              <button
+                                key={ds}
+                                type="button"
+                                disabled={disabled}
+                                className={`${ds === todayStr ? "today" : ""}${ds === schedDate ? " selected" : ""}`}
+                                onClick={() => {
+                                  setSchedDate(ds);
+                                  setCalMonth(new Date(d.getFullYear(), d.getMonth(), 1));
+                                  setDateOpen(false);
+                                  setCalPicker(null);
+                                }}
+                              >
+                                {d.getDate()}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <button
+                          type="button"
+                          className="qo-cal-now"
+                          onClick={() => { setWhen("now"); setSchedDate(""); setSchedTime(""); setDateOpen(false); setCalPicker(null); }}
+                        >
+                          Sekarang
+                        </button>
+                      </>
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    className="qo-cal-now"
-                    onClick={() => { setWhen("now"); setSchedDate(""); setSchedTime(""); setDateOpen(false); }}
-                  >
-                    Sekarang
-                  </button>
-                </div>
-              )}
-              <button
-                type="button"
-                className={`qo-datetime-field${timeOpen ? " active" : ""}`}
-                onClick={() => { setWhen("scheduled"); setTimeOpen((v) => !v); setDateOpen(false); }}
-                aria-expanded={timeOpen}
-              >
-                <span className="qo-dt-icon"><ServiceIcon name="clock" size={20} /></span>
-                <span className="qo-dt-body"><span className="qo-dt-label">Jam</span><span className="qo-dt-value">{when === "now" ? "Sekarang" : (schedTime || "Pilih jam")}</span></span>
-                <ServiceIcon name="chevron" size={20} />
-              </button>
-              {timeOpen && (
-                <div className="qo-time-list" role="group" aria-label="Pilih jam">
-                  <button
-                    type="button"
-                    aria-pressed={when === "now"}
-                    onClick={() => { setWhen("now"); setTimeOpen(false); }}
-                  >
-                    Sekarang
-                  </button>
-                  {timeSlots().map((t) => (
+                )}
+              </div>
+              <div className="qo-dt-wrap">
+                <button
+                  type="button"
+                  className={`qo-datetime-field${timeOpen ? " active" : ""}`}
+                  onClick={() => { setWhen("scheduled"); setTimeOpen((v) => !v); setDateOpen(false); setCalPicker(null); }}
+                  aria-expanded={timeOpen}
+                >
+                  <span className="qo-dt-icon"><ServiceIcon name="clock" size={20} /></span>
+                  <span className="qo-dt-body"><span className="qo-dt-label">Jam</span><span className="qo-dt-value">{when === "now" ? "Sekarang" : (schedTime || "Pilih jam")}</span></span>
+                  <ServiceIcon name="chevron" size={20} />
+                </button>
+                {timeOpen && (
+                  <div className="qo-time-list" role="group" aria-label="Pilih jam">
                     <button
-                      key={t}
                       type="button"
-                      aria-pressed={when === "scheduled" && schedTime === t}
-                      onClick={() => {
-                        setWhen("scheduled");
-                        if (!schedDate) setSchedDate(todayStr);
-                        setSchedTime(t);
-                        setTimeOpen(false);
-                      }}
+                      aria-pressed={when === "now"}
+                      onClick={() => { setWhen("now"); setTimeOpen(false); }}
                     >
-                      {t}
+                      Sekarang
                     </button>
-                  ))}
-                  {timeSlots().length === 0 && (
-                    <p className="sheet-hint">Tidak ada jam tersedia hari ini — pilih tanggal lain.</p>
-                  )}
-                </div>
-              )}
+                    {timeSlots().map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        aria-pressed={when === "scheduled" && schedTime === t}
+                        onClick={() => {
+                          setWhen("scheduled");
+                          if (!schedDate) setSchedDate(todayStr);
+                          setSchedTime(t);
+                          setTimeOpen(false);
+                        }}
+                      >
+                        {t}
+                      </button>
+                    ))}
+                    {timeSlots().length === 0 && (
+                      <p className="sheet-hint">Tidak ada jam tersedia hari ini — pilih tanggal lain.</p>
+                    )}
+                  </div>
+                )}
+              </div>
               <p className="sheet-hint">Jadwal paling jauh 30 hari ke depan. Driver baru dicari mendekati jam penjemputan — order terjadwal tidak langsung dicarikan driver.</p>
             </>
           )}
@@ -944,16 +1015,16 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           )}
           <div className="qo-benefits">
             <div className="qo-benefit">
-              <ServiceIcon name="shield" size={22} />
-              <div><strong>Bisa dibatalkan</strong><p>Order terjadwal bisa dibatalkan dari halaman Pesanan sebelum driver dicari.</p></div>
+              <ServiceIcon name="calendar" size={22} />
+              <div><strong>Jadwalkan sampai 30 hari ke depan</strong><p>Pilih tanggal hari ini sampai 30 hari ke depan; driver dicari mendekati jam penjemputan.</p></div>
             </div>
             <div className="qo-benefit">
-              <ServiceIcon name="tag" size={22} />
-              <div><strong>Tarif terkunci</strong><p>Total tarif dihitung dari jarak rute dan tidak berubah setelah dipesan.</p></div>
+              <ServiceIcon name="user" size={22} />
+              <div><strong>Driver dicari untukmu</strong><p>Begitu jadwal hampir tiba, driver terdekat dicari dan detailnya muncul di halaman Pesanan.</p></div>
             </div>
             <div className="qo-benefit">
               <ServiceIcon name="clock" size={22} />
-              <div><strong>Driver dicari mendekati jadwal</strong><p>Driver dicari saat jadwal penjemputan hampir tiba.</p></div>
+              <div><strong>Fleksibel</strong><p>Order terjadwal bisa dibatalkan dari halaman Pesanan sebelum driver dicari.</p></div>
             </div>
             <Link href="/tanya-jawab">Lihat syarat</Link>
           </div>
@@ -999,41 +1070,44 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             <p className="sheet-hint">Jarak otomatis belum tersedia — tarif memakai jarak contoh {kmText(km)} km.</p>
           )}
 
-          {auto.status === "loading" ? (
-            <div className="qo-skeleton" aria-label="Memuat pilihan layanan">
-              <span /><span /><span />
-            </div>
-          ) : (
-            <div className="qo-rides" role="group" aria-label="Pilih layanan">
-              {visibleServices.map((s) => {
-                const fare = totalFare(s, km);
-                const overLimit = s.id === "dhemat" && km > 15;
-                const unavailable = Boolean(s.comingSoon || overLimit);
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    className="qo-ride"
-                    aria-pressed={s.id === svcId}
-                    disabled={unavailable}
-                    onClick={() => setSvcId(s.id)}
-                  >
-                    <span className="qo-ride-icon"><ServiceIcon name={SERVICE_ICON[s.id]} size={30} /></span>
-                    <span className="qo-ride-body">
-                      <span className="qo-ride-name">
-                        {s.name}
-                        <span className="qo-ride-cap"><ServiceIcon name="user" size={14} /> {CAPACITY[s.id] || s.meta}</span>
-                      </span>
-                      <span className="qo-ride-sub">
-                        {s.comingSoon ? "Segera — tarif menyusul" : overLimit ? "Tidak tersedia · maks. 15 km" : s.variant}
-                      </span>
-                    </span>
-                    <span className="qo-ride-price">{s.comingSoon ? <small>Tarif menyusul</small> : rupiah(fare)}</span>
-                  </button>
-                );
-              })}
-            </div>
+          {/* Kartu layanan SELALU tampil — tidak menunggu rute selesai
+              (dulu: macet di skeleton "Memuat pilihan layanan…" karena
+              status rute tidak pernah selesai; lihat perbaikan bug di
+              efek rute). Harga kartu & tombol pesan dihitung dari jarak
+              yang sama, jadi keduanya selalu konsisten. Saat rute masih
+              dihitung, tarifnya memakai jarak contoh (diberi label). */}
+          {auto.status === "loading" && (
+            <p className="sheet-hint">Menghitung jarak dari rute… tarif di bawah masih memakai jarak contoh.</p>
           )}
+          <div className="qo-rides" role="group" aria-label="Pilih layanan">
+            {visibleServices.map((s) => {
+              const fare = totalFare(s, km);
+              const overLimit = s.id === "dhemat" && km > 15;
+              const unavailable = Boolean(s.comingSoon || overLimit);
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  className="qo-ride"
+                  aria-pressed={s.id === svcId}
+                  disabled={unavailable}
+                  onClick={() => setSvcId(s.id)}
+                >
+                  <span className="qo-ride-icon"><ServiceIcon name={SERVICE_ICON[s.id]} size={30} /></span>
+                  <span className="qo-ride-body">
+                    <span className="qo-ride-name">
+                      {s.name}
+                      <span className="qo-ride-cap"><ServiceIcon name="user" size={14} /> {CAPACITY[s.id] || s.meta}</span>
+                    </span>
+                    <span className="qo-ride-sub">
+                      {s.comingSoon ? "Segera — tarif menyusul" : overLimit ? "Tidak tersedia · maks. 15 km" : s.variant}
+                    </span>
+                  </span>
+                  <span className="qo-ride-price">{s.comingSoon ? <small>Tarif menyusul</small> : rupiah(fare)}</span>
+                </button>
+              );
+            })}
+          </div>
           {svcId === "dhemat" && (
             <>
               <p className="sheet-hint">Delivery Hemat: sampai di hari yang sama (6–8 jam), maks. berat paket 5 kg. Harga barang dibayar terpisah saat barang diterima.</p>
@@ -1112,7 +1186,6 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             <span className="qo-sheet-handle" aria-hidden="true" />
             <button type="button" className="qo-dialog-x" onClick={closeRiderDialog} aria-label="Tutup">✕</button>
             <h2 className="qo-sheet-title">Pilih penumpang</h2>
-            <RouteMini pickup={pickup} dest={dest} km={km} minutes={auto.minutes} />
             <div className="qo-rider-rows">
               <button type="button" className="qo-rider-row" aria-pressed={who === "me"} onClick={() => setWho("me")}>
                 <span className="qo-avatar"><ServiceIcon name="user" size={22} /></span>
@@ -1145,11 +1218,38 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
               </>
             )}
             {who === "me" && (
-              <p className="sheet-hint">Driver akan menjemputmu di titik jemput dan menghubungimu lewat akunmu.</p>
+              <p className="qo-rider-note">Driver akan menjemputmu di titik jemput dan menghubungimu lewat akunmu.</p>
             )}
             {err && riderMode === "step" && <p className="qo-error" role="alert">{err}</p>}
             <button type="button" className="btn btn-order btn-block" onClick={riderDone}>Selesai</button>
           </div>
+        </div>
+      )}
+
+      {/* ============ PEMILIH TITIK DI PETA (dari baris "Pilih dari peta") ============ */}
+      {/* Langkah 1 tidak punya peta inline — ketuk peta di overlay ini
+          untuk memilih titik jemput/tujuan (geocoding balik Nominatim).
+          Menutup sendiri begitu titik dipilih atau dibatalkan. */}
+      {mapPicker && (
+        <div className="qo-map-picker" role="dialog" aria-modal="true" aria-label="Pilih dari peta">
+          <div className="qo-map-picker-bar">
+            <button type="button" className="btn btn-ghost" onClick={() => setMapPicker(null)}>Batal</button>
+            <strong>Pilih titik {mapPicker === "pickup" ? "jemput" : "tujuan"}</strong>
+            <span className="qo-map-picker-spacer" aria-hidden="true" />
+          </div>
+          <OrderMapPanel
+            pickupPlace={pickupPlace}
+            destPlace={destPlace}
+            route={route}
+            pickMode={mapPicker}
+            onPickMode={(m) => { if (m === null) setMapPicker(null); }}
+            onPlacePicked={(which, place) => { placePicked(which, place); setMapPicker(null); }}
+            onTextPicked={(which, text) => { textPicked(which, text); setMapPicker(null); }}
+            routePill={null}
+            showTools={false}
+            height="100%"
+          />
+          <p className="qo-map-picker-hint">Ketuk peta untuk memilih titik {mapPicker === "pickup" ? "jemput" : "tujuan"}.</p>
         </div>
       )}
     </div>
