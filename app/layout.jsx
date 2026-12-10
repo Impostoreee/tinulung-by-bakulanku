@@ -1,4 +1,5 @@
 import "./globals.css";
+import "./features.css"; // Blok Promo & Bantuan (dulu di globals.css) — dipisah 10 Des 2026 karena globals.css melewati batas argumen CLI skrip deploy (~96 KB/file).
 import Link from "next/link";
 import Sidebar from "./components/Sidebar";
 import MobileDrawer from "./components/MobileDrawer";
