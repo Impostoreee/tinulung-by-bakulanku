@@ -11,11 +11,12 @@ import {
 } from "../lib/dashboard";
 
 // Form Masuk / Daftar dashboard pelanggan, dipakai di /dashboard/masuk,
-// /dashboard/daftar, dan di /masuk & /daftar saat dibuka dari subdomain
-// ordertinulung.bakulanku.web.id. Login Google memakai Google Identity
-// Services dengan Client ID "Tinulung Dashboard Web". Consent screen masih
-// Testing, jadi Google membatasi login ke test user terdaftar.
-export default function DashboardAuth({ mode }) {
+// /dashboard/daftar, dan di /masuk & /daftar di website Tinulung (tanpa
+// redirect — form tampil langsung di domain yang dibuka). Login Google
+// memakai Google Identity Services dengan Client ID "Tinulung Dashboard
+// Web". Consent screen masih Testing, jadi Google membatasi login ke test
+// user terdaftar.
+export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
   const isLogin = mode === "masuk";
   const router = useRouter();
   const [nama, setNama] = useState("");
@@ -124,9 +125,9 @@ export default function DashboardAuth({ mode }) {
         {msg && <p>{msg}</p>}
         <p>
           {isLogin ? (
-            <>Belum punya akun? <Link href="/dashboard/daftar">Daftar di sini</Link></>
+            <>Belum punya akun? <Link href={`${authBase}/daftar`}>Daftar di sini</Link></>
           ) : (
-            <>Sudah punya akun? <Link href="/dashboard/masuk">Masuk di sini</Link></>
+            <>Sudah punya akun? <Link href={`${authBase}/masuk`}>Masuk di sini</Link></>
           )}
         </p>
       </div>
