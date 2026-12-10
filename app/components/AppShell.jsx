@@ -7,6 +7,7 @@ import MobileDrawer from "./MobileDrawer";
 import BrandLogo from "./BrandLogo";
 import BottomNav from "./BottomNav";
 import AuthMenu from "./AuthMenu";
+import { LanguageProvider, useLanguage } from "./LanguageProvider";
 
 // Kerangka aplikasi — dipindah dari app/layout.jsx (10 Des 2026)
 // supaya /masuk & /daftar bisa tampil TANPA chrome aplikasi
@@ -16,8 +17,9 @@ import AuthMenu from "./AuthMenu";
 // hanya tampil bila ada sesi (lihat BottomNav.jsx).
 const BARE_ROUTES = ["/masuk", "/daftar", "/dashboard/masuk", "/dashboard/daftar"];
 
-export default function AppShell({ nav, children }) {
+function AppShellInner({ nav, children }) {
   const pathname = usePathname();
+  const { t } = useLanguage();
   if (BARE_ROUTES.includes(pathname)) {
     return <main className="content content-auth">{children}</main>;
   }
@@ -32,10 +34,10 @@ export default function AppShell({ nav, children }) {
               <BrandLogo priority />
             </Link>
             <nav>
-              <Link href="/layanan">Layanan</Link>
-              <Link href="/kalkulator-tarif">Tarif</Link>
-              <Link href="/wilayah-layanan">Wilayah</Link>
-              <Link href="/tanya-jawab">FAQ</Link>
+              <Link href="/layanan">{t("common.nav.services")}</Link>
+              <Link href="/kalkulator-tarif">{t("common.nav.fares")}</Link>
+              <Link href="/wilayah-layanan">{t("common.nav.area")}</Link>
+              <Link href="/tanya-jawab">{t("common.nav.faqShort")}</Link>
             </nav>
             <span className="spacer" />
             <AuthMenu />
@@ -45,5 +47,16 @@ export default function AppShell({ nav, children }) {
       </div>
       <BottomNav />
     </>
+  );
+}
+
+// LanguageProvider membungkus SELURUH isi — termasuk cabang
+// BARE_ROUTES /masuk & /daftar — supaya useLanguage() tersedia
+// di semua rute (i18n Tinulung, 10 Des 2026).
+export default function AppShell({ nav, children }) {
+  return (
+    <LanguageProvider>
+      <AppShellInner nav={nav}>{children}</AppShellInner>
+    </LanguageProvider>
   );
 }

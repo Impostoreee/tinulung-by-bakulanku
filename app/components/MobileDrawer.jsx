@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import BrandLogo from "./BrandLogo";
 import { AuthMenuLinks } from "./AuthMenu";
+import { useLanguage } from "./LanguageProvider";
 
 // Drawer sidebar khusus mobile: tombol hamburger ada di dalam topbar
 // (di samping logo "Tinulung.").
@@ -15,6 +16,7 @@ import { AuthMenuLinks } from "./AuthMenu";
 // di tepi drawer. Karena itu drawer + overlay dirender lewat Portal
 // ke document.body, supaya benar-benar fixed terhadap viewport.
 export default function MobileDrawer({ nav }) {
+  const { t } = useLanguage();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -49,13 +51,13 @@ export default function MobileDrawer({ nav }) {
           <button
             className="drawer-close"
             onClick={() => setOpen(false)}
-            aria-label="Tutup menu"
+            aria-label={t("dash.nav.closeMenu")}
           >
             ✕
           </button>
         </div>
         <div className="drawer-body">
-          <div className="drawer-label">MENU</div>
+          <div className="drawer-label">{t("dash.nav.menu")}</div>
           {nav.map((n) => (
             <Link
               key={n.href}
@@ -77,7 +79,7 @@ export default function MobileDrawer({ nav }) {
       <button
         className="hamburger-btn"
         onClick={() => setOpen(true)}
-        aria-label="Buka menu"
+        aria-label={t("dash.nav.openMenu")}
         aria-expanded={open}
       >
         ☰

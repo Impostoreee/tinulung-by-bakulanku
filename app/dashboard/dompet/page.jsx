@@ -8,6 +8,7 @@ import {
   TOPUP_MIN, TOPUP_MAX,
 } from "../../lib/dashboard";
 import { apiFetch, customerHeaders } from "../../lib/tinulung-api";
+import { useLanguage } from "../../components/LanguageProvider";
 
 // Tab Dompet dashboard: saldo dibaca dari GET /api/tinulung/wallet
 // (saldo bersama Bakulanku × Tinulung di server). Bila API belum
@@ -22,6 +23,7 @@ import { apiFetch, customerHeaders } from "../../lib/tinulung-api";
 // menjawab, bagian Tukar Poin tetap tampil tapi tombol nonaktif —
 // tidak pernah menampilkan angka poin contoh.
 export default function DashboardDompet() {
+  const { lang, t } = useLanguage();
   const router = useRouter();
   const [balance, setBalanceState] = useState(0);
   const [synced, setSynced] = useState(false);
@@ -104,6 +106,7 @@ export default function DashboardDompet() {
     });
   }
 
+  const numLocale = lang === "en" ? "en-US" : "id-ID";
   // Aturan tukar poin: 100 poin = Rp1.000 Saldo, min. 100, kelipatan 100.
   const redeemValid =
     typeof points === "number" &&
@@ -136,9 +139,9 @@ export default function DashboardDompet() {
     if (!r.ok) {
       const friendly =
         r.error === "unavailable" || r.error === "not-configured"
-          ? "Poin belum bisa ditukar sekarang. Coba lagi nanti."
+          ? t("dash.wallet.redeem.unavailable")
           : r.error;
-      setRedeemMsg(friendly || "Gagal menukar poin. Coba lagi.");
+      setRedeemMsg(friendly || t("dash.wallet.redeem.failed"));
       setRedeemMsgErr(true);
       return;
     }
@@ -154,84 +157,86 @@ export default function DashboardDompet() {
     refreshAfterRedeem();
     setRedeemPoints(100);
     setRedeemMsg(
-      `Berhasil menukar ${pts.toLocaleString("id-ID")} poin jadi saldo ${rupiah(rp)}.` +
-        (typeof left === "number" ? ` Poin tersisa ${left.toLocaleString("id-ID")}.` : ""),
+      t("dash.wallet.redeem.success")
+        .replace("{points}", pts.toLocaleString(numLocale))
+        .replace("{rupiah}", rupiah(rp)) +
+        (typeof left === "number" ? t("dash.wallet.redeem.left").replace("{points}", left.toLocaleString(numLocale)) : ""),
     );
   }
 
   function topup(e) {
     e.preventDefault();
     if (!amount || amount < TOPUP_MIN || amount > TOPUP_MAX) {
-      setMsg(`Top up Rp${TOPUP_MIN.toLocaleString("id-ID")} sampai Rp${TOPUP_MAX.toLocaleString("id-ID")}.`);
+      setMsg(t("dash.wallet.topUpRange").replace("{min}", TOPUP_MIN.toLocaleString(numLocale)).replace("{max}", TOPUP_MAX.toLocaleString(numLocale)));
       return;
     }
     // Top-up masih simulasi lokal (gateway belum terhubung) — dicatat
     // di perangkat saja, bukan ke server.
     const next = getBalance() + amount;
     setBalance(next);
-    addMutation({ kind: "topup", label: `Top up saldo via ${method} (simulasi)`, amount, pay: method });
+    addMutation({ kind: "topup", label: t("dash.wallet.tx.topupLabel").replace("{method}", method), amount, pay: method });
     if (!synced) setBalanceState(next);
     setMutations(getMutations());
-    setMsg(`Top up simulasi ${rupiah(amount)} tercatat di perangkat. Saldo sekarang ${rupiah(next)}.`);
+    setMsg(t("dash.wallet.topUpRecorded").replace("{amount}", rupiah(amount)).replace("{balance}", rupiah(next)));
   }
 
   return (
     <>
-      <h1>Dompet</h1>
-      <p className="lead">Dompet Saldo Bakulanku × Tinulung.</p>
+      <h1>{t("dash.wallet.title")}</h1>
+      <p className="lead">{t("dash.wallet.lead")}</p>
       {/* Kartu saldo ala GoPay: navy gelap, saldo putih besar, aksi pill. */}
       <div className="wallet-hero">
         <p className="wallet-hero-label">
-          <ServiceIcon name="wallet" size={22} /> Saldo Bakulanku
+          <ServiceIcon name="wallet" size={22} /> {t("dash.wallet.balanceLabel")}
         </p>
-        {loading && <p className="wallet-balance">Memuat saldo…</p>}
+        {loading && <p className="wallet-balance">{t("dash.wallet.loadingBalance")}</p>}
         {!loading && <p className="wallet-balance">{rupiah(balance)}</p>}
-        <p className="wallet-hero-sub">Satu saldo untuk belanja di Bakulanku dan perjalanan Tinulung.</p>
+        <p className="wallet-hero-sub">{t("dash.wallet.sharedBalance")}</p>
         {!loading && !synced && (
           <p className="wallet-hero-sub">
-            Saldo belum tersinkron, masih saldo perangkat. Saldo server belum bisa dibaca.
+            {t("dash.wallet.notSynced")}
           </p>
         )}
         {synced && (
           <p className="wallet-hero-sub">
-            Saldo tersinkron dengan server.
+            {t("dash.wallet.synced")}
           </p>
         )}
         <div className="wallet-hero-actions">
-          <a className="btn btn-light" href="#topup">Isi Saldo</a>
-          <a className="btn btn-outline-light" href="#riwayat">Riwayat</a>
+          <a className="btn btn-light" href="#topup">{t("dash.wallet.topUp")}</a>
+          <a className="btn btn-outline-light" href="#riwayat">{t("dash.wallet.history")}</a>
         </div>
       </div>
       <div className="card" id="topup">
         <form onSubmit={topup}>
-          <div className="field"><label>Jumlah top up (Rp)</label><input type="number" min={TOPUP_MIN} max={TOPUP_MAX} value={amount} onChange={(e) => setAmount(Number(e.target.value))} /></div>
+          <div className="field"><label>{t("dash.wallet.topUpAmount")}</label><input type="number" min={TOPUP_MIN} max={TOPUP_MAX} value={amount} onChange={(e) => setAmount(Number(e.target.value))} /></div>
           <div className="field">
-            <label>Metode</label>
+            <label>{t("dash.wallet.method")}</label>
             <div className="chips">
               {["QRIS", "Transfer", "E-Wallet"].map((m) => (
                 <button type="button" key={m} className={"chip" + (method === m ? " active" : "")} aria-pressed={method === m} onClick={() => setMethod(m)}>{m}</button>
               ))}
             </div>
           </div>
-          <button className="btn" type="submit" style={{ width: "100%" }}>Top Up Saldo</button>
-          <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>Top-up masih simulasi, gateway belum terhubung. Uang tidak benar-benar berpindah.</p>
+          <button className="btn" type="submit" style={{ width: "100%" }}>{t("dash.wallet.topUpBtn")}</button>
+          <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{t("dash.wallet.topUpSim")}</p>
         </form>
         {msg && <p>{msg}</p>}
       </div>
       {/* Tukar Poin — 100 poin = Rp1.000 Saldo, min. 100, kelipatan 100.
           Saldo poin ASLI dari GET /points; gagal -> tombol nonaktif. */}
       <div className="card" id="tukar-poin">
-        <h2 style={{ marginTop: 0 }}>Tukar Poin</h2>
+        <h2 style={{ marginTop: 0 }}>{t("dash.wallet.redeem.title")}</h2>
         <p>
           {pointsLoading
-            ? "Memuat poin…"
+            ? t("dash.wallet.redeem.loading")
             : pointsError
-              ? "Poin belum bisa dimuat."
-              : `Poin kamu: ${points.toLocaleString("id-ID")} Poin`}
+              ? t("dash.wallet.redeem.error")
+              : t("dash.wallet.redeem.balance").replace("{points}", points.toLocaleString(numLocale))}
         </p>
         <form onSubmit={redeem}>
           <div className="field">
-            <label htmlFor="redeem-points">Jumlah poin yang ditukar</label>
+            <label htmlFor="redeem-points">{t("dash.wallet.redeem.amountLabel")}</label>
             <input
               id="redeem-points"
               type="number"
@@ -243,7 +248,7 @@ export default function DashboardDompet() {
             />
           </div>
           <div className="field">
-            <label>Jumlah cepat</label>
+            <label>{t("dash.wallet.redeem.quick")}</label>
             <div className="chips">
               {[100, 200, 500, 1000].map((p) => (
                 <button
@@ -254,24 +259,24 @@ export default function DashboardDompet() {
                   disabled={pointsLoading || pointsError}
                   onClick={() => setRedeemPoints(p)}
                 >
-                  {p.toLocaleString("id-ID")}
+                  {p.toLocaleString(numLocale)}
                 </button>
               ))}
             </div>
           </div>
           <p>
             {Number.isFinite(redeemPoints) && redeemPoints > 0
-              ? `${redeemPoints.toLocaleString("id-ID")} poin = ${rupiah(redeemRupiah)}`
-              : "Masukkan jumlah poin yang mau ditukar."}
+              ? t("dash.wallet.redeem.preview").replace("{points}", redeemPoints.toLocaleString(numLocale)).replace("{rupiah}", rupiah(redeemRupiah))
+              : t("dash.wallet.redeem.enterAmount")}
           </p>
           <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>
-            100 poin = Rp1.000 Saldo. Minimal 100 poin, kelipatan 100.
+            {t("dash.wallet.redeem.rule")}
           </p>
           {!redeemValid && !pointsLoading && !pointsError && (
             <p style={{ fontSize: "0.85rem" }}>
               {typeof points === "number" && redeemPoints > points
-                ? "Jumlah poin melebihi saldo poin kamu."
-                : "Jumlah poin minimal 100 dan kelipatan 100."}
+                ? t("dash.wallet.redeem.exceeds")
+                : t("dash.wallet.redeem.invalid")}
             </p>
           )}
           <button
@@ -280,7 +285,7 @@ export default function DashboardDompet() {
             style={{ width: "100%" }}
             disabled={!redeemValid || redeemBusy}
           >
-            {redeemBusy ? "Menukar poin…" : "Tukar Poin"}
+            {redeemBusy ? t("dash.wallet.redeem.busy") : t("dash.wallet.redeem.btn")}
           </button>
         </form>
         {redeemMsg && (
@@ -289,22 +294,22 @@ export default function DashboardDompet() {
           </p>
         )}
       </div>
-      <h2 id="riwayat">Aktivitas saldo terakhir</h2>
-      {txLoading && <p>Memuat riwayat mutasi…</p>}
+      <h2 id="riwayat">{t("dash.wallet.tx.title")}</h2>
+      {txLoading && <p>{t("dash.wallet.tx.loading")}</p>}
       {!txLoading && serverTx && (
         <>
-          <p style={{ fontSize: "0.85rem" }}>Mutasi di bawah ini dari server (ledger), riwayat resmi dompetmu.</p>
-          {serverTx.length === 0 && <p>Belum ada mutasi saldo.</p>}
+          <p style={{ fontSize: "0.85rem" }}>{t("dash.wallet.tx.serverNote")}</p>
+          {serverTx.length === 0 && <p>{t("dash.wallet.tx.empty")}</p>}
           <div className="tx-list">
-            {serverTx.map((t) => (
-              <div className="tx-row" key={t.id}>
+            {serverTx.map((tx) => (
+              <div className="tx-row" key={tx.id}>
                 <span className="tx-row-icon"><ServiceIcon name="wallet" size={20} /></span>
                 <span className="tx-row-body">
-                  <strong>{t.description || t.ref_type || t.entry_type || "Mutasi"}</strong>
-                  <span>{new Date(t.created_at).toLocaleString("id-ID")}</span>
+                  <strong>{tx.description || tx.ref_type || tx.entry_type || t("dash.wallet.tx.fallback")}</strong>
+                  <span>{new Date(tx.created_at).toLocaleString(numLocale)}</span>
                 </span>
-                <span className={`tx-row-amt ${t.amount >= 0 ? "pos" : "neg"}`}>
-                  {t.amount >= 0 ? "+" : "−"}{rupiah(Math.abs(t.amount))}
+                <span className={`tx-row-amt ${tx.amount >= 0 ? "pos" : "neg"}`}>
+                  {tx.amount >= 0 ? "+" : "−"}{rupiah(Math.abs(tx.amount))}
                 </span>
               </div>
             ))}
@@ -313,15 +318,15 @@ export default function DashboardDompet() {
       )}
       {!txLoading && !serverTx && (
         <>
-          <p style={{ fontSize: "0.85rem" }}>Mutasi di bawah ini dari perangkat ini, riwayat mutasi server belum bisa dibaca.</p>
-          {mutations.length === 0 && <p>Belum ada mutasi saldo.</p>}
+          <p style={{ fontSize: "0.85rem" }}>{t("dash.wallet.tx.localNote")}</p>
+          {mutations.length === 0 && <p>{t("dash.wallet.tx.empty")}</p>}
           <div className="tx-list">
             {mutations.map((m) => (
               <div className="tx-row" key={m.id}>
                 <span className="tx-row-icon"><ServiceIcon name="wallet" size={20} /></span>
                 <span className="tx-row-body">
                   <strong>{m.label}</strong>
-                  <span>{new Date(m.at).toLocaleString("id-ID")}{m.pay ? ` · ${m.pay}` : ""}</span>
+                  <span>{new Date(m.at).toLocaleString(numLocale)}{m.pay ? ` · ${m.pay}` : ""}</span>
                 </span>
                 <span className={`tx-row-amt ${m.amount >= 0 ? "pos" : "neg"}`}>
                   {m.amount >= 0 ? "+" : "−"}{rupiah(Math.abs(m.amount))}

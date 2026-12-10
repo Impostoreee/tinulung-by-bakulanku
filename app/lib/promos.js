@@ -35,18 +35,34 @@ export const PROMOS = [
   {
     id: "diskon-5000",
     title: "Diskon Rp5.000",
+    // Teks Inggris (i18n dashboard, 10 Des 2026): title_en/desc_en/
+    // terms_en sejajar dengan title/terms Indonesia; field Indonesia
+    // TIDAK diubah. Agen beranda memakai field ini di wizard
+    // (fallback ?? ke teks Indonesia bila kosong).
+    title_en: "Rp5,000 Discount",
+    desc_en: "Rp5,000 off one T-Bike or T-Car trip.",
+    terms_en: [
+      "Rp5,000 off one T-Bike or T-Car trip.",
+      "Valid when the total fare is at least Rp15,000.",
+      "Valid once per customer per day.",
+      "Cannot be combined with other vouchers.",
+    ],
     // Teks yang tampil di banner kartu voucher.
     bannerTitle: "Diskon Rp5.000",
+    bannerTitle_en: "Rp5,000 Discount",
     // Label kecil di banner (null = tidak ada).
     badge: null,
+    badge_en: null,
     // Layanan yang berlaku — dipakai chip filter (label "T-Bike" /
     // "T-Car") dan S&K.
     services: ["T-Bike", "T-Car"],
     serviceLabel: "T-Bike & T-Car",
+    serviceLabel_en: "T-Bike & T-Car",
     // Total tarif minimal supaya voucher bisa dipakai (Andrea,
     // 10 Des 2026 19:16 WIB).
     minOrder: 15000,
     validity: "Berlaku selama promo berjalan",
+    validity_en: "Valid while the promotion runs",
     // S&K lengkap — hanya tampil di detail voucher (bottom sheet).
     terms: [
       "Diskon Rp5.000 untuk satu perjalanan T-Bike atau T-Car.",
@@ -58,14 +74,30 @@ export const PROMOS = [
   {
     id: "diskon-50-pengguna-baru",
     title: "Diskon 50%",
+    // Teks Inggris (i18n dashboard, 10 Des 2026) — lihat catatan di
+    // voucher pertama. "Maks Rp7.000" tetap HANYA ada di terms/terms_en
+    // (S&K detail), tidak pernah di banner/kartu.
+    title_en: "50% Discount",
+    desc_en: "50% off your total fare, for new users.",
+    terms_en: [
+      "50% off the total fare, maximum discount Rp7,000.",
+      "Valid when the total fare is at least Rp17,000.",
+      "For new users only — customers who have never completed an order.",
+      "Valid once per customer.",
+      "Cannot be combined with other vouchers.",
+    ],
     bannerTitle: "Diskon 50%",
+    bannerTitle_en: "50% Discount",
     badge: "Pengguna baru",
+    badge_en: "New users",
     services: ["T-Bike", "T-Car", "T-Delivere", "T-Mart", "T-Shop"],
     serviceLabel: "Semua layanan",
+    serviceLabel_en: "All services",
     // Total tarif minimal supaya voucher bisa dipakai (Andrea,
     // 10 Des 2026 19:17 WIB).
     minOrder: 17000,
     validity: "Berlaku selama promo berjalan",
+    validity_en: "Valid while the promotion runs",
     terms: [
       "Diskon 50% dari total tarif, maksimum potongan Rp7.000.",
       "Berlaku bila total tarif minimal Rp17.000.",

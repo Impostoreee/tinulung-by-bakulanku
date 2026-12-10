@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { MADIUN_CENTER, MADIUN_ZOOM } from "../lib/osm";
+import { useLanguage } from "./LanguageProvider";
 
 // Peta Leaflet + tile OpenStreetMap. Leaflet dimuat dari CDN saat runtime
 // (tanpa npm install), sekali saja, lalu dipakai ulang oleh semua peta.
@@ -48,6 +49,7 @@ function dotIcon(L, color, label) {
 // pickMode = "pickup" | "dest" | null — bila aktif, ketukan di peta
 // memanggil onMapClick({ lat, lng }) untuk memilih titik dari peta.
 export default function OsmMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick }) {
+  const { t } = useLanguage();
   const elRef = useRef(null);
   const mapRef = useRef(null);
   const layerRef = useRef(null);
@@ -128,11 +130,11 @@ export default function OsmMap({ pickup, dest, route, height = 340, dark = false
     layer.clearLayers();
     const bounds = [];
     if (pickup) {
-      L.marker([pickup.lat, pickup.lon], { icon: dotIcon(L, "#274ba7", "Titik jemput") }).addTo(layer);
+      L.marker([pickup.lat, pickup.lon], { icon: dotIcon(L, "#274ba7", t("dash.map.pickupLabel")) }).addTo(layer);
       bounds.push([pickup.lat, pickup.lon]);
     }
     if (dest) {
-      L.marker([dest.lat, dest.lon], { icon: dotIcon(L, "#e11d48", "Tujuan") }).addTo(layer);
+      L.marker([dest.lat, dest.lon], { icon: dotIcon(L, "#e11d48", t("dash.map.destLabel")) }).addTo(layer);
       bounds.push([dest.lat, dest.lon]);
     }
     if (route && route.length > 1) {
@@ -155,14 +157,14 @@ export default function OsmMap({ pickup, dest, route, height = 340, dark = false
       {status === "loading" && (
         <div className="osm-loading">
           <span className="osm-spinner" aria-hidden="true" />
-          Memuat peta…
+          {t("dash.map.loading")}
         </div>
       )}
       {status === "failed" && (
         <div className="osm-failed">
-          <p>Peta belum bisa dimuat — cek koneksimu, lalu coba lagi.</p>
+          <p>{t("dash.map.failed")}</p>
           <button type="button" onClick={() => window.location.reload()}>
-            Muat ulang peta
+            {t("dash.map.reload")}
           </button>
         </div>
       )}

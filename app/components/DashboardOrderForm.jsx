@@ -8,6 +8,7 @@ import AddressInput from "./AddressInput";
 import ServiceIcon from "./ServiceIcon";
 import { getBalance, setBalance, getOrders, writeJSON, addMutation } from "../lib/dashboard";
 import { useLeaveGuard } from "../lib/leave-guard";
+import { useLanguage } from "./LanguageProvider";
 
 const CATEGORIES = [
   { id: "all", label: "Semua layanan", kinds: null },
@@ -46,6 +47,11 @@ function kmText(km) {
 // (comingSoon). Saldo dipotong dari dompet dashboard lokal.
 export default function DashboardOrderForm() {
   const router = useRouter();
+  const { lang, t } = useLanguage();
+  const locale = lang === "en" ? "en-GB" : "id-ID";
+  // Label cara bayar yang tampil (nilai state tetap kanonis Indonesia).
+  const payLabel = (m) => (m === "Saldo" ? t("order.payBalanceShort") : m === "Tunai" ? t("order.payCash") : m);
+  const catLabel = (c) => (c.id === "all" ? t("order.catAll") : c.id === "penumpang" ? t("order.catPassenger") : c.id === "delivery" ? t("order.catDelivery") : c.id === "belanja" ? t("order.catShopping") : t("order.catFood"));
   const [serviceId, setServiceId] = useState("motor");
   const [category, setCategory] = useState("all");
   const [km, setKm] = useState(5);
@@ -71,10 +77,7 @@ export default function DashboardOrderForm() {
   // Pengaman keluar halaman saat order sedang dikirim (pola Ayo-Jek:
   // jangan sampai pelanggan pergi / menekan kembali tanpa sadar saat
   // pemesanan berjalan dan order terkirim dua kali).
-  useLeaveGuard(
-    sending,
-    "Pesananmu sedang dikirim — yakin mau meninggalkan halaman ini? Pesanan bisa terkirim dua kali.",
-  );
+  useLeaveGuard(sending, t("order.dashLeaveGuard"));
 
   const cat = CATEGORIES.find((c) => c.id === category) || CATEGORIES[0];
   const visibleServices = cat.kinds
@@ -179,24 +182,24 @@ export default function DashboardOrderForm() {
   function submit(e) {
     e.preventDefault();
     if (sending) return; // cegah kirim ganda (klik dua kali).
-    if (service.comingSoon || total == null) { setMsg("T-Food masih Segera, tarifnya menyusul, belum bisa dipesan."); return; }
-    if (!jemput || !tujuan) { setMsg("Isi alamat jemput dan tujuan dulu ya."); return; }
-    if (!km || km < 1 || km > 100) { setMsg("Jarak 1 sampai 100 km."); return; }
+    if (service.comingSoon || total == null) { setMsg(t("order.dashErrSoon")); return; }
+    if (!jemput || !tujuan) { setMsg(t("order.dashErrAddress")); return; }
+    if (!km || km < 1 || km > 100) { setMsg(t("order.dashErrDistance")); return; }
     // Batas layanan baru: Delivery Hemat maks 15 km & maks 5 kg;
     // T-Mart/T-Shop wajib nama toko + daftar belanja.
     if (serviceId === "dhemat") {
-      if (km > 15) { setMsg("Delivery Hemat hanya untuk jarak maks. 15 km. Untuk jarak lebih jauh, pilih Delivery Motor."); return; }
+      if (km > 15) { setMsg(t("order.valDhematDistance")); return; }
       const w = Number(weightKg);
-      if (!weightKg || !Number.isFinite(w) || w <= 0) { setMsg("Isi berat paket (kg) untuk Delivery Hemat."); return; }
-      if (w > 5) { setMsg("Delivery Hemat hanya untuk paket maks. 5 kg. Untuk paket lebih berat, pilih Delivery Motor."); return; }
+      if (!weightKg || !Number.isFinite(w) || w <= 0) { setMsg(t("order.valDhematWeight")); return; }
+      if (w > 5) { setMsg(t("order.valDhematWeightMax")); return; }
     }
     if (serviceId === "tmart" || serviceId === "tshop") {
-      if (!storeName.trim()) { setMsg("Isi nama toko tempat driver belanja."); return; }
-      if (!shoppingList.trim()) { setMsg("Isi daftar belanja."); return; }
+      if (!storeName.trim()) { setMsg(t("order.valStore")); return; }
+      if (!shoppingList.trim()) { setMsg(t("order.valList")); return; }
     }
     const balance = getBalance();
     if (pay === "Saldo" && balance < total) {
-      setMsg(`Saldo kurang (Rp${balance.toLocaleString("id-ID")}). Top up dulu atau pilih Tunai/QRIS.`);
+      setMsg(t("order.dashErrBalance").replace("{balance}", `Rp${balance.toLocaleString(locale)}`));
       return;
     }
     setSending(true);
@@ -245,40 +248,40 @@ export default function DashboardOrderForm() {
         height={300}
       />
       <form onSubmit={submit} className="sheet order-sheet">
-        <h2>Mau ke mana?</h2>
-        <p className="sheet-sub">Pilih lokasi tujuan Anda</p>
+        <h2>{t("order.dashTitle")}</h2>
+        <p className="sheet-sub">{t("order.dashSub")}</p>
         <p className="region-label"><span className="inline-icon"><ServiceIcon name="pin" size={18} /></span>Karesidenan Madiun</p>
-        <AddressInput label="Alamat jemput" value={jemput} onChange={(v) => { setJemput(v); setJemputPlace(null); }} onSelect={(p) => placePicked("pickup", p)} placeholder="cth. Alun-Alun Ponorogo" />
+        <AddressInput label={t("order.dashPickupLabel")} value={jemput} onChange={(v) => { setJemput(v); setJemputPlace(null); }} onSelect={(p) => placePicked("pickup", p)} placeholder={t("order.dashPickupPlaceholder")} />
         <button type="button" className="pick-map-btn" onClick={() => setPickMode(pickMode === "pickup" ? null : "pickup")}>
-          <ServiceIcon name="pin" size={16} /> Pilih dari peta
+          <ServiceIcon name="pin" size={16} /> {t("order.pickFromMap")}
         </button>
         <button type="button" className="pick-map-btn" onClick={useMyLocation} disabled={locating} style={{ marginLeft: "1rem" }}>
-          <ServiceIcon name="target" size={16} /> {locating ? "Mendeteksi lokasi…" : "Pakai lokasi saya"}
+          <ServiceIcon name="target" size={16} /> {locating ? t("order.locating") : t("order.useMyLocation")}
         </button>
-        <AddressInput label="Alamat tujuan: Mau kemana?" value={tujuan} onChange={(v) => { setTujuan(v); setTujuanPlace(null); }} onSelect={(p) => placePicked("dest", p)} placeholder="cth. Stasiun Madiun" />
+        <AddressInput label={t("order.dashDestLabel")} value={tujuan} onChange={(v) => { setTujuan(v); setTujuanPlace(null); }} onSelect={(p) => placePicked("dest", p)} placeholder={t("order.dashDestPlaceholder")} />
         <button type="button" className="pick-map-btn" onClick={() => setPickMode(pickMode === "dest" ? null : "dest")}>
-          <ServiceIcon name="pin" size={16} /> Pilih dari peta
+          <ServiceIcon name="pin" size={16} /> {t("order.pickFromMap")}
         </button>
 
         {fareIsEstimate && (
-          <p className="sheet-hint">Tarif di bawah ini memakai jarak contoh {kmText(km)} km, isi jemput &amp; tujuan untuk tarif pasti dari jarak sebenarnya.</p>
+          <p className="sheet-hint">{t("order.dashFareHint").replace("{km}", kmText(km))}</p>
         )}
 
         {/* Tab pill ala sub-nav Gojek: menggantikan <select> native. */}
         <div className="field" style={{ marginTop: "1rem" }}>
-          <span className="field-label" id="do-cat-label" style={{ fontWeight: 600, fontSize: "0.9rem" }}>Kategori layanan</span>
+          <span className="field-label" id="do-cat-label" style={{ fontWeight: 600, fontSize: "0.9rem" }}>{t("order.categoryLabel")}</span>
           <div className="pill-tabs" role="group" aria-labelledby="do-cat-label">
             {CATEGORIES.map((c) => (
-              <button type="button" key={c.id} className="pill-tab" aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>{c.label}</button>
+              <button type="button" key={c.id} className="pill-tab" aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>{catLabel(c)}</button>
             ))}
           </div>
         </div>
-        <div className="field"><label>Jarak perkiraan (km)</label>
+        <div className="field"><label>{t("order.estDistance")}</label>
           <div className="chips">{DISTANCES.map((d) => (<button type="button" key={d} className={`chip${km === d ? " active" : ""}`} onClick={() => setKm(d)}>{d} km</button>))}</div>
-          {auto.status === "loading" && <small style={{ color: "#5b6b8c" }}>Menghitung jarak dari rute…</small>}
-          {auto.status === "ok" && <small style={{ color: "#274ba7", fontWeight: 600 }}>Jarak dihitung otomatis dari rute: {kmText(auto.km)} km · ±{auto.minutes} menit</small>}
-          {auto.status === "failed" && <small style={{ color: "#5b6b8c" }}>Jarak otomatis belum tersedia, isi jemput &amp; tujuan untuk jarak sebenarnya, atau pilih jarak perkiraan di atas.</small>}
-          {auto.status === "idle" && <small style={{ color: "#5b6b8c" }}>Jarak perkiraan, isi jemput &amp; tujuan untuk jarak sebenarnya.</small>}
+          {auto.status === "loading" && <small style={{ color: "#5b6b8c" }}>{t("order.calcRoute")}</small>}
+          {auto.status === "ok" && <small style={{ color: "#274ba7", fontWeight: 600 }}>{t("order.dashAutoOk").replace("{km}", kmText(auto.km)).replace("{minutes}", String(auto.minutes))}</small>}
+          {auto.status === "failed" && <small style={{ color: "#5b6b8c" }}>{t("order.dashAutoFailed")}</small>}
+          {auto.status === "idle" && <small style={{ color: "#5b6b8c" }}>{t("order.dashAutoIdle")}</small>}
         </div>
         {/* Baris layanan ala Gojek: ikon + nama + tarif total, satu baris
             penuh lebar per layanan; yang terpilih ditandai penuh. */}
@@ -288,40 +291,40 @@ export default function DashboardOrderForm() {
               <span className="svc-row-icon tint-blue"><ServiceIcon name={SERVICE_ICON[s.id]} size={26} /></span>
               <span className="svc-row-body">
                 <span className="svc-row-name">{s.name}</span>
-                <span className="svc-row-variant">{s.variant}</span>
-                <span className="badge"><span className="dot" /> {s.comingSoon ? "Segera" : "Tersedia"}</span>
+                <span className="svc-row-variant">{t(`home.variant.${s.id}`)}</span>
+                <span className="badge"><span className="dot" /> {s.comingSoon ? t("home.soon") : t("home.calcAvailable")}</span>
               </span>
-              <span className="svc-row-price">{s.comingSoon ? <small>Tarif menyusul</small> : rupiah(totalFare(s, km))}</span>
+              <span className="svc-row-price">{s.comingSoon ? <small>{t("order.farePending")}</small> : rupiah(totalFare(s, km))}</span>
               <span className="svc-row-chev"><ServiceIcon name="chevron" size={22} /></span>
             </button>
           ))}
         </div>
-        <div className="field"><label>Catatan (opsional)</label><input value={catatan} onChange={(e) => setCatatan(e.target.value)} /></div>
+        <div className="field"><label>{t("order.dashNoteLabel")}</label><input value={catatan} onChange={(e) => setCatatan(e.target.value)} /></div>
         {/* Kolom layanan baru: berat paket (Delivery Hemat) dan
             toko + daftar belanja + perkiraan harga barang (T-Mart/T-Shop).
             Harga barang dibayar terpisah saat barang diterima (tunai). */}
         {serviceId === "dhemat" && (
-          <div className="field"><label>Berat paket (kg) — maks. 5 kg</label><input type="number" min="0.1" step="0.1" value={weightKg} onChange={(e) => setWeightKg(e.target.value)} placeholder="cth. 2" inputMode="decimal" /><small style={{ color: "#5b6b8c" }}>Delivery Hemat: sampai di hari yang sama (6–8 jam), maks. jarak 15 km.</small></div>
+          <div className="field"><label>{t("order.weightLabel")}</label><input type="number" min="0.1" step="0.1" value={weightKg} onChange={(e) => setWeightKg(e.target.value)} placeholder={t("order.weightPlaceholder")} inputMode="decimal" /><small style={{ color: "#5b6b8c" }}>{t("order.dashDhematNote")}</small></div>
         )}
         {(serviceId === "tmart" || serviceId === "tshop") && (
           <>
-            <div className="field"><label>Nama toko</label><input value={storeName} onChange={(e) => setStoreName(e.target.value)} placeholder={serviceId === "tmart" ? "cth. Alfamart Jl. Anggrek" : "cth. Toko Bangunan Jaya"} /></div>
-            <div className="field"><label>Daftar belanja</label><textarea rows={3} value={shoppingList} onChange={(e) => setShoppingList(e.target.value)} placeholder="cth. Beras 5 kg, minyak 2 liter, telur 1 kg" /></div>
-            <div className="field"><label>Perkiraan harga barang (Rp, opsional)</label><input type="number" min="0" value={goodsEstimate} onChange={(e) => setGoodsEstimate(e.target.value)} placeholder="cth. 150000" inputMode="numeric" /><small style={{ color: "#5b6b8c" }}>Harga barang dibayar terpisah ke driver saat barang diterima (tunai). Ongkir di atas belum termasuk harga barang.</small></div>
+            <div className="field"><label>{t("order.storeLabel")}</label><input value={storeName} onChange={(e) => setStoreName(e.target.value)} placeholder={serviceId === "tmart" ? t("order.storePlaceholderMart") : t("order.storePlaceholderShop")} /></div>
+            <div className="field"><label>{t("order.listLabel")}</label><textarea rows={3} value={shoppingList} onChange={(e) => setShoppingList(e.target.value)} placeholder={t("order.listPlaceholder")} /></div>
+            <div className="field"><label>{t("order.goodsLabel")}</label><input type="number" min="0" value={goodsEstimate} onChange={(e) => setGoodsEstimate(e.target.value)} placeholder={t("order.goodsPlaceholder")} inputMode="numeric" /><small style={{ color: "#5b6b8c" }}>{t("order.goodsNote")}</small></div>
           </>
         )}
         <div className="field">
-          <span className="field-label" id="do-pay-label" style={{ fontWeight: 600, fontSize: "0.9rem" }}>Cara bayar</span>
+          <span className="field-label" id="do-pay-label" style={{ fontWeight: 600, fontSize: "0.9rem" }}>{t("order.payLabel")}</span>
           <div className="pill-tabs" role="group" aria-labelledby="do-pay-label">
             {PAYMENTS.map((m) => (
-              <button type="button" key={m} className="pill-tab" aria-pressed={pay === m} onClick={() => setPay(m)}>{m}</button>
+              <button type="button" key={m} className="pill-tab" aria-pressed={pay === m} onClick={() => setPay(m)}>{payLabel(m)}</button>
             ))}
           </div>
-          {pay === "Saldo" && <small style={{ color: "#5b6b8c" }}>Saldo kamu: {rupiah(getBalance())}</small>}
+          {pay === "Saldo" && <small style={{ color: "#5b6b8c" }}>{t("order.dashBalance").replace("{amount}", rupiah(getBalance()))}</small>}
         </div>
-        <p><strong>Total: {total == null ? "Segera" : rupiah(total)}</strong> <span style={{ color: "#5b6b8c" }}>· {service.name} {service.variant} · jarak {kmText(km)} km{ fareIsEstimate ? " (contoh)" : "" }</span></p>
+        <p><strong>Total: {total == null ? t("order.dashTotalSoon") : rupiah(total)}</strong> <span style={{ color: "#5b6b8c" }}>· {service.name} {t(`home.variant.${service.id}`)} · {t("home.distanceKm").replace("{km}", kmText(km))}{ fareIsEstimate ? t("order.dashTotalSample") : "" }</span></p>
         <button className="btn btn-order btn-block" type="submit" disabled={service.comingSoon || sending}>
-          {sending ? "Mengirim pesanan…" : service.comingSoon ? "Belum bisa dipesan" : `Pesan sekarang · ${service.name} ${service.variant} · ${rupiah(total)}`}
+          {sending ? t("order.dashSending") : service.comingSoon ? t("order.dashNotBookable") : t("order.dashSubmit").replace("{service}", service.name).replace("{variant}", t(`home.variant.${service.id}`)).replace("{total}", rupiah(total))}
         </button>
         {msg && <p>{msg}</p>}
       </form>

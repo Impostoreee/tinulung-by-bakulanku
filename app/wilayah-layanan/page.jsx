@@ -1,10 +1,13 @@
 import { REGIONS } from "../lib/fares";
+import { getServerLang } from "../lib/i18n/server";
+import { t } from "../lib/i18n/index";
 export const metadata = { title: "Wilayah Layanan — Tinulung" };
-export default function Wilayah() {
+export default async function Wilayah() {
+  const lang = await getServerLang();
   return (
     <>
-      <h1>Wilayah Layanan</h1>
-      <p className="lead">Karesidenan Madiun. Penjemputan dan pengantaran di enam daerah berikut, termasuk perjalanan antardaerah di dalamnya — misalnya Ponorogo ke Madiun atau Magetan ke Ngawi.</p>
+      <h1>{t(lang, "home.regionTitle")}</h1>
+      <p className="lead">{t(lang, "home.regionLead")}</p>
       <div className="grid grid-3">
         {REGIONS.map((r) => (
           <div className="card" key={r.name}>

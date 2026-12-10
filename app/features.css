@@ -558,3 +558,34 @@ a.hl-row { border-bottom: 1px solid var(--line); }
 @media (max-width: 640px) {
   .hm-promo-grid { grid-template-columns: 1fr; }
 }
+
+/* ---- Sheet pilih bahasa (.lg-*) — i18n Tinulung, 10 Des 2026 ----
+   Bottom sheet memakai rangka .qo-overlay/.qo-dialog dari
+   app/globals.css; blok ini hanya gaya khusus pilihan bahasa
+   (dipakai app/components/LanguageSheet.jsx). */
+.lg-dialog { padding-bottom: 2rem; }
+.lg-title {
+  text-align: center; font-size: 1.25rem; font-weight: 700;
+  margin: 0.5rem 0 0.75rem; color: var(--ink);
+}
+.lg-list { display: flex; flex-direction: column; }
+.lg-row {
+  display: flex; align-items: center; gap: 0.75rem; width: 100%;
+  background: #fff; border: 0; border-bottom: 1px solid var(--line);
+  padding: 0.9rem 0.25rem; font: inherit; text-align: left;
+  cursor: pointer; min-height: 48px; color: var(--ink);
+}
+.lg-row:last-child { border-bottom: 0; }
+.lg-row-active { font-weight: 700; }
+.lg-row-label { flex: 1; min-width: 0; }
+.lg-check { flex: none; color: var(--blue2); }
+
+/* Chip pemilih bahasa (dipakai pemicu sheet bila ada). */
+.lg-chip {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: #fff; color: var(--ink); font: inherit; font-size: 0.875rem;
+  font-weight: 600; padding: 0.45rem 0.8rem; cursor: pointer;
+  min-height: 40px;
+}
+.lg-chip:hover { border-color: var(--blue2); }

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { geocodeAddress } from "../lib/osm";
 import ServiceIcon from "./ServiceIcon";
+import { useLanguage } from "./LanguageProvider";
 
 // Input alamat dengan saran dari Nominatim (OpenStreetMap).
 // Pencarian di-debounce 500 ms sesuai batas pemakaian wajar Nominatim
@@ -27,6 +28,7 @@ import ServiceIcon from "./ServiceIcon";
 // (pemanggil mengisi kolom + koordinatnya). Hanya tampil bila saved
 // terisi; tanpa saved, dropdown berperilaku seperti sebelumnya.
 export default function AddressInput({ label, value, onChange, onSelect, placeholder, icon = null, inputRef = null, ariaLabel = null, variant = null, footerRows = null, saved = null, onSavedSelect = null }) {
+  const { t } = useLanguage();
   const [suggest, setSuggest] = useState([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -142,7 +144,7 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
           <div className="addr-suggest">
             {savedVisible.length > 0 && (
               <div className="addr-saved">
-                <p className="addr-saved-title">Alamat tersimpan</p>
+                <p className="addr-saved-title">{t("dash.addrinput.savedTitle")}</p>
                 {savedVisible.map((p) => (
                   <button
                     key={p.id || `${p.name}-${p.address}`}
@@ -185,7 +187,7 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
               </button>
             ))}
             {loading && (
-              <p className="addr-suggest-loading">Mencari alamat…</p>
+              <p className="addr-suggest-loading">{t("dash.addrinput.searching")}</p>
             )}
             {hasFooter && (
               <div className="addr-suggest-foot">
@@ -209,7 +211,7 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
           </div>
         )}
       </div>
-      {loading && variant !== "uber" && <small style={{ color: "#5b6b8c" }}>Mencari alamat…</small>}
+      {loading && variant !== "uber" && <small style={{ color: "#5b6b8c" }}>{t("dash.addrinput.searching")}</small>}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import OsmMap from "./OsmMap";
 import ServiceIcon from "./ServiceIcon";
 import { reverseGeocode } from "../lib/osm";
 import { getRecentDestinations } from "../lib/dashboard";
+import { useLanguage } from "./LanguageProvider";
 
 // Panel peta ala dashboard Nujek: peta OpenStreetMap full-width di atas,
 // dengan tombol Riwayat perjalanan dan ganti mode terang/gelap di
@@ -34,6 +35,7 @@ export default function OrderMapPanel({
   height = 380,
   showTools = true,
 }) {
+  const { t } = useLanguage();
   const [dark, setDark] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const history = getRecentDestinations();
@@ -46,8 +48,8 @@ export default function OrderMapPanel({
     onPlacePicked(
       which,
       place || {
-        label: `Titik di peta (${latlng.lat.toFixed(5)}, ${latlng.lng.toFixed(5)})`,
-        short: "Titik di peta",
+        label: `${t("dash.mappanel.mapPoint")} (${latlng.lat.toFixed(5)}, ${latlng.lng.toFixed(5)})`,
+        short: t("dash.mappanel.mapPoint"),
         lat: latlng.lat,
         lon: latlng.lng,
       }
@@ -71,32 +73,32 @@ export default function OrderMapPanel({
             type="button"
             className="map-tool-btn"
             onClick={() => setShowHistory((v) => !v)}
-            title="Riwayat perjalanan"
+            title={t("dash.mappanel.historyTitle")}
           >
-            <ServiceIcon name="history" size={16} /> Riwayat
+            <ServiceIcon name="history" size={16} /> {t("dash.mappanel.historyBtn")}
           </button>
           <button
             type="button"
             className="map-tool-btn"
             onClick={() => setDark((v) => !v)}
-            title="Ganti mode terang/gelap peta"
+            title={t("dash.mappanel.darkTitle")}
           >
-            <ServiceIcon name={dark ? "sun" : "moon"} size={16} /> {dark ? "Terang" : "Gelap"}
+            <ServiceIcon name={dark ? "sun" : "moon"} size={16} /> {dark ? t("dash.mappanel.light") : t("dash.mappanel.dark")}
           </button>
         </div>
       )}
       {pickMode && (
         <div className="pick-hint">
-          Ketuk peta untuk memilih titik {pickMode === "pickup" ? "jemput" : "tujuan"}
-          <button type="button" onClick={() => onPickMode(null)}>Batal</button>
+          {t("dash.mappanel.pickHint").replace("{which}", pickMode === "pickup" ? t("dash.mappanel.pickup") : t("dash.mappanel.dest"))}
+          <button type="button" onClick={() => onPickMode(null)}>{t("dash.common.cancel")}</button>
         </div>
       )}
       {routePill && <div className="route-pill">{routePill}</div>}
       {showHistory && (
         <div className="history-list">
-          <p><strong>Riwayat perjalanan</strong></p>
+          <p><strong>{t("dash.mappanel.historyTitle")}</strong></p>
           {history.length === 0 ? (
-            <p>Belum ada perjalanan — pesananmu yang sudah selesai akan muncul di sini.</p>
+            <p>{t("dash.mappanel.historyEmpty")}</p>
           ) : (
             history.map((h) => (
               <button

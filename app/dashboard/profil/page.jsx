@@ -6,6 +6,8 @@ import { getSession, getAccount, setSession, writeJSON } from "../../lib/dashboa
 import { apiFetch, fetchMySession } from "../../lib/tinulung-api";
 import ServiceIcon from "../../components/ServiceIcon";
 import { useLogout } from "../../components/AuthMenu";
+import { useLanguage } from "../../components/LanguageProvider";
+import { LanguageSheet } from "../../components/LanguageSheet";
 
 // Halaman Profil pelanggan — pola tampilan Profil Gojek, identitas
 // biru Tinulung (bukan kuning/hijau Gojek, bukan nama Gojek).
@@ -45,15 +47,19 @@ function initialsOf(name) {
 
 // Satu baris menu profil: ikon + label + chevron kanan (pola Gojek).
 // kind "soon" = fitur belum ada: badge "Segera", tidak bisa diketuk.
-function Row({ icon, label, href, onClick, soon, expanded }) {
+function Row({ icon, label, href, onClick, soon, expanded, value }) {
+  const { t } = useLanguage();
   const inner = (
     <>
       <span className="pf-row-icon" aria-hidden="true">
         <ServiceIcon name={icon} size={22} />
       </span>
       <span className="pf-row-label">{label}</span>
+      {value ? (
+        <span style={{ marginLeft: "auto", color: "#5b6b8c", fontSize: "0.9rem" }}>{value}</span>
+      ) : null}
       {soon ? (
-        <span className="badge-soon">Segera</span>
+        <span className="badge-soon">{t("dash.common.soon")}</span>
       ) : (
         <ServiceIcon name="chevron" size={20} className="pf-row-chevron" />
       )}
@@ -90,8 +96,10 @@ function Section({ title, children }) {
 }
 
 export default function DashboardProfil() {
+  const { lang, t } = useLanguage();
   const router = useRouter();
   const logout = useLogout();
+  const [langOpen, setLangOpen] = useState(false);
   const [session, setSession] = useState(null);
   const [user, setUser] = useState(null);
   const [points, setPoints] = useState(null);
@@ -170,7 +178,7 @@ export default function DashboardProfil() {
     };
   }, [router]);
 
-  if (!session) return <p>Memuat profil…</p>;
+  if (!session) return <p>{t("dash.profile.loading")}</p>;
 
   const name = user?.name || session.name || "";
   const email = user?.email || session.email || "";
@@ -239,47 +247,47 @@ export default function DashboardProfil() {
     e?.preventDefault?.();
     const newName = String(editName ?? "").trim();
     if (newName.length < 2) {
-      editSay("Nama lengkap minimal 2 karakter.", true);
+      editSay(t("dash.profile.edit.nameShort"), true);
       return;
     }
     const newPhone = String(editPhone ?? "").trim();
     const normalized = newPhone ? toE164(newPhone) : null;
     if (newPhone && !normalized) {
-      editSay("Nomor HP tidak valid (contoh: 0812xxxx atau +62812xxxx).", true);
+      editSay(t("dash.profile.edit.phoneInvalid"), true);
       return;
     }
     const currentPhone = toE164(phone) || phone || "";
     const phoneChanged = Boolean(normalized && normalized !== currentPhone);
     setEditBusy(true);
     if (!phoneChanged) {
-      editSay("Menyimpan profil…");
+      editSay(t("dash.profile.edit.saving"));
       const r = await apiFetch("/auth/me", {
         method: "PATCH",
         body: { name: newName },
       });
       setEditBusy(false);
       if (!r.ok) {
-        editSay(r.error || "Gagal menyimpan profil. Coba lagi.", true);
+        editSay(r.error || t("dash.profile.edit.saveFailed"), true);
         return;
       }
       applyProfileUpdate(r.data?.user);
       setEditDone(true);
-      editSay("Profil berhasil disimpan.");
+      editSay(t("dash.profile.edit.saved"));
       return;
     }
-    editSay("Mengirim kode verifikasi ke nomor HP baru…");
+    editSay(t("dash.profile.edit.sendingOtp"));
     const r = await apiFetch("/auth/me/phone-otp", {
       method: "POST",
       body: { phone: normalized },
     });
     setEditBusy(false);
     if (!r.ok) {
-      editSay(r.error || "Gagal mengirim kode verifikasi. Coba lagi.", true);
+      editSay(r.error || t("dash.profile.edit.otpFailed"), true);
       return;
     }
     setEditStep(2);
     editSay(
-      `Kode verifikasi dikirim lewat WhatsApp ke ${r.data?.phone || "nomor barumu"}. Berlaku 5 menit.`,
+      t("dash.profile.edit.otpSent").replace("{phone}", r.data?.phone || "nomor barumu"),
     );
   }
 
@@ -287,11 +295,11 @@ export default function DashboardProfil() {
   async function verifyAndSave(e) {
     e.preventDefault();
     if (editCode.replace(/\D/g, "").length !== 6) {
-      editSay("Kode verifikasi 6 digit.", true);
+      editSay(t("dash.profile.edit.codeShort"), true);
       return;
     }
     setEditBusy(true);
-    editSay("Memeriksa kode dan menyimpan…");
+    editSay(t("dash.profile.edit.checking"));
     const r = await apiFetch("/auth/me", {
       method: "PATCH",
       body: {
@@ -302,12 +310,12 @@ export default function DashboardProfil() {
     });
     setEditBusy(false);
     if (!r.ok) {
-      editSay(r.error || "Kode salah atau sudah kedaluwarsa.", true);
+      editSay(r.error || t("dash.profile.edit.codeWrong"), true);
       return;
     }
     applyProfileUpdate(r.data?.user);
     setEditDone(true);
-    editSay("Profil berhasil disimpan. Nomor HP baru sudah terverifikasi.");
+    editSay(t("dash.profile.edit.savedPhone"));
   }
 
   async function resendEditCode() {
@@ -320,20 +328,20 @@ export default function DashboardProfil() {
     });
     setEditBusy(false);
     if (!r.ok) {
-      editSay(r.error || "Gagal mengirim ulang kode. Coba lagi.", true);
+      editSay(r.error || t("dash.profile.edit.resendFailed"), true);
       return;
     }
-    editSay("Kode baru dikirim lewat WhatsApp. Berlaku 5 menit.");
+    editSay(t("dash.profile.edit.resent"));
   }
 
   return (
     <div className="pf-page">
       {/* Hero gradasi biru (pola header kuning Gojek, warna Tinulung). */}
       <div className="pf-hero">
-        <h1 className="pf-title">Profil</h1>
+        <h1 className="pf-title">{t("dash.profile.title")}</h1>
         <Link href="/tanya-jawab" className="pf-help">
           <ServiceIcon name="help" size={18} />
-          Bantuan
+          {t("dash.common.help")}
         </Link>
       </div>
 
@@ -346,15 +354,15 @@ export default function DashboardProfil() {
             {initialsOf(name)}
           </span>
           <span className="pf-identity">
-            <strong className="pf-name">{name || "Pelanggan Tinulung"}</strong>
+            <strong className="pf-name">{name || t("dash.profile.guest")}</strong>
             <span className="pf-contact">{email}</span>
-            <span className="pf-contact">{phone || "Belum diisi"}</span>
+            <span className="pf-contact">{phone || t("dash.profile.noPhone")}</span>
           </span>
           <button
             type="button"
             className="pf-edit"
             onClick={openEdit}
-            aria-label="Ubah nama dan nomor HP"
+            aria-label={t("dash.profile.editAria")}
           >
             <ServiceIcon name="pencil" size={20} />
           </button>
@@ -366,18 +374,18 @@ export default function DashboardProfil() {
         <Link
           href="/dashboard/dompet#tukar-poin"
           className="pf-member"
-          aria-label="Poin Tinulung, tukar poin di dompet"
+          aria-label={t("dash.profile.pointsAria")}
         >
           <span className="pf-member-icon" aria-hidden="true">
             <ServiceIcon name="star" size={22} />
           </span>
-          <span className="pf-member-label">Poin Tinulung</span>
+          <span className="pf-member-label">{t("dash.profile.pointsLabel")}</span>
           <span className="pf-member-value">
             {pointsLoading
-              ? "Memuat poin…"
+              ? t("dash.profile.pointsLoading")
               : pointsError
-                ? "Poin belum bisa dimuat"
-                : `${points.toLocaleString("id-ID")} Poin`}
+                ? t("dash.profile.pointsError")
+                : `${points.toLocaleString(lang === "en" ? "en-US" : "id-ID")} ${t("dash.profile.pointsUnit")}`}
           </span>
           <span className="pf-member-arrow" aria-hidden="true">
             <ServiceIcon name="chevron" size={20} />
@@ -390,7 +398,7 @@ export default function DashboardProfil() {
           nomor baru dulu (langkah 2). */}
       {editOpen && (
         <div className="card pf-panel">
-          <h2 className="pf-panel-title">Ubah profil</h2>
+          <h2 className="pf-panel-title">{t("dash.profile.edit.title")}</h2>
           {editDone ? (
             <>
               {editMsg && (
@@ -400,14 +408,14 @@ export default function DashboardProfil() {
               )}
               <div className="pf-panel-actions">
                 <button type="button" className="btn" onClick={closeEdit}>
-                  Tutup
+                  {t("dash.common.close")}
                 </button>
               </div>
             </>
           ) : editStep === 1 ? (
             <form onSubmit={saveProfile}>
               <div className="field">
-                <label htmlFor="pf-edit-name">Nama lengkap</label>
+                <label htmlFor="pf-edit-name">{t("dash.profile.edit.name")}</label>
                 <input
                   id="pf-edit-name"
                   value={editName}
@@ -416,7 +424,7 @@ export default function DashboardProfil() {
                 />
               </div>
               <div className="field">
-                <label htmlFor="pf-edit-phone">Nomor HP</label>
+                <label htmlFor="pf-edit-phone">{t("dash.profile.edit.phone")}</label>
                 <input
                   id="pf-edit-phone"
                   value={editPhone}
@@ -427,9 +435,7 @@ export default function DashboardProfil() {
                 />
               </div>
               <p className="pf-note">
-                Nama langsung tersimpan. Bila nomor HP berubah, kami kirim
-                kode verifikasi 6 digit lewat WhatsApp ke nomor baru — nomor
-                baru hanya tersimpan setelah kodenya benar.
+                {t("dash.profile.edit.note")}
               </p>
               {editMsg && (
                 <p
@@ -441,26 +447,24 @@ export default function DashboardProfil() {
               )}
               <div className="pf-panel-actions">
                 <button type="submit" className="btn" disabled={editBusy}>
-                  Simpan
+                  {t("dash.common.save")}
                 </button>
                 <button
                   type="button"
                   className="btn btn-ghost"
                   onClick={closeEdit}
                 >
-                  Tutup
+                  {t("dash.common.close")}
                 </button>
               </div>
             </form>
           ) : (
             <form onSubmit={verifyAndSave}>
               <p className="pf-note">
-                Masukkan kode 6 digit yang dikirim lewat WhatsApp ke nomor HP
-                barumu. Nomor baru hanya tersimpan setelah kodenya benar;
-                nomor lama tetap berlaku bila kode salah atau kedaluwarsa.
+                {t("dash.profile.edit.otpNote")}
               </p>
               <div className="field">
-                <label htmlFor="pf-edit-code">Kode verifikasi (6 digit)</label>
+                <label htmlFor="pf-edit-code">{t("dash.profile.edit.codeLabel")}</label>
                 <input
                   id="pf-edit-code"
                   value={editCode}
@@ -480,7 +484,7 @@ export default function DashboardProfil() {
               )}
               <div className="pf-panel-actions">
                 <button type="submit" className="btn" disabled={editBusy}>
-                  Verifikasi &amp; simpan
+                  {t("dash.profile.edit.verifySave")}
                 </button>
                 <button
                   type="button"
@@ -488,7 +492,7 @@ export default function DashboardProfil() {
                   disabled={editBusy}
                   onClick={resendEditCode}
                 >
-                  Kirim ulang kode
+                  {t("dash.profile.edit.resend")}
                 </button>
               </div>
               <div className="pf-panel-actions">
@@ -500,7 +504,7 @@ export default function DashboardProfil() {
                     setEditMsg("");
                   }}
                 >
-                  Kembali
+                  {t("dash.common.back")}
                 </button>
               </div>
             </form>
@@ -508,51 +512,57 @@ export default function DashboardProfil() {
         </div>
       )}
 
-      <Section title="Preferensi">
-        <Row icon="shield" label="Keamanan akun" href="/dashboard/keamanan" />
-        <Row icon="wallet" label="Metode pembayaran" href="/dashboard/dompet" />
-        <Row icon="pin" label="Alamat tersimpan" href="/dashboard/alamat" />
+      <Section title={t("dash.profile.section.pref")}>
+        <Row icon="shield" label={t("dash.profile.row.security")} href="/dashboard/keamanan" />
+        <Row icon="wallet" label={t("dash.profile.row.payment")} href="/dashboard/dompet" />
+        <Row icon="pin" label={t("dash.profile.row.address")} href="/dashboard/alamat" />
+        <Row
+          icon="languages"
+          label={t("dash.common.language")}
+          value={lang === "en" ? t("dash.common.english") : t("dash.common.indonesian")}
+          onClick={() => setLangOpen(true)}
+        />
       </Section>
 
-      <Section title="Aktivitas di Tinulung">
-        <Row icon="history" label="Aktivitas" href="/dashboard/aktivitas" />
-        <Row icon="tag" label="Promo & voucher" href="/dashboard/promo" />
+      <Section title={t("dash.profile.section.activity")}>
+        <Row icon="history" label={t("dash.profile.row.activity")} href="/dashboard/aktivitas" />
+        <Row icon="tag" label={t("dash.profile.row.promo")} href="/dashboard/promo" />
       </Section>
 
-      <Section title="Lebih banyak dari Tinulung">
-        <Row icon="motor" label="Gabung jadi Mitra Driver" href="/driver" />
-        <Row icon="users" label="Ajak teman pakai Tinulung" soon />
+      <Section title={t("dash.profile.section.more")}>
+        <Row icon="motor" label={t("dash.profile.row.driver")} href="/driver" />
+        <Row icon="users" label={t("dash.profile.row.invite")} soon />
       </Section>
 
-      <Section title="Lainnya">
-        <Row icon="help" label="Bantuan & laporan" href="/tanya-jawab" />
-        <Row icon="receipt" label="Ketentuan layanan" href="/ketentuan-layanan" />
-        <Row icon="shield" label="Kebijakan privasi" href="/tanya-jawab" />
+      <Section title={t("dash.profile.section.other")}>
+        <Row icon="help" label={t("dash.profile.row.help")} href="/tanya-jawab" />
+        <Row icon="receipt" label={t("dash.profile.row.terms")} href="/ketentuan-layanan" />
+        <Row icon="shield" label={t("dash.profile.row.privacy")} href="/tanya-jawab" />
         <Row
           icon="trash"
-          label="Kelola akun"
+          label={t("dash.profile.row.manage")}
           onClick={() => setManageOpen(!manageOpen)}
           expanded={manageOpen}
         />
         {manageOpen && (
           <div className="pf-inline">
             <p className="pf-inline-text">
-              Keluar dari akun Tinulung di perangkat ini. Pesanan dan saldo
-              tetap tersimpan di akunmu.
+              {t("dash.profile.manage.text")}
             </p>
             <button type="button" className="btn pf-logout" onClick={logout}>
-              Keluar
+              {t("dash.common.signOut")}
             </button>
             <button
               type="button"
               className="btn btn-ghost pf-inline-close"
               onClick={() => setManageOpen(false)}
             >
-              Tutup
+              {t("dash.common.close")}
             </button>
           </div>
         )}
       </Section>
+      <LanguageSheet open={langOpen} onClose={() => setLangOpen(false)} />
     </div>
   );
 }

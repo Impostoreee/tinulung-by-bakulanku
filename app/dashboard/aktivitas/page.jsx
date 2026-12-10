@@ -16,6 +16,7 @@ import SosButton from "../../components/SosButton";
 import SearchingCountdown from "../../components/SearchingCountdown";
 import ServiceIcon from "../../components/ServiceIcon";
 import { useLeaveGuard } from "../../lib/leave-guard";
+import { useLanguage } from "../../components/LanguageProvider";
 
 // Halaman Aktivitas (pola "Aktivitas" Gojek, biru Tinulung — 10 Des 2026):
 // tab Riwayat / Dalam proses / Terjadwal / Draf, chip filter layanan +
@@ -83,10 +84,10 @@ const TAB_STATUSES = {
   draft: [],
 };
 const TABS = [
-  { id: "history", label: "Riwayat" },
-  { id: "active", label: "Dalam proses" },
-  { id: "scheduled", label: "Terjadwal" },
-  { id: "draft", label: "Draf" },
+  { id: "history", label: "dash.act.tab.history" },
+  { id: "active", label: "dash.act.tab.active" },
+  { id: "scheduled", label: "dash.act.tab.scheduled" },
+  { id: "draft", label: "dash.act.tab.draft" },
 ];
 // Pilihan dropdown Status per tab (label dari statusLabel API).
 const TAB_STATUS_OPTIONS = {
@@ -95,21 +96,21 @@ const TAB_STATUS_OPTIONS = {
   scheduled: ["SCHEDULED"],
   draft: [],
 };
-const SERVICE_FILTERS = ["Semua", "T-Bike", "T-Car", "T-Delivere", "T-Mart", "T-Shop"];
+const SERVICE_FILTERS = ["Semua", "T-Bike", "T-Car", "T-Delivere", "T-Mart", "T-Shop"]; // "Semua" diterjemahkan di komponen via t("dash.act.filter.all")
 
 // Label status di kartu: COMPLETED memakai "Perjalanan selesai"
 // (pola Gojek), sisanya memakai label API (statusLabel).
-function activityStatusLabel(status) {
-  if (status === "COMPLETED") return "Perjalanan selesai";
+function activityStatusLabel(status, t) {
+  if (status === "COMPLETED") return t("dash.act.status.completed");
   return statusLabel(status);
 }
 
 // Tanggal kartu ala Gojek: "23 Sep, 13:43" (tanpa tahun).
-function formatActivityDate(iso) {
+function formatActivityDate(iso, lang) {
   if (!iso) return "—";
   try {
     const d = new Date(iso);
-    const date = d.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
+    const date = d.toLocaleDateString(lang === "en" ? "en-US" : "id-ID", { day: "numeric", month: "short" });
     const time = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
     return `${date}, ${time}`;
   } catch {
@@ -187,13 +188,14 @@ function reorderHref(o) {
 }
 
 const EMPTY_TEXT = {
-  history: "Belum ada aktivitas.",
-  active: "Tidak ada order dalam proses.",
-  scheduled: "Tidak ada order terjadwal.",
-  draft: "Belum ada draf.",
+  history: "dash.act.empty.history",
+  active: "dash.act.empty.active",
+  scheduled: "dash.act.empty.scheduled",
+  draft: "dash.act.empty.draft",
 };
 
 export default function DashboardAktivitas() {
+  const { lang, t } = useLanguage();
   const router = useRouter();
   const [orders, setOrders] = useState([]);
   const [fromApi, setFromApi] = useState(false);
@@ -211,7 +213,7 @@ export default function DashboardAktivitas() {
   const openOrder = orders.find((o) => o.id === openId) || null;
   useLeaveGuard(
     Boolean(openOrder && openOrder.status === "SEARCHING"),
-    "Pesananmu masih dicarikan driver — yakin mau meninggalkan halaman ini? Pesanan tidak batal, tapi kamu tidak melihat perkembangannya.",
+    t("dash.act.leaveGuard"),
   );
 
   useEffect(() => {
@@ -284,12 +286,12 @@ export default function DashboardAktivitas() {
         body: {},
       });
       if (r.ok) {
-        setMsg(r.data?.refund_note || "Pesanan dibatalkan.");
+        setMsg(r.data?.refund_note || t("dash.act.cancel.ok"));
         setOrders((list) => list.map((x) => (x.id === o.id ? { ...x, status: "CANCELLED" } : x)));
       } else {
         setMsg(r.error === "unavailable"
-          ? "Pembatalan belum bisa diproses — layanan order belum aktif."
-          : `Pembatalan gagal: ${r.error}`);
+          ? t("dash.act.cancel.unavailable")
+          : t("dash.act.cancel.failed").replace("{error}", r.error));
       }
       return;
     }
@@ -304,7 +306,7 @@ export default function DashboardAktivitas() {
     const next = list.map((x) => (x.id === o.id ? { ...x, status: "Dibatalkan" } : x));
     writeJSON("tinulung-orders", next);
     setOrders(next.map((x) => normalizeOrder(x, "local")));
-    setMsg(orig.pay === "Saldo" ? `Pesanan dibatalkan. ${rupiah(orig.total)} kembali ke saldo kamu.` : "Pesanan dibatalkan.");
+    setMsg(orig.pay === "Saldo" ? t("dash.act.cancel.refund").replace("{amount}", rupiah(orig.total)) : t("dash.act.cancel.ok"));
   }
 
   function markRated(id) {
@@ -314,26 +316,26 @@ export default function DashboardAktivitas() {
   return (
     <div className="act-page">
       <div className="act-head">
-        <Link href="/beranda" className="act-back" aria-label="Kembali ke Beranda">
+        <Link href="/beranda" className="act-back" aria-label={t("dash.common.backToHome")}>
           <ServiceIcon name="back" size={24} />
         </Link>
-        <h1 className="act-title">Aktivitas</h1>
+        <h1 className="act-title">{t("dash.act.title")}</h1>
         <Link href="/tanya-jawab" className="act-help">
-          <ServiceIcon name="help" size={18} /> Bantuan
+          <ServiceIcon name="help" size={18} /> {t("dash.common.help")}
         </Link>
       </div>
 
-      <div className="act-tabs" role="tablist" aria-label="Kategori aktivitas">
-        {TABS.map((t) => (
+      <div className="act-tabs" role="tablist" aria-label={t("dash.act.filter.category")}>
+        {TABS.map((tb) => (
           <button
-            key={t.id}
+            key={tb.id}
             type="button"
             role="tab"
-            aria-selected={tab === t.id}
-            className={tab === t.id ? "active" : ""}
-            onClick={() => changeTab(t.id)}
+            aria-selected={tab === tb.id}
+            className={tab === tb.id ? "active" : ""}
+            onClick={() => changeTab(tb.id)}
           >
-            {t.label}
+            {t(tb.label)}
           </button>
         ))}
       </div>
@@ -348,16 +350,16 @@ export default function DashboardAktivitas() {
               aria-pressed={serviceFilter === s}
               onClick={() => setServiceFilter(s)}
             >
-              {s}
+              {s === "Semua" ? t("dash.act.filter.all") : s}
             </button>
           ))}
           <select
             className="act-status"
-            aria-label="Filter status"
+            aria-label={t("dash.act.filter.statusLabel")}
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
           >
-            <option value="all">Status</option>
+            <option value="all">{t("dash.act.filter.status")}</option>
             {TAB_STATUS_OPTIONS[tab].map((s) => (
               <option key={s} value={s}>{statusLabel(s)}</option>
             ))}
@@ -366,24 +368,24 @@ export default function DashboardAktivitas() {
       )}
 
       {msg && <p>{msg}</p>}
-      {loading && <p>Memuat aktivitas…</p>}
+      {loading && <p>{t("dash.act.loading")}</p>}
       {!loading && visibleOrders.length === 0 && tab === "history" && tabOrders.length === 0 ? (
         <div className="act-empty-hero">
-          <Image src="/hero-banner.jpg" alt="Ilustrasi pengendara motor dan mobil Tinulung di jalan kota" width={800} height={450} className="act-empty-img" />
-          <p className="act-empty-title">Pakai Tinulung, yuk!</p>
-          <p className="act-empty-sub">Driver kami akan dengan senang hati membantumu.</p>
-          <Link className="btn" href="/pesan-cepat">Pesan sekarang</Link>
+          <Image src="/hero-banner.jpg" alt={t("dash.act.emptyHero.alt")} width={800} height={450} className="act-empty-img" />
+          <p className="act-empty-title">{t("dash.act.emptyHero.title")}</p>
+          <p className="act-empty-sub">{t("dash.act.emptyHero.sub")}</p>
+          <Link className="btn" href="/pesan-cepat">{t("dash.act.orderNow")}</Link>
         </div>
       ) : !loading && visibleOrders.length === 0 ? (
         <>
-          <p className="act-empty">{EMPTY_TEXT[tab]}</p>
+          <p className="act-empty">{t(EMPTY_TEXT[tab])}</p>
           {tab !== "draft" && (
-            <Link className="btn" href="/pesan-cepat">Pesan sekarang</Link>
+            <Link className="btn" href="/pesan-cepat">{t("dash.act.orderNow")}</Link>
           )}
         </>
       ) : null}
       {!loading && orders.length > 0 && !fromApi && (
-        <p className="sheet-hint">Riwayat dari perangkat ini — riwayat server belum bisa dibaca.</p>
+        <p className="sheet-hint">{t("dash.act.localHistory")}</p>
       )}
       {visibleOrders.map((o) => {
         const open = openId === o.id;
@@ -397,7 +399,7 @@ export default function DashboardAktivitas() {
         const againHref = reorderHref(o);
         return (
           <div className="card act-card" key={o.id}>
-            <p className="act-card-date">{formatActivityDate(o.at)}</p>
+            <p className="act-card-date">{formatActivityDate(o.at, lang)}</p>
             <div className="act-card-main">
               <span className="act-card-icon" aria-hidden="true">
                 <ServiceIcon name={SERVICE_ICON[o.name] || "pin"} size={28} />
@@ -414,44 +416,44 @@ export default function DashboardAktivitas() {
                   ) : (
                     <span className={`act-dot${o.status === "CANCELLED" ? " act-dot-grey" : ""}`} aria-hidden="true" />
                   )}
-                  {activityStatusLabel(o.status)}
+                  {activityStatusLabel(o.status, t)}
                 </p>
               </div>
               <div className="act-card-side">
                 <span className="act-card-price">{o.total != null ? rupiah(o.total) : "—"}</span>
                 {againHref && (
-                  <Link className="btn" href={againHref}>Pesan lagi</Link>
+                  <Link className="btn" href={againHref}>{t("dash.act.bookAgain")}</Link>
                 )}
               </div>
             </div>
             <div className="act-card-actions">
               <button type="button" className="btn btn-ghost" onClick={() => toggleOpen(o)}>
-                {open ? "Tutup detail" : "Lihat detail"}
+                {open ? t("dash.act.closeDetail") : t("dash.act.viewDetail")}
               </button>
               {cancellable && (
-                <button type="button" className="btn btn-ghost" onClick={() => cancel(o)}>Batalkan pesanan</button>
+                <button type="button" className="btn btn-ghost" onClick={() => cancel(o)}>{t("dash.act.cancelOrder")}</button>
               )}
             </div>
             {open && (
               <div className="act-detail" style={{ marginTop: "1rem", borderTop: "1px solid var(--line)", paddingTop: "1rem" }}>
-                <p>Dipesan: {formatDateTime(o.at)}</p>
+                <p>{t("dash.act.detail.ordered")}{formatDateTime(o.at)}</p>
                 {o.status === "SCHEDULED" && o.scheduledAt && (
-                  <p>Dijadwalkan berangkat: {formatDateTime(o.scheduledAt)}</p>
+                  <p>{t("dash.act.detail.scheduled")}{formatDateTime(o.scheduledAt)}</p>
                 )}
                 {o.guestName && (
-                  <p>Untuk: {o.guestName}{o.guestPhone ? ` · ${o.guestPhone}` : ""}</p>
+                  <p>{t("dash.act.detail.for")}{o.guestName}{o.guestPhone ? ` · ${o.guestPhone}` : ""}</p>
                 )}
                 {o.km != null && (
-                  <p>Jarak {String(o.km).replace(".", ",")} km · Bayar {o.pay || "—"}</p>
+                  <p>{t("dash.act.detail.distance").replace("{km}", String(o.km).replace(".", ",")).replace("{pay}", o.pay || "—")}</p>
                 )}
-                {o.catatan && <p>Catatan: {o.catatan}</p>}
+                {o.catatan && <p>{t("dash.act.detail.note")}{o.catatan}</p>}
                 {o.status === "SEARCHING" && <SearchingCountdown createdAt={o.at} />}
                 {o.driverAssigned && (
                   <p>
-                    Driver:{" "}
+                    {t("dash.act.detail.driver")}
                     {o.driverName || o.driverVehiclePlate
-                      ? `${o.driverName || "Driver"}${o.driverVehicleBrand ? ` · ${o.driverVehicleBrand}` : ""}${o.driverVehiclePlate ? ` · Plat ${o.driverVehiclePlate}` : ""}`
-                      : "sudah ditugaskan."}
+                      ? `${o.driverName || t("dash.act.detail.driverName")}${o.driverVehicleBrand ? ` · ${o.driverVehicleBrand}` : ""}${o.driverVehiclePlate ? ` · ${t("dash.act.detail.plate").replace("{plate}", o.driverVehiclePlate)}` : ""}`
+                      : t("dash.act.detail.driverAssigned")}
                   </p>
                 )}
                 {active && (
@@ -466,13 +468,13 @@ export default function DashboardAktivitas() {
                   </>
                 )}
                 {!active && o.source === "local" && o.rawStatus === "Menunggu driver" && (
-                  <p className="sheet-hint">Menunggu driver — pelacakan langsung aktif setelah pesanan tersambung ke server.</p>
+                  <p className="sheet-hint">{t("dash.act.detail.waitingLocal")}</p>
                 )}
                 {showRating && (
                   <OrderRating orderId={o.id} onRated={() => markRated(o.id)} />
                 )}
                 {completed && isRated && (
-                  <p style={{ marginTop: "0.75rem" }}>Kamu sudah memberi penilaian untuk perjalanan ini.</p>
+                  <p style={{ marginTop: "0.75rem" }}>{t("dash.act.detail.rated")}</p>
                 )}
               </div>
             )}

@@ -9,6 +9,7 @@ import ServiceIcon from "../../components/ServiceIcon";
 import AddressInput from "../../components/AddressInput";
 import OsmMap from "../../components/OsmMap";
 import { PLACE_CATEGORIES, fetchSavedPlaces } from "../../components/savedPlaces";
+import { useLanguage } from "../../components/LanguageProvider";
 
 // Halaman Alamat tersimpan pelanggan — meniru POLA tata letak & alur
 // halaman "Alamat favorit" Gojek (tab Personal/Bisnis, kartu alamat
@@ -26,11 +27,18 @@ import { PLACE_CATEGORIES, fetchSavedPlaces } from "../../components/savedPlaces
 // pemilih titik QuickOrder). Koordinat disimpan bila tersedia.
 
 const TABS = [
-  { id: "PERSONAL", label: "Personal", icon: "user" },
-  { id: "BUSINESS", label: "Bisnis", icon: "briefcase" },
+  { id: "PERSONAL", label: "dash.address.tab.personal", icon: "user" },
+  { id: "BUSINESS", label: "dash.address.tab.business", icon: "briefcase" },
 ];
+const CATEGORY_LABEL = {
+  Rumah: "dash.address.cat.home",
+  Kantor: "dash.address.cat.office",
+  Hotel: "dash.address.cat.hotel",
+  Lainnya: "dash.address.cat.other",
+};
 
 export default function DashboardAlamat() {
+  const { t } = useLanguage();
   const router = useRouter();
   const [places, setPlaces] = useState([]);
   // loading | ok | unavailable (503) | unauthorized (401) | error
@@ -120,11 +128,11 @@ export default function DashboardAlamat() {
     const name = fName.trim();
     const address = fAddress.trim();
     if (!name || !address) {
-      setFError("Isi nama tempat dan alamatnya dulu.");
+      setFError(t("dash.address.form.errEmpty"));
       return;
     }
     if (!PLACE_CATEGORIES.includes(fCategory)) {
-      setFError("Pilih kategori alamat.");
+      setFError(t("dash.address.form.errCategory"));
       return;
     }
     setFError("");
@@ -143,15 +151,15 @@ export default function DashboardAlamat() {
       setForm(null);
       setMapOpen(false);
       await load();
-      showToast(editing ? "Alamat diubah." : "Alamat tersimpan.");
+      showToast(editing ? t("dash.address.toast.updated") : t("dash.address.toast.saved"));
     } else if (r.status === 503) {
       setLoadState("unavailable");
-      setFError("Alamat tersimpan belum tersedia.");
+      setFError(t("dash.address.unavailable"));
     } else {
       setFError(
         typeof r.error === "string" && r.error && !/^HTTP \d+$/.test(r.error)
           ? r.error
-          : "Alamat belum bisa disimpan. Coba lagi sebentar lagi."
+          : t("dash.address.form.errSave")
       );
     }
   }
@@ -164,11 +172,11 @@ export default function DashboardAlamat() {
     setMenuId(null);
     if (r.ok) {
       await load();
-      showToast("Alamat dihapus.");
+      showToast(t("dash.address.toast.deleted"));
     } else if (r.status === 503) {
       setLoadState("unavailable");
     } else {
-      showToast("Alamat belum bisa dihapus. Coba lagi sebentar lagi.");
+      showToast(t("dash.address.toast.deleteFailed"));
     }
   }
 
@@ -196,9 +204,9 @@ export default function DashboardAlamat() {
         document.execCommand("copy");
         document.body.removeChild(ta);
       }
-      showToast("Alamat disalin.");
+      showToast(t("dash.address.toast.copied"));
     } catch {
-      showToast("Alamat belum bisa dibagikan.");
+      showToast(t("dash.address.toast.shareFailed"));
     }
   }
 
@@ -209,7 +217,7 @@ export default function DashboardAlamat() {
       setFAddress(place.label);
       setFCoords({ lat: place.lat, lng: place.lon });
     } else {
-      setFAddress("Titik di peta");
+      setFAddress(t("dash.address.map.pointLabel"));
       setFCoords({ lat: latlng.lat, lng: latlng.lng });
     }
     setMapOpen(false);
@@ -219,54 +227,53 @@ export default function DashboardAlamat() {
     <div className="sp-page">
       {/* Header putih ala Gojek: kembali + judul + "Tambah baru". */}
       <div className="sp-head">
-        <Link href="/dashboard/profil" className="sp-back" aria-label="Kembali ke Profil">
+        <Link href="/dashboard/profil" className="sp-back" aria-label={t("dash.address.back")}>
           <ServiceIcon name="back" size={22} />
         </Link>
-        <h1 className="sp-title">Alamat tersimpan</h1>
+        <h1 className="sp-title">{t("dash.address.title")}</h1>
         <button
           type="button"
           className="sp-add"
           onClick={openAdd}
           disabled={unavailable || loadState === "loading"}
         >
-          Tambah baru
+          {t("dash.address.addNew")}
         </button>
       </div>
 
       {/* Tab Personal / Bisnis — menyaring daftar menurut `type`. */}
-      <div className="sp-tabs" role="tablist" aria-label="Jenis alamat">
-        {TABS.map((t) => (
+      <div className="sp-tabs" role="tablist" aria-label={t("dash.address.form.typeLabel")}>
+        {TABS.map((tb) => (
           <button
-            key={t.id}
+            key={tb.id}
             type="button"
             role="tab"
-            aria-selected={tab === t.id}
-            className={`sp-tab${tab === t.id ? " active" : ""}`}
-            onClick={() => setTab(t.id)}
+            aria-selected={tab === tb.id}
+            className={`sp-tab${tab === tb.id ? " active" : ""}`}
+            onClick={() => setTab(tb.id)}
           >
-            <ServiceIcon name={t.icon} size={18} />
-            {t.label}
+            <ServiceIcon name={tb.icon} size={18} />
+            {t(tb.label)}
           </button>
         ))}
       </div>
 
-      {loadState === "loading" && <p className="sp-msg">Memuat alamat tersimpan…</p>}
+      {loadState === "loading" && <p className="sp-msg">{t("dash.address.loading")}</p>}
       {unavailable && (
         <p className="sp-msg" role="alert">
-          Alamat tersimpan belum tersedia.
+          {t("dash.address.unavailable")}
         </p>
       )}
       {loadState === "unauthorized" && (
         <p className="sp-msg" role="alert">
-          Sesi kamu berakhir — <Link href="/dashboard/masuk">masuk lagi</Link> untuk
-          melihat alamat tersimpan.
+          {t("dash.address.sessionExpiredPrefix")}<Link href="/dashboard/masuk">{t("dash.address.sessionExpiredLink")}</Link>{t("dash.address.sessionExpiredSuffix")}
         </p>
       )}
       {loadState === "error" && (
         <p className="sp-msg" role="alert">
-          Alamat tersimpan belum bisa dimuat.{" "}
+          {t("dash.address.loadError")}{" "}
           <button type="button" className="sp-add" onClick={load}>
-            Coba lagi
+            {t("dash.common.tryAgain")}
           </button>
         </p>
       )}
@@ -275,20 +282,20 @@ export default function DashboardAlamat() {
       {form && (
         <div className="card pf-panel sp-form">
           <h2 className="pf-panel-title">
-            {form.place ? "Ubah alamat" : "Tambah alamat baru"}
+            {form.place ? t("dash.address.form.editTitle") : t("dash.address.form.addTitle")}
           </h2>
           <div className="field">
-            <label htmlFor="sp-name">Nama tempat</label>
+            <label htmlFor="sp-name">{t("dash.address.form.nameLabel")}</label>
             <input
               id="sp-name"
               value={fName}
               onChange={(e) => setFName(e.target.value)}
-              placeholder="Mis. Rumah, Kantor, Hotel Aveon"
+              placeholder={t("dash.address.form.namePlaceholder")}
               autoComplete="off"
             />
           </div>
           <AddressInput
-            label="Alamat"
+            label={t("dash.address.form.addressLabel")}
             value={fAddress}
             onChange={(v) => {
               setFAddress(v);
@@ -298,20 +305,20 @@ export default function DashboardAlamat() {
               setFAddress(s.label);
               setFCoords({ lat: s.lat, lng: s.lon });
             }}
-            placeholder="Cari alamat…"
+            placeholder={t("dash.address.form.addressPlaceholder")}
             footerRows={[
-              { icon: "pin", label: "Pilih dari peta", onClick: () => setMapOpen(true) },
+              { icon: "pin", label: t("dash.address.pickFromMap"), onClick: () => setMapOpen(true) },
             ]}
           />
           {fCoords && (
-            <p className="pf-note">Titik di peta sudah dipilih untuk alamat ini.</p>
+            <p className="pf-note">{t("dash.address.form.mapPicked")}</p>
           )}
           <div className="field">
-            <span className="sp-field-label" id="sp-category-label">Kategori</span>
+            <span className="sp-field-label" id="sp-category-label">{t("dash.address.form.categoryLabel")}</span>
             <div className="sp-chips" role="group" aria-labelledby="sp-category-label">
               {PLACE_CATEGORIES.map((c) => (
                 <button
-                  key={c}
+                  key={t(CATEGORY_LABEL[c] || "dash.address.cat.other")}
                   type="button"
                   className={`sp-chip${fCategory === c ? " active" : ""}`}
                   aria-pressed={fCategory === c}
@@ -323,16 +330,16 @@ export default function DashboardAlamat() {
             </div>
           </div>
           <div className="field">
-            <span className="sp-field-label" id="sp-type-label">Jenis</span>
+            <span className="sp-field-label" id="sp-type-label">{t("dash.address.form.typeLabel")}</span>
             <div className="sp-seg" role="group" aria-labelledby="sp-type-label">
-              {TABS.map((t) => (
+              {TABS.map((tb) => (
                 <button
-                  key={t.id}
+                  key={tb.id}
                   type="button"
-                  aria-pressed={fType === t.id}
-                  onClick={() => setFType(t.id)}
+                  aria-pressed={fType === tb.id}
+                  onClick={() => setFType(tb.id)}
                 >
-                  {t.label}
+                  {t(tb.label)}
                 </button>
               ))}
             </div>
@@ -344,7 +351,7 @@ export default function DashboardAlamat() {
           )}
           <div className="pf-panel-actions">
             <button type="button" className="btn" onClick={saveForm} disabled={fBusy}>
-              {fBusy ? "Menyimpan…" : "Simpan alamat"}
+              {fBusy ? t("dash.address.form.saving") : t("dash.address.form.save")}
             </button>
             <button
               type="button"
@@ -354,7 +361,7 @@ export default function DashboardAlamat() {
                 setMapOpen(false);
               }}
             >
-              Batal
+              {t("dash.common.cancel")}
             </button>
           </div>
         </div>
@@ -363,9 +370,9 @@ export default function DashboardAlamat() {
       {/* Daftar alamat — mulai kosong, tanpa data contoh. */}
       {loadState === "ok" && visible.length === 0 && !form && (
         <div className="sp-empty">
-          <p>Belum ada alamat tersimpan.</p>
+          <p>{t("dash.address.empty")}</p>
           <button type="button" className="btn" onClick={openAdd} disabled={unavailable}>
-            Tambah alamat baru
+            {t("dash.address.form.addTitle")}
           </button>
         </div>
       )}
@@ -384,7 +391,7 @@ export default function DashboardAlamat() {
                     type="button"
                     className="sp-icon-btn"
                     onClick={() => sharePlace(p)}
-                    aria-label={`Bagikan ${p.name}`}
+                    aria-label={t("dash.address.shareAria").replace("{name}", p.name)}
                   >
                     <ServiceIcon name="share" size={20} />
                   </button>
@@ -395,7 +402,7 @@ export default function DashboardAlamat() {
                       setMenuId(menuId === p.id ? null : p.id);
                       setConfirmId(null);
                     }}
-                    aria-label={`Opsi untuk ${p.name}`}
+                    aria-label={t("dash.address.optionsAria").replace("{name}", p.name)}
                     aria-expanded={menuId === p.id}
                   >
                     <ServiceIcon name="dots" size={20} />
@@ -406,13 +413,13 @@ export default function DashboardAlamat() {
               {p.category && (
                 <p className="sp-card-cat">
                   <ServiceIcon name="flag" size={16} />
-                  {p.category}
+                  {t(CATEGORY_LABEL[p.category] || "dash.address.cat.other")}
                 </p>
               )}
               {menuId === p.id && (
                 <div className="sp-menu" role="menu">
                   <button type="button" onClick={() => openEdit(p)}>
-                    Ubah
+                    {t("dash.address.edit")}
                   </button>
                   <button
                     type="button"
@@ -421,27 +428,27 @@ export default function DashboardAlamat() {
                       setMenuId(null);
                     }}
                   >
-                    Hapus
+                    {t("dash.address.delete")}
                   </button>
                 </div>
               )}
               {confirmId === p.id && (
                 <div className="sp-confirm">
-                  <p>Hapus alamat &ldquo;{p.name}&rdquo;?</p>
+                  <p>{t("dash.address.confirmDelete").replace("{name}", p.name)}</p>
                   <button
                     type="button"
                     className="btn sp-danger"
                     onClick={() => deletePlace(p)}
                     disabled={deleteBusy}
                   >
-                    {deleteBusy ? "Menghapus…" : "Hapus"}
+                    {deleteBusy ? t("dash.address.deleting") : t("dash.address.delete")}
                   </button>
                   <button
                     type="button"
                     className="btn btn-ghost"
                     onClick={() => setConfirmId(null)}
                   >
-                    Batal
+                    {t("dash.common.cancel")}
                   </button>
                 </div>
               )}
@@ -460,12 +467,12 @@ export default function DashboardAlamat() {
           + OsmMap langsung (pickMode truthy = ketukan memilih titik);
           geocoding balik mengisi alamat + koordinat form. */}
       {mapOpen && (
-        <div className="qo-map-picker" role="dialog" aria-modal="true" aria-label="Pilih dari peta">
+        <div className="qo-map-picker" role="dialog" aria-modal="true" aria-label={t("dash.address.map.title")}>
           <div className="qo-map-picker-bar">
             <button type="button" className="btn btn-ghost" onClick={() => setMapOpen(false)}>
-              Batal
+              {t("dash.common.cancel")}
             </button>
-            <strong>Pilih titik alamat</strong>
+            <strong>{t("dash.address.map.title")}</strong>
             <span className="qo-map-picker-spacer" aria-hidden="true" />
           </div>
           <div className="sp-map-body">
@@ -478,7 +485,7 @@ export default function DashboardAlamat() {
               onMapClick={handleMapClick}
             />
           </div>
-          <p className="qo-map-picker-hint">Ketuk peta untuk memilih titik alamat.</p>
+          <p className="qo-map-picker-hint">{t("dash.address.map.hint")}</p>
         </div>
       )}
     </div>

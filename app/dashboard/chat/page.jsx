@@ -1,5 +1,7 @@
 import Link from "next/link";
 import ServiceIcon from "../../components/ServiceIcon";
+import { getServerLang } from "../../lib/i18n/server";
+import { t } from "../../lib/i18n/index";
 
 // Halaman Chat minimal (10 Des 2026): halaman Chat lengkap (model
 // "Social" Gojek: chip Semua chat/Driver/Grup + daftar percakapan +
@@ -10,18 +12,19 @@ import ServiceIcon from "../../components/ServiceIcon";
 // /api/tinulung/orders/[id]/chat. Tidak ada endpoint daftar
 // percakapan, jadi tidak ada hitungan belum dibaca yang bisa
 // ditampilkan dengan jujur di menu bawah.
-export default function DashboardChat() {
+export default async function DashboardChat() {
+  const lang = await getServerLang();
   return (
     <div className="act-page">
       <div className="act-head">
-        <Link href="/beranda" className="act-back" aria-label="Kembali ke Beranda">
+        <Link href="/beranda" className="act-back" aria-label={t(lang, "dash.chat.back")}>
           <ServiceIcon name="back" size={24} />
         </Link>
-        <h1 className="act-title">Chat</h1>
+        <h1 className="act-title">{t(lang, "dash.chat.title")}</h1>
       </div>
-      <p className="act-empty">Chat segera hadir — daftar percakapan dengan driver akan tampil di sini.</p>
-      <p className="act-empty">Selama perjalanan aktif, kamu tetap bisa chat dengan driver dari detail order di Aktivitas.</p>
-      <Link className="btn" href="/dashboard/aktivitas">Lihat Aktivitas</Link>
+      <p className="act-empty">{t(lang, "dash.chat.empty1")}</p>
+      <p className="act-empty">{t(lang, "dash.chat.empty2")}</p>
+      <Link className="btn" href="/dashboard/aktivitas">{t(lang, "dash.chat.viewActivity")}</Link>
     </div>
   );
 }

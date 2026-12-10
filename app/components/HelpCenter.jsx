@@ -10,42 +10,74 @@
 // ulang dengan angka tarif dikoreksi ke tarif live; topik tanpa
 // jawaban FAQ lama mendapat penjelasan jujur singkat + tautan
 // "Hubungi kami" (cs@bakulanku.web.id).
+//
+// DUA BAHASA (i18n, 10 Des 2026): semua string UI lewat
+// t("help.…"); label topik dan tanya/jawab memilih versi Inggris
+// (label_en/q_en/a_en) bila bahasa aktif "en" dan field _en
+// terisi, bila tidak fallback ke Indonesia. Pencarian mencocokkan
+// kedua bahasa supaya hasil tetap ketemu apa pun bahasanya.
 "use client";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ServiceIcon from "../components/ServiceIcon";
 import { CONTACT_EMAIL, HELP_TOPICS } from "../lib/help-topics";
+import { useLanguage } from "../components/LanguageProvider";
 
 function matches(text, q) {
-  return text.toLowerCase().includes(q);
+  return (text || "").toLowerCase().includes(q);
 }
 
 export default function HelpCenter() {
   const router = useRouter();
+  const { lang, t } = useLanguage();
   const [query, setQuery] = useState("");
   const [activeId, setActiveId] = useState(null);
 
   const q = query.trim().toLowerCase();
+  const isEn = lang === "en";
+
+  function topicLabel(topic) {
+    return isEn && topic.label_en ? topic.label_en : topic.label;
+  }
+  function faqQ(f) {
+    return isEn && f.q_en ? f.q_en : f.q;
+  }
+  function faqA(f) {
+    return isEn && f.a_en ? f.a_en : f.a;
+  }
 
   // Topik yang tampil: label atau salah satu tanya/jawabnya cocok
   // dengan kata kunci (bila tidak ada kata kunci, semua tampil).
+  // Pencarian memeriksa kedua bahasa.
   const visibleTopics = useMemo(() => {
     if (!q) return HELP_TOPICS;
-    return HELP_TOPICS.filter((t) => {
-      if (matches(t.label, q)) return true;
-      return (t.faqs || []).some((f) => matches(f.q, q) || matches(f.a, q));
+    return HELP_TOPICS.filter((topic) => {
+      if (matches(topic.label, q) || matches(topic.label_en, q)) return true;
+      return (topic.faqs || []).some(
+        (f) =>
+          matches(f.q, q) ||
+          matches(f.q_en, q) ||
+          matches(f.a, q) ||
+          matches(f.a_en, q)
+      );
     });
   }, [q]);
 
-  const active = HELP_TOPICS.find((t) => t.id === activeId) || null;
+  const active = HELP_TOPICS.find((topic) => topic.id === activeId) || null;
 
   // Pertanyaan topik aktif yang cocok dengan kata kunci.
   const activeFaqs = useMemo(() => {
     if (!active) return [];
     const faqs = active.faqs || [];
     if (!q) return faqs;
-    return faqs.filter((f) => matches(f.q, q) || matches(f.a, q));
+    return faqs.filter(
+      (f) =>
+        matches(f.q, q) ||
+        matches(f.q_en, q) ||
+        matches(f.a, q) ||
+        matches(f.a_en, q)
+    );
   }, [active, q]);
 
   function openTopic(topic) {
@@ -61,33 +93,38 @@ export default function HelpCenter() {
           <button
             type="button"
             className="hl-back"
-            aria-label="Kembali ke daftar Bantuan"
+            aria-label={t("help.backToHelpList")}
             onClick={() => setActiveId(null)}
           >
             <ServiceIcon name="back" size={24} />
           </button>
-          <h1 className="hl-title">{active.label}</h1>
+          <h1 className="hl-title">{topicLabel(active)}</h1>
         </div>
 
         {activeFaqs.length === 0 ? (
           <p className="hl-empty">
-            {q
-              ? `Tidak ada pertanyaan yang cocok dengan “${query.trim()}” di topik ini.`
-              : "Belum ada pertanyaan di topik ini."}
+            {q ? (
+              <>
+                {t("help.noMatchPrefix")} &ldquo;{query.trim()}&rdquo;{" "}
+                {t("help.noMatchSuffix")}
+              </>
+            ) : (
+              t("help.noQuestions")
+            )}
           </p>
         ) : (
           <div className="faq">
             {activeFaqs.map((f) => (
               <details key={f.q}>
-                <summary>{f.q}</summary>
-                <p>{f.a}</p>
+                <summary>{faqQ(f)}</summary>
+                <p>{faqA(f)}</p>
               </details>
             ))}
           </div>
         )}
 
         <p className="hl-contact">
-          Masih butuh bantuan? Hubungi kami di{" "}
+          {t("help.stillNeedHelp")}{" "}
           <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
         </p>
       </div>
@@ -101,15 +138,15 @@ export default function HelpCenter() {
         <button
           type="button"
           className="hl-back"
-          aria-label="Kembali"
+          aria-label={t("help.back")}
           onClick={() => router.back()}
         >
           <ServiceIcon name="back" size={24} />
         </button>
-        <h1 className="hl-title">Bantuan</h1>
+        <h1 className="hl-title">{t("help.title")}</h1>
         <Link href="/tanya-jawab/laporan" className="hl-report">
           <ServiceIcon name="help" size={20} />
-          <span>Laporan saya</span>
+          <span>{t("help.myReports")}</span>
         </Link>
       </div>
 
@@ -117,47 +154,49 @@ export default function HelpCenter() {
         <span className="hl-row-icon" aria-hidden="true">
           <ServiceIcon name="receipt" size={24} />
         </span>
-        <span className="hl-row-label">Riwayat transaksi</span>
+        <span className="hl-row-label">{t("help.history")}</span>
         <ServiceIcon name="chevron" size={20} className="hl-row-chevron" />
       </Link>
 
-      <h2 className="hl-section-title">Cari masalah yang lagi kamu alami</h2>
+      <h2 className="hl-section-title">{t("help.searchTitle")}</h2>
       <div className="hl-search">
         <ServiceIcon name="search" size={20} className="hl-search-icon" />
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Ada masalah soal..."
-          aria-label="Cari masalah yang lagi kamu alami"
+          placeholder={t("help.searchPlaceholder")}
+          aria-label={t("help.searchTitle")}
         />
       </div>
 
       {visibleTopics.length === 0 ? (
-        <p className="hl-empty">Tidak ada hasil untuk “{query.trim()}”.</p>
+        <p className="hl-empty">
+          {t("help.noResultsPrefix")} &ldquo;{query.trim()}&rdquo;.
+        </p>
       ) : (
         <ul className="hl-topics">
-          {visibleTopics.map((t) => {
+          {visibleTopics.map((topic) => {
             const row = (
               <>
                 <span className="hl-row-icon" aria-hidden="true">
-                  <ServiceIcon name={t.icon} size={24} />
+                  <ServiceIcon name={topic.icon} size={24} />
                 </span>
                 <span className="hl-row-label">
-                  {t.label}
-                  {t.soon && <span className="hl-soon">Segera</span>}
+                  {topicLabel(topic)}
+                  {topic.soon && <span className="hl-soon">{t("help.soon")}</span>}
                 </span>
                 <ServiceIcon name="chevron" size={20} className="hl-row-chevron" />
               </>
             );
             return (
-              <li key={t.id} className="hl-topic">
-                {t.href ? (
-                  <Link href={t.href} className="hl-row">
+              <li key={topic.id} className="hl-topic">
+                {topic.href ? (
+                  <Link href={topic.href} className="hl-row">
                     {row}
                   </Link>
                 ) : (
-                  <button type="button" className="hl-row" onClick={() => openTopic(t)}>
+                  <button type="button" className="hl-row" onClick={() => openTopic(topic)}>
                     {row}
                   </button>
                 )}

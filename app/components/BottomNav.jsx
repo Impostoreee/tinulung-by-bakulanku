@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTinulungSession } from "./AuthMenu";
+import { useLanguage } from "./LanguageProvider";
 import ServiceIcon from "./ServiceIcon";
 
 // Menu bawah Tinulung — 5 item floating pill (10 Des 2026, pola Gojek):
@@ -15,14 +16,15 @@ import ServiceIcon from "./ServiceIcon";
 // Ikon berupa SVG inline (bukan emoji/simbol), sesuai doktrin
 // design-doctrine.
 const ITEMS = [
-  { href: "/beranda", label: "Beranda", icon: "home" },
-  { href: "/dashboard/aktivitas", label: "Aktivitas", icon: "activity" },
-  { href: "/dashboard/dompet", label: "Bayar", icon: "wallet", center: true },
-  { href: "/dashboard/chat", label: "Chat", icon: "chat" },
-  { href: "/masuk", label: "Profil", icon: "user" },
+  { href: "/beranda", label: "dash.nav.home", icon: "home" },
+  { href: "/dashboard/aktivitas", label: "dash.nav.activity", icon: "activity" },
+  { href: "/dashboard/dompet", label: "dash.nav.pay", icon: "wallet", center: true },
+  { href: "/dashboard/chat", label: "dash.nav.chat", icon: "chat" },
+  { href: "/masuk", label: "dash.nav.profile", icon: "user" },
 ];
 
 export default function BottomNav() {
+  const { t } = useLanguage();
   const pathname = usePathname();
   const { session, ready } = useTinulungSession();
   // Auth-gated (10 Des 2026): menu bawah HANYA untuk pelanggan
@@ -34,7 +36,7 @@ export default function BottomNav() {
   // Sudah masuk: item kelima jadi "Profil" ke /dashboard/profil,
   // bukan "Masuk" lagi. Belum masuk: "Profil" ke /masuk.
   const items = ready && session
-    ? [...ITEMS.slice(0, 4), { href: "/dashboard/profil", label: "Profil", icon: "user" }]
+    ? [...ITEMS.slice(0, 4), { href: "/dashboard/profil", label: "dash.nav.profile", icon: "user" }]
     : ITEMS;
   const isActive = (it) => {
     if (it.href === "/beranda") return pathname === "/beranda" || pathname === "/";
@@ -53,7 +55,7 @@ export default function BottomNav() {
     return pathname === it.href;
   };
   return (
-    <nav className="bottomnav" aria-label="Menu bawah">
+    <nav className="bottomnav" aria-label={t("dash.nav.menuLabel")}>
       {items.map((it) => (
         <Link
           key={it.href}
@@ -64,7 +66,7 @@ export default function BottomNav() {
           ].filter(Boolean).join(" ")}
         >
           <span className="bn-icon" aria-hidden="true"><ServiceIcon name={it.icon} size={22} /></span>
-          <span>{it.label}</span>
+          <span>{t(it.label)}</span>
         </Link>
       ))}
     </nav>

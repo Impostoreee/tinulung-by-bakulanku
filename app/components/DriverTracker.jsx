@@ -4,6 +4,7 @@ import { MADIUN_CENTER, MADIUN_ZOOM } from "../lib/osm";
 import { apiFetch, TRACK_POLL_MS, customerHeaders } from "../lib/tinulung-api";
 import { useTinulungRealtime } from "../lib/tinulung-realtime-client";
 import FreshnessBadge from "./FreshnessBadge";
+import { useLanguage } from "./LanguageProvider";
 
 // Live tracking driver di halaman detail trip aktif: peta OpenStreetMap
 // (Leaflet, pola yang sama seperti OsmMap) + rute jemput→tujuan +
@@ -55,14 +56,14 @@ function dotIcon(L, color, label) {
 // mengikuti bearing (sudut arah 0–359,9 derajat, 0 = utara) — pola
 // Kemana: Position.angle. Bila bearing belum ada, tampil titik polos.
 // Panah memakai SVG (bukan karakter/emoji) sesuai disiplin ikon UI.
-function driverIcon(L, bearing) {
+function driverIcon(L, bearing, label) {
   const hasBearing = Number.isFinite(bearing);
   const arrow = hasBearing
     ? `<span aria-hidden="true" style="display:block;transform:rotate(${bearing}deg);line-height:0"><svg width="13" height="13" viewBox="0 0 14 14" focusable="false"><polygon points="7,1 13,12 1,12" fill="#fff" /></svg></span>`
     : "";
   return L.divIcon({
     className: "osm-driver-marker",
-    html: `<span title="Posisi driver" style="display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#16a34a;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.45)">${arrow}</span>`,
+    html: `<span title="${label || "Posisi driver"}" style="display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#16a34a;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.45)">${arrow}</span>`,
     iconSize: [26, 26],
     iconAnchor: [13, 13],
   });
@@ -71,6 +72,7 @@ function driverIcon(L, bearing) {
 // Posisi driver diambil dari detail order:
 // d.driver_location = { lat, lng, updated_at, freshness, gps_age_seconds }.
 export default function DriverTracker({ orderId, pickup = null, dest = null, route = null, height = 300 }) {
+  const { t } = useLanguage();
   const elRef = useRef(null);
   const mapRef = useRef(null);
   const layerRef = useRef(null);
@@ -169,11 +171,11 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
     layer.clearLayers();
     const bounds = [];
     if (pickup) {
-      L.marker([pickup.lat, pickup.lon], { icon: dotIcon(L, "#274ba7", "Titik jemput") }).addTo(layer);
+      L.marker([pickup.lat, pickup.lon], { icon: dotIcon(L, "#274ba7", t("dash.tracker.pickupLabel")) }).addTo(layer);
       bounds.push([pickup.lat, pickup.lon]);
     }
     if (dest) {
-      L.marker([dest.lat, dest.lon], { icon: dotIcon(L, "#e11d48", "Tujuan") }).addTo(layer);
+      L.marker([dest.lat, dest.lon], { icon: dotIcon(L, "#e11d48", t("dash.tracker.destLabel")) }).addTo(layer);
       bounds.push([dest.lat, dest.lon]);
     }
     if (route && route.length > 1) {
@@ -197,12 +199,12 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
     const L = window.L;
     const to = { lat: driverPos.lat, lon: driverPos.lon };
     if (!markerRef.current) {
-      markerRef.current = L.marker([to.lat, to.lon], { icon: driverIcon(L, driverPos.bearing) }).addTo(layer);
+      markerRef.current = L.marker([to.lat, to.lon], { icon: driverIcon(L, driverPos.bearing, t("dash.tracker.driverLabel")) }).addTo(layer);
       posRef.current = to;
       map.panTo([to.lat, to.lon]);
       return;
     }
-    markerRef.current.setIcon(driverIcon(L, driverPos.bearing));
+    markerRef.current.setIcon(driverIcon(L, driverPos.bearing, t("dash.tracker.driverLabel")));
     const from = posRef.current || to;
     const start = performance.now();
     const duration = 1000;
@@ -222,47 +224,47 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
   return (
     <div className="tracker-box">
       <div className="tracker-head">
-        <h3 style={{ margin: 0 }}>Posisi driver</h3>
+        <h3 style={{ margin: 0 }}>{t("dash.tracker.title")}</h3>
         {driverPos ? (
           <>
             <FreshnessBadge updatedAt={driverPos.updated_at} />
             <span className="badge" style={{ background: "#eef2f9", color: "#5b6b8c" }}>
-              {connected ? "Live" : transport === "polling" ? "Diperbarui berkala" : "Menghubungkan…"}
+              {connected ? t("dash.tracker.live") : transport === "polling" ? t("dash.tracker.polling") : t("dash.tracker.connecting")}
             </span>
           </>
         ) : driverAssigned ? (
-          <span className="badge" style={{ background: "#e8f7ee", color: "#0a7d3b" }}>Driver sudah ditugaskan</span>
+          <span className="badge" style={{ background: "#e8f7ee", color: "#0a7d3b" }}>{t("dash.tracker.assigned")}</span>
         ) : (
-          <span className="badge" style={{ background: "#eef2f9", color: "#5b6b8c" }}>Menunggu driver…</span>
+          <span className="badge" style={{ background: "#eef2f9", color: "#5b6b8c" }}>{t("dash.tracker.waiting")}</span>
         )}
       </div>
       <div className="osm-map-wrap" style={{ height, marginTop: "0.75rem" }}>
         <div ref={elRef} className="osm-map" style={{ height: "100%" }} />
         {status === "loading" && (
-          <div className="osm-loading"><span className="osm-spinner" aria-hidden="true" />Memuat peta…</div>
+          <div className="osm-loading"><span className="osm-spinner" aria-hidden="true" />{t("dash.tracker.loadingMap")}</div>
         )}
         {status === "failed" && (
           <div className="osm-failed">
-            <p>Peta belum bisa dimuat — cek koneksimu, lalu coba lagi.</p>
-            <button type="button" onClick={() => window.location.reload()}>Muat ulang peta</button>
+            <p>{t("dash.tracker.mapFailed")}</p>
+            <button type="button" onClick={() => window.location.reload()}>{t("dash.tracker.reloadMap")}</button>
           </div>
         )}
       </div>
       {!driverPos && !apiDown && !driverAssigned && (
-        <p className="sheet-hint" style={{ marginTop: "0.75rem" }}>Driver belum ditemukan. Peta akan menampilkan posisi driver begitu ia menerima pesananmu.</p>
+        <p className="sheet-hint" style={{ marginTop: "0.75rem" }}>{t("dash.tracker.noDriver")}</p>
       )}
       {!driverPos && !apiDown && driverAssigned && (
-        <p className="sheet-hint" style={{ marginTop: "0.75rem" }}>Driver sudah ditugaskan dan sedang menuju titik jemput. Menunggu lokasi pertama dari driver — pin akan muncul di peta begitu driver membagikan lokasinya.</p>
+        <p className="sheet-hint" style={{ marginTop: "0.75rem" }}>{t("dash.tracker.waitingLoc")}</p>
       )}
       {driverPos && !apiDown && (
         <p className="sheet-hint" style={{ marginTop: "0.75rem" }}>
           {connected
-            ? "Posisi driver diperbarui langsung."
-            : "Posisi driver diperbarui berkala — realtime belum aktif, jadi pembaruan bisa terlambat beberapa detik."}
+            ? t("dash.tracker.liveNote")
+            : t("dash.tracker.pollNote")}
         </p>
       )}
       {apiDown && (
-        <p className="sheet-hint" style={{ marginTop: "0.75rem" }}>Pelacakan langsung belum tersambung — layanan lokasi driver belum aktif.</p>
+        <p className="sheet-hint" style={{ marginTop: "0.75rem" }}>{t("dash.tracker.apiDown")}</p>
       )}
     </div>
   );

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getSession } from "../../../lib/dashboard";
 import ServiceIcon from "../../../components/ServiceIcon";
+import { useLanguage } from "../../../components/LanguageProvider";
 
 // Halaman "Punya kode promo?" — pola halaman kode promo aplikasi
 // ojek referensi (tombol kembali bundar + ilustrasi tiket + judul
@@ -21,6 +22,7 @@ import ServiceIcon from "../../../components/ServiceIcon";
 // kode promo pertama, validasi ini yang diganti ke API sungguhan.
 
 export default function DashboardPromoKode() {
+  const { t } = useLanguage();
   const router = useRouter();
   const [code, setCode] = useState("");
   const [error, setError] = useState(false);
@@ -39,7 +41,7 @@ export default function DashboardPromoKode() {
 
   return (
     <div className="pr-code-page">
-      <Link href="/dashboard/promo" className="pr-code-back" aria-label="Kembali ke Promo">
+      <Link href="/dashboard/promo" className="pr-code-back" aria-label={t("dash.promocode.back")}>
         <ServiceIcon name="back" size={24} />
       </Link>
 
@@ -60,8 +62,8 @@ export default function DashboardPromoKode() {
         </g>
       </svg>
 
-      <h1 className="pr-code-title">Punya kode promo?</h1>
-      <p className="pr-code-sub">Masukkan kode promonya di sini ya.</p>
+      <h1 className="pr-code-title">{t("dash.promocode.title")}</h1>
+      <p className="pr-code-sub">{t("dash.promocode.sub")}</p>
 
       <div className="pr-code-field">
         <input
@@ -74,7 +76,7 @@ export default function DashboardPromoKode() {
           onKeyDown={(e) => {
             if (e.key === "Enter") validate();
           }}
-          aria-label="Kode promo"
+          aria-label={t("dash.promocode.inputLabel")}
           autoCapitalize="characters"
           autoComplete="off"
           autoFocus
@@ -83,7 +85,7 @@ export default function DashboardPromoKode() {
           <button
             type="button"
             className="pr-code-clear"
-            aria-label="Hapus kode"
+            aria-label={t("dash.promocode.clear")}
             onClick={() => {
               setCode("");
               setError(false);
@@ -98,7 +100,7 @@ export default function DashboardPromoKode() {
       </div>
       {error && (
         <p className="pr-code-error" role="alert">
-          Kodenya gak berlaku. Pastiin kamu ketik kode yang benar, ya.
+          {t("dash.promocode.error")}
         </p>
       )}
 
@@ -108,7 +110,7 @@ export default function DashboardPromoKode() {
         disabled={!code.trim()}
         onClick={validate}
       >
-        Validasi kodemu
+        {t("dash.promocode.validate")}
       </button>
     </div>
   );

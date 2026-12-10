@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import ServiceIcon from "./ServiceIcon";
+import { useLanguage } from "./LanguageProvider";
+import LanguageSheet from "./LanguageSheet";
 import {
   GOOGLE_CLIENT_ID,
   getAccount,
@@ -76,40 +78,40 @@ function passwordCheck(pw) {
   return { len: s.length >= 8, mix: /[A-Za-z]/.test(s) && /\d/.test(s) };
 }
 
-function errNama(v) {
-  return String(v ?? "").trim() ? "" : "Nama lengkap wajib diisi.";
+function errNama(v, t) {
+  return String(v ?? "").trim() ? "" : t("auth.err.nameRequired");
 }
-function errEmail(v) {
+function errEmail(v, t) {
   const s = String(v ?? "").trim();
-  if (!s) return "Email wajib diisi.";
-  return EMAIL_RE.test(s) ? "" : "Format email tidak valid. Contoh: nama@email.com";
+  if (!s) return t("auth.err.emailRequired");
+  return EMAIL_RE.test(s) ? "" : t("auth.err.emailInvalid");
 }
-function errHp(v) {
+function errHp(v, t) {
   const s = String(v ?? "").trim();
-  if (!s) return "Nomor HP wajib diisi.";
-  return normalizePhoneClient(s) ? "" : "Nomor HP tidak valid. Contoh: 0812xxxx";
+  if (!s) return t("auth.err.phoneRequired");
+  return normalizePhoneClient(s) ? "" : t("auth.err.phoneInvalid");
 }
 // Masuk: server hanya memeriksa panjang (>= 8) + kecocokan hash —
 // campuran huruf+angka TIDAK dipaksa di sini supaya akun lama yang
 // kata sandinya tanpa angka tetap bisa masuk.
-function errPasswordMasuk(v) {
-  if (!v) return "Kata sandi wajib diisi.";
-  return String(v).length >= 8 ? "" : "Kata sandi minimal 8 karakter.";
+function errPasswordMasuk(v, t) {
+  if (!v) return t("auth.err.passwordRequired");
+  return String(v).length >= 8 ? "" : t("auth.err.passwordMin");
 }
 // Daftar: min 8 karakter + huruf + angka (sesuai syarat yang
 // ditampilkan di panel reset kata sandi).
-function errPasswordDaftar(v) {
-  if (!v) return "Kata sandi wajib diisi.";
+function errPasswordDaftar(v, t) {
+  if (!v) return t("auth.err.passwordRequired");
   const c = passwordCheck(v);
-  if (!c.len) return "Kata sandi minimal 8 karakter.";
-  if (!c.mix) return "Kata sandi harus ada huruf dan angka.";
+  if (!c.len) return t("auth.err.passwordMin");
+  if (!c.mix) return t("auth.err.passwordMix");
   return "";
 }
 
 // Pesan error server yang teknis (nama env/tabel) JANGAN pernah tampil
 // ke pengguna — ganti kalimat yang dimengerti. Pesan server yang sudah
 // ramah (mis. "Email atau kata sandi salah.") diteruskan apa adanya.
-function friendlyServerError(res) {
+function friendlyServerError(res, t) {
   const raw = String(res?.error || "");
   if (
     res?.status === 503 ||
@@ -118,9 +120,9 @@ function friendlyServerError(res) {
     /DATABASE_URL|tinulung_|belum dikonfigurasi|NOT_CONFIGURED|SEND_FAILED/i.test(raw) ||
     raw === "Kesalahan server."
   ) {
-    return "Layanan masuk sedang bermasalah, coba lagi sebentar lagi.";
+    return t("auth.err.serviceDown");
   }
-  return raw || "Tidak bisa masuk. Coba lagi.";
+  return raw || t("auth.err.generic");
 }
 
 // ---------- lapisan sambutan ala onboarding aplikasi ojek
@@ -131,31 +133,13 @@ function friendlyServerError(res) {
 // dengan Akun Lain") adalah lapisan atas di /masuk dan /daftar;
 // form lama (email + Google + OTP + reset) tetap utuh di stage
 // "form" dan dibuka lewat "Lanjut dengan Akun Lain".
+// Judul + sub tiap slide ada di kamus (auth.slide.<key>.title/.sub);
+// di sini hanya kunci + jenis ilustrasi.
 const SLIDES = [
-  {
-    key: "welcome",
-    title: "Selamat datang di Tinulung!",
-    sub: "Layanan ojek online di Karesidenan Madiun. Siap antar kebutuhanmu, kapan pun, di mana pun.",
-    art: "hero",
-  },
-  {
-    key: "transport",
-    title: "Transportasi & logistik",
-    sub: "Antar kamu jalan atau ambil barang, tinggal pesan saja.",
-    art: "transport",
-  },
-  {
-    key: "shop",
-    title: "Beli makanan & belanja",
-    sub: "Belanja di toko pilihanmu lewat T-Mart dan T-Shop; T-Food segera hadir.",
-    art: "shop",
-  },
-  {
-    key: "pay",
-    title: "Pembayaran",
-    sub: "Bayar tunai, QRIS, atau Saldo Bakulanku.",
-    art: "pay",
-  },
+  { key: "welcome", art: "hero" },
+  { key: "transport", art: "transport" },
+  { key: "shop", art: "shop" },
+  { key: "pay", art: "pay" },
 ];
 
 // Inisial nama untuk avatar lingkaran (foto Google tidak tersimpan
@@ -361,9 +345,9 @@ function ArtPay() {
   );
 }
 
-function SlideArt({ art }) {
+function SlideArt({ art, alt }) {
   if (art === "hero") {
-    return <img src="/hero-banner.jpg" alt="Ilustrasi Tinulung" className="ao-art-img" />;
+    return <img src="/hero-banner.jpg" alt={alt} className="ao-art-img" />;
   }
   if (art === "transport") return <ArtTransport />;
   if (art === "shop") return <ArtShop />;
@@ -372,6 +356,7 @@ function SlideArt({ art }) {
 
 export default function DashboardAuth({ mode, authBase = "/dashboard", initialStage = "welcome" }) {
   const isLogin = mode === "masuk";
+  const { lang, t } = useLanguage();
   const router = useRouter();
   const [nama, setNama] = useState("");
   const [email, setEmail] = useState("");
@@ -431,6 +416,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
   // Splash singkat di /masuk (lihat efek di bawah).
   const [splash, setSplash] = useState(false);
   const [showAccountSheet, setShowAccountSheet] = useState(false);
+  const [showLangSheet, setShowLangSheet] = useState(false);
   // Akun terakhir dari cache tampilan (localStorage
   // 'tinulung-account': nama/email/HP) — BUKAN bukti login; hanya
   // untuk pill akun di layar sambutan. Tidak pernah di-hardcode.
@@ -521,10 +507,10 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
   async function handleGoogleCredential(res) {
     // id_token diverifikasi server (POST /auth/google) — payload
     // JWT tidak lagi dipercaya dari hasil decode klien.
-    say("Memverifikasi login Google…");
+    say(t("auth.status.verifyingGoogle"));
     const r = await postAuth("/auth/google", { id_token: res.credential || "" });
     if (!r.ok || !r.data?.user) {
-      say(friendlyServerError(r), true);
+      say(friendlyServerError(r, t), true);
       return;
     }
     const u = r.data.user;
@@ -727,11 +713,11 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
   // true bila prompt dibuka, false bila GSI belum siap — dipakai
   // sheet pilih akun supaya kegagalan tidak diam.
   function googleFallback() {
-    say("Membuka pilihan akun Google…");
+    say(t("auth.status.openingGoogle"));
     try {
       const g = window.google?.accounts?.id;
       if (!g) {
-        say("Tombol Google belum bisa dimuat. Periksa koneksi lalu coba lagi.", true);
+        say(t("auth.status.googleFailed"), true);
         return false;
       }
       if (!gisInitDone.current) {
@@ -742,7 +728,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
       g.prompt();
       return true;
     } catch {
-      say("Tombol Google belum bisa dimuat. Coba pakai email.", true);
+      say(t("auth.status.googleFailedEmail"), true);
       return false;
     }
   }
@@ -750,38 +736,38 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
   // Validasi form email sebelum submit; error tampil inline per kolom.
   function validateEmailForm() {
     const errs = isLogin
-      ? { email: errEmail(email), password: errPasswordMasuk(password) }
+      ? { email: errEmail(email, t), password: errPasswordMasuk(password, t) }
       : {
-          nama: errNama(nama),
-          hp: errHp(hp),
-          email: errEmail(email),
-          password: errPasswordDaftar(password),
+          nama: errNama(nama, t),
+          hp: errHp(hp, t),
+          email: errEmail(email, t),
+          password: errPasswordDaftar(password, t),
         };
     setErrors(errs);
     return errs;
   }
 
   const emailFormValid = isLogin
-    ? agree && !errEmail(email) && !errPasswordMasuk(password)
+    ? agree && !errEmail(email, t) && !errPasswordMasuk(password, t)
     : agree &&
-      !errNama(nama) &&
-      !errHp(hp) &&
-      !errEmail(email) &&
-      !errPasswordDaftar(password);
+      !errNama(nama, t) &&
+      !errHp(hp, t) &&
+      !errEmail(email, t) &&
+      !errPasswordDaftar(password, t);
 
   async function submit(e) {
     e.preventDefault();
     setTried(true);
     const errs = validateEmailForm();
     if (Object.values(errs).some(Boolean)) {
-      say("Masih ada kolom yang belum benar. Periksa lagi.", true);
+      say(t("auth.status.formInvalid"), true);
       return;
     }
     if (!agree) {
-      say("Centang dulu persetujuan Syarat & Ketentuan dan Kebijakan Privasi.", true);
+      say(t("auth.status.agreeRequired"), true);
       return;
     }
-    say(isLogin ? "Masuk…" : "Membuat akun…");
+    say(isLogin ? t("auth.status.signingIn") : t("auth.status.creatingAccount"));
     const r = await postAuth("/auth/email", {
       mode: isLogin ? "masuk" : "daftar",
       email: email.trim(),
@@ -790,7 +776,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
       phone: isLogin ? undefined : hp.trim(),
     });
     if (!r.ok || !r.data?.user) {
-      say(friendlyServerError(r), true);
+      say(friendlyServerError(r, t), true);
       return;
     }
     const u = r.data.user;
@@ -799,25 +785,25 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
 
   async function requestOtpCode(e) {
     e.preventDefault();
-    if (!otpPhone.trim()) { say("Isi nomor HP dulu (contoh: 0812xxxx).", true); return; }
-    if (!normalizePhoneClient(otpPhone)) { say("Nomor HP tidak valid. Contoh: 0812xxxx", true); return; }
+    if (!otpPhone.trim()) { say(t("auth.status.fillPhone"), true); return; }
+    if (!normalizePhoneClient(otpPhone)) { say(t("auth.status.phoneInvalid"), true); return; }
     setOtpBusy(true);
-    say("Mengirim kode OTP lewat WhatsApp…");
+    say(t("auth.status.sendingOtp"));
     const r = await postAuth("/auth/otp/request", { phone: otpPhone.trim() });
     setOtpBusy(false);
-    if (!r.ok) { say(friendlyServerError(r), true); return; }
+    if (!r.ok) { say(friendlyServerError(r, t), true); return; }
     setOtpSent(true);
-    say("Kode OTP dikirim lewat WhatsApp — berlaku 5 menit.");
+    say(t("auth.status.otpSent"));
   }
 
   async function verifyOtpCode(e) {
     e.preventDefault();
-    if (otpCode.replace(/\D/g, "").length !== 6) { say("Kode OTP 6 digit.", true); return; }
+    if (otpCode.replace(/\D/g, "").length !== 6) { say(t("auth.status.otp6"), true); return; }
     setOtpBusy(true);
-    say("Memeriksa kode…");
+    say(t("auth.status.checking"));
     const r = await postAuth("/auth/otp/verify", { phone: otpPhone.trim(), code: otpCode });
     setOtpBusy(false);
-    if (!r.ok || !r.data?.user) { say(friendlyServerError(r), true); return; }
+    if (!r.ok || !r.data?.user) { say(friendlyServerError(r, t), true); return; }
     const u = r.data.user;
     saveSession(u.name || u.phone, u.email || "", u.phone || "", "otp");
   }
@@ -828,33 +814,33 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
   // terdaftar — tanpa endpoint/migrasi baru.
   async function requestRegOtp(e) {
     e.preventDefault();
-    const errs = { nama: errNama(regName), hp: errHp(regPhone) };
+    const errs = { nama: errNama(regName, t), hp: errHp(regPhone, t) };
     setRegErrors(errs);
     if (errs.nama || errs.hp) {
-      say("Periksa lagi nama dan nomor HP.", true);
+      say(t("auth.status.checkReg"), true);
       return;
     }
     setRegBusy(true);
-    say("Mengirim kode OTP lewat WhatsApp…");
+    say(t("auth.status.sendingOtp"));
     const r = await postAuth("/auth/otp/request", { phone: regPhone.trim() });
     setRegBusy(false);
-    if (!r.ok) { say(friendlyServerError(r), true); return; }
+    if (!r.ok) { say(friendlyServerError(r, t), true); return; }
     setRegSent(true);
-    say("Kode OTP dikirim lewat WhatsApp — berlaku 5 menit.");
+    say(t("auth.status.otpSent"));
   }
 
   async function verifyRegOtp(e) {
     e.preventDefault();
-    if (regCode.replace(/\D/g, "").length !== 6) { say("Kode OTP 6 digit.", true); return; }
+    if (regCode.replace(/\D/g, "").length !== 6) { say(t("auth.status.otp6"), true); return; }
     setRegBusy(true);
-    say("Memeriksa kode…");
+    say(t("auth.status.checking"));
     const r = await postAuth("/auth/otp/verify", {
       phone: regPhone.trim(),
       code: regCode,
       name: regName.trim(),
     });
     setRegBusy(false);
-    if (!r.ok || !r.data?.user) { say(friendlyServerError(r), true); return; }
+    if (!r.ok || !r.data?.user) { say(friendlyServerError(r, t), true); return; }
     const u = r.data.user;
     saveSession(u.name || regName.trim(), u.email || "", u.phone || "", "otp");
   }
@@ -864,28 +850,28 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
   // SELALU generik (akun ada/tidak ada sama saja) — tampilkan apa adanya.
   async function requestResetCode(e) {
     e.preventDefault();
-    if (!resetIdentifier.trim()) { say("Isi email atau nomor HP akunmu dulu.", true); return; }
+    if (!resetIdentifier.trim()) { say(t("auth.status.fillIdentifier"), true); return; }
     setResetBusy(true);
-    say("Meminta kode reset…");
+    say(t("auth.status.requestingReset"));
     const r = await postAuth("/auth/password-reset/request", { identifier: resetIdentifier.trim() });
     setResetBusy(false);
-    if (!r.ok) { say(friendlyServerError(r), true); return; }
+    if (!r.ok) { say(friendlyServerError(r, t), true); return; }
     setResetStep(2);
-    say(r.data?.message || "Kode reset dikirim bila akun itu ada. Berlaku 5 menit.");
+    say(r.data?.message || t("auth.status.resetSentFallback"));
   }
 
   // Langkah 2: verifikasi OTP reset -> terima token reset sekali pakai.
   async function verifyResetCode(e) {
     e.preventDefault();
-    if (resetCode.replace(/\D/g, "").length !== 6) { say("Kode reset 6 digit.", true); return; }
+    if (resetCode.replace(/\D/g, "").length !== 6) { say(t("auth.status.reset6"), true); return; }
     setResetBusy(true);
-    say("Memeriksa kode reset…");
+    say(t("auth.status.checkingReset"));
     const r = await postAuth("/auth/password-reset/verify", { identifier: resetIdentifier.trim(), code: resetCode });
     setResetBusy(false);
-    if (!r.ok || !r.data?.reset_token) { say(friendlyServerError(r), true); return; }
+    if (!r.ok || !r.data?.reset_token) { say(friendlyServerError(r, t), true); return; }
     setResetToken(r.data.reset_token);
     setResetStep(3);
-    say("Kode benar. Masukkan kata sandi baru.");
+    say(t("auth.status.resetCodeOk"));
   }
 
   // Langkah 3: kata sandi baru (2x). Server yang memvalidasi; klien hanya
@@ -899,20 +885,20 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
 
   async function confirmReset(e) {
     e.preventDefault();
-    if (newPassword.length < 8) { say("Kata sandi baru minimal 8 karakter.", true); return; }
-    if (newPassword !== newPasswordConfirm) { say("Konfirmasi kata sandi tidak cocok.", true); return; }
+    if (newPassword.length < 8) { say(t("auth.status.newPasswordMin"), true); return; }
+    if (newPassword !== newPasswordConfirm) { say(t("auth.status.passwordMismatch"), true); return; }
     setResetBusy(true);
-    say("Mengubah kata sandi…");
+    say(t("auth.status.changingPassword"));
     const r = await postAuth("/auth/password-reset/confirm", {
       reset_token: resetToken,
       password: newPassword,
       password_confirm: newPasswordConfirm,
     });
     setResetBusy(false);
-    if (!r.ok) { say(friendlyServerError(r), true); return; }
+    if (!r.ok) { say(friendlyServerError(r, t), true); return; }
     setResetToken("");
     setResetDone(true);
-    say(r.data?.message || "Kata sandi berhasil diubah. Masuk dengan kata sandi baru.");
+    say(r.data?.message || t("auth.status.passwordChangedFallback"));
   }
 
   function closeReset() {
@@ -986,8 +972,8 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
     else setRegCode(v);
   };
   const phoneBusy = isLogin ? otpBusy : regBusy;
-  const phoneErr = phoneTouched ? errHp(phoneValue) : "";
-  const phoneValid = !errHp(phoneValue) && (isLogin || !errNama(regName));
+  const phoneErr = phoneTouched ? errHp(phoneValue, t) : "";
+  const phoneValid = !errHp(phoneValue, t) && (isLogin || !errNama(regName, t));
 
   // "Lanjut" di layar nomor HP: kirim OTP (alur yang sudah ada).
   function submitPhone(e) {
@@ -1036,7 +1022,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
           className="ao-splash"
           onClick={dismissSplash}
           role="button"
-          aria-label="Lanjut ke sambutan"
+          aria-label={t("auth.splash.continue")}
           tabIndex={0}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") dismissSplash();
@@ -1052,9 +1038,9 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
       {stage === "welcome" && (
         <div className="ao-wrap">
           <div className="ao-top">
-            <span className="ao-lang">
-              <ServiceIcon name="languages" size={18} /> Bahasa Indonesia
-            </span>
+            <button type="button" className="ao-lang" onClick={() => setShowLangSheet(true)} aria-label={t("auth.lang.choose")}>
+              <ServiceIcon name="languages" size={18} /> {lang === "en" ? t("auth.lang.en") : t("auth.lang.id")}
+            </button>
           </div>
           <div
             className="ao-carousel"
@@ -1062,26 +1048,26 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
             onTouchEnd={onCarouselTouchEnd}
           >
             <div className="ao-art">
-              <SlideArt art={SLIDES[slide].art} />
+              <SlideArt art={SLIDES[slide].art} alt={t("auth.slide.artAlt")} />
             </div>
-            <h1 className="ao-slide-title">{SLIDES[slide].title}</h1>
-            <p className="ao-slide-sub">{SLIDES[slide].sub}</p>
-            <div className="ao-dots" role="tablist" aria-label="Slide sambutan">
+            <h1 className="ao-slide-title">{t("auth.slide." + SLIDES[slide].key + ".title")}</h1>
+            <p className="ao-slide-sub">{t("auth.slide." + SLIDES[slide].key + ".sub")}</p>
+            <div className="ao-dots" role="tablist" aria-label={t("auth.carousel.label")}>
               {SLIDES.map((s, i) => (
                 <button
                   key={s.key}
                   type="button"
                   className={`ao-dot${i === slide ? " on" : ""}`}
-                  aria-label={`Slide ${i + 1}: ${s.title}`}
+                  aria-label={t("auth.carousel.slideLabel").replace("{n}", String(i + 1)).replace("{title}", t("auth.slide." + s.key + ".title"))}
                   onClick={() => setSlide(i)}
                 />
               ))}
             </div>
           </div>
           <p className="ao-consent">
-            Dengan melanjutkan, saya setuju data pribadi saya diproses sesuai{" "}
-            <Link href="/ketentuan-layanan">Ketentuan Layanan</Link> &amp;{" "}
-            <Link href="/tanya-jawab">Pemberitahuan Privasi Tinulung</Link>.
+            {t("auth.welcome.consentBefore")}{" "}
+            <Link href="/ketentuan-layanan">{t("auth.welcome.terms")}</Link> &amp;{" "}
+            <Link href="/tanya-jawab">{t("auth.welcome.privacy")}</Link>.
           </p>
           <button type="button" className="ao-account" onClick={onAccountPill}>
             {lastAccount?.hp ? (
@@ -1100,18 +1086,18 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
                   <ServiceIcon name="smartphone" size={22} />
                 </span>
                 <span className="ao-account-text">
-                  <span className="ao-account-name">Masuk pakai nomor HP</span>
-                  <span className="ao-account-phone">Kode OTP dikirim lewat WhatsApp</span>
+                  <span className="ao-account-name">{t("auth.welcome.phoneTitle")}</span>
+                  <span className="ao-account-phone">{t("auth.welcome.phoneSub")}</span>
                 </span>
               </>
             )}
             <ServiceIcon name="chevron" size={24} className="ao-account-chev" />
           </button>
           <div className="ao-or">
-            <span>atau</span>
+            <span>{t("auth.common.or")}</span>
           </div>
           <button type="button" className="btn btn-ghost ao-other" onClick={openForm}>
-            Lanjut dengan Akun Lain
+            {t("auth.welcome.otherAccount")}
           </button>
           {msg && (
             <p role="alert" className={msgError ? "auth-msg auth-msg-error" : "auth-msg auth-msg-info"}>
@@ -1127,7 +1113,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
             <button
               type="button"
               className="ao-back"
-              aria-label="Kembali ke sambutan"
+              aria-label={t("auth.common.backToWelcome")}
               onClick={() => {
                 say("");
                 setStage("welcome");
@@ -1136,36 +1122,36 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
               <ServiceIcon name="back" size={24} />
             </button>
             <span className="ao-phone-top-right">
-              <Link href="/tanya-jawab" className="ao-help" aria-label="Bantuan">
+              <Link href="/tanya-jawab" className="ao-help" aria-label={t("auth.phone.help")}>
                 <ServiceIcon name="help" size={24} />
               </Link>
-              <span className="ao-lang">
-                <ServiceIcon name="languages" size={18} /> Bahasa Indonesia
-              </span>
+              <button type="button" className="ao-lang" onClick={() => setShowLangSheet(true)} aria-label={t("auth.lang.choose")}>
+                <ServiceIcon name="languages" size={18} /> {lang === "en" ? t("auth.lang.en") : t("auth.lang.id")}
+              </button>
             </span>
           </div>
           {!phoneSent ? (
             <>
-              <h1 className="ao-phone-title">Masukkan nomor HP</h1>
+              <h1 className="ao-phone-title">{t("auth.phone.title")}</h1>
               <p className="ao-phone-sub">
-                Nomor HP kamu akan dipakai untuk proses verifikasi dan masuk ke akun Tinulung
+                {t("auth.phone.sub")}
               </p>
               <form onSubmit={submitPhone} noValidate>
                 {!isLogin && (
                   <div className={`field${regErrors.nama ? " invalid" : ""}`}>
                     <label htmlFor="ao-nama">
-                      Nama lengkap<span className="ao-required">*</span>
+                      {t("auth.common.nameLabel")}<span className="ao-required">*</span>
                     </label>
                     <input
                       id="ao-nama"
                       value={regName}
-                      placeholder="Contoh: Budi Santoso"
+                      placeholder={t("auth.common.namePlaceholder")}
                       autoComplete="name"
                       onChange={(e) => {
                         setRegName(e.target.value);
                         setRegErrors((er) => ({ ...er, nama: "" }));
                       }}
-                      onBlur={() => setRegErrors((er) => ({ ...er, nama: errNama(regName) }))}
+                      onBlur={() => setRegErrors((er) => ({ ...er, nama: errNama(regName, t) }))}
                     />
                     {regErrors.nama && (
                       <p className="field-error" role="alert">
@@ -1176,7 +1162,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
                 )}
                 <div className={`ao-field${phoneErr || (!isLogin && regErrors.hp) ? " invalid" : ""}`}>
                   <label htmlFor="ao-hp">
-                    Nomor HP<span className="ao-required">*</span>
+                    {t("auth.phone.phoneLabel")}<span className="ao-required">*</span>
                   </label>
                   <div className="ao-phone-row">
                     <span className="ao-cc">
@@ -1185,7 +1171,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
                     <input
                       id="ao-hp"
                       value={phoneValue}
-                      placeholder="812xxxx"
+                      placeholder={t("auth.phone.phonePlaceholder")}
                       inputMode="tel"
                       autoComplete="tel"
                       onChange={(e) => setPhoneValue(e.target.value)}
@@ -1200,29 +1186,29 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
                 </div>
                 <p>
                   <Link href="/tanya-jawab" className="ao-trouble">
-                    Ada kendala atau lupa nomor?
+                    {t("auth.phone.trouble")}
                   </Link>
                 </p>
                 <button className="btn ao-continue" type="submit" disabled={phoneBusy || !phoneValid}>
-                  {phoneBusy ? "Mengirim…" : "Lanjut"}
+                  {phoneBusy ? t("auth.common.sending") : t("auth.phone.continue")}
                 </button>
               </form>
               <div className="ao-or">
-                <span>atau</span>
+                <span>{t("auth.common.or")}</span>
               </div>
               <button type="button" className="btn btn-ghost ao-google" onClick={googleFallback}>
-                <GoogleG /> Lanjut dengan Google
+                <GoogleG /> {t("auth.common.continueGoogle")}
               </button>
             </>
           ) : (
             <>
-              <h1 className="ao-phone-title">Masukkan kode OTP</h1>
+              <h1 className="ao-phone-title">{t("auth.phone.otpTitle")}</h1>
               <p className="ao-phone-sub">
-                Kode 6 digit dikirim lewat WhatsApp ke {displayPhone(phoneValue)} — berlaku 5 menit.
+                {t("auth.phone.otpSub").replace("{phone}", displayPhone(phoneValue))}
               </p>
               <form onSubmit={submitCode} noValidate>
                 <div className="ao-field">
-                  <label htmlFor="ao-otp">Kode OTP</label>
+                  <label htmlFor="ao-otp">{t("auth.phone.otpLabel")}</label>
                   <input
                     id="ao-otp"
                     value={codeValue}
@@ -1238,12 +1224,12 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
                   type="submit"
                   disabled={phoneBusy || codeValue.replace(/\D/g, "").length !== 6}
                 >
-                  {phoneBusy ? "Memeriksa…" : "Verifikasi"}
+                  {phoneBusy ? t("auth.common.checking") : t("auth.phone.verify")}
                 </button>
               </form>
               <p className="ao-code-links">
                 <button type="button" className="link-btn" onClick={resendCode}>
-                  Kirim ulang kode
+                  {t("auth.phone.resend")}
                 </button>
                 {" · "}
                 <button
@@ -1254,7 +1240,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
                     resendCode();
                   }}
                 >
-                  Ganti nomor HP
+                  {t("auth.phone.changeNumber")}
                 </button>
               </p>
             </>
@@ -1269,92 +1255,92 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
       )}
       {stage === "form" && (
       <>
-      <button type="button" className="ao-form-back" aria-label="Kembali ke sambutan" onClick={() => { say(""); setStage("welcome"); }}>
+      <button type="button" className="ao-form-back" aria-label={t("auth.common.backToWelcome")} onClick={() => { say(""); setStage("welcome"); }}>
         <ServiceIcon name="back" size={22} />
       </button>
       <img src="/tinulung-logo-hd.png" alt="Tinulung" className="ao-form-logo" />
-      <h1>{isLogin ? "Masuk ke akunmu" : "Buat akunmu"}</h1>
+      <h1>{isLogin ? t("auth.form.loginTitle") : t("auth.form.signupTitle")}</h1>
       <p className="lead">
         {isLogin
-          ? "Masuk ke dashboard pelanggan Tinulung — pesan T-Bike, T-Car, T-Delivere, dan T-Food di Karesidenan Madiun."
-          : "Daftar ke dashboard pelanggan Tinulung — satu akun untuk toko Bakulanku dan Tinulung, dengan nama Google dan dompet yang sama."}
+          ? t("auth.form.loginLead")
+          : t("auth.form.signupLead")}
       </p>
       <div className="card auth-card">
         <div ref={googleBtn} className="google-btn" />
         {!googleReady && !googleFailed && (
           <div className="google-skeleton" role="status">
             <span className="spin" aria-hidden="true" />
-            Memuat tombol Google…
+            {t("auth.form.loadingGoogle")}
           </div>
         )}
         {googleFailed && (
           <button type="button" className="btn btn-ghost" style={{ width: "100%", marginBottom: "0.5rem" }} onClick={googleFallback}>
-            Lanjutkan dengan Google
+            {t("auth.form.continueGoogle")}
           </button>
         )}
-        <p style={{ textAlign: "center", color: "#5b6b8c" }}>— atau pakai email —</p>
+        <p style={{ textAlign: "center", color: "#5b6b8c" }}>{t("auth.form.orEmail")}</p>
         <form onSubmit={submit} noValidate>
           {!isLogin && (
             <>
               <div className={`field${showFieldError("nama") ? " invalid" : ""}`}>
-                <label htmlFor="auth-nama">Nama lengkap</label>
+                <label htmlFor="auth-nama">{t("auth.common.nameLabel")}</label>
                 <input
-                  id="auth-nama" value={nama} placeholder="Contoh: Budi Santoso" autoComplete="name"
+                  id="auth-nama" value={nama} placeholder={t("auth.common.namePlaceholder")} autoComplete="name"
                   onChange={(e) => { setNama(e.target.value); clearFieldError("nama"); }}
-                  onBlur={() => touchField("nama", errNama(nama))}
+                  onBlur={() => touchField("nama", errNama(nama, t))}
                 />
                 {showFieldError("nama") && <p className="field-error" role="alert">{errors.nama}</p>}
               </div>
               <div className={`field${showFieldError("hp") ? " invalid" : ""}`}>
-                <label htmlFor="auth-hp">No. HP / WhatsApp</label>
+                <label htmlFor="auth-hp">{t("auth.common.phoneLabel")}</label>
                 <input
-                  id="auth-hp" value={hp} placeholder="0812xxxx" inputMode="tel" autoComplete="tel"
+                  id="auth-hp" value={hp} placeholder={t("auth.common.phonePlaceholder")} inputMode="tel" autoComplete="tel"
                   onChange={(e) => { setHp(e.target.value); clearFieldError("hp"); }}
-                  onBlur={() => touchField("hp", errHp(hp))}
+                  onBlur={() => touchField("hp", errHp(hp, t))}
                 />
                 {showFieldError("hp") && <p className="field-error" role="alert">{errors.hp}</p>}
               </div>
             </>
           )}
           <div className={`field${showFieldError("email") ? " invalid" : ""}`}>
-            <label htmlFor="auth-email">Email</label>
+            <label htmlFor="auth-email">{t("auth.form.emailLabel")}</label>
             <input
-              id="auth-email" type="email" value={email} placeholder="nama@email.com" inputMode="email" autoComplete="email"
+              id="auth-email" type="email" value={email} placeholder={t("auth.form.emailPlaceholder")} inputMode="email" autoComplete="email"
               onChange={(e) => { setEmail(e.target.value); clearFieldError("email"); }}
-              onBlur={() => touchField("email", errEmail(email))}
+              onBlur={() => touchField("email", errEmail(email, t))}
             />
             {showFieldError("email") && <p className="field-error" role="alert">{errors.email}</p>}
           </div>
           <div className={`field${showFieldError("password") ? " invalid" : ""}`}>
-            <label htmlFor="auth-password">Kata sandi</label>
+            <label htmlFor="auth-password">{t("auth.form.passwordLabel")}</label>
             <input
               id="auth-password" type="password" value={password}
-              placeholder={isLogin ? "Kata sandi akunmu" : "Contoh: Tinulung123"}
+              placeholder={isLogin ? t("auth.form.passwordPlaceholderLogin") : t("auth.form.passwordPlaceholderSignup")}
               autoComplete={isLogin ? "current-password" : "new-password"}
               onChange={(e) => { setPassword(e.target.value); clearFieldError("password"); }}
-              onBlur={() => touchField("password", isLogin ? errPasswordMasuk(password) : errPasswordDaftar(password))}
+              onBlur={() => touchField("password", isLogin ? errPasswordMasuk(password, t) : errPasswordDaftar(password, t))}
             />
             {showFieldError("password") && <p className="field-error" role="alert">{errors.password}</p>}
             {!isLogin && (
-              <ul className="pw-hints" aria-label="Syarat kata sandi">
-                <li className={pwCheck.len ? "ok" : ""}>{pwCheck.len ? "✓" : "•"} Minimal 8 karakter</li>
-                <li className={pwCheck.mix ? "ok" : ""}>{pwCheck.mix ? "✓" : "•"} Ada huruf dan angka</li>
+              <ul className="pw-hints" aria-label={t("auth.form.pwHintsLabel")}>
+                <li className={pwCheck.len ? "ok" : ""}>{pwCheck.len ? "✓" : "•"} {t("auth.common.minLength")}</li>
+                <li className={pwCheck.mix ? "ok" : ""}>{pwCheck.mix ? "✓" : "•"} {t("auth.common.mixLettersNumbers")}</li>
               </ul>
             )}
           </div>
           {isLogin && (
             <p style={{ textAlign: "right", margin: "0.25rem 0 0" }}>
               <button type="button" className="link-btn" onClick={openReset}>
-                Lupa kata sandi?
+                {t("auth.form.forgot")}
               </button>
             </p>
           )}
           <label className="agree">
             <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-            <span>Saya menyetujui Syarat &amp; Ketentuan dan Kebijakan Privasi Tinulung by Bakulanku.</span>
+            <span>{t("auth.form.agree")}</span>
           </label>
           <button className="btn" type="submit" style={{ width: "100%" }} disabled={!emailFormValid}>
-            {isLogin ? "Masuk" : "Daftar"}
+            {isLogin ? t("auth.form.submitLogin") : t("auth.form.submitSignup")}
           </button>
         </form>
         {isLogin && (
@@ -1363,59 +1349,59 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
               // Panel reset kata sandi (3 langkah). Terpisah dari masuk OTP:
               // reset mengganti kata sandi, masuk OTP tidak.
               <div>
-                <p style={{ fontWeight: 700, marginTop: 0 }}>Reset kata sandi</p>
+                <p style={{ fontWeight: 700, marginTop: 0 }}>{t("auth.reset.title")}</p>
                 {resetDone ? (
                   <>
-                    <p>Kata sandi berhasil diubah. Semua perangkat lain keluar otomatis — masuk lagi dengan kata sandi baru.</p>
+                    <p>{t("auth.reset.doneText")}</p>
                     <button type="button" className="btn" style={{ width: "100%" }} onClick={closeReset}>
-                      Masuk dengan kata sandi baru
+                      {t("auth.reset.doneButton")}
                     </button>
                   </>
                 ) : resetStep === 1 ? (
                   <form onSubmit={requestResetCode}>
-                    <p style={{ fontSize: "0.9rem" }}>Masukkan email atau nomor HP akunmu. Kode reset dikirim lewat WhatsApp ke nomor HP yang terdaftar di akun itu.</p>
-                    <div className="field"><label>Email atau nomor HP</label><input ref={resetIdRef} value={resetIdentifier} onChange={(e) => setResetIdentifier(e.target.value)} placeholder="email@contoh.id atau 0812xxxx" inputMode="email" /></div>
-                    <button className="btn" type="submit" style={{ width: "100%" }} disabled={resetBusy}>{resetBusy ? "Mengirim…" : "Kirim kode reset"}</button>
+                    <p style={{ fontSize: "0.9rem" }}>{t("auth.reset.step1Text")}</p>
+                    <div className="field"><label>{t("auth.reset.identifierLabel")}</label><input ref={resetIdRef} value={resetIdentifier} onChange={(e) => setResetIdentifier(e.target.value)} placeholder={t("auth.reset.identifierPlaceholder")} inputMode="email" /></div>
+                    <button className="btn" type="submit" style={{ width: "100%" }} disabled={resetBusy}>{resetBusy ? t("auth.common.sending") : t("auth.reset.sendButton")}</button>
                   </form>
                 ) : resetStep === 2 ? (
                   <form onSubmit={verifyResetCode}>
-                    <p style={{ fontSize: "0.9rem" }}>Kode reset 6 digit dikirim lewat WhatsApp — berlaku 5 menit. Bila akun itu tidak punya nomor HP terdaftar, kode tidak akan sampai; hubungi dukungan Tinulung.</p>
-                    <div className="field"><label>Kode reset (6 digit)</label><input value={resetCode} onChange={(e) => setResetCode(e.target.value)} placeholder="••••••" inputMode="numeric" maxLength={6} /></div>
-                    <button className="btn" type="submit" style={{ width: "100%" }} disabled={resetBusy}>{resetBusy ? "Memeriksa…" : "Verifikasi kode"}</button>
-                    <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={() => { setResetStep(1); setResetCode(""); }}>Minta kode baru</button></p>
+                    <p style={{ fontSize: "0.9rem" }}>{t("auth.reset.step2Text")}</p>
+                    <div className="field"><label>{t("auth.reset.codeLabel")}</label><input value={resetCode} onChange={(e) => setResetCode(e.target.value)} placeholder="••••••" inputMode="numeric" maxLength={6} /></div>
+                    <button className="btn" type="submit" style={{ width: "100%" }} disabled={resetBusy}>{resetBusy ? t("auth.common.checking") : t("auth.reset.verifyButton")}</button>
+                    <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={() => { setResetStep(1); setResetCode(""); }}>{t("auth.common.newCode")}</button></p>
                   </form>
                 ) : (
                   <form onSubmit={confirmReset}>
-                    <p style={{ fontSize: "0.9rem" }}>Kata sandi baru berlaku 15 menit sejak kode diverifikasi.</p>
-                    <div className="field"><label>Kata sandi baru</label><input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} /></div>
-                    <div className="field"><label>Ulangi kata sandi baru</label><input type="password" value={newPasswordConfirm} onChange={(e) => setNewPasswordConfirm(e.target.value)} /></div>
+                    <p style={{ fontSize: "0.9rem" }}>{t("auth.reset.step3Text")}</p>
+                    <div className="field"><label>{t("auth.reset.newPasswordLabel")}</label><input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} /></div>
+                    <div className="field"><label>{t("auth.reset.confirmPasswordLabel")}</label><input type="password" value={newPasswordConfirm} onChange={(e) => setNewPasswordConfirm(e.target.value)} /></div>
                     <ul style={{ fontSize: "0.85rem", margin: "0 0 0.75rem", paddingLeft: "1.25rem", color: "#5b6b8c" }}>
-                      <li>{resetStrength(newPassword).len ? "✓" : "•"} Minimal 8 karakter</li>
-                      <li>{resetStrength(newPassword).mix ? "✓" : "•"} Ada huruf dan angka</li>
-                      <li>{newPassword && newPassword === newPasswordConfirm ? "✓" : "•"} Kedua kolom sama</li>
+                      <li>{resetStrength(newPassword).len ? "✓" : "•"} {t("auth.common.minLength")}</li>
+                      <li>{resetStrength(newPassword).mix ? "✓" : "•"} {t("auth.common.mixLettersNumbers")}</li>
+                      <li>{newPassword && newPassword === newPasswordConfirm ? "✓" : "•"} {t("auth.form.pwMatch")}</li>
                     </ul>
-                    <button className="btn" type="submit" style={{ width: "100%" }} disabled={resetBusy}>{resetBusy ? "Mengubah…" : "Ubah kata sandi"}</button>
+                    <button className="btn" type="submit" style={{ width: "100%" }} disabled={resetBusy}>{resetBusy ? t("auth.reset.changing") : t("auth.reset.changeButton")}</button>
                   </form>
                 )}
                 {!resetDone && (
-                  <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={closeReset}>Batal, kembali masuk</button></p>
+                  <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={closeReset}>{t("auth.reset.cancel")}</button></p>
                 )}
               </div>
             ) : !showOtp ? (
               <button type="button" className="btn btn-ghost" style={{ width: "100%" }} onClick={openOtpLogin}>
-                Masuk pakai nomor HP (OTP WhatsApp)
+                {t("auth.otp.loginButton")}
               </button>
             ) : !otpSent ? (
               <form onSubmit={requestOtpCode}>
-                <p style={{ fontSize: "0.9rem" }}>Masuk dengan OTP tidak memerlukan kata sandi.</p>
-                <div className="field"><label>No. HP / WhatsApp</label><input ref={otpPhoneRef} value={otpPhone} onChange={(e) => setOtpPhone(e.target.value)} placeholder="0812xxxx" inputMode="tel" /></div>
-                <button className="btn" type="submit" style={{ width: "100%" }} disabled={otpBusy}>{otpBusy ? "Mengirim…" : "Kirim kode OTP"}</button>
+                <p style={{ fontSize: "0.9rem" }}>{t("auth.otp.loginText")}</p>
+                <div className="field"><label>{t("auth.common.phoneLabel")}</label><input ref={otpPhoneRef} value={otpPhone} onChange={(e) => setOtpPhone(e.target.value)} placeholder={t("auth.common.phonePlaceholder")} inputMode="tel" /></div>
+                <button className="btn" type="submit" style={{ width: "100%" }} disabled={otpBusy}>{otpBusy ? t("auth.common.sending") : t("auth.common.sendOtp")}</button>
               </form>
             ) : (
               <form onSubmit={verifyOtpCode}>
-                <div className="field"><label>Kode OTP (6 digit, dikirim ke WhatsApp {otpPhone})</label><input value={otpCode} onChange={(e) => setOtpCode(e.target.value)} placeholder="••••••" inputMode="numeric" maxLength={6} /></div>
-                <button className="btn" type="submit" style={{ width: "100%" }} disabled={otpBusy}>{otpBusy ? "Memeriksa…" : "Masuk dengan OTP"}</button>
-                <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={() => { setOtpSent(false); setOtpCode(""); }}>Minta kode baru</button></p>
+                <div className="field"><label>{t("auth.common.otpCodeLabel").replace("{phone}", otpPhone)}</label><input value={otpCode} onChange={(e) => setOtpCode(e.target.value)} placeholder="••••••" inputMode="numeric" maxLength={6} /></div>
+                <button className="btn" type="submit" style={{ width: "100%" }} disabled={otpBusy}>{otpBusy ? t("auth.common.checking") : t("auth.otp.verifyLoginButton")}</button>
+                <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={() => { setOtpSent(false); setOtpCode(""); }}>{t("auth.common.newCode")}</button></p>
               </form>
             )}
           </div>
@@ -1424,37 +1410,37 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
           <div style={{ marginTop: "1rem", borderTop: "1px solid #e5e9f2", paddingTop: "1rem" }}>
             {!showRegOtp ? (
               <button type="button" className="btn btn-ghost" style={{ width: "100%" }} onClick={openRegOtp}>
-                Daftar pakai nomor HP (OTP WhatsApp)
+                {t("auth.otp.signupButton")}
               </button>
             ) : !regSent ? (
               <form onSubmit={requestRegOtp} noValidate>
-                <p style={{ fontSize: "0.9rem" }}>Daftar dengan OTP tidak memerlukan kata sandi — akun dibuat dari nomor HP-mu.</p>
+                <p style={{ fontSize: "0.9rem" }}>{t("auth.otp.signupText")}</p>
                 <div className={`field${regErrors.nama ? " invalid" : ""}`}>
-                  <label htmlFor="reg-nama">Nama lengkap</label>
+                  <label htmlFor="reg-nama">{t("auth.common.nameLabel")}</label>
                   <input
-                    id="reg-nama" value={regName} placeholder="Contoh: Budi Santoso" autoComplete="name"
+                    id="reg-nama" value={regName} placeholder={t("auth.common.namePlaceholder")} autoComplete="name"
                     onChange={(e) => { setRegName(e.target.value); setRegErrors((er) => ({ ...er, nama: "" })); }}
-                    onBlur={() => setRegErrors((er) => ({ ...er, nama: errNama(regName) }))}
+                    onBlur={() => setRegErrors((er) => ({ ...er, nama: errNama(regName, t) }))}
                   />
                   {regErrors.nama && <p className="field-error" role="alert">{regErrors.nama}</p>}
                 </div>
                 <div className={`field${regErrors.hp ? " invalid" : ""}`}>
-                  <label htmlFor="reg-hp">No. HP / WhatsApp</label>
+                  <label htmlFor="reg-hp">{t("auth.common.phoneLabel")}</label>
                   <input
-                    id="reg-hp" value={regPhone} placeholder="0812xxxx" inputMode="tel" autoComplete="tel"
+                    id="reg-hp" value={regPhone} placeholder={t("auth.common.phonePlaceholder")} inputMode="tel" autoComplete="tel"
                     onChange={(e) => { setRegPhone(e.target.value); setRegErrors((er) => ({ ...er, hp: "" })); }}
-                    onBlur={() => setRegErrors((er) => ({ ...er, hp: errHp(regPhone) }))}
+                    onBlur={() => setRegErrors((er) => ({ ...er, hp: errHp(regPhone, t) }))}
                   />
                   {regErrors.hp && <p className="field-error" role="alert">{regErrors.hp}</p>}
                 </div>
-                <button className="btn" type="submit" style={{ width: "100%" }} disabled={regBusy}>{regBusy ? "Mengirim…" : "Kirim kode OTP"}</button>
-                <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={closeRegOtp}>Batal, daftar pakai email</button></p>
+                <button className="btn" type="submit" style={{ width: "100%" }} disabled={regBusy}>{regBusy ? t("auth.common.sending") : t("auth.common.sendOtp")}</button>
+                <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={closeRegOtp}>{t("auth.otp.cancelSignup")}</button></p>
               </form>
             ) : (
               <form onSubmit={verifyRegOtp}>
-                <div className="field"><label>Kode OTP (6 digit, dikirim ke WhatsApp {regPhone})</label><input value={regCode} onChange={(e) => setRegCode(e.target.value)} placeholder="••••••" inputMode="numeric" maxLength={6} /></div>
-                <button className="btn" type="submit" style={{ width: "100%" }} disabled={regBusy}>{regBusy ? "Memeriksa…" : "Buat akun dengan OTP"}</button>
-                <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={() => { setRegSent(false); setRegCode(""); }}>Minta kode baru</button></p>
+                <div className="field"><label>{t("auth.common.otpCodeLabel").replace("{phone}", regPhone)}</label><input value={regCode} onChange={(e) => setRegCode(e.target.value)} placeholder="••••••" inputMode="numeric" maxLength={6} /></div>
+                <button className="btn" type="submit" style={{ width: "100%" }} disabled={regBusy}>{regBusy ? t("auth.common.checking") : t("auth.otp.createButton")}</button>
+                <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={() => { setRegSent(false); setRegCode(""); }}>{t("auth.common.newCode")}</button></p>
               </form>
             )}
           </div>
@@ -1462,9 +1448,9 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
         {msg && <p role="alert" className={msgError ? "auth-msg auth-msg-error" : "auth-msg auth-msg-info"}>{msg}</p>}
         <p>
           {isLogin ? (
-            <>Belum punya akun? <Link href={`${authBase}/daftar?form=1`}>Daftar di sini</Link></>
+            <>{t("auth.form.noAccount")}{" "}<Link href={`${authBase}/daftar?form=1`}>{t("auth.form.signupHere")}</Link></>
           ) : (
-            <>Sudah punya akun? <Link href={`${authBase}/masuk?form=1`}>Masuk di sini</Link></>
+            <>{t("auth.form.haveAccount")}{" "}<Link href={`${authBase}/masuk?form=1`}>{t("auth.form.signinHere")}</Link></>
           )}
         </p>
       </div>
@@ -1475,25 +1461,25 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
           <div
             className="qo-dialog ao-sheet"
             role="dialog"
-            aria-label="Pilih akun untuk lanjut"
+            aria-label={t("auth.sheet.title")}
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               className="qo-dialog-x"
-              aria-label="Tutup"
+              aria-label={t("auth.sheet.close")}
               onClick={() => setShowAccountSheet(false)}
             >
               ✕
             </button>
-            <h2 className="qo-sheet-title ao-sheet-title">Pilih akun untuk lanjut</h2>
+            <h2 className="qo-sheet-title ao-sheet-title">{t("auth.sheet.title")}</h2>
             <div className="qo-rider-rows">
               <button type="button" className="qo-rider-row" onClick={() => openPhone(lastAccount.hp)}>
                 <span className="qo-avatar" aria-hidden="true">
                   {initials(lastAccount.name)}
                 </span>
                 <span className="ao-sheet-row-text">
-                  <span className="ao-sheet-row-name">Lanjut sebagai {lastAccount.name}</span>
+                  <span className="ao-sheet-row-name">{t("auth.welcome.continueAs").replace("{name}", lastAccount.name)}</span>
                   <span className="ao-sheet-row-sub">{displayPhone(lastAccount.hp)}</span>
                 </span>
                 <ServiceIcon name="chevron" size={20} />
@@ -1510,20 +1496,21 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
                   <GoogleG size={22} />
                 </span>
                 <span className="ao-sheet-row-text">
-                  <span className="ao-sheet-row-name">Lanjut dengan Google</span>
-                  <span className="ao-sheet-row-sub">Pilih akun Google di perangkatmu</span>
+                  <span className="ao-sheet-row-name">{t("auth.common.continueGoogle")}</span>
+                  <span className="ao-sheet-row-sub">{t("auth.sheet.googleSub")}</span>
                 </span>
                 <ServiceIcon name="chevron" size={20} />
               </button>
             </div>
             <div className="ao-sheet-foot">
               <button type="button" className="btn btn-ghost" onClick={() => openPhone("")}>
-                Pakai nomor HP aja
+                {t("auth.sheet.usePhone")}
               </button>
             </div>
           </div>
         </div>
       )}
+      <LanguageSheet open={showLangSheet} onClose={() => setShowLangSheet(false)} />
     </div>
   );
 }

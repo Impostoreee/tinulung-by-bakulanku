@@ -1,13 +1,14 @@
 "use client";
 import { useState } from "react";
 import { apiFetch } from "../lib/tinulung-api";
+import { useLanguage } from "./LanguageProvider";
 
 // Nomor darurat yang SUDAH TERPUBLIK dan umum saja — jangan karang
 // nomor RSUD / Polresta / Damkar spesifik.
 export const EMERGENCY_NUMBERS = [
-  { number: "112", label: "Layanan darurat" },
-  { number: "110", label: "Polisi" },
-  { number: "118 / 119", label: "Ambulans" },
+  { number: "112", label: "dash.sos.num.emergency" },
+  { number: "110", label: "dash.sos.num.police" },
+  { number: "118 / 119", label: "dash.sos.num.ambulance" },
 ];
 
 // Tombol darurat (SOS) di halaman trip aktif. Minta konfirmasi dulu,
@@ -16,6 +17,7 @@ export const EMERGENCY_NUMBERS = [
 // diarahkan ke nomor darurat di bawah. Identitas (pelanggan/driver) diambil
 // server dari cookie sesi — klien tidak lagi mengirim header identitas.
 export default function SosButton({ orderId, role = "customer", lat = null, lon = null }) {
+  const { t } = useLanguage();
   const [confirming, setConfirming] = useState(false);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
@@ -38,7 +40,7 @@ export default function SosButton({ orderId, role = "customer", lat = null, lon 
     if (!position) {
       setSending(false);
       setConfirming(false);
-      setError("Lokasi tidak bisa dibaca — nyalakan akses lokasi di browser, lalu coba lagi. Bila mendesak, segera hubungi nomor darurat di bawah.");
+      setError(t("dash.sos.locError"));
       return;
     }
     const r = await apiFetch("/sos", {
@@ -55,18 +57,18 @@ export default function SosButton({ orderId, role = "customer", lat = null, lon 
       setSent(true);
     } else {
       setError(r.error === "unavailable"
-        ? "Sinyal darurat belum bisa dikirim — layanan SOS belum aktif. Segera hubungi nomor darurat di bawah."
-        : "Sinyal darurat gagal dikirim. Segera hubungi nomor darurat di bawah.");
+        ? t("dash.sos.unavailable")
+        : t("dash.sos.failed"));
     }
   }
 
   if (sent) {
     return (
       <div className="card sos-sent">
-        <p style={{ margin: 0 }}><strong>Sinyal darurat terkirim.</strong> Tim Tinulung sudah diberitahu. Bila keadaan mendesak, segera hubungi:</p>
+        <p style={{ margin: 0 }}><strong>{t("dash.sos.sentTitle")}</strong> {t("dash.sos.sentText")}</p>
         <ul className="sos-numbers">
           {EMERGENCY_NUMBERS.map((n) => (
-            <li key={n.number}><a href={`tel:${n.number.replace(/[^0-9]/g, "")}`}>{n.number}</a> — {n.label}</li>
+            <li key={n.number}><a href={`tel:${n.number.replace(/[^0-9]/g, "")}`}>{n.number}</a> — {t(n.label)}</li>
           ))}
         </ul>
       </div>
@@ -77,24 +79,24 @@ export default function SosButton({ orderId, role = "customer", lat = null, lon 
     <div className="sos-box">
       {!confirming ? (
         <button type="button" className="sos-btn" onClick={() => setConfirming(true)}>
-          🆘 Darurat (SOS)
+          {t("dash.sos.btn")}
         </button>
       ) : (
         <div className="card sos-confirm">
-          <p><strong>Kirim sinyal darurat?</strong></p>
-          <p>Lokasi dan detail perjalananmu akan dikirim ke tim Tinulung. Gunakan hanya bila benar-benar darurat.</p>
+          <p><strong>{t("dash.sos.confirmTitle")}</strong></p>
+          <p>{t("dash.sos.confirmText")}</p>
           <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
             <button type="button" className="sos-btn" onClick={sendSos} disabled={sending}>
-              {sending ? "Mengirim…" : "Ya, kirim SOS"}
+              {sending ? t("dash.common.sending") : t("dash.sos.confirmYes")}
             </button>
-            <button type="button" className="btn btn-ghost" onClick={() => setConfirming(false)} disabled={sending}>Batal</button>
+            <button type="button" className="btn btn-ghost" onClick={() => setConfirming(false)} disabled={sending}>{t("dash.common.cancel")}</button>
           </div>
         </div>
       )}
       {error && <p>{error}</p>}
       <p className="sos-numbers-inline">
-        Darurat: {EMERGENCY_NUMBERS.map((n, i) => (
-          <span key={n.number}>{i > 0 && " · "}<a href={`tel:${n.number.replace(/[^0-9]/g, "")}`}>{n.number}</a> ({n.label})</span>
+        {t("dash.sos.numbersLabel")}{EMERGENCY_NUMBERS.map((n, i) => (
+          <span key={n.number}>{i > 0 && " · "}<a href={`tel:${n.number.replace(/[^0-9]/g, "")}`}>{n.number}</a> ({t(n.label)})</span>
         ))}
       </p>
     </div>

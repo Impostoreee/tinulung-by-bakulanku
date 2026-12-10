@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { clearSession, getAccount, getBalance, getSession } from "../lib/dashboard";
 import { rupiah } from "../lib/fares";
+import { useLanguage } from "./LanguageProvider";
 
 // Status login bersama untuk semua menu: header topbar, sidebar desktop,
 // drawer mobile, dan menu bawah HP. Sesi disimpan di localStorage
@@ -55,31 +56,32 @@ export function useLogout() {
 // (Andrea, 10 Des 2026): satu-satunya tombol Keluar ada di "Kelola akun"
 // halaman Profil.
 export default function AuthMenu() {
+  const { t } = useLanguage();
   const pathname = usePathname();
   const { session, balance, ready } = useTinulungSession();
   if (!ready || !session) {
     // Di halaman masuk/daftar, tombol yang sama dengan halaman ini
     // disembunyikan; yang tampil hanya tautan silang ke halaman satunya.
     if (pathname === "/masuk" || pathname === "/dashboard/masuk") {
-      return <Link className="btn" href="/daftar">Daftar</Link>;
+      return <Link className="btn" href="/daftar">{t("dash.common.signUp")}</Link>;
     }
     if (pathname === "/daftar" || pathname === "/dashboard/daftar") {
-      return <Link className="btn btn-ghost" href="/masuk">Masuk</Link>;
+      return <Link className="btn btn-ghost" href="/masuk">{t("dash.common.signIn")}</Link>;
     }
     return (
       <>
-        <Link className="btn btn-ghost" href="/masuk">Masuk</Link>
-        <Link className="btn" href="/daftar">Daftar</Link>
+        <Link className="btn btn-ghost" href="/masuk">{t("dash.common.signIn")}</Link>
+        <Link className="btn" href="/daftar">{t("dash.common.signUp")}</Link>
       </>
     );
   }
   const name = getAccount()?.name || session.name || session.email;
   return (
     <span className="auth-user">
-      <Link className="auth-user-link" href="/dashboard/profil" aria-label="Profil saya">
+      <Link className="auth-user-link" href="/dashboard/profil" aria-label={t("dash.common.myProfile")}>
         <span className="auth-name">{name}</span>
       </Link>
-      <Link className="header-wallet" href="/dashboard/dompet" aria-label={`Saldo Bakulanku ${rupiah(balance)}, buka dompet`}>
+      <Link className="header-wallet" href="/dashboard/dompet" aria-label={t("dash.auth.openWallet").replace("{balance}", rupiah(balance))}>
         <Image src="/dompet-bakulanku-tinulung.png" alt="" width={24} height={24} className="header-wallet-logo" />
         <span className="header-wallet-balance">{rupiah(balance)}</span>
       </Link>
@@ -93,6 +95,7 @@ export default function AuthMenu() {
 // (Andrea, 10 Des 2026): satu-satunya tombol Keluar ada di "Kelola akun"
 // halaman Profil.
 export function AuthMenuLinks({ onNavigate }) {
+  const { t } = useLanguage();
   const pathname = usePathname();
   const { session, ready } = useTinulungSession();
   if (!ready || !session) {
@@ -102,7 +105,7 @@ export function AuthMenuLinks({ onNavigate }) {
   return (
     <>
       <Link href="/dashboard" onClick={onNavigate} className={pathname === "/dashboard" ? "active" : ""}><span>◉</span> {name}</Link>
-      <Link href="/dashboard/profil" onClick={onNavigate} className={pathname === "/dashboard/profil" ? "active" : ""}><span>✚</span> Profil</Link>
+      <Link href="/dashboard/profil" onClick={onNavigate} className={pathname === "/dashboard/profil" ? "active" : ""}><span>✚</span> {t("dash.nav.profile")}</Link>
     </>
   );
 }

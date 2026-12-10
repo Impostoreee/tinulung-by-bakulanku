@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getSession } from "../../lib/dashboard";
 import { PROMOS } from "../../lib/promos";
+import { useLanguage } from "../../components/LanguageProvider";
 import ServiceIcon from "../../components/ServiceIcon";
 
 // Halaman "Promo buat kamu" pelanggan — pola tata letak & alur
@@ -40,20 +41,24 @@ import ServiceIcon from "../../components/ServiceIcon";
 // HANYA ada di S&K — tidak pernah tampil di banner/kartu.
 
 const TABS = [
-  { id: "voucher", label: "Voucher" },
-  { id: "dibeli", label: "Paket yang dibeli" },
-  { id: "beli", label: "Beli paket" },
+  { id: "voucher", label: "dash.promo.tab.voucher" },
+  { id: "dibeli", label: "dash.promo.tab.bought" },
+  { id: "beli", label: "dash.promo.tab.buy" },
 ];
 
 // Chip filter layanan — tampil bila ada voucher.
 const SERVICE_FILTERS = ["Semua", "T-Bike", "T-Car", "T-Delivere", "T-Mart", "T-Shop"];
 
 export default function DashboardPromo() {
+  const { lang, t } = useLanguage();
   const router = useRouter();
   const [tab, setTab] = useState("voucher");
   const [serviceFilter, setServiceFilter] = useState("Semua");
   // Voucher yang detail S&K-nya dibuka (null = tidak ada).
   const [detailId, setDetailId] = useState(null);
+  // Teks promo: field *_en HANYA bila bahasa aktif English,
+  // fallback teks Indonesia.
+  const pv = (p, field) => (lang === "en" && p[`${field}_en`] ? p[`${field}_en`] : p[field]);
 
   useEffect(() => {
     if (!getSession()) {
@@ -94,10 +99,10 @@ export default function DashboardPromo() {
   return (
     <div className="pr-page">
       <div className="pr-head">
-        <Link href="/dashboard/profil" className="pr-back" aria-label="Kembali ke Profil">
+        <Link href="/dashboard/profil" className="pr-back" aria-label={t("dash.promo.back")}>
           <ServiceIcon name="back" size={24} />
         </Link>
-        <h1 className="pr-title">Promo buat kamu</h1>
+        <h1 className="pr-title">{t("dash.promo.title")}</h1>
       </div>
 
       {/* Kartu ringkasan: kiri = jumlah voucher asli, kanan =
@@ -109,8 +114,8 @@ export default function DashboardPromo() {
               <ServiceIcon name="percent" size={26} />
             </span>
             <span className="pr-sum-text">
-              <span className="pr-sum-big">{PROMOS.length} voucher</span>
-              <span className="pr-sum-sub">Pakai, yuk!</span>
+              <span className="pr-sum-big">{t("dash.promo.summary.vouchers").replace("{n}", String(PROMOS.length))}</span>
+              <span className="pr-sum-sub">{t("dash.promo.summary.use")}</span>
             </span>
           </button>
           <span className="pr-summary-div" aria-hidden="true" />
@@ -119,8 +124,8 @@ export default function DashboardPromo() {
               <ServiceIcon name="box" size={26} />
             </span>
             <span className="pr-sum-text">
-              <span className="pr-sum-big">Langganan</span>
-              <span className="pr-sum-sub">Beli paket, yuk!</span>
+              <span className="pr-sum-big">{t("dash.promo.summary.sub")}</span>
+              <span className="pr-sum-sub">{t("dash.promo.summary.buy")}</span>
             </span>
           </button>
         </div>
@@ -128,22 +133,22 @@ export default function DashboardPromo() {
           <span className="pr-code-badge" aria-hidden="true">
             <ServiceIcon name="percent" size={18} />
           </span>
-          <span className="pr-code-pill-text">Masukkan kode promo</span>
+          <span className="pr-code-pill-text">{t("dash.promo.codePill")}</span>
           <ServiceIcon name="chevron" size={20} className="pr-code-pill-chevron" />
         </Link>
       </div>
 
-      <div className="act-tabs" role="tablist" aria-label="Kategori promo">
-        {TABS.map((t) => (
+      <div className="act-tabs" role="tablist" aria-label={t("dash.promo.tabsLabel")}>
+        {TABS.map((tb) => (
           <button
-            key={t.id}
+            key={tb.id}
             type="button"
             role="tab"
-            aria-selected={tab === t.id}
-            className={tab === t.id ? "active" : ""}
-            onClick={() => changeTab(t.id)}
+            aria-selected={tab === tb.id}
+            className={tab === tb.id ? "active" : ""}
+            onClick={() => changeTab(tb.id)}
           >
-            {t.label}
+            {t(tb.label)}
           </button>
         ))}
       </div>
@@ -160,7 +165,7 @@ export default function DashboardPromo() {
               aria-pressed={serviceFilter === s}
               onClick={() => setServiceFilter(s)}
             >
-              {s}
+              {s === "Semua" ? t("dash.promo.service.all") : s}
             </button>
           ))}
         </div>
@@ -170,23 +175,23 @@ export default function DashboardPromo() {
         <>
           {visiblePromos.length === 0 ? (
             <div className="pr-empty">
-              <p className="pr-empty-title">Tidak ada voucher untuk layanan ini.</p>
-              <p className="pr-empty-sub">Coba pilih layanan lain.</p>
-              <button type="button" className="btn" onClick={() => setServiceFilter("Semua")}>Lihat semua voucher</button>
+              <p className="pr-empty-title">{t("dash.promo.emptyFilter.title")}</p>
+              <p className="pr-empty-sub">{t("dash.promo.emptyFilter.sub")}</p>
+              <button type="button" className="btn" onClick={() => setServiceFilter("Semua")}>{t("dash.promo.emptyFilter.btn")}</button>
             </div>
           ) : (
             visiblePromos.map((v) => (
               <article key={v.id} className="pr-voucher" onClick={() => setDetailId(v.id)}>
                 <div className="pr-voucher-banner">
-                  {v.badge && <span className="pr-voucher-badge">{v.badge}</span>}
-                  <p className="pr-voucher-disc">{v.bannerTitle}</p>
+                  {pv(v, "badge") && <span className="pr-voucher-badge">{pv(v, "badge")}</span>}
+                  <p className="pr-voucher-disc">{pv(v, "bannerTitle")}</p>
                 </div>
                 <div className="pr-voucher-body">
                   <div className="pr-voucher-meta">
-                    <p className="pr-voucher-services">{v.serviceLabel}</p>
+                    <p className="pr-voucher-services">{pv(v, "serviceLabel")}</p>
                     <p className="pr-voucher-validity">
                       <ServiceIcon name="calendar" size={16} />
-                      {v.validity}
+                      {pv(v, "validity")}
                     </p>
                   </div>
                   <button
@@ -197,7 +202,7 @@ export default function DashboardPromo() {
                       setDetailId(v.id);
                     }}
                   >
-                    Pakai
+                    {t("dash.promo.use")}
                   </button>
                 </div>
               </article>
@@ -225,17 +230,17 @@ export default function DashboardPromo() {
             <circle cx="146" cy="60" r="11" fill="#ffffff" />
             <text x="146" y="65" textAnchor="middle" fontSize="14" fontWeight="800" fill="#274ba7">%</text>
           </svg>
-          <p className="pr-empty-title">Belum ada isinya nih...</p>
-          <p className="pr-empty-sub">Paket voucher yang udah kamu beli bisa dipantau di sini.</p>
-          <button type="button" className="btn" onClick={() => changeTab("beli")}>Cari paket voucher</button>
+          <p className="pr-empty-title">{t("dash.promo.emptyBought.title")}</p>
+          <p className="pr-empty-sub">{t("dash.promo.emptyBought.sub")}</p>
+          <button type="button" className="btn" onClick={() => changeTab("beli")}>{t("dash.promo.emptyBought.btn")}</button>
         </div>
       )}
 
       {tab === "beli" && (
         <div className="pr-empty">
-          <p className="pr-empty-title">Belum ada paket voucher.</p>
-          <p className="pr-empty-sub">Paket voucher belum tersedia saat ini.</p>
-          <button type="button" className="btn" onClick={() => changeTab("voucher")}>Lihat paket lain</button>
+          <p className="pr-empty-title">{t("dash.promo.emptyBuy.title")}</p>
+          <p className="pr-empty-sub">{t("dash.promo.emptyBuy.sub")}</p>
+          <button type="button" className="btn" onClick={() => changeTab("voucher")}>{t("dash.promo.emptyBuy.btn")}</button>
         </div>
       )}
 
@@ -248,29 +253,29 @@ export default function DashboardPromo() {
             className="qo-dialog"
             role="dialog"
             aria-modal="true"
-            aria-label={`Detail voucher ${detail.title}`}
+            aria-label={t("dash.promo.detail.aria").replace("{title}", lang === "en" ? (detail.title_en || detail.title) : detail.title)}
             onClick={(e) => e.stopPropagation()}
           >
             <span className="qo-sheet-handle" aria-hidden="true" />
-            <button type="button" className="qo-dialog-x" onClick={() => setDetailId(null)} aria-label="Tutup">✕</button>
+            <button type="button" className="qo-dialog-x" onClick={() => setDetailId(null)} aria-label={t("dash.common.close")}>✕</button>
             <div className="pr-detail-banner">
-              {detail.badge && <span className="pr-voucher-badge">{detail.badge}</span>}
-              <p className="pr-voucher-disc">{detail.bannerTitle}</p>
+              {pv(detail, "badge") && <span className="pr-voucher-badge">{pv(detail, "badge")}</span>}
+              <p className="pr-voucher-disc">{pv(detail, "bannerTitle")}</p>
             </div>
-            <h2 className="qo-sheet-title">{detail.title}</h2>
-            <p className="pr-detail-meta">Berlaku untuk: {detail.serviceLabel}</p>
+            <h2 className="qo-sheet-title">{lang === "en" ? (detail.title_en || detail.title) : detail.title}</h2>
+            <p className="pr-detail-meta">{t("dash.promo.detail.applies")}{pv(detail, "serviceLabel")}</p>
             <p className="pr-detail-meta">
               <ServiceIcon name="calendar" size={16} />
-              {detail.validity}
+              {pv(detail, "validity")}
             </p>
-            <h3 className="pr-detail-label">Syarat &amp; Ketentuan</h3>
+            <h3 className="pr-detail-label">{t("dash.promo.detail.terms")}</h3>
             <ol className="pr-detail-terms">
-              {detail.terms.map((t, i) => (
-                <li key={i}>{t}</li>
+              {(lang === "en" && detail.terms_en ? detail.terms_en : detail.terms).map((term, i) => (
+                <li key={i}>{term}</li>
               ))}
             </ol>
             <Link className="btn pr-detail-pakai" href={pakaiHref(detail.id)} onClick={() => setDetailId(null)}>
-              Pakai
+              {t("dash.promo.use")}
             </Link>
           </div>
         </div>

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, CHAT_POLL_MS, formatDateTime, customerHeaders, driverHeaders } from "../lib/tinulung-api";
 import { useTinulungRealtime } from "../lib/tinulung-realtime-client";
+import { useLanguage } from "./LanguageProvider";
 
 // Chat order driver–penumpang. Hanya dipakai saat order ASSIGNED /
 // ARRIVED / IN_TRIP (pemanggil yang memutuskan — komponen ini tidak
@@ -15,6 +16,7 @@ import { useTinulungRealtime } from "../lib/tinulung-realtime-client";
 // Bila API belum live: tampilkan daftar kosong yang jujur + pesan kirim
 // gagal dengan penjelasan, bukan balasan otomatis/palsu.
 export default function OrderChat({ orderId, role = "customer" }) {
+  const { t } = useLanguage();
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [apiDown, setApiDown] = useState(false);
@@ -84,8 +86,8 @@ export default function OrderChat({ orderId, role = "customer" }) {
       else setMessages((m) => [...m, { id: `tmp-${Date.now()}`, sender_role: role, message: body, created_at: new Date().toISOString() }]);
     } else {
       setError(r.error === "unavailable"
-        ? "Chat belum tersambung — layanan chat belum aktif."
-        : "Pesan gagal terkirim. Coba lagi.");
+        ? t("dash.orderchat.downShort")
+        : t("dash.orderchat.sendFailed"));
     }
   }
 
@@ -95,22 +97,22 @@ export default function OrderChat({ orderId, role = "customer" }) {
 
   return (
     <div className="chat-box">
-      <h3 style={{ marginTop: 0 }}>Chat perjalanan</h3>
+      <h3 style={{ marginTop: 0 }}>{t("dash.orderchat.title")}</h3>
       {!loading && !apiDown && (
         <p className="sheet-hint" style={{ marginTop: "-0.5rem" }}>
           {connected
-            ? "Live — pesan muncul langsung."
+            ? t("dash.orderchat.live")
             : transport === "polling"
-              ? "Diperbarui berkala — realtime belum aktif."
-              : "Menghubungkan…"}
+              ? t("dash.orderchat.polling")
+              : t("dash.orderchat.connecting")}
         </p>
       )}
-      {loading && <p>Memuat chat…</p>}
+      {loading && <p>{t("dash.orderchat.loading")}</p>}
       {!loading && apiDown && (
-        <p className="sheet-hint">Chat belum tersambung — layanan chat belum aktif. Kamu tetap bisa menghubungi driver lewat nomor yang tertera di detail pesanan.</p>
+        <p className="sheet-hint">{t("dash.orderchat.down")}</p>
       )}
       {!loading && !apiDown && messages.length === 0 && (
-        <p className="sheet-hint">Belum ada pesan. Sapa driver di sini — chat hanya aktif selama perjalanan berlangsung.</p>
+        <p className="sheet-hint">{t("dash.orderchat.empty")}</p>
       )}
       <div className="chat-list">
         {messages.map((m) => (
@@ -122,18 +124,18 @@ export default function OrderChat({ orderId, role = "customer" }) {
         <div ref={bottomRef} />
       </div>
       {chatClosed && (
-        <p className="sheet-hint">Perjalanan sudah selesai / dibatalkan — chat ditutup.</p>
+        <p className="sheet-hint">{t("dash.orderchat.closed")}</p>
       )}
       <form onSubmit={send} className="chat-form">
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Tulis pesan untuk driver…"
+          placeholder={t("dash.orderchat.placeholder")}
           maxLength={500}
-          aria-label="Tulis pesan"
+          aria-label={t("dash.orderchat.inputLabel")}
           disabled={chatClosed}
         />
-        <button className="btn" type="submit" disabled={sending || !text.trim() || chatClosed}>Kirim</button>
+        <button className="btn" type="submit" disabled={sending || !text.trim() || chatClosed}>{t("dash.orderchat.send")}</button>
       </form>
       {error && <p>{error}</p>}
     </div>

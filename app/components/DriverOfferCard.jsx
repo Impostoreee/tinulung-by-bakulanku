@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { rupiah } from "../lib/fares";
 import { apiFetch, driverHeaders } from "../lib/tinulung-api";
+import { useLanguage } from "./LanguageProvider";
 
 // Kartu tawaran order untuk driver (pola Kemana: dialog tawaran
 // menampilkan nama penumpang, tarif, jarak, jemput & tujuan, lalu
@@ -11,6 +12,7 @@ import { apiFetch, driverHeaders } from "../lib/tinulung-api";
 // Tarif tampil di sini karena ini info internal driver, bukan halaman
 // pelanggan. Nomor HP penumpang tidak ditampilkan (hanya nama).
 export default function DriverOfferCard({ onRespond }) {
+  const { t } = useLanguage();
   const [offers, setOffers] = useState([]);
   const [now, setNow] = useState(Date.now());
   const [busyId, setBusyId] = useState(null);
@@ -44,13 +46,13 @@ export default function DriverOfferCard({ onRespond }) {
     setBusyId(null);
     if (r.ok) {
       setOffers((list) => list.filter((o) => o.attempt_id !== offer.attempt_id));
-      setMsg(action === "ACCEPT" ? "Order diterima — selamat jalan!" : "Tawaran ditolak.");
+      setMsg(action === "ACCEPT" ? t("dash.offer.accepted") : t("dash.offer.rejected"));
       if (onRespond) onRespond(r.data);
     } else {
       setMsg(
         r.error === "unavailable"
-          ? "Jawaban belum bisa dikirim — layanan dispatch belum aktif."
-          : `Gagal menjawab tawaran: ${r.error}`,
+          ? t("dash.offer.unavailable")
+          : t("dash.offer.failed").replace("{error}", r.error),
       );
     }
   }
@@ -59,7 +61,7 @@ export default function DriverOfferCard({ onRespond }) {
 
   return (
     <div style={{ marginBottom: "1rem" }}>
-      <h2>Tawaran order masuk</h2>
+      <h2>{t("dash.offer.title")}</h2>
       {msg && <p>{msg}</p>}
       {offers.map((o) => {
         const secondsLeft = Math.max(
@@ -73,18 +75,18 @@ export default function DriverOfferCard({ onRespond }) {
             style={{ border: "2px solid #274ba7", background: "#eef4ff" }}
           >
             <p style={{ margin: "0 0 0.25rem", fontWeight: 800, color: "#274ba7" }}>
-              Order baru · {o.service_type || ""} {o.variant || ""} — jawab dalam {secondsLeft} detik
+              {t("dash.offer.new").replace("{service}", o.service_type || "").replace("{variant}", o.variant || "").replace("{sec}", String(secondsLeft))}
             </p>
             <p style={{ margin: "0.25rem 0" }}>
-              Penumpang: <strong>{o.customer_name || "Penumpang"}</strong>
+              {t("dash.offer.passenger")}<strong>{o.customer_name || t("dash.offer.passengerDefault")}</strong>
             </p>
             <p style={{ margin: "0.25rem 0" }}>
               {o.pickup_address || "—"} → {o.destination_address || "—"}
             </p>
             <p style={{ margin: "0.25rem 0" }}>
-              {o.distance_km != null ? `Jarak ${String(o.distance_km).replace(".", ",")} km · ` : ""}
-              Tarif: <strong>{o.total_fare != null ? rupiah(o.total_fare) : "—"}</strong>
-              {o.payment_method ? ` · Bayar ${o.payment_method}` : ""}
+              {o.distance_km != null ? t("dash.offer.distance").replace("{km}", String(o.distance_km).replace(".", ",")) : ""}
+              {t("dash.offer.fare")}<strong>{o.total_fare != null ? rupiah(o.total_fare) : "—"}</strong>
+              {o.payment_method ? t("dash.offer.pay").replace("{method}", o.payment_method) : ""}
             </p>
             <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginTop: "0.75rem" }}>
               <button
@@ -93,7 +95,7 @@ export default function DriverOfferCard({ onRespond }) {
                 disabled={busyId === o.attempt_id}
                 onClick={() => respond(o, "ACCEPT")}
               >
-                Terima order
+                {t("dash.offer.accept")}
               </button>
               <button
                 type="button"
@@ -101,7 +103,7 @@ export default function DriverOfferCard({ onRespond }) {
                 disabled={busyId === o.attempt_id}
                 onClick={() => respond(o, "REJECT")}
               >
-                Tolak
+                {t("dash.offer.reject")}
               </button>
             </div>
           </div>

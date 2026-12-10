@@ -7,6 +7,7 @@ import AddressInput from "./AddressInput";
 import ServiceIcon from "./ServiceIcon";
 import { fetchSavedPlaces } from "./savedPlaces";
 import { getSession, getBalance } from "../lib/dashboard";
+import { useLanguage } from "./LanguageProvider";
 import { apiFetch, customerHeaders } from "../lib/tinulung-api";
 import { rupiah, SERVICES } from "../lib/fares";
 
@@ -47,6 +48,7 @@ const CAR_BASE = SERVICES.find((s) => s.id === "hemat")?.base ?? 11000;
 // (metadata) dan me-render komponen ini + bagian statis.
 export default function BerandaHome() {
   const router = useRouter();
+  const { t } = useLanguage();
 
   // --- Kolom pencarian: tujuan ---
   const [query, setQuery] = useState("");
@@ -142,11 +144,11 @@ export default function BerandaHome() {
           pill putih menumpuk di atas + 3 kartu layanan putih
           menumpuk di bawah banner. Tanpa badge wordmark di hero
           (logo tetap ada di header). */}
-      <section className="hb-banner" aria-label="Pesan Tinulung">
+      <section className="hb-banner" aria-label={t("home.heroAria")}>
         <div className="hb-banner-media">
           <Image
             src="/hero-banner.jpg"
-            alt="Ilustrasi pengendara motor dan mobil Tinulung di jalan kota"
+            alt={t("home.heroImgAlt")}
             fill
             sizes="(max-width: 600px) 100vw, 600px"
             priority
@@ -154,31 +156,31 @@ export default function BerandaHome() {
         </div>
         <form className="hb-search hb-banner-search" onSubmit={onSearchSubmit} role="search">
           <AddressInput
-            label="Mau diantar ke mana?"
-            ariaLabel="Mau diantar ke mana?"
+            label={t("home.searchLabel")}
+            ariaLabel={t("home.searchLabel")}
             value={query}
             onChange={setQuery}
             onSelect={onPickSuggestion}
-            placeholder="Mau diantar ke mana?"
+            placeholder={t("home.searchLabel")}
             icon="pin"
             saved={savedPlaces}
             onSavedSelect={onPickSaved}
           />
         </form>
         <div className="hb-cards">
-          <Link className="hb-card" href="/pesan-cepat?service=motor" aria-label="Pesan T-Bike">
+          <Link className="hb-card" href="/pesan-cepat?service=motor" aria-label={t("home.bookBike")}>
             <span className="hb-card-icon"><ServiceIcon name="motor" size={34} /></span>
-            <span className="hb-card-badge">Mulai {rupiah(BIKE_BASE)}</span>
+            <span className="hb-card-badge">{t("home.from")} {rupiah(BIKE_BASE)}</span>
             <span className="hb-card-name">T-Bike</span>
           </Link>
-          <Link className="hb-card" href="/pesan-cepat?service=hemat" aria-label="Pesan T-Car">
+          <Link className="hb-card" href="/pesan-cepat?service=hemat" aria-label={t("home.bookCar")}>
             <span className="hb-card-icon"><ServiceIcon name="car" size={34} /></span>
-            <span className="hb-card-badge">Mulai {rupiah(CAR_BASE)}</span>
+            <span className="hb-card-badge">{t("home.from")} {rupiah(CAR_BASE)}</span>
             <span className="hb-card-name">T-Car</span>
           </Link>
           <div className="hb-card disabled" aria-disabled="true">
             <span className="hb-card-icon hb-card-icon-soon"><ServiceIcon name="food" size={34} /></span>
-            <span className="hb-card-badge hb-card-badge-soon">Segera</span>
+            <span className="hb-card-badge hb-card-badge-soon">{t("home.soon")}</span>
             <span className="hb-card-name">T-Food</span>
           </div>
         </div>
@@ -186,25 +188,25 @@ export default function BerandaHome() {
 
       {/* 2. Kartu baris kedua: 5 ikon bundar. */}
       <div className="hb-row2">
-        <Link className="hb-mini" href="/pesan-cepat?service=dmotor" aria-label="Pesan T-Delivere">
+        <Link className="hb-mini" href="/pesan-cepat?service=dmotor" aria-label={t("home.bookDelivere")}>
           <span className="hb-mini-icon"><ServiceIcon name="box" size={26} /></span>
           <span className="hb-mini-name">T-Delivere</span>
         </Link>
-        <Link className="hb-mini" href="/pesan-cepat?service=tmart" aria-label="Pesan T-Mart">
+        <Link className="hb-mini" href="/pesan-cepat?service=tmart" aria-label={t("home.bookMart")}>
           <span className="hb-mini-icon"><ServiceIcon name="home" size={26} /></span>
           <span className="hb-mini-name">T-Mart</span>
         </Link>
-        <Link className="hb-mini" href="/pesan-cepat?service=tshop" aria-label="Pesan T-Shop">
+        <Link className="hb-mini" href="/pesan-cepat?service=tshop" aria-label={t("home.bookShop")}>
           <span className="hb-mini-icon"><ServiceIcon name="tag" size={26} /></span>
           <span className="hb-mini-name">T-Shop</span>
         </Link>
-        <Link className="hb-mini" href="/kalkulator-tarif" aria-label="Cek tarif">
+        <Link className="hb-mini" href="/kalkulator-tarif" aria-label={t("home.checkFares")}>
           <span className="hb-mini-icon"><ServiceIcon name="receipt" size={26} /></span>
-          <span className="hb-mini-name">Cek tarif</span>
+          <span className="hb-mini-name">{t("home.checkFares")}</span>
         </Link>
-        <button type="button" className="hb-mini" onClick={() => setSheetOpen(true)} aria-label="Lainnya" aria-haspopup="dialog">
+        <button type="button" className="hb-mini" onClick={() => setSheetOpen(true)} aria-label={t("home.more")} aria-haspopup="dialog">
           <span className="hb-mini-icon"><ServiceIcon name="dots" size={26} /></span>
-          <span className="hb-mini-name">Lainnya</span>
+          <span className="hb-mini-name">{t("home.more")}</span>
         </button>
       </div>
 
@@ -217,27 +219,27 @@ export default function BerandaHome() {
             className="qo-dialog"
             role="dialog"
             aria-modal="true"
-            aria-label="Lainnya"
+            aria-label={t("home.more")}
             onClick={(e) => e.stopPropagation()}
           >
             <span className="qo-sheet-handle" aria-hidden="true" />
-            <button type="button" className="qo-dialog-x" onClick={closeSheet} aria-label="Tutup">✕</button>
-            <h2 className="qo-sheet-title">Lainnya</h2>
+            <button type="button" className="qo-dialog-x" onClick={closeSheet} aria-label={t("common.close")}>✕</button>
+            <h2 className="qo-sheet-title">{t("home.more")}</h2>
             <div className="hb-sheet-links">
               <Link href="/layanan" onClick={closeSheet}>
-                <span>Layanan</span>
+                <span>{t("home.services")}</span>
                 <ServiceIcon name="chevron" size={20} />
               </Link>
               <Link href="/wilayah-layanan" onClick={closeSheet}>
-                <span>Wilayah layanan</span>
+                <span>{t("home.serviceArea")}</span>
                 <ServiceIcon name="chevron" size={20} />
               </Link>
               <Link href="/cara-pesan" onClick={closeSheet}>
-                <span>Cara pesan</span>
+                <span>{t("home.howToOrder")}</span>
                 <ServiceIcon name="chevron" size={20} />
               </Link>
               <Link href="/tanya-jawab" onClick={closeSheet}>
-                <span>Tanya jawab</span>
+                <span>{t("home.faq")}</span>
                 <ServiceIcon name="chevron" size={20} />
               </Link>
             </div>
@@ -249,12 +251,12 @@ export default function BerandaHome() {
       <section className="hb-wallet" aria-label="Saldo Bakulanku">
         <div className="hb-wallet-left">
           <p className="hb-wallet-label">Saldo Bakulanku</p>
-          {walletLoading && <p className="hb-wallet-balance hb-wallet-balance--text">Memuat saldo…</p>}
+          {walletLoading && <p className="hb-wallet-balance hb-wallet-balance--text">{t("home.walletLoading")}</p>}
           {!walletLoading && !loggedIn && (
             <>
-              <p className="hb-wallet-balance hb-wallet-balance--text">Masuk untuk melihat saldo</p>
+              <p className="hb-wallet-balance hb-wallet-balance--text">{t("home.walletLogin")}</p>
               <p className="hb-wallet-note">
-                <Link href="/masuk">Masuk</Link> untuk melihat saldo dan riwayat dompetmu.
+                <Link href="/masuk">{t("home.walletLoginCta")}</Link> {t("home.walletLoginSuffix")}
               </p>
             </>
           )}
@@ -262,7 +264,7 @@ export default function BerandaHome() {
             <>
               <p className="hb-wallet-balance">{rupiah(balance)}</p>
               {!synced && (
-                <p className="hb-wallet-note">Saldo perangkat, belum tersinkron dengan server.</p>
+                <p className="hb-wallet-note">{t("home.walletNotSynced")}</p>
               )}
             </>
           )}
@@ -270,11 +272,11 @@ export default function BerandaHome() {
         <div className="hb-wallet-actions">
           <Link className="hb-wallet-action" href="/dashboard/dompet#topup">
             <span className="hb-wallet-circle"><ServiceIcon name="plus" size={22} /></span>
-            <span>Isi saldo</span>
+            <span>{t("home.topUp")}</span>
           </Link>
           <Link className="hb-wallet-action" href="/dashboard/dompet#riwayat">
             <span className="hb-wallet-circle"><ServiceIcon name="history" size={22} /></span>
-            <span>Riwayat</span>
+            <span>{t("home.history")}</span>
           </Link>
         </div>
       </section>

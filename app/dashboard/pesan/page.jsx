@@ -3,14 +3,16 @@ import DashboardOrderForm from "../../components/DashboardOrderForm";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { getSession } from "../../lib/dashboard";
+import { useLanguage } from "../../components/LanguageProvider";
 
 export default function DashboardPesan() {
+  const { t } = useLanguage();
   const router = useRouter();
   useEffect(() => { if (!getSession()) router.replace("/dashboard/masuk"); }, [router]);
   return (
     <>
-      <h1>Pesan</h1>
-      <p className="lead">Pesan T-Bike, T-Car, T-Delivere, atau T-Food (segera) — total tarif tampil langsung, tanpa harga per km.</p>
+      <h1>{t("dash.order.title")}</h1>
+      <p className="lead">{t("dash.order.lead")}</p>
       <DashboardOrderForm />
     </>
   );

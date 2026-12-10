@@ -6,6 +6,7 @@ import { getSession, getAccount, GOOGLE_CLIENT_ID } from "../../lib/dashboard";
 import { apiFetch, fetchMySession, formatDateTime } from "../../lib/tinulung-api";
 import ServiceIcon from "../../components/ServiceIcon";
 import { useLogout } from "../../components/AuthMenu";
+import { useLanguage } from "../../components/LanguageProvider";
 
 // Halaman Keamanan akun pelanggan — meniru POLA tata letak & alur
 // halaman "Keamanan akun" Gojek (kartu skor + baris perlindungan +
@@ -34,6 +35,7 @@ const RING_C = 2 * Math.PI * RING_R;
 // Satu baris menu keamanan: ikon + label + chevron (pola Gojek).
 // kind "soon" = fitur belum ada: badge "Segera", tidak bisa diketuk.
 function Row({ icon, label, href, onClick, soon, expanded }) {
+  const { t } = useLanguage();
   const inner = (
     <>
       <span className="pf-row-icon" aria-hidden="true">
@@ -41,7 +43,7 @@ function Row({ icon, label, href, onClick, soon, expanded }) {
       </span>
       <span className="pf-row-label">{label}</span>
       {soon ? (
-        <span className="badge-soon">Segera</span>
+        <span className="badge-soon">{t("dash.common.soon")}</span>
       ) : (
         <ServiceIcon name="chevron" size={20} className="pf-row-chevron" />
       )}
@@ -81,21 +83,13 @@ function Section({ title, children }) {
 // belum selesai. Prioritas: nomor HP dulu (alur ganti kata sandi butuh
 // nomor HP untuk kode OTP), lalu kata sandi, lalu Google.
 const NEXT_STEP = {
-  phone: {
-    title: "Tambah nomor HP",
-    desc: "Nomor HP dipakai untuk mengirim kode keamanan lewat WhatsApp — termasuk kode saat ganti kata sandi.",
-  },
-  password: {
-    title: "Pasang kata sandi",
-    desc: "Kata sandi melindungi akunmu saat masuk dengan email.",
-  },
-  google: {
-    title: "Hubungkan akun Google",
-    desc: "Masuk lebih cepat dengan akun Google-mu.",
-  },
+  phone: { title: "dash.security.next.phone.title", desc: "dash.security.next.phone.desc" },
+  password: { title: "dash.security.next.password.title", desc: "dash.security.next.password.desc" },
+  google: { title: "dash.security.next.google.title", desc: "dash.security.next.google.desc" },
 };
 
 export default function DashboardKeamanan() {
+  const { lang, t } = useLanguage();
   const router = useRouter();
   const logout = useLogout();
   const [session, setSession] = useState(null);
@@ -187,7 +181,7 @@ export default function DashboardKeamanan() {
   // id_token diverifikasi server (POST /auth/google/link), lalu fakta
   // keamanan dimuat ulang supaya skor naik.
   async function handleGoogleCredential(res) {
-    setGoogleMsg("Menghubungkan akun Google…");
+    setGoogleMsg(t("dash.security.google.connecting"));
     setGoogleMsgErr(false);
     const r = await apiFetch("/auth/google/link", {
       method: "POST",
@@ -196,10 +190,10 @@ export default function DashboardKeamanan() {
     if (!r.ok) {
       // Pesan error server (mis. email Google berbeda / sudah tertaut
       // ke akun lain) ditampilkan apa adanya.
-      setGoogleMsg(r.error || "Gagal menghubungkan akun Google.", true);
+      setGoogleMsg(r.error || t("dash.security.google.connectFailed"), true);
       return;
     }
-    setGoogleMsg("Akun Google berhasil terhubung.");
+    setGoogleMsg(t("dash.security.google.connectedOk"));
     setGoogleMsgErr(false);
     await loadSecurity();
   }
@@ -265,12 +259,12 @@ export default function DashboardKeamanan() {
   // Fallback / tombol di kartu skor: buka pemilih akun Google (One Tap
   // prompt) dengan callback yang sama seperti tombol GIS.
   function connectGoogle() {
-    setGoogleMsg("Membuka pilihan akun Google…");
+    setGoogleMsg(t("dash.security.google.opening"));
     setGoogleMsgErr(false);
     try {
       const g = window.google?.accounts?.id;
       if (!g) {
-        setGoogleMsg("Tombol Google belum bisa dimuat. Periksa koneksi lalu coba lagi.", true);
+        setGoogleMsg(t("dash.security.google.btnUnavailable"), true);
         return;
       }
       if (!googleInitDone.current) {
@@ -279,11 +273,11 @@ export default function DashboardKeamanan() {
       }
       g.prompt();
     } catch {
-      setGoogleMsg("Tombol Google belum bisa dimuat. Coba lagi.", true);
+      setGoogleMsg(t("dash.security.google.btnUnavailableShort"), true);
     }
   }
 
-  if (!session) return <p>Memuat keamanan akun…</p>;
+  if (!session) return <p>{t("dash.security.loading")}</p>;
 
   const email = user?.email || session.email || "";
   const phone = security?.phone || user?.phone || "";
@@ -305,12 +299,12 @@ export default function DashboardKeamanan() {
   const pct = Math.round((doneCount / 3) * 100);
   const scoreLine =
     doneCount === 3
-      ? "Akunmu sudah aman maksimal."
+      ? t("dash.security.score.max")
       : doneCount === 2
-        ? "Satu langkah lagi untuk akun aman maksimal!"
+        ? t("dash.security.score.one")
         : doneCount === 1
-          ? "Dua langkah lagi untuk akun aman maksimal!"
-          : "Tiga langkah lagi untuk akun aman maksimal!";
+          ? t("dash.security.score.two")
+          : t("dash.security.score.three");
   const nextStep = steps ? steps.find((s) => !s.done) : null;
 
   function goPassword() {
@@ -338,58 +332,58 @@ export default function DashboardKeamanan() {
   async function requestResetCode() {
     if (!resetIdentifier) return;
     setPwBusy(true);
-    pwSay("Meminta kode reset…");
+    pwSay(t("dash.security.pw.requesting"));
     const r = await apiFetch("/auth/password-reset/request", {
       method: "POST",
       body: { identifier: resetIdentifier },
     });
     setPwBusy(false);
     if (!r.ok) {
-      pwSay(r.error || "Gagal meminta kode reset. Coba lagi.", true);
+      pwSay(r.error || t("dash.security.pw.requestFailed"), true);
       return;
     }
     setPwStep(2);
-    pwSay("Kode reset dikirim lewat WhatsApp. Berlaku 5 menit.");
+    pwSay(t("dash.security.pw.codeSent"));
   }
 
   async function verifyResetCode(e) {
     e.preventDefault();
     if (pwCode.replace(/\D/g, "").length !== 6) {
-      pwSay("Kode reset 6 digit.", true);
+      pwSay(t("dash.security.pw.codeShort"), true);
       return;
     }
     setPwBusy(true);
-    pwSay("Memeriksa kode reset…");
+    pwSay(t("dash.security.pw.checking"));
     const r = await apiFetch("/auth/password-reset/verify", {
       method: "POST",
       body: { identifier: resetIdentifier, code: pwCode },
     });
     setPwBusy(false);
     if (!r.ok || !r.data?.reset_token) {
-      pwSay(r.error || "Kode reset salah atau sudah kedaluwarsa.", true);
+      pwSay(r.error || t("dash.security.pw.codeWrong"), true);
       return;
     }
     setPwToken(r.data.reset_token);
     setPwStep(3);
-    pwSay("Kode benar. Masukkan kata sandi baru.");
+    pwSay(t("dash.security.pw.codeOk"));
   }
 
   async function confirmReset(e) {
     e.preventDefault();
     if (pwNew.length < 8) {
-      pwSay("Kata sandi baru minimal 8 karakter.", true);
+      pwSay(t("dash.security.pw.tooShort"), true);
       return;
     }
     if (!/[A-Za-z]/.test(pwNew) || !/\d/.test(pwNew)) {
-      pwSay("Kata sandi baru harus ada huruf dan angka.", true);
+      pwSay(t("dash.security.pw.needLetterDigit"), true);
       return;
     }
     if (pwNew !== pwNewConfirm) {
-      pwSay("Konfirmasi kata sandi tidak cocok.", true);
+      pwSay(t("dash.security.pw.mismatch"), true);
       return;
     }
     setPwBusy(true);
-    pwSay("Mengubah kata sandi…");
+    pwSay(t("dash.security.pw.changing"));
     const r = await apiFetch("/auth/password-reset/confirm", {
       method: "POST",
       body: {
@@ -400,11 +394,11 @@ export default function DashboardKeamanan() {
     });
     setPwBusy(false);
     if (!r.ok) {
-      pwSay(r.error || "Gagal mengubah kata sandi. Coba lagi.", true);
+      pwSay(r.error || t("dash.security.pw.confirmFailed"), true);
       return;
     }
     setPwDone(true);
-    pwSay("Kata sandi berhasil diubah.");
+    pwSay(t("dash.security.pw.changed"));
   }
 
   // Selesai ubah kata sandi: server mencabut semua sesi lama, jadi
@@ -414,8 +408,8 @@ export default function DashboardKeamanan() {
   }
 
   function sessionStatus(s) {
-    if (s.revoked) return "Dicabut";
-    if (s.expires_at && new Date(s.expires_at).getTime() < Date.now()) return "Kedaluwarsa";
+    if (s.revoked) return t("dash.security.session.revoked");
+    if (s.expires_at && new Date(s.expires_at).getTime() < Date.now()) return t("dash.security.session.expired");
     return null;
   }
 
@@ -425,17 +419,17 @@ export default function DashboardKeamanan() {
       <div className="sec-hero">
         <Link href="/dashboard/profil" className="sec-back">
           <ServiceIcon name="back" size={20} />
-          Profil
+          {t("dash.security.back")}
         </Link>
-        <h1 className="pf-title">Keamanan akun</h1>
+        <h1 className="pf-title">{t("dash.security.title")}</h1>
       </div>
 
       {/* Kartu skor — gradasi biru, ring progres dari data asli. */}
       <div className="card sec-score">
         {securityError ? (
-          <p className="sec-score-error">Skor keamanan belum bisa dimuat.</p>
+          <p className="sec-score-error">{t("dash.security.scoreError")}</p>
         ) : !security ? (
-          <p className="sec-score-error">Memuat skor keamanan…</p>
+          <p className="sec-score-error">{t("dash.security.scoreLoading")}</p>
         ) : (
           <>
             <div className="sec-score-row">
@@ -445,7 +439,7 @@ export default function DashboardKeamanan() {
                 height="132"
                 viewBox="0 0 132 132"
                 role="img"
-                aria-label={`Skor keamanan ${pct} persen`}
+                aria-label={t("dash.security.scoreAria").replace("{pct}", String(pct))}
               >
                 <circle cx="66" cy="66" r={RING_R} fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="10" />
                 <circle
@@ -467,7 +461,7 @@ export default function DashboardKeamanan() {
               <div className="sec-score-text">
                 <strong>{scoreLine}</strong>
                 <span>
-                  {doneCount} dari 3 langkah selesai
+                  {t("dash.security.score.steps").replace("{done}", String(doneCount))}
                 </span>
               </div>
             </div>
@@ -475,21 +469,21 @@ export default function DashboardKeamanan() {
                 yang belum selesai. Bila 3/3, kartu ini tidak tampil. */}
             {nextStep && (
               <div className="sec-next">
-                <strong>{NEXT_STEP[nextStep.key].title}</strong>
-                <p>{NEXT_STEP[nextStep.key].desc}</p>
+                <strong>{t(NEXT_STEP[nextStep.key].title)}</strong>
+                <p>{t(NEXT_STEP[nextStep.key].desc)}</p>
                 {nextStep.key === "phone" && (
                   <Link href="/dashboard/profil?edit=1" className="btn">
-                    Tambah nomor HP
+                    {t("dash.security.next.phone.title")}
                   </Link>
                 )}
                 {nextStep.key === "password" && (
                   <button type="button" className="btn" onClick={goPassword}>
-                    Ganti kata sandi
+                    {t("dash.security.row.changePassword")}
                   </button>
                 )}
                 {nextStep.key === "google" && (
                   <button type="button" className="btn" onClick={connectGoogle}>
-                    Hubungkan akun Google
+                    {t("dash.security.next.google.title")}
                   </button>
                 )}
                 {nextStep.key === "google" && googleMsg && (
@@ -504,10 +498,10 @@ export default function DashboardKeamanan() {
       </div>
 
       <div ref={pwRef}>
-        <Section title="Perlindungan akun">
+        <Section title={t("dash.security.section.protection")}>
           <Row
             icon="lock"
-            label="Ganti kata sandi"
+            label={t("dash.security.row.changePassword")}
             onClick={() => (pwOpen ? closePw() : setPwOpen(true))}
             expanded={pwOpen}
           />
@@ -516,14 +510,11 @@ export default function DashboardKeamanan() {
               {!pwDone ? (
                 <>
                   <p className="pf-inline-text">
-                    Ubah kata sandi lewat kode reset yang dikirim ke WhatsApp
-                    nomor HP yang terdaftar di akun ini
-                    {phone ? ` (${phone})` : ""}.
+                    {t("dash.security.pw.text").replace("{phone}", phone ? ` (${phone})` : "")}
                   </p>
                   {!phone && (
                     <p className="pf-note">
-                      Akun ini belum punya nomor HP terdaftar, jadi kode reset
-                      tidak bisa dikirim. Lengkapi nomor HP dulu lewat Profil.
+                      {t("dash.security.pw.noPhone")}
                     </p>
                   )}
                   {pwStep === 1 && (
@@ -533,13 +524,13 @@ export default function DashboardKeamanan() {
                       disabled={pwBusy || !phone}
                       onClick={requestResetCode}
                     >
-                      Kirim kode reset
+                      {t("dash.security.pw.sendCode")}
                     </button>
                   )}
                   {pwStep === 2 && (
                     <form onSubmit={verifyResetCode}>
                       <div className="field">
-                        <label htmlFor="kb-reset-code">Kode reset (6 digit)</label>
+                        <label htmlFor="kb-reset-code">{t("dash.security.pw.codeLabel")}</label>
                         <input
                           id="kb-reset-code"
                           value={pwCode}
@@ -550,14 +541,14 @@ export default function DashboardKeamanan() {
                         />
                       </div>
                       <button type="button" className="btn" disabled={pwBusy}>
-                        Periksa kode
+                        {t("dash.security.pw.checkCode")}
                       </button>
                     </form>
                   )}
                   {pwStep === 3 && (
                     <form onSubmit={confirmReset}>
                       <div className="field">
-                        <label htmlFor="kb-new-pw">Kata sandi baru</label>
+                        <label htmlFor="kb-new-pw">{t("dash.security.pw.newLabel")}</label>
                         <input
                           id="kb-new-pw"
                           type="password"
@@ -567,7 +558,7 @@ export default function DashboardKeamanan() {
                         />
                       </div>
                       <div className="field">
-                        <label htmlFor="kb-new-pw2">Konfirmasi kata sandi baru</label>
+                        <label htmlFor="kb-new-pw2">{t("dash.security.pw.confirmLabel")}</label>
                         <input
                           id="kb-new-pw2"
                           type="password"
@@ -576,9 +567,9 @@ export default function DashboardKeamanan() {
                           autoComplete="new-password"
                         />
                       </div>
-                      <p className="pf-note">Minimal 8 karakter, ada huruf dan angka.</p>
+                      <p className="pf-note">{t("dash.security.pw.rule")}</p>
                       <button type="button" className="btn" disabled={pwBusy}>
-                        Ubah kata sandi
+                        {t("dash.security.pw.change")}
                       </button>
                     </form>
                   )}
@@ -592,7 +583,7 @@ export default function DashboardKeamanan() {
                     className="btn btn-ghost pf-inline-close"
                     onClick={closePw}
                   >
-                    Tutup
+                    {t("dash.common.close")}
                   </button>
                 </>
               ) : (
@@ -603,37 +594,36 @@ export default function DashboardKeamanan() {
                     </p>
                   )}
                   <p className="pf-inline-text">
-                    Semua sesi lama sudah dicabut. Masuk lagi dengan kata sandi
-                    baru.
+                    {t("dash.security.pw.doneText")}
                   </p>
                   <button type="button" className="btn" onClick={backToLogin}>
-                    Masuk lagi
+                    {t("dash.security.pw.signInAgain")}
                   </button>
                 </>
               )}
             </div>
           )}
-          <Row icon="mail" label="Ganti email" soon />
-          <Row icon="shield" label="Aktifkan keamanan 2-lapis" soon />
+          <Row icon="mail" label={t("dash.security.row.changeEmail")} soon />
+          <Row icon="shield" label={t("dash.security.row.twoFactor")} soon />
         </Section>
       </div>
 
-      <Section title="Fitur keamanan lainnya">
+      <Section title={t("dash.security.section.other")}>
         <div className="pf-row pf-row-soon" aria-disabled="true">
           <span className="pf-row-icon" aria-hidden="true">
             <ServiceIcon name="history" size={22} />
           </span>
-          <span className="pf-row-label">Riwayat masuk</span>
-          {sessionsKind === "soon" && <span className="badge-soon">Segera</span>}
+          <span className="pf-row-label">{t("dash.security.row.loginHistory")}</span>
+          {sessionsKind === "soon" && <span className="badge-soon">{t("dash.common.soon")}</span>}
         </div>
         {sessionsKind === "loading" && (
-          <p className="sec-note">Memuat riwayat masuk…</p>
+          <p className="sec-note">{t("dash.security.history.loading")}</p>
         )}
         {sessionsKind === "error" && (
-          <p className="sec-note">Riwayat masuk belum bisa dimuat.</p>
+          <p className="sec-note">{t("dash.security.history.error")}</p>
         )}
         {sessionsKind === "empty" && (
-          <p className="sec-note">Belum ada riwayat masuk.</p>
+          <p className="sec-note">{t("dash.security.history.empty")}</p>
         )}
         {sessionsKind === "ok" &&
           sessions.map((s) => {
@@ -641,18 +631,18 @@ export default function DashboardKeamanan() {
             return (
               <div className="sec-session" key={s.id || `${s.device}-${s.created_at}`}>
                 <div className="sec-session-main">
-                  <strong>{s.device || "Perangkat tidak diketahui"}</strong>
-                  <span>Masuk {formatDateTime(s.created_at)}</span>
-                  {s.last_used_at && <span>Terakhir aktif {formatDateTime(s.last_used_at)}</span>}
+                  <strong>{s.device || t("dash.security.session.unknown")}</strong>
+                  <span>{t("dash.security.session.signedIn").replace("{time}", formatDateTime(s.created_at))}</span>
+                  {s.last_used_at && <span>{t("dash.security.session.lastActive").replace("{time}", formatDateTime(s.last_used_at))}</span>}
                 </div>
-                {s.is_current && <span className="badge">Sesi ini</span>}
+                {s.is_current && <span className="badge">{t("dash.security.session.current")}</span>}
                 {status && <span className="sec-status-pill">{status}</span>}
               </div>
             );
           })}
       </Section>
 
-      <Section title="Akun terhubung">
+      <Section title={t("dash.security.section.linked")}>
         <div className="sec-account">
           <div className="sec-account-head">
             <span className="pf-row-icon" aria-hidden="true">
@@ -660,25 +650,25 @@ export default function DashboardKeamanan() {
             </span>
             <span className="pf-row-label">Google</span>
             {security?.google_linked ? (
-              <span className="badge">Terhubung</span>
+              <span className="badge">{t("dash.security.google.connected")}</span>
             ) : (
-              <span className="sec-status-pill">Belum terhubung</span>
+              <span className="sec-status-pill">{t("dash.security.google.notConnected")}</span>
             )}
           </div>
           <p className="pf-inline-text">
             {security?.google_linked
-              ? `Terhubung ke ${email}.`
-              : "Hubungkan akun Google-mu supaya bisa masuk dengan Google."}
+              ? t("dash.security.google.connectedText").replace("{email}", email)
+              : t("dash.security.google.text")}
           </p>
           {!security?.google_linked && (
             <>
               <div ref={googleBtn} className="sec-google-btn" />
               {!googleReady && !googleFailed && (
-                <p className="pf-note">Memuat tombol Google…</p>
+                <p className="pf-note">{t("dash.security.google.loadingBtn")}</p>
               )}
               {googleFailed && (
                 <button type="button" className="btn btn-ghost" onClick={connectGoogle}>
-                  Hubungkan akun Google
+                  {t("dash.security.next.google.title")}
                 </button>
               )}
             </>
@@ -694,19 +684,19 @@ export default function DashboardKeamanan() {
             <span className="pf-row-icon" aria-hidden="true">
               <ServiceIcon name="smartphone" size={22} />
             </span>
-            <span className="pf-row-label">Nomor HP</span>
+            <span className="pf-row-label">{t("dash.security.phone.label")}</span>
             {phone ? (
-              <span className="badge">Terdaftar</span>
+              <span className="badge">{t("dash.security.phone.registered")}</span>
             ) : (
-              <span className="sec-status-pill">Belum terdaftar</span>
+              <span className="sec-status-pill">{t("dash.security.phone.notRegistered")}</span>
             )}
           </div>
           <p className="pf-inline-text">
-            {phone ? phone : "Belum ada nomor HP di akun ini."}
+            {phone ? phone : t("dash.security.phone.none")}
           </p>
           {!phone && (
             <Link href="/dashboard/profil?edit=1" className="btn btn-ghost">
-              Tambah di Profil
+              {t("dash.security.phone.add")}
             </Link>
           )}
         </div>

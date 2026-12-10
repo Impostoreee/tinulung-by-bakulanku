@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useLanguage } from "./LanguageProvider";
 
 // Hitung mundur 30 detik di layar tunggu order (pola Ayo-Jek:
 // FragmentTungguOrder — CountDownTimer 30.000 ms).
@@ -11,6 +12,7 @@ import { useEffect, useState } from "react";
 const CYCLE_SECONDS = 30;
 
 export default function SearchingCountdown({ createdAt = null }) {
+  const { t } = useLanguage();
   const [secondsLeft, setSecondsLeft] = useState(CYCLE_SECONDS);
   const [cycles, setCycles] = useState(0);
 
@@ -37,12 +39,12 @@ export default function SearchingCountdown({ createdAt = null }) {
       }}
     >
       <p style={{ margin: 0, fontWeight: 700, color: "#274ba7" }}>
-        Mencari driver… {secondsLeft} detik
+        {t("dash.searching.title").replace("{sec}", String(secondsLeft))}
       </p>
       <p style={{ margin: "0.25rem 0 0", fontSize: "0.9rem", color: "#5b6b8c" }}>
         {cycles === 0
-          ? "Driver terdekat sedang dicari — mohon tunggu sebentar."
-          : "Belum ada driver yang mengambil order — pencarian dilanjutkan, order tidak dibatalkan."}
+          ? t("dash.searching.first")
+          : t("dash.searching.continued")}
       </p>
     </div>
   );
