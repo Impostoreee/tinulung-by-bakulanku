@@ -678,19 +678,36 @@ a.hl-row { border-bottom: 1px solid var(--line); }
 .qo-uber--step4 { position: relative; height: 100dvh; min-height: 480px; overflow: hidden; }
 .qo-uber--step4 .qo-map { position: absolute; inset: 0; height: auto; }
 .qo-uber--step4 .qo-map .order-map { height: 100%; }
-/* Kartu alamat jemput/tujuan di atas peta ala Gojek: putih,
-   sudut 16px, dua baris (jemput panah naik hijau, tujuan titik
-   oranye), teks satu baris terpotong ellipsis supaya tinggi kartu
-   tetap. z 1150: tetap terlihat di atas sheet saat sheet terbuka. */
-.qo-addr-card { position: absolute; top: calc(0.75rem + env(safe-area-inset-top, 0px)); left: 0.75rem; right: 0.75rem; z-index: 1150; background: #fff; border-radius: 16px; box-shadow: 0 4px 16px rgba(15, 30, 61, 0.14); padding: 0.25rem 0.75rem; }
-.qo-addr-row { display: flex; align-items: center; gap: 0.6rem; width: 100%; background: none; border: 0; padding: 0.55rem 0.25rem; font: inherit; font-size: 0.92rem; font-weight: 600; color: var(--ink); text-align: left; cursor: pointer; }
+/* Kartu alamat jemput/tujuan di atas peta ala Gojek: LONJONG kecil
+   (Andrea 11 Des 03:38 WIB, pill radius 28px — bukan kotak),
+   dua baris (jemput panah naik hijau, tujuan titik oranye), teks
+   satu baris terpotong ellipsis supaya tinggi kartu tetap. z 1150:
+   tetap terlihat di atas sheet saat sheet terbuka. Baris
+   pemberhentian (angka oranye) + tombol "+ Tambah" di kanan kartu
+   (maks 5 stop); tinggi kartu diukur JS -> --qo-addr-h supaya
+   tombol Gelap selalu tepat di bawah kartu. */
+.qo-addr-card { position: absolute; top: calc(0.75rem + env(safe-area-inset-top, 0px)); left: 0.75rem; right: 0.75rem; z-index: 1150; background: #fff; border-radius: 28px; box-shadow: 0 4px 16px rgba(15, 30, 61, 0.14); padding: 0.15rem 0.9rem; display: flex; align-items: center; gap: 0.5rem; }
+.qo-addr-rows { flex: 1; min-width: 0; }
+.qo-addr-row { display: flex; align-items: center; gap: 0.6rem; width: 100%; background: none; border: 0; padding: 0.42rem 0.25rem; font: inherit; font-size: 0.9rem; font-weight: 600; color: var(--ink); text-align: left; cursor: pointer; }
 .qo-addr-row + .qo-addr-row { border-top: 1px solid var(--line); }
+.qo-addr-stop { display: flex; align-items: center; gap: 0.25rem; border-top: 1px solid var(--line); }
+.qo-addr-stop .qo-addr-row { flex: 1; min-width: 0; border-top: 0; }
+.qo-addr-x { flex: none; width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 0.85rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.qo-addr-add { flex: none; display: inline-flex; align-items: center; gap: 0.4rem; border: 1.5px solid var(--line); background: #fff; border-radius: 999px; padding: 0.45rem 0.8rem; font: inherit; font-size: 0.9rem; font-weight: 700; color: var(--ink); cursor: pointer; }
+.qo-addr-add-plus { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #f97316; display: inline-flex; align-items: center; justify-content: center; }
+
+/* Kolom pemberhentian di langkah 1 (multi-stop): kolom alamat +
+   tombol hapus di kanan. */
+.qo-stop-field { display: flex; gap: 0.5rem; align-items: flex-start; margin-top: 0.75rem; }
+.qo-stop-field > :first-child { flex: 1; min-width: 0; }
+.qo-stop-x { flex: none; width: 40px; height: 40px; margin-top: 0.35rem; border: 1.5px solid var(--line); border-radius: 50%; background: #fff; color: var(--muted); font-size: 0.9rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .qo-addr-row > svg { flex: none; color: var(--muted); }
 .qo-addr-text { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .qo-addr-icon { flex: none; width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
 .qo-addr-icon--pickup { background: #16a34a; }
 .qo-addr-icon--dest { background: #f97316; }
 .qo-addr-icon--dest::after { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #fff; }
+.qo-addr-icon--stop { background: #f97316; color: #fff; font-size: 0.8rem; font-weight: 800; }
 /* Tombol kembali di peta: chip bundar putih 48px dengan ikon
    panah kembali, di kiri tengah peta ala Gojek (bukan lagi di
    pojok kiri atas — tempat itu kini kartu alamat). */
@@ -698,7 +715,7 @@ a.hl-row { border-bottom: 1px solid var(--line); }
 /* Tombol Gelap (ikon bulan saja, tanpa teks — Andrea 11 Des 03:02 WIB):
    tepat di bawah kartu alamat, pojok kanan bawah kartu (kanan 0.75rem
    sejajar tepi kanan kartu). Chip "Riwayat" sudah dihapus. */
-.qo-uber--step4 .qo-map .map-tools { top: calc(0.75rem + env(safe-area-inset-top, 0px) + 7rem); }
+.qo-uber--step4 .qo-map .map-tools { top: calc(0.75rem + env(safe-area-inset-top, 0px) + var(--qo-addr-h, 7rem) + 0.5rem); }
 /* Tombol kembali di sheet: chip bundar putih 48px + ikon panah
    (bukan lagi tombol teks "Kembali"). */
 .qo-back-chip { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid var(--line); background: #fff; color: var(--blue1); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }

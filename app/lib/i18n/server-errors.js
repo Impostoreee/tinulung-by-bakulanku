@@ -123,6 +123,8 @@ export const serverErrorDict = {
       "pickup_lat/lng dan destination_lat/lng wajib angka koordinat valid.",
     "srv.order.invalid_address":
       "pickup_address dan destination_address wajib diisi.",
+    "srv.order.invalid_stops":
+      "stops wajib array (maks 5), tiap stop alamat + koordinat valid.",
     "srv.order.invalid_distance":
       "distance_km wajib angka > 0 (dihitung TomTom di klien).",
     "srv.order.goods_estimate_invalid": "goods_estimate harus angka >= 0.",
@@ -500,6 +502,8 @@ export const serverErrorDict = {
       "pickup_lat/lng and destination_lat/lng must be valid coordinates.",
     "srv.order.invalid_address":
       "pickup_address and destination_address are required.",
+    "srv.order.invalid_stops":
+      "stops must be an array (max 5), each stop with a valid address and coordinates.",
     "srv.order.invalid_distance":
       "distance_km must be a number greater than 0 (calculated by TomTom on the client).",
     "srv.order.goods_estimate_invalid":
