@@ -60,7 +60,7 @@ export async function requestPhoneChangeOtp(userId, rawPhone) {
   const phone = normalizePhone(rawPhone);
   if (!phone) {
     throw profileError(
-      "Nomor HP tidak valid (contoh: 0812xxxx atau +62812xxxx).",
+      "Nomor HP tidak valid (contoh: 812xxxx atau +62812xxxx).",
       400,
       "INVALID_PHONE",
     );
@@ -103,7 +103,7 @@ export async function updateProfile(userId, { name, phone, otpCode }) {
   const newPhone = hasPhone ? normalizePhone(phone) : null;
   if (hasPhone && !newPhone) {
     throw profileError(
-      "Nomor HP tidak valid (contoh: 0812xxxx atau +62812xxxx).",
+      "Nomor HP tidak valid (contoh: 812xxxx atau +62812xxxx).",
       400,
       "INVALID_PHONE",
     );

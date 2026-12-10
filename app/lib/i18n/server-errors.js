@@ -23,7 +23,7 @@ export const serverErrorDict = {
     // ---- Auth: email / Google / logout / admin / refresh ----
     "srv.auth.mode_invalid": "mode harus 'masuk' atau 'daftar'.",
     "srv.auth.name_required": "name wajib diisi saat daftar.",
-    "srv.auth.phone_invalid": "phone tidak valid (contoh: 0812xxxx).",
+    "srv.auth.phone_invalid": "phone tidak valid (contoh: 812xxxx).",
     "srv.auth.signup_welcome": "Akun dibuat. Selamat datang di Tinulung.",
     "srv.auth.signin_ok": "Masuk berhasil.",
     "srv.auth.google_token_required": "id_token Google wajib diisi.",
@@ -66,7 +66,7 @@ export const serverErrorDict = {
     // ---- OTP (pesan dari tinulung-otp.js, dipetakan lewat err.code) ----
     "srv.otp.invalid_purpose": "Purpose OTP tidak dikenal.",
     "srv.otp.invalid_phone":
-      "Nomor HP tidak valid (contoh: 0812xxxx atau +62812xxxx).",
+      "Nomor HP tidak valid (contoh: 812xxxx atau +62812xxxx).",
     "srv.otp.too_many_requests":
       "Terlalu banyak permintaan kode. Coba lagi 1 jam lagi.",
     "srv.otp.cooldown": "Tunggu {wait} detik sebelum minta kode baru.",
@@ -197,7 +197,7 @@ export const serverErrorDict = {
     // ---- Driver ----
     "srv.driver.name_required": "name wajib diisi.",
     "srv.driver.phone_invalid":
-      "phone wajib nomor HP Indonesia valid (cth. 0812xxxx / +62812xxxx).",
+      "phone wajib nomor HP Indonesia valid (cth. 812xxxx / +62812xxxx).",
     "srv.driver.email_invalid": "email tidak valid.",
     "srv.driver.vehicle_type": "vehicle_type harus MOTOR atau MOBIL.",
     "srv.driver.vehicle_category":
@@ -380,7 +380,7 @@ export const serverErrorDict = {
     // ---- Auth: email / Google / logout / admin / refresh ----
     "srv.auth.mode_invalid": "mode must be 'masuk' or 'daftar'.",
     "srv.auth.name_required": "name is required when signing up.",
-    "srv.auth.phone_invalid": "phone is not valid (e.g. 0812xxxx).",
+    "srv.auth.phone_invalid": "phone is not valid (e.g. 812xxxx).",
     "srv.auth.signup_welcome": "Account created. Welcome to Tinulung.",
     "srv.auth.signin_ok": "Signed in successfully.",
     "srv.auth.google_token_required": "Google id_token is required.",
@@ -424,7 +424,7 @@ export const serverErrorDict = {
     // ---- OTP ----
     "srv.otp.invalid_purpose": "Unknown OTP purpose.",
     "srv.otp.invalid_phone":
-      "Phone number is not valid (e.g. 0812xxxx or +62812xxxx).",
+      "Phone number is not valid (e.g. 812xxxx or +62812xxxx).",
     "srv.otp.too_many_requests":
       "Too many code requests. Try again in 1 hour.",
     "srv.otp.cooldown":
@@ -566,7 +566,7 @@ export const serverErrorDict = {
     // ---- Driver ----
     "srv.driver.name_required": "name is required.",
     "srv.driver.phone_invalid":
-      "phone must be a valid Indonesian phone number (e.g. 0812xxxx / +62812xxxx).",
+      "phone must be a valid Indonesian phone number (e.g. 812xxxx / +62812xxxx).",
     "srv.driver.email_invalid": "email is not valid.",
     "srv.driver.vehicle_type": "vehicle_type must be MOTOR or MOBIL.",
     "srv.driver.vehicle_category":

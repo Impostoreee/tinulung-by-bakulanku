@@ -94,12 +94,15 @@ export function deviceLabelFromUserAgent(userAgent) {
 }
 
 // Normalisasi nomor HP Indonesia ke E.164 (+62...). Mengembalikan null bila tidak valid.
+// Menerima: "+62812…", "62812…", "0812…" (0 dibuang), dan "812…" (tanpa 0,
+// diawali 8/9 — bentuk yang diharapkan di layar +62). Hasil akhir selalu +62….
 export function normalizePhone(raw) {
   if (raw == null) return null;
   let d = String(raw).replace(/[\s\-().]/g, "");
   if (d.startsWith("+62")) d = d.slice(1);
   else if (d.startsWith("62")) d = d;
   else if (d.startsWith("0")) d = "62" + d.slice(1);
+  else if (/^[89]/.test(d)) d = "62" + d;
   else return null;
   if (!/^62[8-9]\d{7,12}$/.test(d)) return null;
   return `+${d}`;

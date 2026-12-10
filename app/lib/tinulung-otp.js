@@ -63,7 +63,7 @@ export async function requestOtp(rawPhone, purpose = "LOGIN") {
   const phone = normalizePhone(rawPhone);
   if (!phone) {
     throw otpError(
-      "Nomor HP tidak valid (contoh: 0812xxxx atau +62812xxxx).",
+      "Nomor HP tidak valid (contoh: 812xxxx atau +62812xxxx).",
       400,
       "INVALID_PHONE",
     );

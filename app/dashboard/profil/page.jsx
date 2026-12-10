@@ -210,12 +210,14 @@ export default function DashboardProfil() {
 
   // Normalisasi nomor HP di klien (cermin longgar normalizePhone server)
   // — hanya untuk membedakan "nomor berubah" vs "nomor sama"; server
-  // yang memutuskan valid tidaknya.
+  // yang memutuskan valid tidaknya. Menerima "+62812…", "62812…",
+  // "0812…" (0 dibuang), dan "812…" (tanpa 0, diawali 8/9).
   function toE164(raw) {
     let d = String(raw ?? "").replace(/[\s\-().]/g, "");
     if (d.startsWith("+62")) d = d.slice(1);
     else if (d.startsWith("62")) d = d;
     else if (d.startsWith("0")) d = "62" + d.slice(1);
+    else if (/^[89]/.test(d)) d = "62" + d;
     else return null;
     if (!/^62[8-9]\d{7,12}$/.test(d)) return null;
     return `+${d}`;
@@ -432,7 +434,7 @@ export default function DashboardProfil() {
                   onChange={(e) => setEditPhone(e.target.value)}
                   inputMode="tel"
                   autoComplete="tel"
-                  placeholder="0812xxxx"
+                  placeholder="812xxxx"
                 />
               </div>
               <p className="pf-note">
