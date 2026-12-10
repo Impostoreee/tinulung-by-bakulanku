@@ -197,6 +197,18 @@ const PATHS = {
       <path d="M12 18h.01" />
     </>
   ),
+  // Ikon bahasa (lucide "languages") untuk pill "Bahasa Indonesia"
+  // di layar sambutan / nomor HP.
+  languages: (
+    <>
+      <path d="m5 8 6 6" />
+      <path d="M4 14l6-6 2-3" />
+      <path d="M2 5h12" />
+      <path d="M7 2h1" />
+      <path d="m22 22-5-10-5 10" />
+      <path d="M14 18h6" />
+    </>
+  ),
   // Ikon menu bawah baru (10 Des 2026): aktivitas (garis denyut,
   // lucide "activity") untuk item Aktivitas, dan chat (gelembung
   // percakapan, lucide "message-circle") untuk item Chat.

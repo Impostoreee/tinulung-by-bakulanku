@@ -1,11 +1,6 @@
 import "./globals.css";
 import "./features.css"; // Blok Promo & Bantuan (dulu di globals.css) — dipisah 10 Des 2026 karena globals.css melewati batas argumen CLI skrip deploy (~96 KB/file).
-import Link from "next/link";
-import Sidebar from "./components/Sidebar";
-import MobileDrawer from "./components/MobileDrawer";
-import BrandLogo from "./components/BrandLogo";
-import BottomNav from "./components/BottomNav";
-import AuthMenu from "./components/AuthMenu";
+import AppShell from "./components/AppShell";
 
 export const metadata = {
   title: "Tinulung — T-Bike, T-Car, T-Delivere & T-Food Karesidenan Madiun",
@@ -22,31 +17,15 @@ const NAV = [
   { href: "/tanya-jawab", label: "Tanya Jawab", icon: "?" },
 ];
 
+// Kerangka halaman hidup di AppShell (client): /masuk, /daftar,
+// /dashboard/masuk, /dashboard/daftar tampil tanpa chrome
+// aplikasi (tanpa header/sidebar/menu bawah); rute lain memakai
+// kerangka penuh seperti biasa.
 export default function RootLayout({ children }) {
   return (
     <html lang="id">
       <body>
-        <div className="shell">
-          <Sidebar nav={NAV} />
-          <div className="main">
-            <header className="topbar">
-              <MobileDrawer nav={NAV} />
-              <Link href="/beranda" className="brand-link" aria-label="Tinulung — Beranda">
-                <BrandLogo priority />
-              </Link>
-              <nav>
-                <Link href="/layanan">Layanan</Link>
-                <Link href="/kalkulator-tarif">Tarif</Link>
-                <Link href="/wilayah-layanan">Wilayah</Link>
-                <Link href="/tanya-jawab">FAQ</Link>
-              </nav>
-              <span className="spacer" />
-              <AuthMenu />
-            </header>
-            <main className="content">{children}</main>
-          </div>
-        </div>
-        <BottomNav />
+        <AppShell nav={NAV}>{children}</AppShell>
       </body>
     </html>
   );

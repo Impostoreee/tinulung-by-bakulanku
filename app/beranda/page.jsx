@@ -1,4 +1,6 @@
+import Link from "next/link";
 import BerandaHome from "../components/BerandaHome";
+import { PROMOS } from "../lib/promos";
 
 export const metadata = { title: "Beranda | Tinulung" };
 
@@ -25,6 +27,29 @@ export default function Beranda() {
   return (
     <>
       <BerandaHome />
+
+      {/* Promo buatmu — urutan Beranda ala video referensi Gojek
+          (10 Des 2026): pencarian -> layanan -> saldo -> promo /
+          rekomendasi. Hanya 2 voucher ASLI Tinulung (PROMOS);
+          tanpa promo karangan. Angka "maks Rp7.000" tidak tampil
+          di kartu (hanya ada di S&K voucher 2 di /dashboard/promo). */}
+      <div className="hm-promo-head">
+        <h2>Promo buatmu</h2>
+        <Link href="/dashboard/promo">Lihat semua</Link>
+      </div>
+      <div className="hm-promo-grid">
+        {PROMOS.map((p) => (
+          <Link key={p.id} href="/dashboard/promo" className="hm-promo-card">
+            <div className="hm-promo-banner">
+              {p.bannerTitle}
+              {p.badge ? <small>{p.badge}</small> : null}
+            </div>
+            <div className="hm-promo-body">
+              <strong>{p.serviceLabel}</strong> · {p.validity}
+            </div>
+          </Link>
+        ))}
+      </div>
 
       {/* Cara Pesan ala Gojek: daftar 4 langkah bernomor dengan garis
           putus-putus antar langkah — sesuai alur wizard 4 langkah. */}

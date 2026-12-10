@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import ServiceIcon from "./ServiceIcon";
 import {
   GOOGLE_CLIENT_ID,
   getAccount,
@@ -41,6 +42,19 @@ import {
 // PERNAH tampil — dipetakan ke kalimat ramah lewat friendlyServerError.
 // Pindah panel (OTP / reset / daftar-OTP) selalu membersihkan pesan
 // status supaya error basi tidak bocor antar-panel.
+//
+// LAYAR SAMBUTAN ALA ONBOARDING APLIKASI OJEK (10 Des 2026):
+// /masuk & /daftar membuka layar sambutan dulu — splash singkat
+// (layar navy + logo lockup, ~1 detik, sekali per sesi browser,
+// bisa dilewati), lalu carousel 4 slide (ilustrasi beruang
+// Tinulung / ikon SVG layanan), pill akun terakhir (dari cache
+// tampilan, bila ada) atau "Masuk pakai nomor HP", pemisah "atau",
+// tombol "Lanjut dengan Akun Lain" ke form lama, dan logo lockup
+// di bawah. Ketuk pill akun -> sheet "Pilih akun untuk lanjut"
+// bila ada lebih dari satu akun, atau langsung ke layar "Masukkan
+// nomor HP" (panel OTP yang ditulis ulang tampilannya). Form lama
+// (email/Google/OTP/reset) tetap utuh di stage "form". TIDAK ADA
+// Face ID / Apple — web tidak punya keduanya.
 
 // ---------- validasi klien ----------
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -109,6 +123,106 @@ function friendlyServerError(res) {
   return raw || "Tidak bisa masuk. Coba lagi.";
 }
 
+// ---------- lapisan sambutan ala onboarding aplikasi ojek
+// referensi (10 Des 2026) ----------
+// GAYA & ALUR saja yang disamakan; warna biru Tinulung, ilustrasi
+// beruang Tinulung / ikon SVG layanan, tanpa merek/aset aplikasi
+// lain. Layar sambutan (carousel 4 slide + pill akun + "Lanjut
+// dengan Akun Lain") adalah lapisan atas di /masuk dan /daftar;
+// form lama (email + Google + OTP + reset) tetap utuh di stage
+// "form" dan dibuka lewat "Lanjut dengan Akun Lain".
+const SLIDES = [
+  {
+    key: "welcome",
+    title: "Selamat datang di Tinulung!",
+    sub: "Layanan ojek online di Karesidenan Madiun. Siap antar kebutuhanmu, kapan pun, di mana pun.",
+    art: "hero",
+  },
+  {
+    key: "transport",
+    title: "Transportasi & logistik",
+    sub: "Antar kamu jalan atau ambil barang, tinggal pesan saja.",
+    art: "transport",
+  },
+  {
+    key: "shop",
+    title: "Beli makanan & belanja",
+    sub: "Belanja di toko pilihanmu lewat T-Mart dan T-Shop; T-Food segera hadir.",
+    art: "shop",
+  },
+  {
+    key: "pay",
+    title: "Pembayaran",
+    sub: "Bayar tunai, QRIS, atau Saldo Bakulanku.",
+    art: "pay",
+  },
+];
+
+// Inisial nama untuk avatar lingkaran (foto Google tidak tersimpan
+// di server — hanya nama/email/nomor HP dari cache tampilan).
+function initials(name) {
+  const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "?";
+  return (parts[0][0] + (parts[1] ? parts[1][0] : "")).toUpperCase();
+}
+
+// Nomor HP tersimpan (E.164 "+62…") -> bentuk ketikan lokal "08…"
+// untuk kolom nomor di layar "Masukkan nomor HP".
+function phoneDigitsForInput(stored) {
+  const d = String(stored ?? "").replace(/[\s\-().]/g, "");
+  if (d.startsWith("+62")) return `0${d.slice(3)}`;
+  if (d.startsWith("62")) return `0${d.slice(2)}`;
+  return d;
+}
+
+// Nomor HP apa pun -> tampilan E.164 "+62…" bila valid.
+function displayPhone(stored) {
+  return normalizePhoneClient(stored) || String(stored ?? "");
+}
+
+// Logo "G" Google (empat warna) untuk tombol outline "Lanjut
+// dengan Google" di layar nomor HP dan sheet pilih akun.
+function GoogleG({ size = 22 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      <path fill="#FFC107" d="M43.611,20.083H42V20H24v8h11.303C33.654,32.657,29.223,36,24,36c-6.627,0-12-5.373-12-12s5.373-12,12-12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C12.955,4,4,12.955,4,24s8.955,20,20,20s20-8.955,20-20C44,22.659,43.862,21.35,43.611,20.083z" />
+      <path fill="#FF3D00" d="M6.306,14.691l6.571,4.819C14.655,15.108,18.961,12,24,12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C16.318,4,9.656,8.337,6.306,14.691z" />
+      <path fill="#4CAF50" d="M24,44c5.166,0,9.86-1.977,13.409-5.192l-6.19-5.238C29.211,35.091,26.715,36,24,36c-5.202,0-9.619-3.317-11.283-7.946l-6.522,5.025C9.505,39.556,16.227,44,24,44z" />
+      <path fill="#1976D2" d="M43.611,20.083H42V20H24v8h11.303c-0.792,2.237-2.231,4.166-4.087,5.571c0.001-0.001,0.002-0.001,0.003-0.002l6.19,5.238C36.971,39.205,44,34,44,24C44,22.659,43.862,21.35,43.611,20.083z" />
+    </svg>
+  );
+}
+
+// Bendera Indonesia (SVG, bukan emoji) untuk pill kode negara +62.
+function FlagID() {
+  return (
+    <span className="ao-flag" aria-hidden="true">
+      <svg width="20" height="14" viewBox="0 0 20 14">
+        <rect width="20" height="7" fill="#e70011" />
+        <rect y="7" width="20" height="7" fill="#ffffff" />
+      </svg>
+    </span>
+  );
+}
+
+// Ilustrasi tiap slide carousel: slide sambutan memakai ilustrasi
+// beruang Tinulung yang sudah ada; slide lain memakai ikon SVG
+// layanan di atas latar gradasi biru muda (bukan artwork referensi).
+function SlideArt({ art }) {
+  if (art === "hero") {
+    return <img src="/hero-banner.jpg" alt="Ilustrasi Tinulung" className="ao-art-img" />;
+  }
+  const icons =
+    art === "transport" ? ["motor", "car", "box"] : art === "shop" ? ["food", "box"] : ["wallet", "check"];
+  return (
+    <div className="ao-art-svg" aria-hidden="true">
+      {icons.map((n) => (
+        <ServiceIcon key={n} name={n} size={60} />
+      ))}
+    </div>
+  );
+}
+
 export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
   const isLogin = mode === "masuk";
   const router = useRouter();
@@ -128,7 +242,6 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
   const [googleReady, setGoogleReady] = useState(false);
   const [googleFailed, setGoogleFailed] = useState(false);
   const googleBtn = useRef(null);
-  const googleInitDone = useRef(false);
   const otpPhoneRef = useRef(null);
   // OTP HP (jalur tambahan untuk mode masuk).
   const [showOtp, setShowOtp] = useState(false);
@@ -157,6 +270,27 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
   const [resetBusy, setResetBusy] = useState(false);
   const [resetDone, setResetDone] = useState(false);
   const resetIdRef = useRef(null);
+  // --- Lapisan sambutan (10 Des 2026) ---
+  // stage: "welcome" (carousel + pill akun) -> "phone" (layar
+  // "Masukkan nomor HP" + kode OTP) -> "form" (form lama: email +
+  // Google + OTP + reset, tetap utuh). Default "welcome" supaya
+  // /masuk dan /daftar langsung menampilkan layar sambutan.
+  const [stage, setStage] = useState("welcome");
+  const [slide, setSlide] = useState(0);
+  // Splash singkat di /masuk (lihat efek di bawah).
+  const [splash, setSplash] = useState(false);
+  const [showAccountSheet, setShowAccountSheet] = useState(false);
+  // Akun terakhir dari cache tampilan (localStorage
+  // 'tinulung-account': nama/email/HP) — BUKAN bukti login; hanya
+  // untuk pill akun di layar sambutan. Tidak pernah di-hardcode.
+  const [lastAccount, setLastAccount] = useState(null);
+  const [phoneTouched, setPhoneTouched] = useState(false);
+  // GSI: skrip dimuat + init saat mount (sheet akun di layar
+  // sambutan juga memakai One Tap); tombol GIS baru di-render
+  // saat stage "form" karena div-nya hanya ada di sana.
+  const [gisLoaded, setGisLoaded] = useState(false);
+  const gisInitDone = useRef(false);
+  const touchX = useRef(null);
 
   // Tampilkan pesan status; isError = true untuk kegagalan (merah),
   // false untuk info/progres (biru). say("") membersihkan pesan.
@@ -245,40 +379,12 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
     saveSession(u.name || u.email.split("@")[0], u.email, u.phone || "", "google");
   }
 
-  // Inisialisasi Google Identity Services — dibuat kokoh untuk
-  // navigasi client-side (/masuk <-> /daftar): skrip GSI dimuat
-  // sekali seumur halaman, init diulang sampai `accounts.id` siap
-  // (window.google bisa sudah ada sementara accounts.id belum),
-  // dan bila tombol GIS tetap tidak ter-render, tampil tombol
-  // fallback yang memanggil One Tap prompt dengan callback yang sama.
+  // Muat skrip GSI sekali + init saat `accounts.id` siap. Skrip
+  // dimuat sejak mount (bukan menunggu form dibuka) karena sheet
+  // akun di layar sambutan juga memakai One Tap Google.
   useEffect(() => {
     let cancelled = false;
     let timer = null;
-    function initGis() {
-      if (cancelled || googleInitDone.current) return googleInitDone.current;
-      const g = window.google?.accounts?.id;
-      if (!g || !googleBtn.current) return false;
-      try {
-        g.initialize({
-          client_id: GOOGLE_CLIENT_ID,
-          callback: handleGoogleCredential,
-        });
-        g.renderButton(googleBtn.current, {
-          theme: "outline",
-          size: "large",
-          width: 320,
-          text: isLogin ? "signin_with" : "signup_with",
-        });
-        googleInitDone.current = true;
-        setGoogleReady(true);
-        setGoogleFailed(false);
-        return true;
-      } catch {
-        return false;
-      }
-    }
-    // Muat skrip GSI sekali saja — navigasi client-side tidak boleh
-    // menempel skrip kedua.
     if (!document.querySelector('script[src="https://accounts.google.com/gsi/client"]')) {
       const s = document.createElement("script");
       s.src = "https://accounts.google.com/gsi/client";
@@ -289,16 +395,22 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
     const started = Date.now();
     timer = setInterval(() => {
       if (cancelled) return;
-      if (initGis()) {
-        clearInterval(timer);
+      const g = window.google?.accounts?.id;
+      if (!g) {
+        if (Date.now() - started > 10000) clearInterval(timer);
         return;
       }
-      if (Date.now() - started > 4000) {
-        clearInterval(timer);
-        if (!googleInitDone.current) {
-          setGoogleFailed(true);
-          say("Tombol Google belum bisa dimuat. Coba pakai email.", true);
-        }
+      clearInterval(timer);
+      if (gisInitDone.current) return;
+      try {
+        g.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          callback: handleGoogleCredential,
+        });
+        gisInitDone.current = true;
+        setGisLoaded(true);
+      } catch {
+        /* abaikan — tombol Google fallback tetap tersedia */
       }
     }, 150);
     return () => {
@@ -308,21 +420,117 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Render tombol GIS hanya saat stage "form" — div-nya hanya ada
+  // di sana. Cek childElementCount supaya div yang di-mount ulang
+  // (bolak-balik sambutan <-> form) di-render lagi, bukan dibiarkan
+  // kosong.
+  useEffect(() => {
+    if (stage !== "form" || !gisLoaded) return;
+    const g = window.google?.accounts?.id;
+    const el = googleBtn.current;
+    if (!g || !el) return;
+    if (el.childElementCount > 0) {
+      setGoogleReady(true);
+      setGoogleFailed(false);
+      return;
+    }
+    try {
+      g.renderButton(el, {
+        theme: "outline",
+        size: "large",
+        width: 320,
+        text: isLogin ? "signin_with" : "signup_with",
+      });
+      setGoogleReady(true);
+      setGoogleFailed(false);
+    } catch {
+      setGoogleFailed(true);
+    }
+  }, [stage, gisLoaded, isLogin]);
+
+  // Bila tombol GIS tak kunjung ter-render di form, tampilkan
+  // tombol fallback (One Tap) — tanpa pesan error yang bocor ke
+  // layar sambutan. Penanda gagal baru dihitung SETELAH skrip GSI
+  // termuat (gisLoaded): sebelum itu, tombol memang belum bisa
+  // di-render, jadi bukan kegagalan — tanpa penjaga ini tombol
+  // fallback sempat tampil berdampingan dengan tombol GIS.
+  useEffect(() => {
+    if (stage !== "form" || !gisLoaded) return;
+    const t = setTimeout(() => {
+      const el = googleBtn.current;
+      if (el && el.childElementCount === 0) setGoogleFailed(true);
+    }, 5000);
+    return () => clearTimeout(t);
+  }, [stage, gisLoaded]);
+
+  // Akun terakhir dari cache tampilan (sekali saat mount).
+  useEffect(() => {
+    try {
+      const acc = getAccount();
+      if (acc && (acc.name || acc.hp || acc.email)) setLastAccount(acc);
+    } catch {
+      /* abaikan — pill akun memakai "Masuk pakai nomor HP" */
+    }
+  }, []);
+
+  // Splash singkat (video referensi 10 Des 2026): layar navy gelap
+  // + logo lockup Tinulung di tengah, maks ~1 detik, bisa dilewati
+  // dengan ketuk. Hanya saat pertama membuka /masuk dalam satu sesi
+  // browser (sessionStorage) supaya tidak mengganggu tiap kali
+  // kembali ke /masuk. /daftar langsung ke sambutan tanpa splash.
+  function dismissSplash() {
+    setSplash(false);
+    try {
+      sessionStorage.setItem("tinulung-splash-shown", "1");
+    } catch {
+      /* abaikan — splash tampil lagi di kunjungan berikut */
+    }
+  }
+  useEffect(() => {
+    if (!isLogin) return;
+    let shown = false;
+    try {
+      shown = sessionStorage.getItem("tinulung-splash-shown") === "1";
+    } catch {
+      /* abaikan */
+    }
+    if (shown) return;
+    setSplash(true);
+    const t = setTimeout(() => dismissSplash(), 1000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Carousel sambutan jalan otomatis tiap 4,5 detik (berhenti saat
+  // pindah stage); geser/dots mengubah slide manual.
+  useEffect(() => {
+    if (stage !== "welcome") return;
+    const t = setInterval(() => setSlide((s) => (s + 1) % SLIDES.length), 4500);
+    return () => clearInterval(t);
+  }, [stage]);
+
   // Fallback bila tombol GIS tidak ter-render: One Tap prompt
-  // (pemilih akun Google) dengan callback yang sama.
+  // (pemilih akun Google) dengan callback yang sama. Mengembalikan
+  // true bila prompt dibuka, false bila GSI belum siap — dipakai
+  // sheet pilih akun supaya kegagalan tidak diam.
   function googleFallback() {
     say("Membuka pilihan akun Google…");
     try {
       const g = window.google?.accounts?.id;
       if (!g) {
         say("Tombol Google belum bisa dimuat. Periksa koneksi lalu coba lagi.", true);
-        return;
+        return false;
       }
-      g.initialize({ client_id: GOOGLE_CLIENT_ID, callback: handleGoogleCredential });
-      googleInitDone.current = true;
+      if (!gisInitDone.current) {
+        g.initialize({ client_id: GOOGLE_CLIENT_ID, callback: handleGoogleCredential });
+        gisInitDone.current = true;
+        setGisLoaded(true);
+      }
       g.prompt();
+      return true;
     } catch {
       say("Tombol Google belum bisa dimuat. Coba pakai email.", true);
+      return false;
     }
   }
 
@@ -505,10 +713,342 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
     setResetDone(false);
   }
 
+  // --- Alur layar sambutan / nomor HP (10 Des 2026) ---
+  function openForm() {
+    say("");
+    setStage("form");
+  }
+
+  // Buka layar "Masukkan nomor HP", opsional dengan nomor yang
+  // sudah terisi (dari pill akun / sheet pilih akun). Mode daftar
+  // juga mengisi nama tersimpan karena daftar via OTP butuh nama.
+  function openPhone(prefill) {
+    say("");
+    if (prefill) {
+      if (isLogin) setOtpPhone(phoneDigitsForInput(prefill));
+      else {
+        setRegPhone(phoneDigitsForInput(prefill));
+        if (lastAccount?.name) setRegName(lastAccount.name);
+      }
+    }
+    setShowAccountSheet(false);
+    setPhoneTouched(false);
+    setStage("phone");
+  }
+
+  // Ketuk pill akun di layar sambutan: bila ada akun tersimpan,
+  // tampilkan sheet pilih akun (akun tersimpan + Google One Tap +
+  // "Pakai nomor HP aja") — Google memang tersedia lewat One Tap
+  // di perangkat ini. Bila belum ada akun tersimpan, langsung ke
+  // layar nomor HP kosong.
+  function onAccountPill() {
+    if (lastAccount?.hp) setShowAccountSheet(true);
+    else openPhone("");
+  }
+
+  // Nilai nomor HP / kode OTP di layar nomor HP — masuk dan daftar
+  // memakai state yang berbeda (otp* vs reg*), jadi disatukan di
+  // sini supaya JSX layar nomor HP tidak bercabang di mana-mana.
+  const phoneValue = isLogin ? otpPhone : regPhone;
+  const setPhoneValue = (v) => {
+    if (isLogin) setOtpPhone(v);
+    else setRegPhone(v);
+  };
+  const phoneSent = isLogin ? otpSent : regSent;
+  const codeValue = isLogin ? otpCode : regCode;
+  const setCodeValue = (v) => {
+    if (isLogin) setOtpCode(v);
+    else setRegCode(v);
+  };
+  const phoneBusy = isLogin ? otpBusy : regBusy;
+  const phoneErr = phoneTouched ? errHp(phoneValue) : "";
+  const phoneValid = !errHp(phoneValue) && (isLogin || !errNama(regName));
+
+  // "Lanjut" di layar nomor HP: kirim OTP (alur yang sudah ada).
+  function submitPhone(e) {
+    if (isLogin) return requestOtpCode(e);
+    return requestRegOtp(e);
+  }
+
+  // "Verifikasi" di layar kode OTP: periksa kode (alur yang sudah ada).
+  function submitCode(e) {
+    if (isLogin) return verifyOtpCode(e);
+    return verifyRegOtp(e);
+  }
+
+  // "Kirim ulang kode": kembali ke isian nomor supaya pengguna
+  // menekan "Lanjut" lagi (pola "Minta kode baru" yang sudah ada).
+  function resendCode() {
+    say("");
+    if (isLogin) {
+      setOtpSent(false);
+      setOtpCode("");
+    } else {
+      setRegSent(false);
+      setRegCode("");
+    }
+  }
+
+  // Geser carousel sambutan (sentuh): kiri = slide berikut,
+  // kanan = slide sebelumnya. Ambang 40px.
+  function onCarouselTouchStart(e) {
+    touchX.current = e.touches[0].clientX;
+  }
+  function onCarouselTouchEnd(e) {
+    if (touchX.current == null) return;
+    const dx = e.changedTouches[0].clientX - touchX.current;
+    touchX.current = null;
+    if (Math.abs(dx) < 40) return;
+    setSlide((s) => (s + (dx < 0 ? 1 : SLIDES.length - 1)) % SLIDES.length);
+  }
+
   const pwCheck = passwordCheck(password);
 
   return (
     <div className="auth-wrap">
+      {splash && (
+        <div
+          className="ao-splash"
+          onClick={dismissSplash}
+          role="button"
+          aria-label="Lanjut ke sambutan"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") dismissSplash();
+          }}
+        >
+          <div className="ao-splash-card">
+            <img
+              src="/tinulung-logo-lockup.png"
+              alt="Tinulung by Bakulanku"
+              className="ao-splash-logo"
+            />
+          </div>
+        </div>
+      )}
+      {stage === "welcome" && (
+        <div className="ao-wrap">
+          <div className="ao-top">
+            <span className="ao-lang">
+              <ServiceIcon name="languages" size={18} /> Bahasa Indonesia
+            </span>
+          </div>
+          <div
+            className="ao-carousel"
+            onTouchStart={onCarouselTouchStart}
+            onTouchEnd={onCarouselTouchEnd}
+          >
+            <div className="ao-art">
+              <SlideArt art={SLIDES[slide].art} />
+            </div>
+            <h1 className="ao-slide-title">{SLIDES[slide].title}</h1>
+            <p className="ao-slide-sub">{SLIDES[slide].sub}</p>
+            <div className="ao-dots" role="tablist" aria-label="Slide sambutan">
+              {SLIDES.map((s, i) => (
+                <button
+                  key={s.key}
+                  type="button"
+                  className={`ao-dot${i === slide ? " on" : ""}`}
+                  aria-label={`Slide ${i + 1}: ${s.title}`}
+                  onClick={() => setSlide(i)}
+                />
+              ))}
+            </div>
+          </div>
+          <p className="ao-consent">
+            Dengan melanjutkan, saya setuju data pribadi saya diproses sesuai{" "}
+            <Link href="/ketentuan-layanan">Ketentuan Layanan</Link> &amp;{" "}
+            <Link href="/tanya-jawab">Pemberitahuan Privasi Tinulung</Link>.
+          </p>
+          <button type="button" className="ao-account" onClick={onAccountPill}>
+            {lastAccount?.hp ? (
+              <>
+                <span className="ao-avatar" aria-hidden="true">
+                  {initials(lastAccount.name)}
+                </span>
+                <span className="ao-account-text">
+                  <span className="ao-account-name">{lastAccount.name}</span>
+                  <span className="ao-account-phone">{displayPhone(lastAccount.hp)}</span>
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="ao-avatar" aria-hidden="true">
+                  <ServiceIcon name="smartphone" size={22} />
+                </span>
+                <span className="ao-account-text">
+                  <span className="ao-account-name">Masuk pakai nomor HP</span>
+                  <span className="ao-account-phone">Kode OTP dikirim lewat WhatsApp</span>
+                </span>
+              </>
+            )}
+            <ServiceIcon name="chevron" size={24} className="ao-account-chev" />
+          </button>
+          <div className="ao-or">
+            <span>atau</span>
+          </div>
+          <button type="button" className="btn btn-ghost ao-other" onClick={openForm}>
+            Lanjut dengan Akun Lain
+          </button>
+          {msg && (
+            <p role="alert" className={msgError ? "auth-msg auth-msg-error" : "auth-msg auth-msg-info"}>
+              {msg}
+            </p>
+          )}
+          <img src="/tinulung-logo-lockup.png" alt="Tinulung by Bakulanku" className="ao-lockup" />
+        </div>
+      )}
+      {stage === "phone" && (
+        <div className="ao-wrap ao-phone">
+          <div className="ao-phone-top">
+            <button
+              type="button"
+              className="ao-back"
+              aria-label="Kembali ke sambutan"
+              onClick={() => {
+                say("");
+                setStage("welcome");
+              }}
+            >
+              <ServiceIcon name="back" size={24} />
+            </button>
+            <span className="ao-phone-top-right">
+              <Link href="/tanya-jawab" className="ao-help" aria-label="Bantuan">
+                <ServiceIcon name="help" size={24} />
+              </Link>
+              <span className="ao-lang">
+                <ServiceIcon name="languages" size={18} /> Bahasa Indonesia
+              </span>
+            </span>
+          </div>
+          {!phoneSent ? (
+            <>
+              <h1 className="ao-phone-title">Masukkan nomor HP</h1>
+              <p className="ao-phone-sub">
+                Nomor HP kamu akan dipakai untuk proses verifikasi dan masuk ke akun Tinulung
+              </p>
+              <form onSubmit={submitPhone} noValidate>
+                {!isLogin && (
+                  <div className={`field${regErrors.nama ? " invalid" : ""}`}>
+                    <label htmlFor="ao-nama">
+                      Nama lengkap<span className="ao-required">*</span>
+                    </label>
+                    <input
+                      id="ao-nama"
+                      value={regName}
+                      placeholder="Contoh: Budi Santoso"
+                      autoComplete="name"
+                      onChange={(e) => {
+                        setRegName(e.target.value);
+                        setRegErrors((er) => ({ ...er, nama: "" }));
+                      }}
+                      onBlur={() => setRegErrors((er) => ({ ...er, nama: errNama(regName) }))}
+                    />
+                    {regErrors.nama && (
+                      <p className="field-error" role="alert">
+                        {regErrors.nama}
+                      </p>
+                    )}
+                  </div>
+                )}
+                <div className={`ao-field${phoneErr || (!isLogin && regErrors.hp) ? " invalid" : ""}`}>
+                  <label htmlFor="ao-hp">
+                    Nomor HP<span className="ao-required">*</span>
+                  </label>
+                  <div className="ao-phone-row">
+                    <span className="ao-cc">
+                      <FlagID /> +62
+                    </span>
+                    <input
+                      id="ao-hp"
+                      value={phoneValue}
+                      placeholder="812xxxx"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      onChange={(e) => setPhoneValue(e.target.value)}
+                      onBlur={() => setPhoneTouched(true)}
+                    />
+                  </div>
+                  {(phoneErr || (!isLogin && regErrors.hp)) && (
+                    <p className="field-error" role="alert">
+                      {phoneErr || regErrors.hp}
+                    </p>
+                  )}
+                </div>
+                <p>
+                  <Link href="/tanya-jawab" className="ao-trouble">
+                    Ada kendala atau lupa nomor?
+                  </Link>
+                </p>
+                <button className="btn ao-continue" type="submit" disabled={phoneBusy || !phoneValid}>
+                  {phoneBusy ? "Mengirim…" : "Lanjut"}
+                </button>
+              </form>
+              <div className="ao-or">
+                <span>atau</span>
+              </div>
+              <button type="button" className="btn btn-ghost ao-google" onClick={googleFallback}>
+                <GoogleG /> Lanjut dengan Google
+              </button>
+            </>
+          ) : (
+            <>
+              <h1 className="ao-phone-title">Masukkan kode OTP</h1>
+              <p className="ao-phone-sub">
+                Kode 6 digit dikirim lewat WhatsApp ke {displayPhone(phoneValue)} — berlaku 5 menit.
+              </p>
+              <form onSubmit={submitCode} noValidate>
+                <div className="ao-field">
+                  <label htmlFor="ao-otp">Kode OTP</label>
+                  <input
+                    id="ao-otp"
+                    value={codeValue}
+                    onChange={(e) => setCodeValue(e.target.value)}
+                    placeholder="••••••"
+                    inputMode="numeric"
+                    maxLength={6}
+                    className="ao-otp-input"
+                  />
+                </div>
+                <button
+                  className="btn ao-continue"
+                  type="submit"
+                  disabled={phoneBusy || codeValue.replace(/\D/g, "").length !== 6}
+                >
+                  {phoneBusy ? "Memeriksa…" : "Verifikasi"}
+                </button>
+              </form>
+              <p className="ao-code-links">
+                <button type="button" className="link-btn" onClick={resendCode}>
+                  Kirim ulang kode
+                </button>
+                {" · "}
+                <button
+                  type="button"
+                  className="link-btn"
+                  onClick={() => {
+                    say("");
+                    resendCode();
+                  }}
+                >
+                  Ganti nomor HP
+                </button>
+              </p>
+            </>
+          )}
+          {msg && (
+            <p role="alert" className={msgError ? "auth-msg auth-msg-error" : "auth-msg auth-msg-info"}>
+              {msg}
+            </p>
+          )}
+          <img src="/tinulung-logo-lockup.png" alt="Tinulung by Bakulanku" className="ao-lockup" />
+        </div>
+      )}
+      {stage === "form" && (
+      <>
+      <button type="button" className="link-btn ao-form-back" onClick={() => { say(""); setStage("welcome"); }}>
+        <ServiceIcon name="back" size={20} /> Kembali ke sambutan
+      </button>
       <img src="/tinulung-logo-hd.png" alt="Tinulung" className="auth-logo" />
       <h1>{isLogin ? "Masuk ke akunmu" : "Buat akunmu"}</h1>
       <p className="lead">
@@ -705,6 +1245,62 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
           )}
         </p>
       </div>
+      </>
+      )}
+      {showAccountSheet && lastAccount?.hp && (
+        <div className="qo-overlay" onClick={() => setShowAccountSheet(false)}>
+          <div
+            className="qo-dialog ao-sheet"
+            role="dialog"
+            aria-label="Pilih akun untuk lanjut"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="qo-dialog-x"
+              aria-label="Tutup"
+              onClick={() => setShowAccountSheet(false)}
+            >
+              ✕
+            </button>
+            <h2 className="qo-sheet-title ao-sheet-title">Pilih akun untuk lanjut</h2>
+            <div className="qo-rider-rows">
+              <button type="button" className="qo-rider-row" onClick={() => openPhone(lastAccount.hp)}>
+                <span className="qo-avatar" aria-hidden="true">
+                  {initials(lastAccount.name)}
+                </span>
+                <span className="ao-sheet-row-text">
+                  <span className="ao-sheet-row-name">Lanjut sebagai {lastAccount.name}</span>
+                  <span className="ao-sheet-row-sub">{displayPhone(lastAccount.hp)}</span>
+                </span>
+                <ServiceIcon name="chevron" size={20} />
+              </button>
+              <button
+                type="button"
+                className="qo-rider-row"
+                onClick={() => {
+                  setShowAccountSheet(false);
+                  googleFallback();
+                }}
+              >
+                <span className="qo-avatar" aria-hidden="true">
+                  <GoogleG size={22} />
+                </span>
+                <span className="ao-sheet-row-text">
+                  <span className="ao-sheet-row-name">Lanjut dengan Google</span>
+                  <span className="ao-sheet-row-sub">Pilih akun Google di perangkatmu</span>
+                </span>
+                <ServiceIcon name="chevron" size={20} />
+              </button>
+            </div>
+            <div className="ao-sheet-foot">
+              <button type="button" className="btn btn-ghost" onClick={() => openPhone("")}>
+                Pakai nomor HP aja
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

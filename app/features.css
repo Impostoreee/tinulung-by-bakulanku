@@ -352,3 +352,183 @@ a.hl-row { border-bottom: 1px solid var(--line); }
   background: var(--blue1); color: #fff;
   align-items: center; justify-content: center;
 }
+
+/* ---- Layar sambutan + nomor HP ala onboarding aplikasi ojek
+   referensi (10 Des 2026) ----
+   GAYA & ALUR saja yang disamakan (carousel 4 slide, pill akun,
+   pemisah "atau", tombol outline, layar "Masukkan nomor HP" +
+   sheet "Pilih akun untuk lanjut"); warna biru Tinulung, ilustrasi
+   beruang Tinulung / ikon SVG layanan, logo lockup Tinulung di
+   bawah (koreksi Andrea 10 Des 2026: pakai
+   public/tinulung-logo-lockup.png, bukan wordmark lama), tanpa
+   merek/warna/teks/logo/aset aplikasi lain. */
+.ao-wrap { max-width: 480px; margin: 0 auto; padding: 0.5rem 0 2rem; text-align: center; }
+/* Pill "Bahasa Indonesia" kanan atas (tampilan saja — Tinulung
+   hanya berbahasa Indonesia). */
+.ao-top { display: flex; justify-content: flex-end; }
+.ao-lang {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  border: 1.5px solid var(--line); border-radius: 999px;
+  padding: 0.45rem 0.9rem; font-size: 0.9375rem; color: var(--ink);
+  background: #fff; min-height: 44px;
+}
+/* Carousel sambutan: kartu ilustrasi membulat + judul + subteks
+   + titik pagination (titik aktif biru Tinulung). */
+.ao-carousel { margin-top: 2rem; }
+.ao-art {
+  border-radius: 28px; overflow: hidden; aspect-ratio: 16/9;
+  background: linear-gradient(135deg, #e8f1ff, #dbeafe);
+}
+.ao-art-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ao-art-svg {
+  width: 100%; height: 100%; display: flex; align-items: center;
+  justify-content: center; gap: 1.25rem; color: var(--blue1);
+}
+.ao-slide-title { font-size: 1.75rem; font-weight: 800; margin: 1.25rem 0 0.35rem; color: var(--ink); }
+.ao-slide-sub { color: var(--muted); font-size: 1rem; margin: 0 auto; max-width: 26rem; }
+.ao-dots { display: flex; justify-content: center; gap: 0.5rem; margin: 1rem 0 0; }
+.ao-dot {
+  width: 10px; height: 10px; border-radius: 50%; border: 0; padding: 0;
+  background: #d7dee9; cursor: pointer;
+}
+.ao-dot.on { background: var(--blue1); }
+/* Teks persetujuan (tautan bergaris bawah seperti referensi). */
+.ao-consent { font-size: 0.875rem; color: var(--muted); margin: 1.5rem 0 1rem; }
+.ao-consent a { color: var(--blue1); font-weight: 600; text-decoration: underline; }
+/* Pill akun penuh (gradasi biru Tinulung): avatar + nama + nomor
+   HP + chevron. */
+.ao-account {
+  display: flex; align-items: center; gap: 0.75rem; width: 100%;
+  border: 0; border-radius: 999px; padding: 0.5rem 1rem 0.5rem 0.5rem;
+  min-height: 64px; background: linear-gradient(135deg, var(--blue1), var(--blue2));
+  color: #fff; cursor: pointer; text-align: left;
+  box-shadow: 0 6px 18px rgba(39, 75, 167, 0.35); font: inherit;
+}
+.ao-account:hover { filter: brightness(1.06); }
+.ao-avatar {
+  flex: none; width: 48px; height: 48px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2); border: 2px solid rgba(255, 255, 255, 0.85);
+  color: #fff; display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 1.05rem;
+}
+.ao-account-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ao-account-name {
+  font-weight: 700; font-size: 1rem; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.ao-account-phone { font-size: 0.9rem; opacity: 0.92; }
+.ao-account-chev { flex: none; }
+/* Pemisah "atau" (garis — teks — garis). */
+.ao-or { display: flex; align-items: center; gap: 0.75rem; color: var(--muted); margin: 1.25rem 0; font-size: 0.9375rem; }
+.ao-or::before, .ao-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.ao-other { width: 100%; min-height: 56px; }
+/* Logo lockup Tinulung di bawah kedua layar (posisi logo di
+   referensi): lebar tampil ~110px, tinggi mengikuti rasio, di
+   tengah, di atas latar putih. */
+.ao-lockup { width: 110px; height: auto; margin: 1.75rem auto 0; display: block; }
+/* Tautan kembali ke sambutan di atas form lama. */
+.ao-form-back {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  margin-bottom: 0.5rem; min-height: 44px;
+}
+/* ---- Layar "Masukkan nomor HP" ---- */
+.ao-phone { text-align: left; }
+.ao-phone-top { display: flex; align-items: center; justify-content: space-between; }
+.ao-back {
+  width: 44px; height: 44px; border-radius: 50%; border: 0; background: none;
+  color: var(--ink); display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; padding: 0;
+}
+.ao-back:hover { background: #eef4ff; }
+.ao-phone-top-right { display: flex; align-items: center; gap: 0.25rem; }
+.ao-help {
+  width: 44px; height: 44px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--ink);
+}
+.ao-help:hover { background: #eef4ff; text-decoration: none; }
+.ao-phone-title { font-size: 1.9rem; font-weight: 800; margin: 1rem 0 0.35rem; color: var(--ink); }
+.ao-phone-sub { color: var(--muted); font-size: 1rem; margin: 0 0 1.5rem; }
+.ao-field { margin-bottom: 1rem; text-align: left; }
+.ao-field label { display: block; font-weight: 700; font-size: 0.9375rem; margin-bottom: 0.5rem; color: var(--ink); }
+.ao-required { color: #d92d20; }
+/* Baris nomor HP: pill kode negara +62 + kolom bergaris bawah. */
+.ao-phone-row { display: flex; align-items: center; gap: 0.75rem; }
+.ao-cc {
+  flex: none; display: inline-flex; align-items: center; gap: 0.4rem;
+  border: 1.5px solid var(--line); border-radius: 999px;
+  padding: 0.45rem 0.8rem; font-weight: 700; min-height: 44px; background: #fff;
+}
+.ao-flag { display: inline-flex; border-radius: 3px; overflow: hidden; border: 1px solid #e5e9f2; }
+.ao-phone-row input {
+  flex: 1; min-width: 0; border: 0; border-bottom: 2px solid var(--ink);
+  border-radius: 0; background: transparent; font: inherit;
+  font-size: 1.25rem; font-weight: 600; color: var(--ink);
+  padding: 0.5rem 0; outline: none;
+}
+.ao-phone-row input:focus { border-bottom-color: var(--blue2); }
+.ao-field.invalid .ao-phone-row input { border-bottom-color: #d92d20; }
+.ao-trouble { color: var(--blue1); font-weight: 600; text-decoration: underline; font-size: 0.9375rem; }
+.ao-continue { width: 100%; min-height: 56px; margin-top: 1.25rem; }
+.ao-google { width: 100%; min-height: 56px; }
+/* Langkah kode OTP di layar nomor HP. */
+.ao-otp-input { letter-spacing: 0.35em; font-size: 1.5rem; font-weight: 700; text-align: center; }
+.ao-code-links { text-align: center; margin-top: 1rem; }
+/* ---- Sheet "Pilih akun untuk lanjut" (bottom sheet .qo-*) ---- */
+.ao-sheet-title { text-align: left; }
+.ao-sheet-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; }
+.ao-sheet-row-name { font-weight: 700; }
+.ao-sheet-row-sub { color: var(--muted); font-size: 0.9rem; }
+.ao-sheet-foot { display: flex; justify-content: center; margin-top: 0.75rem; }
+
+/* ---- Splash singkat /masuk (video referensi 10 Des 2026) ----
+   Layar navy gelap + logo lockup di tengah, maks ~1 detik, bisa
+   diketuk untuk lewat. Lockup memakai PNG berlatar putih (tanpa
+   kanal alpha), jadi ditampilkan di dalam kartu putih membulat
+   supaya tidak tampak seperti kotak putih mentah di atas navy. */
+.ao-splash {
+  position: fixed; inset: 0; z-index: 2000;
+  background: linear-gradient(160deg, #0b1e4b, #12306e 60%, #274ba7);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; animation: ao-splash-in 0.25s ease;
+}
+@keyframes ao-splash-in { from { opacity: 0; } to { opacity: 1; } }
+.ao-splash-card {
+  background: #fff; border-radius: 28px; padding: 1.75rem 1.5rem 1.25rem;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+}
+.ao-splash-logo { width: 168px; height: auto; display: block; }
+
+/* ---- Halaman tanpa chrome aplikasi (/masuk, /daftar,
+   /dashboard/masuk, /dashboard/daftar) ----
+   .auth-wrap di layar kecil punya padding-bottom 5.75rem untuk
+   memberi ruang menu bawah fixed (globals.css) — di layar tanpa
+   menu bawah, ruang itu jadi celah kosong besar di bawah logo.
+   Di mode bare, kembalikan ke padding normal. */
+@media (max-width: 900px) {
+  .content-auth .auth-wrap { padding-bottom: 1.5rem; }
+}
+
+/* ---- Seksi "Promo buatmu" di Beranda (video referensi
+   10 Des 2026: urutan pencarian -> layanan -> saldo ->
+   promo/rekomendasi) — hanya 2 voucher ASLI Tinulung dari
+   app/lib/promos.js; tanpa promo karangan. Angka "maks Rp7.000"
+   TIDAK tampil di kartu (hanya ada di S&K voucher 2). */
+.hm-promo-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+.hm-promo-head a { font-weight: 700; color: var(--blue1); white-space: nowrap; }
+.hm-promo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; margin-top: 0.75rem; }
+.hm-promo-card {
+  display: block; border-radius: 20px; overflow: hidden; background: #fff;
+  border: 1px solid var(--line); text-decoration: none; color: var(--ink);
+}
+.hm-promo-card:hover { text-decoration: none; border-color: var(--blue2); }
+.hm-promo-banner {
+  background: linear-gradient(135deg, var(--blue1), var(--blue2));
+  color: #fff; padding: 0.9rem 1rem; font-weight: 800; font-size: 1.05rem;
+}
+.hm-promo-banner small { display: block; font-weight: 600; font-size: 0.75rem; opacity: 0.9; margin-top: 0.15rem; }
+.hm-promo-body { padding: 0.7rem 1rem 0.9rem; font-size: 0.875rem; color: var(--muted); }
+.hm-promo-body strong { color: var(--ink); }
+@media (max-width: 640px) {
+  .hm-promo-grid { grid-template-columns: 1fr; }
+}

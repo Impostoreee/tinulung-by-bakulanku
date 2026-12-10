@@ -25,6 +25,12 @@ const ITEMS = [
 export default function BottomNav() {
   const pathname = usePathname();
   const { session, ready } = useTinulungSession();
+  // Auth-gated (10 Des 2026): menu bawah HANYA untuk pelanggan
+  // yang sudah masuk — mekanisme sesi yang sama dengan header
+  // (useTinulungSession). Tamu tidak pernah melihat pill ini di
+  // halaman mana pun; sebelum sesi terbaca, sembunyikan juga
+  // supaya tidak berkedip sesaat untuk tamu.
+  if (!ready || !session) return null;
   // Sudah masuk: item kelima jadi "Profil" ke /dashboard/profil,
   // bukan "Masuk" lagi. Belum masuk: "Profil" ke /masuk.
   const items = ready && session
