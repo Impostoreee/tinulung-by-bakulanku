@@ -107,7 +107,7 @@ export const adminDict = {
     // Verifikasi driver (/admin/drivers).
     "adm.drv.title": "Verifikasi driver",
     "adm.drv.lead":
-      "Ketuk kartu driver untuk melihat dokumennya, lalu setujui atau tolak tiap dokumen. Status driver mengikuti dokumennya: semua 5 dokumen wajib disetujui → driver APPROVED; ada yang ditolak → driver REJECTED sampai mengunggah ulang. Setelah disetujui atau ditolak, driver pindah ke filter sesuai statusnya.",
+      "Ketuk kartu driver yang menunggu verifikasi untuk melihat dokumennya, lalu setujui atau tolak tiap dokumen. Status driver mengikuti dokumennya: semua 5 dokumen wajib disetujui → driver APPROVED; ada yang ditolak → driver REJECTED sampai mengunggah ulang. Setelah disetujui atau ditolak, driver pindah ke filter sesuai statusnya. Driver yang sudah disetujui tampil sebagai kartu online beserta terakhir online.",
     "adm.drv.filterLabel": "Filter status driver",
     "adm.drv.filter.pending": "Menunggu verifikasi",
     "adm.drv.filter.approved": "Disetujui",
@@ -121,6 +121,9 @@ export const adminDict = {
     "adm.drv.status": "Status",
     "adm.drv.rating": "Rating",
     "adm.drv.reviews": "ulasan",
+    "adm.drv.online": "Online",
+    "adm.drv.offline": "Offline",
+    "adm.drv.lastOnline": "Terakhir online",
     "adm.drv.docsLoading": "Memuat dokumen…",
     "adm.drv.thDoc": "Dokumen",
     "adm.drv.thStatus": "Status",
@@ -317,7 +320,7 @@ export const adminDict = {
     "adm.ov.portalDocs": "Documents",
     "adm.drv.title": "Driver verification",
     "adm.drv.lead":
-      "Tap a driver card to view their documents, then approve or reject each one. Driver status follows the documents: all 5 required documents approved → driver APPROVED; any rejected → driver REJECTED until re-uploaded. Once approved or rejected, the driver moves to the filter matching their status.",
+      "Tap a driver card awaiting verification to view their documents, then approve or reject each one. All 5 required documents approved → driver APPROVED; any rejected → driver REJECTED until re-uploaded. Once approved or rejected, the driver moves to the filter matching their status. Approved drivers show as online cards with their last online time.",
     "adm.drv.filterLabel": "Filter by driver status",
     "adm.drv.filter.pending": "Awaiting verification",
     "adm.drv.filter.approved": "Approved",
@@ -331,6 +334,9 @@ export const adminDict = {
     "adm.drv.status": "Status",
     "adm.drv.rating": "Rating",
     "adm.drv.reviews": "reviews",
+    "adm.drv.online": "Online",
+    "adm.drv.offline": "Offline",
+    "adm.drv.lastOnline": "Last online",
     "adm.drv.docsLoading": "Loading documents…",
     "adm.drv.thDoc": "Document",
     "adm.drv.thStatus": "Status",

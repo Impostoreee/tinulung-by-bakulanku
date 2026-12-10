@@ -11,8 +11,10 @@ import { tAdmin } from "../../lib/i18n/admin";
 // dimuat saat kartu diketuk (lazy load). Setelah satu dokumen
 // di-review, status driver diturunkan ulang server dan driver yang
 // statusnya berubah LANGSUNG dipindah dari daftar filter ini ke
-// filter sesuai status barunya (disetujui/ditolak), lalu daftar
-// dimuat ulang untuk konfirmasi.
+// Driver yang sudah APPROVED tampil sebagai kartu online saja
+// (status online + terakhir online, tanpa dropdown dokumen);
+// dropdown dokumen hanya untuk driver yang masih diverifikasi
+// (PENDING/REJECTED).
 // API:
 //   GET  /admin/drivers?status= — daftar driver + docs_summary.
 //   GET  /admin/drivers/[id]/documents — dokumen lengkap satu driver
@@ -192,6 +194,26 @@ function DriversBody({ pin }) {
         const allDocs = docsData?.documents || [];
         const allRequiredApproved = DRIVER_DOC_TYPES.filter((docType) => !docType.optional)
           .every((docType) => latest[docType.id]?.status === "APPROVED");
+        // Driver yang sudah disetujui: kartu online saja — tanpa
+        // dropdown dokumen. Yang tampil: status online + terakhir
+        // online (dari last_location_at).
+        if (d.status === "APPROVED") {
+          return (
+            <div className="card" key={d.id} style={{ marginBottom: "1rem" }}>
+              <p style={{ margin: 0 }}><strong>{d.name || d.id}</strong> · {maskPhone(d.phone)} · {d.vehicle_brand || ""} {d.vehicle_plate ? `· ${d.vehicle_plate}` : ""} {d.is_online ? (
+                <span style={{ background: "#DCFCE7", color: "#15803D", borderRadius: 6, padding: "2px 8px", fontSize: "0.75rem", fontWeight: 700, whiteSpace: "nowrap" }}>● {t("adm.drv.online")}</span>
+              ) : (
+                <span style={{ background: "#EDF1F8", color: "#5B6B8C", borderRadius: 6, padding: "2px 8px", fontSize: "0.75rem", fontWeight: 700, whiteSpace: "nowrap" }}>○ {t("adm.drv.offline")}</span>
+              )}</p>
+              <p style={{ fontSize: "0.9rem", margin: "0.25rem 0 0" }}>{t("adm.drv.registered")}: {formatDateTime(d.created_at, lang)} · {t("adm.drv.status")}: {docStatusLabel(d.status || "PENDING")} · {t("adm.drv.rating")}: {d.rating_avg != null ? `${d.rating_avg} (${d.rating_count} ${t("adm.drv.reviews")})` : "—"} · {t("adm.drv.lastOnline")}: {d.last_location_at ? formatDateTime(d.last_location_at, lang) : "—"}</p>
+              <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginTop: "0.75rem" }}>
+                <button type="button" className="btn btn-ghost" disabled={busy === `${d.id}-suspend`} onClick={() => suspend(d.id, d.name)}>
+                  {busy === `${d.id}-suspend` ? t("adm.common.saving") : t("adm.drv.suspendBtn")}
+                </button>
+              </div>
+            </div>
+          );
+        }
         const isOpen = Boolean(expanded[d.id]);
         return (
           <div className="card" key={d.id} style={{ marginBottom: "1rem" }}>
