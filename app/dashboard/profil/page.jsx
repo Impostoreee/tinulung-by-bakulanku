@@ -21,6 +21,8 @@ import { useLogout } from "../../components/AuthMenu";
 // angka contoh seolah-olah itu saldo poin.
 // Baris ber-badge "Segera" (Alamat tersimpan, Promo & voucher, Ajak
 // teman) memang belum ada fiturnya — tidak bisa diketuk.
+// Baris "Keamanan akun" menaut ke /dashboard/keamanan (alur reset kata
+// sandi pindah ke sana, 10 Des 2026).
 // PEN pen (ubah profil): panel ubah NAMA + HP tampil, tapi belum ada
 // endpoint ubah profil di server, jadi tombol Simpan belum aktif
 // (pekerjaan lanjutan: PATCH /api/tinulung/auth/me).
@@ -93,19 +95,6 @@ export default function DashboardProfil() {
   const [editName, setEditName] = useState("");
   const [editPhone, setEditPhone] = useState("");
 
-  // Panel keamanan akun — alur ubah kata sandi yang sudah ada (reset
-  // via OTP WhatsApp, migrasi 007), dipakai ulang dari /masuk.
-  const [secOpen, setSecOpen] = useState(false);
-  const [secStep, setSecStep] = useState(1);
-  const [secCode, setSecCode] = useState("");
-  const [secToken, setSecToken] = useState("");
-  const [secNewPw, setSecNewPw] = useState("");
-  const [secNewPwConfirm, setSecNewPwConfirm] = useState("");
-  const [secMsg, setSecMsg] = useState("");
-  const [secMsgErr, setSecMsgErr] = useState(false);
-  const [secBusy, setSecBusy] = useState(false);
-  const [secDone, setSecDone] = useState(false);
-
   // Panel kelola akun — satu-satunya tombol Keluar di situs.
   const [manageOpen, setManageOpen] = useState(false);
 
@@ -117,11 +106,25 @@ export default function DashboardProfil() {
     }
     setSession(s);
     const acc = getAccount();
+    const initialName = acc?.name || s.name || "";
+    const initialPhone = acc?.hp || "";
     setUser({
-      name: acc?.name || s.name || "",
+      name: initialName,
       email: s.email || "",
-      phone: acc?.hp || "",
+      phone: initialPhone,
     });
+    // ?edit=1 (dari halaman Keamanan akun): buka panel ubah profil
+    // otomatis — dibaca dari window.location.search, tanpa
+    // useSearchParams (tanpa Suspense).
+    try {
+      if (new URLSearchParams(window.location.search).get("edit") === "1") {
+        setEditName(initialName);
+        setEditPhone(initialPhone);
+        setEditOpen(true);
+      }
+    } catch {
+      /* abaikan — panel tetap tertutup */
+    }
     setPoints(null);
     setPointsLoading(true);
     setPointsError(false);
@@ -157,104 +160,11 @@ export default function DashboardProfil() {
   const name = user?.name || session.name || "";
   const email = user?.email || session.email || "";
   const phone = user?.phone || "";
-  // Kode reset dikirim lewat WhatsApp ke nomor HP yang terdaftar di
-  // akun ini — akun tanpa nomor HP tidak bisa reset lewat jalur ini.
-  const resetIdentifier = phone || "";
 
   function openEdit() {
     setEditName(name);
     setEditPhone(phone);
     setEditOpen(true);
-  }
-
-  function secSay(msg, isErr = false) {
-    setSecMsg(msg);
-    setSecMsgErr(isErr);
-  }
-
-  function closeSec() {
-    setSecOpen(false);
-    setSecStep(1);
-    setSecCode("");
-    setSecToken("");
-    setSecNewPw("");
-    setSecNewPwConfirm("");
-    setSecMsg("");
-    setSecDone(false);
-  }
-
-  async function requestResetCode() {
-    if (!resetIdentifier) return;
-    setSecBusy(true);
-    secSay("Meminta kode reset…");
-    const r = await apiFetch("/auth/password-reset/request", {
-      method: "POST",
-      body: { identifier: resetIdentifier },
-    });
-    setSecBusy(false);
-    if (!r.ok) {
-      secSay(r.error || "Gagal meminta kode reset. Coba lagi.", true);
-      return;
-    }
-    setSecStep(2);
-    secSay("Kode reset dikirim lewat WhatsApp. Berlaku 5 menit.");
-  }
-
-  async function verifyResetCode(e) {
-    e.preventDefault();
-    if (secCode.replace(/\D/g, "").length !== 6) {
-      secSay("Kode reset 6 digit.", true);
-      return;
-    }
-    setSecBusy(true);
-    secSay("Memeriksa kode reset…");
-    const r = await apiFetch("/auth/password-reset/verify", {
-      method: "POST",
-      body: { identifier: resetIdentifier, code: secCode },
-    });
-    setSecBusy(false);
-    if (!r.ok || !r.data?.reset_token) {
-      secSay(r.error || "Kode reset salah atau sudah kedaluwarsa.", true);
-      return;
-    }
-    setSecToken(r.data.reset_token);
-    setSecStep(3);
-    secSay("Kode benar. Masukkan kata sandi baru.");
-  }
-
-  async function confirmReset(e) {
-    e.preventDefault();
-    if (secNewPw.length < 8) {
-      secSay("Kata sandi baru minimal 8 karakter.", true);
-      return;
-    }
-    if (secNewPw !== secNewPwConfirm) {
-      secSay("Konfirmasi kata sandi tidak cocok.", true);
-      return;
-    }
-    setSecBusy(true);
-    secSay("Mengubah kata sandi…");
-    const r = await apiFetch("/auth/password-reset/confirm", {
-      method: "POST",
-      body: {
-        reset_token: secToken,
-        password: secNewPw,
-        password_confirm: secNewPwConfirm,
-      },
-    });
-    setSecBusy(false);
-    if (!r.ok) {
-      secSay(r.error || "Gagal mengubah kata sandi. Coba lagi.", true);
-      return;
-    }
-    setSecDone(true);
-    secSay("Kata sandi berhasil diubah.");
-  }
-
-  // Selesai ubah kata sandi: server mencabut semua sesi lama, jadi
-  // masuk lagi dengan kata sandi baru.
-  function backToLogin() {
-    logout();
   }
 
   return (
@@ -352,115 +262,7 @@ export default function DashboardProfil() {
       </Link>
 
       <Section title="Preferensi">
-        <Row
-          icon="shield"
-          label="Keamanan akun"
-          onClick={() => (secOpen ? closeSec() : setSecOpen(true))}
-          expanded={secOpen}
-        />
-        {secOpen && (
-          <div className="pf-inline">
-            {!secDone ? (
-              <>
-                <p className="pf-inline-text">
-                  Ubah kata sandi lewat kode reset yang dikirim ke WhatsApp
-                  nomor HP yang terdaftar di akun ini
-                  {phone ? ` (${phone})` : ""}.
-                </p>
-                {!phone && (
-                  <p className="pf-note">
-                    Akun ini belum punya nomor HP terdaftar, jadi kode reset
-                    tidak bisa dikirim. Lengkapi nomor HP dulu saat fitur ubah
-                    profil tersedia.
-                  </p>
-                )}
-                {secStep === 1 && (
-                  <button
-                    type="button"
-                    className="btn"
-                    disabled={secBusy || !phone}
-                    onClick={requestResetCode}
-                  >
-                    Kirim kode reset
-                  </button>
-                )}
-                {secStep === 2 && (
-                  <form onSubmit={verifyResetCode}>
-                    <div className="field">
-                      <label htmlFor="pf-reset-code">Kode reset (6 digit)</label>
-                      <input
-                        id="pf-reset-code"
-                        value={secCode}
-                        onChange={(e) => setSecCode(e.target.value)}
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        placeholder="123456"
-                      />
-                    </div>
-                    <button type="button" className="btn" disabled={secBusy}>
-                      Periksa kode
-                    </button>
-                  </form>
-                )}
-                {secStep === 3 && (
-                  <form onSubmit={confirmReset}>
-                    <div className="field">
-                      <label htmlFor="pf-new-pw">Kata sandi baru</label>
-                      <input
-                        id="pf-new-pw"
-                        type="password"
-                        value={secNewPw}
-                        onChange={(e) => setSecNewPw(e.target.value)}
-                        autoComplete="new-password"
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="pf-new-pw2">Konfirmasi kata sandi baru</label>
-                      <input
-                        id="pf-new-pw2"
-                        type="password"
-                        value={secNewPwConfirm}
-                        onChange={(e) => setSecNewPwConfirm(e.target.value)}
-                        autoComplete="new-password"
-                      />
-                    </div>
-                    <p className="pf-note">Minimal 8 karakter, ada huruf dan angka.</p>
-                    <button type="button" className="btn" disabled={secBusy}>
-                      Ubah kata sandi
-                    </button>
-                  </form>
-                )}
-                {secMsg && (
-                  <p role="alert" className={`auth-msg ${secMsgErr ? "auth-msg-error" : "auth-msg-info"}`}>
-                    {secMsg}
-                  </p>
-                )}
-                <button
-                  type="button"
-                  className="btn btn-ghost pf-inline-close"
-                  onClick={closeSec}
-                >
-                  Tutup
-                </button>
-              </>
-            ) : (
-              <>
-                {secMsg && (
-                  <p role="alert" className="auth-msg auth-msg-info">
-                    {secMsg}
-                  </p>
-                )}
-                <p className="pf-inline-text">
-                  Semua sesi lama sudah dicabut. Masuk lagi dengan kata sandi
-                  baru.
-                </p>
-                <button type="button" className="btn" onClick={backToLogin}>
-                  Masuk lagi
-                </button>
-              </>
-            )}
-          </div>
-        )}
+        <Row icon="shield" label="Keamanan akun" href="/dashboard/keamanan" />
         <Row icon="wallet" label="Metode pembayaran" href="/dashboard/dompet" />
         <Row icon="pin" label="Alamat tersimpan" soon />
       </Section>

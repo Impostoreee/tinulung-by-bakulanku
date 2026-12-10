@@ -64,6 +64,32 @@ export function maskPhone(phone) {
   return `+${digits.slice(0, 5)}****${digits.slice(-4)}`;
 }
 
+// Label perangkat dari User-Agent untuk riwayat masuk (halaman Keamanan
+// Akun): OS + browser, mis. "Chrome di Android", "Safari di iPhone".
+// Hanya OS/browser umum yang dikenali — model perangkat, lokasi, dan IP
+// TIDAK dikarang (lokasi tidak tersimpan di tabel sesi). UA kosong /
+// tidak dikenali -> "Perangkat tidak dikenal".
+export function deviceLabelFromUserAgent(userAgent) {
+  const ua = String(userAgent || "");
+  if (!ua) return "Perangkat tidak dikenal";
+  let os = null;
+  if (/Android/i.test(ua)) os = "Android";
+  else if (/iPhone/i.test(ua)) os = "iPhone";
+  else if (/iPad/i.test(ua)) os = "iPad";
+  else if (/Windows NT/i.test(ua)) os = "Windows";
+  else if (/Macintosh|Mac OS X/i.test(ua)) os = "Mac";
+  else if (/Linux/i.test(ua)) os = "Linux";
+  let browser = null;
+  if (/Edg\//i.test(ua) || /Edge\//i.test(ua)) browser = "Edge";
+  else if (/Chrome\//i.test(ua) && !/Chromium/i.test(ua)) browser = "Chrome";
+  else if (/Firefox\//i.test(ua)) browser = "Firefox";
+  else if (/Safari\//i.test(ua)) browser = "Safari";
+  if (browser && os) return `${browser} di ${os}`;
+  if (browser) return browser;
+  if (os) return os;
+  return "Perangkat tidak dikenal";
+}
+
 // Normalisasi nomor HP Indonesia ke E.164 (+62...). Mengembalikan null bila tidak valid.
 export function normalizePhone(raw) {
   if (raw == null) return null;
