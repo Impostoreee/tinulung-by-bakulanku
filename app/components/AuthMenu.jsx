@@ -76,19 +76,15 @@ export default function AuthMenu() {
   );
 }
 
-// Tautan Masuk/Daftar di sidebar desktop dan drawer mobile: belum masuk →
-// tautan Masuk + Daftar; sudah masuk → tautan Dashboard/Profil + Keluar.
+// Tautan akun di sidebar desktop dan drawer mobile: belum masuk → tidak
+// menampilkan apa pun (Masuk/Daftar hanya ada di header); sudah masuk →
+// tautan Dashboard/Profil + Keluar.
 export function AuthMenuLinks({ onNavigate }) {
   const pathname = usePathname();
   const { session, ready } = useTinulungSession();
   const logout = useLogout();
   if (!ready || !session) {
-    return (
-      <>
-        <Link href="/masuk" onClick={onNavigate} className={pathname === "/masuk" ? "active" : ""}><span>◉</span> Masuk</Link>
-        <Link href="/daftar" onClick={onNavigate} className={pathname === "/daftar" ? "active" : ""}><span>✚</span> Daftar</Link>
-      </>
-    );
+    return null;
   }
   const name = getAccount()?.name || session.name || session.email;
   return (

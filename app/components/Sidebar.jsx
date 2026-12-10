@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { DASHBOARD_URL } from "../lib/fares";
 import BrandLogo from "./BrandLogo";
 import { AuthMenuLinks } from "./AuthMenu";
 
@@ -20,9 +19,6 @@ export default function Sidebar({ nav }) {
         </Link>
       ))}
       <AuthMenuLinks />
-      <div style={{ height: "1rem" }} />
-      <a className="btn" href={DASHBOARD_URL} target="_blank" rel="noreferrer" style={{ margin: "0 0.5rem" }}>Pesan di Dashboard →</a>
-      <p className="side-note">Satu akun Bakulanku × Tinulung — login Google, nama, dan dompet yang sama di toko dan di Tinulung.</p>
     </aside>
   );
 }
