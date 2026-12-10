@@ -844,13 +844,18 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
      jadi form terjangkau tanpa menggulir jauh melewati peta. Peta
      tetap cukup tinggi untuk melihat jalan + mengetuk titik. */
   .order-nujek .osm-map-wrap { height: 200px !important; }
-  /* Kartu layanan di HP membungkus ke dua baris: ikon + teks di baris
-     pertama, harga + tombol di baris kedua. Pill status tidak lagi
-     menutupi catatan harga, dan nama layanan tidak patah di hubung. */
-  .svc-row { flex-wrap: wrap; row-gap: 0.75rem; }
-  .svc-row-body { flex: 1 1 calc(100% - 3.9rem); }
-  .svc-row-price { flex: 1; text-align: left; }
-  .svc-row-price small { text-align: left; }
+  /* Kartu layanan di HP: satu baris ringkas — ikon + nama/varian +
+     status sebaris, harga di kanan — supaya daftar 9 layanan tidak
+     memanjang ke bawah. Sebelumnya kartu membungkus dua baris (harga
+     di baris kedua), itu yang membuat tiap kartu terlihat tinggi. */
+  .svc-row { flex-wrap: nowrap; gap: 0.75rem; padding: 0.7rem 0.9rem; border-radius: 18px; }
+  .svc-row-icon { flex-basis: 2.5rem; width: 2.5rem; height: 2.5rem; border-radius: 12px; }
+  .svc-row-body { flex: 1; min-width: 0; }
+  .svc-row-name { font-size: 1rem; }
+  .svc-row-variant { display: inline; font-size: 0.85rem; }
+  .svc-row .badge { font-size: 0.75rem; padding: 0.15rem 0.5rem; margin-left: 0.35rem; }
+  .svc-row-price { flex: 0 0 auto; text-align: right; }
+  .svc-row-price small { text-align: right; }
   /* Pemilih layanan kalkulator: grid 2 kolom supaya semua layanan
      terlihat, bukan strip horizontal yang terpotong di tepi kanan. */
   .calc-picker {

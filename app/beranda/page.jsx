@@ -39,7 +39,7 @@ export default function Beranda() {
           <div className="hero-gojek-card blue">
             <h1>Ke mana aja, ada Tinulung yang antar.</h1>
             <p className="lead">
-              Motor, mobil, sampai kirim paket — se-Karesidenan Madiun,
+              Motor, mobil, kirim paket, sampai belanja — se-Karesidenan Madiun,
               tarif jelas dari awal.
             </p>
             <div className="hero-ctas">
@@ -84,7 +84,7 @@ export default function Beranda() {
       {/* Band statistik: hanya angka nyata, tidak ada yang dikarang. */}
       <div className="stat-band">
         <div><strong>6</strong><span>Daerah Karesidenan Madiun</span></div>
-        <div><strong>4</strong><span>Layanan Tinulung</span></div>
+        <div><strong>6</strong><span>Layanan Tinulung</span></div>
         <div><strong>3</strong><span>Cara Bayar: Tunai, QRIS, Saldo</span></div>
       </div>
 
