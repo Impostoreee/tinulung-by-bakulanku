@@ -234,6 +234,13 @@ const PATHS = {
       <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
     </>
   ),
+  // Tanda tambah (tombol "Isi saldo" di kartu Saldo Beranda).
+  plus: (
+    <>
+      <path d="M5 12h14" />
+      <path d="M12 5v14" />
+    </>
+  ),
   dots: (
     <>
       <circle cx="12" cy="12" r="1" />

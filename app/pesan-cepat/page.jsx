@@ -21,6 +21,12 @@ function parseCoord(v) {
 // Hanya dipakai bila KEEMPAT koordinat valid dan kedua label terisi;
 // bila tidak, wizard dibuka kosong seperti biasa (tanpa prefill
 // sebagian — rute tanpa koordinat tidak bisa dihitung tarifnya).
+// PENGECUALIAN — tujuan saja (dari kolom pencarian Beranda): bila
+// hanya tujuan yang lengkap (label + dest_lat + dest_lng valid) dan
+// jemput kosong, kembalikan { pickup: null, dest } — QuickOrder
+// mengisi kolom tujuan saja dan wizard tetap mulai di langkah 1
+// dengan kolom jemput kosong. "Pesan lagi" tidak berubah: rute
+// lengkap tetap mengembalikan jemput + tujuan seperti sebelumnya.
 function parseRoute(sp) {
   const pickupLat = parseCoord(sp?.pickup_lat);
   const pickupLng = parseCoord(sp?.pickup_lng);
@@ -28,9 +34,14 @@ function parseRoute(sp) {
   const destLng = parseCoord(sp?.dest_lng);
   const pickup = typeof sp?.pickup === "string" ? sp.pickup.trim() : "";
   const dest = typeof sp?.dest === "string" ? sp.dest.trim() : "";
-  if (!pickup || !dest || pickupLat == null || pickupLng == null || destLat == null || destLng == null) return null;
-  if (pickupLat < -90 || pickupLat > 90 || destLat < -90 || destLat > 90) return null;
-  if (pickupLng < -180 || pickupLng > 180 || destLng < -180 || destLng > 180) return null;
+  if (!dest || destLat == null || destLng == null) return null;
+  if (destLat < -90 || destLat > 90) return null;
+  if (destLng < -180 || destLng > 180) return null;
+  if (!pickup || pickupLat == null || pickupLng == null) {
+    return { pickup: null, dest: { label: dest, lat: destLat, lon: destLng } };
+  }
+  if (pickupLat < -90 || pickupLat > 90) return null;
+  if (pickupLng < -180 || pickupLng > 180) return null;
   return {
     pickup: { label: pickup, lat: pickupLat, lon: pickupLng },
     dest: { label: dest, lat: destLat, lon: destLng },

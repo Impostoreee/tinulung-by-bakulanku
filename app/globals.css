@@ -1691,3 +1691,121 @@ button.pf-row:hover { background: #f8fbff; }
 .act-card-price { font-size: 1.05rem; font-weight: 700; white-space: nowrap; }
 .act-card-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem; }
 .act-empty { color: var(--muted); }
+
+/* ============================================================
+   Beranda gaya screenshot Andrea (10 Des 2026 17:34 WIB).
+   Yang ditiru hanya TATA LETAK & ALURNYA; warna tetap biru
+   Bakulanku (#274BA7 -> #1B9BFF), tanpa aset/merek ojek lain.
+   ============================================================ */
+
+/* 1. Kolom pencarian pill putih "Mau diantar ke mana?" — label
+   visual disembunyikan (tetap terbaca screen reader lewat
+   aria-label), input jadi pill putih berbayang. Dropdown saran
+   AddressInput (.addr-suggest) dipakai apa adanya. */
+.hb-search { margin-bottom: 1rem; }
+.hb-search .field { margin-bottom: 0; }
+.hb-search .field > label {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+.hb-search .field input {
+  border-radius: 999px; min-height: 52px;
+  box-shadow: 0 2px 10px rgba(15, 30, 61, 0.08);
+}
+
+/* 2. Kartu hero: gradasi biru MUDA (bukan biru tua), judul besar
+   warna tinta, tiga foto lingkaran berdampingan, baris bawah
+   "Tarif jelas dari awal" + tombol "Pesan sekarang". */
+.hb-hero {
+  background: linear-gradient(135deg, #dbeafe 0%, #eaf6ff 55%, #d6ecff 100%);
+  border: 1px solid #cfe3fb; border-radius: 28px;
+  padding: 1.5rem 1.25rem; margin-bottom: 1rem;
+}
+.hb-hero h1 { font-size: 1.9rem; line-height: 1.15; margin: 0 0 1rem; color: var(--ink); }
+.hb-hero-photos { display: flex; gap: 0.75rem; margin-bottom: 1.1rem; }
+.hb-hero-photo {
+  width: 88px; height: 88px; border-radius: 50%; object-fit: cover;
+  border: 3px solid #fff; box-shadow: 0 4px 14px rgba(15, 30, 61, 0.18);
+  flex: none;
+}
+.hb-hero-foot {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 0.75rem; flex-wrap: wrap;
+}
+.hb-hero-foot p { margin: 0; font-weight: 700; color: var(--blue1); }
+
+/* 3. Baris 3 ubin putih: ikon bundar biru muda di atas, nama +
+   keterangan di bawah; T-Food memakai lingkaran ikon KUNING
+   PUCAT dan tidak bisa diklik. */
+.hb-tiles {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.hb-tile {
+  display: flex; flex-direction: column; align-items: center; gap: 0.35rem;
+  background: #fff; border: 1px solid var(--line); border-radius: 20px;
+  padding: 1rem 0.5rem; font: inherit; color: var(--ink);
+  text-decoration: none; text-align: center; min-height: 44px;
+}
+a.hb-tile:hover { text-decoration: none; border-color: var(--blue2); }
+.hb-tile-icon {
+  width: 3.5rem; height: 3.5rem; border-radius: 50%;
+  background: #eaf3ff; color: var(--blue1);
+  display: flex; align-items: center; justify-content: center;
+}
+.hb-tile-icon-soon { background: #fef3c7; color: #92400e; }
+.hb-tile-name { font-weight: 800; font-size: 1rem; }
+.hb-tile-sub { font-size: 0.85rem; color: var(--muted); }
+.hb-tile.disabled { cursor: default; opacity: 0.9; }
+
+/* 4. Kartu baris kedua (putih): 5 ikon bundar berdampingan —
+   T-Delivere, T-Mart, T-Shop, Cek tarif, Lainnya. */
+.hb-row2 {
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.5rem;
+  background: #fff; border: 1px solid var(--line); border-radius: 20px;
+  padding: 1rem 0.5rem; margin-bottom: 1rem;
+}
+.hb-mini {
+  display: flex; flex-direction: column; align-items: center; gap: 0.4rem;
+  background: transparent; border: 0; cursor: pointer;
+  font: inherit; color: var(--ink); text-decoration: none;
+  padding: 0.25rem 0; min-height: 44px; text-align: center;
+}
+a.hb-mini:hover { text-decoration: none; }
+a.hb-mini:hover .hb-mini-icon, button.hb-mini:hover .hb-mini-icon { background: #d7e9ff; }
+.hb-mini-icon {
+  width: 3rem; height: 3rem; border-radius: 50%;
+  background: #eaf3ff; color: var(--blue1);
+  display: flex; align-items: center; justify-content: center;
+}
+.hb-mini-name { font-weight: 700; font-size: 0.8rem; line-height: 1.2; }
+
+/* Tautan di dalam bottom sheet "Lainnya" — baris penuh lebar
+   dengan chevron di kanan, pola yang sama seperti baris sheet
+   lain di repo. */
+.hb-sheet-links { display: flex; flex-direction: column; margin-top: 0.75rem; }
+.hb-sheet-links a {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 0.75rem; padding: 0.9rem 0.25rem; min-height: 44px;
+  border-bottom: 1px solid var(--line);
+  font: inherit; font-weight: 700; color: var(--ink); text-decoration: none;
+}
+.hb-sheet-links a:last-child { border-bottom: 0; }
+.hb-sheet-links a:hover { text-decoration: none; color: var(--blue1); }
+.hb-sheet-links a svg { color: var(--muted); flex: none; }
+
+/* 5. Kartu Saldo (putih): label + jumlah besar + aksi pill. */
+.hb-wallet {
+  background: #fff; border: 1px solid var(--line); border-radius: 20px;
+  padding: 1.25rem; margin-bottom: 1.5rem;
+  box-shadow: 0 2px 10px rgba(15, 30, 61, 0.05);
+}
+.hb-wallet-label {
+  display: flex; align-items: center; gap: 0.5rem;
+  font-size: 1.05rem; font-weight: 700; margin: 0; color: var(--ink);
+}
+.hb-wallet-label svg { color: var(--blue1); }
+.hb-wallet-balance { font-size: 1.9rem; font-weight: 800; margin: 0.75rem 0 0.25rem; line-height: 1.1; }
+.hb-wallet-note { font-size: 0.9rem; color: var(--muted); margin: 0.25rem 0 0; }
+.hb-wallet-note a { font-weight: 700; }
+.hb-wallet-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 1rem; }

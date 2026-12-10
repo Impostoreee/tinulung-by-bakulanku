@@ -189,8 +189,9 @@ function RouteMini({ pickup, dest, km, minutes, loading }) {
 // Props: showOrderOptions (filter kategori + jarak perkiraan, hanya bila
 // tanpa initialService), initialService (id layanan dari ubin Beranda),
 // initialSvc (id varian persis, mis. "bike_comfort" dari "Pesan lagi"),
-// dan initialRoute (jemput + tujuan terisi otomatis dari "Pesan lagi"
-// — lihat pesan-cepat/page.jsx).
+// dan initialRoute (jemput + tujuan terisi otomatis dari "Pesan lagi",
+// atau tujuan saja dari kolom pencarian Beranda — lihat
+// pesan-cepat/page.jsx).
 export default function QuickOrder({ showOrderOptions = true, initialService = null, initialSvc = null, initialRoute = null }) {
   const groupIds = TILE_GROUPS[initialService] || null;
   // "Pesan lagi": varian persis dari order sebelumnya bila valid
@@ -205,9 +206,17 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // wizard langsung dibuka di langkah 4 ("Choose a ride") seperti
   // alur "Mau lagi" Gojek; bila tidak lengkap, dibuka kosong seperti
   // biasa (tanpa prefill sebagian).
+  // PENGECUALIAN — tujuan saja (dari kolom pencarian Beranda):
+  // hasInitialDest benar bila tujuan lengkap walau jemput kosong —
+  // kolom tujuan terisi, wizard TETAP mulai di langkah 1 dengan
+  // kolom jemput kosong. "Pesan lagi" tidak berubah.
   const hasInitialRoute = Boolean(
     initialRoute && initialRoute.pickup && initialRoute.dest
     && Number.isFinite(initialRoute.pickup.lat) && Number.isFinite(initialRoute.pickup.lon)
+    && Number.isFinite(initialRoute.dest.lat) && Number.isFinite(initialRoute.dest.lon),
+  );
+  const hasInitialDest = Boolean(
+    initialRoute && initialRoute.dest
     && Number.isFinite(initialRoute.dest.lat) && Number.isFinite(initialRoute.dest.lon),
   );
   const [step, setStep] = useState(hasInitialRoute ? 4 : 1);
@@ -215,11 +224,11 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // langkah 3 kembali ke langkah 1 (bukan maju ke langkah 4).
   const [returnStep, setReturnStep] = useState(null);
   const [pickup, setPickup] = useState(hasInitialRoute ? initialRoute.pickup.label : "");
-  const [dest, setDest] = useState(hasInitialRoute ? initialRoute.dest.label : "");
+  const [dest, setDest] = useState(hasInitialDest ? initialRoute.dest.label : "");
   const [pickupPlace, setPickupPlace] = useState(hasInitialRoute
     ? { label: initialRoute.pickup.label, short: initialRoute.pickup.label, lat: initialRoute.pickup.lat, lon: initialRoute.pickup.lon }
     : null);
-  const [destPlace, setDestPlace] = useState(hasInitialRoute
+  const [destPlace, setDestPlace] = useState(hasInitialDest
     ? { label: initialRoute.dest.label, short: initialRoute.dest.label, lat: initialRoute.dest.lat, lon: initialRoute.dest.lon }
     : null);
   const [route, setRoute] = useState(null);
