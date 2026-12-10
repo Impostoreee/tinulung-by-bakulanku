@@ -229,9 +229,9 @@ export default function QuickOrder() {
           <div><p>Total estimasi</p><div className="amt">{svc.comingSoon ? "Segera" : rupiah(total)}</div><p>{svc.name} · {svc.variant} · jarak {kmText(km)} km{ fareIsEstimate ? " (contoh)" : "" } : {svc.comingSoon ? "tarif menyusul, belum bisa dipesan." : "total sudah termasuk seluruh biaya perjalanan."}</p></div>
         </div>
         {svc.comingSoon ? (
-          <span className="btn btn-dark btn-block" style={{ opacity: 0.55, cursor: "not-allowed" }}>Segera</span>
+          <span className="btn btn-order btn-block" style={{ opacity: 0.55, cursor: "not-allowed" }}>Segera</span>
         ) : (
-          <a className="btn btn-dark btn-block" href={DASHBOARD_URL} target="_blank" rel="noreferrer">Pesan sekarang · {svc.name} {svc.variant}</a>
+          <a className="btn btn-order btn-block" href={DASHBOARD_URL} target="_blank" rel="noreferrer">Pesan sekarang · {svc.name} {svc.variant} · {rupiah(total)}</a>
         )}
         <Link className="btn btn-ghost btn-block" href="/form-pemesanan">Pakai di Form ↓</Link>
       </div>

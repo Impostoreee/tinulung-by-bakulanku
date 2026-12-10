@@ -24,23 +24,21 @@ export default function WalletTeaser() {
 
   return (
     <section className="wallet-hero" aria-label="Saldo Bakulanku">
-      <div className="wallet-hero-head">
-        <img src="/dompet-bakulanku-tinulung.png" alt="" aria-hidden="true" className="wallet-logo" />
-        <div>
-          <h2 className="wallet-hero-title">Saldo Bakulanku × Tinulung</h2>
-          <p className="wallet-hero-sub">Satu dompet untuk toko Bakulanku dan Tinulung.</p>
-        </div>
-      </div>
+      <p className="wallet-hero-label">
+        <ServiceIcon name="wallet" size={22} /> Saldo Bakulanku
+      </p>
       {session ? (
         <>
           <p className="wallet-balance">{rupiah(balance)}</p>
+          <p className="wallet-hero-sub">Satu saldo untuk belanja di Bakulanku dan perjalanan Tinulung.</p>
           <div className="wallet-hero-actions">
-            <Link className="btn btn-light" href="/dashboard/dompet">Top Up Saldo</Link>
-            <Link className="btn btn-outline-light" href="/dashboard/pesan">Pesan Sekarang</Link>
+            <Link className="btn btn-light" href="/dashboard/dompet">Isi Saldo</Link>
+            <Link className="btn btn-outline-light" href="/dashboard/dompet#riwayat">Riwayat</Link>
           </div>
         </>
       ) : (
         <>
+          <p className="wallet-hero-sub" style={{ marginTop: "0.75rem" }}>Satu saldo untuk belanja di Bakulanku dan perjalanan Tinulung.</p>
           <p className="wallet-hero-sub">Masuk untuk melihat saldo dan membayar pesanan dengan Saldo Bakulanku.</p>
           <div className="wallet-hero-actions">
             <Link className="btn btn-light" href="/masuk">Masuk</Link>

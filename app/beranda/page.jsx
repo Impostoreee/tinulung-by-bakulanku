@@ -1,115 +1,88 @@
 import Link from "next/link";
 import QuickOrder from "../components/QuickOrder";
 import WalletTeaser from "../components/WalletTeaser";
+import HeroScene from "../components/HeroScene";
 import ServiceIcon from "../components/ServiceIcon";
-import { SERVICES, totalFare, rupiah, DASHBOARD_URL } from "../lib/fares";
+import { DASHBOARD_URL } from "../lib/fares";
 
 export const metadata = { title: "Beranda | Tinulung" };
 
-// Kartu layanan dikelompokkan per nama baru (T-Bike / T-Car / T-Delivere /
-// T-Food); varian lama tetap tampil sebagai penjelasan di bawah nama baru.
-// Harga yang tampil = total terendah varian pada jarak 5 km (dihitung dari
-// rumus tarif yang sudah diputuskan, tanpa harga /km). T-Food tetap "Segera".
-const SERVICE_GROUPS = [
-  { name: "T-Bike", icon: "motor", tint: "tint-blue", ids: ["motor"] },
-  { name: "T-Car", icon: "car", tint: "tint-green", ids: ["hemat", "xl"] },
-  { name: "T-Delivere", icon: "box", tint: "tint-amber", ids: ["dmotor", "dmobil"] },
-  { name: "T-Food", icon: "food", tint: "tint-pink", ids: ["tfood"] },
+// Ubin layanan "Mau pakai yang mana?" seperti di pratinjau gaya Gojek:
+// ikon bulat biru muda + nama; T-Food ber-badge "Segera" dan tidak
+// bisa diklik. Tarif tidak tampil di ubin ini — total tarif tampil
+// di menu Pesan setelah layanan dipilih.
+const SERVICE_TILES = [
+  { name: "T-Bike", icon: "motor", href: "/pesan-cepat", comingSoon: false },
+  { name: "T-Car", icon: "car", href: "/pesan-cepat", comingSoon: false },
+  { name: "T-Delivere", icon: "box", href: "/pesan-cepat", comingSoon: false },
+  { name: "T-Food", icon: "food", href: null, comingSoon: true },
 ];
 
-function groupServices(ids) {
-  return SERVICES.filter((s) => ids.includes(s.id));
-}
-
-function groupPrice(group) {
-  const priced = groupServices(group.ids).filter((s) => !s.comingSoon);
-  if (priced.length === 0) return null;
-  return Math.min(...priced.map((s) => totalFare(s, 5)));
-}
+// Langkah cara pesan — wording sama dengan pratinjau gaya Gojek.
+const STEPS = [
+  "Buka Tinulung, ketik tujuanmu.",
+  "Konfirmasi titik jemput di peta.",
+  "Pilih layanan — tarifnya sudah tampil, tidak ada kejutan.",
+  "Pilih cara bayar: Saldo Bakulanku, QRIS, atau tunai.",
+  "Tinulung carikan driver terdekat. Tinggal berangkat.",
+];
 
 export default function Beranda() {
   return (
     <>
-      {/* Hero ala Gojek: full-bleed gradasi biru Bakulanku + kartu putih
-          translusen berisi headline besar, dan visual mockup HP di kanan
-          (ilustrasi kartu perjalanan, tanpa driver/nomor plat/nama palsu). */}
+      {/* Kartu saldo di atas, seperti di pratinjau: navy gelap, saldo
+          besar, tombol "Isi Saldo" + "Riwayat". Angka saldo di dalamnya
+          adalah saldo sungguhan (atau ajakan masuk bila belum masuk),
+          bukan angka contoh pratinjau. */}
+      <WalletTeaser />
+
+      {/* Hero ala Gojek: ilustrasi SVG di belakang + kartu biru
+          translusen berisi headline besar dan tombol pill putih. */}
       <section className="hero-gojek">
+        <HeroScene />
         <div className="hero-gojek-inner">
-          <div className="hero-gojek-card">
-            <span className="hero-badge">Ojek Online &amp; Antar Paket: Karesidenan Madiun</span>
-            <h1>
-              <span className="grad-text">Tinulung</span>, ojek lokal yang
-              selalu ada buat kamu
-            </h1>
+          <div className="hero-gojek-card blue">
+            <h1>Ke mana aja, ada Tinulung yang antar.</h1>
             <p className="lead">
-              Pesan ojek, mobil, antar paket, dan makanan, semua dalam satu
-              tempat. Cepat, aman, dan terpercaya.
+              Motor, mobil, sampai kirim paket — se-Karesidenan Madiun,
+              tarif jelas dari awal.
             </p>
             <div className="hero-ctas">
-              <Link className="btn" href="/pesan-cepat">Pesan Sekarang</Link>
-              <Link className="btn btn-ghost" href="/layanan">Lihat Layanan</Link>
-            </div>
-            <ul className="trust-strip">
-              <li><span className="trust-icon"><ServiceIcon name="bolt" size={20} /></span><div><strong>Cepat &amp; Praktis</strong><span>Pesan dalam hitungan detik</span></div></li>
-              <li><span className="trust-icon"><ServiceIcon name="shield" size={20} /></span><div><strong>Aman &amp; Terpercaya</strong><span>Total tarif jelas di depan</span></div></li>
-              <li><span className="trust-icon"><ServiceIcon name="pin" size={20} /></span><div><strong>Lokal Madiun Raya</strong><span>6 daerah Karesidenan Madiun</span></div></li>
-            </ul>
-          </div>
-          <div className="hero-visual" aria-hidden="true">
-            <div className="phone-mock">
-              <div className="phone-notch" />
-              <p className="phone-title">Tinulung</p>
-              <div className="phone-map" />
-              <div className="phone-trip">
-                <p className="phone-trip-route">Alun-Alun Ponorogo → Stasiun Madiun</p>
-                <p className="phone-trip-svc">T-Car · Mobil Hemat</p>
-                <p className="phone-trip-total">Total Rp42.240 <span>· jarak 5 km</span></p>
-                <span className="phone-trip-btn">Pesan Sekarang</span>
-              </div>
-              <div className="phone-trip phone-trip-back">
-                <p className="phone-trip-route">Kampus → Alun-Alun Madiun</p>
-                <p className="phone-trip-svc">T-Bike · Ojek Motor</p>
-                <p className="phone-trip-total">Total Rp19.360 <span>· jarak 5 km</span></p>
-              </div>
+              <Link className="btn btn-light" href="/pesan-cepat">Pesan sekarang</Link>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Kartu saldo ala GoPay: navy gelap di atas, saldo + aksi pill. */}
-      <WalletTeaser />
+      {/* Ubin layanan seperti di pratinjau "Mau pakai yang mana?". */}
+      <h2>Mau pakai yang mana?</h2>
+      <div className="svc-tiles">
+        {SERVICE_TILES.map((t) => (
+          t.comingSoon ? (
+            <div className="svc-tile disabled" key={t.name} aria-disabled="true">
+              <span className="badge-soon">Segera</span>
+              <span className="svc-tile-icon"><ServiceIcon name={t.icon} size={34} /></span>
+              <span className="svc-tile-name">{t.name}</span>
+            </div>
+          ) : (
+            <Link className="svc-tile" key={t.name} href={t.href} aria-label={`Pesan ${t.name}`}>
+              <span className="svc-tile-icon"><ServiceIcon name={t.icon} size={34} /></span>
+              <span className="svc-tile-name">{t.name}</span>
+            </Link>
+          )
+        ))}
+      </div>
 
       <h2>Mau ke mana hari ini?</h2>
       <QuickOrder />
 
-      {/* Daftar layanan ala Gojek: baris ikon + nama + tarif total. */}
-      <h2>Layanan Tinulung</h2>
-      <p className="lead">Empat layanan untuk kebutuhan harianmu di Madiun Raya.</p>
-      <div className="svc-list">
-        {SERVICE_GROUPS.map((g) => {
-          const services = groupServices(g.ids);
-          const price = groupPrice(g);
-          const variants = services.map((s) => s.variant).join(" · ");
-          const row = (
-            <>
-              <span className={`svc-row-icon ${g.tint}`}><ServiceIcon name={g.icon} size={26} /></span>
-              <span className="svc-row-body">
-                <span className="svc-row-name">{g.name}</span>
-                <span className="svc-row-variant">{variants}</span>
-                <span className="svc-row-desc">{services[0].desc}</span>
-              </span>
-              <span className="svc-row-price">
-                {price == null ? "Segera" : <>Mulai {rupiah(price)}<small>jarak 5 km</small></>}
-              </span>
-              <span className="svc-row-chev"><ServiceIcon name="chevron" size={22} /></span>
-            </>
-          );
-          return price == null ? (
-            <div className="svc-row disabled" key={g.name} aria-disabled="true">{row}</div>
-          ) : (
-            <Link className="svc-row" key={g.name} href="/pesan-cepat">{row}</Link>
-          );
-        })}
+      {/* Cara Pesan ala Gojek: daftar 5 langkah bernomor dengan garis
+          putus-putus antar langkah. */}
+      <h2>Cara pesan, 5 langkah</h2>
+      <div className="steps steps-five steps-numbered">
+        {STEPS.map((s) => (
+          <div className="step" key={s}><div><h3>{s}</h3></div></div>
+        ))}
       </div>
 
       {/* Band statistik: hanya angka nyata, tidak ada yang dikarang. */}
@@ -117,16 +90,6 @@ export default function Beranda() {
         <div><strong>6</strong><span>Daerah Karesidenan Madiun</span></div>
         <div><strong>4</strong><span>Layanan Tinulung</span></div>
         <div><strong>3</strong><span>Cara Bayar: Tunai, QRIS, Saldo</span></div>
-      </div>
-
-      {/* Cara Pesan ala Gojek: daftar 5 langkah bernomor. */}
-      <h2>Cara Pesan: Mudah dalam 5 Langkah</h2>
-      <div className="steps steps-five">
-        <div className="step"><div><h3>Buka Tinulung dan pilih layanan</h3><p>Pilih T-Bike, T-Car, T-Delivere, atau T-Food sesuai kebutuhanmu.</p></div></div>
-        <div className="step"><div><h3>Ketik tujuan atau pilih di peta</h3><p>Isi alamat tujuan, atau ketuk titiknya langsung di peta.</p></div></div>
-        <div className="step"><div><h3>Konfirmasi titik jemput</h3><p>Pastikan titik jemputmu sudah benar, lalu tambah catatan bila perlu.</p></div></div>
-        <div className="step"><div><h3>Pilih cara bayar dan lihat totalnya</h3><p>Saldo Bakulanku, Tunai, atau QRIS, total tarif tampil langsung sebelum order dikirim.</p></div></div>
-        <div className="step"><div><h3>Driver meluncur menjemputmu</h3><p>Driver datang ke titik jemput. Perjalanan bisa dilacak di peta sampai tujuan.</p></div></div>
       </div>
 
       <h2>Kenapa Tinulung</h2>

@@ -280,8 +280,8 @@ export default function DashboardOrderForm() {
           {pay === "Saldo" && <small style={{ color: "#5b6b8c" }}>Saldo kamu: {rupiah(getBalance())}</small>}
         </div>
         <p><strong>Total: {total == null ? "Segera" : rupiah(total)}</strong> <span style={{ color: "#5b6b8c" }}>· {service.name} {service.variant} · jarak {kmText(km)} km{ fareIsEstimate ? " (contoh)" : "" }</span></p>
-        <button className="btn btn-dark btn-block" type="submit" disabled={service.comingSoon || sending}>
-          {sending ? "Mengirim pesanan…" : service.comingSoon ? "Segera" : `Pesan sekarang · ${service.name} ${service.variant}`}
+        <button className="btn btn-order btn-block" type="submit" disabled={service.comingSoon || sending}>
+          {sending ? "Mengirim pesanan…" : service.comingSoon ? "Segera" : `Pesan sekarang · ${service.name} ${service.variant} · ${rupiah(total)}`}
         </button>
         {msg && <p>{msg}</p>}
       </form>

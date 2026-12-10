@@ -119,6 +119,14 @@ const PATHS = {
       <path d="M12 7v5l4 2" />
     </>
   ),
+  receipt: (
+    <>
+      <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" />
+      <path d="M8 7h8" />
+      <path d="M8 11h8" />
+      <path d="M8 15h5" />
+    </>
+  ),
 };
 
 export default function ServiceIcon({ name, size = 24, className }) {

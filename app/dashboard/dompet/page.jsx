@@ -81,15 +81,12 @@ export default function DashboardDompet() {
       <p className="lead">Dompet Saldo Bakulanku × Tinulung.</p>
       {/* Kartu saldo ala GoPay: navy gelap, saldo putih besar, aksi pill. */}
       <div className="wallet-hero">
-        <div className="wallet-hero-head">
-          <img src="/dompet-bakulanku-tinulung.png" alt="Dompet Bakulanku × Tinulung" className="wallet-logo" />
-          <div>
-            <h2 className="wallet-hero-title">Saldo Bakulanku × Tinulung</h2>
-            <p className="wallet-hero-sub">Satu dompet untuk toko Bakulanku dan Tinulung.</p>
-          </div>
-        </div>
+        <p className="wallet-hero-label">
+          <ServiceIcon name="wallet" size={22} /> Saldo Bakulanku
+        </p>
         {loading && <p className="wallet-balance">Memuat saldo…</p>}
         {!loading && <p className="wallet-balance">{rupiah(balance)}</p>}
+        <p className="wallet-hero-sub">Satu saldo untuk belanja di Bakulanku dan perjalanan Tinulung.</p>
         {!loading && !synced && (
           <p className="wallet-hero-sub">
             Saldo belum tersinkron, masih saldo perangkat. Saldo server belum bisa dibaca.
@@ -100,8 +97,12 @@ export default function DashboardDompet() {
             Saldo tersinkron dengan server.
           </p>
         )}
+        <div className="wallet-hero-actions">
+          <a className="btn btn-light" href="#topup">Isi Saldo</a>
+          <a className="btn btn-outline-light" href="#riwayat">Riwayat</a>
+        </div>
       </div>
-      <div className="card">
+      <div className="card" id="topup">
         <form onSubmit={topup}>
           <div className="field"><label>Jumlah top up (Rp)</label><input type="number" min={TOPUP_MIN} max={TOPUP_MAX} value={amount} onChange={(e) => setAmount(Number(e.target.value))} /></div>
           <div className="field">
@@ -117,7 +118,7 @@ export default function DashboardDompet() {
         </form>
         {msg && <p>{msg}</p>}
       </div>
-      <h2>Riwayat mutasi</h2>
+      <h2 id="riwayat">Aktivitas saldo terakhir</h2>
       {txLoading && <p>Memuat riwayat mutasi…</p>}
       {!txLoading && serverTx && (
         <>

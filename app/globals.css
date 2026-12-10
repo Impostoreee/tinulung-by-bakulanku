@@ -663,6 +663,78 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
 /* Daftar 5 langkah cara pesan ala Gojek: nomor besar, teks di kanan. */
 .steps-five .step { align-items: flex-start; }
 
+/* Samakan dengan screenshot pratinjau Gojek (10 Des 2026): hero berisi
+   ilustrasi SVG di belakang + kartu biru translusen di depannya;
+   ubin layanan "Mau pakai yang mana?"; tombol pesan besar bergradasi;
+   daftar langkah bernomor dengan garis putus-putus; label saldo dengan
+   ikon dompet. Tetap biru Bakulanku, tanpa hijau Gojek. */
+.hero-gojek { position: relative; overflow: hidden; }
+.hero-scene {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  display: block;
+}
+.hero-gojek-inner { position: relative; z-index: 1; grid-template-columns: 1fr; }
+.hero-gojek-card.blue { max-width: 620px; }
+.hero-gojek-card.blue {
+  background: rgba(23, 52, 130, 0.88);
+  backdrop-filter: blur(4px);
+  box-shadow: 0 18px 40px rgba(12, 27, 63, 0.35);
+}
+.hero-gojek-card.blue h1 { color: #fff; }
+.hero-gojek-card.blue .lead { color: rgba(255, 255, 255, 0.88); }
+
+/* Ubin layanan "Mau pakai yang mana?": 4 ubin, ikon bulat biru muda
+   di atas + nama di bawah; T-Food memakai badge kuning "Segera". */
+.svc-tiles {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem;
+  margin-top: 0.25rem;
+}
+.svc-tile {
+  position: relative; display: flex; flex-direction: column; align-items: center;
+  gap: 0.6rem; background: transparent; border: 0; cursor: pointer;
+  font: inherit; color: var(--ink); text-decoration: none; padding: 0.25rem 0;
+  min-height: 44px;
+}
+.svc-tile:hover { text-decoration: none; }
+.svc-tile-icon {
+  width: 4.5rem; height: 4.5rem; border-radius: 26px;
+  background: #eaf3ff; color: var(--blue1);
+  display: flex; align-items: center; justify-content: center;
+}
+.svc-tile:hover .svc-tile-icon, .svc-tile:focus-visible .svc-tile-icon {
+  background: #d7e9ff;
+}
+.svc-tile-name { font-weight: 800; font-size: 1rem; text-align: center; }
+.svc-tile.disabled { cursor: default; }
+.badge-soon {
+  position: absolute; top: -0.4rem; right: 0.1rem;
+  background: #fbbf24; color: #451a03; font-size: 0.8rem; font-weight: 800;
+  border-radius: 999px; padding: 0.25rem 0.7rem;
+  box-shadow: 0 2px 8px rgba(15, 30, 61, 0.2);
+}
+
+/* Tombol pesan besar bergradasi ala screenshot pratinjau:
+   "Pesan sekarang · [layanan] · Rp[total]". */
+.btn-order {
+  font-size: 1.05rem; padding: 1rem 1.4rem; min-height: 54px;
+  box-shadow: 0 8px 22px rgba(39, 75, 167, 0.4);
+}
+
+/* Daftar langkah bernomor dengan garis putus-putus antar langkah,
+   seperti di pratinjau "Cara pesan, 5 langkah". */
+.steps-numbered { display: flex; flex-direction: column; gap: 0; }
+.steps-numbered .step {
+  padding: 0.9rem 0; border-bottom: 1px dashed var(--line);
+}
+.steps-numbered .step:last-child { border-bottom: 0; }
+.steps-numbered .step h3 { font-size: 1.05rem; margin: 0; }
+
+/* Label kartu saldo: ikon dompet + "Saldo Bakulanku" (screenshot). */
+.wallet-hero-label {
+  display: flex; align-items: center; gap: 0.5rem;
+  color: #fff; font-size: 1.05rem; font-weight: 600; margin: 0;
+}
+
 @media (max-width: 900px) {
   .hero-gojek { padding: 1.75rem 1rem 1.5rem; }
   .hero-gojek-inner { grid-template-columns: 1fr; }
@@ -671,4 +743,6 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
   .hero-gojek .hero-visual { display: none; }
   .svc-row-price { font-size: 1rem; }
   .svc-row-desc { display: none; }
+  .svc-tile-icon { width: 3.9rem; height: 3.9rem; border-radius: 22px; }
+  .svc-tile-name { font-size: 0.9rem; }
 }
