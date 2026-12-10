@@ -1,5 +1,6 @@
 import QuickOrder from "../components/QuickOrder";
 import { SERVICES } from "../lib/fares";
+import { findPromo } from "../lib/promos";
 export const metadata = { title: "Pesan Cepat — Tinulung" };
 
 // Id layanan yang boleh diterima dari ?service= — sesuai pemetaan ubin
@@ -54,6 +55,14 @@ export default async function PesanCepat({ searchParams }) {
   const initialService = VALID_SERVICES.has(service) ? service : null;
   const svc = sp?.svc;
   const initialSvc = typeof svc === "string" && VALID_SVC_IDS.has(svc) ? svc : null;
+  // Voucher terpilih dari halaman Promo (?promo=diskon-5000 /
+  // diskon-50-pengguna-baru) — harus ada di PROMOS; bila tidak valid,
+  // QuickOrder membuka wizard tanpa voucher. Kelayakan akhir
+  // (layanan berlaku / pengguna baru / batas pemakaian) dicek server
+  // saat order dibuat; voucher yang tidak cocok dengan layanan awal
+  // dilepas otomatis dengan pesan wajar.
+  const promo = sp?.promo;
+  const initialPromo = typeof promo === "string" && findPromo(promo) ? promo : null;
   const initialRoute = parseRoute(sp);
-  return <QuickOrder initialService={initialService} initialSvc={initialSvc} initialRoute={initialRoute} />;
+  return <QuickOrder initialService={initialService} initialSvc={initialSvc} initialRoute={initialRoute} initialPromo={initialPromo} />;
 }

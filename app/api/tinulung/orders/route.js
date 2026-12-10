@@ -13,8 +13,10 @@ import {
   isValidLatLng,
 } from "../../../lib/tinulung-helpers.js";
 import { requireCustomer, isAdmin } from "../../../lib/tinulung-auth.js";
-import { query } from "../../../lib/tinulung-db.js";
+import { query, withTransaction } from "../../../lib/tinulung-db.js";
 import { resolveServiceKey, calculateFare, FALLBACK_TARIFFS } from "../../../lib/tinulung-fare.js";
+import { findPromo, calculateDiscount } from "../../../lib/promos.js";
+import { validatePromoForUser, recordPromoRedemption } from "../../../lib/tinulung-promos.js";
 
 const PAYMENT_METHODS = ["Tunai", "QRIS", "Saldo"];
 
@@ -129,8 +131,58 @@ export async function POST(request) {
   const fare = await calculateFare(serviceKey, distanceKm);
   if (!fare) return fail("Layanan ini belum punya tarif.", 400, "NO_TARIFF");
 
-  try {
-    const { rows } = await query(
+  // Voucher (opsional, promo_id dari wizard): server menghitung ulang
+  // potongan dari tarif DB + menegakkan S&K (layanan berlaku,
+  // pengguna baru, batas pemakaian) — angka dari klien TIDAK PERNAH
+  // dipercaya. Bila tidak layak -> order DITOLAK (409/503), tidak
+  // dibuat. Bila layak -> total_fare = tarif - diskon (min. 0),
+  // info voucher disimpan di fare_snapshot.promo, pemakaian dicatat
+  // di tinulung_promo_redemptions DALAM transaksi yang sama dengan
+  // pembuatan order (idempotent per order_id).
+  // Bagi hasil driver 95% / Bakulanku 5% dihitung dari total_fare
+  // SETELAH diskon (wallet/pay + pembatalan memakai total_fare) —
+  // lihat app/lib/tinulung-promos.js. Bila Andrea mau Tinulung yang
+  // menanggung penuh potongan, itu perubahan terpisah.
+  const promoId = body.promo_id != null ? String(body.promo_id).trim() : "";
+  let promoApplied = null;
+  if (promoId) {
+    if (!findPromo(promoId)) {
+      return fail("Voucher tidak dikenal.", 400, "INVALID_PROMO");
+    }
+    // Pra-cek di luar transaksi (pesan cepat bila tidak layak).
+    // Di dalam transaksi dicek ULANG setelah kunci baris user, supaya
+    // dua order bersamaan tidak bisa memakai voucher yang sama.
+    const pre = await validatePromoForUser(query, {
+      userId: customer.id,
+      promoId,
+      serviceKey,
+      totalFare: fare.total,
+    });
+    if (!pre.ok) return fail(pre.error, pre.status, pre.code);
+    promoApplied = {
+      id: pre.promo.id,
+      title: pre.promo.title,
+      discount_amount: pre.discount,
+      total_after_discount: pre.totalAfter,
+    };
+  }
+  const snapshot = {
+    ...fare.snapshot,
+    promo: promoApplied
+      ? {
+          id: promoApplied.id,
+          title: promoApplied.title,
+          discount_amount: promoApplied.discount_amount,
+          total_before_discount: fare.total,
+        }
+      : null,
+  };
+  const totalFare = promoApplied ? promoApplied.total_after_discount : fare.total;
+
+  // Sisip order — dipakai jalur biasa (pool) maupun jalur voucher
+  // (klien transaksi). q = (text, params) => hasil query.
+  const insertOrder = async (q) => {
+    const { rows } = await q(
       `INSERT INTO tinulung_orders
          (customer_id, customer_name, customer_phone, service_type, variant,
           pickup_address, pickup_lat, pickup_lng,
@@ -155,8 +207,8 @@ export async function POST(request) {
         destLng,
         distanceKm,
         durationMin,
-        JSON.stringify(fare.snapshot),
-        fare.total,
+        JSON.stringify(snapshot),
+        totalFare,
         paymentMethod,
         initialStatus,
         storeName,
@@ -168,18 +220,67 @@ export async function POST(request) {
         scheduledAt,
       ],
     );
-    const order = rows[0];
+    return rows[0];
+  };
+
+  try {
+    let order;
+    if (promoApplied) {
+      // Jalur voucher: kunci baris user, cek ulang kelayakan, sisip
+      // order + catat pemakaian dalam SATU transaksi. Gagal di mana
+      // pun -> rollback, order tidak dibuat dan pemakaian tidak tercatat.
+      order = await withTransaction(async (client) => {
+        await client.query("SELECT id FROM tinulung_users WHERE id = $1 FOR UPDATE", [customer.id]);
+        const recheck = await validatePromoForUser(
+          (text, params) => client.query(text, params),
+          { userId: customer.id, promoId, serviceKey, totalFare: fare.total },
+        );
+        if (!recheck.ok) {
+          const err = new Error(recheck.error);
+          err.code = recheck.code;
+          err.status = recheck.status;
+          throw err;
+        }
+        // Cek ulang kelayakan (pemakaian/batas bisa berubah sejak
+        // pra-cek). Diskonnya deterministik dari (voucher, tarif),
+        // jadi sama dengan pra-cek — yang dicek ulang hanya
+        // kelayakannya, bukan angkanya.
+        const finalDiscount = calculateDiscount(recheck.promo, fare.total);
+        const inserted = await insertOrder((text, params) => client.query(text, params));
+        await recordPromoRedemption(client, {
+          userId: customer.id,
+          promoId,
+          orderId: inserted.id,
+          discountAmount: finalDiscount.discount,
+        });
+        return inserted;
+      });
+    } else {
+      order = await insertOrder(query);
+    }
     await writeStateLog(query, {
       order_id: order.id,
       from_status: null,
       to_status: initialStatus,
       actor_id: customer.id,
       actor_role: "CUSTOMER",
-      note: scheduledAt ? "Order terjadwal dibuat." : "Order dibuat.",
+      note: scheduledAt
+        ? "Order terjadwal dibuat."
+        : promoApplied
+          ? `Order dibuat (voucher ${promoApplied.title}, diskon Rp${promoApplied.discount_amount.toLocaleString("id-ID")}).`
+          : "Order dibuat.",
     }).catch(() => {});
     // Respons TANPA info driver/pendapatan (driver belum ditugaskan).
     return ok({ order: serializeOrder(order) }, 201);
   } catch (err) {
+    if (
+      err &&
+      (err.code === "PROMO_NOT_ELIGIBLE" ||
+        err.code === "PROMO_NOT_AVAILABLE" ||
+        err.code === "INVALID_PROMO")
+    ) {
+      return fail(err.message, err.status || 409, err.code);
+    }
     return dbErrorResponse(err);
   }
 }

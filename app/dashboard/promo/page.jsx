@@ -26,11 +26,18 @@ import ServiceIcon from "../../components/ServiceIcon";
 // YANG SENGAJA TIDAK DIBANGUN: "Hadiah Harian" (reward harian),
 // game berhadiah, paket langganan (pernah diusulkan, BELUM
 // diputuskan Andrea), dan semua promo/banner bermerek aplikasi
-// ojek lain beserta bank mitranya. PENERAPAN DISKON OTOMATIS DI
-// CHECKOUT juga belum dibangun — voucher saat ini tampil +
-// S&K-nya, tapi potongan belum otomatis terhitung saat memesan
-// (langkah lanjutan). Halaman kode promo tetap belum punya kode
-// yang berlaku — voucher dipakai lewat tombol "Pakai", bukan kode.
+// ojek lain beserta bank mitranya. Halaman kode promo tetap belum
+// punya kode yang berlaku — voucher dipakai lewat tombol "Pakai",
+// bukan kode.
+//
+// PENERAPAN VOUCHER DI CHECKOUT (10 Des 2026, migrasi 016):
+// tombol "Pakai" di sini membawa ke /pesan-cepat?promo=<id> (+
+/// service bila filter layanan spesifik); wizard menerapkan
+// voucher bila layak (harga dicoret + total setelah diskon) dan
+// server menghitung ulang + menegakkan S&K saat order dibuat
+// (POST /api/tinulung/orders + promo_id; pemakaian dicatat di
+// tinulung_promo_redemptions). "Maks Rp7.000" voucher 50% tetap
+// HANYA ada di S&K — tidak pernah tampil di banner/kartu.
 
 const TABS = [
   { id: "voucher", label: "Voucher" },
@@ -64,6 +71,23 @@ export default function DashboardPromo() {
   const visiblePromos = PROMOS.filter(
     (v) => serviceFilter === "Semua" || v.services.includes(serviceFilter),
   );
+
+  // Tautan "Pakai" voucher -> wizard dengan voucher terpilih. Bila
+  // filter layanan sedang spesifik, sertakan kelompok layanannya
+  // supaya wizard dibuka di layanan yang vouchernya berlaku.
+  const SERVICE_GROUP = {
+    "T-Bike": "motor",
+    "T-Car": "hemat",
+    "T-Delivere": "dmotor",
+    "T-Mart": "tmart",
+    "T-Shop": "tshop",
+  };
+  function pakaiHref(voucherId) {
+    const group = SERVICE_GROUP[serviceFilter];
+    const q = new URLSearchParams({ promo: voucherId });
+    if (group) q.set("service", group);
+    return `/pesan-cepat?${q.toString()}`;
+  }
 
   const detail = PROMOS.find((v) => v.id === detailId) || null;
 
@@ -245,7 +269,7 @@ export default function DashboardPromo() {
                 <li key={i}>{t}</li>
               ))}
             </ol>
-            <Link className="btn pr-detail-pakai" href="/pesan-cepat" onClick={() => setDetailId(null)}>
+            <Link className="btn pr-detail-pakai" href={pakaiHref(detail.id)} onClick={() => setDetailId(null)}>
               Pakai
             </Link>
           </div>

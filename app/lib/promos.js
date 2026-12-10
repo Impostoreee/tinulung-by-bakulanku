@@ -1,12 +1,12 @@
 // Dua voucher ASLI Tinulung (Andrea, 10 Des 2026 18:46 WIB) —
 // data konstanta di kode, BUKAN tabel DB (tidak ada migrasi untuk
-// ini). Voucher dipakai lewat tombol "Pakai" (bukan lewat kode
-// promo — halaman kode promo tetap belum punya kode yang berlaku).
-//
-// PENTING — PENERAPAN DISKON OTOMATIS DI CHECKOUT BELUM DIBANGUN:
-// voucher saat ini hanya TAMPIL beserta S&K-nya; potongan harga
-// belum otomatis terhitung saat memesan. Itu langkah lanjutan yang
-// masih dibutuhkan (butuh keputusan + pengerjaan terpisah).
+// definisi vouchernya). Pemakaian voucher DICATAT di tabel
+// tinulung_promo_redemptions (migrasi 016) dan DITERAPKAN server
+// saat order dibuat (POST /api/tinulung/orders + promo_id;
+// validasi di POST /api/tinulung/promos/validate — lihat
+// app/lib/tinulung-promos.js). Voucher dipakai lewat tombol
+// "Pakai" (bukan lewat kode promo — halaman kode promo tetap
+// belum punya kode yang berlaku).
 //
 // ASUMSI yang perlu dikoreksi Andrea bila salah:
 // - Voucher 1 berlaku satu kali per pelanggan per hari.
@@ -20,8 +20,11 @@
 //
 // "Rp7.000" (maksimum potongan voucher 2) SENGAJA hanya ada di
 // daftar terms voucher 2 — JANGAN pernah menampilkannya di
-// banner/kartu voucher (perintah Andrea). Kartu hanya memakai
-// bannerTitle + badge + serviceLabel + validity.
+// banner/kartu voucher sebagai label "maks Rp7.000" (perintah
+// Andrea). Potongan yang TERHITUNG di checkout (harga dicoret ->
+// harga setelah diskon) tentu terlihat sebagai selisih harga —
+// itu inti fitur penerapan voucher — tapi angka "maks Rp7.000"
+// tidak pernah dicetak sebagai teks di mana pun.
 
 export const PROMOS = [
   {
@@ -60,3 +63,65 @@ export const PROMOS = [
     ],
   },
 ];
+
+// ---- Helper murni (dipakai klien DAN server — tanpa import DB) ----
+
+// service_key (app/lib/fares.js / tinulung-fare.js) -> label layanan
+// yang dipakai voucher di atas.
+export const SERVICE_KEY_TO_LABEL = {
+  motor: "T-Bike",
+  bike_comfort: "T-Bike",
+  hemat: "T-Car",
+  xl: "T-Car",
+  dmotor: "T-Delivere",
+  dmobil: "T-Delivere",
+  dhemat: "T-Delivere",
+  tmart: "T-Mart",
+  tshop: "T-Shop",
+  tfood: "T-Food",
+};
+
+export function findPromo(promoId) {
+  const id = String(promoId ?? "").trim();
+  if (!id) return null;
+  return PROMOS.find((p) => p.id === id) || null;
+}
+
+// Apakah voucher berlaku untuk layanan ini (hanya soal layanan —
+// syarat pengguna baru / batas pemakaian dicek server).
+export function promoAppliesToService(promo, serviceKey) {
+  if (!promo) return false;
+  const label = SERVICE_KEY_TO_LABEL[serviceKey];
+  if (!label) return false;
+  return promo.services.includes(label);
+}
+
+// Hitung potongan dari total tarif (angka server yang dihitung ulang
+// dari tarif DB — JANGAN percaya angka dari klien). Aturan:
+//   * diskon-5000: Rp5.000, dibatasi maksimal sebesar tarif
+//     (tarif Rp4.000 -> diskon Rp4.000, total Rp0).
+//   * diskon-50-pengguna-baru: 50% dari tarif, dibatasi maks Rp7.000
+//     (tarif Rp16.250 -> 50% = Rp8.125 -> dibatasi Rp7.000).
+// Mengembalikan { discount, totalAfter } (keduanya integer >= 0).
+export function calculateDiscount(promo, totalFare) {
+  const total = Math.max(0, Math.round(Number(totalFare) || 0));
+  if (!promo || total <= 0) return { discount: 0, totalAfter: total };
+  let discount = 0;
+  if (promo.id === "diskon-5000") {
+    discount = Math.min(5000, total);
+  } else if (promo.id === "diskon-50-pengguna-baru") {
+    discount = Math.min(Math.round(total * 0.5), 7000);
+  }
+  return { discount, totalAfter: Math.max(0, total - discount) };
+}
+
+// Alasan singkat voucher tidak berlaku untuk layanan terpilih —
+// tampil di seksi "Gak tersedia sekarang" pada sheet voucher.
+export function promoUnavailableReason(promo, serviceKey) {
+  const label = SERVICE_KEY_TO_LABEL[serviceKey];
+  if (!label) return "Layanan ini belum bisa dipesan.";
+  if (!promo.services.includes(label)) {
+    return `Hanya berlaku untuk ${promo.serviceLabel}.`;
+  }
+  return null;
+}

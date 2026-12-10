@@ -228,3 +228,67 @@ a.hl-row { border-bottom: 1px solid var(--line); }
 .hl-report-empty { text-align: center; padding: 2rem 1rem; }
 .hl-report-empty .hl-empty-title { font-size: 1.125rem; font-weight: 700; margin: 0 0 0.5rem; }
 .hl-report-empty .hl-empty-sub { color: var(--muted); font-size: 0.875rem; margin: 0 0 1.25rem; }
+
+/* ---- Voucher di checkout (10 Des 2026, migrasi 016) ----
+   Baris/pill voucher + sheet voucher di langkah 4 wizard Pesan
+   Cepat. Biru Tinulung; tanpa merek/warna aplikasi lain. */
+/* Harga asli yang dicoret saat voucher dipakai. */
+.pv-strike { color: var(--muted); font-weight: 400; margin-right: 0.25rem; }
+/* Baris voucher di atas tombol Pesan. */
+.pv-row { margin: 0.75rem 0 0; }
+.pv-pill {
+  display: flex; align-items: center; gap: 0.5rem; width: 100%;
+  background: #eef4ff; border: 1.5px solid #cfe2ff; border-radius: 999px;
+  padding: 0.5rem 1rem; min-height: 48px; font: inherit; color: var(--blue1);
+  font-weight: 700; cursor: pointer; text-align: left;
+}
+.pv-pill-icon { flex: none; display: inline-flex; color: var(--blue1); }
+.pv-pill-text { flex: 1; min-width: 0; font-size: 0.9375rem; }
+.pv-pill-chev { flex: none; display: inline-flex; color: var(--blue1); }
+/* Chip voucher yang sedang dipakai + tombol lepas. */
+.pv-applied {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: #eef4ff; border: 1.5px solid #cfe2ff; border-radius: 999px;
+  padding: 0.5rem 0.5rem 0.5rem 1rem; min-height: 48px;
+}
+.pv-applied-icon { flex: none; display: inline-flex; color: var(--blue1); }
+.pv-applied-text { flex: 1; min-width: 0; font-size: 0.875rem; font-weight: 700; color: var(--blue1); }
+.pv-remove {
+  flex: none; width: 44px; height: 44px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #fff; border: 1px solid #cfe2ff; color: var(--blue1);
+  font-size: 1rem; cursor: pointer; padding: 0;
+}
+/* Sheet voucher (bottom sheet .qo-dialog). */
+.pv-sheet .qo-sheet-title { margin-bottom: 0.75rem; }
+.pv-code-pill {
+  display: flex; align-items: center; gap: 0.5rem; width: 100%;
+  border: 1.5px solid var(--line); border-radius: 999px; background: #fff;
+  padding: 0.5rem 1rem; min-height: 48px; color: var(--ink); margin-bottom: 1rem;
+}
+.pv-code-pill:hover { text-decoration: none; border-color: var(--blue2); }
+.pv-code-badge { flex: none; display: inline-flex; color: var(--blue1); }
+.pv-code-text { flex: 1; min-width: 0; font-size: 0.9375rem; color: var(--muted); }
+.pv-code-chev { flex: none; display: inline-flex; color: var(--muted); }
+.pv-section-title { font-size: 1rem; font-weight: 700; margin: 1rem 0 0.5rem; }
+.pv-section-sub { font-size: 0.875rem; color: var(--muted); margin: 0 0 0.5rem; }
+/* Kartu voucher di sheet. */
+.pv-card {
+  position: relative; display: flex; align-items: center; gap: 0.75rem;
+  border: 1.5px solid var(--line); border-radius: 16px; background: #fff;
+  padding: 0.875rem 1rem; margin-bottom: 0.75rem;
+}
+.pv-card-main { flex: 1; min-width: 0; }
+.pv-card-disc { font-size: 1.125rem; font-weight: 800; margin: 0 0 0.25rem; }
+.pv-card-sub { font-size: 0.8125rem; color: var(--muted); margin: 0; }
+.pv-card-price { font-size: 0.875rem; margin: 0.5rem 0 0; }
+.pv-card-reason { font-size: 0.8125rem; color: var(--muted); margin: 0.5rem 0 0; }
+.pv-use { flex: none; min-height: 44px; padding: 0.5rem 1.25rem; }
+.pv-best {
+  position: absolute; top: -0.65rem; right: 0.75rem;
+  background: var(--blue1); color: #fff; font-size: 0.75rem; font-weight: 700;
+  border-radius: 999px; padding: 0.2rem 0.7rem;
+}
+/* Kartu voucher yang tidak berlaku: digrey-kan. */
+.pv-card--off { background: #f4f6fb; }
+.pv-card--off .pv-card-disc { color: var(--muted); }

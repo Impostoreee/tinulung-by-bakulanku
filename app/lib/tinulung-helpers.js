@@ -207,7 +207,12 @@ export function publicFareSnapshot(snap) {
     service_key: snap.service_key ?? null,
     variant: snap.variant ?? null,
     distance_km: snap.distance_km ?? null,
+    // total = tarif SEBELUM diskon; total_fare di order (kolom) adalah
+    // total SETELAH diskon. promo = info voucher yang dipakai order
+    // ini (null bila tanpa voucher) — tampil ke pelanggan, tanpa info
+    // bagi hasil driver.
     total: snap.total ?? snap.total_fare ?? null,
+    promo: snap.promo ?? null,
     currency: "IDR",
   };
 }

@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { SERVICES, totalFare, rupiah } from "../lib/fares";
+import { PROMOS, findPromo, promoAppliesToService, promoUnavailableReason, calculateDiscount } from "../lib/promos";
 import { routeBetween, locateMe } from "../lib/osm";
 import { apiFetch, fetchMySession, formatDateTime } from "../lib/tinulung-api";
 import { getSession } from "../lib/dashboard";
@@ -99,6 +100,9 @@ const FRIENDLY_ERRORS = {
   INVALID_STATUS: "Order ini sudah tidak bisa dicarikan driver lagi.",
   FORBIDDEN: "Order ini bukan milik akun yang sedang masuk.",
   NOT_FOUND: "Order tidak ditemukan.",
+  PROMO_NOT_ELIGIBLE: "Voucher itu tidak bisa dipakai untuk pesanan ini.",
+  PROMO_NOT_AVAILABLE: "Voucher belum tersedia. Coba lagi nanti.",
+  INVALID_PROMO: "Voucher tidak dikenal.",
 };
 function friendlyError(result) {
   const code = result?.data?.code || result?.data?.error || null;
@@ -192,7 +196,7 @@ function RouteMini({ pickup, dest, km, minutes, loading }) {
 // dan initialRoute (jemput + tujuan terisi otomatis dari "Pesan lagi",
 // atau tujuan saja dari kolom pencarian Beranda — lihat
 // pesan-cepat/page.jsx).
-export default function QuickOrder({ showOrderOptions = true, initialService = null, initialSvc = null, initialRoute = null }) {
+export default function QuickOrder({ showOrderOptions = true, initialService = null, initialSvc = null, initialRoute = null, initialPromo = null }) {
   const groupIds = TILE_GROUPS[initialService] || null;
   // "Pesan lagi": varian persis dari order sebelumnya bila valid
   // (dan tidak comingSoon); bila tidak, varian pertama kelompok
@@ -319,8 +323,47 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [category]);
+  // Voucher dilepas otomatis bila layanan diganti ke yang tidak
+  // berlaku untuk voucher itu (termasuk ?promo= yang tidak cocok
+  // dengan layanan awal) — pelanggan diberi tahu lewat promoNote.
+  useEffect(() => {
+    if (!promoId) return;
+    const p = findPromo(promoId);
+    if (p && !promoAppliesToService(p, svcId)) {
+      setPromoId(null);
+      setPromoNote(`Voucher ${p.title} tidak berlaku untuk layanan ini — voucher dilepas.`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [svcId, promoId]);
   const svc = SERVICES.find((s) => s.id === svcId) || SERVICES[1];
   const total = totalFare(svc, km);
+  // ---- Voucher (10 Des 2026): penerapan diskon di checkout ----
+  // promoId = voucher yang dipilih pelanggan (dari sheet voucher di
+  // langkah 4 atau ?promo= dari halaman Promo). Potongan dihitung
+  // klien HANYA untuk tampilan (harga dicoret); server menghitung
+  // ulang + menegakkan S&K saat order dibuat — angka klien tidak
+  // pernah dipercaya. Bila layanan diganti ke yang tidak berlaku
+  // untuk voucher terpilih, voucher otomatis dilepas (efek di bawah).
+  const [promoId, setPromoId] = useState(
+    initialPromo && findPromo(initialPromo) ? initialPromo : null,
+  );
+  const [promoSheetOpen, setPromoSheetOpen] = useState(false);
+  // Hasil POST /promos/validate untuk layanan + jarak saat ini
+  // (null = belum dicek; { error } = cek gagal -> sheet memakai
+  // pencocokan layanan di klien saja, server memutuskan final
+  // saat order dibuat).
+  const [promoCheck, setPromoCheck] = useState(null);
+  const [promoChecking, setPromoChecking] = useState(false);
+  const [promoNote, setPromoNote] = useState("");
+  const appliedPromo = promoId ? findPromo(promoId) : null;
+  const promoAppliesNow = Boolean(
+    appliedPromo && promoAppliesToService(appliedPromo, svcId),
+  );
+  const { discount: promoDiscount, totalAfter: discountedTotal } = promoAppliesNow
+    ? calculateDiscount(appliedPromo, total)
+    : { discount: 0, totalAfter: total };
+  // Jumlah voucher yang berlaku untuk layanan terpilih (pill voucher).
+  const applicablePromoCount = PROMOS.filter((p) => promoAppliesToService(p, svcId)).length;
   // Tarif baru pasti setelah rute jemput→tujuan terhitung; sebelumnya
   // yang tampil adalah tarif jarak contoh.
   const fareIsEstimate = auto.status !== "ok";
@@ -599,6 +642,53 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     return null;
   }
 
+  // ---- Sheet voucher (langkah 4) ----
+  // Buka sheet + cek kelayakan voucher ke server untuk layanan &
+  // jarak saat ini. Gagal/503 (mis. migrasi 016 belum jalan) ->
+  // sheet tetap tampil memakai pencocokan layanan di klien saja;
+  // server memutuskan final saat order dibuat.
+  async function openPromoSheet() {
+    setPromoSheetOpen(true);
+    setPromoChecking(true);
+    const res = await apiFetch("/promos/validate", {
+      method: "POST",
+      body: { service_key: svcId, distance_km: Math.round(km * 10) / 10 },
+    });
+    setPromoChecking(false);
+    if (res.ok) {
+      setPromoCheck(res.data);
+    } else {
+      setPromoCheck({ error: res.error || "unavailable", code: res.data?.code || null });
+    }
+  }
+  // Daftar voucher untuk sheet: gabungkan pencocokan layanan klien
+  // + hasil cek server (bila ada). eligible=false -> seksi "Gak
+  // tersedia sekarang" beserta alasannya.
+  const promoSheetItems = PROMOS.map((p) => {
+    const serverEntry = promoCheck?.promos?.find((e) => e.promo_id === p.id) || null;
+    const clientApplies = promoAppliesToService(p, svcId);
+    const serverDiscount = serverEntry && serverEntry.eligible
+      ? serverEntry.discount_amount
+      : null;
+    const clientCalc = clientApplies ? calculateDiscount(p, total) : null;
+    return {
+      promo: p,
+      eligible: serverEntry ? serverEntry.eligible : clientApplies,
+      discount: serverDiscount ?? clientCalc?.discount ?? 0,
+      totalAfter: serverEntry && serverEntry.eligible
+        ? serverEntry.total_after_discount
+        : clientCalc?.totalAfter ?? total,
+      reason: serverEntry
+        ? serverEntry.reason
+        : promoUnavailableReason(p, svcId),
+    };
+  });
+  const promoAvailable = promoSheetItems
+    .filter((i) => i.eligible)
+    .sort((a, b) => b.discount - a.discount);
+  const promoUnavailable = promoSheetItems.filter((i) => !i.eligible);
+  const promoCheckFailed = Boolean(promoCheck?.error);
+
   async function submitOrder() {
     const problem = validateStep4();
     if (problem) {
@@ -627,6 +717,10 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
       store_name: svc.shopping ? storeName.trim() : null,
       shopping_list: svc.shopping ? shoppingList.trim() : null,
       goods_estimate: svc.shopping && goodsEstimate !== "" ? Math.round(Number(goodsEstimate)) : null,
+      // Voucher yang dipakai (null = tanpa voucher). Server menghitung
+      // ulang potongan + menegakkan S&K; bila tidak layak, order
+      // ditolak dan TIDAK dibuat (409/503 + pesan wajar).
+      promo_id: promoAppliesNow ? promoId : null,
     };
     const res = await apiFetch("/orders", { method: "POST", body });
     if (!res.ok) {
@@ -651,13 +745,14 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     if (isScheduled) {
       // Order TERJADWAL: dibuat berstatus SCHEDULED, JANGAN panggil
       // dispatch — driver baru dicari mendekati jadwalnya. Tampilkan
-      // panel konfirmasi di tempat.
+      // panel konfirmasi di tempat. Total memakai total_fare server
+      // (sudah setelah diskon bila voucher dipakai).
       setSubmitting(false);
       setScheduledOrder({
         id: orderId,
         when: schedDt.toISOString(),
         serviceLabel: `${svc.name} — ${svc.variant}`,
-        total,
+        total: res.data?.order?.total_fare ?? (promoAppliesNow ? discountedTotal : total),
       });
       return;
     }
@@ -1151,6 +1246,11 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
               const fare = totalFare(s, km);
               const overLimit = s.id === "dhemat" && km > 15;
               const unavailable = Boolean(s.comingSoon || overLimit);
+              // Voucher terpilih yang berlaku untuk layanan kartu ini:
+              // harga asli DICORET + harga setelah diskon di sampingnya.
+              const cardPromo = appliedPromo && promoAppliesToService(appliedPromo, s.id)
+                ? calculateDiscount(appliedPromo, fare)
+                : null;
               return (
                 <button
                   key={s.id}
@@ -1170,7 +1270,17 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                       {s.comingSoon ? "Segera — tarif menyusul" : overLimit ? "Tidak tersedia · maks. 15 km" : s.variant}
                     </span>
                   </span>
-                  <span className="qo-ride-price">{s.comingSoon ? <small>Tarif menyusul</small> : rupiah(fare)}</span>
+                  <span className="qo-ride-price">
+                    {s.comingSoon ? (
+                      <small>Tarif menyusul</small>
+                    ) : cardPromo && cardPromo.discount > 0 ? (
+                      <>
+                        <s className="pv-strike">{rupiah(fare)}</s> {rupiah(cardPromo.totalAfter)}
+                      </>
+                    ) : (
+                      rupiah(fare)
+                    )}
+                  </span>
                 </button>
               );
             })}
@@ -1223,6 +1333,43 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
               </div>
             </div>
           )}
+          {/* Baris voucher (di atas tombol Pesan): pill "N voucher
+              buatmu" membuka sheet voucher; bila voucher dipakai,
+              tampil chip + tombol lepas. Tombol Pesan menampilkan
+              total SETELAH diskon. */}
+          {applicablePromoCount > 0 && !selectedUnavailable && (
+            <div className="pv-row">
+              {promoAppliesNow ? (
+                <div className="pv-applied" role="status">
+                  <span className="pv-applied-icon" aria-hidden="true">
+                    <ServiceIcon name="percent" size={18} />
+                  </span>
+                  <span className="pv-applied-text">
+                    Voucher dipakai: {appliedPromo.title} · hemat {rupiah(promoDiscount)}
+                  </span>
+                  <button
+                    type="button"
+                    className="pv-remove"
+                    aria-label="Lepas voucher"
+                    onClick={() => { setPromoId(null); setPromoNote(""); }}
+                  >
+                    ✕
+                  </button>
+                </div>
+              ) : (
+                <button type="button" className="pv-pill" onClick={openPromoSheet}>
+                  <span className="pv-pill-icon" aria-hidden="true">
+                    <ServiceIcon name="percent" size={18} />
+                  </span>
+                  <span className="pv-pill-text">{applicablePromoCount} voucher buatmu</span>
+                  <span className="pv-pill-chev" aria-hidden="true">
+                    <ServiceIcon name="chevron" size={18} />
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
+          {promoNote && <p className="qo-error" role="alert">{promoNote}</p>}
           {err && <p className="qo-error" role="alert">{err}</p>}
           <div className="qo-nav">
             <button type="button" className="btn btn-ghost" onClick={goBack} disabled={submitting}>Kembali</button>
@@ -1232,7 +1379,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
               </button>
             ) : (
               <button type="button" className="btn btn-order" style={{ flex: 1 }} onClick={submitOrder} disabled={submitting}>
-                {submitting ? "Membuat pesanan…" : `Pesan ${svc.name} · ${rupiah(total)}`}
+                {submitting ? "Membuat pesanan…" : `Pesan ${svc.name} · ${rupiah(promoAppliesNow ? discountedTotal : total)}`}
               </button>
             )}
           </div>
@@ -1289,6 +1436,94 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             )}
             {err && riderMode === "step" && <p className="qo-error" role="alert">{err}</p>}
             <button type="button" className="btn btn-order btn-block" onClick={riderDone}>Selesai</button>
+          </div>
+        </div>
+      )}
+
+      {/* ============ SHEET VOUCHER (langkah 4) ============ */}
+      {/* Pola bottom sheet yang sama seperti dialog penumpang
+          (.qo-overlay/.qo-dialog). Seksi "Tersedia buat [layanan]"
+          berisi voucher yang berlaku untuk layanan terpilih (badge
+          "Paling hemat" pada potongan terbesar); seksi "Gak tersedia
+          sekarang" berisi voucher yang tidak berlaku, digrey-kan
+          beserta alasannya. TIDAK ADA paket langganan, voucher bank
+          mitra, atau Group Order — hanya 2 voucher Tinulung. */}
+      {promoSheetOpen && (
+        <div className="qo-overlay" onClick={() => setPromoSheetOpen(false)}>
+          <div
+            className="qo-dialog pv-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Pilih voucher"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="qo-sheet-handle" aria-hidden="true" />
+            <button type="button" className="qo-dialog-x" onClick={() => setPromoSheetOpen(false)} aria-label="Tutup">✕</button>
+            <h2 className="qo-sheet-title">Voucher</h2>
+            <Link href="/dashboard/promo/kode" className="pv-code-pill" onClick={() => setPromoSheetOpen(false)}>
+              <span className="pv-code-badge" aria-hidden="true">
+                <ServiceIcon name="percent" size={18} />
+              </span>
+              <span className="pv-code-text">Punya kode promo? Masukkin di sini, ya…</span>
+              <ServiceIcon name="chevron" size={18} className="pv-code-chev" />
+            </Link>
+            {promoChecking && <p className="sheet-hint">Memeriksa voucher…</p>}
+            {promoCheckFailed && (
+              <p className="sheet-hint">Status pemakaian voucher belum bisa dicek — potongan akhir dihitung server saat memesan.</p>
+            )}
+            {promoAvailable.length > 0 && (
+              <>
+                <h3 className="pv-section-title">Tersedia buat {svc.name} — {svc.variant}</h3>
+                {promoAvailable.map((item, idx) => (
+                  <article key={item.promo.id} className="pv-card">
+                    {idx === 0 && promoAvailable.length > 1 && (
+                      <span className="pv-best">Paling hemat</span>
+                    )}
+                    <div className="pv-card-main">
+                      <p className="pv-card-disc">{item.promo.bannerTitle}</p>
+                      <p className="pv-card-sub">
+                        {item.promo.serviceLabel} · {item.promo.validity}
+                      </p>
+                      <p className="pv-card-price">
+                        {rupiah(total)} dicoret jadi <strong>{rupiah(item.totalAfter)}</strong>
+                        {item.discount > 0 && ` · hemat ${rupiah(item.discount)}`}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn pv-use"
+                      onClick={() => {
+                        setPromoId(item.promo.id);
+                        setPromoNote("");
+                        setPromoSheetOpen(false);
+                      }}
+                    >
+                      {promoId === item.promo.id ? "Dipakai" : "Pakai"}
+                    </button>
+                  </article>
+                ))}
+              </>
+            )}
+            {promoUnavailable.length > 0 && (
+              <>
+                <h3 className="pv-section-title">Gak tersedia sekarang</h3>
+                <p className="pv-section-sub">Voucher berikut gak berlaku buat layanan yang kamu pilih.</p>
+                {promoUnavailable.map((item) => (
+                  <article key={item.promo.id} className="pv-card pv-card--off">
+                    <div className="pv-card-main">
+                      <p className="pv-card-disc">{item.promo.bannerTitle}</p>
+                      <p className="pv-card-sub">
+                        {item.promo.serviceLabel} · {item.promo.validity}
+                      </p>
+                      {item.reason && <p className="pv-card-reason">{item.reason}</p>}
+                    </div>
+                  </article>
+                ))}
+              </>
+            )}
+            {promoAvailable.length === 0 && promoUnavailable.length === 0 && !promoChecking && (
+              <p className="sheet-hint">Tidak ada voucher untuk layanan ini.</p>
+            )}
           </div>
         </div>
       )}
