@@ -1379,9 +1379,10 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
 
       {/* ============ LANGKAH 4 — Pilih layanan ============ */}
       {/* Sheet bisa digeser dari gagangnya: ke atas = keterangan
-          lengkap (semua layanan, cara bayar, voucher, tombol pesan),
-          ke bawah = ringkasan (total + layanan yang dipilih + tombol
-          pesan). Ketuk gagang juga mengganti mode. */}
+          lengkap (semua layanan, cara bayar, voucher), ke bawah =
+          ringkas (hanya gagang + petunjuk geser). Total + tombol
+          Pesan selalu di footer permanen paling bawah. Ketuk gagang
+          juga mengganti mode. */}
       {step === 4 && (
         <>
         <div ref={sheetRef} className={`sheet qo-sheet qo-sheet--float${sheetExpanded ? " qo-sheet--expanded" : " qo-sheet--collapsed"}`}>
@@ -1392,10 +1393,11 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           <button type="button" className="qo-back-chip qo-sheet-back" onClick={goBack} disabled={submitting} aria-label={t("common.back")}>
             <ServiceIcon name="back" size={22} />
           </button>
-          {/* Ringkasan (gagang + layanan terpilih) selalu dirender di
-              atas isi lengkap: saat ringkas, sheet bergeser ke bawah
-              sehingga hanya bagian ini yang terlihat di atas peta;
-              saat terbuka penuh, isi lengkap ikut terlihat. */}
+          {/* Ringkasan (hanya gagang + petunjuk geser, Andrea
+              11 Des 02:52 WIB) selalu dirender di atas isi lengkap:
+              saat ringkas, sheet bergeser ke bawah sehingga hanya
+              bagian ini yang terlihat di atas peta; saat terbuka
+              penuh, isi lengkap ikut terlihat. */}
           <div ref={sheetPeekRef}>
           <button
             type="button"
@@ -1410,20 +1412,8 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             <span className="qo-sheet-handle" aria-hidden="true" />
             <span className="qo-sheet-drag-label">{sheetExpanded ? t("order.sheetCollapseHint") : t("order.sheetExpandHint")}</span>
           </button>
-            <div className="qo-sheet-peek">
-              <button type="button" className="qo-ride qo-ride--peek" aria-pressed="true" onClick={() => sheetSnap(true)}>
-                <span className="qo-ride-icon"><ServiceIcon name={SERVICE_ICON[svc.id]} size={30} /></span>
-                <span className="qo-ride-body">
-                  <span className="qo-ride-name">{svc.name}</span>
-                  <span className="qo-ride-sub">{t(`home.variant.${svc.id}`)}</span>
-                </span>
-                <span className="qo-ride-price">{rupiah(promoAppliesNow ? discountedTotal : total)}</span>
-              </button>
-              <p className="qo-fare-note">{t("order.fareNote")}{fareIsEstimate ? t("order.fareNoteEstimate") : ""}</p>
-            </div>
           </div>
             <div ref={sheetFullRef} className="qo-sheet-full">
-          <h2 className="qo-sheet-title">{t("order.chooseService")}</h2>
 
           {/* Filter kategori + jarak perkiraan: hanya bila semua layanan
               tampil (tanpa initialService) dan showOrderOptions aktif.
