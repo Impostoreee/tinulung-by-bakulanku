@@ -1814,15 +1814,15 @@ a.hb-mini:hover .hb-mini-icon, button.hb-mini:hover .hb-mini-icon { background: 
 .hb-wallet-balance--text { font-size: 1.15rem; font-weight: 700; }
 .hb-wallet-note { font-size: 0.85rem; color: var(--muted); margin: 0.25rem 0 0; }
 .hb-wallet-note a { font-weight: 700; }
-.hb-wallet-actions { display: flex; gap: 1rem; flex: none; }
+.hb-wallet-actions { display: flex; gap: 0.75rem; flex: none; }
 .hb-wallet-action {
-  display: flex; flex-direction: column; align-items: center; gap: 0.4rem;
-  min-width: 64px; min-height: 44px; padding: 0.25rem 0.25rem 0;
-  font-size: 0.9rem; font-weight: 700; color: var(--ink); text-decoration: none;
+  display: flex; flex-direction: column; align-items: center; gap: 0.3rem;
+  min-width: 52px; min-height: 44px; padding: 0.25rem 0.25rem 0;
+  font-size: 0.75rem; font-weight: 700; color: var(--ink); text-decoration: none;
 }
 .hb-wallet-action:hover { text-decoration: none; color: var(--blue1); }
 .hb-wallet-circle {
-  width: 60px; height: 60px; border-radius: 50%;
+  width: 46px; height: 46px; border-radius: 50%;
   background: #e8f1ff; color: var(--blue1);
   display: flex; align-items: center; justify-content: center; flex: none;
 }

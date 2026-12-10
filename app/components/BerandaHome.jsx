@@ -275,11 +275,11 @@ export default function BerandaHome() {
         </div>
         <div className="hb-wallet-actions">
           <Link className="hb-wallet-action" href="/dashboard/dompet#topup">
-            <span className="hb-wallet-circle"><ServiceIcon name="plus" size={28} /></span>
+            <span className="hb-wallet-circle"><ServiceIcon name="plus" size={22} /></span>
             <span>Isi saldo</span>
           </Link>
           <Link className="hb-wallet-action" href="/dashboard/dompet#riwayat">
-            <span className="hb-wallet-circle"><ServiceIcon name="history" size={28} /></span>
+            <span className="hb-wallet-circle"><ServiceIcon name="history" size={22} /></span>
             <span>Riwayat</span>
           </Link>
         </div>
