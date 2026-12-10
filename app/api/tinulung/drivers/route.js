@@ -1,0 +1,75 @@
+// POST /api/tinulung/drivers — pendaftaran driver baru (status PENDING,
+// menunggu verifikasi admin). Nomor HP dinormalisasi ke E.164 (+62).
+// GET  /api/tinulung/drivers?id= — profil driver sendiri (header
+//      x-tinulung-driver harus sama dengan id) atau admin (?driver_id=).
+import {
+  ok,
+  fail,
+  readJson,
+  serializeDriver,
+  normalizePhone,
+  dbErrorResponse,
+} from "../../../lib/tinulung-helpers.js";
+import { getDriver, isAdmin } from "../../../lib/tinulung-auth.js";
+import { query } from "../../../lib/tinulung-db.js";
+
+const VEHICLE_TYPES = ["MOTOR", "MOBIL"];
+
+export async function POST(request) {
+  const body = await readJson(request);
+  const name = String(body.name ?? "").trim();
+  const phone = normalizePhone(body.phone);
+  const email = body.email ? String(body.email).trim() : null;
+  const vehicleType = String(body.vehicle_type ?? "").trim().toUpperCase();
+  const vehicleBrand = String(body.vehicle_brand ?? "").trim();
+  const vehiclePlate = String(body.vehicle_plate ?? "").trim().toUpperCase();
+  if (!name) return fail("name wajib diisi.", 400, "INVALID_BODY");
+  if (!phone) return fail("phone wajib nomor HP Indonesia valid (cth. 0812xxxx / +62812xxxx).", 400, "INVALID_PHONE");
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return fail("email tidak valid.", 400, "INVALID_EMAIL");
+  }
+  if (!VEHICLE_TYPES.includes(vehicleType)) {
+    return fail("vehicle_type harus MOTOR atau MOBIL.", 400, "INVALID_VEHICLE");
+  }
+  if (!vehicleBrand || !vehiclePlate) {
+    return fail("vehicle_brand dan vehicle_plate wajib diisi.", 400, "INVALID_VEHICLE");
+  }
+  try {
+    const dup = await query("SELECT id FROM tinulung_drivers WHERE phone = $1 LIMIT 1", [phone]);
+    if (dup.rows.length > 0) {
+      return fail("Nomor HP sudah terdaftar sebagai driver.", 409, "DUPLICATE_PHONE");
+    }
+    const { rows } = await query(
+      `INSERT INTO tinulung_drivers
+         (name, phone, email, vehicle_type, vehicle_brand, vehicle_plate, status, is_online)
+       VALUES ($1,$2,$3,$4,$5,$6,'PENDING',false)
+       RETURNING *`,
+      [name, phone, email, vehicleType, vehicleBrand, vehiclePlate],
+    );
+    return ok(
+      { driver: serializeDriver(rows[0], { selfOrAdmin: true }), note: "Pendaftaran diterima. Status PENDING — menunggu verifikasi admin dan dokumen." },
+      201,
+    );
+  } catch (err) {
+    if (err.code === "23505") return fail("Nomor HP sudah terdaftar sebagai driver.", 409, "DUPLICATE_PHONE");
+    return dbErrorResponse(err);
+  }
+}
+
+export async function GET(request) {
+  const params = new URL(request.url).searchParams;
+  const id = params.get("id") ?? params.get("driver_id");
+  if (!id) return fail("Parameter id wajib diisi.", 400, "INVALID_BODY");
+  const driver = getDriver(request);
+  const selfOrAdmin = isAdmin(request) || (driver && driver.id === id);
+  if (!selfOrAdmin) {
+    return fail("Hanya boleh melihat profil driver sendiri.", 403, "FORBIDDEN");
+  }
+  try {
+    const { rows } = await query("SELECT * FROM tinulung_drivers WHERE id = $1 LIMIT 1", [id]);
+    if (!rows.length) return fail("Driver tidak ditemukan.", 404, "NOT_FOUND");
+    return ok({ driver: serializeDriver(rows[0], { selfOrAdmin: true }) });
+  } catch (err) {
+    return dbErrorResponse(err);
+  }
+}

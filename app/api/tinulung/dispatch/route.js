@@ -1,0 +1,67 @@
+// POST /api/tinulung/dispatch — cari driver untuk order SEARCHING.
+// Body: { order_id }. Dipanggil setelah order dibuat (oleh pelanggan pemilik
+// order atau admin). Mencari driver layak, radius melebar 1500 -> 3000 ->
+// 5000 m, ranking ETA -> jarak -> kesegaran GPS -> lama idle -> driver id.
+// Menulis dispatch_attempts OFFERED (offer 30 detik, expires_at di respons).
+// Tidak ada kandidat -> order TETAP SEARCHING (bukan dibatalkan).
+import { ok, fail, dbErrorResponse } from "../../../lib/tinulung-helpers.js";
+import { requireCustomerOrDriver, getCustomer, isAdmin } from "../../../lib/tinulung-auth.js";
+import { query, withTransaction } from "../../../lib/tinulung-db.js";
+import { offerNextCandidate, OFFER_TIMEOUT_SECONDS } from "../../../lib/tinulung-dispatch.js";
+
+export async function POST(request) {
+  const auth = requireCustomerOrDriver(request);
+  if (auth.error) return auth.error;
+  const body = await request.json().catch(() => ({}));
+  const orderId = body.order_id;
+  if (!orderId) return fail("order_id wajib diisi.", 400, "INVALID_BODY");
+  try {
+    const result = await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        "SELECT * FROM tinulung_orders WHERE id = $1 FOR UPDATE",
+        [orderId],
+      );
+      const order = rows[0];
+      if (!order) return { error: fail("Order tidak ditemukan.", 404, "NOT_FOUND") };
+      const customer = getCustomer(request);
+      if (customer && order.customer_id !== customer.id && !isAdmin(request)) {
+        return { error: fail("Hanya pemilik order yang boleh memanggil dispatch.", 403, "FORBIDDEN") };
+      }
+      if (order.status !== "SEARCHING") {
+        return {
+          error: fail(`Order sudah ${order.status}, tidak lagi dicarikan driver.`, 409, "INVALID_STATUS"),
+        };
+      }
+      const offer = await offerNextCandidate(client, order);
+      if (!offer) {
+        return {
+          data: {
+            order_id: order.id,
+            matched: false,
+            status: "SEARCHING",
+            message: "Belum ada driver layak di sekitar titik jemput. Order tetap SEARCHING.",
+          },
+        };
+      }
+      return {
+        data: {
+          order_id: order.id,
+          matched: true,
+          status: "SEARCHING",
+          attempt_id: offer.attempt.id,
+          driver: offer.driver,
+          distance_meters: offer.distance_meters,
+          eta_minutes: offer.eta_minutes,
+          radius_meters: offer.radius_meters,
+          candidates_count: offer.candidates_count,
+          expires_at: offer.expires_at,
+          offer_timeout_seconds: OFFER_TIMEOUT_SECONDS,
+        },
+      };
+    });
+    if (result.error) return result.error;
+    return ok(result.data);
+  } catch (err) {
+    return dbErrorResponse(err);
+  }
+}

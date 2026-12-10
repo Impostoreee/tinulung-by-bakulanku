@@ -467,3 +467,53 @@ p { color: var(--muted); line-height: 1.6; }
 .svc-grid .svc-chip { min-width: 0; }
 .btn-dark { background: #0c1b3f; box-shadow: 0 6px 18px rgba(12, 27, 63, 0.35); }
 .btn-block { width: 100%; margin-top: 1rem; }
+
+/* Fase 3 — portal driver, admin, chat, rating, SOS, live tracking. */
+.fresh-badge {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  font-size: 0.82rem; font-weight: 700; border-radius: 999px; padding: 0.25rem 0.7rem;
+}
+.fresh-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; display: inline-block; }
+.fresh-fresh { background: #e8f7ee; color: #0a7d3b; }
+.fresh-stale { background: #fef3c7; color: #92400e; }
+.fresh-expired { background: #fee2e2; color: #b91c1c; }
+.doc-badge {
+  display: inline-flex; align-items: center; font-size: 0.82rem; font-weight: 700;
+  border-radius: 999px; padding: 0.25rem 0.7rem;
+}
+.doc-pending { background: #fef3c7; color: #92400e; }
+.doc-approved { background: #e8f7ee; color: #0a7d3b; }
+.doc-rejected { background: #fee2e2; color: #b91c1c; }
+.doc-expired { background: #fee2e2; color: #b91c1c; }
+.chat-box { border: 1px solid var(--line); border-radius: 16px; padding: 1rem; background: #fbfdff; }
+.chat-list { display: flex; flex-direction: column; gap: 0.5rem; max-height: 260px; overflow-y: auto; margin: 0.75rem 0; }
+.chat-msg { max-width: 80%; border-radius: 14px; padding: 0.6rem 0.85rem; }
+.chat-msg p { margin: 0; color: var(--ink); }
+.chat-msg span { font-size: 0.75rem; color: var(--muted); }
+.chat-mine { align-self: flex-end; background: linear-gradient(135deg, var(--blue1), var(--blue2)); }
+.chat-mine p { color: #fff; }
+.chat-mine span { color: rgba(255,255,255,0.8); }
+.chat-theirs { align-self: flex-start; background: #eef2f9; }
+.chat-form { display: flex; gap: 0.5rem; }
+.chat-form input { flex: 1; font: inherit; padding: 0.7rem 0.85rem; border: 1.5px solid var(--line); border-radius: 12px; }
+.rating-box .stars { display: flex; gap: 0.25rem; }
+.rating-box .star {
+  background: none; border: 0; cursor: pointer; font-size: 2rem; line-height: 1;
+  color: #cbd5e1; padding: 0.1rem;
+}
+.rating-box .star.on { color: #f59e0b; }
+.sos-box { margin-top: 0.5rem; }
+.sos-btn {
+  display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer;
+  padding: 0.75rem 1.4rem; border-radius: 999px; border: 0;
+  font: inherit; font-weight: 700; font-size: 1rem; color: #fff;
+  background: #dc2626; box-shadow: 0 6px 18px rgba(220, 38, 38, 0.35);
+}
+.sos-btn:hover { filter: brightness(1.08); }
+.sos-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.sos-confirm { border-color: #fecaca; background: #fef2f2; }
+.sos-sent { border-color: #fecaca; background: #fef2f2; }
+.sos-numbers { margin: 0.75rem 0 0; padding-left: 1.25rem; }
+.sos-numbers-inline { font-size: 0.9rem; color: var(--muted); }
+.tracker-box { margin-top: 0.5rem; }
+.tracker-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }

@@ -6,14 +6,18 @@ import {
   getSession, getBalance, setBalance, getMutations, addMutation,
   TOPUP_MIN, TOPUP_MAX,
 } from "../../lib/dashboard";
+import { apiFetch, customerHeaders } from "../../lib/tinulung-api";
 
-// Tab Dompet dashboard: saldo, top up Rp10.000–Rp500.000 via QRIS/transfer/
-// e-wallet, dan riwayat mutasi. Top up di sini masih simulasi di perangkat
-// (saldo dashboard lokal) — dan saldo ini BELUM tersinkron otomatis dengan
-// saldo toko Bakulanku yang live.
+// Tab Dompet dashboard: saldo dibaca dari GET /api/tinulung/wallet
+// (saldo bersama Bakulanku × Tinulung di server). Bila API belum
+// menjawab, tampilkan saldo lokal lama + catatan jujur bahwa saldo
+// belum tersinkron. Top up TETAP simulasi lokal + label jelas —
+// gateway belum terhubung.
 export default function DashboardDompet() {
   const router = useRouter();
   const [balance, setBalanceState] = useState(0);
+  const [synced, setSynced] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [mutations, setMutations] = useState([]);
   const [amount, setAmount] = useState(50000);
   const [method, setMethod] = useState("QRIS");
@@ -21,8 +25,25 @@ export default function DashboardDompet() {
 
   useEffect(() => {
     if (!getSession()) { router.replace("/dashboard/masuk"); return; }
-    setBalanceState(getBalance());
+    let cancelled = false;
     setMutations(getMutations());
+    apiFetch("/wallet", { headers: customerHeaders() }).then((r) => {
+      if (cancelled) return;
+      setLoading(false);
+      if (r.ok) {
+        const d = r.data || {};
+        const v = d.balance ?? d.saldo;
+        if (typeof v === "number" && v >= 0) {
+          setBalanceState(v);
+          setSynced(true);
+        } else {
+          setBalanceState(getBalance());
+        }
+      } else {
+        setBalanceState(getBalance());
+      }
+    });
+    return () => { cancelled = true; };
   }, [router]);
 
   function topup(e) {
@@ -31,12 +52,14 @@ export default function DashboardDompet() {
       setMsg(`Top up Rp${TOPUP_MIN.toLocaleString("id-ID")}–Rp${TOPUP_MAX.toLocaleString("id-ID")}.`);
       return;
     }
+    // Top-up masih simulasi lokal (gateway belum terhubung) — dicatat
+    // di perangkat saja, bukan ke server.
     const next = getBalance() + amount;
     setBalance(next);
-    addMutation({ kind: "topup", label: `Top up saldo via ${method}`, amount, pay: method });
-    setBalanceState(next);
+    addMutation({ kind: "topup", label: `Top up saldo via ${method} (simulasi)`, amount, pay: method });
+    if (!synced) setBalanceState(next);
     setMutations(getMutations());
-    setMsg(`Top up ${rupiah(amount)} berhasil. Saldo sekarang ${rupiah(next)}.`);
+    setMsg(`Top up simulasi ${rupiah(amount)} tercatat di perangkat. Saldo sekarang ${rupiah(next)}.`);
   }
 
   return (
@@ -48,11 +71,18 @@ export default function DashboardDompet() {
           <img src="/dompet-bakulanku-tinulung.png" alt="Dompet Bakulanku × Tinulung" className="wallet-logo" />
           <h3 style={{ margin: 0 }}>Saldo Bakulanku × Tinulung</h3>
         </div>
-        <p style={{ fontSize: "1.6rem", fontWeight: 800 }}>{rupiah(balance)}</p>
-        <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>
-          Satu dompet untuk toko Bakulanku dan Tinulung. Catatan: saldo di dashboard
-          ini belum tersinkron otomatis dengan saldo toko Bakulanku.
-        </p>
+        {loading && <p>Memuat saldo…</p>}
+        {!loading && <p style={{ fontSize: "1.6rem", fontWeight: 800 }}>{rupiah(balance)}</p>}
+        {!loading && !synced && (
+          <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>
+            Saldo belum tersinkron — masih saldo perangkat. Saldo server belum bisa dibaca.
+          </p>
+        )}
+        {synced && (
+          <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>
+            Satu dompet untuk toko Bakulanku dan Tinulung — saldo tersinkron dengan server.
+          </p>
+        )}
         <form onSubmit={topup}>
           <div className="field"><label>Jumlah top up (Rp)</label><input type="number" min={TOPUP_MIN} max={TOPUP_MAX} value={amount} onChange={(e) => setAmount(Number(e.target.value))} /></div>
           <div className="field">
@@ -64,10 +94,12 @@ export default function DashboardDompet() {
             </div>
           </div>
           <button className="btn" type="submit" style={{ width: "100%" }}>Top Up Saldo</button>
+          <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>Top-up masih simulasi — gateway belum terhubung. Uang tidak benar-benar berpindah.</p>
         </form>
         {msg && <p>{msg}</p>}
       </div>
       <h2>Riwayat mutasi</h2>
+      <p style={{ fontSize: "0.85rem" }}>Mutasi di bawah ini dari perangkat ini — riwayat mutasi server belum tersedia di API.</p>
       {mutations.length === 0 && <p>Belum ada mutasi saldo.</p>}
       {mutations.map((m) => (
         <div className="card" key={m.id}>
