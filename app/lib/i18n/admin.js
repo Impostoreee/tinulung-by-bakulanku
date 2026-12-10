@@ -43,6 +43,7 @@ export const adminDict = {
     "adm.gate.pinNote":
       "PIN diatur pemilik lewat environment TINULUNG_ADMIN_PIN di server.",
     "adm.gate.logout": "Keluar Admin",
+    "adm.gate.logoutShort": "Keluar",
     // Overview (/admin).
     "adm.ov.title": "Admin Tinulung",
     "adm.ov.lead": "Ringkasan operasional hari ini.",
@@ -70,6 +71,18 @@ export const adminDict = {
     "adm.ov.revenue.customers": "Pelanggan:",
     "adm.ov.revenue.newToday": "baru hari ini",
     "adm.ov.walletsTotal": "Total saldo semua dompet pelanggan:",
+    // Grafik Ringkasan (7 hari terakhir, data asli dari daily).
+    "adm.ov.chartRevenueTitle": "Pendapatan 7 hari terakhir",
+    "adm.ov.chartOrdersTitle": "Order 7 hari terakhir",
+    "adm.ov.chart7days": "7 hari",
+    "adm.ov.chartEmpty": "Belum ada data pada periode ini.",
+    "adm.ov.chartTotal7": "Total 7 hari:",
+    "adm.ov.chartOrdersSuffix": "order",
+    // Sub-teks KPI yang pendek (satu baris, tanpa deskripsi panjang).
+    "adm.ov.liveShort": "Lihat detail →",
+    "adm.ov.pendingShort": "Periksa →",
+    "adm.ov.sosShort": "Tangani →",
+    "adm.ov.updated": "Diperbarui",
     "adm.ov.computedAt": "Dihitung server",
     "adm.ov.fallbackNote":
       "Ringkasan lengkap (order hari ini, driver online, pendapatan platform) belum tersedia — endpoint overview server belum aktif; angka di atas dihitung dari daftar.",
@@ -224,6 +237,7 @@ export const adminDict = {
     "adm.gate.pinNote":
       "The PIN is set by the owner via the TINULUNG_ADMIN_PIN environment variable on the server.",
     "adm.gate.logout": "Sign out Admin",
+    "adm.gate.logoutShort": "Sign out",
     "adm.ov.title": "Tinulung Admin",
     "adm.ov.lead": "Today's operations summary.",
     "adm.ov.loading": "Loading summary…",
@@ -250,6 +264,18 @@ export const adminDict = {
     "adm.ov.revenue.customers": "Customers:",
     "adm.ov.revenue.newToday": "new today",
     "adm.ov.walletsTotal": "Total balance of all customer wallets:",
+    // Grafik Ringkasan (7 hari terakhir, data asli dari daily).
+    "adm.ov.chartRevenueTitle": "Revenue — last 7 days",
+    "adm.ov.chartOrdersTitle": "Orders — last 7 days",
+    "adm.ov.chart7days": "7 days",
+    "adm.ov.chartEmpty": "No data in this period yet.",
+    "adm.ov.chartTotal7": "7-day total:",
+    "adm.ov.chartOrdersSuffix": "orders",
+    // Sub-teks KPI yang pendek (satu baris, tanpa deskripsi panjang).
+    "adm.ov.liveShort": "View details →",
+    "adm.ov.pendingShort": "Review →",
+    "adm.ov.sosShort": "Handle →",
+    "adm.ov.updated": "Updated",
     "adm.ov.computedAt": "Computed by server",
     "adm.ov.fallbackNote":
       "The full summary (today's orders, online drivers, platform revenue) is not available yet — the server overview endpoint is not active; the numbers above are computed from the lists.",

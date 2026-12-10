@@ -81,9 +81,12 @@ function ShellBody({ pin, logout, children }) {
           <strong className="adm-topbar-title">Admin Tinulung</strong>
           <span className="adm-spacer" />
           <button type="button" className="ao-lang" onClick={() => setShowLang(true)} aria-label={t("adm.lang.choose")}>
-            <ServiceIcon name="languages" size={18} /> {lang === "en" ? t("adm.lang.en") : t("adm.lang.id")}
+            <ServiceIcon name="languages" size={18} /> <span className="adm-lang-text">{lang === "en" ? t("adm.lang.en") : t("adm.lang.id")}</span>
           </button>
-          <button type="button" className="btn btn-ghost adm-logout" onClick={logout}>{t("adm.gate.logout")}</button>
+          <button type="button" className="btn btn-ghost adm-logout" onClick={logout}>
+            <span className="adm-logout-full">{t("adm.gate.logout")}</span>
+            <span className="adm-logout-short">{t("adm.gate.logoutShort")}</span>
+          </button>
         </header>
         <LanguageSheet open={showLang} onClose={() => setShowLang(false)} />
         <main className="adm-content">{typeof children === "function" ? children(pin) : children}</main>

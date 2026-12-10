@@ -15,6 +15,9 @@
 //   customers: { total, today }
 //   wallets_total_balance: total saldo semua dompet pelanggan
 //     (SUM akun CUSTOMER_WALLET:*)
+//   daily: [{ date: 'YYYY-MM-DD' (WIB), orders, revenue }] — 7 hari
+//     terakhir (hari ini + 6 hari ke belakang), hari kosong = 0,
+//     untuk grafik area pendapatan + bar order.
 import { ok, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../lib/i18n/server";
 import { requireAdmin } from "../../../../lib/tinulung-auth.js";
@@ -37,6 +40,8 @@ export async function GET(request) {
       platform,
       customers,
       wallets,
+      dailyOrders,
+      dailyRevenue,
     ] = await Promise.all([
       query(
         `SELECT status, COUNT(*)::int AS n FROM tinulung_orders
@@ -84,6 +89,20 @@ export async function GET(request) {
         `SELECT COALESCE(SUM(credit - debit), 0)::bigint AS total
            FROM tinulung_ledger_entries WHERE account LIKE 'CUSTOMER_WALLET:%'`,
       ),
+      // Seri harian 7 hari terakhir (WIB) untuk grafik — hari kosong
+      // diisi 0 di JS. Pola yang sama dengan dailyRevenue Bakulanku.
+      query(
+        `SELECT (created_at AT TIME ZONE 'Asia/Jakarta')::date AS d, COUNT(*)::int AS n
+           FROM tinulung_orders
+          WHERE created_at >= (date_trunc('day', now() AT TIME ZONE 'Asia/Jakarta') - interval '6 days') AT TIME ZONE 'Asia/Jakarta'
+          GROUP BY d`,
+      ),
+      query(
+        `SELECT (created_at AT TIME ZONE 'Asia/Jakarta')::date AS d, COALESCE(SUM(credit - debit), 0)::bigint AS n
+           FROM tinulung_ledger_entries WHERE account = 'PLATFORM'
+            AND created_at >= (date_trunc('day', now() AT TIME ZONE 'Asia/Jakarta') - interval '6 days') AT TIME ZONE 'Asia/Jakarta'
+          GROUP BY d`,
+      ),
     ]);
 
     const byStatus = Object.fromEntries(ORDER_STATUSES.map((s) => [s, 0]));
@@ -95,9 +114,23 @@ export async function GET(request) {
     const d = drivers.rows[0] ?? {};
     const p = platform.rows[0] ?? {};
     const c = customers.rows[0] ?? {};
+    // Seri 7 hari (hari ini + 6 hari ke belakang, WIB): kunci tanggal
+    // dari ::date WIB; pg mengembalikan date sebagai Date UTC tengah
+    // malam, jadi toISOString() == tanggal WIB-nya.
+    const dayKey = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
+    const ordersByDay = Object.fromEntries((dailyOrders.rows || []).map((r) => [dayKey(r.d), r.n]));
+    const revenueByDay = Object.fromEntries((dailyRevenue.rows || []).map((r) => [dayKey(r.d), Number(r.n ?? 0)]));
+    const nowWib = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
+    const daily = [];
+    for (let i = 6; i >= 0; i--) {
+      const day = new Date(nowWib.getFullYear(), nowWib.getMonth(), nowWib.getDate() - i);
+      const key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+      daily.push({ date: key, orders: ordersByDay[key] ?? 0, revenue: revenueByDay[key] ?? 0 });
+    }
     return ok({
       generated_at: new Date().toISOString(),
       timezone: "Asia/Jakarta",
+      daily,
       orders_today: {
         total: ordersTodayTotal,
         by_status: byStatus,
