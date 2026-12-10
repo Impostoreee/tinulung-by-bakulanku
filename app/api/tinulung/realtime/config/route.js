@@ -4,7 +4,7 @@
 // Bila Pusher belum dikonfigurasi: { provider: "none", enabled: false }
 // dan klien memakai polling cerdas ke /orders/[id]/events.
 import { ok, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
-import { getServerLang } from "../../../lib/i18n/server";
+import { getServerLang } from "../../../../lib/i18n/server";
 import { requireAuth } from "../../../../lib/tinulung-auth.js";
 import { realtimePublicConfig } from "../../../../lib/tinulung-realtime.js";
 
