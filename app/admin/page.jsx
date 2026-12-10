@@ -226,20 +226,10 @@ function OverviewBody({ pin }) {
       )}
 
       {ov && (
-        <div className="adm-grid-3">
-          <div className="adm-panel">
-            <h3>{t("adm.ov.walletsTotal")}</h3>
-            <p className="adm-big">{rupiah(ov.wallets_total_balance ?? 0)}</p>
-            <p>{t("adm.ov.revenue.customers")} {ov.customers?.total ?? "—"} ({ov.customers?.today ?? "—"} {t("adm.ov.revenue.newToday")})</p>
-          </div>
-          <Link href="/admin/tariff" className="adm-panel" style={{ textDecoration: "none", display: "block" }}>
-            <h3>{t("adm.ov.tariffTitle")}</h3>
-            <p>{t("adm.ov.tariffDesc")}</p>
-          </Link>
-          <div className="adm-panel">
-            <h3>{t("adm.ov.portalTitle")}</h3>
-            <p><Link href="/driver">{t("adm.ov.portalLanding")}</Link> · <Link href="/driver/daftar">{t("adm.ov.portalSignup")}</Link> · <Link href="/driver/dokumen">{t("adm.ov.portalDocs")}</Link></p>
-          </div>
+        <div className="adm-panel" style={{ marginTop: 18 }}>
+          <h3>{t("adm.ov.walletsTotal")}</h3>
+          <p className="adm-big">{rupiah(ov.wallets_total_balance ?? 0)}</p>
+          <p>{t("adm.ov.revenue.customers")} {ov.customers?.total ?? "—"} ({ov.customers?.today ?? "—"} {t("adm.ov.revenue.newToday")})</p>
         </div>
       )}
       {!ov && !loading && !apiDown && (
