@@ -23,11 +23,18 @@ function AppShellInner({ nav, children }) {
   if (BARE_ROUTES.includes(pathname)) {
     return <main className="content content-auth">{children}</main>;
   }
+  // Halaman pesan (/pesan-cepat) tampil full-screen ala Gojek
+  // (Andrea 11 Des 01:58 WIB): tanpa header, sidebar, dan menu
+  // bawah — peta jadi background penuh, alamat jemput/tujuan
+  // pindah ke kartu di atas peta. Navigasi kembali ditangani
+  // wizard sendiri (tombol kembali di peta + langkah 1).
+  const hideChrome = pathname === "/pesan-cepat";
   return (
     <>
       <div className="shell">
-        <Sidebar nav={nav} />
+        {!hideChrome && <Sidebar nav={nav} />}
         <div className="main">
+          {!hideChrome && (
           <header className="topbar">
             <MobileDrawer nav={nav} />
             <Link href="/beranda" className="brand-link" aria-label="Tinulung — Beranda">
@@ -42,10 +49,11 @@ function AppShellInner({ nav, children }) {
             <span className="spacer" />
             <AuthMenu />
           </header>
-          <main className="content">{children}</main>
+          )}
+          <main className={`content${hideChrome ? " content-booking" : ""}`}>{children}</main>
         </div>
       </div>
-      <BottomNav />
+      {!hideChrome && <BottomNav />}
     </>
   );
 }

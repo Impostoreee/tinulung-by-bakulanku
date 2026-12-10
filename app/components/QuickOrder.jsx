@@ -270,13 +270,15 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     // Tinggi yang harus tetap terlihat saat ringkas = dari atas
     // sheet sampai bawah ringkasan (gagang + layanan terpilih).
     // Offset ringkas = tinggi isi penuh − tinggi terlihat − jarak
-    // bawah sheet (12px). getBoundingClientRect dipakai supaya
-    // padding sheet ikut terhitung dan hasil tidak berubah saat
-    // sheet sedang bergeser (keduanya bergeser sama).
+    // bawah sheet (0,75rem + safe-area, dibaca dari gaya terhitung
+    // supaya tepat di HP berponi maupun desktop). getBoundingClientRect
+    // dipakai supaya padding sheet ikut terhitung dan hasil tidak
+    // berubah saat sheet sedang bergeser (keduanya bergeser sama).
     const sheetRect = el.getBoundingClientRect();
     const peekRect = peek.getBoundingClientRect();
     const visible = peekRect.bottom - sheetRect.top;
-    const collapsed = Math.max(0, el.scrollHeight - visible - 12);
+    const bottomGap = parseFloat(getComputedStyle(el).bottom) || 0;
+    const collapsed = Math.max(0, el.scrollHeight - visible - bottomGap);
     sheetCollapsedRef.current = collapsed;
     return collapsed;
   }
@@ -1012,14 +1014,14 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
 
   return (
     <div className={`order-nujek qo-uber${step === 4 ? " qo-uber--step4" : ""}`}>
-      {/* Langkah 4 ("Choose a ride"): peta TomTom FULL sebagai
-          background (stage setinggi layar, di bawah header dan di
-          atas menu bawah), sheet "Pilih layanan" mengambang di atas
-          peta dan bisa digeser naik/turun dengan halus. Tombol
-          kembali bundar di kiri atas peta, zoom +/− jadi satu pill
-          di kanan tengah (diatur CSS), atribusi TomTom tetap
-          terlihat. Hanya tombol "Gelap" (darkOnly, tanpa "Riwayat")
-          di kanan atas peta. */}
+      {/* Langkah 4 ("Choose a ride") full-screen ala Gojek: peta
+          TomTom jadi background penuh (header + menu bawah
+          disembunyikan AppShell di /pesan-cepat), kartu alamat
+          jemput/tujuan di atas peta, tombol kembali chip bundar
+          di kiri tengah peta, zoom +/− jadi satu pill di kanan
+          tengah (diatur CSS), atribusi TomTom tetap terlihat.
+          Hanya tombol "Gelap" (darkOnly, tanpa "Riwayat") di
+          kanan atas peta, di bawah kartu alamat. */}
       {step === 4 && (
         <div className="qo-map">
           <OrderMapPanel
@@ -1037,19 +1039,30 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           <button type="button" className="qo-map-back" onClick={goBack} aria-label={t("order.mapBack")}>
             <ServiceIcon name="back" size={22} />
           </button>
-          <div className="qo-callouts">
+          {/* Kartu alamat di atas peta ala Gojek (Andrea 11 Des
+              01:58 WIB): baris jemput (ikon panah naik hijau) dan
+              baris tujuan (titik oranye), ketuk baris untuk ubah
+              titik itu di langkah 1. Tetap biru Tinulung untuk
+              aksen lain; kartu putih di atas peta. */}
+          <div className="qo-addr-card">
             <button
               type="button"
-              onClick={() => { setFocusTarget("dest"); setStep(1); }}
+              className="qo-addr-row"
+              onClick={() => { setFocusTarget("pickup"); setStep(1); }}
             >
-              <span className="qo-callout-text">{t("order.calloutTo").replace("{dest}", dest || t("order.mapPickerDest"))}</span>
+              <span className="qo-addr-icon qo-addr-icon--pickup" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+              </span>
+              <span className="qo-addr-text">{pickup || t("order.mapPickerPickup")}</span>
               <ServiceIcon name="chevron" size={16} />
             </button>
             <button
               type="button"
-              onClick={() => { setFocusTarget("pickup"); setStep(1); }}
+              className="qo-addr-row"
+              onClick={() => { setFocusTarget("dest"); setStep(1); }}
             >
-              <span className="qo-callout-text">{t("order.calloutFrom").replace("{pickup}", pickup || t("order.mapPickerPickup"))}</span>
+              <span className="qo-addr-icon qo-addr-icon--dest" aria-hidden="true" />
+              <span className="qo-addr-text">{dest || t("order.mapPickerDest")}</span>
               <ServiceIcon name="chevron" size={16} />
             </button>
           </div>
@@ -1360,7 +1373,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                 <span className="qo-ride-price">{rupiah(promoAppliesNow ? discountedTotal : total)}</span>
               </button>
               <div className="qo-nav">
-                <button type="button" className="btn btn-ghost" onClick={goBack} disabled={submitting}>{t("common.back")}</button>
+                <button type="button" className="qo-back-chip" onClick={goBack} disabled={submitting} aria-label={t("common.back")}><ServiceIcon name="back" size={22} /></button>
                 {selectedUnavailable ? (
                   <button type="button" className="btn qo-order-off" style={{ flex: 1 }} disabled>
                     {t("order.orderBtnUnavailable").replace("{name}", svc.name)}
@@ -1552,7 +1565,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           {promoNote && <p className="qo-error" role="alert">{promoNote}</p>}
           {err && <p className="qo-error" role="alert">{err}</p>}
           <div className="qo-nav">
-            <button type="button" className="btn btn-ghost" onClick={goBack} disabled={submitting}>{t("common.back")}</button>
+            <button type="button" className="qo-back-chip" onClick={goBack} disabled={submitting} aria-label={t("common.back")}><ServiceIcon name="back" size={22} /></button>
             {selectedUnavailable ? (
               <button type="button" className="btn qo-order-off" style={{ flex: 1 }} disabled>
                 {t("order.orderBtnUnavailable").replace("{name}", svc.name)}

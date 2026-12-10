@@ -660,10 +660,43 @@ a.hl-row { border-bottom: 1px solid var(--line); }
    supaya sheet mengikuti jari 1:1 tanpa lag. Seret hanya dari
    gagang (touch-action none supaya tidak bentrok dengan gulir);
    isi penuh bisa digulir sendiri saat terbuka. */
-.qo-uber--step4 { position: relative; height: calc(100dvh - 170px); min-height: 520px; overflow: hidden; }
+/* Halaman pesan full-screen ala Gojek (Andrea 11 Des 01:58 WIB):
+   AppShell menyembunyikan header, sidebar, dan menu bawah di
+   /pesan-cepat, konten jadi selebar layar tanpa padding, stage
+   setinggi layar penuh (100dvh). Langkah 1/3 (halaman putih)
+   diberi padding sendiri. */
+.content-booking { max-width: none; padding: 0; margin: 0; }
+.content-booking .qo-uber { margin: 0; }
+.content-booking .qo-plan, .content-booking .qo-schedule { padding: 1.25rem; }
+.qo-uber--step4 { position: relative; height: 100dvh; min-height: 480px; overflow: hidden; }
 .qo-uber--step4 .qo-map { position: absolute; inset: 0; height: auto; }
 .qo-uber--step4 .qo-map .order-map { height: 100%; }
-.qo-sheet--float { position: absolute; left: 0.75rem; right: 0.75rem; bottom: 0.75rem; z-index: 1100; margin: 0; transform: translateY(var(--qo-sheet-offset, 0px)); transition: transform 0.38s cubic-bezier(0.32, 0.72, 0.24, 1); will-change: transform; }
+/* Kartu alamat jemput/tujuan di atas peta ala Gojek: putih,
+   sudut 16px, dua baris (jemput panah naik hijau, tujuan titik
+   oranye), teks satu baris terpotong ellipsis supaya tinggi kartu
+   tetap. z 1150: tetap terlihat di atas sheet saat sheet terbuka. */
+.qo-addr-card { position: absolute; top: calc(0.75rem + env(safe-area-inset-top, 0px)); left: 0.75rem; right: 0.75rem; z-index: 1150; background: #fff; border-radius: 16px; box-shadow: 0 4px 16px rgba(15, 30, 61, 0.14); padding: 0.25rem 0.75rem; }
+.qo-addr-row { display: flex; align-items: center; gap: 0.6rem; width: 100%; background: none; border: 0; padding: 0.55rem 0.25rem; font: inherit; font-size: 0.92rem; font-weight: 600; color: var(--ink); text-align: left; cursor: pointer; }
+.qo-addr-row + .qo-addr-row { border-top: 1px solid var(--line); }
+.qo-addr-row > svg { flex: none; color: var(--muted); }
+.qo-addr-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qo-addr-icon { flex: none; width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
+.qo-addr-icon--pickup { background: #16a34a; }
+.qo-addr-icon--dest { background: #f97316; }
+.qo-addr-icon--dest::after { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #fff; }
+/* Tombol kembali di peta: chip bundar putih 48px dengan ikon
+   panah kembali, di kiri tengah peta ala Gojek (bukan lagi di
+   pojok kiri atas — tempat itu kini kartu alamat). */
+.qo-uber--step4 .qo-map-back { top: 44%; left: 0.75rem; width: 48px; height: 48px; }
+/* Tombol Riwayat/Gelap pindah ke bawah kartu alamat (kanan atas). */
+.qo-uber--step4 .qo-map .map-tools { top: 7rem; }
+/* Tombol kembali di sheet: chip bundar putih 48px + ikon panah
+   (bukan lagi tombol teks "Kembali"). */
+.qo-back-chip { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid var(--line); background: #fff; color: var(--blue1); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.qo-back-chip:disabled { opacity: 0.5; cursor: default; }
+.qo-uber--step4 .qo-map { position: absolute; inset: 0; height: auto; }
+.qo-uber--step4 .qo-map .order-map { height: 100%; }
+.qo-sheet--float { position: absolute; left: 0.75rem; right: 0.75rem; bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px)); z-index: 1100; margin: 0; transform: translateY(var(--qo-sheet-offset, 0px)); transition: transform 0.38s cubic-bezier(0.32, 0.72, 0.24, 1); will-change: transform; }
 .qo-sheet--float.qo-sheet--dragging { transition: none; }
 .qo-sheet--float.qo-sheet--expanded { max-height: calc(100% - 1rem); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .qo-sheet--float.qo-sheet--collapsed { overflow: hidden; }
