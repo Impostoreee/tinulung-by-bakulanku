@@ -107,7 +107,7 @@ export const adminDict = {
     // Verifikasi driver (/admin/drivers).
     "adm.drv.title": "Verifikasi driver",
     "adm.drv.lead":
-      "Periksa dan setujui / tolak tiap dokumen. Status driver mengikuti dokumennya: semua 5 dokumen wajib disetujui → driver APPROVED; ada yang ditolak → driver REJECTED sampai mengunggah ulang.",
+      "Ketuk kartu driver untuk melihat dokumennya, lalu setujui atau tolak tiap dokumen. Status driver mengikuti dokumennya: semua 5 dokumen wajib disetujui → driver APPROVED; ada yang ditolak → driver REJECTED sampai mengunggah ulang. Setelah disetujui atau ditolak, driver pindah ke filter sesuai statusnya.",
     "adm.drv.filterLabel": "Filter status driver",
     "adm.drv.filter.pending": "Menunggu verifikasi",
     "adm.drv.filter.approved": "Disetujui",
@@ -145,6 +145,7 @@ export const adminDict = {
     "adm.drv.docStatus.expired": "Kedaluwarsa",
     "adm.drv.docStatus.suspended": "Ditangguhkan",
     "adm.drv.reviewDoc": "Dokumen",
+    "adm.drv.movedTo": "pindah ke filter {filter}.",
     "adm.drv.suspendConfirm":
       "Tangguhkan (suspend) driver {name}? Driver tidak bisa menerima order sampai diaktifkan lagi.",
     "adm.drv.suspendBtn": "Tangguhkan driver",
@@ -316,7 +317,7 @@ export const adminDict = {
     "adm.ov.portalDocs": "Documents",
     "adm.drv.title": "Driver verification",
     "adm.drv.lead":
-      "Review and approve / reject each document. Driver status follows the documents: all 5 required documents approved → driver APPROVED; any rejected → driver REJECTED until re-uploaded.",
+      "Tap a driver card to view their documents, then approve or reject each one. Driver status follows the documents: all 5 required documents approved → driver APPROVED; any rejected → driver REJECTED until re-uploaded. Once approved or rejected, the driver moves to the filter matching their status.",
     "adm.drv.filterLabel": "Filter by driver status",
     "adm.drv.filter.pending": "Awaiting verification",
     "adm.drv.filter.approved": "Approved",
@@ -354,6 +355,7 @@ export const adminDict = {
     "adm.drv.docStatus.expired": "Expired",
     "adm.drv.docStatus.suspended": "Suspended",
     "adm.drv.reviewDoc": "Document",
+    "adm.drv.movedTo": "moved to the {filter} filter.",
     "adm.drv.suspendConfirm":
       "Suspend driver {name}? The driver cannot accept orders until reactivated.",
     "adm.drv.suspendBtn": "Suspend driver",

@@ -1,11 +1,18 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import AdminShell from "../../components/AdminShell";
 import { useLanguage } from "../../components/LanguageProvider";
 import { apiFetch, formatDateTime, maskPhone, DRIVER_DOC_TYPES } from "../../lib/tinulung-api";
 import { tAdmin } from "../../lib/i18n/admin";
 
 // Admin — verifikasi driver PER DOKUMEN (migrasi 004).
+// Daftar hanya menampilkan kartu ringkas per driver (nama, HP,
+// kendaraan, tanggal daftar, status, rating); detail dokumen baru
+// dimuat saat kartu diketuk (lazy load). Setelah satu dokumen
+// di-review, status driver diturunkan ulang server dan driver yang
+// statusnya berubah LANGSUNG dipindah dari daftar filter ini ke
+// filter sesuai status barunya (disetujui/ditolak), lalu daftar
+// dimuat ulang untuk konfirmasi.
 // API:
 //   GET  /admin/drivers?status= — daftar driver + docs_summary.
 //   GET  /admin/drivers/[id]/documents — dokumen lengkap satu driver
@@ -34,6 +41,10 @@ function DriversBody({ pin }) {
   const [statusFilter, setStatusFilter] = useState("PENDING");
   const [drivers, setDrivers] = useState([]);
   const [docsByDriver, setDocsByDriver] = useState({});
+  const [expanded, setExpanded] = useState({});
+  const [docsLoading, setDocsLoading] = useState({});
+  const docsLoadedRef = useRef(new Set());
+  const docsLoadingRef = useRef(new Set());
   const [loading, setLoading] = useState(true);
   const [apiDown, setApiDown] = useState(false);
   const [busy, setBusy] = useState("");
@@ -47,15 +58,38 @@ function DriversBody({ pin }) {
     return label.startsWith("adm.") ? code : label;
   };
 
-  const loadDocs = useCallback(async (list) => {
-    const entries = await Promise.all(
-      list.map(async (d) => {
-        const r = await apiFetch(`/admin/drivers/${d.id}/documents`, { pin });
-        return [d.id, r.ok ? r.data : null];
-      }),
-    );
-    setDocsByDriver(Object.fromEntries(entries));
+  const filterLabel = (code) => {
+    const label = t(`adm.drv.filter.${String(code || "").toLowerCase()}`);
+    return label.startsWith("adm.") ? code : label;
+  };
+
+  function toggleExpand(driverId) {
+    setExpanded((m) => ({ ...m, [driverId]: !m[driverId] }));
+  }
+
+  // Dokumen satu driver — baru dimuat saat kartunya dibuka (bukan
+  // sekaligus untuk semua driver), supaya daftar tetap ringan.
+  const loadDocsFor = useCallback(async (driverId, { force = false } = {}) => {
+    if (docsLoadingRef.current.has(driverId)) return;
+    if (!force && docsLoadedRef.current.has(driverId)) return;
+    docsLoadingRef.current.add(driverId);
+    setDocsLoading((m) => ({ ...m, [driverId]: true }));
+    const r = await apiFetch(`/admin/drivers/${driverId}/documents`, { pin });
+    docsLoadingRef.current.delete(driverId);
+    setDocsLoading((m) => ({ ...m, [driverId]: false }));
+    if (r.ok) {
+      docsLoadedRef.current.add(driverId);
+      setDocsByDriver((m) => ({ ...m, [driverId]: r.data }));
+    }
   }, [pin]);
+
+  // Kartu yang terbuka tapi dokumennya belum termuat (mis. kembali
+  // dari filter lain) dimuat di sini.
+  useEffect(() => {
+    drivers.forEach((d) => {
+      if (expanded[d.id] && !docsByDriver[d.id] && !docsLoading[d.id]) loadDocsFor(d.id);
+    });
+  }, [drivers, expanded, docsByDriver, docsLoading, loadDocsFor]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -65,9 +99,13 @@ function DriversBody({ pin }) {
       const list = Array.isArray(r.data) ? r.data : r.data?.drivers || [];
       setDrivers(list);
       setApiDown(false);
-      loadDocs(list);
+      // Buang cache dokumen driver yang sudah tidak ada di daftar ini
+      // (mis. baru saja pindah filter setelah diverifikasi).
+      const ids = new Set(list.map((d) => d.id));
+      setDocsByDriver((m) => Object.fromEntries(Object.entries(m).filter(([k]) => ids.has(k))));
+      docsLoadedRef.current = new Set([...docsLoadedRef.current].filter((id) => ids.has(id)));
     } else setApiDown(true);
-  }, [pin, statusFilter, loadDocs]);
+  }, [pin, statusFilter]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -85,9 +123,26 @@ function DriversBody({ pin }) {
     });
     setBusy("");
     if (r.ok) {
-      setMsg(`${t("adm.drv.reviewDoc")} ${docId.slice(0, 8)}…: ${docStatusLabel(status)}. ${r.data?.note || ""}`);
+      const newStatus = r.data?.driver_status;
+      const moved = Boolean(newStatus) && statusFilter !== "ALL" && newStatus !== statusFilter;
+      const driverName = drivers.find((d) => d.id === driverId)?.name || driverId;
+      if (moved) {
+        // Driver pindah filter: hapus dari daftar ini SEKARANG (status
+        // baru dikembalikan server dalam transaksi yang sama), lalu
+        // muat ulang daftar untuk konfirmasi — jangan sampai driver
+        // yang sudah disetujui/ditolak masih tampil di Menunggu
+        // verifikasi.
+        setDrivers((prev) => prev.filter((d) => d.id !== driverId));
+        setExpanded((m) => { const n = { ...m }; delete n[driverId]; return n; });
+        setDocsByDriver((m) => { const n = { ...m }; delete n[driverId]; return n; });
+        docsLoadedRef.current.delete(driverId);
+        setMsg(`${driverName}: ${docStatusLabel(newStatus)} — ${t("adm.drv.movedTo").replace("{filter}", filterLabel(newStatus))}`);
+      } else {
+        setMsg(`${t("adm.drv.reviewDoc")} ${docId.slice(0, 8)}…: ${docStatusLabel(status)}. ${r.data?.note || ""}`);
+      }
       setRejectReason((m) => ({ ...m, [`${driverId}:${docId}`]: "" }));
-      load();
+      await load();
+      if (!moved) loadDocsFor(driverId, { force: true });
     } else {
       setMsg(`${t("adm.common.failed")}: ${r.error === "unavailable" ? t("adm.common.unavailable") : r.error}`);
     }
@@ -99,7 +154,17 @@ function DriversBody({ pin }) {
     setMsg("");
     const r = await apiFetch(`/admin/drivers/${driverId}/suspend`, { method: "POST", pin, body: {} });
     setBusy("");
-    if (r.ok) { setMsg(`Driver ${driverId}: ${t("adm.drv.suspended")}`); load(); }
+    if (r.ok) {
+      // Driver pindah ke filter Ditangguhkan.
+      if (statusFilter !== "ALL" && statusFilter !== "SUSPENDED") {
+        setDrivers((prev) => prev.filter((d) => d.id !== driverId));
+        setExpanded((m) => { const n = { ...m }; delete n[driverId]; return n; });
+        setDocsByDriver((m) => { const n = { ...m }; delete n[driverId]; return n; });
+        docsLoadedRef.current.delete(driverId);
+        setMsg(`${name || driverId}: ${t("adm.drv.suspended")} — ${t("adm.drv.movedTo").replace("{filter}", t("adm.drv.filter.suspended"))}`);
+      } else setMsg(`Driver ${driverId}: ${t("adm.drv.suspended")}`);
+      load();
+    }
     else setMsg(`${t("adm.common.failed")}: ${r.error === "unavailable" ? t("adm.common.unavailable") : r.error}`);
   }
 
@@ -127,10 +192,23 @@ function DriversBody({ pin }) {
         const allDocs = docsData?.documents || [];
         const allRequiredApproved = DRIVER_DOC_TYPES.filter((docType) => !docType.optional)
           .every((docType) => latest[docType.id]?.status === "APPROVED");
+        const isOpen = Boolean(expanded[d.id]);
         return (
           <div className="card" key={d.id} style={{ marginBottom: "1rem" }}>
-            <p><strong>{d.name || d.id}</strong> · {maskPhone(d.phone)} · {d.vehicle_brand || ""} {d.vehicle_plate ? `· ${d.vehicle_plate}` : ""}</p>
-            <p style={{ fontSize: "0.9rem" }}>{t("adm.drv.registered")}: {formatDateTime(d.created_at, lang)} · {t("adm.drv.status")}: {docStatusLabel(d.status || "PENDING")} · {t("adm.drv.rating")}: {d.rating_avg != null ? `${d.rating_avg} (${d.rating_count} ${t("adm.drv.reviews")})` : "—"}</p>
+            <div
+              role="button" tabIndex={0} aria-expanded={isOpen}
+              onClick={() => toggleExpand(d.id)}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleExpand(d.id); } }}
+              style={{ cursor: "pointer", display: "flex", gap: "0.5rem", alignItems: "flex-start" }}
+            >
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <p style={{ margin: 0 }}><strong>{d.name || d.id}</strong> · {maskPhone(d.phone)} · {d.vehicle_brand || ""} {d.vehicle_plate ? `· ${d.vehicle_plate}` : ""}</p>
+                <p style={{ fontSize: "0.9rem", margin: "0.25rem 0 0" }}>{t("adm.drv.registered")}: {formatDateTime(d.created_at, lang)} · {t("adm.drv.status")}: {docStatusLabel(d.status || "PENDING")} · {t("adm.drv.rating")}: {d.rating_avg != null ? `${d.rating_avg} (${d.rating_count} ${t("adm.drv.reviews")})` : "—"}</p>
+              </div>
+              <span aria-hidden="true" style={{ fontSize: "1.25rem", lineHeight: 1.2, color: "#5b6b8c", transform: isOpen ? "rotate(90deg)" : "none", transition: "transform 0.15s ease" }}>›</span>
+            </div>
+            {isOpen && (
+              <div style={{ borderTop: "1px solid #edf1f8", marginTop: "0.75rem", paddingTop: "0.75rem" }}>
             {!docsData && <p style={{ fontSize: "0.9rem" }}>{t("adm.drv.docsLoading")}</p>}
             {docsData && (
               <>
@@ -196,7 +274,7 @@ function DriversBody({ pin }) {
                 )}
               </>
             )}
-            {!allRequiredApproved && (
+            {docsData && !allRequiredApproved && (
               <p style={{ fontSize: "0.9rem", color: "#92400e" }}>{t("adm.drv.notAllApproved")}</p>
             )}
             <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginTop: "0.75rem" }}>
@@ -204,6 +282,8 @@ function DriversBody({ pin }) {
                 {busy === `${d.id}-suspend` ? t("adm.common.saving") : t("adm.drv.suspendBtn")}
               </button>
             </div>
+              </div>
+            )}
           </div>
         );
       })}
