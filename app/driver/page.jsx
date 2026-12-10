@@ -29,10 +29,7 @@ export default async function DriverLanding() {
     >
       <div style={{ width: "100%", maxWidth: 560, margin: "0 auto", display: "flex", flexDirection: "column", flex: 1 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <span style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <img src="/tinulung-logo-hd.png" alt="Tinulung" style={{ width: 34, height: 34 }} />
-            <span style={{ fontWeight: 800, fontSize: "1.15rem", color: "#111827" }}>Tinulung</span>
-          </span>
+          <img src="/t-driver-logo-hd.png" alt="T Driver by Bakulanku" style={{ height: 40, width: "auto" }} />
           <span style={{ fontSize: "0.85rem", color: "#6b7280" }}>v1.0</span>
         </div>
 
