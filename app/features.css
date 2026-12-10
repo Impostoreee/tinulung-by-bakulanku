@@ -881,12 +881,13 @@ a.adm-kpi:hover { text-decoration: none; border-color: var(--blue2); }
 .content-admin { max-width: 1280px; }
 @media (max-width: 860px) {
   /* .content-booking (dipakai halaman admin karena tanpa chrome)
-     menolkan padding .content — INILAH penyebab konten HP menempel
-     tepi tanpa tepi putih sama sekali (koreksi Andrea 11 Des 2026;
-     margin negatif yang dicabut sebelumnya ternyata bukan penyebabnya).
-     Kembalikan padding khusus admin; selektor ganda supaya menang
+     menolkan padding .content — INILAH penyebab kotak-kotak HP
+     menempel tepi tanpa tepi putih sama sekali (koreksi Andrea
+     11 Des 2026). Kembalikan HANYA tepi kiri-kanan (1rem) supaya
+     kotak terlihat; atas dan bawah dibiarkan seperti semula
+     sesuai permintaan Andrea. Selektor ganda supaya menang
      dari .content-booking. */
-  .content.content-admin { padding: 1rem 1rem calc(2rem + env(safe-area-inset-bottom)); }
+  .content.content-admin { padding-left: 1rem; padding-right: 1rem; }
 }
 .adm-layout { font-family: "Plus Jakarta Sans", "Outfit", system-ui, -apple-system, "Segoe UI", sans-serif; gap: 0; align-items: stretch; }
 .adm-panel { border-radius: 12px; }
