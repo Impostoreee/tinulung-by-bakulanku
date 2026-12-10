@@ -291,7 +291,9 @@ export function setDriverSession(s) {
   } catch {}
 }
 
-// Jenis dokumen driver: KTP, SIM, STNK, FOTO_KENDARAAN wajib;
+// Jenis dokumen driver: KTP, SIM, STNK, FOTO_KENDARAAN, FOTO_WAJAH wajib;
+// SKCK opsional. FOTO_WAJAH = foto wajah/selfie driver — dipakai sebagai
+// foto profil di halaman order live admin (dan syarat dispatch).
 // SKCK opsional — selalu tulis jelas opsional di UI.
 // label/note = Bahasa Indonesia (pemanggil lama tidak berubah);
 // label_en/note_en = padanan English; halaman driver/admin yang sudah
@@ -301,5 +303,6 @@ export const DRIVER_DOC_TYPES = [
   { id: "SIM", label: "SIM", label_en: "SIM", note: "SIM C (motor) / SIM A (mobil), masih berlaku.", note_en: "SIM C (motorbike) / SIM A (car), still valid.", optional: false },
   { id: "STNK", label: "STNK", label_en: "STNK", note: "STNK kendaraan yang dipakai narik.", note_en: "STNK of the vehicle you use for rides.", optional: false },
   { id: "FOTO_KENDARAAN", label: "Foto kendaraan", label_en: "Vehicle photo", note: "Foto kendaraan tampak depan, plat terbaca.", note_en: "Front photo of the vehicle, plate clearly readable.", optional: false },
+  { id: "FOTO_WAJAH", label: "Foto wajah", label_en: "Face photo", note: "Foto wajah/selfie terbaru, wajah terlihat jelas.", note_en: "Recent face photo/selfie, face clearly visible.", optional: false },
   { id: "SKCK", label: "SKCK", label_en: "SKCK", note: "Opsional — boleh dilampirkan bila ada, tidak wajib.", note_en: "Optional — attach it if you have one, not required.", optional: true },
 ];

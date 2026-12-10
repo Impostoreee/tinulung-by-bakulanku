@@ -132,8 +132,8 @@ export function isValidLatLng(lat, lng) {
 
 // ---------- dokumen driver ----------
 // Jenis dokumen KYC (migrasi 001): 4 wajib + SKCK opsional.
-export const DOC_TYPES = ["KTP", "SIM", "STNK", "FOTO_KENDARAAN", "SKCK"];
-export const REQUIRED_DOC_TYPES = ["KTP", "SIM", "STNK", "FOTO_KENDARAAN"];
+export const DOC_TYPES = ["KTP", "SIM", "STNK", "FOTO_KENDARAAN", "FOTO_WAJAH", "SKCK"];
+export const REQUIRED_DOC_TYPES = ["KTP", "SIM", "STNK", "FOTO_KENDARAAN", "FOTO_WAJAH"];
 export const DOC_STATUSES = ["PENDING", "APPROVED", "REJECTED", "EXPIRED"];
 
 // Turunkan status driver dari dokumen terbarunya (fungsi SQL migrasi
@@ -280,6 +280,15 @@ export function serializeOrder(row, { admin = false, driverLocation = null } = {
     driver_name: row.driver_name ?? null,
     driver_vehicle_brand: row.driver_vehicle_brand ?? null,
     driver_vehicle_plate: row.driver_vehicle_plate ?? null,
+    // Foto wajah driver (dokumen FOTO_WAJAH yang sudah APPROVED, terbaru)
+    // — dipakai admin di halaman order live sebagai foto profil. Hanya
+    // untuk admin: URL file dokumen hanya bisa dibuka sesi admin/pemilik
+    // dokumen (route /file menolak pelanggan), jadi pelanggan tidak
+    // mendapat URL ini. null bila belum ada foto wajah yang disetujui.
+    driver_photo_url:
+      admin && row.driver_id && row.driver_photo_document_id
+        ? `/api/tinulung/drivers/${row.driver_id}/documents/${row.driver_photo_document_id}/file`
+        : null,
     // Posisi driver terakhir (diisi pemanggil via opsi driverLocation;
     // null bila belum ada / tidak boleh dilihat pihak ini). Hanya lat/lng
     // + kesegaran — tanpa info pendapatan / pembagian hasil.

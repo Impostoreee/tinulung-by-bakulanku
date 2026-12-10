@@ -17,7 +17,7 @@
 //   dokumen yang ditolak membuat baris baru; status driver keseluruhan
 //   diturunkan ulang (migrasi 004): upload ulang -> PENDING lagi
 //   sampai disetujui.
-// doc_type: KTP, SIM, STNK, FOTO_KENDARAAN, SKCK (SKCK opsional).
+// doc_type: KTP, SIM, STNK, FOTO_KENDARAAN, FOTO_WAJAH, SKCK (SKCK opsional).
 import { ok, fail, readJson, serializeDriverDocument, refreshDriverStatus, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr, serverErrForMessage } from "../../../../../lib/i18n/server-errors";

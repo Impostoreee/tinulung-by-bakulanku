@@ -1,5 +1,6 @@
 // Logika dispatch Tinulung (pola Kawai0511, implementasi nyata di Postgres).
-// - Kelayakan ketat: driver APPROVED, dokumen KTP+SIM+STNK+FOTO_KENDARAAN
+// - Kelayakan ketat: driver APPROVED, dokumen KTP+SIM+STNK+FOTO_KENDARAAN+FOTO_WAJAH
+//   semuanya APPROVED dan belum kedaluwarsa.
 //   semua APPROVED & belum kedaluwarsa, kendaraan aktif, is_online,
 //   GPS FRESH (last_location_at < 15 detik), tidak ada order aktif.
 // - Radius melebar bertahap 1500 -> 3000 -> 5000 m (Madiun Raya antar-kabupaten).
@@ -12,7 +13,7 @@ import { resolveServiceKey } from "./tinulung-fare.js";
 export const OFFER_TIMEOUT_SECONDS = 30;
 export const GPS_FRESH_SECONDS = 15;
 export const DISPATCH_RADII_METERS = [1500, 3000, 5000];
-const REQUIRED_DOCS = ["KTP", "SIM", "STNK", "FOTO_KENDARAAN"];
+const REQUIRED_DOCS = ["KTP", "SIM", "STNK", "FOTO_KENDARAAN", "FOTO_WAJAH"];
 // Kecepatan asumsi untuk ETA: 30 km/jam = 500 m/menit.
 const METERS_PER_MINUTE = 500;
 

@@ -11,11 +11,46 @@ import { tAdmin } from "../../lib/i18n/admin";
 // lengkap; halaman ini hanya menampilkan total + jarak, tanpa rincian
 // per-km). Nomor HP tampil termasker; pendapatan driver TIDAK
 // ditampilkan (tidak ada field itu di serialisasi).
+// Driver yang ditugaskan tampil dengan foto + nama lengkap +
+// kendaraan (DriverBadge) — di kartu maupun di detail. Fotonya dari
+// dokumen FOTO_WAJAH yang sudah disetujui admin; bila belum ada,
+// avatar memakai inisial nama.
 export default function AdminOrders() {
   return (
     <AdminShell>
       {(pin) => <OrdersBody pin={pin} />}
     </AdminShell>
+  );
+}
+
+function driverInitials(name) {
+  const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  return (parts[0][0] + (parts[1]?.[0] || "")).toUpperCase();
+}
+
+function DriverBadge({ order }) {
+  const { lang } = useLanguage();
+  const t = (key) => tAdmin(lang, key);
+  const name = order.driver_name || "—";
+  const vehicle = [order.driver_vehicle_brand, order.driver_vehicle_plate]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <p className="adm-driver">
+      {order.driver_photo_url ? (
+        <img className="adm-driver-photo" src={order.driver_photo_url} alt="" />
+      ) : (
+        <span className="adm-driver-avatar" aria-hidden="true">
+          {driverInitials(order.driver_name)}
+        </span>
+      )}
+      <span className="adm-driver-info">
+        <span className="adm-driver-label">{t("adm.ord.driver")}</span>
+        <strong>{name}</strong>
+        {vehicle ? <span className="adm-driver-vehicle"> · {vehicle}</span> : null}
+      </span>
+    </p>
   );
 }
 
@@ -63,6 +98,7 @@ function OrdersBody({ pin }) {
           <p><strong>{o.id}</strong> — {statusLabel(o.status, lang)}</p>
           <p>{o.service_type || ""} {o.variant ? `· ${o.variant}` : ""} · {o.pickup_address || ""} → {o.destination_address || ""}</p>
           <p>{formatDateTime(o.created_at, lang)} · {t("adm.ord.pay")} {o.payment_method || "—"}</p>
+          {o.driver_id && <DriverBadge order={o} />}
           <button type="button" className="btn btn-ghost" onClick={() => toggleDetail(o)}>
             {openId === o.id ? t("adm.ord.closeDetail") : t("adm.ord.viewDetail")}
           </button>
@@ -70,7 +106,7 @@ function OrdersBody({ pin }) {
             <div style={{ marginTop: "1rem", borderTop: "1px solid var(--line)", paddingTop: "1rem" }}>
               {detailLoading && <p>{t("adm.ord.detailLoading")}</p>}
               <p>{t("adm.ord.passenger")}: {detail.customer_name || "—"} · {maskPhone(detail.customer_phone)}</p>
-              <p>{t("adm.ord.driver")}: {detail.driver_id ? t("adm.ord.driverAssigned").replace("{id}", String(detail.driver_id)) : t("adm.ord.driverNone")}</p>
+              {detail.driver_id ? <DriverBadge order={detail} /> : <p>{t("adm.ord.driver")}: {t("adm.ord.driverNone")}</p>}
               <p>{t("adm.ord.pickup")}: {detail.pickup_address || "—"}</p>
               <p>{t("adm.ord.destination")}: {detail.destination_address || "—"}</p>
               <p>{t("adm.ord.distance")}: {detail.distance_km != null ? `${detail.distance_km} km` : "—"}{detail.duration_min != null ? ` · ±${detail.duration_min} ${t("adm.ord.minutes")}` : ""}</p>

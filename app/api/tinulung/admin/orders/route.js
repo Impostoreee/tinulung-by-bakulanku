@@ -19,21 +19,33 @@ export async function GET(request) {
   }
   const { page, limit, offset } = pagination(params);
   const values = [];
-  let where = `status = ANY ($1::text[])`;
+  // JOIN driver supaya daftar juga membawa nama + kendaraan driver
+  // (serializeOrder meneruskannya bila ada di baris). `status` harus
+  // dikualifikasi o.status karena tinulung_drivers juga punya status.
+  let where = `o.status = ANY ($1::text[])`;
   values.push(ACTIVE_ORDER_STATUSES);
   if (status) {
     values.push(status);
-    where = `status = $${values.length}`;
+    where = `o.status = $${values.length}`;
   }
+  const join = `tinulung_orders o LEFT JOIN tinulung_drivers d ON d.id = o.driver_id`;
   try {
     const totalRes = await query(
-      `SELECT COUNT(*)::int AS total FROM tinulung_orders WHERE ${where}`,
+      `SELECT COUNT(*)::int AS total FROM ${join} WHERE ${where}`,
       values,
     );
     const { rows } = await query(
-      `SELECT * FROM tinulung_orders
+      `SELECT o.*, d.name AS driver_name,
+              d.vehicle_brand AS driver_vehicle_brand,
+              d.vehicle_plate AS driver_vehicle_plate,
+              (SELECT d2.id FROM tinulung_driver_documents d2
+                WHERE d2.driver_id = o.driver_id
+                  AND d2.doc_type = 'FOTO_WAJAH'
+                  AND d2.status = 'APPROVED'
+                ORDER BY d2.updated_at DESC, d2.created_at DESC LIMIT 1) AS driver_photo_document_id
+         FROM ${join}
         WHERE ${where}
-        ORDER BY created_at DESC
+        ORDER BY o.created_at DESC
         LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
       [...values, limit, offset],
     );

@@ -932,6 +932,15 @@ a.adm-kpi:hover { text-decoration: none; border-color: var(--blue2); }
 .adm-panel-sub { margin: 2px 0 0; font-size: 0.88rem; color: var(--muted); }
 .adm-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
 .adm-empty { color: var(--muted); font-size: 0.92rem; }
+/* Driver yang ditugaskan di halaman order live: avatar inisial +
+   nama lengkap + kendaraan. Avatar foto asli belum ada (tidak ada
+   kolom foto driver di DB), jadi dipakai inisial nama. */
+.adm-driver { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.adm-driver-avatar { width: 40px; height: 40px; border-radius: 50%; background: #5D87FF; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; flex-shrink: 0; }
+.adm-driver-photo { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+.adm-driver-info { min-width: 0; }
+.adm-driver-label { display: block; font-size: 0.78rem; color: var(--muted); }
+.adm-driver-vehicle { color: var(--muted); font-weight: 400; }
 /* Topbar datar ala Modernize: tanpa kartu/border/bayangan. */
 .adm-topbar { background: transparent; border: none; box-shadow: none; border-radius: 0; padding: 0; margin-bottom: 20px; }
 .adm-topbar-title { font-size: 1.1rem; font-weight: 700; }

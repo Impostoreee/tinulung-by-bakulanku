@@ -6,7 +6,7 @@ import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
 import LanguageChip from "../LanguageChip";
 
-// Dokumen driver: 5 jenis (KTP, SIM, STNK, FOTO_KENDARAAN wajib;
+// Dokumen driver: 6 jenis (KTP, SIM, STNK, FOTO_KENDARAAN, FOTO_WAJAH wajib;
 // SKCK opsional — ditulis jelas).
 //   Upload: file dipilih lalu dikirim LANGSUNG ke server sebagai
 //     multipart/form-data ke POST /api/tinulung/drivers/[id]/documents

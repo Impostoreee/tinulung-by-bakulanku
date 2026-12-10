@@ -46,7 +46,12 @@ async function loadOrder(id) {
             d.last_bearing AS driver_last_bearing,
             d.name AS driver_name,
             d.vehicle_brand AS driver_vehicle_brand,
-            d.vehicle_plate AS driver_vehicle_plate
+            d.vehicle_plate AS driver_vehicle_plate,
+            (SELECT d2.id FROM tinulung_driver_documents d2
+               WHERE d2.driver_id = o.driver_id
+                 AND d2.doc_type = 'FOTO_WAJAH'
+                 AND d2.status = 'APPROVED'
+               ORDER BY d2.updated_at DESC, d2.created_at DESC LIMIT 1) AS driver_photo_document_id
        FROM tinulung_orders o
        LEFT JOIN tinulung_drivers d ON d.id = o.driver_id
       WHERE o.id = $1 LIMIT 1`,
