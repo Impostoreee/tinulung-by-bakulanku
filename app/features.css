@@ -815,13 +815,10 @@ a.adm-kpi:hover { text-decoration: none; border-color: var(--blue2); }
 /* ===== Admin lega + grafik (Andrea 11 Des 2026): judul ringkas,
    KPI berikon tanpa deskripsi panjang, grafik SVG 7 hari, header
    HP tidak sesak (bahasa jadi ikon, Keluar jadi pendek). */
-.adm-page-head { margin-bottom: 18px; }
+/* Judul halaman digeser sedikit ke kanan (Andrea 11 Des 2026):
+   "Ringkasan" + "Diperbarui" terlalu mepet tepi kiri. */
+.adm-page-head { margin-bottom: 18px; padding-left: 8px; }
 .adm-kpis, .adm-grid-2, .adm-grid-3 { margin-bottom: 18px; }
-/* Tabler page-header: pretitle kapital kecil di atas judul. */
-.adm-page-pretitle {
-  margin: 0 0 2px; font-size: 0.75rem; font-weight: 600;
-  text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted);
-}
 .adm-page-head h1 { font-size: 1.5rem; margin: 0 0 2px; }
 .adm-page-sub { margin: 0; font-size: 0.92rem; color: var(--muted); }
 .adm-kpi-ico {
@@ -972,8 +969,12 @@ a.adm-btn-primary:hover { background: #4A6FE0; color: #fff; text-decoration: non
   .adm-side-foot a { border-radius: 8px; }
 }
 @media (max-width: 860px) {
-  .adm-layout { margin: -1rem -1rem 0; flex-direction: column; }
-  .adm-main { padding: 16px 16px 24px; }
+  /* Tanpa bleed di HP (koreksi Andrea 11 Des 2026): margin negatif
+     membuat konten menempel tepi kiri dan tepi kiri-kanan kotak
+     tidak sama. Inset kiri-kanan kini hanya dari padding .content
+     (1rem), jadi simetris di semua halaman admin. */
+  .adm-layout { margin: 0; flex-direction: column; }
+  .adm-main { padding: 0 0 24px; }
   .adm-sidebar { border-right: none; }
   .adm-tiles { gap: 10px; }
   .adm-tile { padding: 14px 6px 12px; }

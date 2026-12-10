@@ -117,7 +117,6 @@ function OverviewBody({ pin }) {
   return (
     <>
       <div className="adm-page-head">
-        <p className="adm-page-pretitle">Admin Tinulung</p>
         <h1>{t("adm.nav.summary")}</h1>
         <p className="adm-page-sub">
           {ov && ov.generated_at
