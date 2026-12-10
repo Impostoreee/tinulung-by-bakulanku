@@ -19,7 +19,6 @@ const NAV = [
   { href: "/kalkulator-tarif", label: "Kalkulator Tarif", icon: "▤" },
   { href: "/wilayah-layanan", label: "Wilayah Layanan", icon: "▤" },
   { href: "/cara-pesan", label: "Cara Pesan", icon: "☰" },
-  { href: "/form-pemesanan", label: "Form Pemesanan", icon: "✎" },
   { href: "/tanya-jawab", label: "Tanya Jawab", icon: "?" },
 ];
 

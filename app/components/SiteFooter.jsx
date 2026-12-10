@@ -31,7 +31,7 @@ const SECTIONS = [
       { href: "/kalkulator-tarif", label: "Kalkulator Tarif" },
       { href: "/wilayah-layanan", label: "Wilayah Layanan" },
       { href: "/cara-pesan", label: "Cara Pesan" },
-      { href: "/form-pemesanan", label: "Form Pemesanan" },
+      { href: "/pesan-cepat", label: "Pesan Cepat" },
     ],
   },
 ];

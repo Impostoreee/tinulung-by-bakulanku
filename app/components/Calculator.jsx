@@ -5,6 +5,15 @@ import { SERVICES, totalFare, rupiah } from "../lib/fares";
 
 const DISTANCES = [2, 5, 10, 20, 35];
 
+// Layanan kalkulator → kelompok ubin /pesan-cepat (sama seperti TILE_GROUPS
+// di QuickOrder): varian layanan dibuka di kelompok ubinnya.
+const TILE_GROUP = {
+  motor: "motor", bike_comfort: "motor",
+  hemat: "hemat", xl: "hemat",
+  dmotor: "dmotor", dmobil: "dmotor", dhemat: "dmotor",
+  tmart: "tmart", tshop: "tshop",
+};
+
 export default function Calculator() {
   const [svcId, setSvcId] = useState("hemat");
   const [km, setKm] = useState(5);
@@ -32,7 +41,7 @@ export default function Calculator() {
       <div className="total-box">
         <div><p>Total yang kamu bayar</p><div className="amt">{svc.comingSoon ? "Segera" : rupiah(total)}</div><p>{svc.name} · {svc.variant} · jarak {km} km{svc.comingSoon ? " — tarif menyusul" : ""}</p></div>
       </div>
-      <div style={{ marginTop: "1rem" }}>{svc.comingSoon ? <Link className="btn" href="/layanan">Lihat Layanan →</Link> : <Link className="btn" href="/form-pemesanan">Pesan dengan tarif ini →</Link>}</div>
+      <div style={{ marginTop: "1rem" }}>{svc.comingSoon ? <Link className="btn" href="/layanan">Lihat Layanan →</Link> : <Link className="btn" href={`/pesan-cepat?service=${TILE_GROUP[svc.id] || "motor"}`}>Pesan dengan tarif ini →</Link>}</div>
     </div>
   );
 }
