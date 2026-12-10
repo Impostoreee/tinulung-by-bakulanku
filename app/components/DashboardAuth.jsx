@@ -500,13 +500,22 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
     router.push("/beranda");
   }
 
+  // Bila fetch gagal (offline / API tidak terjangkau), kembalikan hasil
+  // gagal BUKAN melempar — pemanggil menampilkan pesan error yang jujur
+  // (tanpa ini, kirim OTP yang gagal di jaringan diam-diam menggantung:
+  // tombol tetap "Mengirim…" dan tidak ada keterangan error sama sekali).
   async function postAuth(path, body) {
-    const res = await fetch(`/api/tinulung${path}`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    let res;
+    try {
+      res = await fetch(`/api/tinulung${path}`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    } catch {
+      return { ok: false, status: 0, data: null, error: null };
+    }
     let raw = null;
     try { raw = await res.json(); } catch { raw = null; }
     return { ok: res.ok, status: res.status, data: raw?.data ?? null, error: raw?.error || null };
