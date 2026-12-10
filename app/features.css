@@ -626,3 +626,7 @@ a.hl-row { border-bottom: 1px solid var(--line); }
   min-height: 40px;
 }
 .lg-chip:hover { border-color: var(--blue2); }
+
+/* Tautan "Kirim ulang kode" / "Minta kode baru" saat pengiriman
+   sedang berjalan: tampak nonaktif supaya tidak diklik dua kali. */
+.link-btn:disabled { opacity: 0.5; cursor: default; text-decoration: none; }

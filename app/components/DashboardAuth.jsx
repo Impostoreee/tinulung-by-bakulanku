@@ -366,6 +366,12 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
   const [agree, setAgree] = useState(false);
   const [msg, setMsg] = useState("");
   const [msgError, setMsgError] = useState(false);
+  // Info "kode terkirim" di langkah OTP layar nomor HP hanya
+  // ditampilkan KHUSUS setelah "Kirim ulang kode" diklik. Commit
+  // 2883a5c menyembunyikan pesan info di langkah OTP karena
+  // duplikasi subteks — jadi flag ini yang mengizinkannya kembali
+  // hanya untuk konfirmasi kirim ulang, bukan tampilan awal.
+  const [resendShown, setResendShown] = useState(false);
   // Error inline per kolom + kolom mana yang sudah disentuh / sudah
   // dicoba submit (error baru tampil setelah itu, supaya form kosong
   // tidak langsung merah semua).
@@ -784,16 +790,20 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
     saveSession(u.name || nama || u.email.split("@")[0], u.email, u.phone || hp, "email");
   }
 
-  async function requestOtpCode(e) {
-    e.preventDefault();
+  // `e` opsional supaya bisa dipanggil ulang dari "Kirim ulang kode"
+  // (tanpa submit form); `opts.resend` menandai kirim ulang agar
+  // pesan info "kode terkirim" boleh tampil di langkah OTP.
+  async function requestOtpCode(e, opts = {}) {
+    if (e) e.preventDefault();
     if (!otpPhone.trim()) { say(t("auth.status.fillPhone"), true); return; }
     if (!normalizePhoneClient(otpPhone)) { say(t("auth.status.phoneInvalid"), true); return; }
     setOtpBusy(true);
     say(t("auth.status.sendingOtp"));
     const r = await postAuth("/auth/otp/request", { phone: otpPhone.trim() });
     setOtpBusy(false);
-    if (!r.ok) { say(friendlyServerError(r, t), true); return; }
+    if (!r.ok) { setResendShown(false); say(friendlyServerError(r, t), true); return; }
     setOtpSent(true);
+    setResendShown(Boolean(opts.resend));
     say(t("auth.status.otpSent"));
   }
 
@@ -813,8 +823,8 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
   // Memakai endpoint OTP yang sama dengan login OTP; verify sudah
   // menerima `name` opsional dan membuat akun bila nomor belum
   // terdaftar — tanpa endpoint/migrasi baru.
-  async function requestRegOtp(e) {
-    e.preventDefault();
+  async function requestRegOtp(e, opts = {}) {
+    if (e) e.preventDefault();
     const errs = { nama: errNama(regName, t), hp: errHp(regPhone, t) };
     setRegErrors(errs);
     if (errs.nama || errs.hp) {
@@ -825,8 +835,9 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
     say(t("auth.status.sendingOtp"));
     const r = await postAuth("/auth/otp/request", { phone: regPhone.trim() });
     setRegBusy(false);
-    if (!r.ok) { say(friendlyServerError(r, t), true); return; }
+    if (!r.ok) { setResendShown(false); say(friendlyServerError(r, t), true); return; }
     setRegSent(true);
+    setResendShown(Boolean(opts.resend));
     say(t("auth.status.otpSent"));
   }
 
@@ -849,8 +860,10 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
   // --- Reset kata sandi (migrasi 007) ---
   // Langkah 1: minta kode reset ke email/nomor HP akun. Respons server
   // SELALU generik (akun ada/tidak ada sama saja) — tampilkan apa adanya.
+  // `e` opsional supaya bisa dipanggil ulang dari "Minta kode baru"
+  // di langkah 2 (tanpa submit form langkah 1).
   async function requestResetCode(e) {
-    e.preventDefault();
+    if (e) e.preventDefault();
     if (!resetIdentifier.trim()) { say(t("auth.status.fillIdentifier"), true); return; }
     setResetBusy(true);
     say(t("auth.status.requestingReset"));
@@ -988,10 +1001,28 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
     return verifyRegOtp(e);
   }
 
-  // "Kirim ulang kode": kembali ke isian nomor supaya pengguna
-  // menekan "Lanjut" lagi (pola "Minta kode baru" yang sudah ada).
-  function resendCode() {
+  // "Kirim ulang kode" di langkah OTP: kirim ulang OTP ke nomor yang
+  // sama dan TETAP di langkah OTP. Sebelumnya fungsi ini malah
+  // kembali ke isian nomor (setOtpSent/setRegSent(false) — pola
+  // "Minta kode baru" lama) tanpa pernah memanggil endpoint kirim
+  // OTP; itu yang dilaporkan Andrea 10 Des 22:35 WIB. Cooldown
+  // 60 detik + batas percobaan ditegakkan server (/auth/otp/request
+  // menjawab COOLDOWN); bila gagal, error tampil di langkah OTP.
+  async function resendCode() {
+    if (phoneBusy) return;
+    if (isLogin) {
+      setOtpCode("");
+      await requestOtpCode(null, { resend: true });
+    } else {
+      setRegCode("");
+      await requestRegOtp(null, { resend: true });
+    }
+  }
+
+  // "Ganti nomor HP": kembali ke isian nomor (perilaku yang benar).
+  function changeNumber() {
     say("");
+    setResendShown(false);
     if (isLogin) {
       setOtpSent(false);
       setOtpCode("");
@@ -999,6 +1030,31 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
       setRegSent(false);
       setRegCode("");
     }
+  }
+
+  // "Minta kode baru" di reset kata sandi (langkah 2): kirim ulang
+  // dan tetap di langkah 2 (sebelumnya kembali ke langkah 1 tanpa
+  // mengirim ulang). Pesan info/error tampil di bawah kartu form.
+  async function resendResetCode() {
+    if (resetBusy) return;
+    setResetCode("");
+    await requestResetCode(null);
+  }
+
+  // "Minta kode baru" di masuk OTP (form): kirim ulang dan tetap di
+  // langkah kode (sebelumnya kembali ke isian nomor).
+  async function resendOtpLogin() {
+    if (otpBusy) return;
+    setOtpCode("");
+    await requestOtpCode(null, { resend: true });
+  }
+
+  // "Minta kode baru" di daftar OTP (form): kirim ulang dan tetap di
+  // langkah kode (sebelumnya kembali ke isian nama/nomor).
+  async function resendRegOtp() {
+    if (regBusy) return;
+    setRegCode("");
+    await requestRegOtp(null, { resend: true });
   }
 
   // Geser carousel sambutan (sentuh): kiri = slide berikut,
@@ -1226,23 +1282,20 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
                 </button>
               </form>
               <p className="ao-code-links">
-                <button type="button" className="link-btn" onClick={resendCode}>
+                <button type="button" className="link-btn" onClick={resendCode} disabled={phoneBusy}>
                   {t("auth.phone.resend")}
                 </button>
                 {" · "}
                 <button
                   type="button"
                   className="link-btn"
-                  onClick={() => {
-                    say("");
-                    resendCode();
-                  }}
+                  onClick={changeNumber}
                 >
                   {t("auth.phone.changeNumber")}
                 </button>
               </p>
-              {msgError && msg && (
-                <p role="alert" className="auth-msg auth-msg-error">
+              {msg && (msgError || resendShown) && (
+                <p role="alert" className={msgError ? "auth-msg auth-msg-error" : "auth-msg auth-msg-info"}>
                   {msg}
                 </p>
               )}
@@ -1366,7 +1419,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
                     <p style={{ fontSize: "0.9rem" }}>{t("auth.reset.step2Text")}</p>
                     <div className="field"><label htmlFor="reset-code-0">{t("auth.reset.codeLabel")}</label><OtpBoxes idPrefix="reset-code" value={resetCode} onChange={setResetCode} disabled={resetBusy} autoFocus /></div>
                     <button className="btn" type="submit" style={{ width: "100%" }} disabled={resetBusy}>{resetBusy ? t("auth.common.checking") : t("auth.reset.verifyButton")}</button>
-                    <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={() => { setResetStep(1); setResetCode(""); }}>{t("auth.common.newCode")}</button></p>
+                    <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={resendResetCode} disabled={resetBusy}>{t("auth.common.newCode")}</button></p>
                   </form>
                 ) : (
                   <form onSubmit={confirmReset}>
@@ -1399,7 +1452,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
               <form onSubmit={verifyOtpCode}>
                 <div className="field"><label htmlFor="otp-login-0">{t("auth.common.otpCodeLabel").replace("{phone}", otpPhone)}</label><OtpBoxes idPrefix="otp-login" value={otpCode} onChange={setOtpCode} disabled={otpBusy} autoFocus /></div>
                 <button className="btn" type="submit" style={{ width: "100%" }} disabled={otpBusy}>{otpBusy ? t("auth.common.checking") : t("auth.otp.verifyLoginButton")}</button>
-                <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={() => { setOtpSent(false); setOtpCode(""); }}>{t("auth.common.newCode")}</button></p>
+                <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={resendOtpLogin} disabled={otpBusy}>{t("auth.common.newCode")}</button></p>
               </form>
             )}
           </div>
@@ -1438,7 +1491,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
               <form onSubmit={verifyRegOtp}>
                 <div className="field"><label htmlFor="otp-signup-0">{t("auth.common.otpCodeLabel").replace("{phone}", regPhone)}</label><OtpBoxes idPrefix="otp-signup" value={regCode} onChange={setRegCode} disabled={regBusy} autoFocus /></div>
                 <button className="btn" type="submit" style={{ width: "100%" }} disabled={regBusy}>{regBusy ? t("auth.common.checking") : t("auth.otp.createButton")}</button>
-                <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={() => { setRegSent(false); setRegCode(""); }}>{t("auth.common.newCode")}</button></p>
+                <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={resendRegOtp} disabled={regBusy}>{t("auth.common.newCode")}</button></p>
               </form>
             )}
           </div>
