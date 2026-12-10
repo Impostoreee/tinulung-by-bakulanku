@@ -7,7 +7,7 @@
 //   - APPROVED: dokumen diterima.
 // Setelah update, status driver keseluruhan diturunkan ulang dari
 // dokumen terbarunya (tinulung_refresh_driver_status, migrasi 004):
-// semua 4 wajib APPROVED -> driver APPROVED; ada wajib REJECTED ->
+// semua 5 wajib APPROVED -> driver APPROVED; ada wajib REJECTED ->
 // driver REJECTED; selain itu PENDING. SUSPENDED tidak disentuh.
 // Satu transaksi: update dokumen + turunan status + kembalikan keduanya.
 import { ok, fail, readJson, serializeDriverDocument, serializeDriver, refreshDriverStatus, dbErrorResponse } from "../../../../../../../../lib/tinulung-helpers.js";

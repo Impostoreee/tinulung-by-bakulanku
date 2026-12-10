@@ -2,7 +2,7 @@
 //
 // DEPRECATED (migrasi 004): verifikasi kini PER DOKUMEN lewat
 // POST /admin/drivers/[id]/documents/[docId]/review — status driver
-// diturunkan otomatis dari dokumennya (semua 4 wajib APPROVED ->
+// diturunkan otomatis dari dokumennya (semua 5 wajib APPROVED ->
 // driver APPROVED). Endpoint ini dipertahankan untuk kompatibilitas,
 // tapi TIDAK LAGI menyetujui membabi buta: bila ada dokumen wajib
 // yang belum APPROVED, menjawab 409 + daftar yang kurang (pakai

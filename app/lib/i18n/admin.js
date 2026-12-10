@@ -107,7 +107,7 @@ export const adminDict = {
     // Verifikasi driver (/admin/drivers).
     "adm.drv.title": "Verifikasi driver",
     "adm.drv.lead":
-      "Periksa dan setujui / tolak tiap dokumen. Status driver mengikuti dokumennya: semua 4 dokumen wajib disetujui → driver APPROVED; ada yang ditolak → driver REJECTED sampai mengunggah ulang.",
+      "Periksa dan setujui / tolak tiap dokumen. Status driver mengikuti dokumennya: semua 5 dokumen wajib disetujui → driver APPROVED; ada yang ditolak → driver REJECTED sampai mengunggah ulang.",
     "adm.drv.filterLabel": "Filter status driver",
     "adm.drv.filter.pending": "Menunggu verifikasi",
     "adm.drv.filter.approved": "Disetujui",
@@ -150,7 +150,7 @@ export const adminDict = {
     "adm.drv.suspendBtn": "Tangguhkan driver",
     "adm.drv.suspended": "ditangguhkan.",
     "adm.drv.notAllApproved":
-      "Belum semua dokumen wajib APPROVED — driver belum bisa menerima order (dispatch mensyaratkan keempat dokumen wajib disetujui).",
+      "Belum semua dokumen wajib APPROVED — driver belum bisa menerima order (dispatch mensyaratkan kelima dokumen wajib disetujui).",
     "adm.drv.oldVersions":
       "{n} versi lama dokumen tersimpan sebagai riwayat (upload ulang menimpa status terbaru).",
     // Order live (/admin/orders).
@@ -316,7 +316,7 @@ export const adminDict = {
     "adm.ov.portalDocs": "Documents",
     "adm.drv.title": "Driver verification",
     "adm.drv.lead":
-      "Review and approve / reject each document. Driver status follows the documents: all 4 required documents approved → driver APPROVED; any rejected → driver REJECTED until re-uploaded.",
+      "Review and approve / reject each document. Driver status follows the documents: all 5 required documents approved → driver APPROVED; any rejected → driver REJECTED until re-uploaded.",
     "adm.drv.filterLabel": "Filter by driver status",
     "adm.drv.filter.pending": "Awaiting verification",
     "adm.drv.filter.approved": "Approved",
@@ -359,7 +359,7 @@ export const adminDict = {
     "adm.drv.suspendBtn": "Suspend driver",
     "adm.drv.suspended": "suspended.",
     "adm.drv.notAllApproved":
-      "Not all required documents are APPROVED yet — the driver cannot accept orders yet (dispatch requires all four required documents to be approved).",
+      "Not all required documents are APPROVED yet — the driver cannot accept orders yet (dispatch requires all five required documents to be approved).",
     "adm.drv.oldVersions":
       "{n} older document versions are kept as history (a re-upload overwrites the latest status).",
     "adm.ord.title": "Live orders",

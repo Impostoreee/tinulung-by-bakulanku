@@ -13,7 +13,7 @@ import { tAdmin } from "../../lib/i18n/admin";
 //   POST /admin/drivers/[id]/documents/[docId]/review
 //        { status: APPROVED|REJECTED|EXPIRED, reason? } — REJECTED
 //        wajib disertai alasan. Status driver keseluruhan diturunkan
-//        otomatis dari dokumennya (semua 4 wajib APPROVED -> APPROVED).
+//        otomatis dari dokumennya (semua 5 wajib APPROVED -> APPROVED).
 //   POST /admin/drivers/[id]/suspend — tangguhkan driver (aksi
 //        per-driver yang masih berlaku; SUSPENDED tidak dibuka oleh
 //        turunan dokumen).

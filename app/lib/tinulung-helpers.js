@@ -131,7 +131,7 @@ export function isValidLatLng(lat, lng) {
 // melihat snapshot lengkap (is_admin=true).
 
 // ---------- dokumen driver ----------
-// Jenis dokumen KYC (migrasi 001): 4 wajib + SKCK opsional.
+// Jenis dokumen KYC (migrasi 001): 5 wajib + SKCK opsional.
 export const DOC_TYPES = ["KTP", "SIM", "STNK", "FOTO_KENDARAAN", "FOTO_WAJAH", "SKCK"];
 export const REQUIRED_DOC_TYPES = ["KTP", "SIM", "STNK", "FOTO_KENDARAAN", "FOTO_WAJAH"];
 export const DOC_STATUSES = ["PENDING", "APPROVED", "REJECTED", "EXPIRED"];
