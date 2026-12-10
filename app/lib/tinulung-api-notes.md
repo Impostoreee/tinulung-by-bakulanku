@@ -158,6 +158,19 @@ Semua respons JSON: `{ ok: true, data }` atau `{ ok: false, error, code }`.
   bertentangan di catatan (LIVE 6 Des vs FAILED 3–4 Des): sampai
   pengiriman pertama terverifikasi live, OTP HP dianggap BELUM
   TERBUKTI jalan; Google + email tetap jalur utama.
+- Reset kata sandi (migrasi 007, 10 Des 2026 — BELUM dijalankan ke VPS):
+  3 langkah lewat `POST /auth/password-reset/request` (identifier =
+  email ATAU nomor HP; respons SELALU generik, anti-enumerasi akun),
+  `/verify` (OTP purpose `PASSWORD_RESET`, 6 digit, 5 menit — kode
+  login TIDAK bisa dipakai reset), `/confirm` (token reset acak 32
+  byte, hanya HASH di `tinulung_password_reset_tokens`, 15 menit,
+  sekali pakai). Kata sandi baru divalidasi di server (min 8, cocok
+  dengan konfirmasi, tidak sama dengan lama) lalu `password_hash`
+  diganti (scrypt) dan SEMUA sesi akun dicabut dalam satu transaksi.
+  Akun tanpa nomor HP terdaftar (mis. Google-only) tidak bisa reset
+  lewat jalur ini — butuh nomor HP terdaftar. Token reset hanya di
+  state komponen (bukan localStorage); tidak ada sesi baru yang dibuat
+  — pengguna masuk lagi lewat /masuk.
 
 ## Aturan bisnis yang ditegakkan
 

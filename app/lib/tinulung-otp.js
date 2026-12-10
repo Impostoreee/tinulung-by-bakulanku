@@ -26,6 +26,12 @@ export const OTP_RESEND_COOLDOWN_SECONDS = 60;
 export const OTP_MAX_REQUESTS_PER_HOUR = 5;
 export const OTP_MAX_ATTEMPTS = 5;
 export const OTP_MAX_VERIFY_FAILURES_PER_HOUR = 10;
+export const OTP_PURPOSES = ["LOGIN", "PASSWORD_RESET"];
+
+// Purpose membedakan kode login dan kode reset kata sandi (migrasi 007):
+// kode satu purpose tidak bisa dipakai untuk purpose lain. Rate limit /
+// cooldown dihitung PER PURPOSE supaya permintaan reset tidak memakan
+// kuota login (dan sebaliknya).
 
 function sha256Hex(s) {
   return crypto.createHash("sha256").update(String(s)).digest("hex");
@@ -47,7 +53,11 @@ function otpError(message, status, code) {
 
 // Minta kode OTP baru untuk nomor HP. Mengembalikan { phone, expires_in }
 // — TIDAK PERNAH mengembalikan kode.
-export async function requestOtp(rawPhone) {
+// purpose: 'LOGIN' (default) atau 'PASSWORD_RESET' (migrasi 007).
+export async function requestOtp(rawPhone, purpose = "LOGIN") {
+  if (!OTP_PURPOSES.includes(purpose)) {
+    throw otpError("Purpose OTP tidak dikenal.", 400, "INVALID_PURPOSE");
+  }
   const phone = normalizePhone(rawPhone);
   if (!phone) {
     throw otpError(
@@ -56,12 +66,12 @@ export async function requestOtp(rawPhone) {
       "INVALID_PHONE",
     );
   }
-  // Rate limit: maks 5 kode/jam per nomor.
+  // Rate limit: maks 5 kode/jam per nomor per purpose.
   const recent = await query(
     `SELECT id, created_at FROM tinulung_otp_codes
-      WHERE phone = $1 AND created_at > now() - interval '1 hour'
+      WHERE phone = $1 AND purpose = $2 AND created_at > now() - interval '1 hour'
       ORDER BY created_at DESC`,
-    [phone],
+    [phone, purpose],
   );
   if (recent.rows.length >= OTP_MAX_REQUESTS_PER_HOUR) {
     throw otpError(
@@ -104,8 +114,8 @@ export async function requestOtp(rawPhone) {
   }
   await query(
     `INSERT INTO tinulung_otp_codes (phone, code_hash, purpose, expires_at)
-     VALUES ($1, $2, 'LOGIN', now() + interval '${OTP_TTL_SECONDS} seconds')`,
-    [phone, sha256Hex(code)],
+     VALUES ($1, $2, $3, now() + interval '${OTP_TTL_SECONDS} seconds')`,
+    [phone, sha256Hex(code), purpose],
   );
   return { phone, channel: sent?.channel ?? "whatsapp", expires_in: OTP_TTL_SECONDS };
 }
@@ -113,18 +123,22 @@ export async function requestOtp(rawPhone) {
 // Verifikasi kode OTP. Berhasil -> kode ditandai verified_at (sekali pakai)
 // dan mengembalikan { phone }. Gagal -> attempts +1; kode ditutup bila
 // attempts mencapai maks atau sudah kedaluwarsa.
-export async function verifyOtp(rawPhone, rawCode) {
+// purpose harus sama dengan saat kode diminta ('LOGIN' / 'PASSWORD_RESET').
+export async function verifyOtp(rawPhone, rawCode, purpose = "LOGIN") {
+  if (!OTP_PURPOSES.includes(purpose)) {
+    throw otpError("Purpose OTP tidak dikenal.", 400, "INVALID_PURPOSE");
+  }
   const phone = normalizePhone(rawPhone);
   const code = String(rawCode ?? "").replace(/\D/g, "");
   if (!phone || code.length !== 6) {
     throw otpError("Nomor HP dan kode 6 digit wajib diisi.", 400, "INVALID_BODY");
   }
-  // Rate limit verifikasi: maks 10 percobaan gagal/jam per nomor.
+  // Rate limit verifikasi: maks 10 percobaan gagal/jam per nomor per purpose.
   const failures = await query(
     `SELECT COALESCE(SUM(attempts), 0)::int AS total
        FROM tinulung_otp_codes
-      WHERE phone = $1 AND created_at > now() - interval '1 hour'`,
-    [phone],
+      WHERE phone = $1 AND purpose = $2 AND created_at > now() - interval '1 hour'`,
+    [phone, purpose],
   );
   if (Number(failures.rows[0]?.total ?? 0) >= OTP_MAX_VERIFY_FAILURES_PER_HOUR) {
     throw otpError(
@@ -135,9 +149,9 @@ export async function verifyOtp(rawPhone, rawCode) {
   }
   const { rows } = await query(
     `SELECT * FROM tinulung_otp_codes
-      WHERE phone = $1 AND verified_at IS NULL AND expires_at > now()
+      WHERE phone = $1 AND purpose = $2 AND verified_at IS NULL AND expires_at > now()
       ORDER BY created_at DESC LIMIT 1`,
-    [phone],
+    [phone, purpose],
   );
   const session = rows[0];
   if (!session) {

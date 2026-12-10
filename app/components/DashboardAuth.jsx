@@ -22,7 +22,11 @@ import {
 // localStorage 'tinulung-session' / 'tinulung-account' yang tersisa hanya
 // cache tampilan (nama/email/HP untuk header) — bukan bukti login.
 // Jalur masuk: Google, email + kata sandi (min 8 karakter), atau OTP
-// nomor HP lewat WhatsApp (kode 6 digit, 5 menit).
+// nomor HP lewat WhatsApp (kode 6 digit, 5 menit). Reset kata sandi:
+// tautan "Lupa kata sandi?" membuka panel 3 langkah (minta kode OTP
+// WhatsApp -> verifikasi -> kata sandi baru, migrasi 007) — lihat
+// app/lib/tinulung-password-reset.js. Akun Google-only (tanpa kata sandi)
+// bisa reset lewat jalur ini juga, asal punya nomor HP terdaftar.
 // CATATAN: akun lokal lama (hanya di localStorage, belum terdaftar di
 // server) harus daftar ulang — kata sandi lama tidak tersimpan di server.
 export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
@@ -43,6 +47,19 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
   const [otpCode, setOtpCode] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [otpBusy, setOtpBusy] = useState(false);
+  // Reset kata sandi (3 langkah: minta kode -> verifikasi OTP -> kata sandi
+  // baru). Token reset hanya disimpan di state komponen (bukan localStorage)
+  // dan hanya hidup selama panel ini terbuka.
+  const [showReset, setShowReset] = useState(false);
+  const [resetStep, setResetStep] = useState(1);
+  const [resetIdentifier, setResetIdentifier] = useState("");
+  const [resetCode, setResetCode] = useState("");
+  const [resetToken, setResetToken] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [newPasswordConfirm, setNewPasswordConfirm] = useState("");
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetDone, setResetDone] = useState(false);
+  const resetIdRef = useRef(null);
 
   // Cache tampilan saja (bukan bukti login — sesi ada di cookie httpOnly).
   function saveSession(name, emailValue, hpValue, via) {
@@ -160,6 +177,72 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
     saveSession(u.name || u.phone, u.email || "", u.phone || "", "otp");
   }
 
+  // --- Reset kata sandi (migrasi 007) ---
+  // Langkah 1: minta kode reset ke email/nomor HP akun. Respons server
+  // SELALU generik (akun ada/tidak ada sama saja) — tampilkan apa adanya.
+  async function requestResetCode(e) {
+    e.preventDefault();
+    if (!resetIdentifier.trim()) { setMsg("Isi email atau nomor HP akunmu dulu."); return; }
+    setResetBusy(true);
+    setMsg("Meminta kode reset…");
+    const r = await postAuth("/auth/password-reset/request", { identifier: resetIdentifier.trim() });
+    setResetBusy(false);
+    if (!r.ok) { setMsg(r.error || "Tidak bisa meminta kode reset. Coba lagi."); return; }
+    setResetStep(2);
+    setMsg(r.data?.message || "Kode reset dikirim bila akun itu ada. Berlaku 5 menit.");
+  }
+
+  // Langkah 2: verifikasi OTP reset -> terima token reset sekali pakai.
+  async function verifyResetCode(e) {
+    e.preventDefault();
+    if (resetCode.replace(/\D/g, "").length !== 6) { setMsg("Kode reset 6 digit."); return; }
+    setResetBusy(true);
+    setMsg("Memeriksa kode reset…");
+    const r = await postAuth("/auth/password-reset/verify", { identifier: resetIdentifier.trim(), code: resetCode });
+    setResetBusy(false);
+    if (!r.ok || !r.data?.reset_token) { setMsg(r.error || "Kode salah. Periksa lagi."); return; }
+    setResetToken(r.data.reset_token);
+    setResetStep(3);
+    setMsg("Kode benar. Masukkan kata sandi baru.");
+  }
+
+  // Langkah 3: kata sandi baru (2x). Server yang memvalidasi; klien hanya
+  // menampilkan aturan. Berhasil -> semua sesi lama dicabut server.
+  function resetStrength(pw) {
+    return {
+      len: pw.length >= 8,
+      mix: /[A-Za-z]/.test(pw) && /\d/.test(pw),
+    };
+  }
+
+  async function confirmReset(e) {
+    e.preventDefault();
+    if (newPassword.length < 8) { setMsg("Kata sandi baru minimal 8 karakter."); return; }
+    if (newPassword !== newPasswordConfirm) { setMsg("Konfirmasi kata sandi tidak cocok."); return; }
+    setResetBusy(true);
+    setMsg("Mengubah kata sandi…");
+    const r = await postAuth("/auth/password-reset/confirm", {
+      reset_token: resetToken,
+      password: newPassword,
+      password_confirm: newPasswordConfirm,
+    });
+    setResetBusy(false);
+    if (!r.ok) { setMsg(r.error || "Kata sandi gagal diubah. Coba lagi."); return; }
+    setResetToken("");
+    setResetDone(true);
+    setMsg(r.data?.message || "Kata sandi berhasil diubah. Masuk dengan kata sandi baru.");
+  }
+
+  function closeReset() {
+    setShowReset(false);
+    setResetStep(1);
+    setResetCode("");
+    setResetToken("");
+    setNewPassword("");
+    setNewPasswordConfirm("");
+    setResetDone(false);
+  }
+
   return (
     <div className="auth-wrap">
       <img src="/tinulung-logo-hd.png" alt="Tinulung" className="auth-logo" />
@@ -193,8 +276,9 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
                 type="button"
                 className="link-btn"
                 onClick={() => {
-                  setShowOtp(true);
-                  setTimeout(() => otpPhoneRef.current && otpPhoneRef.current.focus(), 50);
+                  setShowReset(true);
+                  setShowOtp(false);
+                  setTimeout(() => resetIdRef.current && resetIdRef.current.focus(), 50);
                 }}
               >
                 Lupa kata sandi?
@@ -211,7 +295,49 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
         </form>
         {isLogin && (
           <div style={{ marginTop: "1rem", borderTop: "1px solid #e5e9f2", paddingTop: "1rem" }}>
-            {!showOtp ? (
+            {showReset ? (
+              // Panel reset kata sandi (3 langkah). Terpisah dari masuk OTP:
+              // reset mengganti kata sandi, masuk OTP tidak.
+              <div>
+                <p style={{ fontWeight: 700, marginTop: 0 }}>Reset kata sandi</p>
+                {resetDone ? (
+                  <>
+                    <p>Kata sandi berhasil diubah. Semua perangkat lain keluar otomatis — masuk lagi dengan kata sandi baru.</p>
+                    <button type="button" className="btn" style={{ width: "100%" }} onClick={closeReset}>
+                      Masuk dengan kata sandi baru
+                    </button>
+                  </>
+                ) : resetStep === 1 ? (
+                  <form onSubmit={requestResetCode}>
+                    <p style={{ fontSize: "0.9rem" }}>Masukkan email atau nomor HP akunmu. Kode reset dikirim lewat WhatsApp ke nomor HP yang terdaftar di akun itu.</p>
+                    <div className="field"><label>Email atau nomor HP</label><input ref={resetIdRef} value={resetIdentifier} onChange={(e) => setResetIdentifier(e.target.value)} placeholder="email@contoh.id atau 0812xxxx" inputMode="email" /></div>
+                    <button className="btn" type="submit" style={{ width: "100%" }} disabled={resetBusy}>{resetBusy ? "Mengirim…" : "Kirim kode reset"}</button>
+                  </form>
+                ) : resetStep === 2 ? (
+                  <form onSubmit={verifyResetCode}>
+                    <p style={{ fontSize: "0.9rem" }}>Kode reset 6 digit dikirim lewat WhatsApp — berlaku 5 menit. Bila akun itu tidak punya nomor HP terdaftar, kode tidak akan sampai; hubungi dukungan Tinulung.</p>
+                    <div className="field"><label>Kode reset (6 digit)</label><input value={resetCode} onChange={(e) => setResetCode(e.target.value)} placeholder="••••••" inputMode="numeric" maxLength={6} /></div>
+                    <button className="btn" type="submit" style={{ width: "100%" }} disabled={resetBusy}>{resetBusy ? "Memeriksa…" : "Verifikasi kode"}</button>
+                    <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={() => { setResetStep(1); setResetCode(""); }}>Minta kode baru</button></p>
+                  </form>
+                ) : (
+                  <form onSubmit={confirmReset}>
+                    <p style={{ fontSize: "0.9rem" }}>Kata sandi baru berlaku 15 menit sejak kode diverifikasi.</p>
+                    <div className="field"><label>Kata sandi baru</label><input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} /></div>
+                    <div className="field"><label>Ulangi kata sandi baru</label><input type="password" value={newPasswordConfirm} onChange={(e) => setNewPasswordConfirm(e.target.value)} /></div>
+                    <ul style={{ fontSize: "0.85rem", margin: "0 0 0.75rem", paddingLeft: "1.25rem", color: "#5b6b8c" }}>
+                      <li>{resetStrength(newPassword).len ? "✓" : "•"} Minimal 8 karakter</li>
+                      <li>{resetStrength(newPassword).mix ? "✓" : "•"} Ada huruf dan angka</li>
+                      <li>{newPassword && newPassword === newPasswordConfirm ? "✓" : "•"} Kedua kolom sama</li>
+                    </ul>
+                    <button className="btn" type="submit" style={{ width: "100%" }} disabled={resetBusy}>{resetBusy ? "Mengubah…" : "Ubah kata sandi"}</button>
+                  </form>
+                )}
+                {!resetDone && (
+                  <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={closeReset}>Batal, kembali masuk</button></p>
+                )}
+              </div>
+            ) : !showOtp ? (
               <button type="button" className="btn btn-ghost" style={{ width: "100%" }} onClick={() => setShowOtp(true)}>
                 Masuk pakai nomor HP (OTP WhatsApp)
               </button>
