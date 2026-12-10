@@ -14,8 +14,8 @@ import { useLanguage } from "./LanguageProvider";
 //
 // Props:
 // - pickupPlace / destPlace / route: seperti TomTomMap
-// - pickMode: "pickup" | "dest" | "stop:N" | null — bila aktif, ketukan
-//   di peta memilih titik itu (geocoding balik TomTom).
+// - pickMode: "pickup" | "dest" | null — bila aktif, ketukan di peta
+//   memilih titik itu (geocoding balik TomTom).
 // - onPickMode(mode): ganti mode pilih-dari-peta.
 // - onPlacePicked(which, place): place = { label, short, lat, lon }.
 // - onTextPicked(which, text): untuk riwayat lama tanpa koordinat —
@@ -91,7 +91,7 @@ export default function OrderMapPanel({
       )}
       {pickMode && (
         <div className="pick-hint">
-          {t("dash.mappanel.pickHint").replace("{which}", pickMode === "pickup" ? t("dash.mappanel.pickup") : typeof pickMode === "string" && pickMode.startsWith("stop:") ? t("order.stopLabel").replace("{n}", String(Number(pickMode.slice(5)) + 1)) : t("dash.mappanel.dest"))}
+          {t("dash.mappanel.pickHint").replace("{which}", pickMode === "pickup" ? t("dash.mappanel.pickup") : t("dash.mappanel.dest"))}
           <button type="button" onClick={() => onPickMode(null)}>{t("dash.common.cancel")}</button>
         </div>
       )}

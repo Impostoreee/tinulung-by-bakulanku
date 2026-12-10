@@ -98,9 +98,6 @@ function OrdersBody({ pin }) {
         <div className="card" key={o.id} style={{ marginBottom: "1rem" }}>
           <p><strong>{o.id}</strong> — {statusLabel(o.status, lang)}</p>
           <p>{o.service_type || ""} {o.variant ? `· ${o.variant}` : ""} · {o.pickup_address || ""} → {o.destination_address || ""}</p>
-          {Array.isArray(o.stops) && o.stops.length > 0 && (
-            <p>{o.stops.map((st, i) => `${t("order.stopLabel").replace("{n}", String(i + 1))}: ${st.address || "—"}`).join(" · ")}</p>
-          )}
           <p>{formatDateTime(o.created_at, lang)} · {t("adm.ord.pay")} {o.payment_method || "—"}</p>
           {o.driver_id && <DriverBadge order={o} />}
           <button type="button" className="btn btn-ghost" onClick={() => toggleDetail(o)}>
@@ -112,9 +109,6 @@ function OrdersBody({ pin }) {
               <p>{t("adm.ord.passenger")}: {detail.customer_name || "—"} · {maskPhone(detail.customer_phone)}</p>
               {detail.driver_id ? <DriverBadge order={detail} /> : <p>{t("adm.ord.driver")}: {t("adm.ord.driverNone")}</p>}
               <p>{t("adm.ord.pickup")}: {detail.pickup_address || "—"}</p>
-              {Array.isArray(detail.stops) && detail.stops.length > 0 && (
-                <p>{t("order.stops")}: {detail.stops.map((st, i) => `${i + 1}. ${st.address || "—"}`).join(" · ")}</p>
-              )}
               <p>{t("adm.ord.destination")}: {detail.destination_address || "—"}</p>
               <p>{t("adm.ord.distance")}: {detail.distance_km != null ? `${detail.distance_km} km` : "—"}{detail.duration_min != null ? ` · ±${detail.duration_min} ${t("adm.ord.minutes")}` : ""}</p>
               <p>{t("adm.ord.total")}: {detail.total_fare != null ? `Rp${Number(detail.total_fare).toLocaleString("id-ID")}` : "—"}</p>

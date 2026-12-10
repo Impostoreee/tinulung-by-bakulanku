@@ -83,15 +83,6 @@ export default function DriverOfferCard({ onRespond }) {
             <p style={{ margin: "0.25rem 0" }}>
               {o.pickup_address || "—"} → {o.destination_address || "—"}
             </p>
-            {Array.isArray(o.stops) && o.stops.length > 0 && (
-              <div style={{ margin: "0.25rem 0", paddingLeft: "0.75rem", borderLeft: "3px solid #f97316" }}>
-                {o.stops.map((st, i) => (
-                  <p key={i} style={{ margin: "0.15rem 0" }}>
-                    {t("order.stopLabel").replace("{n}", String(i + 1))}: {st.address || "—"}
-                  </p>
-                ))}
-              </div>
-            )}
             <p style={{ margin: "0.25rem 0" }}>
               {o.distance_km != null ? t("dash.offer.distance").replace("{km}", String(o.distance_km).replace(".", ",")) : ""}
               {t("dash.offer.fare")}<strong>{o.total_fare != null ? rupiah(o.total_fare) : "—"}</strong>

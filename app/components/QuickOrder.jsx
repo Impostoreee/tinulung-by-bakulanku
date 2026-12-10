@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { SERVICES, totalFare, rupiah } from "../lib/fares";
 import { PROMOS, findPromo, promoAppliesToService, promoMeetsMinOrder, calculateDiscount, SERVICE_KEY_TO_LABEL } from "../lib/promos";
-import { routeVia, locateMe } from "../lib/tomtom";
+import { routeBetween, locateMe } from "../lib/tomtom";
 import { apiFetch, fetchMySession, formatDateTime } from "../lib/tinulung-api";
 import { getSession } from "../lib/dashboard";
 import { fetchSavedPlaces } from "./savedPlaces";
@@ -327,7 +327,6 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     ro.observe(el);
     const fro = new ResizeObserver(() => { updateFooter(); apply(); });
     if (footerRef.current) fro.observe(footerRef.current);
-
     // Ukur ulang juga saat viewport berubah (toolbar Safari muncul/
     // hilang mengubah 100dvh dan safe-area, tapi TIDAK mengubah
     // ukuran sheet — ResizeObserver saja tidak menangkapnya).
@@ -341,22 +340,6 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
       vv?.removeEventListener("resize", apply);
     };
   }, [step]);
-
-  // Ukur tinggi kartu alamat (berubah bila ada pemberhentian) ->
-  // --qo-addr-h di stage; tombol Gelap di peta memakai var ini.
-  useEffect(() => {
-    if (step !== 4) return;
-    const card = addrCardRef.current;
-    if (!card) return;
-    const applyAddrH = () => {
-      const h = card.offsetHeight || 0;
-      if (h > 0) card.closest(".qo-uber")?.style.setProperty("--qo-addr-h", `${h}px`);
-    };
-    applyAddrH();
-    const aro = new ResizeObserver(applyAddrH);
-    aro.observe(card);
-    return () => aro.disconnect();
-  }, [step, stops.length]);
   function sheetHandlePointerDown(e) {
     sheetDragRef.current = { startY: e.clientY, startOffset: sheetExpandedRef.current ? 0 : sheetCollapsedRef.current, dy: 0, lastY: e.clientY, lastT: performance.now(), velocity: 0, pointerId: e.pointerId };
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* abaikan */ }
@@ -400,12 +383,6 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   const [destPlace, setDestPlace] = useState(hasInitialDest
     ? { label: initialRoute.dest.label, short: initialRoute.dest.label, lat: initialRoute.dest.lat, lon: initialRoute.dest.lon }
     : null);
-  // Pemberhentian / multi-stop (Andrea 11 Des 03:38 WIB): maks 5,
-  // tiap stop { text, place } seperti jemput/tujuan (place =
-  // { label, short, lat, lon } atau null bila belum dipilih).
-  const [stops, setStops] = useState([]);
-  const stopInputRefs = useRef([]);
-  const addrCardRef = useRef(null);
   const [route, setRoute] = useState(null);
   const [auto, setAuto] = useState({ status: "idle", km: null, minutes: null });
   const [km, setKm] = useState(5);
@@ -603,23 +580,15 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // PERNAH selesai — status macet di "loading", kartu layanan langkah 4
   // macet di skeleton, dan km macet di jarak contoh. Sekarang benar:
   // abaikan hasil hanya bila efeknya sudah dibatalkan.
-  // Titik rute lengkap: jemput -> pemberhentian (yang sudah terpetakan)
-  // -> tujuan. Kunci waypoint berubah hanya bila koordinat berubah
-  // (mengetik teks stop tidak memicu hitung ulang rute).
-  const waypointPlaces = useMemo(() => {
-    if (!pickupPlace || !destPlace) return null;
-    return [pickupPlace, ...stops.map((st) => st.place).filter(Boolean), destPlace];
-  }, [pickupPlace, destPlace, stops]);
-  const waypointKey = waypointPlaces ? waypointPlaces.map((pl) => `${pl.lat},${pl.lon}`).join("|") : "";
   useEffect(() => {
-    if (!waypointPlaces) {
+    if (!pickupPlace || !destPlace) {
       setRoute(null);
       setAuto({ status: "idle", km: null, minutes: null });
       return;
     }
     let cancelled = false;
     setAuto({ status: "loading", km: null, minutes: null });
-    routeVia(waypointPlaces)
+    routeBetween(pickupPlace, destPlace)
       .then((r) => {
         if (cancelled) return;
         if (!r) {
@@ -636,7 +605,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     return () => {
       cancelled = true;
     };
-  }, [waypointKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pickupPlace, destPlace]);
 
   // Cek sesi pelanggan saat masuk langkah 4, supaya prompt "Masuk dulu"
   // tampil sebelum tombol pesan ditekan (bukan sesudah order gagal).
@@ -691,13 +660,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // langkah 4) setelah kembali ke langkah 1.
   useEffect(() => {
     if (step === 1 && focusTarget) {
-      const el = focusTarget === "pickup"
-        ? pickupInputRef.current
-        : focusTarget === "dest"
-          ? destInputRef.current
-          : focusTarget.startsWith("stop:")
-            ? stopInputRefs.current[Number(focusTarget.slice(5))]
-            : null;
+      const el = focusTarget === "pickup" ? pickupInputRef.current : destInputRef.current;
       if (el) el.focus();
       setFocusTarget(null);
     }
@@ -709,9 +672,6 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
       setPickupPlace(place);
       // Setelah jemput dipilih, fokus pindah ke kolom tujuan (Uber).
       destInputRef.current?.focus();
-    } else if (typeof which === "string" && which.startsWith("stop:")) {
-      const i = Number(which.slice(5));
-      setStops((prev) => prev.map((st, j) => (j === i ? { text: place.short, place } : st)));
     } else {
       setDest(place.short);
       setDestPlace(place);
@@ -721,39 +681,18 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     if (which === "pickup") {
       setPickup(text);
       setPickupPlace(null);
-    } else if (typeof which === "string" && which.startsWith("stop:")) {
-      const i = Number(which.slice(5));
-      setStops((prev) => prev.map((st, j) => (j === i ? { text, place: null } : st)));
     } else {
       setDest(text);
       setDestPlace(null);
     }
-  }
-  // Tambah pemberhentian kosong (maks 5) lalu buka langkah 1 dengan
-  // fokus di kolom stop itu — pengisian alamat memakai mesin yang
-  // sama dengan jemput/tujuan (saran TomTom / pilih dari peta).
-  function addStop() {
-    if (stops.length >= 5) return;
-    const i = stops.length;
-    setStops((prev) => [...prev, { text: "", place: null }]);
-    setFocusTarget(`stop:${i}`);
-    setStep(1);
-  }
-  function removeStop(i) {
-    setStops((prev) => prev.filter((_, j) => j !== i));
   }
 
   // ---- Validasi per langkah ----
   // Langkah 1: "Lanjut" aktif hanya bila jemput & tujuan TERPETAKAN
   // (tempat terpilih dari saran/peta). Teks bebas tanpa koordinat tidak
   // cukup — jarak TomTom dan order butuh koordinat.
-  const stopsReady = stops.every((st) => st.place);
-  const step1Ready = Boolean(pickupPlace && destPlace && stopsReady);
-  const step1Hint = !pickupPlace || !destPlace
-    ? t("order.step1Hint")
-    : !stopsReady
-      ? t("order.stopsHint")
-      : null;
+  const step1Ready = Boolean(pickupPlace && destPlace);
+  const step1Hint = !pickupPlace || !destPlace ? t("order.step1Hint") : null;
 
   const guestDigits = guestPhone.replace(/\D/g, "");
   const step2Ready = who === "me" || (guestName.trim().length > 0 && guestDigits.length >= 9);
@@ -848,7 +787,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // Validasi akhir di langkah 4 (sebelum POST order).
   function validateStep4() {
     if (svc.comingSoon) return t("order.valSoon");
-    if (!step1Ready) return stopsReady ? t("order.valRoute") : t("order.stopsHint");
+    if (!step1Ready) return t("order.valRoute");
     if (svcId === "dhemat") {
       if (km > 15) return t("order.valDhematDistance");
       const w = Number(weightKg);
@@ -930,13 +869,6 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
       destination_address: destPlace.label || dest,
       destination_lat: destPlace.lat,
       destination_lng: destPlace.lon,
-      // Pemberhentian (maks 5): alamat + koordinat tiap stop yang
-      // sudah terpetakan; server menyimpan + driver melihatnya.
-      stops: stops.filter((st) => st.place).map((st) => ({
-        address: st.place.label || st.text,
-        lat: st.place.lat,
-        lng: st.place.lon,
-      })),
       distance_km: Math.round(km * 10) / 10,
       duration_min: auto.minutes ?? null,
       payment_method: PAYMENT_VALUE[pay],
@@ -1150,61 +1082,32 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
               kembali kini menempel di sheet (qo-sheet-back) dan ikut
               naik-turun bersama sheet — seperti contoh Gojek
               (Andrea 11 Des 02:15 WIB: jangan 3 chip, cukup 1). */}
-          {/* Kartu alamat lonjong kecil ala Gojek (Andrea 11 Des
-              03:38 WIB): pill, bukan kotak; baris jemput (panah naik
-              hijau), pemberhentian (angka oranye, maks 5), tujuan
-              (titik oranye). Ketuk baris untuk ubah titik itu di
-              langkah 1; tombol "+ Tambah" di kanan menambah stop. */}
-          <div className="qo-addr-card" ref={addrCardRef}>
-            <div className="qo-addr-rows">
-              <button
-                type="button"
-                className="qo-addr-row"
-                onClick={() => { setFocusTarget("pickup"); setStep(1); }}
-              >
-                <span className="qo-addr-icon qo-addr-icon--pickup" aria-hidden="true">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
-                </span>
-                <span className="qo-addr-text">{pickup || t("order.mapPickerPickup")}</span>
-              </button>
-              {stops.map((st, i) => (
-                <div className="qo-addr-stop" key={i}>
-                  <button
-                    type="button"
-                    className="qo-addr-row"
-                    onClick={() => { setFocusTarget(`stop:${i}`); setStep(1); }}
-                    aria-label={t("order.stopLabel").replace("{n}", String(i + 1))}
-                  >
-                    <span className="qo-addr-icon qo-addr-icon--stop" aria-hidden="true">{i + 1}</span>
-                    <span className="qo-addr-text">{st.place ? (st.place.short || st.text) : t("order.stopPlaceholder")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="qo-addr-x"
-                    onClick={() => removeStop(i)}
-                    aria-label={t("order.removeStop").replace("{n}", String(i + 1))}
-                  >
-                    ✕
-                  </button>
-                </div>
-              ))}
-              <button
-                type="button"
-                className="qo-addr-row"
-                onClick={() => { setFocusTarget("dest"); setStep(1); }}
-              >
-                <span className="qo-addr-icon qo-addr-icon--dest" aria-hidden="true" />
-                <span className="qo-addr-text">{dest || t("order.mapPickerDest")}</span>
-              </button>
-            </div>
-            {stops.length < 5 && (
-              <button type="button" className="qo-addr-add" onClick={addStop} aria-label={t("order.addStopFull")}>
-                <span className="qo-addr-add-plus" aria-hidden="true">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
-                </span>
-                {t("order.addStop")}
-              </button>
-            )}
+          {/* Kartu alamat di atas peta ala Gojek (Andrea 11 Des
+              01:58 WIB): baris jemput (ikon panah naik hijau) dan
+              baris tujuan (titik oranye), ketuk baris untuk ubah
+              titik itu di langkah 1. Tetap biru Tinulung untuk
+              aksen lain; kartu putih di atas peta. */}
+          <div className="qo-addr-card">
+            <button
+              type="button"
+              className="qo-addr-row"
+              onClick={() => { setFocusTarget("pickup"); setStep(1); }}
+            >
+              <span className="qo-addr-icon qo-addr-icon--pickup" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+              </span>
+              <span className="qo-addr-text">{pickup || t("order.mapPickerPickup")}</span>
+              <ServiceIcon name="chevron" size={16} />
+            </button>
+            <button
+              type="button"
+              className="qo-addr-row"
+              onClick={() => { setFocusTarget("dest"); setStep(1); }}
+            >
+              <span className="qo-addr-icon qo-addr-icon--dest" aria-hidden="true" />
+              <span className="qo-addr-text">{dest || t("order.mapPickerDest")}</span>
+              <ServiceIcon name="chevron" size={16} />
+            </button>
           </div>
         </div>
       )}
@@ -1238,36 +1141,6 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                 { icon: "pin", label: t("order.pickFromMap"), onClick: () => setMapPicker("dest") },
               ]}
             />
-            {stops.map((st, i) => (
-              <div className="qo-stop-field" key={i}>
-                <AddressInput variant="uber" label={t("order.stopLabel").replace("{n}", String(i + 1))} icon="square"
-                  inputRef={(el) => { stopInputRefs.current[i] = el; }}
-                  ariaLabel={t("order.stopLabel").replace("{n}", String(i + 1))}
-                  value={st.text}
-                  onChange={(v) => { setStops((prev) => prev.map((s2, j) => (j === i ? { text: v, place: null } : s2))); }}
-                  onSelect={(pl) => placePicked(`stop:${i}`, pl)}
-                  placeholder={t("order.stopPlaceholder")}
-                  saved={savedPlaces} onSavedSelect={(pl) => placePicked(`stop:${i}`, { label: pl.address, short: pl.address, lat: pl.lat, lon: pl.lng })}
-                  footerRows={[
-                    { icon: "pin", label: t("order.pickFromMap"), onClick: () => setMapPicker(`stop:${i}`) },
-                  ]}
-                />
-                <button
-                  type="button"
-                  className="qo-stop-x"
-                  onClick={() => removeStop(i)}
-                  aria-label={t("order.removeStop").replace("{n}", String(i + 1))}
-                >
-                  ✕
-                </button>
-              </div>
-            ))}
-            {stops.length < 5 && (
-              <button type="button" className="btn btn-ghost btn-block" onClick={addStop}>
-                + {t("order.addStopFull")}
-              </button>
-            )}
-            {stops.length >= 5 && <p className="sheet-hint">{t("order.stopsMax")}</p>}
           </div>
           <WhenWhoChips
             whenLabel={whenChipLabel}
@@ -1919,7 +1792,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
         <div className="qo-map-picker" role="dialog" aria-modal="true" aria-label={t("order.pickFromMap")}>
           <div className="qo-map-picker-bar">
             <button type="button" className="btn btn-ghost" onClick={() => setMapPicker(null)}>{t("common.cancel")}</button>
-            <strong>{t("order.mapPickerTitle").replace("{which}", mapPicker === "pickup" ? t("order.mapPickerPickup") : typeof mapPicker === "string" && mapPicker.startsWith("stop:") ? t("order.stopLabel").replace("{n}", String(Number(mapPicker.slice(5)) + 1)) : t("order.mapPickerDest"))}</strong>
+            <strong>{t("order.mapPickerTitle").replace("{which}", mapPicker === "pickup" ? t("order.mapPickerPickup") : t("order.mapPickerDest"))}</strong>
             <span className="qo-map-picker-spacer" aria-hidden="true" />
           </div>
           <OrderMapPanel
@@ -1934,7 +1807,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             darkOnly
             height="100%"
           />
-          <p className="qo-map-picker-hint">{t("order.mapPickerHint").replace("{which}", mapPicker === "pickup" ? t("order.mapPickerPickup") : typeof mapPicker === "string" && mapPicker.startsWith("stop:") ? t("order.stopLabel").replace("{n}", String(Number(mapPicker.slice(5)) + 1)) : t("order.mapPickerDest"))}</p>
+          <p className="qo-map-picker-hint">{t("order.mapPickerHint").replace("{which}", mapPicker === "pickup" ? t("order.mapPickerPickup") : t("order.mapPickerDest"))}</p>
         </div>
       )}
     </div>

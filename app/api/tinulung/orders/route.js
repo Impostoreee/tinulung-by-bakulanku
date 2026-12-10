@@ -51,23 +51,6 @@ export async function POST(request) {
   if (!body.pickup_address || !body.destination_address) {
     return fail(serverErr(lang, "srv.order.invalid_address"), 400, "INVALID_ADDRESS");
   }
-  // Pemberhentian / multi-stop (maks 5, Andrea 11 Des 03:38 WIB):
-  // tiap stop wajib alamat + koordinat valid; disimpan apa adanya
-  // (JSONB) supaya driver + admin + pelanggan melihat rute yang sama.
-  const rawStops = body.stops == null ? [] : body.stops;
-  if (!Array.isArray(rawStops) || rawStops.length > 5) {
-    return fail(serverErr(lang, "srv.order.invalid_stops"), 400, "INVALID_STOPS");
-  }
-  const stops = [];
-  for (const st of rawStops) {
-    const addr = st && typeof st.address === "string" ? st.address.trim() : "";
-    const lat = st ? Number(st.lat) : NaN;
-    const lng = st ? Number(st.lng) : NaN;
-    if (!addr || !isValidLatLng(lat, lng)) {
-      return fail(serverErr(lang, "srv.order.invalid_stops"), 400, "INVALID_STOPS");
-    }
-    stops.push({ address: addr, lat, lng });
-  }
   const distanceKm = Number(body.distance_km);
   if (!Number.isFinite(distanceKm) || distanceKm <= 0) {
     return fail(serverErr(lang, "srv.order.invalid_distance"), 400, "INVALID_DISTANCE");
@@ -211,8 +194,8 @@ export async function POST(request) {
           distance_km, duration_min, fare_snapshot, total_fare,
           payment_method, status, version,
           store_name, shopping_list, goods_estimate, package_weight_kg,
-          guest_name, guest_phone, scheduled_at, stops)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,1,$18,$19,$20,$21,$22,$23,$24,$25)
+          guest_name, guest_phone, scheduled_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,1,$18,$19,$20,$21,$22,$23,$24)
        RETURNING *`,
       [
         customer.id,
@@ -239,7 +222,6 @@ export async function POST(request) {
         guestNameSet ? guestName : null,
         guestPhoneSet ? guestPhone : null,
         scheduledAt,
-        JSON.stringify(stops),
       ],
     );
     return rows[0];
