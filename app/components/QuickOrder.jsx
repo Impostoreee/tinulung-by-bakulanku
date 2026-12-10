@@ -1424,13 +1424,6 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           </div>
             <div ref={sheetFullRef} className="qo-sheet-full">
           <h2 className="qo-sheet-title">{t("order.chooseService")}</h2>
-          <WhenWhoChips
-            whenLabel={whenChipLabel}
-            whoLabel={whoChipLabel}
-            onWhen={() => openSchedule(4)}
-            onWho={() => setRiderOverlay(true)}
-            t={t}
-          />
 
           {/* Filter kategori + jarak perkiraan: hanya bila semua layanan
               tampil (tanpa initialService) dan showOrderOptions aktif.
@@ -1609,6 +1602,12 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
         <div ref={footerRef} className="qo-book-footer">
           <button type="button" className={`qo-book-cal${when === "scheduled" && schedDt ? " on" : ""}`} onClick={() => openSchedule(4)} aria-label={t("order.scheduleTitle")} disabled={submitting}>
             <ServiceIcon name="calendar" size={22} />
+          </button>
+          {/* "Untuk saya" pindah ke footer sebagai ikon saja (Andrea
+              11 Des 02:47 WIB): sejajar chip kalender, tanpa teks;
+              biru bila pesan untuk orang lain. */}
+          <button type="button" className={`qo-book-cal qo-book-who${who !== "me" ? " on" : ""}`} onClick={() => setRiderOverlay(true)} aria-label={whoChipLabel} disabled={submitting}>
+            <ServiceIcon name="user" size={22} />
           </button>
           {selectedUnavailable ? (
             <button type="button" className="btn qo-order-off qo-book-btn" disabled>

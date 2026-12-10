@@ -710,9 +710,9 @@ a.hl-row { border-bottom: 1px solid var(--line); }
 .qo-book-cal { flex: none; width: 52px; height: 52px; border-radius: 50%; border: 1.5px solid var(--line); background: #fff; color: var(--blue1); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .qo-book-cal.on { background: var(--blue1); border-color: var(--blue1); color: #fff; }
 .qo-book-cal:disabled { opacity: 0.5; cursor: default; }
-.qo-book-btn { flex: 1; display: flex; align-items: center; gap: 0.75rem; }
-.qo-book-label { font-weight: 700; }
-.qo-book-total { margin-left: auto; font-weight: 800; }
+.qo-book-btn { flex: 1; display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+.qo-book-label { font-weight: 700; white-space: nowrap; }
+.qo-book-total { margin-left: auto; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qo-book-arrow { flex: none; width: 32px; height: 32px; border-radius: 50%; background: #fff; color: var(--blue1); display: inline-flex; align-items: center; justify-content: center; }
 .qo-uber--step4 .qo-map { position: absolute; inset: 0; height: auto; }
 .qo-uber--step4 .qo-map .order-map { height: 100%; }
