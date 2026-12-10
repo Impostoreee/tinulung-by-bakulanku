@@ -55,6 +55,15 @@ export const orderDict = {
     "order.minutesUnit": "menit",
     "order.scheduleNow": "Sekarang",
     "order.scheduleLater": "Jadwalkan",
+    // Pemberhentian / multi-stop (maks 5, Andrea 11 Des 03:38 WIB).
+    "order.stopLabel": "Pemberhentian {n}",
+    "order.stops": "Pemberhentian",
+    "order.addStop": "Tambah",
+    "order.addStopFull": "Tambah pemberhentian",
+    "order.stopPlaceholder": "Alamat pemberhentian",
+    "order.stopsHint": "Pemberhentian yang masih kosong harus diisi dari saran alamat, atau dihapus.",
+    "order.stopsMax": "Maksimal 5 pemberhentian.",
+    "order.removeStop": "Hapus pemberhentian {n}",
     // Bottom sheet pilih jadwal ala Gojek (ikon kalender footer).
     "order.schedSheetSlogan": "Jadwalin trip, cepat sampai tujuan",
     "order.schedSheetTitle": "Kapan mau berangkat?",
@@ -305,6 +314,15 @@ export const orderDict = {
     "order.minutesUnit": "min",
     "order.scheduleNow": "Now",
     "order.scheduleLater": "Schedule",
+    // Stops / multi-stop (max 5, Andrea 11 Dec 03:38 WIB).
+    "order.stopLabel": "Stop {n}",
+    "order.stops": "Stops",
+    "order.addStop": "Add",
+    "order.addStopFull": "Add a stop",
+    "order.stopPlaceholder": "Stop address",
+    "order.stopsHint": "An empty stop must be filled from the address suggestions, or removed.",
+    "order.stopsMax": "Maximum 5 stops.",
+    "order.removeStop": "Remove stop {n}",
     // Gojek-style schedule bottom sheet (footer calendar icon).
     "order.schedSheetSlogan": "Schedule your trip, arrive on time",
     "order.schedSheetTitle": "When do you want to leave?",

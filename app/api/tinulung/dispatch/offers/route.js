@@ -31,7 +31,7 @@ export async function GET(request) {
               o.id AS order_id, o.customer_name, o.customer_phone,
               o.service_type, o.variant,
               o.pickup_address, o.destination_address,
-              o.distance_km, o.total_fare, o.payment_method,
+              o.distance_km, o.total_fare, o.payment_method, o.stops,
               o.created_at AS order_created_at
          FROM tinulung_dispatch_attempts a
          JOIN tinulung_orders o ON o.id = a.order_id
@@ -53,6 +53,7 @@ export async function GET(request) {
         variant: r.variant ?? null,
         pickup_address: r.pickup_address ?? null,
         destination_address: r.destination_address ?? null,
+        stops: Array.isArray(r.stops) ? r.stops : [],
         distance_km: r.distance_km != null ? Number(r.distance_km) : null,
         total_fare: r.total_fare ?? null,
         payment_method: r.payment_method ?? null,

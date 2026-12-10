@@ -210,8 +210,18 @@ export async function geocodeAddress(query) {
 // selesai). traffic=false: durasi memakai kecepatan tipikal, bukan
 // macet saat itu — tarif tidak berubah-ubah karena macet sesaat.
 export async function routeBetween(from, to) {
+  return routeVia([from, to]);
+}
+
+// Rute melewati banyak titik (multi-stop, Andrea 11 Des 03:38 WIB):
+// jemput -> pemberhentian (maks 5) -> tujuan. TomTom Routing
+// menerima beberapa waypoint dalam satu panggilan (dipisah ":");
+// jarak + durasi TOTAL seluruh rute, geometri gabungan semua leg.
+// Tarif dihitung dari jarak total ini (tanpa biaya tambahan per stop).
+export async function routeVia(points) {
   if (!isTomTomConfigured()) return null;
-  const locations = `${from.lat},${from.lon}:${to.lat},${to.lon}`;
+  if (!points || points.length < 2) return null;
+  const locations = points.map((p) => `${p.lat},${p.lon}`).join(":");
   const params = new URLSearchParams({
     key: tomtomApiKey(),
     travelMode: "car",

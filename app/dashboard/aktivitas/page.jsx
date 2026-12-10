@@ -45,6 +45,7 @@ function normalizeOrder(o, source) {
     rawStatus: o.status,
     jemput: o.pickup_address || o.jemput || "",
     tujuan: o.destination_address || o.tujuan || "",
+    stops: Array.isArray(o.stops) ? o.stops : [],
     jemputLat: o.pickup_lat ?? o.jemputLat ?? null,
     jemputLon: o.pickup_lng ?? o.pickup_lon ?? o.jemputLon ?? null,
     tujuanLat: o.destination_lat ?? o.tujuanLat ?? null,
@@ -408,6 +409,11 @@ export default function DashboardAktivitas() {
                 <p className="act-card-dest">{o.tujuan || o.name}</p>
                 {o.jemput && o.tujuan && (
                   <p className="act-card-route">{o.jemput} → {o.tujuan}</p>
+                )}
+                {o.stops && o.stops.length > 0 && (
+                  <p className="act-card-route">
+                    {o.stops.map((st, i) => `${t("order.stopLabel").replace("{n}", String(i + 1))}: ${st.address || "—"}`).join(" · ")}
+                  </p>
                 )}
                 <p className="act-card-route">{o.name}{o.variant ? ` · ${o.variant}` : ""}</p>
                 <p className="act-card-status">
