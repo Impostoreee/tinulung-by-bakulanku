@@ -279,53 +279,6 @@ p { color: var(--muted); line-height: 1.6; }
 .faq details { border: 1px solid var(--line); border-radius: 14px; padding: 1rem 1.2rem; margin-bottom: 0.75rem; background: #fff; }
 .faq summary { font-weight: 700; cursor: pointer; }
 .faq p { margin: 0.6rem 0 0; }
-/* Footer lama diganti SiteFooter (app/components/SiteFooter.jsx) —
-   gaya meniru footer Bakulanku: latar navy sangat gelap, judul putih
-   tebal, teks/link abu-abu, garis pemisah tipis antar blok, satu kolom
-   di HP, accordion tertutup dulu. Isi dibuat sendiri untuk Tinulung. */
-.site-footer {
-  background: #0a1730; color: #94a3c0; font-size: 0.92rem;
-  padding: 0.5rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
-  margin-top: 2rem;
-}
-.site-footer a { color: #94a3c0; }
-.site-footer a:hover { color: #fff; text-decoration: none; }
-.ft-acc { border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
-.ft-acc-btn {
-  display: flex; justify-content: space-between; align-items: center;
-  width: 100%; padding: 1.1rem 0; background: none; border: 0;
-  font: inherit; font-weight: 700; color: #fff; cursor: pointer; text-align: left;
-}
-.ft-chevron { color: #94a3c0; font-size: 0.9rem; }
-.ft-acc-links { list-style: none; margin: 0; padding: 0 0 1rem; display: grid; gap: 0.85rem; }
-.ft-acc-links a { font-size: 0.95rem; }
-.ft-row {
-  display: flex; justify-content: space-between; align-items: center; gap: 1rem;
-  padding: 1.1rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-.ft-row-label { color: #fff; font-weight: 600; }
-.ft-pays { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: flex-end; }
-.ft-pay { border-radius: 999px; padding: 0.35rem 0.8rem; font-size: 0.82rem; font-weight: 700; white-space: nowrap; }
-.ft-pay-light { background: #fff; color: #0a1730; }
-.ft-pay-blue { background: var(--blue2); color: #fff; }
-.ft-pay-outline { background: transparent; color: #dbe6ff; border: 1.5px solid #4a6bb3; }
-.ft-socials { display: flex; gap: 0.6rem; }
-.ft-social {
-  width: 2.3rem; height: 2.3rem; border-radius: 50%;
-  background: rgba(255, 255, 255, 0.12); color: #dbe6ff;
-  display: inline-flex; align-items: center; justify-content: center;
-  font-weight: 800; font-size: 1.05rem;
-}
-.ft-social:hover { background: rgba(255, 255, 255, 0.22); color: #fff; }
-.ft-block { padding: 1.25rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
-.ft-block h3 { color: #fff; font-size: 1rem; margin: 0 0 0.5rem; }
-.ft-block p { color: #94a3c0; margin: 0.3rem 0; }
-.ft-block a { color: var(--cyan); }
-.ft-brand-logo { max-width: 190px; padding: 0.25rem 0 0.5rem; }
-.ft-brand-logo .brand-img { height: auto; width: 100%; }
-.ft-tagline { font-size: 0.75rem; letter-spacing: 0.18em; color: #7d8db3; text-transform: uppercase; }
-.ft-brand-name { color: #fff; font-weight: 700; font-size: 1rem; }
-.ft-copy { text-align: center; color: #7d8db3; font-size: 0.85rem; padding: 1.25rem 0 0.25rem; margin: 0; }
 /* Menu bawah — floating pill putih (10 Des 2026, pola Gojek):
    pill mengambang rounded-full + bayangan di atas konten, 5 item
    sama lebar, ikon di atas + label kecil di bawah. Item aktif:
@@ -432,7 +385,9 @@ p { color: var(--muted); line-height: 1.6; }
   .topbar nav { display: none; }
   .brand-img { height: 2.2rem; }
   .bottomnav { display: flex; }
-  .content { padding: 1rem 1rem 1rem; }
+  /* Ruang bawah konten untuk menu bawah fixed — dulu ruang ini
+     dibawa footer (kini dihapus), jadi dipindah ke .content. */
+  .content { padding: 1rem 1rem calc(5.5rem + env(safe-area-inset-bottom)); }
   .hero-new { grid-template-columns: 1fr; padding: 1.5rem 1.25rem; }
   .hero-new h1 { font-size: 1.9rem; }
   .stat-band { grid-template-columns: 1fr; gap: 0.75rem; }
@@ -841,10 +796,6 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
 .link-btn:hover { text-decoration: underline; }
 
 @media (max-width: 900px) {
-  /* Ruang di bawah footer untuk menu bawah fixed: pita putih lebar
-     antara footer dan menu bawah hilang karena ruangnya kini di
-     dalam footer (bukan padding .main di bawah footer). */
-  .site-footer { padding-bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
   /* Halaman Masuk/Daftar: elemen terakhir (tombol OTP / checkbox
      syarat / pesan error) harus lolos dari menu bawah fixed — footer
      yang menciut tidak cukup, jadi beri ruang langsung di .auth-wrap. */

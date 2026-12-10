@@ -3,7 +3,6 @@ import Link from "next/link";
 import Sidebar from "./components/Sidebar";
 import MobileDrawer from "./components/MobileDrawer";
 import BrandLogo from "./components/BrandLogo";
-import SiteFooter from "./components/SiteFooter";
 import BottomNav from "./components/BottomNav";
 import AuthMenu from "./components/AuthMenu";
 
@@ -44,7 +43,6 @@ export default function RootLayout({ children }) {
               <AuthMenu />
             </header>
             <main className="content">{children}</main>
-            <SiteFooter />
           </div>
         </div>
         <BottomNav />
