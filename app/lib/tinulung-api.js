@@ -61,7 +61,8 @@
 //     status, driver online, pendapatan platform, SOS, dsb.).
 //   GET  /admin/orders — order live { orders, pagination }
 //   GET+POST /admin/tariff — { tariffs: [...] } /
-//     { service_key, base_fare, per_km_rate, minimum_fare }
+//     { service_key, base_fare, per_km_rate, minimum_fare,
+//       tier_threshold_km, per_km_rate_after_tier }
 //   GET  /admin/sos — { sos_alerts: [...] };
 //     POST /admin/sos/[id]/resolve
 //

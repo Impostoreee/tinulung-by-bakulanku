@@ -85,7 +85,7 @@ Semua respons JSON: `{ ok: true, data }` atau `{ ok: false, error, code }`.
 | POST `/api/tinulung/auth/logout` | sesi | Cabut sesi + hapus cookie. |
 | GET `/api/tinulung/tariffs` | publik | Tarif aktif: label + total contoh 5 km. Tanpa base/per_km. |
 | GET `/api/tinulung/admin/tariff` | admin | Semua konfigurasi tarif (rincian lengkap). |
-| POST `/api/tinulung/admin/tariff` | admin | Ubah base/per_km/minimum/is_active per service_key. Surge dipaksa 1.00, komisi dipaksa 5%. |
+| POST `/api/tinulung/admin/tariff` | admin | Ubah base/per_km/minimum/ambang tingkat/per_km setelah ambang/is_active per service_key. Surge dipaksa 1.00, komisi dipaksa 5%. |
 | POST `/api/tinulung/orders` | pelanggan | Buat order (status SEARCHING, fare_snapshot, state log). |
 | GET `/api/tinulung/orders?customer_id=&status=` | pelanggan | Order milik sendiri, paginasi. |
 | GET `/api/tinulung/orders/[id]` | pemilik/driver/admin | Detail; HP termasker; tanpa info pendapatan driver; menyertakan `driver_location` (posisi terakhir + kesegaran GPS) — pelanggan hanya saat trip aktif. |
@@ -174,9 +174,12 @@ Semua respons JSON: `{ ok: true, data }` atau `{ ok: false, error, code }`.
 
 ## Aturan bisnis yang ditegakkan
 
-- Tarif: rumus Nujek ×80% (Motor Rp6.160+Rp2.640/km, Mobil Hemat
-  Rp11.440+Rp6.160/km, Mobil XL 1,2× Hemat, Delivery Motor 70% Motor,
-  Delivery Mobil 75% Mobil Hemat). T-Food belum punya tarif. Surge selalu 1.00.
+- Tarif: BERTINGKAT (10 Des 2026, menggantikan Nujek ×80% lurus) — 10 km
+  pertama: Motor Rp6.160+Rp2.640/km, Mobil Hemat Rp11.440+Rp6.160/km;
+  setelah 10 km: Motor Rp1.900/km, Mobil Hemat Rp3.200/km. Mobil XL 1,2×
+  total Hemat (setelah 10 km Rp3.840/km), Delivery Motor 70% total Motor
+  (setelah 10 km Rp1.330/km), Delivery Mobil 75% total Hemat (setelah 10 km
+  Rp2.400/km). T-Food belum punya tarif. Surge selalu 1.00.
 - Bagi hasil 95% driver / 5% Bakulanku; aritmetika integer Rupiah
   (platform = total − driver, tanpa selisih Rp1).
 - Ke pelanggan TIDAK PERNAH dikirim: base_fare/per_km_rate, info pendapatan
@@ -249,6 +252,7 @@ Semua respons JSON: `{ ok: true, data }` atau `{ ok: false, error, code }`.
    driver_id, cancelled_at, version), order_state_logs
    (order_id, from_status, to_status, actor_id, actor_role, note),
    tariff_configurations (service_key, base_fare, per_km_rate,
+   tier_threshold_km, per_km_rate_after_tier,
    per_minute_rate, minimum_fare, platform_commission_percent,
    surge_multiplier, is_active), drivers (name, phone, email, vehicle_type,
    vehicle_brand, vehicle_plate, status, is_online, last_lat/lng,

@@ -1,5 +1,10 @@
-// Tarif Tinulung — rumus Nujek ×80% (DIPUTUSKAN 9 Des 2026, tidak berubah).
-// total = max(base + round(jarak_km * per_km), minimum)
+// Tarif Tinulung — BERTINGKAT (DIPUTUSKAN 10 Des 2026, menggantikan
+// Nujek x80% lurus per km karena terlalu mahal untuk trip antarkota).
+// total = max(base + round(min(jarak, ambang) * per_km)
+//             + round(max(jarak - ambang, 0) * per_km_setelah_ambang), minimum)
+// Ambang default 10 km. Mobil XL = 1,2x total Mobil Hemat;
+// Delivery Motor = 70% total T-Bike; Delivery Mobil = 75% total Mobil
+// Hemat (sudah dihitung ke per_km_setelah_ambang masing-masing).
 // Tarif utama dibaca dari tabel tinulung_tariff_configurations supaya admin
 // bisa ubah tanpa deploy; bila DB/tabel belum ada, fallback ke konstanta
 // di bawah (angka yang sama persis dengan app/lib/fares.js).
@@ -23,6 +28,8 @@ export const FALLBACK_TARIFFS = {
     service_label: "T-Bike — Ojek Motor",
     base_fare: 6160,
     per_km_rate: 2640,
+    tier_threshold_km: 10,
+    per_km_rate_after_tier: 1900,
     per_minute_rate: 0,
     minimum_fare: 6160,
     platform_commission_percent: 5,
@@ -36,6 +43,8 @@ export const FALLBACK_TARIFFS = {
     service_label: "T-Car — Mobil Hemat",
     base_fare: 11440,
     per_km_rate: 6160,
+    tier_threshold_km: 10,
+    per_km_rate_after_tier: 3200,
     per_minute_rate: 0,
     minimum_fare: 11440,
     platform_commission_percent: 5,
@@ -49,6 +58,8 @@ export const FALLBACK_TARIFFS = {
     service_label: "T-Car — Mobil XL",
     base_fare: 13728,
     per_km_rate: 7392,
+    tier_threshold_km: 10,
+    per_km_rate_after_tier: 3840,
     per_minute_rate: 0,
     minimum_fare: 13728,
     platform_commission_percent: 5,
@@ -62,6 +73,8 @@ export const FALLBACK_TARIFFS = {
     service_label: "T-Delivere — Delivery Motor",
     base_fare: 4312,
     per_km_rate: 1848,
+    tier_threshold_km: 10,
+    per_km_rate_after_tier: 1330,
     per_minute_rate: 0,
     minimum_fare: 4312,
     platform_commission_percent: 5,
@@ -75,6 +88,8 @@ export const FALLBACK_TARIFFS = {
     service_label: "T-Delivere — Delivery Mobil",
     base_fare: 8580,
     per_km_rate: 4620,
+    tier_threshold_km: 10,
+    per_km_rate_after_tier: 2400,
     per_minute_rate: 0,
     minimum_fare: 8580,
     platform_commission_percent: 5,
@@ -109,6 +124,7 @@ export async function getTariff(serviceKey) {
   try {
     const { rows } = await query(
       `SELECT service_key, base_fare, per_km_rate, per_minute_rate,
+              tier_threshold_km, per_km_rate_after_tier,
               minimum_fare, platform_commission_percent, surge_multiplier, is_active
          FROM tinulung_tariff_configurations
         WHERE service_key = $1 AND is_active = true
@@ -121,6 +137,8 @@ export async function getTariff(serviceKey) {
         ...t,
         base_fare: Number(t.base_fare),
         per_km_rate: Number(t.per_km_rate),
+        tier_threshold_km: Number(t.tier_threshold_km ?? 10),
+        per_km_rate_after_tier: Number(t.per_km_rate_after_tier ?? t.per_km_rate),
         per_minute_rate: Number(t.per_minute_rate ?? 0),
         minimum_fare: Number(t.minimum_fare ?? t.base_fare),
         platform_commission_percent: Number(t.platform_commission_percent ?? 5),
@@ -128,7 +146,7 @@ export async function getTariff(serviceKey) {
       };
     }
   } catch {
-    // DB/tabel belum ada -> fallback konstanta (bukan error).
+    // DB/tabel/kolom baru belum ada -> fallback konstanta (bukan error).
   }
   return FALLBACK_TARIFFS[serviceKey] ?? null;
 }
@@ -137,6 +155,7 @@ export async function listTariffs() {
   try {
     const { rows } = await query(
       `SELECT service_key, base_fare, per_km_rate, per_minute_rate,
+              tier_threshold_km, per_km_rate_after_tier,
               minimum_fare, platform_commission_percent, surge_multiplier, is_active
          FROM tinulung_tariff_configurations
         ORDER BY service_key`,
@@ -148,20 +167,33 @@ export async function listTariffs() {
   return Object.values(FALLBACK_TARIFFS);
 }
 
+// Total bertingkat (tanpa minimum): base + per_km * min(jarak, ambang)
+// + per_km_setelah_ambang * max(jarak - ambang, 0). Dipakai server dan
+// tampilan publik supaya angkanya selalu sama.
+export function tieredTotal(tariff, distanceKm) {
+  const km = Math.max(0, Number(distanceKm) || 0);
+  const base = Number(tariff.base_fare);
+  const perKm = Number(tariff.per_km_rate);
+  const threshold = Number(tariff.tier_threshold_km ?? 10);
+  const perKmAfter = Number(tariff.per_km_rate_after_tier ?? perKm);
+  const firstLeg = Math.min(km, threshold);
+  const restLeg = Math.max(0, km - threshold);
+  return base + Math.round(firstLeg * perKm) + Math.round(restLeg * perKmAfter);
+}
+
 // Hitung tarif. Mengembalikan null bila layanan belum punya tarif (T-Food).
 export async function calculateFare(serviceKey, distanceKm) {
   const tariff = await getTariff(serviceKey);
   if (!tariff) return null;
   const km = Math.max(0, Number(distanceKm) || 0);
-  const total = Math.max(
-    tariff.base_fare + Math.round(km * tariff.per_km_rate),
-    tariff.minimum_fare,
-  );
+  const total = Math.max(tieredTotal(tariff, km), tariff.minimum_fare);
   const snapshot = {
     service_key: serviceKey,
     variant: tariff.variant ?? FALLBACK_TARIFFS[serviceKey]?.variant ?? null,
     base_fare: tariff.base_fare,
     per_km_rate: tariff.per_km_rate,
+    tier_threshold_km: tariff.tier_threshold_km ?? 10,
+    per_km_rate_after_tier: tariff.per_km_rate_after_tier ?? tariff.per_km_rate,
     distance_km: km,
     total,
     currency: "IDR",
@@ -171,10 +203,8 @@ export async function calculateFare(serviceKey, distanceKm) {
 
 // Tampilan publik: hanya label + total contoh (jarak 5 km). Tanpa base/per_km.
 export function publicTariffView(row, exampleKm = 5) {
-  const base = Number(row.base_fare);
-  const perKm = Number(row.per_km_rate);
-  const minimum = Number(row.minimum_fare ?? base);
-  const exampleTotal = Math.max(base + Math.round(exampleKm * perKm), minimum);
+  const minimum = Number(row.minimum_fare ?? row.base_fare);
+  const exampleTotal = Math.max(tieredTotal(row, exampleKm), minimum);
   const label =
     row.service_label ??
     FALLBACK_TARIFFS[row.service_key]?.service_label ??

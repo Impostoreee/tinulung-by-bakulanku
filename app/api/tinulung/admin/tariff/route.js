@@ -1,8 +1,9 @@
 // GET/POST /api/tinulung/admin/tariff — admin only (sesi ADMIN, cookie).
 // GET: seluruh konfigurasi tarif (termasuk non-aktif) dengan rincian base/per_km.
 // POST: ubah/tambah satu service_key (base_fare, per_km_rate, minimum_fare,
-// is_active). surge_multiplier SELALU dipaksa 1.00 dan
-// platform_commission_percent SELALU 5 — tidak bisa diubah lewat endpoint ini.
+// tier_threshold_km, per_km_rate_after_tier, is_active). surge_multiplier
+// SELALU dipaksa 1.00 dan platform_commission_percent SELALU 5 — tidak bisa
+// diubah lewat endpoint ini. Butuh migrasi 008 (kolom tier) sudah jalan.
 import {
   ok,
   fail,
@@ -19,6 +20,7 @@ export async function GET(request) {
   try {
     const { rows } = await query(
       `SELECT service_key, base_fare, per_km_rate, per_minute_rate,
+              tier_threshold_km, per_km_rate_after_tier,
               minimum_fare, platform_commission_percent, surge_multiplier,
               is_active, updated_at
          FROM tinulung_tariff_configurations ORDER BY service_key`,
@@ -44,26 +46,35 @@ export async function POST(request) {
   const baseFare = Number(body.base_fare);
   const perKmRate = Number(body.per_km_rate);
   const minimumFare = body.minimum_fare != null ? Number(body.minimum_fare) : baseFare;
-  if (![baseFare, perKmRate, minimumFare].every((n) => Number.isFinite(n) && n >= 0)) {
-    return fail("base_fare, per_km_rate, dan minimum_fare harus angka >= 0.", 400, "INVALID_TARIFF");
+  const tierThresholdKm = body.tier_threshold_km != null ? Number(body.tier_threshold_km) : 10;
+  const perKmAfterTier = body.per_km_rate_after_tier != null
+    ? Number(body.per_km_rate_after_tier)
+    : perKmRate;
+  if (![baseFare, perKmRate, minimumFare, tierThresholdKm, perKmAfterTier]
+      .every((n) => Number.isFinite(n) && n >= 0)) {
+    return fail("base_fare, per_km_rate, minimum_fare, tier_threshold_km, dan per_km_rate_after_tier harus angka >= 0.", 400, "INVALID_TARIFF");
   }
   const isActive = body.is_active !== false;
   try {
     const { rows } = await query(
       `INSERT INTO tinulung_tariff_configurations
          (service_key, base_fare, per_km_rate, per_minute_rate, minimum_fare,
+          tier_threshold_km, per_km_rate_after_tier,
           platform_commission_percent, surge_multiplier, is_active, updated_at)
-       VALUES ($1, $2, $3, 0, $4, 5, 1.00, $5, now())
+       VALUES ($1, $2, $3, 0, $4, $5, $6, 5, 1.00, $7, now())
        ON CONFLICT (service_key) DO UPDATE SET
          base_fare = EXCLUDED.base_fare,
          per_km_rate = EXCLUDED.per_km_rate,
          minimum_fare = EXCLUDED.minimum_fare,
+         tier_threshold_km = EXCLUDED.tier_threshold_km,
+         per_km_rate_after_tier = EXCLUDED.per_km_rate_after_tier,
          platform_commission_percent = 5,
          surge_multiplier = 1.00,
          is_active = EXCLUDED.is_active,
          updated_at = now()
        RETURNING *`,
-      [serviceKey, Math.round(baseFare), Math.round(perKmRate), Math.round(minimumFare), isActive],
+      [serviceKey, Math.round(baseFare), Math.round(perKmRate), Math.round(minimumFare),
+       tierThresholdKm, Math.round(perKmAfterTier), isActive],
     );
     return ok({ tariff: rows[0] });
   } catch (err) {

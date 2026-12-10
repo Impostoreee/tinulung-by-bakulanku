@@ -1,6 +1,11 @@
 // Tarif internal Tinulung — dipakai HANYA untuk menghitung total.
 // JANGAN tampilkan rincian tarif ke pelanggan di UI mana pun.
-// Total yang tampil = base + perKm * jarak, dibulatkan ke rupiah terdekat.
+// Tarif BERTINGKAT (DIPUTUSKAN 10 Des 2026, menggantikan Nujek x80% lurus):
+// total = base + perKm * min(jarak, 10 km) + perKmAfter * max(jarak - 10 km, 0),
+// dibulatkan ke rupiah terdekat. 10 km pertama pakai tarif lama;
+// setelah 10 km per-km lebih murah supaya trip antarkota bersaing.
+// Mobil XL = 1,2x total Mobil Hemat; Delivery Motor = 70% total T-Bike;
+// Delivery Mobil = 75% total Mobil Hemat (sudah dihitung ke perKmAfter).
 // Nama utama layanan: T-Bike (Motor), T-Car (Mobil), T-Delivere (Antar paket),
 // T-Food (Pemesanan makanan). Nama lama tetap disimpan di `variant` sebagai
 // penjelasan di bawah nama baru. T-Food belum punya tarif (comingSoon).
@@ -14,6 +19,8 @@ export const SERVICES = [
     meta: "1 penumpang",
     base: 6160,
     perKm: 2640,
+    tierKm: 10,
+    perKmAfter: 1900,
   },
   {
     id: "hemat",
@@ -24,6 +31,8 @@ export const SERVICES = [
     meta: "Maks. 4 penumpang",
     base: 11440,
     perKm: 6160,
+    tierKm: 10,
+    perKmAfter: 3200,
   },
   {
     id: "xl",
@@ -34,6 +43,8 @@ export const SERVICES = [
     meta: "Maks. 6 penumpang",
     base: 13728,
     perKm: 7392,
+    tierKm: 10,
+    perKmAfter: 3840,
   },
   {
     id: "dmotor",
@@ -44,6 +55,8 @@ export const SERVICES = [
     meta: "Beli / belanja / paket kecil",
     base: 4312,
     perKm: 1848,
+    tierKm: 10,
+    perKmAfter: 1330,
   },
   {
     id: "dmobil",
@@ -54,6 +67,8 @@ export const SERVICES = [
     meta: "Belanja besar / paket usaha",
     base: 8580,
     perKm: 4620,
+    tierKm: 10,
+    perKmAfter: 2400,
   },
   {
     id: "tfood",
@@ -70,7 +85,12 @@ export const SERVICES = [
 
 export function totalFare(service, km) {
   if (!service || service.comingSoon || service.base == null || service.perKm == null) return null;
-  return Math.round(service.base + service.perKm * km);
+  const distance = Math.max(0, Number(km) || 0);
+  const tierKm = Number(service.tierKm ?? 10);
+  const perKmAfter = Number(service.perKmAfter ?? service.perKm);
+  const firstLeg = Math.min(distance, tierKm);
+  const restLeg = Math.max(0, distance - tierKm);
+  return Math.round(service.base + service.perKm * firstLeg + perKmAfter * restLeg);
 }
 
 export function rupiah(n) {
