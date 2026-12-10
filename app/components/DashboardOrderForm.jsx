@@ -13,15 +13,20 @@ const CATEGORIES = [
   { id: "all", label: "Semua layanan", kinds: null },
   { id: "penumpang", label: "Penumpang", kinds: ["Penumpang"] },
   { id: "delivery", label: "Antar paket", kinds: ["Delivery"] },
+  { id: "belanja", label: "Belanja", kinds: ["Belanja"] },
   { id: "makanan", label: "Makanan", kinds: ["Makanan"] },
 ];
 const PAYMENTS = ["Saldo", "Tunai", "QRIS"];
 const SERVICE_ICON = {
   motor: "motor",
+  bike_comfort: "motor",
   hemat: "car",
   xl: "car",
   dmotor: "box",
   dmobil: "box",
+  dhemat: "box",
+  tmart: "home",
+  tshop: "tag",
   tfood: "food",
 };
 const DISTANCES = [2, 5, 10, 20];
@@ -53,6 +58,12 @@ export default function DashboardOrderForm() {
   const [catatan, setCatatan] = useState("");
   const [pay, setPay] = useState("Saldo");
   const [msg, setMsg] = useState("");
+  // Kolom layanan baru: nama toko + daftar belanja + perkiraan harga
+  // barang (T-Mart/T-Shop) dan berat paket (T-Delivere Hemat).
+  const [storeName, setStoreName] = useState("");
+  const [shoppingList, setShoppingList] = useState("");
+  const [goodsEstimate, setGoodsEstimate] = useState("");
+  const [weightKg, setWeightKg] = useState("");
   const [pickMode, setPickMode] = useState(null);
   const [locating, setLocating] = useState(false);
   const [sending, setSending] = useState(false);
@@ -171,6 +182,18 @@ export default function DashboardOrderForm() {
     if (service.comingSoon || total == null) { setMsg("T-Food masih Segera, tarifnya menyusul, belum bisa dipesan."); return; }
     if (!jemput || !tujuan) { setMsg("Isi alamat jemput dan tujuan dulu ya."); return; }
     if (!km || km < 1 || km > 100) { setMsg("Jarak 1 sampai 100 km."); return; }
+    // Batas layanan baru: Delivery Hemat maks 15 km & maks 5 kg;
+    // T-Mart/T-Shop wajib nama toko + daftar belanja.
+    if (serviceId === "dhemat") {
+      if (km > 15) { setMsg("Delivery Hemat hanya untuk jarak maks. 15 km. Untuk jarak lebih jauh, pilih Delivery Motor."); return; }
+      const w = Number(weightKg);
+      if (!weightKg || !Number.isFinite(w) || w <= 0) { setMsg("Isi berat paket (kg) untuk Delivery Hemat."); return; }
+      if (w > 5) { setMsg("Delivery Hemat hanya untuk paket maks. 5 kg. Untuk paket lebih berat, pilih Delivery Motor."); return; }
+    }
+    if (serviceId === "tmart" || serviceId === "tshop") {
+      if (!storeName.trim()) { setMsg("Isi nama toko tempat driver belanja."); return; }
+      if (!shoppingList.trim()) { setMsg("Isi daftar belanja."); return; }
+    }
     const balance = getBalance();
     if (pay === "Saldo" && balance < total) {
       setMsg(`Saldo kurang (Rp${balance.toLocaleString("id-ID")}). Top up dulu atau pilih Tunai/QRIS.`);
@@ -198,6 +221,10 @@ export default function DashboardOrderForm() {
       tujuanLat: tujuanPlace ? tujuanPlace.lat : null,
       tujuanLon: tujuanPlace ? tujuanPlace.lon : null,
       catatan,
+      store_name: serviceId === "tmart" || serviceId === "tshop" ? storeName.trim() : null,
+      shopping_list: serviceId === "tmart" || serviceId === "tshop" ? shoppingList.trim() : null,
+      goods_estimate: (serviceId === "tmart" || serviceId === "tshop") && goodsEstimate !== "" ? Math.round(Number(goodsEstimate)) || null : null,
+      package_weight_kg: serviceId === "dhemat" ? Number(weightKg) : null,
       at: new Date().toISOString(),
     });
     writeJSON("tinulung-orders", orders.slice(0, 100));
@@ -270,6 +297,19 @@ export default function DashboardOrderForm() {
           ))}
         </div>
         <div className="field"><label>Catatan (opsional)</label><input value={catatan} onChange={(e) => setCatatan(e.target.value)} /></div>
+        {/* Kolom layanan baru: berat paket (Delivery Hemat) dan
+            toko + daftar belanja + perkiraan harga barang (T-Mart/T-Shop).
+            Harga barang dibayar terpisah saat barang diterima (tunai). */}
+        {serviceId === "dhemat" && (
+          <div className="field"><label>Berat paket (kg) — maks. 5 kg</label><input type="number" min="0.1" step="0.1" value={weightKg} onChange={(e) => setWeightKg(e.target.value)} placeholder="cth. 2" inputMode="decimal" /><small style={{ color: "#5b6b8c" }}>Delivery Hemat: sampai di hari yang sama (6–8 jam), maks. jarak 15 km.</small></div>
+        )}
+        {(serviceId === "tmart" || serviceId === "tshop") && (
+          <>
+            <div className="field"><label>Nama toko</label><input value={storeName} onChange={(e) => setStoreName(e.target.value)} placeholder={serviceId === "tmart" ? "cth. Alfamart Jl. Anggrek" : "cth. Toko Bangunan Jaya"} /></div>
+            <div className="field"><label>Daftar belanja</label><textarea rows={3} value={shoppingList} onChange={(e) => setShoppingList(e.target.value)} placeholder="cth. Beras 5 kg, minyak 2 liter, telur 1 kg" /></div>
+            <div className="field"><label>Perkiraan harga barang (Rp, opsional)</label><input type="number" min="0" value={goodsEstimate} onChange={(e) => setGoodsEstimate(e.target.value)} placeholder="cth. 150000" inputMode="numeric" /><small style={{ color: "#5b6b8c" }}>Harga barang dibayar terpisah ke driver saat barang diterima (tunai). Ongkir di atas belum termasuk harga barang.</small></div>
+          </>
+        )}
         <div className="field">
           <span className="field-label" id="do-pay-label" style={{ fontWeight: 600, fontSize: "0.9rem" }}>Cara bayar</span>
           <div className="pill-tabs" role="group" aria-labelledby="do-pay-label">

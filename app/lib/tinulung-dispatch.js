@@ -7,6 +7,7 @@
 //   -> driver id (tie-breaker).
 // - Offer 30 detik; kandidat habis -> order TETAP SEARCHING (jangan dibatalkan).
 import { query, haversineMeters } from "./tinulung-helpers.js";
+import { resolveServiceKey } from "./tinulung-fare.js";
 
 export const OFFER_TIMEOUT_SECONDS = 30;
 export const GPS_FRESH_SECONDS = 15;
@@ -25,15 +26,24 @@ export async function expireStaleAttempts(client, orderId) {
   );
 }
 
-async function findEligibleDrivers(client, orderId) {
+async function findEligibleDrivers(client, orderId, serviceKey) {
+  // T-Bike Comfort HANYA didispatch ke driver MOTOR dengan
+  // vehicle_category = 'comfort' (motor besar: NMAX, PCX, Aerox, ADV,
+  // Vario 160, dsb.). Layanan lain memakai kelayakan yang sama seperti
+  // sebelumnya. CATATAN: kolom vehicle_category ditambahkan migrasi 011 —
+  // migrasi HARUS sudah jalan sebelum deploy ini (pola yang sama seperti
+  // migrasi 007–010).
+  const comfortOnly = serviceKey === "bike_comfort";
   const { rows } = await client.query(
     `SELECT d.id, d.name, d.vehicle_type, d.vehicle_brand, d.vehicle_plate,
+            d.vehicle_category,
             d.last_lat, d.last_lng, d.last_location_at, d.last_idle_at
        FROM tinulung_drivers d
       WHERE d.status = 'APPROVED'
         AND d.is_online = true
         AND d.last_lat IS NOT NULL AND d.last_lng IS NOT NULL
         AND d.last_location_at >= now() - interval '${GPS_FRESH_SECONDS} seconds'
+        AND ($2::boolean IS FALSE OR (d.vehicle_type = 'MOTOR' AND d.vehicle_category = 'comfort'))
         AND NOT EXISTS (
           SELECT 1 FROM tinulung_orders o
            WHERE o.driver_id = d.id
@@ -50,11 +60,11 @@ async function findEligibleDrivers(client, orderId) {
              WHERE driver_id = d.id
              ORDER BY doc_type, created_at DESC
           ) latest
-          WHERE latest.doc_type = ANY ($2::text[])
+          WHERE latest.doc_type = ANY ($3::text[])
             AND latest.status = 'APPROVED'
             AND (latest.expires_at IS NULL OR latest.expires_at > now())
-        ) = $3`,
-    [orderId, REQUIRED_DOCS, REQUIRED_DOCS.length],
+        ) = $4`,
+    [orderId, comfortOnly, REQUIRED_DOCS, REQUIRED_DOCS.length],
   );
   return rows;
 }
@@ -64,7 +74,8 @@ async function findEligibleDrivers(client, orderId) {
 // `client` = koneksi transaksi (atau pool query).
 export async function offerNextCandidate(client, order) {
   await expireStaleAttempts(client, order.id);
-  const eligible = await findEligibleDrivers(client, order.id);
+  const serviceKey = resolveServiceKey(order.service_type, order.variant);
+  const eligible = await findEligibleDrivers(client, order.id, serviceKey);
   const now = Date.now();
   const scored = eligible
     .map((d) => {
@@ -122,6 +133,7 @@ export async function offerNextCandidate(client, order) {
         vehicle_type: best.driver.vehicle_type,
         vehicle_brand: best.driver.vehicle_brand,
         vehicle_plate: best.driver.vehicle_plate,
+        vehicle_category: best.driver.vehicle_category ?? "standard",
       },
       distance_meters: best.distanceMeters,
       eta_minutes: best.etaMinutes,

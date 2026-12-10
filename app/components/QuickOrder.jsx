@@ -7,13 +7,18 @@ import OrderMapPanel from "./OrderMapPanel";
 import AddressInput from "./AddressInput";
 import ServiceIcon from "./ServiceIcon";
 
-// Ikon SVG per layanan (bukan emoji): motor, mobil, paket, makanan.
+// Ikon SVG per layanan (bukan emoji): motor, mobil, paket, makanan,
+// rumah (belanja harian), label (personal shopper).
 const SERVICE_ICON = {
   motor: "motor",
+  bike_comfort: "motor",
   hemat: "car",
   xl: "car",
   dmotor: "box",
   dmobil: "box",
+  dhemat: "box",
+  tmart: "home",
+  tshop: "tag",
   tfood: "food",
 };
 
@@ -22,6 +27,7 @@ const CATEGORIES = [
   { id: "all", label: "Semua layanan", kinds: null },
   { id: "penumpang", label: "Penumpang", kinds: ["Penumpang"] },
   { id: "delivery", label: "Antar paket", kinds: ["Delivery"] },
+  { id: "belanja", label: "Belanja", kinds: ["Belanja"] },
   { id: "makanan", label: "Makanan", kinds: ["Makanan"] },
 ];
 const PAYMENTS = ["Tunai", "QRIS", "Saldo Bakulanku"];
@@ -217,6 +223,17 @@ export default function QuickOrder() {
             </button>
           ))}
         </div>
+        {/* Delivery Hemat (Same Day) hanya sampai 15 km — beri tahu sejak
+            awal supaya pelanggan tidak memilihnya untuk jarak jauh. */}
+        {svcId === "dhemat" && km > 15 && (
+          <p className="sheet-hint">Delivery Hemat hanya untuk jarak maks. 15 km. Untuk jarak {kmText(km)} km, pilih Delivery Motor.</p>
+        )}
+        {svcId === "dhemat" && (
+          <p className="sheet-hint">Delivery Hemat: sampai di hari yang sama (6–8 jam), maks. berat paket 5 kg. Harga barang dibayar terpisah saat barang diterima.</p>
+        )}
+        {(svcId === "tmart" || svcId === "tshop") && (
+          <p className="sheet-hint">Nama toko dan daftar belanja diisi di dashboard pemesanan. Harga barang dibayar terpisah saat barang diterima (tunai).</p>
+        )}
         <div className="field" style={{ marginTop: "1rem" }}>
           <span className="field-label" id="qo-pay-label" style={{ fontWeight: 600, fontSize: "0.9rem" }}>Cara bayar</span>
           <div className="pill-tabs" role="group" aria-labelledby="qo-pay-label">

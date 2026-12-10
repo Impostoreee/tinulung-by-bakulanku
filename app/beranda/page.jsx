@@ -14,6 +14,8 @@ const SERVICE_TILES = [
   { name: "T-Bike", icon: "motor", href: "/pesan-cepat", comingSoon: false },
   { name: "T-Car", icon: "car", href: "/pesan-cepat", comingSoon: false },
   { name: "T-Delivere", icon: "box", href: "/pesan-cepat", comingSoon: false },
+  { name: "T-Mart", icon: "home", href: "/pesan-cepat", comingSoon: false },
+  { name: "T-Shop", icon: "tag", href: "/pesan-cepat", comingSoon: false },
   { name: "T-Food", icon: "food", href: null, comingSoon: true },
 ];
 

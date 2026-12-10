@@ -187,6 +187,16 @@ Semua respons JSON: `{ ok: true, data }` atau `{ ok: false, error, code }`.
   GoFood Madiun) tapi is_active = false — layanan tetap "Segera", order
   T-Food ditolak server (NO_TARIFF) sampai merchant diluncurkan. Surge
   selalu 1.00.
+- Layanan baru prioritas tinggi Gojek (DIPUTUSKAN 10 Des 2026, migrasi
+  011): T-Bike Comfort = 1,05× total T-Bike (dasar Rp5.250+Rp2.363/km,
+  setelah 10 km Rp2.205/km — dibulatkan dari 1,05x persis, selisih maks
+  Rp5); dispatch hanya ke driver MOTOR + vehicle_category 'comfort'.
+  T-Delivere Hemat (Same Day) = 70% total Delivery Motor (dasar
+  Rp2.100+Rp945/km, setelah 10 km Rp882/km) dengan batas WAJIB maks 5 kg
+  dan maks 15 km (ditegakkan API order; tanpa batching di v1). T-Mart:
+  ongkir = tarif Delivery Motor. T-Shop: ongkir = tarif Delivery Motor +
+  biaya belanja Rp5.000 (dasar Rp8.000). Harga barang T-Mart/T-Shop
+  dibayar pelanggan ke driver saat barang diterima (tunai, v1).
 - Bagi hasil 95% driver / 5% Bakulanku; aritmetika integer Rupiah
   (platform = total − driver, tanpa selisih Rp1).
 - Ke pelanggan TIDAK PERNAH dikirim: base_fare/per_km_rate, info pendapatan
@@ -195,7 +205,8 @@ Semua respons JSON: `{ ok: true, data }` atau `{ ok: false, error, code }`.
   CANCELLED dari SEARCHING/ASSIGNED/ARRIVED. Tiap transisi → `order_state_logs`.
 - Dispatch: driver APPROVED + 4 dokumen APPROVED & belum kedaluwarsa +
   online + GPS FRESH (<15 dtk) + tanpa order aktif. Ranking ETA→jarak→
-  kesegaran GPS→lama idle→driver id. Offer 30 detik.
+  kesegaran GPS→lama idle→driver id. Offer 30 detik. T-Bike Comfort
+  hanya ke driver MOTOR + vehicle_category 'comfort' (migrasi 011).
 - Ledger adalah sumber kebenaran saldo/pendapatan (bukan kolom saldo).
   Idempotency: `pay:<order_id>`, `refund:<order_id>`, top-up dari klien.
 - Tidak ada data demo di kode mana pun.

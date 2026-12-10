@@ -287,6 +287,7 @@ export default function DriverDashboard() {
         <p className="lead">
           Kendaraan: {profile.vehicle_brand || "—"}
           {profile.vehicle_plate ? ` · Plat ${profile.vehicle_plate}` : ""}
+          {profile.vehicle_category === "comfort" ? " · Motor besar (Comfort)" : ""}
         </p>
       )}
       {msg && <p>{msg}</p>}

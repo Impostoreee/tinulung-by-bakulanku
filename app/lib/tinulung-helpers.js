@@ -214,6 +214,12 @@ export function serializeOrder(row, { admin = false, driverLocation = null } = {
     destination_lng: row.destination_lng ?? null,
     distance_km: row.distance_km ?? null,
     duration_min: row.duration_min ?? null,
+    // Detail belanja/paket (T-Mart/T-Shop/T-Delivere Hemat): nama toko,
+    // daftar belanja, perkiraan harga barang, berat paket.
+    store_name: row.store_name ?? null,
+    shopping_list: row.shopping_list ?? null,
+    goods_estimate: row.goods_estimate ?? null,
+    package_weight_kg: row.package_weight_kg != null ? Number(row.package_weight_kg) : null,
     fare: admin ? snap : publicFareSnapshot(snap),
     total_fare: row.total_fare ?? null,
     payment_method: row.payment_method ?? null,
@@ -245,6 +251,9 @@ export function serializeDriver(row, { selfOrAdmin = false } = {}) {
     vehicle_type: row.vehicle_type ?? null,
     vehicle_brand: row.vehicle_brand ?? null,
     vehicle_plate: row.vehicle_plate ?? null,
+    // Kategori kendaraan: 'standard' atau 'comfort' (motor besar).
+    // T-Bike Comfort hanya didispatch ke driver MOTOR + comfort.
+    vehicle_category: row.vehicle_category ?? "standard",
     status: row.status ?? null,
     is_online: row.is_online ?? false,
     rating_avg: row.rating_avg != null ? Number(row.rating_avg) : null,

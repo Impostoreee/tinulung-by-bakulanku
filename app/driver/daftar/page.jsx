@@ -10,7 +10,8 @@ export default function DriverDaftar() {
   const router = useRouter();
   const [form, setForm] = useState({
     name: "", phone: "", email: "",
-    vehicle_type: "MOTOR", vehicle_brand: "", plate: "",
+    vehicle_type: "MOTOR", vehicle_category: "standard",
+    vehicle_brand: "", plate: "",
   });
   const [sending, setSending] = useState(false);
   const [msg, setMsg] = useState("");
@@ -50,6 +51,7 @@ export default function DriverDaftar() {
         phone,
         email: form.email.trim() || null,
         vehicle_type: form.vehicle_type,
+        vehicle_category: form.vehicle_type === "MOTOR" ? form.vehicle_category : "standard",
         vehicle_brand: form.vehicle_brand.trim(),
         vehicle_plate: form.plate.trim().toUpperCase(),
       },
@@ -90,6 +92,22 @@ export default function DriverDaftar() {
             ))}
           </div>
         </div>
+        {/* Kategori motor besar (Comfort): hanya untuk MOTOR. Driver
+            Comfort bisa mengambil order T-Bike Comfort (tarif 1,05x). */}
+        {form.vehicle_type === "MOTOR" && (
+          <div className="field">
+            <label>Kategori motor</label>
+            <div className="chips">
+              <button type="button" className={"chip" + (form.vehicle_category === "standard" ? " active" : "")} onClick={() => set("vehicle_category", "standard")}>
+                Motor standar
+              </button>
+              <button type="button" className={"chip" + (form.vehicle_category === "comfort" ? " active" : "")} onClick={() => set("vehicle_category", "comfort")}>
+                Motor besar (Comfort)
+              </button>
+            </div>
+            <small style={{ color: "#5b6b8c" }}>Motor besar: NMAX, PCX, Aerox, ADV, Vario 160, dan sekelasnya. Driver Comfort bisa mengambil order T-Bike Comfort.</small>
+          </div>
+        )}
         <div className="field"><label>Merk &amp; tipe kendaraan</label><input value={form.vehicle_brand} onChange={(e) => set("vehicle_brand", e.target.value)} placeholder="cth. Honda Vario 160" /></div>
         <div className="field"><label>Plat nomor</label><input value={form.plate} onChange={(e) => set("plate", e.target.value.toUpperCase())} placeholder="cth. AE 1234 XY" /></div>
         <button className="btn" type="submit" disabled={sending} style={{ width: "100%" }}>{sending ? "Mengirim…" : "Kirim pendaftaran"}</button>

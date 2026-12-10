@@ -14,6 +14,10 @@ import { getDriver, isAdmin } from "../../../lib/tinulung-auth.js";
 import { query } from "../../../lib/tinulung-db.js";
 
 const VEHICLE_TYPES = ["MOTOR", "MOBIL"];
+// Kategori kendaraan: 'standard' (semua kendaraan) atau 'comfort'
+// (motor besar: NMAX, PCX, Aerox, ADV, Vario 160, dsb.). Comfort hanya
+// untuk MOTOR — T-Bike Comfort hanya didispatch ke driver MOTOR + comfort.
+const VEHICLE_CATEGORIES = ["standard", "comfort"];
 
 export async function POST(request) {
   const body = await readJson(request);
@@ -23,6 +27,7 @@ export async function POST(request) {
   const vehicleType = String(body.vehicle_type ?? "").trim().toUpperCase();
   const vehicleBrand = String(body.vehicle_brand ?? "").trim();
   const vehiclePlate = String(body.vehicle_plate ?? "").trim().toUpperCase();
+  const vehicleCategory = String(body.vehicle_category ?? "standard").trim().toLowerCase();
   if (!name) return fail("name wajib diisi.", 400, "INVALID_BODY");
   if (!phone) return fail("phone wajib nomor HP Indonesia valid (cth. 0812xxxx / +62812xxxx).", 400, "INVALID_PHONE");
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -30,6 +35,12 @@ export async function POST(request) {
   }
   if (!VEHICLE_TYPES.includes(vehicleType)) {
     return fail("vehicle_type harus MOTOR atau MOBIL.", 400, "INVALID_VEHICLE");
+  }
+  if (!VEHICLE_CATEGORIES.includes(vehicleCategory)) {
+    return fail("vehicle_category harus standard atau comfort.", 400, "INVALID_VEHICLE");
+  }
+  if (vehicleCategory === "comfort" && vehicleType !== "MOTOR") {
+    return fail("Kategori comfort hanya untuk motor besar (vehicle_type MOTOR).", 400, "INVALID_VEHICLE");
   }
   if (!vehicleBrand || !vehiclePlate) {
     return fail("vehicle_brand dan vehicle_plate wajib diisi.", 400, "INVALID_VEHICLE");
@@ -41,10 +52,10 @@ export async function POST(request) {
     }
     const { rows } = await query(
       `INSERT INTO tinulung_drivers
-         (name, phone, email, vehicle_type, vehicle_brand, vehicle_plate, status, is_online)
-       VALUES ($1,$2,$3,$4,$5,$6,'PENDING',false)
+         (name, phone, email, vehicle_type, vehicle_brand, vehicle_plate, vehicle_category, status, is_online)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,'PENDING',false)
        RETURNING *`,
-      [name, phone, email, vehicleType, vehicleBrand, vehiclePlate],
+      [name, phone, email, vehicleType, vehicleBrand, vehiclePlate, vehicleCategory],
     );
     return ok(
       { driver: serializeDriver(rows[0], { selfOrAdmin: true }), note: "Pendaftaran diterima. Status PENDING — menunggu verifikasi admin dan dokumen." },

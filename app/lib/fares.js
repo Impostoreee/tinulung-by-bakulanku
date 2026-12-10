@@ -13,6 +13,20 @@
 // Delivery Mobil = 75% total Mobil Hemat (sudah dihitung ke perKmAfter).
 // Delivery Motor diubah 70% -> 60% (DIPUTUSKAN 10 Des 2026) supaya di bawah
 // GoSend Madiun (Rp2.000/km, minimum Rp10.000) di semua jarak.
+// LAYANAN BARU — prioritas tinggi Gojek (DIPUTUSKAN 10 Des 2026):
+//   T-Bike Comfort = 1,05x total T-Bike (motor besar: NMAX, PCX, Aerox,
+//   ADV, Vario 160, dsb.). Karena base/perKm disimpan integer, nilai
+//   1,05x dibulatkan ke rupiah terdekat: dasar 5.250, 2.363/km, 2.205/km
+//   setelah 10 km — totalnya selisih MAKS Rp5 dari 1,05x persis
+//   (5 km Rp17.065 vs Rp17.063; 10 km Rp28.880 vs Rp28.875;
+//   33,9 km Rp81.580 vs Rp81.575). Hanya total yang tampil ke pelanggan.
+//   T-Delivere Hemat (Same Day) = 70% total Delivery Motor: dasar 2.100,
+//   945/km, 882/km setelah 10 km. Batas WAJIB: maks 5 kg, maks 15 km
+//   (ditegakkan server saat order dibuat; tanpa batching di v1).
+//   T-Mart (belanja harian): ongkir = tarif Delivery Motor persis.
+//   T-Shop (personal shopper): ongkir = tarif Delivery Motor + biaya
+//   belanja Rp5.000 (dilebur ke dasar: 8.000). Harga barang dibayar
+//   pelanggan ke driver saat barang diterima (tunai, v1) — tanpa escrow.
 // T-Food (ongkir antar makanan) DIPUTUSKAN 10 Des 2026 di bawah GoFood
 // Madiun Zona I (~Rp2.300/km + layanan Rp2.500 + jasa aplikasi ~Rp3.000):
 // dasar Rp3.000 + Rp1.800/km, lalu Rp1.600/km setelah 10 km.
@@ -35,6 +49,18 @@ export const SERVICES = [
     perKm: 2250,
     tierKm: 10,
     perKmAfter: 2100,
+  },
+  {
+    id: "bike_comfort",
+    name: "T-Bike",
+    variant: "Motor Comfort",
+    kind: "Penumpang",
+    desc: "Motor besar (NMAX, PCX, Aerox, ADV, Vario 160) — jok lebih lebar dan nyaman untuk perjalanan jauh. Hanya driver motor besar.",
+    meta: "Motor besar · 1 penumpang",
+    base: 5250,
+    perKm: 2363,
+    tierKm: 10,
+    perKmAfter: 2205,
   },
   {
     id: "hemat",
@@ -83,6 +109,46 @@ export const SERVICES = [
     perKm: 2925,
     tierKm: 10,
     perKmAfter: 2700,
+  },
+  {
+    id: "dhemat",
+    name: "T-Delivere",
+    variant: "Delivery Hemat",
+    kind: "Delivery",
+    desc: "Kirim paket hemat — sampai di hari yang sama (6–8 jam, bukan instan). Maks. berat 5 kg dan maks. jarak 15 km.",
+    meta: "Same Day · maks 5 kg · maks 15 km",
+    base: 2100,
+    perKm: 945,
+    tierKm: 10,
+    perKmAfter: 882,
+    maxDistanceKm: 15,
+    maxWeightKg: 5,
+  },
+  {
+    id: "tmart",
+    name: "T-Mart",
+    variant: "Belanja harian",
+    kind: "Belanja",
+    desc: "Belanja kebutuhan harian di Alfamart, Indomaret, atau pasar — driver belanja lalu antar. Harga barang dibayar terpisah saat barang diterima.",
+    meta: "Toko ditunjuk pelanggan",
+    base: 3000,
+    perKm: 1350,
+    tierKm: 10,
+    perKmAfter: 1260,
+    shopping: true,
+  },
+  {
+    id: "tshop",
+    name: "T-Shop",
+    variant: "Personal shopper",
+    kind: "Belanja",
+    desc: "Driver belikan barang apa pun dari toko mana pun yang kamu tunjuk. Ongkir sudah termasuk biaya belanja Rp5.000; harga barang dibayar terpisah saat barang diterima.",
+    meta: "Toko apa pun · biaya belanja Rp5.000",
+    base: 8000,
+    perKm: 1350,
+    tierKm: 10,
+    perKmAfter: 1260,
+    shopping: true,
   },
   {
     id: "tfood",

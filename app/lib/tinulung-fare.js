@@ -11,6 +11,19 @@
 // supaya di bawah GoSend Madiun: Rp2.000/km, minimum Rp10.000);
 // Delivery Mobil = 75% total Mobil Hemat (sudah dihitung ke
 // per_km_setelah_ambang masing-masing).
+// LAYANAN BARU — prioritas tinggi Gojek (DIPUTUSKAN 10 Des 2026):
+//   T-Bike Comfort = 1,05x total T-Bike (motor besar). Nilai 1,05x
+//   dibulatkan ke rupiah terdekat karena kolom tarif integer: dasar
+//   5.250, 2.363/km, 2.205/km setelah 10 km (total selisih maks Rp5
+//   dari 1,05x persis). Dispatch hanya ke driver MOTOR dengan
+//   vehicle_category = 'comfort' (lihat tinulung-dispatch.js).
+//   T-Delivere Hemat (Same Day) = 70% total Delivery Motor: dasar 2.100,
+//   945/km, 882/km setelah 10 km. Batas WAJIB ditegakkan saat order
+//   dibuat (app/api/tinulung/orders/route.js): maks 5 kg, maks 15 km.
+//   T-Mart (belanja harian): ongkir = tarif Delivery Motor persis.
+//   T-Shop (personal shopper): ongkir = tarif Delivery Motor + biaya
+//   belanja Rp5.000 (dilebur ke dasar: 8.000). Harga barang dibayar
+//   pelanggan ke driver saat barang diterima (tunai, v1).
 // T-Food (ongkir antar makanan, DIPUTUSKAN 10 Des 2026 di bawah GoFood
 // Madiun Zona I: ~Rp2.300/km + layanan Rp2.500 + jasa aplikasi ~Rp3.000):
 // dasar Rp3.000 + Rp1.800/km, lalu Rp1.600/km setelah 10 km. Entri T-Food
@@ -63,6 +76,24 @@ export const FALLBACK_TARIFFS = {
     surge_multiplier: 1.0,
     is_active: true,
   },
+  // T-Bike Comfort = 1,05x total T-Bike, dibulatkan ke rupiah terdekat
+  // (kolom tarif integer): 5.250 + 2.363/km, lalu 2.205/km setelah 10 km.
+  // Total selisih maks Rp5 dari 1,05x persis (5 km Rp17.065 vs Rp17.063).
+  bike_comfort: {
+    service_key: "bike_comfort",
+    service_type: "T-Bike",
+    variant: "Motor Comfort",
+    service_label: "T-Bike — Motor Comfort",
+    base_fare: 5250,
+    per_km_rate: 2363,
+    tier_threshold_km: 10,
+    per_km_rate_after_tier: 2205,
+    per_minute_rate: 0,
+    minimum_fare: 5250,
+    platform_commission_percent: 5,
+    surge_multiplier: 1.0,
+    is_active: true,
+  },
   xl: {
     service_key: "xl",
     service_type: "T-Car",
@@ -108,6 +139,58 @@ export const FALLBACK_TARIFFS = {
     surge_multiplier: 1.0,
     is_active: true,
   },
+  // T-Delivere Hemat (Same Day) = 70% total Delivery Motor: dasar 2.100,
+  // 945/km, 882/km setelah 10 km. Batas maks 5 kg / maks 15 km ditegakkan
+  // di API order, bukan di modul tarif ini.
+  dhemat: {
+    service_key: "dhemat",
+    service_type: "T-Delivere",
+    variant: "Delivery Hemat",
+    service_label: "T-Delivere — Delivery Hemat (Same Day)",
+    base_fare: 2100,
+    per_km_rate: 945,
+    tier_threshold_km: 10,
+    per_km_rate_after_tier: 882,
+    per_minute_rate: 0,
+    minimum_fare: 2100,
+    platform_commission_percent: 5,
+    surge_multiplier: 1.0,
+    is_active: true,
+  },
+  // T-Mart (belanja harian): ongkir = tarif Delivery Motor persis.
+  tmart: {
+    service_key: "tmart",
+    service_type: "T-Mart",
+    variant: "Belanja harian",
+    service_label: "T-Mart — Belanja harian",
+    base_fare: 3000,
+    per_km_rate: 1350,
+    tier_threshold_km: 10,
+    per_km_rate_after_tier: 1260,
+    per_minute_rate: 0,
+    minimum_fare: 3000,
+    platform_commission_percent: 5,
+    surge_multiplier: 1.0,
+    is_active: true,
+  },
+  // T-Shop (personal shopper): ongkir = tarif Delivery Motor + biaya
+  // belanja Rp5.000 (dilebur ke dasar: 8.000). Harga barang dibayar
+  // pelanggan ke driver saat barang diterima (tunai, v1).
+  tshop: {
+    service_key: "tshop",
+    service_type: "T-Shop",
+    variant: "Personal shopper",
+    service_label: "T-Shop — Personal shopper",
+    base_fare: 8000,
+    per_km_rate: 1350,
+    tier_threshold_km: 10,
+    per_km_rate_after_tier: 1260,
+    per_minute_rate: 0,
+    minimum_fare: 8000,
+    platform_commission_percent: 5,
+    surge_multiplier: 1.0,
+    is_active: true,
+  },
   // Ongkir T-Food terdefinisi tapi NONAKTIF: getTariff() mengembalikan
   // null untuknya (lihat guard di bawah) sehingga order T-Food ditolak
   // dengan NO_TARIFF sampai merchant dan layanan T-Food diluncurkan.
@@ -136,17 +219,28 @@ export function resolveServiceKey(service_type, variant) {
   const byVariant = {
     "Ojek Motor": "motor",
     Motor: "motor",
+    "Motor Comfort": "bike_comfort",
+    Comfort: "bike_comfort",
     "Mobil Hemat": "hemat",
     Hemat: "hemat",
     "Mobil XL": "xl",
     XL: "xl",
     "Delivery Motor": "dmotor",
     "Delivery Mobil": "dmobil",
+    "Delivery Hemat": "dhemat",
+    "Belanja harian": "tmart",
+    "Personal shopper": "tshop",
   };
   if (byVariant[v]) return byVariant[v];
-  if (st === "T-Bike") return "motor";
+  if (st === "T-Bike") return v.toLowerCase().includes("comfort") ? "bike_comfort" : "motor";
   if (st === "T-Car") return v.toLowerCase().includes("xl") ? "xl" : "hemat";
-  if (st === "T-Delivere") return v.toLowerCase().includes("mobil") ? "dmobil" : "dmotor";
+  if (st === "T-Delivere") {
+    const lv = v.toLowerCase();
+    if (lv.includes("hemat")) return "dhemat";
+    return lv.includes("mobil") ? "dmobil" : "dmotor";
+  }
+  if (st === "T-Mart") return "tmart";
+  if (st === "T-Shop") return "tshop";
   return null; // T-Food / tidak dikenal -> tanpa tarif
 }
 

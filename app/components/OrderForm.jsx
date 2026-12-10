@@ -20,6 +20,10 @@ export default function OrderForm() {
   const [catatan, setCatatan] = useState("");
   const [copied, setCopied] = useState(false);
   const [err, setErr] = useState("");
+  const [storeName, setStoreName] = useState("");
+  const [shoppingList, setShoppingList] = useState("");
+  const [goodsEstimate, setGoodsEstimate] = useState("");
+  const [weightKg, setWeightKg] = useState("");
   const svc = SERVICES.find((s) => s.id === svcId);
   const total = totalFare(svc, jarak);
 
@@ -49,11 +53,25 @@ export default function OrderForm() {
   }, [jemputPlace, tujuanPlace]);
 
   const text = useMemo(() => {
-    return `Halo Tinulung, saya mau pesan:\nLayanan: ${svc.name} (${svc.variant})\nNama: ${nama || "-"}\nNo. HP: ${hp || "-"}\nJemput: ${jemput || "-"}\nTujuan: ${tujuan || "-"}\nJarak: ${jarak} km\nCara bayar: ${bayar}\nCatatan: ${catatan || "-"}\nTotal tarif: ${svc.comingSoon ? "Segera (tarif menyusul)" : rupiah(total)}`;
-  }, [svc, nama, hp, jemput, tujuan, jarak, bayar, catatan, total]);
+    const shopping = svc.shopping
+      ? `Toko: ${storeName || "-"}\nDaftar belanja: ${shoppingList || "-"}\nPerkiraan harga barang: ${goodsEstimate ? `Rp${Number(goodsEstimate).toLocaleString("id-ID")}` : "-"}\n`
+      : "";
+    const weight = svcId === "dhemat" ? `Berat paket: ${weightKg || "-"} kg\n` : "";
+    return `Halo Tinulung, saya mau pesan:\nLayanan: ${svc.name} (${svc.variant})\nNama: ${nama || "-"}\nNo. HP: ${hp || "-"}\nJemput: ${jemput || "-"}\nTujuan: ${tujuan || "-"}\nJarak: ${jarak} km\n${shopping}${weight}Cara bayar: ${bayar}\nCatatan: ${catatan || "-"}\nTotal tarif: ${svc.comingSoon ? "Segera (tarif menyusul)" : rupiah(total)}`;
+  }, [svc, svcId, nama, hp, jemput, tujuan, jarak, bayar, catatan, total, storeName, shoppingList, goodsEstimate, weightKg]);
   function buat() {
     if (svc.comingSoon) { setErr("T-Food masih segera hadir — tarifnya menyusul, belum bisa dipesan dulu ya."); return; }
     if (!nama || !hp || !jemput || !tujuan) { setErr("Mohon lengkapi nama, nomor HP, alamat jemput, dan alamat tujuan dulu ya."); return; }
+    if (svcId === "dhemat") {
+      if (jarak > 15) { setErr("Delivery Hemat hanya untuk jarak maks. 15 km. Untuk jarak lebih jauh, pilih Delivery Motor."); return; }
+      const w = Number(weightKg);
+      if (!weightKg || !Number.isFinite(w) || w <= 0) { setErr("Isi berat paket (kg) untuk Delivery Hemat."); return; }
+      if (w > 5) { setErr("Delivery Hemat hanya untuk paket maks. 5 kg. Untuk paket lebih berat, pilih Delivery Motor."); return; }
+    }
+    if (svc.shopping) {
+      if (!storeName.trim()) { setErr("Isi nama toko tempat driver belanja."); return; }
+      if (!shoppingList.trim()) { setErr("Isi daftar belanja."); return; }
+    }
     setErr("");
     document.getElementById("ringkasan")?.scrollIntoView({ behavior: "smooth" });
   }
@@ -81,6 +99,18 @@ export default function OrderForm() {
           </select>
         </div>
         <div className="field"><label>Catatan (opsional)</label><textarea rows={3} value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Jumlah penumpang, barang yang dibeli / isi paket, patokan, dsb." /></div>
+        {/* Kolom layanan baru: berat paket (Delivery Hemat) dan toko +
+            daftar belanja + perkiraan harga barang (T-Mart/T-Shop). */}
+        {svcId === "dhemat" && (
+          <div className="field"><label>Berat paket (kg) — maks. 5 kg</label><input type="number" min="0.1" step="0.1" value={weightKg} onChange={(e) => setWeightKg(e.target.value)} placeholder="cth. 2" inputMode="decimal" /><small style={{ color: "#5b6b8c" }}>Delivery Hemat: sampai di hari yang sama (6–8 jam), maks. jarak 15 km.</small></div>
+        )}
+        {svc.shopping && (
+          <>
+            <div className="field"><label>Nama toko</label><input value={storeName} onChange={(e) => setStoreName(e.target.value)} placeholder={svcId === "tmart" ? "cth. Alfamart Jl. Anggrek" : "cth. Toko Bangunan Jaya"} /></div>
+            <div className="field"><label>Daftar belanja</label><textarea rows={3} value={shoppingList} onChange={(e) => setShoppingList(e.target.value)} placeholder="cth. Beras 5 kg, minyak 2 liter, telur 1 kg" /></div>
+            <div className="field"><label>Perkiraan harga barang (Rp, opsional)</label><input type="number" min="0" value={goodsEstimate} onChange={(e) => setGoodsEstimate(e.target.value)} placeholder="cth. 150000" inputMode="numeric" /><small style={{ color: "#5b6b8c" }}>Harga barang dibayar terpisah ke driver saat barang diterima (tunai). Ongkir di atas belum termasuk harga barang.</small></div>
+          </>
+        )}
         <div className="map-wrap" style={{ marginBottom: "1rem" }}>
           <OsmMap pickup={jemputPlace} dest={tujuanPlace} route={route} />
         </div>

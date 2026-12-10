@@ -50,6 +50,45 @@ export async function POST(request) {
   if (!Number.isFinite(distanceKm) || distanceKm <= 0) {
     return fail("distance_km wajib angka > 0 (dihitung OSRM di klien).", 400, "INVALID_DISTANCE");
   }
+  // Batas layanan baru (DIPUTUSKAN 10 Des 2026):
+  // - T-Delivere Hemat (Same Day): maks jarak 15 km, maks berat 5 kg.
+  // - T-Mart / T-Shop: nama toko + daftar belanja wajib diisi bebas
+  //   (tanpa katalog/merchant yang dikarang); perkiraan harga barang
+  //   opsional. Harga barang dibayar pelanggan ke driver saat barang
+  //   diterima (tunai, v1).
+  const storeName = body.store_name != null ? String(body.store_name).trim() : null;
+  const shoppingList = body.shopping_list != null ? String(body.shopping_list).trim() : null;
+  const goodsEstimate = body.goods_estimate != null && body.goods_estimate !== ""
+    ? Math.round(Number(body.goods_estimate))
+    : null;
+  if (goodsEstimate != null && (!Number.isFinite(goodsEstimate) || goodsEstimate < 0)) {
+    return fail("goods_estimate harus angka >= 0.", 400, "INVALID_BODY");
+  }
+  const packageWeightKg = body.package_weight_kg != null && body.package_weight_kg !== ""
+    ? Number(body.package_weight_kg)
+    : null;
+  if (packageWeightKg != null && (!Number.isFinite(packageWeightKg) || packageWeightKg <= 0)) {
+    return fail("package_weight_kg harus angka > 0.", 400, "INVALID_BODY");
+  }
+  if (serviceKey === "dhemat") {
+    if (distanceKm > 15) {
+      return fail("Delivery Hemat (Same Day) hanya untuk jarak maks. 15 km. Untuk jarak lebih jauh, pilih Delivery Motor.", 400, "DISTANCE_LIMIT");
+    }
+    if (packageWeightKg == null) {
+      return fail("Berat paket wajib diisi untuk Delivery Hemat (maks. 5 kg).", 400, "INVALID_BODY");
+    }
+    if (packageWeightKg > 5) {
+      return fail("Delivery Hemat (Same Day) hanya untuk paket maks. 5 kg. Untuk paket lebih berat, pilih Delivery Motor.", 400, "WEIGHT_LIMIT");
+    }
+  }
+  if (serviceKey === "tmart" || serviceKey === "tshop") {
+    if (!storeName) {
+      return fail("Nama toko wajib diisi (toko yang ditunjuk pelanggan).", 400, "INVALID_BODY");
+    }
+    if (!shoppingList) {
+      return fail("Daftar belanja wajib diisi.", 400, "INVALID_BODY");
+    }
+  }
   const durationMin = body.duration_min != null ? Math.max(1, Math.round(Number(body.duration_min))) : null;
 
   const fare = await calculateFare(serviceKey, distanceKm);
@@ -62,8 +101,9 @@ export async function POST(request) {
           pickup_address, pickup_lat, pickup_lng,
           destination_address, destination_lat, destination_lng,
           distance_km, duration_min, fare_snapshot, total_fare,
-          payment_method, status, version)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'SEARCHING',1)
+          payment_method, status, version,
+          store_name, shopping_list, goods_estimate, package_weight_kg)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'SEARCHING',1,$17,$18,$19,$20)
        RETURNING *`,
       [
         customer.id,
@@ -82,6 +122,10 @@ export async function POST(request) {
         JSON.stringify(fare.snapshot),
         fare.total,
         paymentMethod,
+        storeName,
+        shoppingList,
+        goodsEstimate,
+        packageWeightKg,
       ],
     );
     const order = rows[0];
