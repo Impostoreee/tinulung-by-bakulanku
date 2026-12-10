@@ -23,7 +23,11 @@ async function nominatim(query, bounded) {
   const params = new URLSearchParams({
     format: "jsonv2",
     q: query,
-    limit: "5",
+    // Minta lebih banyak (10) lalu urutkan di bawah dan ambil 5 terbaik:
+    // dengan limit 5, tempat terkenal seperti "Stasiun Madiun" bisa
+    // terdesak keluar oleh hasil yang kurang relevan ("Parkir Stasiun
+    // Madiun", "Stasiun Babadan") saat pengguna baru mengetik "Stasiun".
+    limit: "10",
     countrycodes: "id",
     "accept-language": "id",
   });
@@ -39,7 +43,30 @@ async function nominatim(query, bounded) {
     short: shortLabel(d.display_name),
     lat: Number(d.lat),
     lon: Number(d.lon),
+    importance: Number(d.importance) || 0,
+    type: d.type || "",
+    class: d.class || "",
   }));
+}
+
+// Urutkan saran: (1) nama depan hasil diawali kata kunci yang diketik
+// ("Stasiun" → "Stasiun Madiun" di atas "Parkir Stasiun Madiun");
+// (2) stasiun/tempat terkenal (class railway, importance tinggi);
+// (3) importance Nominatim. Kembalikan 5 terbaik, tanpa field bantu.
+function rankSuggestions(query, results) {
+  const q = (query || "").trim().toLowerCase();
+  const firstWord = (s) => (s.short || s.label || "").split(",")[0].trim().toLowerCase();
+  const starts = (s) => firstWord(s).startsWith(q);
+  const isStation = (s) => s.class === "railway" || s.type === "station" || s.type === "railway_station";
+  return results
+    .slice()
+    .sort((a, b) => {
+      if (starts(a) !== starts(b)) return starts(a) ? -1 : 1;
+      if (isStation(a) !== isStation(b)) return isStation(a) ? -1 : 1;
+      return (b.importance || 0) - (a.importance || 0);
+    })
+    .slice(0, 5)
+    .map(({ label, short, lat, lon }) => ({ label, short, lat, lon }));
 }
 
 // Cari alamat (debounce di pemanggil). Utamakan hasil di Madiun Raya;
@@ -48,8 +75,8 @@ export async function geocodeAddress(query) {
   const q = (query || "").trim();
   if (q.length < 3) return [];
   const local = await nominatim(q, true);
-  if (local.length > 0) return local;
-  return nominatim(q, false);
+  if (local.length > 0) return rankSuggestions(q, local);
+  return rankSuggestions(q, await nominatim(q, false));
 }
 
 // Jarak & rute jalan antar dua titik (driving). Mengembalikan

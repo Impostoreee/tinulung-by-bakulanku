@@ -117,6 +117,12 @@ const PATHS = {
     </>
   ),
   chevron: <path d="m9 18 6-6-6-6" />,
+  // Panah kembali (chevron kiri) untuk tombol kembali di peta wizard.
+  back: <path d="m15 18-6-6 6-6" />,
+  // Titik hitam (ikon jemput ala Uber) dan kotak hitam (ikon tujuan)
+  // untuk kolom lokasi wizard — isi penuh, bukan garis.
+  dot: <circle cx="12" cy="12" r="6" fill="currentColor" stroke="none" />,
+  square: <rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none" />,
   history: (
     <>
       <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />

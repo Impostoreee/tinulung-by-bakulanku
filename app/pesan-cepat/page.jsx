@@ -13,8 +13,6 @@ export default async function PesanCepat({ searchParams }) {
   const initialService = VALID_SERVICES.has(service) ? service : null;
   return (
     <>
-      <h1>Pesan Cepat</h1>
-      <p className="lead">Pemesanan bertahap: isi lokasi jemput dan tujuan, pilih untuk siapa, tentukan kapan dijemput, lalu pilih layanan — total tarif tampil di bawah setelah tujuan diisi.</p>
       <QuickOrder initialService={initialService} />
       <p>Peta memakai OpenStreetMap — gratis, tanpa kartu. Ketik titik jemput dan tujuan, pilih alamat dari saran yang muncul, peta dan jarak rutenya tampil otomatis, dan total tarif langsung terhitung.</p>
     </>

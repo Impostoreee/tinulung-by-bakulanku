@@ -21,13 +21,12 @@ const SERVICE_TILES = [
   { name: "T-Food", icon: "food", service: null, comingSoon: true },
 ];
 
-// Langkah cara pesan — wording sama dengan pratinjau gaya Gojek.
+// Langkah cara pesan — 4 langkah, sesuai alur wizard /pesan-cepat.
 const STEPS = [
-  "Buka Tinulung, ketik tujuanmu.",
-  "Konfirmasi titik jemput di peta.",
-  "Pilih layanan — tarifnya sudah tampil, tidak ada kejutan.",
-  "Pilih cara bayar: Saldo Bakulanku, QRIS, atau tunai.",
-  "Tinulung carikan driver terdekat. Tinggal berangkat.",
+  "Ketuk ubin layanan, lalu isi titik jemput dan tujuan.",
+  "Pilih untuk siapa dan kapan dijemput.",
+  "Pilih layanan — tarif totalnya langsung tampil.",
+  "Pilih cara bayar, lalu pesan. Tinulung carikan driver terdekat.",
 ];
 
 export default function Beranda() {
@@ -76,10 +75,10 @@ export default function Beranda() {
           — pilihan layanan, tarif, dan pemesanan hanya di halaman Pesan
           Cepat / Form Pemesanan / dashboard. Pelanggan masuk lewat
           tombol "Pesan sekarang" di hero atau ubin layanan di atas. */}
-      {/* Cara Pesan ala Gojek: daftar 5 langkah bernomor dengan garis
-          putus-putus antar langkah. */}
-      <h2>Cara pesan, 5 langkah</h2>
-      <div className="steps steps-five steps-numbered">
+      {/* Cara Pesan ala Gojek: daftar 4 langkah bernomor dengan garis
+          putus-putus antar langkah — sesuai alur wizard 4 langkah. */}
+      <h2>Cara pesan, 4 langkah</h2>
+      <div className="steps steps-four steps-numbered">
         {STEPS.map((s) => (
           <div className="step" key={s}><div><h3>{s}</h3></div></div>
         ))}

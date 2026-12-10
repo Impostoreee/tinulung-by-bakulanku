@@ -691,8 +691,8 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
 .inline-icon { display: inline-flex; vertical-align: -3px; margin-right: 0.3rem; color: var(--blue1); }
 .pick-map-btn { display: inline-flex; align-items: center; gap: 0.35rem; }
 
-/* Daftar 5 langkah cara pesan ala Gojek: nomor besar, teks di kanan. */
-.steps-five .step { align-items: flex-start; }
+/* Daftar 4 langkah cara pesan ala Gojek: nomor besar, teks di kanan. */
+.steps-four .step { align-items: flex-start; }
 
 /* Samakan dengan screenshot pratinjau Gojek (10 Des 2026): hero berisi
    ilustrasi SVG di belakang + kartu biru translusen di depannya;
@@ -924,3 +924,340 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
 @media (max-width: 900px) {
   .qo-step-title { font-size: 0.68rem; }
 }
+
+/* ===== Wizard pemesanan gaya Uber (10 Des 2026) =====
+   Pola yang ditiru hanya TATA LETAK & ALUR dari observasi m.uber.com:
+   peta OSM full-width di atas (~55% layar) + bottom sheet putih di
+   bawahnya (gagang tarik di tepi atas), kartu layanan horizontal,
+   chip jadwal/penumpang yang dipakai ulang di semua layar. Identitas
+   tetap biru Bakulanku; garis rute biru; Bahasa Indonesia; no-emoji.
+   Sheet TIDAK menumpuk ke atas peta supaya atribusi OSM tetap
+   terlihat; peta tetap isolation:isolate dan menu bawah/header
+   (z-index 1200) tetap di atas peta. */
+.qo-uber { margin: 0 -1.25rem; }
+@media (max-width: 900px) {
+  .qo-uber { margin: 0 -1rem; }
+}
+
+/* Indikator langkah — sticky di bawah header (tinggi ≈ 67px) supaya
+   tidak terpotong saat digulir; hanya langkah yang sudah pernah
+   dicapai yang bisa diklik kembali. */
+.qo-steps-bar {
+  position: sticky; top: 67px; z-index: 900;
+  background: #fff; border-bottom: 1px solid var(--line);
+  padding: 0.6rem 1rem 0.5rem;
+}
+.qo-steps {
+  display: flex; gap: 0.25rem; list-style: none; margin: 0; padding: 0;
+}
+.qo-steps li { flex: 1; min-width: 0; }
+.qo-steps li button {
+  width: 100%; display: flex; align-items: center; gap: 0.35rem;
+  background: none; border: 0; cursor: pointer; font: inherit;
+  padding: 0.35rem 0.25rem; min-height: 44px; color: var(--muted);
+}
+.qo-steps li button:disabled { cursor: default; opacity: 0.55; }
+.qo-step-num {
+  width: 1.5rem; height: 1.5rem; border-radius: 50%;
+  background: #e6edf9; color: var(--muted);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 0.8rem; font-weight: 800; flex: none;
+}
+.qo-steps li.current button { color: var(--blue1); font-weight: 700; }
+.qo-steps li.current .qo-step-num { background: var(--blue1); color: #fff; }
+.qo-steps li.done .qo-step-num { background: var(--blue2); color: #fff; }
+.qo-step-title { font-size: 0.72rem; line-height: 1.15; text-align: left; }
+.qo-step-count { margin: 0.15rem 0 0; font-size: 0.8rem; color: var(--muted); }
+
+/* Peta full-width ~55% layar; tinggi lama (240/200px !important) ditimpa. */
+.qo-map { position: relative; }
+.qo-map .order-map {
+  height: 55vh; min-height: 320px; max-height: 560px;
+  border-radius: 0; border: 0;
+}
+.qo-map .osm-map-wrap { height: 100% !important; }
+.qo-map .osm-map-wrap .leaflet-container { height: 100% !important; }
+/* Zoom +/− Leaflet dipindah ke kanan tengah peta (bukan kiri atas),
+   tombol 44px — supaya tidak tertutup pill rute (pill sudah dihapus)
+   dan tidak menumpuk tombol peta kanan atas. */
+.qo-map .leaflet-top.leaflet-left {
+  top: 50%; left: auto; right: 12px; transform: translateY(-50%);
+}
+.qo-map .leaflet-control-zoom a {
+  width: 44px !important; height: 44px !important;
+  line-height: 44px !important; font-size: 1.4rem;
+}
+/* Tombol kembali bundar putih di kiri atas peta. */
+.qo-map-back {
+  position: absolute; top: 12px; left: 12px; z-index: 1000;
+  width: 44px; height: 44px; border-radius: 50%; border: 0;
+  background: #fff; color: var(--ink); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 2px 10px rgba(15, 30, 61, 0.18);
+}
+/* Chip callout "Dari…"/"Ke…" di kiri bawah peta (langkah 4) — ketuk
+   untuk ubah titik itu di langkah 1. */
+.qo-callouts {
+  position: absolute; left: 12px; bottom: 12px; z-index: 1000;
+  display: flex; flex-direction: column; gap: 6px;
+  max-width: calc(100% - 24px);
+}
+.qo-callouts button {
+  display: flex; align-items: center; gap: 0.35rem;
+  background: #fff; border: 0; border-radius: 999px;
+  padding: 0.5rem 0.75rem; font: inherit; font-size: 0.85rem;
+  font-weight: 600; color: var(--ink); cursor: pointer;
+  box-shadow: 0 2px 10px rgba(15, 30, 61, 0.18);
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; min-height: 44px;
+}
+.qo-callouts button svg { flex: none; color: var(--blue1); }
+
+/* Bottom sheet: putih, sudut atas 24px, gagang tarik pill abu-abu. */
+.qo-sheet {
+  position: relative; z-index: 10;
+  margin: 0 0.75rem; border-radius: 24px 24px 18px 18px;
+  padding: 0.75rem 1.25rem 1.25rem;
+  box-shadow: 0 4px 24px rgba(15, 30, 61, 0.12);
+}
+.qo-sheet-handle {
+  display: block; width: 2.5rem; height: 0.3rem; border-radius: 999px;
+  background: #d7e0ef; margin: 0 auto 0.75rem;
+}
+.qo-sheet-title { text-align: center; font-size: 1.4rem; margin: 0 0 0.25rem; }
+.qo-sheet .sheet-sub { text-align: center; }
+
+/* Chip jadwal + penumpang (dipakai ulang di langkah 1 dan 4). */
+.qo-chips { display: flex; gap: 0.5rem; margin: 0.75rem 0; }
+.qo-chip {
+  flex: 1; min-width: 0; display: inline-flex; align-items: center;
+  justify-content: center; gap: 0.4rem;
+  background: #eef2f9; border: 0; border-radius: 999px;
+  padding: 0.65rem 0.6rem; font: inherit; font-size: 0.9rem;
+  font-weight: 600; color: var(--ink); min-height: 44px; cursor: pointer;
+}
+.qo-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qo-chip-chev { display: inline-flex; flex: none; }
+.qo-chip-chev svg { transform: rotate(90deg); }
+
+/* Ringkasan rute kecil di langkah 2 dan 3. */
+.qo-route-mini {
+  background: #f4f7fd; border-radius: 12px;
+  padding: 0.6rem 0.75rem; margin: 0.75rem 0;
+}
+.qo-route-mini-line {
+  display: flex; gap: 0.5rem; align-items: center;
+  margin: 0; font-weight: 600; font-size: 0.9rem;
+}
+.qo-route-mini-dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--blue1); flex: none;
+}
+.qo-route-mini-text {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.qo-route-mini-meta { margin: 0.25rem 0 0 1.35rem; font-size: 0.85rem; color: var(--muted); }
+
+.qo-loc-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.5rem 0 0.75rem; }
+.qo-error {
+  color: #b3261e; background: #fdecea; border-radius: 10px;
+  padding: 0.6rem 0.75rem; font-size: 0.9rem; margin: 0.75rem 0;
+}
+.qo-fare-note { font-size: 0.85rem; color: var(--muted); margin: 0.75rem 0 0; text-align: center; }
+
+/* Skeleton kartu layanan saat rute memuat. */
+.qo-skeleton { display: flex; flex-direction: column; gap: 0.75rem; margin: 0.75rem 0; }
+.qo-skeleton span {
+  display: block; height: 4.5rem; border-radius: 16px;
+  background: linear-gradient(90deg, #eef2f9, #e2eaf8, #eef2f9);
+  background-size: 200% 100%; animation: qo-shimmer 1.2s infinite linear;
+}
+@keyframes qo-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+/* Kartu layanan horizontal: ikon | nama + kapasitas | harga. */
+.qo-rides { display: flex; flex-direction: column; gap: 0.75rem; margin: 0.75rem 0; }
+.qo-ride {
+  display: flex; align-items: center; gap: 0.75rem; width: 100%;
+  background: #fff; border: 2px solid var(--line); border-radius: 16px;
+  padding: 0.75rem; font: inherit; text-align: left; cursor: pointer;
+  min-height: 64px; color: var(--ink);
+}
+.qo-ride[aria-pressed="true"] {
+  border-color: var(--blue2); background: #eef6ff;
+  box-shadow: 0 0 0 1px var(--blue2);
+}
+.qo-ride:disabled { opacity: 0.6; cursor: not-allowed; background: #f4f7fd; }
+.qo-ride-icon {
+  width: 3rem; height: 3rem; border-radius: 14px; background: #eaf3ff;
+  color: var(--blue1); display: flex; align-items: center; justify-content: center; flex: none;
+}
+.qo-ride:disabled .qo-ride-icon { background: #e6edf9; color: var(--muted); }
+.qo-ride-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.qo-ride-name {
+  font-weight: 800; font-size: 1rem; display: flex; align-items: center;
+  gap: 0.5rem; flex-wrap: wrap;
+}
+.qo-ride-cap {
+  display: inline-flex; align-items: center; gap: 0.2rem;
+  font-size: 0.8rem; font-weight: 600; color: var(--muted); white-space: nowrap;
+}
+.qo-ride-sub {
+  font-size: 0.85rem; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.qo-ride-price { font-weight: 800; font-size: 1rem; white-space: nowrap; color: var(--ink); }
+.qo-ride-price small { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+
+/* Baris cara bayar + daftar pilihannya. */
+.qo-pay { margin: 0.75rem 0 0; }
+.qo-pay-row {
+  display: flex; align-items: center; gap: 0.75rem; width: 100%;
+  background: #fff; border: 0; border-top: 1px solid var(--line);
+  padding: 0.9rem 0.25rem; font: inherit; text-align: left;
+  cursor: pointer; min-height: 44px; color: var(--ink);
+}
+.qo-pay-icon { color: var(--blue1); display: inline-flex; }
+.qo-pay-body { flex: 1; display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+.qo-pay-label { font-size: 0.8rem; color: var(--muted); }
+.qo-pay-value { font-weight: 700; }
+.qo-pay-chev { color: var(--muted); display: inline-flex; flex: none; }
+.qo-pay-options { display: flex; flex-direction: column; gap: 0.5rem; padding: 0 0 0.5rem; }
+.qo-pay-option {
+  display: flex; align-items: center; width: 100%;
+  background: #f4f7fd; border: 2px solid var(--line); border-radius: 12px;
+  padding: 0.75rem; font: inherit; font-weight: 600; text-align: left;
+  cursor: pointer; min-height: 44px; color: var(--ink);
+}
+.qo-pay-option[aria-pressed="true"] { border-color: var(--blue2); background: #eef6ff; }
+
+/* Tombol pesan nonaktif (layanan tidak tersedia): abu-abu muda + teks abu-abu. */
+.btn.qo-order-off { background: #eef2f9; color: var(--muted); box-shadow: none; }
+
+/* Panel "Masuk dulu" di langkah 4 + baris navigasi tombol. */
+.qo-login {
+  background: #fff7e6; border: 1px solid #ffe1a8;
+  border-radius: 12px; padding: 0.75rem; margin: 0.75rem 0;
+}
+.qo-login p { margin: 0.25rem 0; }
+.qo-nav { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+
+/* Dialog penumpang: bottom sheet di atas overlay redup. */
+.qo-overlay {
+  position: fixed; inset: 0; z-index: 1500;
+  background: rgba(15, 30, 61, 0.45);
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.qo-dialog {
+  position: relative; width: 100%; max-width: 640px;
+  background: #fff; border-radius: 24px 24px 0 0;
+  padding: 0.75rem 1.25rem 1.5rem;
+  max-height: 88vh; overflow-y: auto;
+}
+.qo-dialog-x {
+  position: absolute; top: 0.75rem; right: 0.75rem;
+  width: 44px; height: 44px; border-radius: 50%; border: 0;
+  background: #eef2f9; color: var(--ink); font-size: 1.1rem;
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+}
+.qo-rider-rows { display: flex; flex-direction: column; margin: 0.75rem 0; }
+.qo-rider-row {
+  display: flex; align-items: center; gap: 0.75rem; width: 100%;
+  background: #fff; border: 0; border-bottom: 1px solid var(--line);
+  padding: 0.85rem 0.25rem; font: inherit; text-align: left;
+  cursor: pointer; min-height: 44px; color: var(--ink);
+}
+.qo-avatar {
+  width: 2.75rem; height: 2.75rem; border-radius: 50%;
+  background: #e6edf9; color: var(--muted);
+  display: flex; align-items: center; justify-content: center; flex: none;
+}
+.qo-rider-body { flex: 1; display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+.qo-rider-body strong { font-size: 1rem; }
+.qo-rider-body small { font-size: 0.85rem; color: var(--muted); }
+.qo-radio {
+  width: 1.4rem; height: 1.4rem; border-radius: 50%;
+  border: 2px solid #b9c6de; flex: none; position: relative;
+}
+.qo-radio.on { border-color: var(--blue2); }
+.qo-radio.on::after {
+  content: ""; position: absolute; inset: 3px;
+  border-radius: 50%; background: var(--blue2);
+}
+
+/* Halaman jadwal penuh (langkah 3). */
+.qo-schedule { padding: 0.5rem 1rem 1.5rem; }
+.qo-back-btn { margin-bottom: 0.5rem; }
+.qo-seg {
+  display: flex; background: #eef2f9; border-radius: 999px;
+  padding: 0.25rem; gap: 0.25rem; margin: 0.75rem 0 0.5rem;
+}
+.qo-seg button {
+  flex: 1; border: 0; background: transparent; border-radius: 999px;
+  padding: 0.6rem 0.5rem; font: inherit; font-weight: 600;
+  color: var(--muted); cursor: pointer; min-height: 44px;
+}
+.qo-seg button[aria-pressed="true"] {
+  background: #fff; color: var(--blue1);
+  box-shadow: 0 1px 4px rgba(15, 30, 61, 0.15);
+}
+.qo-context { font-size: 0.85rem; color: var(--muted); margin: 0.5rem 0 0; }
+.qo-datetime-field {
+  display: flex; align-items: center; gap: 0.75rem; width: 100%;
+  background: #f4f7fd; border: 2px solid transparent; border-radius: 16px;
+  padding: 0.85rem 0.9rem; font: inherit; text-align: left;
+  cursor: pointer; margin: 0.5rem 0; min-height: 44px; color: var(--ink);
+}
+.qo-datetime-field.active { border-color: var(--blue2); background: #fff; }
+.qo-datetime-field > svg { transform: rotate(90deg); color: var(--muted); flex: none; }
+.qo-dt-icon { color: var(--blue1); display: inline-flex; flex: none; }
+.qo-dt-body { flex: 1; display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+.qo-dt-label { font-size: 0.8rem; color: var(--muted); }
+.qo-dt-value { font-weight: 700; }
+.qo-calendar {
+  background: #fff; border: 1px solid var(--line); border-radius: 16px;
+  padding: 0.75rem; margin: 0 0 0.5rem;
+  box-shadow: 0 8px 24px rgba(15, 30, 61, 0.1);
+}
+.qo-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
+.qo-cal-head button {
+  width: 44px; height: 44px; border-radius: 50%; border: 0;
+  background: #eef2f9; color: var(--ink); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.qo-cal-head button:disabled { opacity: 0.4; cursor: default; }
+.qo-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.25rem; text-align: center; }
+.qo-cal-grid span { font-size: 0.8rem; color: var(--muted); padding: 0.35rem 0; }
+.qo-cal-grid button {
+  width: 100%; aspect-ratio: 1; border-radius: 50%; border: 0;
+  background: transparent; font: inherit; cursor: pointer;
+  min-height: 40px; color: var(--ink);
+}
+.qo-cal-grid button.today { box-shadow: inset 0 0 0 2px var(--blue2); }
+.qo-cal-grid button.selected { background: var(--blue1); color: #fff; font-weight: 800; }
+.qo-cal-grid button:disabled { color: #b9c6de; cursor: default; }
+.qo-cal-now {
+  margin-top: 0.5rem; border: 0; background: #eef2f9; border-radius: 999px;
+  padding: 0.5rem 0.9rem; font: inherit; font-weight: 600;
+  cursor: pointer; min-height: 44px; color: var(--ink);
+}
+.qo-time-list {
+  display: flex; flex-direction: column; max-height: 16rem; overflow-y: auto;
+  background: #fff; border: 1px solid var(--line); border-radius: 16px;
+  padding: 0.5rem; margin: 0 0 0.5rem;
+  box-shadow: 0 8px 24px rgba(15, 30, 61, 0.1);
+}
+.qo-time-list button {
+  border: 0; background: transparent; padding: 0.75rem;
+  font: inherit; text-align: left; cursor: pointer; border-radius: 10px;
+  min-height: 44px; color: var(--ink);
+}
+.qo-time-list button[aria-pressed="true"] { background: #eef6ff; color: var(--blue1); font-weight: 700; }
+.qo-benefits { margin: 1rem 0; display: flex; flex-direction: column; gap: 0.75rem; }
+.qo-benefit { display: flex; gap: 0.75rem; align-items: flex-start; }
+.qo-benefit > svg { color: var(--blue1); flex: none; margin-top: 0.15rem; }
+.qo-benefit strong { display: block; font-size: 0.95rem; }
+.qo-benefit p { margin: 0.15rem 0 0; font-size: 0.85rem; color: var(--muted); }
+.qo-benefits > a { font-size: 0.9rem; text-align: center; display: block; }

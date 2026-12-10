@@ -1,13 +1,18 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { geocodeAddress } from "../lib/osm";
+import ServiceIcon from "./ServiceIcon";
 
 // Input alamat dengan saran dari Nominatim (OpenStreetMap).
 // Pencarian di-debounce 500 ms sesuai batas pemakaian wajar Nominatim
 // (~1 permintaan/detik). Bila pencarian gagal, saran disembunyikan saja
 // dan alamat tetap bisa diketik manual — tidak ada error mentah.
 // onSelect dipanggil dengan { label, short, lat, lon } saat saran dipilih.
-export default function AddressInput({ label, value, onChange, onSelect, placeholder }) {
+// Props tambahan (opsional, untuk wizard): icon = nama ikon ServiceIcon
+// yang tampil di dalam kolom (titik/kotak ala Uber); inputRef = ref ke
+// <input> supaya wizard bisa memindahkan fokus antar-kolom; ariaLabel =
+// label aksesibel input bila label visual disembunyikan wizard.
+export default function AddressInput({ label, value, onChange, onSelect, placeholder, icon = null, inputRef = null, ariaLabel = null }) {
   const [suggest, setSuggest] = useState([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -17,6 +22,11 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
   // penanda ini, efek pencarian di bawah akan mencari lagi dan dropdown
   // saran + teks "Mencari alamat…" muncul kembali (glitch).
   const suppressSearch = useRef(false);
+  // Saat komponen dipasang ulang (mis. kembali ke Langkah 1 wizard)
+  // dengan nilai yang SUDAH terpilih, jangan cari lagi: pencarian
+  // ulang itu membuka dropdown saran basi + teks "Mencari alamat…"
+  // yang menggantung untuk alamat yang sudah punya titik di peta.
+  const firstRun = useRef(true);
 
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
@@ -34,6 +44,16 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
       setOpen(false);
       return undefined;
     }
+    // Pemasangan pertama dengan nilai yang sudah terpilih: lewati
+    // sekali — ketikan baru setelahnya tetap memicu pencarian normal.
+    if (firstRun.current) {
+      firstRun.current = false;
+      setLoading(false);
+      setSuggest([]);
+      setOpen(false);
+      return undefined;
+    }
+    firstRun.current = false;
     timer.current = setTimeout(async () => {
       setLoading(true);
       try {
@@ -64,7 +84,13 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
     <div className="field">
       <label>{label}</label>
       <div className="addr-wrap" ref={boxRef}>
+        {icon && (
+          <span className="addr-icon" aria-hidden="true">
+            <ServiceIcon name={icon} size={18} />
+          </span>
+        )}
         <input
+          ref={inputRef}
           value={value}
           onChange={(e) => {
             onChange(e.target.value);
@@ -73,6 +99,7 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
           onFocus={() => suggest.length > 0 && setOpen(true)}
           placeholder={placeholder}
           autoComplete="off"
+          aria-label={ariaLabel || label}
         />
         {open && suggest.length > 0 && (
           <div className="addr-suggest">
@@ -89,7 +116,8 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
                   onSelect(s);
                 }}
               >
-                📍 {s.short}
+                <span className="addr-suggest-ic" aria-hidden="true"><ServiceIcon name="pin" size={16} /></span>
+                {s.short}
                 <span>{s.label}</span>
               </button>
             ))}
