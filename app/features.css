@@ -362,12 +362,14 @@ a.hl-row { border-bottom: 1px solid var(--line); }
    bawah (koreksi Andrea 10 Des 2026: pakai
    public/tinulung-logo-lockup.png, bukan wordmark lama), tanpa
    merek/warna/teks/logo/aset aplikasi lain. */
-/* Layar sambutan harus MUAT dalam tinggi layar HP tanpa menggulir
-   (temuan HP 10 Des 20:32: logo bawah terpotong di bawah lipatan).
-   .ao-wrap memenuhi tinggi viewport (dikurangi padding main
-   .content 1.5rem atas + 1.5rem bawah dan .auth-wrap 1.5rem) dan
-   menengahkan isinya; kartu ilustrasi dibatasi tingginya dan
-   jarak antar-bagian dirapatkan. */
+/* Layar sambutan (koreksi Andrea 10 Des 2026 20:53 WIB): GAMBAR
+   CAROUSEL HARUS TAMPIL PENUH seperti screenshot 8:38 — seluruh
+   ilustrasi terlihat utuh, tidak terpotong sama sekali. Batas
+   max-height 22dvh dihapus (itu yang dulu memaksa kartu lebih
+   pendek dari rasio 16:9 sehingga object-fit: cover memotong
+   gambar atas-bawah, seperti screenshot 8:52). Prioritasnya
+   gambar penuh; bila halaman jadi sedikit lebih tinggi dari
+   layar dan logo bawah perlu digulir sedikit, itu diterima. */
 .ao-wrap {
   max-width: 480px; margin: 0 auto; padding: 0.25rem 0 1rem; text-align: center;
   min-height: calc(100vh - 4.5rem); min-height: calc(100dvh - 4.5rem);
@@ -387,14 +389,10 @@ a.hl-row { border-bottom: 1px solid var(--line); }
 .ao-carousel { margin-top: 0.75rem; }
 .ao-art {
   border-radius: 28px; overflow: hidden; aspect-ratio: 16/9;
-  max-height: 22dvh;
   background: linear-gradient(135deg, #e8f1ff, #dbeafe);
 }
-.ao-art-img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.ao-art-svg {
-  width: 100%; height: 100%; display: flex; align-items: center;
-  justify-content: center; gap: 1.25rem; color: var(--blue1);
-}
+.ao-art-img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.ao-art-scene { width: 100%; height: 100%; display: block; }
 .ao-slide-title { font-size: 1.5rem; font-weight: 800; margin: 0.75rem 0 0.25rem; color: var(--ink); }
 .ao-slide-sub { color: var(--muted); font-size: 0.95rem; margin: 0 auto; max-width: 26rem; }
 .ao-dots { display: flex; justify-content: center; gap: 0.5rem; margin: 0.75rem 0 0; }
@@ -434,10 +432,11 @@ a.hl-row { border-bottom: 1px solid var(--line); }
 .ao-or::before, .ao-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .ao-other { width: 100%; min-height: 56px; }
 /* Logo lockup Tinulung di bawah kedua layar (posisi logo di
-   referensi): lebar tampil ~96px, tinggi mengikuti rasio, di
+   referensi): lebar tampil ~72px (diperkecil dari 96px, koreksi
+   Andrea 10 Des 2026 20:52 WIB), tinggi mengikuti rasio, di
    tengah, di atas latar putih. Pakai versi transparan teks gelap
    (public/tinulung-logo-lockup.png) — jangan versi berlatar putih. */
-.ao-lockup { width: 96px; height: auto; margin: 0.85rem auto 0; display: block; }
+.ao-lockup { width: 72px; height: auto; margin: 0.85rem auto 0; display: block; }
 /* Header form lama: tombol kembali + logo mark kecil di tengah.
    Sebelumnya tombol kembali (inline-flex) dan <img class="auth-logo">
    96px adalah saudara inline — keduanya muat dalam satu baris 390px,
