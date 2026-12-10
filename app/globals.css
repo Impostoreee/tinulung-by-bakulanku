@@ -112,12 +112,6 @@ p { color: var(--muted); line-height: 1.6; }
 .auth-user { display: inline-flex; align-items: center; gap: 0.6rem; }
 .auth-user-link { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--ink); font-weight: 600; }
 .auth-user-link:hover { text-decoration: none; }
-.auth-avatar {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 2.1rem; height: 2.1rem; border-radius: 50%; flex-shrink: 0;
-  background: linear-gradient(135deg, var(--blue1), var(--blue2)); color: #fff;
-  font-weight: 700;
-}
 /* Chip saldo di header (seperti di Bakulanku): logo dompet + jumlah saldo,
    menaut ke /dashboard/dompet. Tetap tampil di HP — berbeda dari saldo
    teks lama yang disembunyikan di layar kecil. */

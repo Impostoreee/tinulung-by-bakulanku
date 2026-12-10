@@ -36,11 +36,6 @@ export function useTinulungSession() {
   return { session, balance, ready };
 }
 
-function initialOf(name) {
-  const n = (name || "").trim();
-  return n ? n.charAt(0).toUpperCase() : "?";
-}
-
 // Dipakai juga oleh satu-satunya tombol Keluar di "Kelola akun"
 // halaman Profil — supaya semua jalan keluar memakai logika yang sama.
 export function useLogout() {
@@ -54,9 +49,11 @@ export function useLogout() {
 }
 
 // Header topbar: belum masuk → tombol Masuk + Daftar; sudah masuk → nama
-// pelanggan + chip saldo berlogo dompet (ke /dashboard/dompet). Tombol
-// Keluar TIDAK ada di header lagi (Andrea, 10 Des 2026): satu-satunya
-// tombol Keluar ada di "Kelola akun" halaman Profil.
+// pelanggan + chip saldo berlogo dompet (ke /dashboard/dompet). Avatar
+// profil TIDAK ada di header lagi (Andrea, 10 Des 2026) — hanya nama
+// pelanggan + chip saldo. Tombol Keluar TIDAK ada di header lagi
+// (Andrea, 10 Des 2026): satu-satunya tombol Keluar ada di "Kelola akun"
+// halaman Profil.
 export default function AuthMenu() {
   const pathname = usePathname();
   const { session, balance, ready } = useTinulungSession();
@@ -80,7 +77,6 @@ export default function AuthMenu() {
   return (
     <span className="auth-user">
       <Link className="auth-user-link" href="/dashboard/profil" aria-label="Profil saya">
-        <span className="auth-avatar" aria-hidden="true">{initialOf(name)}</span>
         <span className="auth-name">{name}</span>
       </Link>
       <Link className="header-wallet" href="/dashboard/dompet" aria-label={`Saldo Bakulanku ${rupiah(balance)}, buka dompet`}>
