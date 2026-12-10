@@ -1,0 +1,56 @@
+// GET /api/tinulung/drivers/[id]/documents/[docId]/file — unduh file
+// dokumen driver. BUKAN URL publik: hanya driver pemilik dokumen itu
+// atau admin (sesi backend). File tersimpan sebagai bytea di Postgres
+// (backend 'db') dikirim langsung dengan Content-Type aslinya;
+// dokumen era tautan eksternal (storage_backend 'external' + file_url)
+// dialihkan (302) ke tautan itu — tetap hanya setelah pemeriksaan
+// sesi di route ini. Tidak ada daftar file, tidak ada tebakan id:
+// docId harus milik driver [id] (404 bila tidak cocok).
+import { fail, dbErrorResponse } from "../../../../../../../lib/tinulung-helpers.js";
+import { getDriver, isAdmin } from "../../../../../../../lib/tinulung-auth.js";
+import { query } from "../../../../../../../lib/tinulung-db.js";
+import { getDocumentFile, safeFileName } from "../../../../../../../lib/tinulung-doc-storage.js";
+
+export async function GET(request, context) {
+  const { id, docId } = await context.params;
+  const driver = await getDriver(request);
+  if (!await isAdmin(request) && (!driver || driver.id !== id)) {
+    return fail("Hanya driver itu sendiri atau admin yang boleh mengunduh dokumen ini.", 403, "FORBIDDEN");
+  }
+  try {
+    const { rows } = await query(
+      `SELECT id, driver_id, file_url, storage_backend, file_name, mime_type
+         FROM tinulung_driver_documents
+        WHERE id = $1 AND driver_id = $2 LIMIT 1`,
+      [docId, id],
+    );
+    const doc = rows[0];
+    if (!doc) return fail("Dokumen tidak ditemukan.", 404, "NOT_FOUND");
+
+    if (doc.storage_backend === "db") {
+      const stored = await getDocumentFile(docId);
+      if (!stored) return fail("File dokumen tidak tersimpan di server.", 404, "FILE_NOT_FOUND");
+      const body = stored.data; // Buffer dari bytea
+      return new Response(body, {
+        status: 200,
+        headers: {
+          "Content-Type": stored.mime_type || "application/octet-stream",
+          "Content-Disposition": `inline; filename="${safeFileName(stored.file_name)}"`,
+          "Content-Length": String(stored.file_size_bytes),
+          // Jangan cache di CDN/proxy bersama: file privat per sesi.
+          "Cache-Control": "private, no-store",
+        },
+      });
+    }
+
+    // Era tautan eksternal: teruskan ke URL yang tersimpan (sesi sudah
+    // diperiksa di atas). Bila tidak ada file_url, tidak ada yang bisa
+    // dikirim.
+    if (doc.file_url) {
+      return Response.redirect(doc.file_url, 302);
+    }
+    return fail("File dokumen tidak tersimpan di server.", 404, "FILE_NOT_FOUND");
+  } catch (err) {
+    return dbErrorResponse(err);
+  }
+}

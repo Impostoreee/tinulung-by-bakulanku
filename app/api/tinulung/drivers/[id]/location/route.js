@@ -11,9 +11,10 @@ import {
   isValidLatLng,
   dbErrorResponse,
 } from "../../../../../lib/tinulung-helpers.js";
-import { getDriver, isAdmin } from "../../../../../lib/tinulung-auth.js";
+import { getSessionUser } from "../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../lib/tinulung-db.js";
 import { GPS_FRESH_SECONDS } from "../../../../../lib/tinulung-dispatch.js";
+import { publishOrderEvent } from "../../../../../lib/tinulung-realtime.js";
 
 const STALE_SECONDS = 300; // 5 menit
 
@@ -25,14 +26,16 @@ export function freshnessOf(lastLocationAt) {
   return { freshness: "EXPIRED", gps_age_seconds: age };
 }
 
-function authorize(request, id) {
-  const driver = getDriver(request);
-  return isAdmin(request) || (driver && driver.id === id);
+async function authorize(request, id) {
+  const user = await getSessionUser(request);
+  if (!user) return false;
+  if (user.role === "ADMIN") return true;
+  return user.role === "DRIVER" && user.driver_id === id;
 }
 
 export async function POST(request, context) {
   const { id } = await context.params;
-  if (!authorize(request, id)) {
+  if (!(await authorize(request, id))) {
     return fail("Hanya driver itu sendiri atau admin yang boleh memperbarui lokasi.", 403, "FORBIDDEN");
   }
   const body = await readJson(request);
@@ -61,6 +64,33 @@ export async function POST(request, context) {
     );
     if (!rows.length) return fail("Driver tidak ditemukan.", 404, "NOT_FOUND");
     const d = rows[0];
+    // Teruskan posisi ke pelanggan order aktif driver ini lewat realtime
+    // (best-effort; update DB sudah tersimpan — publish gagal tidak
+    // membuat update lokasi gagal). Posisi terakhir + kesegaran GPS
+    // tetap dibaca pelanggan dari detail order / /events bila WS mati.
+    const locationPayload = {
+      driver_id: d.id,
+      lat,
+      lng,
+      updated_at: d.last_location_at,
+      ...freshnessOf(d.last_location_at),
+    };
+    try {
+      const { rows: activeOrders } = await query(
+        `SELECT id FROM tinulung_orders
+          WHERE driver_id = $1 AND status IN ('ASSIGNED', 'ARRIVED', 'IN_TRIP')`,
+        [id],
+      );
+      for (const o of activeOrders) {
+        await publishOrderEvent({
+          orderId: o.id,
+          event: "location:update",
+          payload: { location: locationPayload },
+        });
+      }
+    } catch {
+      /* publish realtime gagal -> posisi tetap tersimpan di DB */
+    }
     return ok({
       driver_id: d.id,
       is_online: d.is_online,
@@ -76,7 +106,7 @@ export async function POST(request, context) {
 
 export async function GET(request, context) {
   const { id } = await context.params;
-  if (!authorize(request, id)) {
+  if (!(await authorize(request, id))) {
     return fail("Hanya driver itu sendiri atau admin yang boleh melihat lokasi.", 403, "FORBIDDEN");
   }
   try {

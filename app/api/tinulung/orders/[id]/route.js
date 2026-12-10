@@ -5,11 +5,16 @@
 // atau admin; yang lain 403. Nomor HP termasker, pendapatan driver
 // disembunyikan (tidak ada field pendapatan di serialisasi).
 // Field yang belum ada bernilai null (bukan data palsu).
+// Detail menyertakan `driver_location` (posisi terakhir driver +
+// kesegaran GPS) — untuk pelanggan hanya saat trip aktif
+// (ASSIGNED/ARRIVED/IN_TRIP); driver yang ditugaskan & admin selalu.
 //
 // PATCH: body { to_status, version }. Urutan valid:
 //   SEARCHING -> ASSIGNED -> ARRIVED -> IN_TRIP -> COMPLETED
 //   CANCELLED dari SEARCHING / ASSIGNED / ARRIVED.
-// version mismatch -> 409. Setiap transisi ditulis ke order_state_logs.
+// version mismatch -> 409. Setiap transisi ditulis ke order_state_logs
+// dan diterbitkan sebagai event realtime `order:status` (best-effort;
+// gagal publish tidak menggagalkan transisi).
 // Catatan: PATCH ke CANCELLED tidak me-refund saldo; refund hanya lewat
 // POST /orders/[id]/cancel (supaya pemanggil sadar ada pengembalian dana).
 import {
@@ -19,23 +24,36 @@ import {
   serializeOrder,
   writeStateLog,
   cancelOrderInTx,
+  driverLocationPayload,
+  CHAT_ACTIVE_STATUSES,
   ORDER_TRANSITIONS,
   dbErrorResponse,
 } from "../../../../lib/tinulung-helpers.js";
-import { requireCustomerOrDriver, getCustomer, getDriver, isAdmin } from "../../../../lib/tinulung-auth.js";
+import { requireCustomerOrDriver, getSessionUser, isAdmin } from "../../../../lib/tinulung-auth.js";
 import { query, withTransaction } from "../../../../lib/tinulung-db.js";
+import { publishOrderEvent } from "../../../../lib/tinulung-realtime.js";
 
 async function loadOrder(id) {
-  const { rows } = await query("SELECT * FROM tinulung_orders WHERE id = $1 LIMIT 1", [id]);
+  const { rows } = await query(
+    `SELECT o.*, d.last_lat AS driver_last_lat, d.last_lng AS driver_last_lng,
+            d.last_location_at AS driver_last_location_at
+       FROM tinulung_orders o
+       LEFT JOIN tinulung_drivers d ON d.id = o.driver_id
+      WHERE o.id = $1 LIMIT 1`,
+    [id],
+  );
   return rows[0] ?? null;
 }
 
-function canView(request, order) {
-  if (isAdmin(request)) return true;
-  const customer = getCustomer(request);
-  if (customer && order.customer_id === customer.id) return true;
-  const driver = getDriver(request);
-  if (driver && order.driver_id === driver.id) return true;
+// Anti-IDOR dari SATU pembacaan sesi (bukan tiga query terpisah):
+// admin semua; pelanggan hanya order miliknya (customer_id = user id sesi);
+// driver hanya order yang ditugaskan padanya (driver_id sesi).
+async function canView(request, order) {
+  const user = await getSessionUser(request);
+  if (!user) return false;
+  if (user.role === "ADMIN") return true;
+  if (user.role === "CUSTOMER" && order.customer_id === user.id) return true;
+  if (user.role === "DRIVER" && user.driver_id && order.driver_id === user.driver_id) return true;
   return false;
 }
 
@@ -44,17 +62,35 @@ export async function GET(request, context) {
   try {
     const order = await loadOrder(id);
     if (!order) return fail("Order tidak ditemukan.", 404, "NOT_FOUND");
-    if (!canView(request, order)) {
+    if (!(await canView(request, order))) {
       return fail("Tidak berhak melihat order ini.", 403, "FORBIDDEN");
     }
-    return ok({ order: serializeOrder(order, { admin: isAdmin(request) }) });
+    const user = await getSessionUser(request);
+    const admin = user?.role === "ADMIN";
+    // Posisi driver terakhir: pelanggan hanya saat trip aktif (privasi —
+    // di luar trip, lokasi driver bukan urusan pelanggan); driver yang
+    // ditugaskan & admin selalu.
+    let driverLocation = null;
+    if (order.driver_id && order.driver_last_lat != null) {
+      const isAssignedDriver = user?.role === "DRIVER" && user.driver_id === order.driver_id;
+      const showToCustomer =
+        user?.role === "CUSTOMER" && CHAT_ACTIVE_STATUSES.includes(order.status);
+      if (admin || isAssignedDriver || showToCustomer) {
+        driverLocation = driverLocationPayload({
+          last_lat: order.driver_last_lat,
+          last_lng: order.driver_last_lng,
+          last_location_at: order.driver_last_location_at,
+        });
+      }
+    }
+    return ok({ order: serializeOrder(order, { admin, driverLocation }) });
   } catch (err) {
     return dbErrorResponse(err);
   }
 }
 
 export async function PATCH(request, context) {
-  const auth = requireCustomerOrDriver(request);
+  const auth = await requireCustomerOrDriver(request);
   if (auth.error) return auth.error;
   const { id } = await context.params;
   const body = await readJson(request);
@@ -71,7 +107,7 @@ export async function PATCH(request, context) {
       );
       const order = rows[0];
       if (!order) return { error: fail("Order tidak ditemukan.", 404, "NOT_FOUND") };
-      if (!canView(request, order) && !isAdmin(request)) {
+      if (!(await canView(request, order))) {
         return { error: fail("Tidak berhak mengubah order ini.", 403, "FORBIDDEN") };
       }
       if (toStatus === "CANCELLED") {
@@ -85,7 +121,7 @@ export async function PATCH(request, context) {
           ? { id: auth.customer.id, role: "CUSTOMER" }
           : { id: auth.driver.id, role: "DRIVER" };
         const { order: updated } = await cancelOrderInTx(client, order, actor);
-        return { data: { order: serializeOrder(updated, { admin: isAdmin(request) }) } };
+        return { data: { order: serializeOrder(updated, { admin: await isAdmin(request) }) } };
       }
       if (!ORDER_TRANSITIONS[order.status]?.includes(toStatus)) {
         return {
@@ -123,9 +159,23 @@ export async function PATCH(request, context) {
         actor_id: actor.id,
         actor_role: actor.role,
       });
-      return { data: { order: serializeOrder(updated.rows[0], { admin: isAdmin(request) }) } };
+      return { data: { order: serializeOrder(updated.rows[0], { admin: await isAdmin(request) }) } };
     });
     if (result.error) return result.error;
+    // Transisi berhasil dicatat -> beri tahu kedua pihak lewat realtime
+    // (best-effort; publish gagal tidak membatalkan transisi yang sah).
+    const changed = result.data?.order;
+    if (changed) {
+      await publishOrderEvent({
+        orderId: id,
+        event: "order:status",
+        payload: {
+          status: changed.status,
+          version: changed.version ?? null,
+          updated_at: changed.updated_at ?? null,
+        },
+      });
+    }
     return ok(result.data);
   } catch (err) {
     if (err.code === "INVALID_TRANSITION" || err.code === "VERSION_CONFLICT") {

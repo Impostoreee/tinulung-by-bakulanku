@@ -1,7 +1,7 @@
 // POST /api/tinulung/drivers — pendaftaran driver baru (status PENDING,
 // menunggu verifikasi admin). Nomor HP dinormalisasi ke E.164 (+62).
-// GET  /api/tinulung/drivers?id= — profil driver sendiri (header
-//      x-tinulung-driver harus sama dengan id) atau admin (?driver_id=).
+// GET  /api/tinulung/drivers?id= — profil driver sendiri (sesi DRIVER
+//      dengan driver_id sama) atau admin.
 import {
   ok,
   fail,
@@ -60,8 +60,8 @@ export async function GET(request) {
   const params = new URL(request.url).searchParams;
   const id = params.get("id") ?? params.get("driver_id");
   if (!id) return fail("Parameter id wajib diisi.", 400, "INVALID_BODY");
-  const driver = getDriver(request);
-  const selfOrAdmin = isAdmin(request) || (driver && driver.id === id);
+  const driver = await getDriver(request);
+  const selfOrAdmin = await isAdmin(request) || (driver && driver.id === id);
   if (!selfOrAdmin) {
     return fail("Hanya boleh melihat profil driver sendiri.", 403, "FORBIDDEN");
   }

@@ -19,6 +19,7 @@ export default function DriverLanding() {
         <p>Narik di Karesidenan Madiun — Kota Madiun, Kab. Madiun, Magetan, Ngawi, Ponorogo, dan Pacitan. Daftar online, verifikasi dokumen, lalu atur sendiri kapan ONLINE.</p>
         <div className="hero-ctas">
           <Link href="/driver/daftar" className="btn">Daftar jadi driver</Link>
+          <Link href="/driver/masuk" className="btn btn-ghost" style={{ background: "transparent", color: "#fff", borderColor: "#fff" }}>Masuk driver</Link>
           <Link href="/driver/dashboard" className="btn btn-ghost" style={{ background: "transparent", color: "#fff", borderColor: "#fff" }}>Dashboard driver</Link>
         </div>
       </div>

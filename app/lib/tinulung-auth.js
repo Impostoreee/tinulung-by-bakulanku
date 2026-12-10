@@ -1,84 +1,507 @@
-// Auth ringan API Tinulung.
+// Auth backend Tinulung — sesi server-side + RBAC (menggantikan klaim
+// header localStorage yang lama).
 //
-// KONTEKS: login pelanggan/driver di dashboard Tinulung hari ini masih
-// localStorage (client-side) — belum ada sesi backend. Header di bawah ini
-// hanya membawa identitas yang diklaim klien, jadi ini BUKAN bukti login.
-// TODO SEBELUM GO-LIVE: ganti dengan sesi backend (JWT HttpOnly / sesi DB
-// + OTP WhatsApp untuk login HP). Sampai saat itu, keamanan mengandalkan
-// anti-IDOR di tiap route: customer_id/driver_id di query/body WAJIB sama
-// dengan id di header, dan order hanya bisa dibuka pemilik/driver-nya.
+// SEBELUMNYA (JANGAN dipakai lagi): identitas diklaim klien lewat header
+// `x-tinulung-user` / `x-tinulung-driver` (JSON dari localStorage) dan
+// `x-admin-pin` per-request. Siapa pun bisa memalsukan header itu dan
+// mengaku sebagai pelanggan/driver lain — anti-IDOR di route memang
+// menahan, tapi identitasnya sendiri tidak pernah dibuktikan.
 //
-// - Pelanggan: header `x-tinulung-user: {"id","name","phone"}`
-// - Driver:    header `x-tinulung-driver: {"id","name"}`
-// - Admin:     header `x-admin-pin` harus sama dengan env TINULUNG_ADMIN_PIN.
-//              Bila env belum diset, semua endpoint admin menjawab 503
-//              "admin belum dikonfigurasi" (bukan 401) — supaya jelas bahwa
-//              ini soal konfigurasi, bukan PIN salah.
+// SEKARANG:
+//   - Sesi dibuat di server (tabel tinulung_sessions, migrasi 002):
+//     token acak 32 byte; yang disimpan di DB hanya HASH SHA-256-nya.
+//   - Token dikirim sebagai cookie httpOnly (bukan localStorage):
+//     `tinulung_session` (access, 60 menit) + `tinulung_refresh`
+//     (refresh, 30 hari, dirotasi tiap dipakai — pola Kawai: access
+//     15 mnt / refresh 30 hari; access dilonggarkan ke 60 mnt untuk UX web).
+//   - Cookie: HttpOnly, SameSite=Lax, Path=/, Secure bila production.
+//     JavaScript klien TIDAK BISA membaca token (tahan XSS pencuri token).
+//   - RBAC: CUSTOMER / DRIVER / ADMIN. Satu sesi satu peran.
+//     * CUSTOMER: user tinulung_users.id (uuid) = customer_id order.
+//     * DRIVER: sesi membawa driver_id (uuid tinulung_drivers) untuk
+//       anti-IDOR — driver hanya trip yang ditugaskan padanya.
+//     * ADMIN: sesi dari PIN admin (env TINULUNG_ADMIN_PIN, diverifikasi
+//       sekali di POST /api/tinulung/auth/admin); baris user admin dibuat
+//       saat itu dengan id tetap ADMIN_USER_ID di bawah.
+//   - Jalur masuk (semua membuat sesi yang sama):
+//     * OTP nomor HP (WhatsApp) — lihat tinulung-otp.js.
+//     * Google — id_token diverifikasi ke Google di server (aud/iss/exp).
+//     * Email + kata sandi — kata sandi disimpan scrypt hash, min 8 karakter.
+//     * PIN admin — hanya untuk membuat sesi ADMIN.
+//   - Semua helper di sini ASYNC (butuh DB) — route WAJIB `await`:
+//       const auth = await requireCustomer(request);
+//       if (auth.error) return auth.error;
+//     Bentuk hasil dipertahankan sedekat mungkin dengan yang lama supaya
+//     route tidak berubah total: auth.customer (role CUSTOMER),
+//     auth.driver { id: driver_id, name } (role DRIVER),
+//     auth.user (baris user lengkap), auth.session, auth.admin (boolean).
+//   - getCustomer/getDriver/isAdmin lama tetap ada (async) untuk route
+//     yang hanya butuh pemeriksaan sebagian — tapi JANGAN pakai header
+//     klaim lagi; semuanya baca cookie sesi.
+import crypto from "crypto";
 import { fail } from "./tinulung-helpers.js";
+import { query } from "./tinulung-db.js";
 
-function parseIdentityHeader(request, headerName) {
-  const raw = request.headers.get(headerName);
-  if (!raw) return null;
+export const SESSION_COOKIE = "tinulung_session";
+export const REFRESH_COOKIE = "tinulung_refresh";
+export const ACCESS_TTL_SECONDS = 60 * 60; // 60 menit
+export const REFRESH_TTL_SECONDS = 30 * 24 * 60 * 60; // 30 hari
+
+// Id tetap baris user admin (dibuat saat login PIN pertama — lihat
+// ensureAdminUser). Bukan kredensial; PIN-nya tetap env TINULUNG_ADMIN_PIN.
+export const ADMIN_USER_ID = "00000000-0000-4000-8000-000000000001";
+
+export const GOOGLE_CLIENT_ID =
+  process.env.TINULUNG_GOOGLE_CLIENT_ID ||
+  process.env.NEXT_PUBLIC_TINULUNG_GOOGLE_CLIENT_ID ||
+  "984234102176-0ppu0v7o6oqj1olrh0hqed5dj4t5po68.apps.googleusercontent.com";
+
+// ---------- token & hash ----------
+
+function randomToken() {
+  return crypto.randomBytes(32).toString("base64url");
+}
+
+function sha256Hex(s) {
+  return crypto.createHash("sha256").update(String(s)).digest("hex");
+}
+
+// ---------- kata sandi (scrypt, tanpa dependensi baru) ----------
+// Format: scrypt$<salt hex 32>$<hash hex 128>.
+export function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = crypto.scryptSync(String(password), salt, 64).toString("hex");
+  return `scrypt$${salt}$${hash}`;
+}
+
+export function verifyPassword(password, stored) {
   try {
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed.id !== "string" || !parsed.id.trim()) return null;
-    return { id: parsed.id.trim(), name: parsed.name ?? null, phone: parsed.phone ?? null };
+    const [, salt, hash] = String(stored || "").split("$");
+    if (!salt || !hash) return false;
+    const derived = crypto.scryptSync(String(password), salt, 64);
+    const expected = Buffer.from(hash, "hex");
+    return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
+  } catch {
+    return false;
+  }
+}
+
+// ---------- cookie ----------
+
+function parseCookies(request) {
+  const header = request.headers.get("cookie") || "";
+  const out = {};
+  for (const part of header.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx === -1) continue;
+    out[part.slice(0, idx).trim()] = decodeURIComponent(part.slice(idx + 1).trim());
+  }
+  return out;
+}
+
+function cookieHeader(name, value, maxAgeSeconds) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  return `${name}=${encodeURIComponent(value)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure}`;
+}
+
+// Tempelkan dua cookie sesi ke respons (Response dari ok()/fail()).
+export function attachSessionCookies(response, { accessToken, refreshToken }) {
+  response.headers.append(
+    "Set-Cookie",
+    cookieHeader(SESSION_COOKIE, accessToken, ACCESS_TTL_SECONDS),
+  );
+  response.headers.append(
+    "Set-Cookie",
+    cookieHeader(REFRESH_COOKIE, refreshToken, REFRESH_TTL_SECONDS),
+  );
+  return response;
+}
+
+export function clearSessionCookies(response) {
+  response.headers.append("Set-Cookie", cookieHeader(SESSION_COOKIE, "", 0));
+  response.headers.append("Set-Cookie", cookieHeader(REFRESH_COOKIE, "", 0));
+  return response;
+}
+
+// ---------- sesi ----------
+
+// Buat sesi baru (access + refresh) untuk user. Mengembalikan token MENTAH
+// (hanya untuk dikirim sekali lewat cookie) + baris sesi.
+export async function createSession(
+  { userId, role, driverId = null, userAgent = null, ip = null },
+  client = null,
+) {
+  const q = client
+    ? (text, params) => client.query(text, params)
+    : (text, params) => query(text, params);
+  const accessToken = randomToken();
+  const refreshToken = randomToken();
+  const { rows } = await q(
+    `INSERT INTO tinulung_sessions
+       (user_id, role, driver_id, token_hash, refresh_token_hash,
+        expires_at, refresh_expires_at, user_agent, ip_address)
+     VALUES ($1,$2,$3,$4,$5,
+        now() + interval '${ACCESS_TTL_SECONDS} seconds',
+        now() + interval '${REFRESH_TTL_SECONDS} seconds',
+        $6,$7)
+     RETURNING *`,
+    [userId, role, driverId, sha256Hex(accessToken), sha256Hex(refreshToken), userAgent, ip],
+  );
+  return { accessToken, refreshToken, session: rows[0] };
+}
+
+export async function revokeSession(sessionId) {
+  await query("UPDATE tinulung_sessions SET revoked_at = now() WHERE id = $1", [
+    sessionId,
+  ]).catch(() => {});
+}
+
+// Baca sesi dari cookie `tinulung_session`. null = tidak ada / kedaluwarsa /
+// dicabut. Mengembalikan { session, user } dengan user = baris tinulung_users
+// + driver_id dari sesi.
+export async function getSession(request) {
+  const cookies = parseCookies(request);
+  const token = cookies[SESSION_COOKIE];
+  if (!token) return null;
+  const { rows } = await query(
+    `SELECT s.*, u.id AS user_id, u.role AS user_role, u.name, u.email,
+            u.phone, u.google_sub, u.email_verified, u.phone_verified
+       FROM tinulung_sessions s
+       JOIN tinulung_users u ON u.id = s.user_id
+      WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now()
+      LIMIT 1`,
+    [sha256Hex(token)],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  // Perbarui last_used_at (best-effort; gagal pun sesi tetap sah).
+  query("UPDATE tinulung_sessions SET last_used_at = now() WHERE id = $1", [
+    row.id,
+  ]).catch(() => {});
+  const user = {
+    id: row.user_id,
+    role: row.user_role,
+    name: row.name,
+    email: row.email,
+    phone: row.phone,
+    google_sub: row.google_sub,
+    email_verified: row.email_verified,
+    phone_verified: row.phone_verified,
+    driver_id: row.driver_id,
+  };
+  return { session: row, user };
+}
+
+// Rotasi refresh token: refresh lama dicabut, sesi baru dibuat.
+// Mengembalikan token baru atau null bila refresh tidak sah.
+export async function refreshSession(request) {
+  const cookies = parseCookies(request);
+  const token = cookies[REFRESH_COOKIE];
+  if (!token) return null;
+  const { rows } = await query(
+    `SELECT s.*, u.role AS user_role
+       FROM tinulung_sessions s
+       JOIN tinulung_users u ON u.id = s.user_id
+      WHERE s.refresh_token_hash = $1
+        AND s.revoked_at IS NULL
+        AND s.refresh_expires_at > now()
+      LIMIT 1`,
+    [sha256Hex(token)],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  await revokeSession(row.id);
+  const ua = request.headers.get("user-agent");
+  const ip =
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
+  return createSession({
+    userId: row.user_id,
+    role: row.role,
+    driverId: row.driver_id,
+    userAgent: ua,
+    ip,
+  });
+}
+
+// ---------- user (upsert per jalur masuk) ----------
+
+export function publicUser(user) {
+  if (!user) return null;
+  return {
+    id: user.id,
+    role: user.role,
+    name: user.name ?? null,
+    email: user.email ?? null,
+    phone: user.phone ?? null,
+    driver_id: user.driver_id ?? null,
+  };
+}
+
+function requestMeta(request) {
+  return {
+    userAgent: request.headers.get("user-agent"),
+    ip: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null,
+  };
+}
+
+// Login OTP HP: cari/buat user dari nomor. Bila nomor itu terdaftar sebagai
+// driver (tinulung_drivers.phone), sesi berperan DRIVER dan driver.user_id
+// ditautkan ke user ini; bila tidak, CUSTOMER. Satu nomor = satu akun;
+// driver yang mau memesan sebagai pelanggan memakai login Google/email.
+export async function findOrCreateUserByPhone(phone, name = null) {
+  const driverRes = await query(
+    "SELECT * FROM tinulung_drivers WHERE phone = $1 LIMIT 1",
+    [phone],
+  );
+  const driver = driverRes.rows[0] ?? null;
+  const { rows } = await query(
+    `INSERT INTO tinulung_users (role, name, phone, phone_verified)
+     VALUES ($1, $2, $3, true)
+     ON CONFLICT (phone) WHERE phone IS NOT NULL
+     DO UPDATE SET
+       phone_verified = true,
+       name = COALESCE(tinulung_users.name, EXCLUDED.name),
+       role = CASE WHEN $4 THEN 'DRIVER' ELSE tinulung_users.role END,
+       updated_at = now()
+     RETURNING *`,
+    [driver ? "DRIVER" : "CUSTOMER", name, phone, Boolean(driver)],
+  );
+  const user = rows[0];
+  if (driver && driver.user_id !== user.id) {
+    await query("UPDATE tinulung_drivers SET user_id = $1 WHERE id = $2", [
+      user.id,
+      driver.id,
+    ]).catch(() => {});
+  }
+  return { user, driver };
+}
+
+// Login Google: verifikasi id_token ke Google di server, lalu cari/buat
+// user dari google_sub (email sebagai fallback bila sub belum tercatat).
+export async function verifyGoogleIdToken(idToken) {
+  if (!idToken || typeof idToken !== "string") return null;
+  const url = `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`;
+  let info;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    if (!res.ok) return null;
+    info = await res.json();
   } catch {
     return null;
   }
+  if (!info || info.aud !== GOOGLE_CLIENT_ID) return null;
+  if (!["accounts.google.com", "https://accounts.google.com"].includes(info.iss)) return null;
+  if (info.exp && Number(info.exp) * 1000 < Date.now()) return null;
+  if (!info.sub || !info.email) return null;
+  return {
+    sub: info.sub,
+    email: String(info.email).toLowerCase(),
+    name: info.name || null,
+    email_verified: info.email_verified === "true",
+  };
 }
 
-export function getCustomer(request) {
-  return parseIdentityHeader(request, "x-tinulung-user");
-}
-
-export function getDriver(request) {
-  return parseIdentityHeader(request, "x-tinulung-driver");
-}
-
-export function isAdmin(request) {
-  const pin = process.env.TINULUNG_ADMIN_PIN;
-  return Boolean(pin && request.headers.get("x-admin-pin") === pin);
-}
-
-export function requireCustomer(request) {
-  const customer = getCustomer(request);
-  if (!customer) {
-    return { error: fail("Butuh header x-tinulung-user (sesi pelanggan).", 401, "UNAUTHORIZED") };
+export async function findOrCreateUserByGoogle(profile) {
+  try {
+    const { rows } = await query(
+      `INSERT INTO tinulung_users (role, name, email, google_sub, email_verified)
+       VALUES ('CUSTOMER', $1, $2, $3, $4)
+       ON CONFLICT (google_sub) WHERE google_sub IS NOT NULL
+       DO UPDATE SET
+         name = COALESCE(tinulung_users.name, EXCLUDED.name),
+         email_verified = EXCLUDED.email_verified OR tinulung_users.email_verified,
+         updated_at = now()
+       RETURNING *`,
+      [profile.name, profile.email, profile.sub, profile.email_verified],
+    );
+    if (rows[0]) return rows[0];
+  } catch (err) {
+    // Bukan konflik google_sub (mis. email sudah terdaftar di akun lain)
+    // -> jatuh ke penautan di bawah; error lain dilempar lagi.
+    if (err.code !== "23505") throw err;
   }
-  return { customer };
-}
-
-export function requireDriver(request) {
-  const driver = getDriver(request);
-  if (!driver) {
-    return { error: fail("Butuh header x-tinulung-driver (sesi driver).", 401, "UNAUTHORIZED") };
+  // Email sudah terdaftar di akun lain (mis. daftar email dulu, lalu
+  // Google dengan email sama): tautkan google_sub ke akun itu.
+  const byEmail = await query(
+    "SELECT * FROM tinulung_users WHERE lower(email) = $1 LIMIT 1",
+    [profile.email],
+  );
+  if (byEmail.rows.length > 0) {
+    const linked = await query(
+      `UPDATE tinulung_users
+          SET google_sub = $1,
+              email_verified = $2 OR email_verified,
+              name = COALESCE(name, $3), updated_at = now()
+        WHERE id = $4 RETURNING *`,
+      [profile.sub, profile.email_verified, profile.name, byEmail.rows[0].id],
+    );
+    return linked.rows[0];
   }
-  return { driver };
+  return null;
 }
 
-// Salah satu dari pelanggan ATAU driver (untuk chat, SOS, rating).
-export function requireCustomerOrDriver(request) {
-  const customer = getCustomer(request);
-  if (customer) return { customer, role: "CUSTOMER" };
-  const driver = getDriver(request);
-  if (driver) return { driver, role: "DRIVER" };
-  return { error: fail("Butuh header x-tinulung-user atau x-tinulung-driver.", 401, "UNAUTHORIZED") };
+// Email + kata sandi. mode 'daftar': buat akun (email belum terpakai).
+// mode 'masuk': verifikasi kata sandi akun yang sudah ada.
+export async function loginByEmail({ mode, email, password, name = null, phone = null }) {
+  const mail = String(email || "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) {
+    return { error: fail("Email tidak valid.", 400, "INVALID_EMAIL") };
+  }
+  if (!password || String(password).length < 8) {
+    return { error: fail("Kata sandi minimal 8 karakter.", 400, "INVALID_PASSWORD") };
+  }
+  if (mode === "daftar") {
+    const existing = await query(
+      "SELECT id FROM tinulung_users WHERE lower(email) = $1 LIMIT 1",
+      [mail],
+    );
+    if (existing.rows.length > 0) {
+      return { error: fail("Email sudah terdaftar. Masuk saja.", 409, "EMAIL_TAKEN") };
+    }
+    try {
+      const { rows } = await query(
+        `INSERT INTO tinulung_users (role, name, email, phone, password_hash)
+         VALUES ('CUSTOMER', $1, $2, $3, $4) RETURNING *`,
+        [name, mail, phone, hashPassword(password)],
+      );
+      return { user: rows[0] };
+    } catch (err) {
+      if (err.code === "23505") {
+        return { error: fail("Email atau nomor HP sudah terdaftar.", 409, "EMAIL_TAKEN") };
+      }
+      throw err;
+    }
+  }
+  const { rows } = await query(
+    "SELECT * FROM tinulung_users WHERE lower(email) = $1 LIMIT 1",
+    [mail],
+  );
+  const user = rows[0];
+  if (!user || !user.password_hash || !verifyPassword(password, user.password_hash)) {
+    return { error: fail("Email atau kata sandi salah.", 401, "INVALID_CREDENTIALS") };
+  }
+  return { user };
 }
 
-export function requireAdmin(request) {
+// ---------- admin PIN ----------
+
+export async function ensureAdminUser() {
+  const { rows } = await query(
+    `INSERT INTO tinulung_users (id, role, name)
+     VALUES ($1, 'ADMIN', 'Admin Tinulung')
+     ON CONFLICT (id) DO NOTHING RETURNING *`,
+    [ADMIN_USER_ID],
+  );
+  if (rows.length > 0) return rows[0];
+  const existing = await query("SELECT * FROM tinulung_users WHERE id = $1 LIMIT 1", [
+    ADMIN_USER_ID,
+  ]);
+  return existing.rows[0];
+}
+
+// PIN admin benar? Bandingkan timing-safe dengan env. PIN TIDAK PERNAH
+// disimpan di DB / dikembalikan ke klien.
+export function verifyAdminPin(pin) {
+  const expected = process.env.TINULUNG_ADMIN_PIN;
+  if (!expected || !pin) return false;
+  const a = Buffer.from(String(pin));
+  const b = Buffer.from(String(expected));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+// ---------- guard route (async — WAJIB await) ----------
+
+function authError(message, status, code) {
+  return { error: fail(message, status, code) };
+}
+
+// Sesi apa pun (CUSTOMER/DRIVER/ADMIN). Bentuk hasil:
+// { user, session, admin, customer?, driver? }
+export async function requireAuth(request, allowedRoles = null) {
+  let found;
+  try {
+    found = await getSession(request);
+  } catch (err) {
+    // DB belum dikonfigurasi -> 503 (bukan 401), supaya jelas.
+    if (err && err.code === "DB_NOT_CONFIGURED") {
+      return authError(
+        "Database belum dikonfigurasi (DATABASE_URL kosong atau tabel tinulung_* belum dibuat).",
+        503,
+        "DB_NOT_CONFIGURED",
+      );
+    }
+    throw err;
+  }
+  if (!found) {
+    return authError("Sesi tidak ditemukan atau sudah berakhir. Masuk dulu.", 401, "UNAUTHORIZED");
+  }
+  const { user, session } = found;
+  if (allowedRoles && !allowedRoles.includes(user.role)) {
+    return authError("Peran akun ini tidak diizinkan di endpoint ini.", 403, "FORBIDDEN");
+  }
+  const out = { user, session, admin: user.role === "ADMIN" };
+  if (user.role === "CUSTOMER") out.customer = { ...user };
+  if (user.role === "DRIVER") {
+    out.driver = { id: user.driver_id, name: user.name, user_id: user.id };
+  }
+  return out;
+}
+
+export async function requireCustomer(request) {
+  return requireAuth(request, ["CUSTOMER"]);
+}
+
+export async function requireDriver(request) {
+  const auth = await requireAuth(request, ["DRIVER"]);
+  // Aksi driver (terima tawaran, update lokasi) butuh driver_id nyata.
+  if (!auth.error && !auth.user.driver_id) {
+    return authError(
+      "Sesi driver ini belum tertaut ke profil driver. Daftar sebagai driver dulu.",
+      403,
+      "DRIVER_NOT_LINKED",
+    );
+  }
+  return auth;
+}
+
+// Pelanggan ATAU driver (chat, SOS, rating, riwayat, dispatch).
+export async function requireCustomerOrDriver(request) {
+  return requireAuth(request, ["CUSTOMER", "DRIVER"]);
+}
+
+export async function requireAdmin(request) {
   const pin = process.env.TINULUNG_ADMIN_PIN;
   if (!pin) {
-    return {
-      error: fail(
-        "Admin belum dikonfigurasi (env TINULUNG_ADMIN_PIN belum diset).",
-        503,
-        "ADMIN_NOT_CONFIGURED",
-      ),
-    };
+    return authError(
+      "Admin belum dikonfigurasi (env TINULUNG_ADMIN_PIN belum diset).",
+      503,
+      "ADMIN_NOT_CONFIGURED",
+    );
   }
-  if (request.headers.get("x-admin-pin") !== pin) {
-    return { error: fail("PIN admin salah.", 403, "FORBIDDEN") };
-  }
-  return { admin: true };
+  return requireAuth(request, ["ADMIN"]);
 }
+
+// Pembaca sesi (async). Dipakai route yang butuh tahu peran tanpa menolak
+// langsung — mis. serialisasi order (admin lihat snapshot lengkap).
+export async function getSessionUser(request) {
+  const found = await getSession(request);
+  return found?.user ?? null;
+}
+
+export async function getCustomer(request) {
+  const user = await getSessionUser(request);
+  return user && user.role === "CUSTOMER" ? user : null;
+}
+
+export async function getDriver(request) {
+  const user = await getSessionUser(request);
+  if (!user || user.role !== "DRIVER" || !user.driver_id) return null;
+  return { id: user.driver_id, name: user.name, user_id: user.id };
+}
+
+export async function isAdmin(request) {
+  const user = await getSessionUser(request);
+  return Boolean(user && user.role === "ADMIN");
+}
+
+export { requestMeta };

@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { rupiah } from "../../lib/fares";
 import {
@@ -15,9 +15,9 @@ import OrderChat from "../../components/OrderChat";
 // + riwayat trip (GET /rides/history dengan header driver), dan chat
 // order sebagai driver.
 //
-// BATASAN API SAAT INI: belum ada endpoint pendapatan driver (ledger),
-// jadi bagian pendapatan menampilkan catatan jujur sampai endpoint
-// tersedia. Pendapatan HANYA tampil di portal driver — tidak pernah di
+// Pendapatan driver dibaca dari ledger (GET /drivers/me/earnings):
+// total & hari ini + bulan ini + riwayat mutasi DRIVER_PAYABLE.
+// Pendapatan HANYA tampil di portal driver — tidak pernah di
 // halaman pelanggan.
 export default function DriverDashboard() {
   const [driver, setDriver] = useState(null);
@@ -27,9 +27,18 @@ export default function DriverDashboard() {
   const [gpsError, setGpsError] = useState("");
   const [activeOrder, setActiveOrder] = useState(null);
   const [trips, setTrips] = useState([]);
+  const [earnings, setEarnings] = useState(null); // dari GET /drivers/me/earnings (ledger)
+  const [earningsError, setEarningsError] = useState("");
   const [loading, setLoading] = useState(false);
   const [apiDown, setApiDown] = useState(false);
   const [msg, setMsg] = useState("");
+  const sendingRef = useRef(false);
+
+  // Trip aktif = ada order ASSIGNED/ARRIVED/IN_TRIP dan driver ONLINE.
+  const tripActive =
+    online &&
+    activeOrder &&
+    ["ASSIGNED", "ARRIVED", "IN_TRIP"].includes((activeOrder.status || "").toUpperCase());
 
   useEffect(() => {
     const s = getDriverSession();
@@ -39,13 +48,14 @@ export default function DriverDashboard() {
   const loadAll = useCallback(async (id) => {
     setLoading(true);
     const headers = driverHeaders();
-    const [me, loc, rides] = await Promise.all([
+    const [me, loc, rides, earn] = await Promise.all([
       apiFetch(`/drivers?id=${encodeURIComponent(id)}`, { headers }),
       apiFetch(`/drivers/${id}/location`, { headers }),
       apiFetch("/rides/history", { headers }),
+      apiFetch("/drivers/me/earnings", { headers }),
     ]);
     setLoading(false);
-    if (me.ok || loc.ok || rides.ok) setApiDown(false);
+    if (me.ok || loc.ok || rides.ok || earn.ok) setApiDown(false);
     else setApiDown(true);
     if (me.ok) {
       const d = me.data?.driver || me.data || {};
@@ -64,11 +74,47 @@ export default function DriverDashboard() {
       setActiveOrder(active || null);
       setTrips(list.filter((o) => (o.status || "").toUpperCase() === "COMPLETED"));
     }
+    // Pendapatan dari ledger DRIVER_PAYABLE (bukan kolom saldo).
+    if (earn.ok) {
+      setEarnings(earn.data || null);
+      setEarningsError("");
+    } else {
+      setEarnings(null);
+      setEarningsError(earn.error || "");
+    }
   }, []);
 
   useEffect(() => {
     if (driver?.id) loadAll(driver.id);
   }, [driver, loadAll]);
+
+  // Kirim lokasi otomatis tiap 10 detik selama trip aktif — ini yang
+  // menggerakkan pin live di halaman pelanggan: server meneruskan tiap
+  // update sebagai event realtime `location:update` (WebSocket bila ada,
+  // polling bila tidak). Tanpa ini, posisi driver hanya terkirim saat
+  // tombol ONLINE / "Perbarui lokasi saya" ditekan manual. Butuh izin
+  // lokasi browser + dashboard tetap terbuka. Satu pengiriman dalam satu
+  // waktu (guard sendingRef) supaya tidak menumpuk.
+  useEffect(() => {
+    if (!tripActive || !driver?.id) return;
+    let cancelled = false;
+    const timer = setInterval(async () => {
+      if (cancelled || sendingRef.current) return;
+      const pos = await readGeolocation();
+      if (cancelled || !pos) return;
+      sendingRef.current = true;
+      try {
+        await postLocation(pos.coords.latitude, pos.coords.longitude, true);
+      } finally {
+        sendingRef.current = false;
+      }
+    }, 10000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tripActive, driver?.id]);
 
   function saveDriverId(e) {
     e.preventDefault();
@@ -189,6 +235,9 @@ export default function DriverDashboard() {
           )}
           {gpsError && <p>{gpsError}</p>}
           <button type="button" className="btn btn-ghost" onClick={refreshGps}>Perbarui lokasi saya</button>
+          {tripActive && (
+            <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>Lokasi dikirim otomatis tiap 10 detik selama trip aktif — pelanggan melihat posisimu langsung di peta.</p>
+          )}
         </div>
       </div>
 
@@ -214,8 +263,36 @@ export default function DriverDashboard() {
 
       <h2>Pendapatan (dari ledger)</h2>
       <div className="card">
-        <p>Data pendapatan dari ledger belum tersedia — API belum menyediakan endpoint pendapatan driver. Bagian ini akan menampilkan total pendapatanmu begitu endpoint tersedia.</p>
-        <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>Pendapatan dihitung dari catatan ledger, bukan dari saldo yang bisa diubah manual.</p>
+        {earnings ? (
+          <>
+            <p style={{ fontSize: "1.6rem", fontWeight: 800, margin: "0.25rem 0" }}>{rupiah(earnings.balance_payable ?? 0)}</p>
+            <p>Saldo hak driver yang tercatat (belum ditarik).</p>
+            <p>Hari ini: <strong>{rupiah(earnings.earned_today ?? 0)}</strong> · {earnings.trips_today ?? 0} trip · Bulan ini: <strong>{rupiah(earnings.earned_this_month ?? 0)}</strong> · Total: <strong>{rupiah(earnings.total_earned ?? 0)}</strong> ({earnings.trips_paid ?? 0} trip dibayar)</p>
+            {(earnings.refunded ?? 0) > 0 && <p>Dipotong karena refund pembatalan: {rupiah(earnings.refunded)}.</p>}
+            <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{earnings.payout_note || "Penarikan pendapatan belum tersedia — angka di atas adalah catatan ledger, bukan uang yang sudah ditransfer."}</p>
+            {Array.isArray(earnings.entries) && earnings.entries.length > 0 && (
+              <>
+                <h3 style={{ marginBottom: "0.25rem" }}>Mutasi terakhir</h3>
+                {earnings.entries.slice(0, 5).map((e) => (
+                  <p key={e.id} style={{ fontSize: "0.9rem", margin: "0.25rem 0" }}>
+                    {formatDateTime(e.created_at)} · {e.description || e.ref_type || ""} ·{" "}
+                    <span style={{ color: e.amount >= 0 ? "#0a7d3b" : "#c0392b" }}>
+                      {e.amount >= 0 ? "+" : "−"}{rupiah(Math.abs(e.amount))}
+                    </span>
+                  </p>
+                ))}
+              </>
+            )}
+            {(!earnings.entries || earnings.entries.length === 0) && (
+              <p>Belum ada pendapatan — mutasi akan muncul di sini setelah trip selesai dan dibayar dari Saldo.</p>
+            )}
+          </>
+        ) : (
+          <>
+            <p>Data pendapatan dari ledger belum bisa dibaca{earningsError && earningsError !== "unavailable" ? `: ${earningsError}` : " — layanan pendapatan belum aktif"}. Bagian ini akan menampilkan total pendapatanmu begitu layanan berjalan.</p>
+            <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>Pendapatan dihitung dari catatan ledger, bukan dari saldo yang bisa diubah manual.</p>
+          </>
+        )}
       </div>
 
       <h2>Riwayat trip</h2>

@@ -11,7 +11,7 @@ import { requireCustomer } from "../../../../lib/tinulung-auth.js";
 import { withTransaction } from "../../../../lib/tinulung-db.js";
 
 export async function POST(request) {
-  const auth = requireCustomer(request);
+  const auth = await requireCustomer(request);
   if (auth.error) return auth.error;
   const body = await readJson(request);
   const orderId = body.order_id;

@@ -16,7 +16,7 @@ import { requireCustomerOrDriver, getCustomer, getDriver } from "../../../lib/ti
 import { query, withTransaction } from "../../../lib/tinulung-db.js";
 
 export async function POST(request) {
-  const auth = requireCustomerOrDriver(request);
+  const auth = await requireCustomerOrDriver(request);
   if (auth.error) return auth.error;
   const body = await readJson(request);
   const orderId = body.order_id;
@@ -133,13 +133,13 @@ export async function GET(request) {
       });
     }
     // Riwayat rating satu order — hanya pihak order itu.
-    const auth = requireCustomerOrDriver(request);
+    const auth = await requireCustomerOrDriver(request);
     if (auth.error) return auth.error;
     const { rows: orders } = await query("SELECT * FROM tinulung_orders WHERE id = $1 LIMIT 1", [orderId]);
     const order = orders[0];
     if (!order) return fail("Order tidak ditemukan.", 404, "NOT_FOUND");
-    const customer = getCustomer(request);
-    const driver = getDriver(request);
+    const customer = await getCustomer(request);
+    const driver = await getDriver(request);
     const allowed =
       (customer && order.customer_id === customer.id) ||
       (driver && order.driver_id === driver.id);

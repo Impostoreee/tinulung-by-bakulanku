@@ -43,6 +43,8 @@ function initialOf(name) {
 function useLogout() {
   const router = useRouter();
   return () => {
+    // Cabut sesi server juga (cookie httpOnly) — bukan hanya cache lokal.
+    fetch("/api/tinulung/auth/logout", { method: "POST", credentials: "include" }).catch(() => {});
     clearSession();
     router.push("/beranda");
   };

@@ -1,11 +1,18 @@
 // POST /api/tinulung/admin/drivers/[id]/reject — admin only.
 // Driver -> REJECTED (pendaftaran ditolak). Body opsional: { reason }.
+//
+// DEPRECATED (migrasi 004): penolakan kini PER DOKUMEN lewat
+// POST /admin/drivers/[id]/documents/[docId]/review dengan alasan
+// penolakan yang WAJIB dan dibaca driver. Endpoint per-driver ini
+// dipertahankan untuk kompatibilitas; reason yang dikirim ke sini
+// TIDAK disimpan (tidak ada kolomnya) — pakai review per-dokumen
+// bila driver perlu tahu dokumen mana yang ditolak dan kenapa.
 import { ok, fail, readJson, serializeDriver, dbErrorResponse } from "../../../../../../lib/tinulung-helpers.js";
 import { requireAdmin } from "../../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../../lib/tinulung-db.js";
 
 export async function POST(request, context) {
-  const auth = requireAdmin(request);
+  const auth = await requireAdmin(request);
   if (auth.error) return auth.error;
   const { id } = await context.params;
   await readJson(request); // reason opsional, saat ini tidak disimpan (tidak ada kolomnya)

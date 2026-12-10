@@ -8,10 +8,11 @@
 import { ok, fail, serializeOrder, writeStateLog, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
 import { requireDriver } from "../../../../../lib/tinulung-auth.js";
 import { withTransaction } from "../../../../../lib/tinulung-db.js";
+import { publishOrderEvent } from "../../../../../lib/tinulung-realtime.js";
 import { offerNextCandidate, expireStaleAttempts } from "../../../../../lib/tinulung-dispatch.js";
 
 export async function POST(request, context) {
-  const auth = requireDriver(request);
+  const auth = await requireDriver(request);
   if (auth.error) return auth.error;
   const { attemptId } = await context.params;
   const body = await request.json().catch(() => ({}));
@@ -112,6 +113,20 @@ export async function POST(request, context) {
       };
     });
     if (result.error) return result.error;
+    // Driver menerima tawaran (SEARCHING -> ASSIGNED): beri tahu
+    // pelanggan lewat realtime (best-effort).
+    const acceptedOrder = result.data?.result === "ACCEPTED" ? result.data?.order : null;
+    if (acceptedOrder) {
+      await publishOrderEvent({
+        orderId: acceptedOrder.id,
+        event: "order:status",
+        payload: {
+          status: acceptedOrder.status,
+          version: acceptedOrder.version ?? null,
+          updated_at: acceptedOrder.updated_at ?? null,
+        },
+      });
+    }
     return ok(result.data);
   } catch (err) {
     return dbErrorResponse(err);

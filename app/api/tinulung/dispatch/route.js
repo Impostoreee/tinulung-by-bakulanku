@@ -10,7 +10,7 @@ import { query, withTransaction } from "../../../lib/tinulung-db.js";
 import { offerNextCandidate, OFFER_TIMEOUT_SECONDS } from "../../../lib/tinulung-dispatch.js";
 
 export async function POST(request) {
-  const auth = requireCustomerOrDriver(request);
+  const auth = await requireCustomerOrDriver(request);
   if (auth.error) return auth.error;
   const body = await request.json().catch(() => ({}));
   const orderId = body.order_id;
@@ -23,8 +23,8 @@ export async function POST(request) {
       );
       const order = rows[0];
       if (!order) return { error: fail("Order tidak ditemukan.", 404, "NOT_FOUND") };
-      const customer = getCustomer(request);
-      if (customer && order.customer_id !== customer.id && !isAdmin(request)) {
+      const customer = await getCustomer(request);
+      if (customer && order.customer_id !== customer.id && !await isAdmin(request)) {
         return { error: fail("Hanya pemilik order yang boleh memanggil dispatch.", 403, "FORBIDDEN") };
       }
       if (order.status !== "SEARCHING") {

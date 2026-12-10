@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { apiFetch, getCustomerIdentity, getDriverIdentity } from "../lib/tinulung-api";
+import { apiFetch } from "../lib/tinulung-api";
 
 // Nomor darurat yang SUDAH TERPUBLIK dan umum saja — jangan karang
 // nomor RSUD / Polresta / Damkar spesifik.
@@ -11,11 +11,10 @@ export const EMERGENCY_NUMBERS = [
 ];
 
 // Tombol darurat (SOS) di halaman trip aktif. Minta konfirmasi dulu,
-// lalu kirim lat/lng + order_id ke POST /api/tinulung/sos dengan body
-// { user_id, user_role, lat, lng, order_id? } — API mewajibkan lat/lng
+// lalu kirim lat/lng + order_id ke POST /api/tinulung/sos — API mewajibkan lat/lng
 // valid, jadi bila posisi tidak didapat, SOS tidak dikirim dan pengguna
-// diarahkan ke nomor darurat di bawah. Header identitas (pelanggan/driver)
-// dikirim sesuai role.
+// diarahkan ke nomor darurat di bawah. Identitas (pelanggan/driver) diambil
+// server dari cookie sesi — klien tidak lagi mengirim header identitas.
 export default function SosButton({ orderId, role = "customer", lat = null, lon = null }) {
   const [confirming, setConfirming] = useState(false);
   const [sending, setSending] = useState(false);
@@ -42,22 +41,9 @@ export default function SosButton({ orderId, role = "customer", lat = null, lon 
       setError("Lokasi tidak bisa dibaca — nyalakan akses lokasi di browser, lalu coba lagi. Bila mendesak, segera hubungi nomor darurat di bawah.");
       return;
     }
-    const identity = role === "driver" ? getDriverIdentity() : getCustomerIdentity();
-    if (!identity) {
-      setSending(false);
-      setConfirming(false);
-      setError("Sesi tidak ditemukan — masuk dulu, lalu coba lagi. Bila mendesak, segera hubungi nomor darurat di bawah.");
-      return;
-    }
-    const headers = role === "driver"
-      ? { "x-tinulung-driver": JSON.stringify(identity) }
-      : { "x-tinulung-user": JSON.stringify(identity) };
     const r = await apiFetch("/sos", {
       method: "POST",
-      headers,
       body: {
-        user_id: identity.id,
-        user_role: role === "driver" ? "DRIVER" : "CUSTOMER",
         lat: position.lat,
         lng: position.lng,
         order_id: orderId || null,

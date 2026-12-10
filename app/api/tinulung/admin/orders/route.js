@@ -7,7 +7,7 @@ import { query } from "../../../../lib/tinulung-db.js";
 import { ACTIVE_ORDER_STATUSES } from "../../../../lib/tinulung-helpers.js";
 
 export async function GET(request) {
-  const auth = requireAdmin(request);
+  const auth = await requireAdmin(request);
   if (auth.error) return auth.error;
   const params = new URL(request.url).searchParams;
   const status = (params.get("status") || "").toUpperCase();

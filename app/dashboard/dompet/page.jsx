@@ -11,7 +11,10 @@ import { apiFetch, customerHeaders } from "../../lib/tinulung-api";
 // Tab Dompet dashboard: saldo dibaca dari GET /api/tinulung/wallet
 // (saldo bersama Bakulanku × Tinulung di server). Bila API belum
 // menjawab, tampilkan saldo lokal lama + catatan jujur bahwa saldo
-// belum tersinkron. Top up TETAP simulasi lokal + label jelas —
+// belum tersinkron. Riwayat mutasi dibaca dari
+// GET /api/tinulung/wallet/transactions (ledger server, paginasi);
+// bila endpoint itu belum menjawab, tampilkan mutasi perangkat lama
+// + catatan jujur. Top up TETAP simulasi lokal + label jelas —
 // gateway belum terhubung.
 export default function DashboardDompet() {
   const router = useRouter();
@@ -19,6 +22,8 @@ export default function DashboardDompet() {
   const [synced, setSynced] = useState(false);
   const [loading, setLoading] = useState(true);
   const [mutations, setMutations] = useState([]);
+  const [serverTx, setServerTx] = useState(null); // null = API belum menjawab / gagal
+  const [txLoading, setTxLoading] = useState(true);
   const [amount, setAmount] = useState(50000);
   const [method, setMethod] = useState("QRIS");
   const [msg, setMsg] = useState("");
@@ -42,6 +47,13 @@ export default function DashboardDompet() {
       } else {
         setBalanceState(getBalance());
       }
+    });
+    // Riwayat mutasi server (ledger). Gagal -> null -> fallback lokal.
+    apiFetch("/wallet/transactions?limit=20", { headers: customerHeaders() }).then((r) => {
+      if (cancelled) return;
+      setTxLoading(false);
+      if (r.ok && Array.isArray(r.data?.transactions)) setServerTx(r.data.transactions);
+      else setServerTx(null);
     });
     return () => { cancelled = true; };
   }, [router]);
@@ -99,17 +111,37 @@ export default function DashboardDompet() {
         {msg && <p>{msg}</p>}
       </div>
       <h2>Riwayat mutasi</h2>
-      <p style={{ fontSize: "0.85rem" }}>Mutasi di bawah ini dari perangkat ini — riwayat mutasi server belum tersedia di API.</p>
-      {mutations.length === 0 && <p>Belum ada mutasi saldo.</p>}
-      {mutations.map((m) => (
-        <div className="card" key={m.id}>
-          <p><strong>{m.label}</strong></p>
-          <p style={{ color: m.amount >= 0 ? "#0a7d3b" : "#c0392b" }}>
-            {m.amount >= 0 ? "+" : "−"}{rupiah(Math.abs(m.amount))} · {m.pay || ""}
-          </p>
-          <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{new Date(m.at).toLocaleString("id-ID")}</p>
-        </div>
-      ))}
+      {txLoading && <p>Memuat riwayat mutasi…</p>}
+      {!txLoading && serverTx && (
+        <>
+          <p style={{ fontSize: "0.85rem" }}>Mutasi di bawah ini dari server (ledger) — riwayat resmi dompetmu.</p>
+          {serverTx.length === 0 && <p>Belum ada mutasi saldo.</p>}
+          {serverTx.map((t) => (
+            <div className="card" key={t.id}>
+              <p><strong>{t.description || t.ref_type || t.entry_type || "Mutasi"}</strong></p>
+              <p style={{ color: t.amount >= 0 ? "#0a7d3b" : "#c0392b" }}>
+                {t.amount >= 0 ? "+" : "−"}{rupiah(Math.abs(t.amount))}
+              </p>
+              <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{new Date(t.created_at).toLocaleString("id-ID")}</p>
+            </div>
+          ))}
+        </>
+      )}
+      {!txLoading && !serverTx && (
+        <>
+          <p style={{ fontSize: "0.85rem" }}>Mutasi di bawah ini dari perangkat ini — riwayat mutasi server belum bisa dibaca.</p>
+          {mutations.length === 0 && <p>Belum ada mutasi saldo.</p>}
+          {mutations.map((m) => (
+            <div className="card" key={m.id}>
+              <p><strong>{m.label}</strong></p>
+              <p style={{ color: m.amount >= 0 ? "#0a7d3b" : "#c0392b" }}>
+                {m.amount >= 0 ? "+" : "−"}{rupiah(Math.abs(m.amount))} · {m.pay || ""}
+              </p>
+              <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{new Date(m.at).toLocaleString("id-ID")}</p>
+            </div>
+          ))}
+        </>
+      )}
     </>
   );
 }

@@ -1,0 +1,120 @@
+// Storage file dokumen driver Tinulung — interface + backend aktif.
+//
+// BACKEND AKTIF: 'db' — isi file disimpan sebagai bytea di tabel
+// tinulung_driver_document_files (Postgres VPS yang sama). Alasan:
+//   * Jalan di Vercel (serverless, tanpa disk) + VPS tanpa layanan
+//     atau kredensial eksternal apa pun — tidak ada S3/Blob/VPS-upload
+//     yang harus dipasang dulu.
+//   * Akses tetap privat: file HANYA dibaca lewat route
+//     /api/tinulung/drivers/[id]/documents/[docId]/file yang memeriksa
+//     sesi (driver pemilik atau admin). Tidak ada URL publik, tidak
+//     ada tautan yang bisa ditebak.
+//   * Skala cukup: dokumen KYC sedikit (maks 5 per driver, maks
+//     5 MB per file) — bytea tidak membebani DB secara berarti.
+//     Bila suatu hari volume membesar, pindah backend tanpa mengubah
+//     route: tambah backend baru di sini + isi storage_backend /
+//     storage_key di tinulung_driver_documents.
+//
+// BACKEND MASA DEPAN (belum ada — interface disiapkan):
+//   * 's3' / object storage: butuh kredensial (endpoint, bucket, key)
+//     — belum ada; JANGAN hardcode; isi lewat env saat diputuskan.
+//   * 'vps': upload file ke disk VPS lewat endpoint internal VPS —
+//     butuh layanan penerima di VPS yang belum ada.
+//   Sampai salah satunya diputuskan + kredensial/layanan tersedia,
+//   backend 'db' adalah satu-satunya yang dipakai; route upload
+//   menolak backend lain dengan 503.
+//
+// Aturan file: JPG/PNG/WebP/PDF, maks 5 MB per file. Nama file
+// dibersihkan (tanpa path) sebelum disimpan/dikirim ke header.
+import { query } from "./tinulung-db.js";
+
+export const DOCUMENT_STORAGE_BACKEND = "db";
+export const MAX_DOCUMENT_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
+export const ALLOWED_DOCUMENT_MIME_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+];
+export const ALLOWED_DOCUMENT_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "pdf"];
+
+// Validasi file sebelum disimpan. Mengembalikan { ok: true } atau
+// { ok: false, error } (pesan Indonesia, siap dikirim ke klien).
+export function validateDocumentFile({ fileName, mimeType, sizeBytes }) {
+  const name = String(fileName || "").trim();
+  if (!name) return { ok: false, error: "Nama file wajib diisi." };
+  const ext = name.split(".").pop()?.toLowerCase();
+  if (!ext || !ALLOWED_DOCUMENT_EXTENSIONS.includes(ext)) {
+    return {
+      ok: false,
+      error: "Jenis file tidak didukung. Pakai JPG, PNG, WebP, atau PDF.",
+    };
+  }
+  if (!ALLOWED_DOCUMENT_MIME_TYPES.includes(mimeType)) {
+    return {
+      ok: false,
+      error: "Jenis file tidak didukung. Pakai JPG, PNG, WebP, atau PDF.",
+    };
+  }
+  if (!Number.isFinite(sizeBytes) || sizeBytes <= 0) {
+    return { ok: false, error: "File kosong / tidak terbaca." };
+  }
+  if (sizeBytes > MAX_DOCUMENT_FILE_BYTES) {
+    return {
+      ok: false,
+      error: `File terlalu besar (maks ${MAX_DOCUMENT_FILE_BYTES / (1024 * 1024)} MB).`,
+    };
+  }
+  return { ok: true };
+}
+
+// Nama file aman untuk disimpan + dikirim di header Content-Disposition:
+// buang path, buang karakter kontrol/quote.
+export function safeFileName(name) {
+  const base = String(name || "dokumen")
+    .split(/[\\/]/)
+    .pop()
+    .replace(/["\r\n]/g, "")
+    .trim();
+  return base || "dokumen";
+}
+
+// Simpan isi file (backend 'db'). client = klien transaksi pg (dipakai
+// route upload di dalam transaksi yang sama dengan INSERT dokumen).
+// Upsert per document_id: upload ulang menimpa file lama.
+export async function saveDocumentFile(client, { documentId, fileName, mimeType, buffer }) {
+  const q = (text, params) => client.query(text, params);
+  const { rows } = await q(
+    `INSERT INTO tinulung_driver_document_files
+       (document_id, file_name, mime_type, file_size_bytes, data)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (document_id) DO UPDATE SET
+       file_name = EXCLUDED.file_name,
+       mime_type = EXCLUDED.mime_type,
+       file_size_bytes = EXCLUDED.file_size_bytes,
+       data = EXCLUDED.data,
+       created_at = now()
+     RETURNING document_id, file_name, mime_type, file_size_bytes, created_at`,
+    [documentId, safeFileName(fileName), mimeType, buffer.length, buffer],
+  );
+  return rows[0];
+}
+
+// Baca isi file (backend 'db'). null = tidak ada file tersimpan untuk
+// dokumen ini (mis. dokumen era tautan eksternal).
+export async function getDocumentFile(documentId) {
+  const { rows } = await query(
+    `SELECT document_id, file_name, mime_type, file_size_bytes, data, created_at
+       FROM tinulung_driver_document_files
+      WHERE document_id = $1 LIMIT 1`,
+    [documentId],
+  );
+  return rows[0] ?? null;
+}
+
+export async function deleteDocumentFile(client, documentId) {
+  const q = (text, params) => client.query(text, params);
+  await q("DELETE FROM tinulung_driver_document_files WHERE document_id = $1", [
+    documentId,
+  ]);
+}

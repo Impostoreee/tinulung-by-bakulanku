@@ -1,4 +1,4 @@
-// GET/POST /api/tinulung/admin/tariff — admin only (header x-admin-pin).
+// GET/POST /api/tinulung/admin/tariff — admin only (sesi ADMIN, cookie).
 // GET: seluruh konfigurasi tarif (termasuk non-aktif) dengan rincian base/per_km.
 // POST: ubah/tambah satu service_key (base_fare, per_km_rate, minimum_fare,
 // is_active). surge_multiplier SELALU dipaksa 1.00 dan
@@ -14,7 +14,7 @@ import { query } from "../../../../lib/tinulung-db.js";
 import { FALLBACK_TARIFFS } from "../../../../lib/tinulung-fare.js";
 
 export async function GET(request) {
-  const auth = requireAdmin(request);
+  const auth = await requireAdmin(request);
   if (auth.error) return auth.error;
   try {
     const { rows } = await query(
@@ -30,7 +30,7 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const auth = requireAdmin(request);
+  const auth = await requireAdmin(request);
   if (auth.error) return auth.error;
   const body = await readJson(request);
   const serviceKey = String(body.service_key ?? "").trim();

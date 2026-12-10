@@ -1,20 +1,20 @@
 // GET /api/tinulung/rides/history — riwayat perjalanan.
 // Filter per peran + paginasi, anti-IDOR seperti detail order:
-// - pelanggan (header x-tinulung-user): hanya order miliknya.
-// - driver (header x-tinulung-driver): hanya order yang ditugaskan padanya.
-// - admin (header x-admin-pin): semua; boleh filter ?customer_id= / ?driver_id=.
+// - pelanggan (sesi CUSTOMER): hanya order miliknya.
+// - driver (sesi DRIVER): hanya order yang ditugaskan padanya.
+// - admin (sesi ADMIN): semua; boleh filter ?customer_id= / ?driver_id=.
 // ?status= & ?page= & ?limit=.
 import { ok, fail, pagination, pageMeta, serializeOrder, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
 import { requireCustomerOrDriver, getCustomer, getDriver, isAdmin } from "../../../../lib/tinulung-auth.js";
 import { query } from "../../../../lib/tinulung-db.js";
 
 export async function GET(request) {
-  const auth = requireCustomerOrDriver(request);
+  const auth = await requireCustomerOrDriver(request);
   if (auth.error) return auth.error;
   const params = new URL(request.url).searchParams;
-  const customer = getCustomer(request);
-  const driver = getDriver(request);
-  const admin = isAdmin(request);
+  const customer = await getCustomer(request);
+  const driver = await getDriver(request);
+  const admin = await isAdmin(request);
   const { page, limit, offset } = pagination(params);
   const status = params.get("status");
 

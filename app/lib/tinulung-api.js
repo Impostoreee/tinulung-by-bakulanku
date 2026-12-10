@@ -3,35 +3,62 @@
 // 10 Des 2026). Respons selalu envelope { ok: true, data } atau
 // { ok: false, error, code } — apiFetch membuka envelope itu.
 //
-// Auth (belum ada sesi backend — identitas diklaim klien, anti-IDOR di
-// tiap route; TODO sebelum go-live: ganti JWT HttpOnly / sesi DB):
-//   pelanggan: header x-tinulung-user: {"id","name","phone"}
-//     id = email akun sesi lokal (tinulung-session), satu-satunya
-//     pengenal stabil yang dimiliki pelanggan hari ini.
-//   driver: header x-tinulung-driver: {"id","name"} (id dari pendaftaran)
-//   admin: header x-admin-pin (env TINULUNG_ADMIN_PIN; bila env belum
-//     diset, endpoint admin menjawab 503).
+// Auth (SESI BACKEND — migrasi 002, 10 Des 2026):
+//   Sesi dibuat di server (POST /auth/google, /auth/email, /auth/otp/verify,
+//   /auth/admin) dan dikirim sebagai cookie httpOnly `tinulung_session` +
+//   `tinulung_refresh`. fetch di sini memakai credentials: "include"
+//   supaya cookie terkirim; JavaScript TIDAK PERNAH memegang token.
+//   Header klaim lama (x-tinulung-user / x-tinulung-driver / x-admin-pin)
+//   TIDAK LAGI dikirim — server mengabaikannya.
+//   Bila API menjawab 401 karena access habis, apiFetch mencoba sekali
+//   POST /auth/refresh lalu mengulang permintaan yang sama.
+//   localStorage 'tinulung-session' / 'tinulung-driver' yang tersisa hanya
+//   cache TAMPILAN (nama/email untuk header) — BUKAN bukti login.
 //
 // Jalur yang dipakai UI:
 //   GET  /rides/history — riwayat (pelanggan/driver; ?status=)
-//   GET  /orders/[id] — detail; PATCH { to_status, version }
+//   GET  /orders/[id] — detail (menyertakan driver_location: posisi
+//     terakhir driver + kesegaran GPS, untuk pelanggan hanya saat trip
+//     aktif); PATCH { to_status, version }
 //   POST /orders/[id]/cancel — batal + refund Saldo bila sudah dibayar
-//   GET+POST /orders/[id]/chat — { messages: [...] } / { message }
+//   GET+POST /orders/[id]/chat — { messages: [...] } / { message };
+//     GET menerima ?since=<ISO> (hanya pesan baru, polling cerdas)
+//   GET  /orders/[id]/events?since= — event realtime sejak `since`
+//     (chat:message / order:status / location:update) + snapshot
+//     status & driver_location; dipakai fallback polling hook realtime
+//   GET  /realtime/config — { provider, enabled, pusher: { key, cluster } }
+//   POST /realtime/auth — otorisasi channel privat Pusher
+//     { socket_id, channel_name } -> { auth }
 //   POST /drivers — daftar { name, phone, email, vehicle_type,
 //     vehicle_brand, vehicle_plate } -> { driver }
 //   GET  /drivers?id= — profil driver sendiri
-//   GET+POST /drivers/[id]/documents — metadata { doc_type, file_url }
-//     (POST saja; TIDAK ada GET status dokumen untuk driver)
+//   GET+POST /drivers/[id]/documents — GET status dokumen sendiri
+//     (terbaru per jenis + alasan penolakan); POST upload file LANGSUNG
+//     (multipart JPG/PNG/WebP/PDF maks 5 MB, tersimpan di Postgres)
+//     atau metadata JSON { doc_type, file_url } (kompat lama).
+//   GET  /drivers/[id]/documents/[docId]/file — unduh file (driver
+//     pemilik / admin saja; bukan URL publik).
+//   GET  /drivers/me/earnings — pendapatan driver dari ledger
+//     DRIVER_PAYABLE (total/hari ini/bulan ini + mutasi); hanya driver.
 //   GET+POST /drivers/[id]/location — { lat, lng, is_online } /
 //     { last_lat, last_lng, last_location_at, freshness, gps_age_seconds }
 //   GET  /wallet — { balance } (ledger); POST /wallet — top-up
 //     PENDING_GATEWAY (saldo TIDAK bertambah; gateway belum terhubung)
+//   GET  /wallet/transactions — riwayat mutasi dompet dari server
+//     (ledger, paginasi, ?ref_type=).
 //   POST /ratings { order_id, stars, tags, comment, tip };
 //     GET /ratings?order_id= — rating satu order
 //   POST /sos { user_id, user_role, lat, lng, order_id? }
 //   GET  /admin/drivers?status=PENDING — { drivers: [...docs_summary] }
-//   POST /admin/drivers/[id]/approve|reject|suspend — PER DRIVER
-//     (bukan per dokumen; dokumen hanya terlihat statusnya di docs_summary)
+//   GET  /admin/drivers/[id]/documents — dokumen lengkap satu driver.
+//   POST /admin/drivers/[id]/documents/[docId]/review — review PER
+//     DOKUMEN { status: APPROVED|REJECTED|EXPIRED, reason? } (REJECTED
+//     wajib alasan); status driver diturunkan otomatis dari dokumen.
+//   POST /admin/drivers/[id]/approve|reject — DEPRECATED (per-driver;
+//     approve menolak bila dokumen belum lengkap; pakai review
+//     per-dokumen). POST /admin/drivers/[id]/suspend — masih berlaku.
+//   GET  /admin/overview — ringkasan server (order hari ini/per
+//     status, driver online, pendapatan platform, SOS, dsb.).
 //   GET  /admin/orders — order live { orders, pagination }
 //   GET+POST /admin/tariff — { tariffs: [...] } /
 //     { service_key, base_fare, per_km_rate, minimum_fare }
@@ -39,40 +66,65 @@
 //     POST /admin/sos/[id]/resolve
 //
 // CELAH KONTRAK (dilaporkan ke parent; UI menampilkan state jujur):
-//   - Tidak ada GET status dokumen untuk driver (hanya admin yang bisa
-//     melihat docs_summary) dan tidak ada storage file — upload langsung
-//     belum bisa; halaman dokumen memakai tautan file.
-//   - Tidak ada endpoint lokasi driver untuk pelanggan — pelacakan live
-//     posisi driver belum bisa; DriverTracker menampilkan rute + status.
-//   - Tidak ada endpoint pendapatan driver (ledger) — dashboard driver
-//     menampilkan catatan jujur sampai endpoint tersedia.
-//   - Tidak ada GET /admin/overview — overview dihitung dari tiga list.
+//   - Realtime WebSocket (Pusher) hanya aktif bila env Pusher diisi;
+//     tanpa itu, chat & tracking memakai polling cerdas ke /events
+//     (bukan WebSocket) — hook menampilkan "Diperbarui berkala".
+//   - Penarikan pendapatan driver belum ada — dashboard driver
+//     menampilkan catatan ledger + catatan jujur soal penarikan.
+//   - Storage dokumen memakai bytea Postgres (backend 'db'); belum ada
+//     backend object storage — lihat app/lib/tinulung-doc-storage.js.
 // Bila API/DB belum live, pemanggil WAJIB menampilkan state kosong/
 // loading yang jujur — jangan pernah menampilkan data palsu.
 
 export const API_BASE = "/api/tinulung";
 
+// Interval FALLBACK polling (dipakai hook realtime bila WebSocket /
+// Pusher tidak tersedia; bila WS jalan, interval ini tidak dipakai).
 export const CHAT_POLL_MS = 5000;
 export const TRACK_POLL_MS = 10000;
 
 // Ambil JSON dari API. Mengembalikan { ok, status, data, error }.
 // data = isi envelope (sudah dibuka). error = "unavailable" bila fetch
 // gagal (API belum live / offline), "not-configured" bila backend 503.
+// Cookie sesi dikirim otomatis (credentials: "include"). Bila access
+// token habis (401), coba refresh sekali lalu ulangi permintaan.
 export async function apiFetch(path, { method = "GET", body = null, pin = null, headers = {} } = {}) {
-  const allHeaders = { "Content-Type": "application/json", ...headers };
-  if (pin) allHeaders["x-admin-pin"] = pin;
-  let res;
-  try {
-    res = await fetch(`${API_BASE}${path}`, {
-      method,
-      headers: allHeaders,
-      body: body == null ? null : JSON.stringify(body),
-    });
-  } catch {
-    return { ok: false, status: 0, data: null, error: "unavailable" };
+  // pin: parameter lama (kompat AdminPinGate & halaman /admin) — PIN admin
+  // kini ditukar sesi lewat POST /auth/admin; nilainya TIDAK lagi dikirim.
+  void pin;
+  const doFetch = async () => {
+    let res;
+    try {
+      res = await fetch(`${API_BASE}${path}`, {
+        method,
+        credentials: "include",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: body == null ? null : JSON.stringify(body),
+      });
+    } catch {
+      return { ok: false, status: 0, data: null, error: "unavailable" };
+    }
+    let raw = null;
+    try { raw = await res.json(); } catch { raw = null; }
+    return { res, raw };
+  };
+  let { res, raw } = await doFetch();
+  if (!res) return { ok: false, status: 0, data: null, error: "unavailable" };
+  // Sekali refresh lalu ulangi — kecuali untuk endpoint auth sendiri.
+  if (res.status === 401 && !path.startsWith("/auth/")) {
+    try {
+      const refreshed = await fetch(`${API_BASE}/auth/refresh`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (refreshed.ok) {
+        ({ res, raw } = await doFetch());
+      }
+    } catch {
+      /* refresh gagal -> kembalikan 401 awal */
+    }
+    if (!res) return { ok: false, status: 0, data: null, error: "unavailable" };
   }
-  let raw = null;
-  try { raw = await res.json(); } catch { raw = null; }
   if (res.status === 503) return { ok: false, status: 503, data: raw, error: "not-configured" };
   if (!res.ok) {
     const err = (raw && (raw.error || raw.message)) || `HTTP ${res.status}`;
@@ -83,9 +135,16 @@ export async function apiFetch(path, { method = "GET", body = null, pin = null, 
   return { ok: true, status: res.status, data, error: null };
 }
 
-// ---- Identitas sesi (localStorage perangkat) ----
-// Pelanggan: sesi dashboard { name, email } + akun { hp }.
-// id = email (pengenal stabil sementara; TODO: id backend / JWT).
+// Profil sesi dari server (GET /auth/me) — sumber kebenaran status login.
+// Dipakai halaman yang butuh id driver / peran dari sesi (bukan localStorage).
+export async function fetchMySession() {
+  const r = await apiFetch("/auth/me");
+  return r.ok ? r.data?.user ?? null : null;
+}
+
+// ---- Identitas tampilan (cache localStorage, BUKAN bukti login) ----
+// Dipakai header/menu untuk menampilkan nama. Auth API TIDAK PERNAH
+// memakai nilai ini — sesi dibuktikan cookie httpOnly di server.
 export function getCustomerIdentity() {
   try {
     const session = JSON.parse(localStorage.getItem("tinulung-session") || "null");
@@ -98,12 +157,14 @@ export function getCustomerIdentity() {
     };
   } catch { return null; }
 }
+// DEPRECATED (migrasi 002): header klaim tidak lagi dikirim — server
+// memakai cookie sesi. Dipertahankan supaya pemanggil lama tidak crash.
 export function customerHeaders() {
-  const id = getCustomerIdentity();
-  return id ? { "x-tinulung-user": JSON.stringify(id) } : {};
+  return {};
 }
 
-// Driver: sesi pendaftaran { id, name }.
+// Driver: cache tampilan { id, name } dari pendaftaran / masuk OTP.
+// id dipakai sebagai parameter URL (/drivers/[id]/...) — BUKAN bukti login.
 export function getDriverIdentity() {
   try {
     const raw = localStorage.getItem("tinulung-driver");
@@ -112,9 +173,9 @@ export function getDriverIdentity() {
     return { id: s.id, name: s.name || null };
   } catch { return null; }
 }
+// DEPRECATED (migrasi 002): lihat customerHeaders().
 export function driverHeaders() {
-  const id = getDriverIdentity();
-  return id ? { "x-tinulung-driver": JSON.stringify(id) } : {};
+  return {};
 }
 
 // Status order API → label Indonesia (status lokal lama "Menunggu driver"
@@ -180,16 +241,13 @@ export function formatDateTime(iso) {
   }
 }
 
-// PIN admin: sessionStorage saja (hilang saat tab ditutup).
+// PIN admin: DEPRECATED (migrasi 002) — PIN kini ditukar sesi ADMIN lewat
+// POST /auth/admin dan disimpan sebagai cookie httpOnly. Fungsi ini
+// dipertahankan supaya AdminPinGate lama tidak crash; tidak menyimpan apa pun.
 export function getAdminPin() {
-  try { return sessionStorage.getItem("tinulung-admin-pin") || ""; } catch { return ""; }
+  return "";
 }
-export function setAdminPin(pin) {
-  try {
-    if (pin) sessionStorage.setItem("tinulung-admin-pin", pin);
-    else sessionStorage.removeItem("tinulung-admin-pin");
-  } catch {}
-}
+export function setAdminPin() {}
 
 // Sesi driver: id + nama dari hasil pendaftaran (localStorage perangkat).
 export function getDriverSession() {

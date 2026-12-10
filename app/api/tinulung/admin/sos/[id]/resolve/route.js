@@ -5,7 +5,7 @@ import { requireAdmin } from "../../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../../lib/tinulung-db.js";
 
 export async function POST(request, context) {
-  const auth = requireAdmin(request);
+  const auth = await requireAdmin(request);
   if (auth.error) return auth.error;
   const { id } = await context.params;
   try {

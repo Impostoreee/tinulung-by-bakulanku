@@ -94,6 +94,84 @@ export function isValidLatLng(lat, lng) {
 // fare_snapshot disimpan lengkap di DB (internal), tapi respons ke pelanggan
 // HANYA berisi total + jarak — tanpa base_fare / per_km_rate. Admin boleh
 // melihat snapshot lengkap (is_admin=true).
+
+// ---------- dokumen driver ----------
+// Jenis dokumen KYC (migrasi 001): 4 wajib + SKCK opsional.
+export const DOC_TYPES = ["KTP", "SIM", "STNK", "FOTO_KENDARAAN", "SKCK"];
+export const REQUIRED_DOC_TYPES = ["KTP", "SIM", "STNK", "FOTO_KENDARAAN"];
+export const DOC_STATUSES = ["PENDING", "APPROVED", "REJECTED", "EXPIRED"];
+
+// Turunkan status driver dari dokumen terbarunya (fungsi SQL migrasi
+// 004). Mengembalikan status baru ('APPROVED'/'REJECTED'/'PENDING').
+// SUSPENDED tidak disentuh fungsi itu. clientOrQueryFn = klien transaksi
+// (dipakai route review/upload di dalam transaksi yang sama) atau query.
+export async function refreshDriverStatus(clientOrQueryFn, driverId) {
+  const q =
+    typeof clientOrQueryFn === "function"
+      ? clientOrQueryFn
+      : (text, params) => clientOrQueryFn.query(text, params);
+  const { rows } = await q(
+    "SELECT tinulung_refresh_driver_status($1) AS status",
+    [driverId],
+  );
+  return rows[0]?.status ?? null;
+}
+
+// Serialisasi satu baris tinulung_driver_documents.
+// download_url: route /file (butuh sesi driver pemilik / admin) — hanya
+// diisi bila file tersimpan di backend 'db'. file_url lama (tautan
+// eksternal era sebelum storage) tetap dikirim apa adanya bila ada;
+// klien JANGAN menampilkan file_url sebagai tautan publik tanpa
+// memeriksa sesi — unduhan resmi lewat download_url.
+export function serializeDriverDocument(row, { driverId = null } = {}) {
+  if (!row) return null;
+  const id = row.driver_id ?? driverId;
+  const stored = row.storage_backend === "db";
+  return {
+    id: row.id,
+    driver_id: id,
+    doc_type: row.doc_type ?? null,
+    status: row.status ?? null,
+    file_name: row.file_name ?? null,
+    mime_type: row.mime_type ?? null,
+    file_size_bytes: row.file_size_bytes ?? null,
+    storage_backend: row.storage_backend ?? null,
+    // Tautan eksternal lama (bila ada). Bukan jalur unduhan utama.
+    file_url: row.file_url ?? null,
+    download_url:
+      stored && id && row.id
+        ? `/api/tinulung/drivers/${id}/documents/${row.id}/file`
+        : null,
+    rejection_reason: row.rejection_reason ?? null,
+    reviewed_by: row.reviewed_by ?? null,
+    reviewed_at: row.reviewed_at ?? null,
+    expires_at: row.expires_at ?? null,
+    created_at: row.created_at ?? null,
+    updated_at: row.updated_at ?? null,
+  };
+}
+
+// Serialisasi satu entri ledger untuk riwayat mutasi / pendapatan.
+// amount bertanda: +credit (masuk) / -debit (keluar). TIDAK PERNAH
+// menyertakan akun pihak lain atau bagi hasil — pemanggil memilih
+// akun yang boleh dilihat pihak ini (CUSTOMER_WALLET milik sendiri /
+// DRIVER_PAYABLE milik sendiri).
+export function serializeLedgerEntry(row) {
+  if (!row) return null;
+  const credit = Number(row.credit) || 0;
+  const debit = Number(row.debit) || 0;
+  return {
+    id: row.id,
+    entry_type: row.entry_type ?? null,
+    ref_type: row.ref_type ?? null,
+    ref_id: row.ref_id ?? null,
+    amount: credit - debit,
+    currency: "IDR",
+    description: row.description ?? null,
+    created_at: row.created_at ?? null,
+  };
+}
+
 export function publicFareSnapshot(snap) {
   if (!snap) return null;
   return {
@@ -117,7 +195,7 @@ function parseSnapshot(row) {
   return row.fare_snapshot;
 }
 
-export function serializeOrder(row, { admin = false } = {}) {
+export function serializeOrder(row, { admin = false, driverLocation = null } = {}) {
   if (!row) return null;
   const snap = parseSnapshot(row);
   return {
@@ -141,6 +219,10 @@ export function serializeOrder(row, { admin = false } = {}) {
     payment_method: row.payment_method ?? null,
     status: row.status ?? null,
     driver_id: row.driver_id ?? null,
+    // Posisi driver terakhir (diisi pemanggil via opsi driverLocation;
+    // null bila belum ada / tidak boleh dilihat pihak ini). Hanya lat/lng
+    // + kesegaran — tanpa info pendapatan / pembagian hasil.
+    driver_location: driverLocation,
     cancelled_at: row.cancelled_at ?? null,
     version: row.version ?? null,
     created_at: row.created_at ?? null,
@@ -166,6 +248,51 @@ export function serializeDriver(row, { selfOrAdmin = false } = {}) {
     created_at: row.created_at ?? null,
     updated_at: row.updated_at ?? null,
   };
+}
+
+// ---------- akses order & lokasi driver (realtime) ----------
+// Status saat chat / SOS / tracking aktif.
+export const CHAT_ACTIVE_STATUSES = ["ASSIGNED", "ARRIVED", "IN_TRIP"];
+
+// Pihak order: admin semua; pelanggan hanya order miliknya; driver hanya
+// order yang ditugaskan padanya. Dipakai route realtime/auth, /events,
+// dan chat. user = baris sesi (getSessionUser); order = baris orders.
+export function authorizeOrderParty(user, order) {
+  if (!user || !order) return { allowed: false, role: null };
+  if (user.role === "ADMIN") return { allowed: true, role: "ADMIN" };
+  if (user.role === "CUSTOMER" && order.customer_id === user.id) {
+    return { allowed: true, role: "CUSTOMER" };
+  }
+  if (user.role === "DRIVER" && user.driver_id && order.driver_id === user.driver_id) {
+    return { allowed: true, role: "DRIVER" };
+  }
+  return { allowed: false, role: null };
+}
+
+// Kesegaran GPS (acuan Kawai bagian J + dispatch): FRESH < 15 detik,
+// STALE < 5 menit, EXPIRED >= 5 menit. Dihitung dari last_location_at —
+// TIDAK disimpan sebagai kolom (nilai tersimpan akan basi); yang
+// disimpan di DB hanya posisi + stempel waktunya (tinulung_drivers
+// last_lat/last_lng/last_location_at).
+export function gpsFreshnessOf(lastLocationAt) {
+  if (!lastLocationAt) return { freshness: "EXPIRED", gps_age_seconds: null };
+  const age = Math.max(0, Math.round((Date.now() - new Date(lastLocationAt).getTime()) / 1000));
+  if (age < 15) return { freshness: "FRESH", gps_age_seconds: age };
+  if (age < 300) return { freshness: "STALE", gps_age_seconds: age };
+  return { freshness: "EXPIRED", gps_age_seconds: age };
+}
+
+// Payload driver_location untuk respons ke pelanggan/driver/admin:
+// { lat, lng, updated_at, freshness, gps_age_seconds } atau null bila
+// driver belum pernah mengirim lokasi. Terima baris driver (last_lat /
+// last_lng / last_location_at) atau bentuk { lat, lng, updated_at }.
+export function driverLocationPayload(driverRow) {
+  if (!driverRow) return null;
+  const lat = Number(driverRow.last_lat ?? driverRow.lat);
+  const lng = Number(driverRow.last_lng ?? driverRow.lng ?? driverRow.lon);
+  const updatedAt = driverRow.last_location_at ?? driverRow.updated_at ?? null;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { lat, lng, updated_at: updatedAt, ...gpsFreshnessOf(updatedAt) };
 }
 
 // ---------- state machine order ----------
@@ -196,14 +323,18 @@ export async function writeStateLog(clientOrQueryFn, { order_id, from_status, to
 // ---------- ledger ----------
 // Akun ledger: CUSTOMER_WALLET:<customer_id>, DRIVER_PAYABLE:<driver_id>, PLATFORM.
 // Idempotency: idempotency_key unik; ON CONFLICT DO NOTHING = replay aman.
-export async function insertLedger(client, { account, ref_type, ref_id, debit = 0, credit = 0, idempotency_key, description = null }) {
+// entry_type: jenis entri (PAYMENT/REFUND/TOPUP/...). WAJIB diisi —
+// kolomnya NOT NULL tanpa default di migrasi 001 (dan migrasi 004
+// memberi DEFAULT 'PAYMENT' sebagai jaring pengaman). Default di sini
+// = ref_type pemanggil supaya pemanggil lama tetap jalan.
+export async function insertLedger(client, { account, entry_type = null, ref_type, ref_id, debit = 0, credit = 0, idempotency_key, description = null }) {
   const { rows } = await client.query(
     `INSERT INTO tinulung_ledger_entries
-       (account, ref_type, ref_id, debit, credit, idempotency_key, description)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
+       (account, entry_type, ref_type, ref_id, debit, credit, idempotency_key, description)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      ON CONFLICT (idempotency_key) DO NOTHING
      RETURNING *`,
-    [account, ref_type, ref_id ?? null, debit, credit, idempotency_key, description],
+    [account, entry_type ?? ref_type ?? "PAYMENT", ref_type, ref_id ?? null, debit, credit, idempotency_key, description],
   );
   return rows[0] ?? null; // null = sudah pernah dicatat (replay idempotency key)
 }

@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   GOOGLE_CLIENT_ID,
-  decodeGoogleJwt,
   getAccount,
   setSession,
   writeJSON,
@@ -16,6 +15,16 @@ import {
 // memakai Google Identity Services dengan Client ID "Tinulung Dashboard
 // Web". Consent screen masih Testing, jadi Google membatasi login ke test
 // user terdaftar.
+//
+// AUTH BACKEND (migrasi 002, 10 Des 2026): login TIDAK LAGI hanya menulis
+// localStorage — credential dikirim ke server (POST /auth/google,
+// /auth/email, /auth/otp/verify) dan server membuat sesi cookie httpOnly.
+// localStorage 'tinulung-session' / 'tinulung-account' yang tersisa hanya
+// cache tampilan (nama/email/HP untuk header) — bukan bukti login.
+// Jalur masuk: Google, email + kata sandi (min 8 karakter), atau OTP
+// nomor HP lewat WhatsApp (kode 6 digit, 5 menit).
+// CATATAN: akun lokal lama (hanya di localStorage, belum terdaftar di
+// server) harus daftar ulang — kata sandi lama tidak tersimpan di server.
 export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
   const isLogin = mode === "masuk";
   const router = useRouter();
@@ -27,7 +36,14 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
   const [msg, setMsg] = useState("");
   const [googleReady, setGoogleReady] = useState(false);
   const googleBtn = useRef(null);
+  // OTP HP (jalur tambahan untuk mode masuk).
+  const [showOtp, setShowOtp] = useState(false);
+  const [otpPhone, setOtpPhone] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpBusy, setOtpBusy] = useState(false);
 
+  // Cache tampilan saja (bukan bukti login — sesi ada di cookie httpOnly).
   function saveSession(name, emailValue, hpValue, via) {
     const acc = getAccount();
     if (!acc || acc.email !== emailValue) {
@@ -37,6 +53,18 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
     router.push("/dashboard");
   }
 
+  async function postAuth(path, body) {
+    const res = await fetch(`/api/tinulung${path}`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    let raw = null;
+    try { raw = await res.json(); } catch { raw = null; }
+    return { ok: res.ok, status: res.status, data: raw?.data ?? null, error: raw?.error || null };
+  }
+
   useEffect(() => {
     let cancelled = false;
     function init() {
@@ -44,11 +72,18 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
       try {
         window.google.accounts.id.initialize({
           client_id: GOOGLE_CLIENT_ID,
-          callback: (res) => {
-            const profile = decodeGoogleJwt(res.credential || "");
-            if (!profile || !profile.email) { setMsg("Login Google gagal membaca profil. Coba pakai email."); return; }
+          callback: async (res) => {
+            // id_token diverifikasi server (POST /auth/google) — payload
+            // JWT tidak lagi dipercaya dari hasil decode klien.
+            setMsg("Memverifikasi login Google…");
+            const r = await postAuth("/auth/google", { id_token: res.credential || "" });
+            if (!r.ok || !r.data?.user) {
+              setMsg(r.error || "Login Google gagal. Coba pakai email.");
+              return;
+            }
+            const u = r.data.user;
             window.__tinulungVia = { google: true };
-            saveSession(profile.name || profile.email.split("@")[0], profile.email, "", "google");
+            saveSession(u.name || u.email.split("@")[0], u.email, u.phone || "", "google");
           },
         });
         window.google.accounts.id.renderButton(googleBtn.current, {
@@ -73,23 +108,55 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault();
     if (!agree) { setMsg("Centang dulu persetujuan Syarat & Ketentuan dan Kebijakan Privasi."); return; }
     if (!email || !password || (!isLogin && (!nama || !hp))) {
       setMsg("Mohon lengkapi semua kolom dulu ya.");
       return;
     }
-    if (isLogin) {
-      const acc = getAccount();
-      if (acc && acc.email === email) {
-        saveSession(acc.name, email, acc.hp, "email");
-      } else {
-        setMsg("Akun dengan email itu belum terdaftar di perangkat ini. Daftar dulu.");
-      }
-    } else {
-      saveSession(nama, email, hp, "email");
+    if (password.length < 8) {
+      setMsg("Kata sandi minimal 8 karakter.");
+      return;
     }
+    setMsg(isLogin ? "Masuk…" : "Membuat akun…");
+    const r = await postAuth("/auth/email", {
+      mode: isLogin ? "masuk" : "daftar",
+      email,
+      password,
+      name: isLogin ? undefined : nama,
+      phone: isLogin ? undefined : hp,
+    });
+    if (!r.ok || !r.data?.user) {
+      setMsg(r.error || "Tidak bisa masuk. Coba lagi.");
+      return;
+    }
+    const u = r.data.user;
+    saveSession(u.name || nama || u.email.split("@")[0], u.email, u.phone || hp, "email");
+  }
+
+  async function requestOtpCode(e) {
+    e.preventDefault();
+    if (!otpPhone.trim()) { setMsg("Isi nomor HP dulu (contoh: 0812xxxx)."); return; }
+    setOtpBusy(true);
+    setMsg("Mengirim kode OTP lewat WhatsApp…");
+    const r = await postAuth("/auth/otp/request", { phone: otpPhone.trim() });
+    setOtpBusy(false);
+    if (!r.ok) { setMsg(r.error || "Kode OTP gagal dikirim. Coba lagi."); return; }
+    setOtpSent(true);
+    setMsg("Kode OTP dikirim lewat WhatsApp — berlaku 5 menit.");
+  }
+
+  async function verifyOtpCode(e) {
+    e.preventDefault();
+    if (otpCode.replace(/\D/g, "").length !== 6) { setMsg("Kode OTP 6 digit."); return; }
+    setOtpBusy(true);
+    setMsg("Memeriksa kode…");
+    const r = await postAuth("/auth/otp/verify", { phone: otpPhone.trim(), code: otpCode });
+    setOtpBusy(false);
+    if (!r.ok || !r.data?.user) { setMsg(r.error || "Kode salah. Periksa lagi."); return; }
+    const u = r.data.user;
+    saveSession(u.name || u.phone, u.email || "", u.phone || "", "otp");
   }
 
   return (
@@ -122,6 +189,26 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
             {isLogin ? "Masuk" : "Daftar"}
           </button>
         </form>
+        {isLogin && (
+          <div style={{ marginTop: "1rem", borderTop: "1px solid #e5e9f2", paddingTop: "1rem" }}>
+            {!showOtp ? (
+              <button type="button" className="btn btn-ghost" style={{ width: "100%" }} onClick={() => setShowOtp(true)}>
+                Masuk pakai nomor HP (OTP WhatsApp)
+              </button>
+            ) : !otpSent ? (
+              <form onSubmit={requestOtpCode}>
+                <div className="field"><label>No. HP / WhatsApp</label><input value={otpPhone} onChange={(e) => setOtpPhone(e.target.value)} placeholder="0812xxxx" inputMode="tel" /></div>
+                <button className="btn" type="submit" style={{ width: "100%" }} disabled={otpBusy}>{otpBusy ? "Mengirim…" : "Kirim kode OTP"}</button>
+              </form>
+            ) : (
+              <form onSubmit={verifyOtpCode}>
+                <div className="field"><label>Kode OTP (6 digit, dikirim ke WhatsApp {otpPhone})</label><input value={otpCode} onChange={(e) => setOtpCode(e.target.value)} placeholder="••••••" inputMode="numeric" maxLength={6} /></div>
+                <button className="btn" type="submit" style={{ width: "100%" }} disabled={otpBusy}>{otpBusy ? "Memeriksa…" : "Masuk dengan OTP"}</button>
+                <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={() => { setOtpSent(false); setOtpCode(""); }}>Minta kode baru</button></p>
+              </form>
+            )}
+          </div>
+        )}
         {msg && <p>{msg}</p>}
         <p>
           {isLogin ? (

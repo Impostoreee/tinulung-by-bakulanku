@@ -2,20 +2,23 @@
 import { useEffect, useRef, useState } from "react";
 import { MADIUN_CENTER, MADIUN_ZOOM } from "../lib/osm";
 import { apiFetch, TRACK_POLL_MS, customerHeaders } from "../lib/tinulung-api";
+import { useTinulungRealtime } from "../lib/tinulung-realtime-client";
 import FreshnessBadge from "./FreshnessBadge";
 
 // Live tracking driver di halaman detail trip aktif: peta OpenStreetMap
 // (Leaflet, pola yang sama seperti OsmMap) + rute jemput→tujuan +
 // lencana kesegaran GPS + animasi pergerakan pin saat posisi berubah
-// (interpolasi halus antar polling 10 detik).
+// (interpolasi halus antar update).
 //
-// BATASAN API SAAT INI: detail order TIDAK menyertakan posisi driver,
-// dan GET /drivers/[id]/location hanya boleh dibaca driver itu sendiri /
-// admin — jadi pelanggan belum bisa melihat pin live driver. Komponen ini
-// menampilkan peta rute + status penugasan yang jujur, dan pin driver
-// langsung tampil otomatis begitu API menyertakan driver_location di
-// detail order (kode pin + animasi sudah siap). Jangan tampilkan posisi
-// palsu / animasi simulasi.
+// REALTIME: posisi driver diterima lewat WebSocket (Pusher, channel
+// privat order — otorisasi pakai sesi backend) sebagai event
+// location:update; bila WebSocket tidak tersedia, hook otomatis memakai
+// polling cerdas ke /orders/[id]/events?since=. Posisi awal + posisi
+// terakhir dibaca dari detail order (field driver_location).
+// Posisi HANYA posisi nyata yang dikirim driver (tinulung_drivers
+// last_lat/last_lng/last_location_at) — tidak ada posisi palsu /
+// animasi simulasi. Bila driver belum pernah mengirim lokasi, pin
+// memang belum tampil dan teksnya jujur soal itu.
 const LEAFLET_CSS = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css";
 const LEAFLET_JS = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js";
 
@@ -48,9 +51,8 @@ function dotIcon(L, color, label) {
   });
 }
 
-// Posisi driver diambil dari detail order bila tersedia:
-// d.driver_location / d.driver.{lat,lng} (+ updated_at). Saat ini API
-// belum menyertakan field itu — lihat catatan di atas.
+// Posisi driver diambil dari detail order:
+// d.driver_location = { lat, lng, updated_at, freshness, gps_age_seconds }.
 export default function DriverTracker({ orderId, pickup = null, dest = null, route = null, height = 300 }) {
   const elRef = useRef(null);
   const mapRef = useRef(null);
@@ -64,6 +66,18 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
   const [driverPos, setDriverPos] = useState(null); // {lat, lon, updated_at}
   const [driverAssigned, setDriverAssigned] = useState(false);
   const [apiDown, setApiDown] = useState(false);
+
+  // Posisi live lewat WebSocket (fallback: polling cerdas /events).
+  const { transport, connected } = useTinulungRealtime({
+    orderId,
+    enabled: Boolean(orderId),
+    pollIntervalMs: TRACK_POLL_MS,
+    onLocation: (loc) => {
+      if (!loc) return;
+      setDriverPos({ lat: loc.lat, lon: loc.lng, updated_at: loc.updated_at || null });
+      setDriverAssigned(true);
+    },
+  });
 
   // Peta dibuat sekali.
   useEffect(() => {
@@ -95,12 +109,12 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Polling posisi driver 10 detik.
+  // Posisi awal + status penugasan: sekali dari detail order (update
+  // berikutnya datang lewat hook realtime di atas).
   useEffect(() => {
     if (!orderId) return;
     let cancelled = false;
-    let timer = null;
-    async function load() {
+    (async () => {
       const r = await apiFetch(`/orders/${orderId}`, { headers: customerHeaders() });
       if (cancelled) return;
       if (!r.ok) { setApiDown(true); return; }
@@ -112,13 +126,9 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
       const lon = loc && Number(loc.lon ?? loc.longitude ?? loc.lng);
       if (Number.isFinite(lat) && Number.isFinite(lon)) {
         setDriverPos({ lat, lon, updated_at: loc.updated_at || loc.updatedAt || d.updated_at || null });
-      } else {
-        setDriverPos(null);
       }
-    }
-    load();
-    timer = setInterval(load, TRACK_POLL_MS);
-    return () => { cancelled = true; if (timer) clearInterval(timer); };
+    })();
+    return () => { cancelled = true; };
   }, [orderId]);
 
   // Marker jemput/tujuan/rute (statis) — layer sendiri supaya tidak
@@ -184,7 +194,12 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
       <div className="tracker-head">
         <h3 style={{ margin: 0 }}>Posisi driver</h3>
         {driverPos ? (
-          <FreshnessBadge updatedAt={driverPos.updated_at} />
+          <>
+            <FreshnessBadge updatedAt={driverPos.updated_at} />
+            <span className="badge" style={{ background: "#eef2f9", color: "#5b6b8c" }}>
+              {connected ? "Live" : transport === "polling" ? "Diperbarui berkala" : "Menghubungkan…"}
+            </span>
+          </>
         ) : driverAssigned ? (
           <span className="badge" style={{ background: "#e8f7ee", color: "#0a7d3b" }}>Driver sudah ditugaskan</span>
         ) : (
@@ -207,7 +222,14 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
         <p className="sheet-hint" style={{ marginTop: "0.75rem" }}>Driver belum ditemukan. Peta akan menampilkan posisi driver begitu ia menerima pesananmu.</p>
       )}
       {!driverPos && !apiDown && driverAssigned && (
-        <p className="sheet-hint" style={{ marginTop: "0.75rem" }}>Driver sudah ditugaskan dan sedang menuju titik jemput. Posisi langsung driver belum tersedia — API belum mengekspos lokasi driver ke pelanggan, jadi peta menampilkan rute perjalananmu.</p>
+        <p className="sheet-hint" style={{ marginTop: "0.75rem" }}>Driver sudah ditugaskan dan sedang menuju titik jemput. Menunggu lokasi pertama dari driver — pin akan muncul di peta begitu driver membagikan lokasinya.</p>
+      )}
+      {driverPos && !apiDown && (
+        <p className="sheet-hint" style={{ marginTop: "0.75rem" }}>
+          {connected
+            ? "Posisi driver diperbarui langsung."
+            : "Posisi driver diperbarui berkala — realtime belum aktif, jadi pembaruan bisa terlambat beberapa detik."}
+        </p>
       )}
       {apiDown && (
         <p className="sheet-hint" style={{ marginTop: "0.75rem" }}>Pelacakan langsung belum tersambung — layanan lokasi driver belum aktif.</p>

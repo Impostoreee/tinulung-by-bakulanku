@@ -7,7 +7,7 @@ import { requireAdmin } from "../../../../lib/tinulung-auth.js";
 import { query } from "../../../../lib/tinulung-db.js";
 
 export async function GET(request) {
-  const auth = requireAdmin(request);
+  const auth = await requireAdmin(request);
   if (auth.error) return auth.error;
   const params = new URL(request.url).searchParams;
   const status = (params.get("status") || "PENDING").toUpperCase();

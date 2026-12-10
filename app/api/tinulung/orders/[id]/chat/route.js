@@ -1,8 +1,12 @@
 // GET/POST /api/tinulung/orders/[id]/chat — chat pelanggan <-> driver.
 // Hanya customer pemilik & driver order itu, dan hanya saat order
 // ASSIGNED / ARRIVED / IN_TRIP. Di luar itu 403/409.
-// REALTIME DITUNDA: belum ada WebSocket — klien melakukan polling GET
-// berkala (mis. tiap 3–5 detik). Pesan tersimpan di tinulung_chat_messages.
+// REALTIME: pesan yang dikirim (POST) diterbitkan sebagai event
+// `chat:message` ke channel privat order (Pusher bila dikonfigurasi;
+// selalu dicatat ke outbox tinulung_realtime_events). Klien menerima
+// lewat WebSocket, atau polling cerdas GET ?since=<ISO> /
+// GET /orders/[id]/events (hanya pesan baru). Pesan tersimpan di
+// tinulung_chat_messages.
 import {
   ok,
   fail,
@@ -11,8 +15,9 @@ import {
   pageMeta,
   dbErrorResponse,
 } from "../../../../../lib/tinulung-helpers.js";
-import { requireCustomerOrDriver, getCustomer, getDriver } from "../../../../../lib/tinulung-auth.js";
+import { requireCustomerOrDriver, getSessionUser } from "../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../lib/tinulung-db.js";
+import { publishOrderEvent, realtimeEnabled } from "../../../../../lib/tinulung-realtime.js";
 
 const CHAT_ACTIVE_STATUSES = ["ASSIGNED", "ARRIVED", "IN_TRIP"];
 
@@ -20,24 +25,28 @@ async function authorize(request, orderId) {
   const { rows } = await query("SELECT * FROM tinulung_orders WHERE id = $1 LIMIT 1", [orderId]);
   const order = rows[0];
   if (!order) return { error: fail("Order tidak ditemukan.", 404, "NOT_FOUND") };
-  const customer = getCustomer(request);
-  const driver = getDriver(request);
+  const user = await getSessionUser(request);
   let sender = null;
-  if (customer && order.customer_id === customer.id) {
-    sender = { id: customer.id, role: "CUSTOMER" };
-  } else if (driver && order.driver_id === driver.id) {
-    sender = { id: driver.id, role: "DRIVER" };
+  if (user?.role === "CUSTOMER" && order.customer_id === user.id) {
+    sender = { id: user.id, role: "CUSTOMER" };
+  } else if (user?.role === "DRIVER" && user.driver_id && order.driver_id === user.driver_id) {
+    sender = { id: user.driver_id, role: "DRIVER" };
   }
   if (!sender) return { error: fail("Chat hanya untuk pelanggan & driver order ini.", 403, "FORBIDDEN") };
   return { order, sender };
 }
 
 export async function GET(request, context) {
-  const auth = requireCustomerOrDriver(request);
+  const auth = await requireCustomerOrDriver(request);
   if (auth.error) return auth.error;
   const { id } = await context.params;
   const params = new URL(request.url).searchParams;
   const { page, limit, offset } = pagination(params);
+  // ?since=<ISO> — polling cerdas: hanya pesan setelah waktu itu.
+  const sinceRaw = params.get("since");
+  const sinceDate = sinceRaw ? new Date(sinceRaw) : null;
+  const since =
+    sinceDate && !Number.isNaN(sinceDate.getTime()) ? sinceDate.toISOString() : null;
   try {
     const authz = await authorize(request, id);
     if (authz.error) return authz.error;
@@ -46,21 +55,25 @@ export async function GET(request, context) {
       return fail(`Chat hanya aktif saat order ${CHAT_ACTIVE_STATUSES.join("/")} (status saat ini: ${order.status}).`, 409, "CHAT_CLOSED");
     }
     const totalRes = await query(
-      "SELECT COUNT(*)::int AS total FROM tinulung_chat_messages WHERE order_id = $1",
-      [id],
+      `SELECT COUNT(*)::int AS total FROM tinulung_chat_messages
+        WHERE order_id = $1${since ? " AND created_at > $2" : ""}`,
+      since ? [id, since] : [id],
     );
+    const listParams = since ? [id, since, limit, offset] : [id, limit, offset];
     const { rows } = await query(
       `SELECT id, order_id, sender_id, sender_role, message, is_read, created_at
          FROM tinulung_chat_messages
-        WHERE order_id = $1
+        WHERE order_id = $1${since ? " AND created_at > $2" : ""}
         ORDER BY created_at ASC
-        LIMIT $2 OFFSET $3`,
-      [id, limit, offset],
+        LIMIT $${since ? 3 : 2} OFFSET $${since ? 4 : 3}`,
+      listParams,
     );
     return ok({
       order_id: id,
-      realtime: "polling",
-      realtime_note: "WebSocket realtime ditunda — lakukan polling GET berkala.",
+      realtime: realtimeEnabled() ? "pusher" : "polling",
+      realtime_note: realtimeEnabled()
+        ? "Realtime aktif (WebSocket via Pusher); polling hanya fallback."
+        : "Realtime belum dikonfigurasi — lakukan polling GET berkala (?since= untuk pesan baru).",
       messages: rows,
       pagination: pageMeta(page, limit, totalRes.rows[0]?.total ?? 0),
     });
@@ -70,7 +83,7 @@ export async function GET(request, context) {
 }
 
 export async function POST(request, context) {
-  const auth = requireCustomerOrDriver(request);
+  const auth = await requireCustomerOrDriver(request);
   if (auth.error) return auth.error;
   const { id } = await context.params;
   const body = await readJson(request);
@@ -92,6 +105,13 @@ export async function POST(request, context) {
        RETURNING id, order_id, sender_id, sender_role, message, is_read, created_at`,
       [id, sender.id, sender.role, receiverId, message],
     );
+    // Teruskan ke lawan bicara lewat realtime (best-effort; pesan sudah
+    // tersimpan — publish gagal tidak membuat kirim gagal).
+    await publishOrderEvent({
+      orderId: id,
+      event: "chat:message",
+      payload: { message: rows[0] },
+    });
     return ok({ message: rows[0] }, 201);
   } catch (err) {
     return dbErrorResponse(err);

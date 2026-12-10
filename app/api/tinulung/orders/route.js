@@ -1,6 +1,6 @@
 // POST /api/tinulung/orders — buat order (pelanggan).
 // GET  /api/tinulung/orders?customer_id=&status=&page=&limit= — daftar order
-//      milik pelanggan (anti-IDOR: customer_id harus sama dengan id di header).
+//      milik pelanggan (anti-IDOR: customer_id harus sama dengan id sesi).
 import {
   ok,
   fail,
@@ -19,7 +19,7 @@ import { resolveServiceKey, calculateFare, FALLBACK_TARIFFS } from "../../../lib
 const PAYMENT_METHODS = ["Tunai", "QRIS", "Saldo"];
 
 export async function POST(request) {
-  const auth = requireCustomer(request);
+  const auth = await requireCustomer(request);
   if (auth.error) return auth.error;
   const { customer } = auth;
   const body = await readJson(request);
@@ -101,12 +101,12 @@ export async function POST(request) {
 }
 
 export async function GET(request) {
-  const auth = requireCustomer(request);
+  const auth = await requireCustomer(request);
   if (auth.error) return auth.error;
   const { customer } = auth;
   const params = new URL(request.url).searchParams;
   const customerId = params.get("customer_id");
-  if (customerId && customerId !== customer.id && !isAdmin(request)) {
+  if (customerId && customerId !== customer.id && !await isAdmin(request)) {
     return fail("Hanya boleh melihat order milik sendiri.", 403, "FORBIDDEN");
   }
   const { page, limit, offset } = pagination(params);

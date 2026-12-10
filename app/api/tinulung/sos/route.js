@@ -1,27 +1,35 @@
 // POST /api/tinulung/sos — buat SOS alert (tombol darurat).
-// GET  /api/tinulung/sos?user_id= — status SOS milik sendiri.
-// Body POST: { user_id, user_role, lat, lng, order_id? }.
-// user_id harus sama dengan id di header (anti-IDOR). Admin menindaklanjuti
-// lewat GET /api/tinulung/admin/sos dan POST /admin/sos/[id]/resolve.
+// GET  /api/tinulung/sos — status SOS milik sendiri.
+// Identitas (user_id + user_role) diambil dari SESI backend — klien tidak
+// lagi mengirim identitas yang bisa dipalsukan. Body POST: { lat, lng,
+// order_id? }; field lama user_id/user_role bila ikut dikirim harus sama
+// dengan sesi (bila tidak, 403). Admin menindaklanjuti lewat
+// GET /api/tinulung/admin/sos dan POST /admin/sos/[id]/resolve.
 import { ok, fail, readJson, pagination, pageMeta, isValidLatLng, dbErrorResponse } from "../../../lib/tinulung-helpers.js";
-import { requireCustomerOrDriver, getCustomer, getDriver } from "../../../lib/tinulung-auth.js";
+import { requireCustomerOrDriver } from "../../../lib/tinulung-auth.js";
 import { query } from "../../../lib/tinulung-db.js";
 
+// Id + peran dari sesi: pelanggan = user id, driver = driver id (uuid).
+function sessionIdentity(auth) {
+  if (auth.customer) return { id: auth.customer.id, role: "CUSTOMER" };
+  return { id: auth.driver.id, role: "DRIVER" };
+}
+
 export async function POST(request) {
-  const auth = requireCustomerOrDriver(request);
+  const auth = await requireCustomerOrDriver(request);
   if (auth.error) return auth.error;
   const body = await readJson(request);
-  const userId = String(body.user_id ?? "").trim();
-  const userRole = String(body.user_role ?? "").trim().toUpperCase();
+  const self = sessionIdentity(auth);
+  // Kompatibilitas klien lama yang masih mengirim user_id/user_role:
+  // bila dikirim, harus sama dengan sesi.
+  if (body.user_id && String(body.user_id) !== self.id) {
+    return fail("user_id tidak sama dengan sesi login.", 403, "FORBIDDEN");
+  }
+  if (body.user_role && String(body.user_role).toUpperCase() !== self.role) {
+    return fail("user_role tidak sama dengan sesi login.", 403, "FORBIDDEN");
+  }
   const lat = Number(body.lat);
   const lng = Number(body.lng);
-  const selfId = auth.customer?.id ?? auth.driver?.id;
-  if (!userId || userId !== selfId) {
-    return fail("user_id harus sama dengan id di header sesi.", 403, "FORBIDDEN");
-  }
-  if (!["CUSTOMER", "DRIVER"].includes(userRole)) {
-    return fail("user_role harus CUSTOMER atau DRIVER.", 400, "INVALID_BODY");
-  }
   if (!isValidLatLng(lat, lng)) {
     return fail("lat/lng wajib angka koordinat valid.", 400, "INVALID_LOCATION");
   }
@@ -35,7 +43,7 @@ export async function POST(request) {
          (user_id, user_role, order_id, lat, lng, status)
        VALUES ($1,$2,$3,$4,$5,'OPEN')
        RETURNING *`,
-      [userId, userRole, body.order_id ?? null, lat, lng],
+      [self.id, self.role, body.order_id ?? null, lat, lng],
     );
     return ok(
       { sos_alert: rows[0], note: "SOS tercatat sebagai OPEN. Admin akan menindaklanjuti." },
@@ -47,13 +55,14 @@ export async function POST(request) {
 }
 
 export async function GET(request) {
-  const auth = requireCustomerOrDriver(request);
+  const auth = await requireCustomerOrDriver(request);
   if (auth.error) return auth.error;
   const params = new URL(request.url).searchParams;
-  const userId = params.get("user_id");
-  const selfId = auth.customer?.id ?? auth.driver?.id;
-  if (!userId || userId !== selfId) {
-    return fail("user_id harus sama dengan id di header sesi.", 403, "FORBIDDEN");
+  const self = sessionIdentity(auth);
+  // ?user_id= opsional (kompat klien lama); bila diisi harus sama sesi.
+  const userId = params.get("user_id") || self.id;
+  if (userId !== self.id) {
+    return fail("Hanya boleh melihat SOS milik sendiri.", 403, "FORBIDDEN");
   }
   const { page, limit, offset } = pagination(params);
   try {
