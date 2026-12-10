@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { rupiah } from "../../lib/fares";
 import { getSession, getOrders, writeJSON, getBalance, setBalance, addMutation } from "../../lib/dashboard";
@@ -18,8 +19,13 @@ import { useLeaveGuard } from "../../lib/leave-guard";
 
 // Halaman Aktivitas (pola "Aktivitas" Gojek, biru Tinulung — 10 Des 2026):
 // tab Riwayat / Dalam proses / Terjadwal / Draf, chip filter layanan +
-// dropdown status, baris Transaksi Saldo, kartu aktivitas per order
-// dengan tombol "Pesan lagi". Data order ASLI dari API yang sudah ada
+// dropdown status (satu baris gulir; sembunyi bila tab aktif kosong),
+// kartu aktivitas per order dengan tombol "Pesan lagi". Baris Transaksi
+// Saldo dihapus 10 Des 2026 (tetap ada di /dashboard/dompet).
+// Keadaan kosong Riwayat: ilustrasi hero-banner + "Pakai Tinulung,
+// yuk!" + tombol Pesan sekarang (tombol dipertahankan sebagai jalan
+// masuk memesan; tab lain tetap pesan kosong jujur masing-masing).
+// Data order ASLI dari API yang sudah ada
 // (GET /api/tinulung/rides/history), fallback data lokal lama seperti
 // halaman Pesanan sebelumnya. Detail trip (peta rute + chat + SOS saat
 // trip aktif; rating saat COMPLETED) dipertahankan dari halaman lama.
@@ -233,6 +239,14 @@ export default function DashboardAktivitas() {
     setStatusFilter("all");
   }
 
+  // Chip filter hanya tampil bila tab aktif punya pesanan (sebelum
+  // filter layanan/status) — tab kosong (mis. Riwayat tanpa pesanan
+  // selesai/batal) menampilkan keadaan kosong saja, tanpa chip.
+  const tabOrders = useMemo(() => {
+    const wanted = TAB_STATUSES[tab] || [];
+    return orders.filter((o) => wanted.includes(o.status));
+  }, [orders, tab]);
+
   const visibleOrders = useMemo(() => {
     const wanted = TAB_STATUSES[tab] || [];
     return orders.filter((o) => {
@@ -324,47 +338,50 @@ export default function DashboardAktivitas() {
         ))}
       </div>
 
-      <div className="act-filters">
-        {SERVICE_FILTERS.map((s) => (
-          <button
-            key={s}
-            type="button"
-            className={`act-chip${serviceFilter === s ? " active" : ""}`}
-            aria-pressed={serviceFilter === s}
-            onClick={() => setServiceFilter(s)}
-          >
-            {s}
-          </button>
-        ))}
-        <select
-          className="act-status"
-          aria-label="Filter status"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-        >
-          <option value="all">Status</option>
-          {TAB_STATUS_OPTIONS[tab].map((s) => (
-            <option key={s} value={s}>{statusLabel(s)}</option>
+      {tabOrders.length > 0 && (
+        <div className="act-filters">
+          {SERVICE_FILTERS.map((s) => (
+            <button
+              key={s}
+              type="button"
+              className={`act-chip${serviceFilter === s ? " active" : ""}`}
+              aria-pressed={serviceFilter === s}
+              onClick={() => setServiceFilter(s)}
+            >
+              {s}
+            </button>
           ))}
-        </select>
-      </div>
-
-      <Link href="/dashboard/dompet" className="act-saldo">
-        <span className="act-saldo-icon"><ServiceIcon name="wallet" size={24} /></span>
-        <span>Transaksi Saldo</span>
-        <span className="act-saldo-chev"><ServiceIcon name="chevron" size={20} /></span>
-      </Link>
+          <select
+            className="act-status"
+            aria-label="Filter status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            <option value="all">Status</option>
+            {TAB_STATUS_OPTIONS[tab].map((s) => (
+              <option key={s} value={s}>{statusLabel(s)}</option>
+            ))}
+          </select>
+        </div>
+      )}
 
       {msg && <p>{msg}</p>}
       {loading && <p>Memuat aktivitas…</p>}
-      {!loading && visibleOrders.length === 0 && (
+      {!loading && visibleOrders.length === 0 && tab === "history" && tabOrders.length === 0 ? (
+        <div className="act-empty-hero">
+          <Image src="/hero-banner.jpg" alt="Ilustrasi pengendara motor dan mobil Tinulung di jalan kota" width={800} height={450} className="act-empty-img" />
+          <p className="act-empty-title">Pakai Tinulung, yuk!</p>
+          <p className="act-empty-sub">Driver kami akan dengan senang hati membantumu.</p>
+          <Link className="btn" href="/pesan-cepat">Pesan sekarang</Link>
+        </div>
+      ) : !loading && visibleOrders.length === 0 ? (
         <>
           <p className="act-empty">{EMPTY_TEXT[tab]}</p>
           {tab !== "draft" && (
             <Link className="btn" href="/pesan-cepat">Pesan sekarang</Link>
           )}
         </>
-      )}
+      ) : null}
       {!loading && orders.length > 0 && !fromApi && (
         <p className="sheet-hint">Riwayat dari perangkat ini — riwayat server belum bisa dibaca.</p>
       )}
@@ -416,18 +433,18 @@ export default function DashboardAktivitas() {
               )}
             </div>
             {open && (
-              <div style={{ marginTop: "1rem", borderTop: "1px solid var(--line)", paddingTop: "1rem" }}>
-                <p style={{ fontSize: "0.9rem" }}>Dipesan: {formatDateTime(o.at)}</p>
+              <div className="act-detail" style={{ marginTop: "1rem", borderTop: "1px solid var(--line)", paddingTop: "1rem" }}>
+                <p>Dipesan: {formatDateTime(o.at)}</p>
                 {o.status === "SCHEDULED" && o.scheduledAt && (
-                  <p style={{ fontSize: "0.9rem" }}>Dijadwalkan berangkat: {formatDateTime(o.scheduledAt)}</p>
+                  <p>Dijadwalkan berangkat: {formatDateTime(o.scheduledAt)}</p>
                 )}
                 {o.guestName && (
-                  <p style={{ fontSize: "0.9rem" }}>Untuk: {o.guestName}{o.guestPhone ? ` · ${o.guestPhone}` : ""}</p>
+                  <p>Untuk: {o.guestName}{o.guestPhone ? ` · ${o.guestPhone}` : ""}</p>
                 )}
                 {o.km != null && (
-                  <p style={{ fontSize: "0.9rem" }}>Jarak {String(o.km).replace(".", ",")} km · Bayar {o.pay || "—"}</p>
+                  <p>Jarak {String(o.km).replace(".", ",")} km · Bayar {o.pay || "—"}</p>
                 )}
-                {o.catatan && <p style={{ fontSize: "0.9rem" }}>Catatan: {o.catatan}</p>}
+                {o.catatan && <p>Catatan: {o.catatan}</p>}
                 {o.status === "SEARCHING" && <SearchingCountdown createdAt={o.at} />}
                 {o.driverAssigned && (
                   <p>

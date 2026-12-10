@@ -1613,9 +1613,11 @@ button.pf-row:hover { background: #f8fbff; }
 /* Halaman Aktivitas (pola "Aktivitas" Gojek, biru Tinulung — 10 Des 2026):
    header kembali + judul + pill "Bantuan"; tab Riwayat/Dalam proses/
    Terjadwal/Draf (garis bawah biru pada tab aktif); chip filter layanan
-   + dropdown status; baris Transaksi Saldo; kartu aktivitas (tanggal,
-   ikon layanan, tujuan, status, tarif, tombol "Pesan lagi"). */
-.act-page { padding-bottom: 1rem; }
+   + dropdown status (satu baris gulir, sembunyi bila tab kosong);
+   kartu aktivitas (tanggal, ikon layanan, tujuan, status, tarif,
+   tombol "Pesan lagi"). Keadaan kosong Riwayat: ilustrasi hero-banner
+   + "Pakai Tinulung, yuk!" + tombol Pesan sekarang. */
+.act-page { padding-bottom: 1rem; font-size: 0.875rem; }
 /* Header putih: kembali + judul + pill "Bantuan" (pola .sp-head). */
 .act-head {
   display: flex; align-items: center; gap: 0.5rem;
@@ -1628,11 +1630,11 @@ button.pf-row:hover { background: #f8fbff; }
   color: var(--ink);
 }
 .act-back:hover { text-decoration: none; background: #eef4ff; }
-.act-title { flex: 1; min-width: 0; font-size: 1.35rem; margin: 0; }
+.act-title { flex: 1; min-width: 0; font-size: 1.25rem; margin: 0; }
 .act-help {
   flex-shrink: 0; display: inline-flex; align-items: center; gap: 0.35rem;
   border: 1.5px solid var(--line); border-radius: 999px; background: #fff;
-  color: var(--ink); font-weight: 600; font-size: 0.9rem;
+  color: var(--ink); font-weight: 600; font-size: 0.85rem;
   padding: 0.5rem 0.9rem; min-height: 44px;
 }
 .act-help:hover { text-decoration: none; border-color: var(--blue2); color: var(--blue1); }
@@ -1643,37 +1645,29 @@ button.pf-row:hover { background: #f8fbff; }
 }
 .act-tabs button {
   background: none; border: 0; padding: 0.6rem 0.1rem; min-height: 44px;
-  font: inherit; font-weight: 600; color: var(--muted); cursor: pointer;
+  font: inherit; font-size: 0.875rem; font-weight: 600; color: var(--muted); cursor: pointer;
   border-bottom: 3px solid transparent; margin-bottom: -1px; white-space: nowrap;
 }
 .act-tabs button.active { color: var(--ink); border-bottom-color: var(--blue2); }
-/* Chip filter layanan + dropdown status (pill putih ber-border). */
-.act-filters { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; }
+/* Chip filter layanan + dropdown status: satu baris horizontal yang
+   bisa digulir ke samping (10 Des 2026); sembunyi bila tab kosong. */
+.act-filters { display: flex; gap: 0.5rem; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; align-items: center; margin-bottom: 1rem; }
+.act-filters::-webkit-scrollbar { display: none; }
 .act-chip {
   border: 1.5px solid var(--line); background: #fff; border-radius: 999px;
-  padding: 0.5rem 1rem; min-height: 44px; font: inherit; font-weight: 600;
+  padding: 0.5rem 1rem; min-height: 44px; font: inherit; font-size: 0.8125rem; font-weight: 600;
   color: var(--ink); cursor: pointer; white-space: nowrap;
 }
 .act-chip.active { border-color: var(--blue2); color: var(--blue1); background: #eef4ff; }
 .act-status {
   border: 1.5px solid var(--line); background: #fff; border-radius: 999px;
-  padding: 0.5rem 0.75rem; min-height: 44px; font: inherit; font-weight: 600;
-  color: var(--ink); cursor: pointer; max-width: 100%;
+  padding: 0.5rem 0.75rem; min-height: 44px; font: inherit; font-size: 0.8125rem; font-weight: 600;
+  color: var(--ink); cursor: pointer; max-width: 100%; white-space: nowrap;
 }
-/* Baris Transaksi Saldo (padanan "Transaksi GoPay" di screenshot). */
-.act-saldo {
-  display: flex; align-items: center; gap: 0.75rem;
-  background: var(--card); border: 1px solid var(--line); border-radius: 18px;
-  padding: 1rem 1.1rem; margin-bottom: 1rem; color: var(--ink); font-weight: 600;
-}
-.act-saldo:hover { text-decoration: none; border-color: var(--blue2); }
-.act-saldo-icon { color: var(--blue2); display: inline-flex; flex-shrink: 0; }
-.act-saldo span { flex: 1; }
-.act-saldo .act-saldo-chev { color: var(--muted); flex-shrink: 0; display: inline-flex; }
 /* Kartu aktivitas per order (pola kartu Gojek: tanggal kecil di atas,
    ikon layanan di kiri, tujuan + status di tengah, tarif + tombol di kanan). */
 .act-card { margin-bottom: 1rem; }
-.act-card-date { font-size: 0.9rem; color: var(--muted); margin: 0 0 0.6rem; }
+.act-card-date { font-size: 0.8125rem; color: var(--muted); margin: 0 0 0.6rem; }
 .act-card-main { display: flex; gap: 0.75rem; align-items: flex-start; }
 .act-card-icon {
   flex-shrink: 0; width: 56px; height: 56px; border-radius: 16px;
@@ -1681,16 +1675,23 @@ button.pf-row:hover { background: #f8fbff; }
   display: inline-flex; align-items: center; justify-content: center;
 }
 .act-card-body { flex: 1; min-width: 0; }
-.act-card-dest { font-size: 1.05rem; margin: 0; overflow-wrap: anywhere; }
-.act-card-route { font-size: 0.9rem; color: var(--muted); margin: 0.25rem 0 0; overflow-wrap: anywhere; }
-.act-card-status { display: flex; align-items: center; gap: 0.4rem; margin: 0.5rem 0 0; font-weight: 600; }
+.act-card-dest { font-size: 0.875rem; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+.act-card-route { font-size: 0.8125rem; color: var(--muted); margin: 0.25rem 0 0; overflow-wrap: anywhere; }
+.act-card-status { display: flex; align-items: center; gap: 0.4rem; margin: 0.5rem 0 0; font-size: 0.875rem; font-weight: 600; }
 .act-card-status .act-check { color: #067647; display: inline-flex; flex-shrink: 0; }
 .act-card-status .act-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--blue2); display: inline-block; flex-shrink: 0; }
 .act-card-status .act-dot-grey { background: #98a2b3; }
 .act-card-side { flex-shrink: 0; text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 0.5rem; }
-.act-card-price { font-size: 1.05rem; font-weight: 700; white-space: nowrap; }
+.act-card-price { font-size: 0.9375rem; font-weight: 700; white-space: nowrap; }
 .act-card-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem; }
-.act-empty { color: var(--muted); }
+.act-empty { color: var(--muted); font-size: 0.875rem; }
+/* Detail trip yang dibuka (dulu inline font-size 0.9rem). */
+.act-detail { font-size: 0.8125rem; }
+/* Keadaan kosong tab Riwayat: ilustrasi + ajakan (10 Des 2026). */
+.act-empty-hero { text-align: center; padding-top: 0.5rem; }
+.act-empty-img { width: 100%; height: auto; border-radius: 28px; display: block; }
+.act-empty-title { font-size: 1.125rem; font-weight: 700; margin: 1rem 0 0.25rem; }
+.act-empty-sub { color: var(--muted); font-size: 0.875rem; margin: 0 0 1rem; }
 
 /* ============================================================
    Beranda gaya screenshot Andrea (10 Des 2026 17:34 WIB).
