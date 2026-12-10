@@ -1,15 +1,15 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { MADIUN_CENTER, MADIUN_ZOOM } from "../lib/osm";
+import { MADIUN_CENTER, MADIUN_ZOOM, loadTomTomMap, isTomTomConfigured, tomtomMapStyle } from "../lib/tomtom";
 import { apiFetch, TRACK_POLL_MS, customerHeaders } from "../lib/tinulung-api";
 import { useTinulungRealtime } from "../lib/tinulung-realtime-client";
 import FreshnessBadge from "./FreshnessBadge";
 import { useLanguage } from "./LanguageProvider";
 
-// Live tracking driver di halaman detail trip aktif: peta OpenStreetMap
-// (Leaflet, pola yang sama seperti OsmMap) + rute jemput→tujuan +
-// lencana kesegaran GPS + animasi pergerakan pin saat posisi berubah
-// (interpolasi halus antar update).
+// Live tracking driver di halaman detail trip aktif: peta TomTom
+// (MapLibre + tile TomTom, pola yang sama seperti TomTomMap) + rute
+// jemput→tujuan + lencana kesegaran GPS + animasi pergerakan pin
+// saat posisi berubah (interpolasi halus antar update).
 //
 // REALTIME: posisi driver diterima lewat WebSocket (Pusher, channel
 // privat order — otorisasi pakai sesi backend) sebagai event
@@ -20,53 +20,35 @@ import { useLanguage } from "./LanguageProvider";
 // last_lat/last_lng/last_location_at) — tidak ada posisi palsu /
 // animasi simulasi. Bila driver belum pernah mengirim lokasi, pin
 // memang belum tampil dan teksnya jujur soal itu.
-const LEAFLET_CSS = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css";
-const LEAFLET_JS = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js";
+//
+// Tanpa API key TomTom, peta menampilkan pesan "belum dikonfigurasi"
+// (bukan blank/crash); pelacakan teks (lencana kesegaran, status)
+// tetap jalan.
 
-function loadLeaflet() {
-  if (typeof window === "undefined") return Promise.reject(new Error("SSR"));
-  if (window.L) return Promise.resolve(window.L);
-  if (window.__tinulungLeaflet) return window.__tinulungLeaflet;
-  window.__tinulungLeaflet = new Promise((resolve, reject) => {
-    if (!document.querySelector(`link[href="${LEAFLET_CSS}"]`)) {
-      const link = document.createElement("link");
-      link.rel = "stylesheet";
-      link.href = LEAFLET_CSS;
-      document.head.appendChild(link);
-    }
-    const script = document.createElement("script");
-    script.src = LEAFLET_JS;
-    script.onload = () => (window.L ? resolve(window.L) : reject(new Error("Leaflet gagal dimuat")));
-    script.onerror = () => reject(new Error("Leaflet gagal dimuat"));
-    document.head.appendChild(script);
-  });
-  return window.__tinulungLeaflet;
-}
-
-function dotIcon(L, color, label) {
-  return L.divIcon({
-    className: "osm-dot-marker",
-    html: `<span title="${label}" style="display:block;width:20px;height:20px;border-radius:50%;background:${color};border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.45)"></span>`,
-    iconSize: [20, 20],
-    iconAnchor: [10, 10],
-  });
+function dotElement(color, label) {
+  const el = document.createElement("div");
+  el.className = "tt-dot-marker";
+  el.innerHTML = `<span title="${label}" style="display:block;width:20px;height:20px;border-radius:50%;background:${color};border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.45)"></span>`;
+  return el;
 }
 
 // Ikon pin driver: lingkaran hijau + panah arah SVG yang berputar
 // mengikuti bearing (sudut arah 0–359,9 derajat, 0 = utara) — pola
 // Kemana: Position.angle. Bila bearing belum ada, tampil titik polos.
 // Panah memakai SVG (bukan karakter/emoji) sesuai disiplin ikon UI.
-function driverIcon(L, bearing, label) {
+function driverElement(bearing, label) {
+  const el = document.createElement("div");
+  el.className = "tt-driver-marker";
+  el.innerHTML = driverInnerHtml(bearing, label);
+  return el;
+}
+
+function driverInnerHtml(bearing, label) {
   const hasBearing = Number.isFinite(bearing);
   const arrow = hasBearing
     ? `<span aria-hidden="true" style="display:block;transform:rotate(${bearing}deg);line-height:0"><svg width="13" height="13" viewBox="0 0 14 14" focusable="false"><polygon points="7,1 13,12 1,12" fill="#fff" /></svg></span>`
     : "";
-  return L.divIcon({
-    className: "osm-driver-marker",
-    html: `<span title="${label || "Posisi driver"}" style="display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#16a34a;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.45)">${arrow}</span>`,
-    iconSize: [26, 26],
-    iconAnchor: [13, 13],
-  });
+  return `<span title="${label || "Posisi driver"}" style="display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#16a34a;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.45)">${arrow}</span>`;
 }
 
 // Posisi driver diambil dari detail order:
@@ -75,12 +57,12 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
   const { t } = useLanguage();
   const elRef = useRef(null);
   const mapRef = useRef(null);
-  const layerRef = useRef(null);
-  const driverLayerRef = useRef(null);
+  const markersRef = useRef([]);
   const markerRef = useRef(null);
+  const driverElRef = useRef(null);
   const animRef = useRef(null);
   const posRef = useRef(null);
-  const [status, setStatus] = useState("loading"); // loading | ready | failed
+  const [status, setStatus] = useState(() => (isTomTomConfigured() ? "loading" : "not-configured"));
   const [mapReady, setMapReady] = useState(false);
   const [driverPos, setDriverPos] = useState(null); // {lat, lon, bearing, updated_at}
   const [driverAssigned, setDriverAssigned] = useState(false);
@@ -105,29 +87,42 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
 
   // Peta dibuat sekali.
   useEffect(() => {
+    if (!isTomTomConfigured()) {
+      setStatus("not-configured");
+      return undefined;
+    }
     let cancelled = false;
-    loadLeaflet()
-      .then((L) => {
+    let map = null;
+    loadTomTomMap()
+      .then((maplibregl) => {
         if (cancelled || !elRef.current || mapRef.current) return;
-        const map = L.map(elRef.current, { scrollWheelZoom: false }).setView(
-          [MADIUN_CENTER.lat, MADIUN_CENTER.lon],
-          MADIUN_ZOOM
-        );
-        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          maxZoom: 19,
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-        }).addTo(map);
-        layerRef.current = L.layerGroup().addTo(map);
-        driverLayerRef.current = L.layerGroup().addTo(map);
+        map = new maplibregl.Map({
+          container: elRef.current,
+          style: tomtomMapStyle(),
+          center: [MADIUN_CENTER.lon, MADIUN_CENTER.lat],
+          zoom: MADIUN_ZOOM,
+          cooperativeGestures: true,
+        });
+        map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+        map.on("load", () => {
+          if (cancelled) return;
+          setStatus("ready");
+          setMapReady(true);
+        });
+        map.on("error", () => {
+          if (!cancelled) setStatus("failed");
+        });
         mapRef.current = map;
-        setStatus("ready");
-        setMapReady(true);
       })
       .catch(() => { if (!cancelled) setStatus("failed"); });
     return () => {
       cancelled = true;
       if (animRef.current) cancelAnimationFrame(animRef.current);
-      if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; layerRef.current = null; driverLayerRef.current = null; markerRef.current = null; }
+      markersRef.current.forEach((m) => m.remove());
+      markersRef.current = [];
+      if (markerRef.current) { markerRef.current.remove(); markerRef.current = null; driverElRef.current = null; }
+      if (map) { map.remove(); map = null; }
+      mapRef.current = null;
       setMapReady(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -161,60 +156,89 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
     return () => { cancelled = true; };
   }, [orderId]);
 
-  // Marker jemput/tujuan/rute (statis) — layer sendiri supaya tidak
-  // menghapus pin driver saat digambar ulang.
+  // Marker jemput/tujuan/rute (statis).
   useEffect(() => {
     const map = mapRef.current;
-    const layer = layerRef.current;
-    if (!mapReady || !map || !layer || typeof window === "undefined" || !window.L) return;
-    const L = window.L;
-    layer.clearLayers();
+    if (!mapReady || !map || typeof window === "undefined" || !window.maplibregl) return;
+    const maplibregl = window.maplibregl;
+    markersRef.current.forEach((m) => m.remove());
+    markersRef.current = [];
+    if (map.getLayer("tt-route")) map.removeLayer("tt-route");
+    if (map.getSource("tt-route")) map.removeSource("tt-route");
     const bounds = [];
     if (pickup) {
-      L.marker([pickup.lat, pickup.lon], { icon: dotIcon(L, "#274ba7", t("dash.tracker.pickupLabel")) }).addTo(layer);
-      bounds.push([pickup.lat, pickup.lon]);
+      const m = new maplibregl.Marker({ element: dotElement("#274ba7", t("dash.tracker.pickupLabel")), anchor: "center" })
+        .setLngLat([pickup.lon, pickup.lat])
+        .addTo(map);
+      markersRef.current.push(m);
+      bounds.push([pickup.lon, pickup.lat]);
     }
     if (dest) {
-      L.marker([dest.lat, dest.lon], { icon: dotIcon(L, "#e11d48", t("dash.tracker.destLabel")) }).addTo(layer);
-      bounds.push([dest.lat, dest.lon]);
+      const m = new maplibregl.Marker({ element: dotElement("#e11d48", t("dash.tracker.destLabel")), anchor: "center" })
+        .setLngLat([dest.lon, dest.lat])
+        .addTo(map);
+      markersRef.current.push(m);
+      bounds.push([dest.lon, dest.lat]);
     }
     if (route && route.length > 1) {
-      L.polyline(route, { color: "#1b9bff", weight: 5, opacity: 0.9 }).addTo(layer);
-      route.forEach((p) => bounds.push(p));
+      const coords = route.map(([lat, lon]) => [lon, lat]);
+      map.addSource("tt-route", {
+        type: "geojson",
+        data: { type: "Feature", geometry: { type: "LineString", coordinates: coords } },
+      });
+      map.addLayer({ id: "tt-route", type: "line", source: "tt-route", paint: { "line-color": "#1b9bff", "line-width": 5, "line-opacity": 0.9 } });
+      coords.forEach((p) => bounds.push(p));
     }
-    if (posRef.current) bounds.push([posRef.current.lat, posRef.current.lon]);
-    if (bounds.length >= 2) map.fitBounds(bounds, { padding: [40, 40] });
-    else if (bounds.length === 1) map.setView(bounds[0], 14);
+    if (posRef.current) bounds.push([posRef.current.lon, posRef.current.lat]);
+    if (bounds.length >= 2) {
+      const lons = bounds.map((p) => p[0]);
+      const lats = bounds.map((p) => p[1]);
+      map.fitBounds(
+        [
+          [Math.min(...lons), Math.min(...lats)],
+          [Math.max(...lons), Math.max(...lats)],
+        ],
+        { padding: 40 }
+      );
+    } else if (bounds.length === 1) {
+      map.setCenter(bounds[0]);
+      map.setZoom(14);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pickup, dest, route, mapReady]);
 
-  // Pin driver: dibuat sekali di layer sendiri, lalu dianimasikan
-  // (interpolasi halus ~1 detik) setiap kali posisi berubah. Ikon
-  // diperbarui tiap update supaya panah arah mengikuti bearing terbaru.
+  // Pin driver: dibuat sekali, lalu dianimasikan (interpolasi halus
+  // ~1 detik) setiap kali posisi berubah. Ikon diperbarui tiap update
+  // supaya panah arah mengikuti bearing terbaru.
   useEffect(() => {
     const map = mapRef.current;
-    const layer = driverLayerRef.current;
-    if (!mapReady || !map || !layer || typeof window === "undefined" || !window.L) return;
+    if (!mapReady || !map || typeof window === "undefined" || !window.maplibregl) return;
     if (!driverPos) return;
-    const L = window.L;
+    const maplibregl = window.maplibregl;
     const to = { lat: driverPos.lat, lon: driverPos.lon };
     if (!markerRef.current) {
-      markerRef.current = L.marker([to.lat, to.lon], { icon: driverIcon(L, driverPos.bearing, t("dash.tracker.driverLabel")) }).addTo(layer);
+      const el = driverElement(driverPos.bearing, t("dash.tracker.driverLabel"));
+      driverElRef.current = el;
+      markerRef.current = new maplibregl.Marker({ element: el, anchor: "center" })
+        .setLngLat([to.lon, to.lat])
+        .addTo(map);
       posRef.current = to;
-      map.panTo([to.lat, to.lon]);
+      map.panTo([to.lon, to.lat]);
       return;
     }
-    markerRef.current.setIcon(driverIcon(L, driverPos.bearing, t("dash.tracker.driverLabel")));
+    if (driverElRef.current) {
+      driverElRef.current.innerHTML = driverInnerHtml(driverPos.bearing, t("dash.tracker.driverLabel"));
+    }
     const from = posRef.current || to;
     const start = performance.now();
     const duration = 1000;
     if (animRef.current) cancelAnimationFrame(animRef.current);
     function step(now) {
-      const t = Math.min(1, (now - start) / duration);
-      const lat = from.lat + (to.lat - from.lat) * t;
-      const lon = from.lon + (to.lon - from.lon) * t;
-      markerRef.current.setLatLng([lat, lon]);
-      if (t < 1) animRef.current = requestAnimationFrame(step);
+      const p = Math.min(1, (now - start) / duration);
+      const lat = from.lat + (to.lat - from.lat) * p;
+      const lon = from.lon + (to.lon - from.lon) * p;
+      markerRef.current.setLngLat([lon, lat]);
+      if (p < 1) animRef.current = requestAnimationFrame(step);
       else posRef.current = to;
     }
     animRef.current = requestAnimationFrame(step);
@@ -238,15 +262,20 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
           <span className="badge" style={{ background: "#eef2f9", color: "#5b6b8c" }}>{t("dash.tracker.waiting")}</span>
         )}
       </div>
-      <div className="osm-map-wrap" style={{ height, marginTop: "0.75rem" }}>
-        <div ref={elRef} className="osm-map" style={{ height: "100%" }} />
+      <div className="tt-map-wrap" style={{ height, marginTop: "0.75rem" }}>
+        <div ref={elRef} className="tt-map" style={{ height: "100%" }} />
         {status === "loading" && (
-          <div className="osm-loading"><span className="osm-spinner" aria-hidden="true" />{t("dash.tracker.loadingMap")}</div>
+          <div className="tt-loading"><span className="tt-spinner" aria-hidden="true" />{t("dash.tracker.loadingMap")}</div>
         )}
         {status === "failed" && (
-          <div className="osm-failed">
+          <div className="tt-failed">
             <p>{t("dash.tracker.mapFailed")}</p>
             <button type="button" onClick={() => window.location.reload()}>{t("dash.tracker.reloadMap")}</button>
+          </div>
+        )}
+        {status === "not-configured" && (
+          <div className="tt-failed">
+            <p>{t("dash.tracker.notConfigured")}</p>
           </div>
         )}
       </div>

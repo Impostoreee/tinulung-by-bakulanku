@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { SERVICES, totalFare, rupiah } from "../lib/fares";
 import { PROMOS, findPromo, promoAppliesToService, promoMeetsMinOrder, calculateDiscount, SERVICE_KEY_TO_LABEL } from "../lib/promos";
-import { routeBetween, locateMe } from "../lib/osm";
+import { routeBetween, locateMe } from "../lib/tomtom";
 import { apiFetch, fetchMySession, formatDateTime } from "../lib/tinulung-api";
 import { getSession } from "../lib/dashboard";
 import { fetchSavedPlaces } from "./savedPlaces";
@@ -125,7 +125,7 @@ function WhenWhoChips({ whenLabel, whoLabel, onWhen, onWho, t }) {
 // langkah 3, seperti Uber yang selalu menampilkan ringkasan perjalanan
 // di tiap layarnya. km = null berarti jarak BELUM terhitung: tampilkan
 // status memuat, JANGAN angka contoh sebagai jarak nyata (satu sumber
-// kebenaran: hanya jarak OSRM yang sudah terhitung yang ditampilkan).
+// kebenaran: hanya jarak TomTom yang sudah terhitung yang ditampilkan).
 function RouteMini({ pickup, dest, km, minutes, loading, t }) {
   return (
     <div className="qo-route-mini">
@@ -160,7 +160,7 @@ function RouteMini({ pickup, dest, km, minutes, loading, t }) {
 //     be picked up?"): toggle tersegmentasi, kolom tanggal (kalender
 //     mengambang) + jam (dropdown mengambang, format 24 jam),
 //     toggle "Dijemput pukul"/"Tiba pukul", manfaat, "Lanjut"/"Hapus".
-//   - Langkah 4 "Pilih layanan" (layar "Choose a ride"): peta OSM
+//   - Langkah 4 "Pilih layanan" (layar "Choose a ride"): peta TomTom
 //     full-width di atas + bottom sheet — kartu layanan horizontal
 //     (ikon, nama + kapasitas, harga) SELALU tampil (tidak menunggu
 //     rute), chip jadwal/penumpang, baris cara bayar, tombol pesan.
@@ -173,7 +173,7 @@ function RouteMini({ pickup, dest, km, minutes, loading, t }) {
 // panel konfirmasi di tempat. Alamat tersimpan (GET /places) tampil
 // di daftar saran langkah 1 bila pengguna masuk — lihat efek
 // savedPlaces di bawah.
-// Jarak: SATU sumber kebenaran — hanya jarak OSRM yang sudah terhitung
+// Jarak: SATU sumber kebenaran — hanya jarak TomTom yang sudah terhitung
 // (routeKm) yang tampil sebagai jarak perjalanan; sebelum terhitung,
 // tampilkan status memuat, bukan angka contoh. Format jam 24 jam
 // (konvensi Indonesia), bukan 12 jam seperti Uber.
@@ -313,7 +313,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           r.places.filter((p) => typeof p.lat === "number" && typeof p.lng === "number")
         );
       }
-      // Gagal/503/401: diam saja, saran Nominatim tetap jalan.
+      // Gagal/503/401: diam saja, saran TomTom tetap jalan.
     });
     return () => {
       cancelled = true;
@@ -395,7 +395,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // Tarif baru pasti setelah rute jemput→tujuan terhitung; sebelumnya
   // yang tampil adalah tarif jarak contoh.
   const fareIsEstimate = auto.status !== "ok";
-  // SATU sumber kebenaran jarak: hanya jarak OSRM yang sudah terhitung
+  // SATU sumber kebenaran jarak: hanya jarak TomTom yang sudah terhitung
   // (auto.status === "ok") yang boleh tampil sebagai jarak perjalanan.
   // Sebelum itu (idle/loading/failed) jaraknya null — komponen tampilan
   // WAJIB menampilkan status memuat/belum terhitung, bukan angka contoh
@@ -435,7 +435,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     }
   }
 
-  // Jarak otomatis dari rute jalan (OSRM) begitu jemput & tujuan dipilih.
+  // Jarak otomatis dari rute jalan (TomTom) begitu jemput & tujuan dipilih.
   // Bila salah satu titik belum terisi, rute dibersihkan dan tarif kembali
   // ke jarak contoh — jangan pakai jarak manual sebagai jarak sebenarnya.
   // PERBAIKAN BUG (10 Des 2026): penjaga pembatalan di bawah pernah
@@ -494,11 +494,11 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // tujuan langsung ke layar "Choose a ride". Hanya bila tujuannya
   // BARU dipilih (bukan saat kembali ke langkah 1 dengan data lama).
   // Alamat tersimpan: langkah 1 juga menampilkan alamat tersimpan
-  // milik pengguna yang masuk, di atas saran Nominatim (via props
+  // milik pengguna yang masuk, di atas saran TomTom (via props
   // `saved` AddressInput) — ketuk mengisi kolom + koordinatnya.
   // HANYA dipanggil bila ada sesi lokal (getSession): tanpa sesi,
   // API tidak dipanggil sama sekali dan saran tersimpan tidak tampil.
-  // Bila API gagal/503, daftar diam-diam kosong — saran Nominatim
+  // Bila API gagal/503, daftar diam-diam kosong — saran TomTom
   // tetap jalan normal. Hanya tempat yang punya koordinat yang
   // ditawarkan (tanpa lat/lng, kolom tidak bisa dipetakan).
   const prevDestRef = useRef(destPlace);
@@ -553,7 +553,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // ---- Validasi per langkah ----
   // Langkah 1: "Lanjut" aktif hanya bila jemput & tujuan TERPETAKAN
   // (tempat terpilih dari saran/peta). Teks bebas tanpa koordinat tidak
-  // cukup — jarak OSRM dan order butuh koordinat.
+  // cukup — jarak TomTom dan order butuh koordinat.
   const step1Ready = Boolean(pickupPlace && destPlace);
   const step1Hint = !pickupPlace || !destPlace ? t("order.step1Hint") : null;
 
@@ -915,12 +915,12 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
 
   return (
     <div className="order-nujek qo-uber">
-      {/* Peta OSM full-width (~55% layar) — HANYA di langkah 4
+      {/* Peta TomTom full-width (~55% layar) — HANYA di langkah 4
           ("Choose a ride"). Langkah 1 adalah halaman putih polos
           tanpa peta (seperti "Plan your ride" Uber); langkah 3 halaman
           penuh tanpa peta. Tombol kembali bundar di kiri atas peta,
           zoom +/− jadi satu pill di kanan tengah (diatur CSS),
-          atribusi OSM tetap terlihat. Tanpa tombol "Riwayat"/"Gelap". */}
+          atribusi TomTom tetap terlihat. Tanpa tombol "Riwayat"/"Gelap". */}
       {step === 4 && (
         <div className="qo-map">
           <OrderMapPanel
@@ -964,7 +964,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           chip "Sekarang"/"Untuk saya". "Pilih dari peta" adalah baris
           di dalam daftar saran; "Pakai lokasi saya" tombol di bawah
           daftar saran (keduanya via footerRows AddressInput).
-          Jarak yang tampil HANYA jarak OSRM yang sudah terhitung. */}
+          Jarak yang tampil HANYA jarak TomTom yang sudah terhitung. */}
       {step === 1 && (
         <div className="qo-plan">
           <Link className="qo-plan-back" href="/beranda" aria-label={t("order.backHome")}>
@@ -1565,7 +1565,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
 
       {/* ============ PEMILIH TITIK DI PETA (dari baris "Pilih dari peta") ============ */}
       {/* Langkah 1 tidak punya peta inline — ketuk peta di overlay ini
-          untuk memilih titik jemput/tujuan (geocoding balik Nominatim).
+          untuk memilih titik jemput/tujuan (geocoding balik TomTom).
           Menutup sendiri begitu titik dipilih atau dibatalkan. */}
       {mapPicker && (
         <div className="qo-map-picker" role="dialog" aria-modal="true" aria-label={t("order.pickFromMap")}>

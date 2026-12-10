@@ -154,7 +154,7 @@ export const helpDict = {
       "Anda menyatakan dan menjamin bahwa Anda menggunakan Website dan Layanan hanya untuk tujuan sebagaimana ditentukan dalam Ketentuan Layanan ini, dan tidak menyalahgunakannya untuk tujuan penipuan, menyebabkan ketidaknyamanan kepada orang lain, melakukan pemesanan palsu, atau tindakan lain yang dapat menimbulkan kerugian bagi pihak lain.",
     "help.terms.s9.p2":
       "Anda memahami bahwa risiko yang timbul dari penggunaan Website dan Layanan sepenuhnya menjadi tanggung jawab Anda, dan Anda melepaskan Kami dari segala tuntutan sehubungan dengan kerusakan atau gangguan yang disebabkan oleh akses tidak sah oleh pihak lain.",
-    "help.terms.s9.p3": "Peta yang ditampilkan di Website memakai OpenStreetMap.",
+    "help.terms.s9.p3": "Peta yang ditampilkan di Website memakai TomTom Maps.",
     "help.terms.s9.p4":
       "Anda membebaskan Kami dari setiap kewajiban, kerugian, tuntutan, atau biaya yang timbul akibat pelanggaran Anda terhadap Ketentuan Layanan ini.",
     // ---- 10. Tanggung Jawab Anda ----
@@ -403,7 +403,7 @@ export const helpDict = {
       "You represent and warrant that You use the Website and Services only for the purposes set out in these Terms of Service, and do not misuse them for fraudulent purposes, causing inconvenience to others, placing fake orders, or any other act that may cause loss to another party.",
     "help.terms.s9.p2":
       "You understand that the risks arising from the use of the Website and Services are entirely Your responsibility, and You release Us from any claims in connection with damage or disruption caused by unauthorized access by another party.",
-    "help.terms.s9.p3": "The maps displayed on the Website use OpenStreetMap.",
+    "help.terms.s9.p3": "The maps displayed on the Website use TomTom Maps.",
     "help.terms.s9.p4":
       "You indemnify Us against any liability, loss, claim, or cost arising from Your violation of these Terms of Service.",
     // ---- 10. Your Responsibilities ----

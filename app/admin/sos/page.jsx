@@ -6,10 +6,11 @@ import ServiceIcon from "../../components/ServiceIcon";
 import { useLanguage } from "../../components/LanguageProvider";
 import { apiFetch, formatDateTime } from "../../lib/tinulung-api";
 import { tAdmin } from "../../lib/i18n/admin";
+import { tomtomMapsPointUrl } from "../../lib/tomtom";
 
 // Admin — daftar SOS + resolve. GET /api/tinulung/admin/sos,
 // POST /api/tinulung/admin/sos/[id]/resolve { note? }.
-// Nomor HP tampil termasker; tautan peta OSM dibuka dari koordinat.
+// Nomor HP tampil termasker; tautan peta TomTom dibuka dari koordinat.
 export default function AdminSos() {
   return (
     <AdminPinGate>
@@ -72,7 +73,7 @@ function SosBody({ pin }) {
             <p>{t("adm.sos.order")}: {s.order_id || "—"} · {formatDateTime(s.created_at, lang)}</p>
             <p>{t("adm.sos.reporter")}: {s.user_role === "DRIVER" ? t("adm.sos.driver") : t("adm.sos.passenger")} · {s.user_id || "—"}</p>
             <p>{t("adm.sos.location")}: {lat != null && lon != null ? (
-              <a href={`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}`} target="_blank" rel="noreferrer">
+              <a href={tomtomMapsPointUrl(lat, lon)} target="_blank" rel="noreferrer">
                 {Number(lat).toFixed(5)}, {Number(lon).toFixed(5)} ({t("adm.sos.openMap")})
               </a>
             ) : t("adm.sos.noCoords")}</p>

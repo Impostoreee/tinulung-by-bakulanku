@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { geocodeAddress } from "../lib/osm";
+import { geocodeAddress } from "../lib/tomtom";
 import ServiceIcon from "./ServiceIcon";
 import { useLanguage } from "./LanguageProvider";
 
-// Input alamat dengan saran dari Nominatim (OpenStreetMap).
-// Pencarian di-debounce 500 ms sesuai batas pemakaian wajar Nominatim
-// (~1 permintaan/detik). Bila pencarian gagal, saran disembunyikan saja
+// Input alamat dengan saran dari TomTom (Fuzzy Search).
+// Pencarian di-debounce 500 ms (kuota gratis TomTom 2.500 request
+// non-tile/hari — jangan boros). Bila pencarian gagal, saran disembunyikan saja
 // dan alamat tetap bisa diketik manual — tidak ada error mentah.
 // onSelect dipanggil dengan { label, short, lat, lon } saat saran dipilih.
 // Props tambahan (opsional, untuk wizard): icon = nama ikon ServiceIcon
@@ -23,7 +23,7 @@ import { useLanguage } from "./LanguageProvider";
 // default di sana TIDAK berubah.
 // saved = [{ id, name, address, lat, lng }] (opsional, dari
 // GET /api/tinulung/places): alamat tersimpan tampil di ATAS saran
-// Nominatim, dengan judul "Alamat tersimpan", ikon bookmark, nama
+// TomTom, dengan judul "Alamat tersimpan", ikon bookmark, nama
 // tempat tebal + alamat kecil — ketuk memanggil onSavedSelect(place)
 // (pemanggil mengisi kolom + koordinatnya). Hanya tampil bila saved
 // terisi; tanpa saved, dropdown berperilaku seperti sebelumnya.

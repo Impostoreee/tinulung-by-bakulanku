@@ -285,6 +285,10 @@ Semua respons JSON: `{ ok: true, data }` atau `{ ok: false, error, code }`.
 6. **Pembayaran Tunai/QRIS di lapangan** belum ditindaklanjuti di backend
    (QRIS butuh gateway; tunai: komisi dipotong dari saldo driver — belum
    diimplementasikan, mengikuti pola Kawai).
-7. Peta tetap OpenStreetMap (Leaflet + Nominatim + OSRM, `app/lib/osm.js`);
-   jarak rute dihitung klien (OSRM) dan dikirim sebagai `distance_km` saat
-   buat order — server tidak memanggil ulang OSRM.
+7. Peta memakai TomTom Maps (MapLibre + tile TomTom + Search API +
+   Routing API v1, `app/lib/tomtom.js`, key browser
+   `NEXT_PUBLIC_TOMTOM_API_KEY`); jarak rute dihitung klien (TomTom,
+   travelMode=car) dan dikirim sebagai `distance_km` saat buat order —
+   server tidak memanggil ulang TomTom. CATATAN: SDK TomTom 6.x sudah
+   ditarik (404 sejak 1 Feb 2026), jadi peta dirender MapLibre +
+   tile TomTom (mesin yang sama dengan SDK TomTom baru).

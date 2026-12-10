@@ -630,3 +630,22 @@ a.hl-row { border-bottom: 1px solid var(--line); }
 /* Tautan "Kirim ulang kode" / "Minta kode baru" saat pengiriman
    sedang berjalan: tampak nonaktif supaya tidak diklik dua kali. */
 .link-btn:disabled { opacity: 0.5; cursor: default; text-decoration: none; }
+
+/* Peta TomTom (MapLibre): kontrol zoom +/− dipindah ke kanan tengah
+   peta (bukan kiri atas), tombol 44px, digabung jadi SATU pill putih
+   bertumpuk (seperti Uber) — lanjutan aturan peta lama yang kini
+   memakai kelas MapLibre. */
+.qo-map .maplibregl-ctrl-top-right {
+  top: 50%; right: 12px; transform: translateY(-50%);
+}
+.qo-map .maplibregl-ctrl-group {
+  border: 0 !important; border-radius: 12px !important;
+  overflow: hidden; box-shadow: 0 2px 10px rgba(15, 30, 61, 0.18) !important;
+}
+.qo-map .maplibregl-ctrl-group button {
+  width: 44px !important; height: 44px !important;
+}
+.qo-map .maplibregl-ctrl-group button + button { border-top: 1px solid var(--line) !important; }
+/* Marker TomTom: titik warna (jemput/tujuan) + pin driver hijau. */
+.tt-dot-marker, .tt-driver-marker { background: transparent; border: 0; }
+.tt-map .maplibregl-ctrl-attrib { font-size: 0.65rem; }
