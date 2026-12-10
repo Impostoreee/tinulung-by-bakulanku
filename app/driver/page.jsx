@@ -2,55 +2,36 @@ import Link from "next/link";
 import { getServerLang } from "../lib/i18n/server";
 import { driverDict } from "../lib/i18n/driver";
 
-// Landing rekrutmen Mitra Driver Tinulung — Karesidenan Madiun.
-// Halaman ini adalah beranda subdomain driver.tinulung.web.id
-// (middleware memetakan / di subdomain ke rute ini); di domain
-// utama, /driver dialihkan permanen ke subdomain itu.
-// Syarat dokumen: KTP + SIM + STNK + foto kendaraan + foto wajah
-// (wajib), SKCK OPSIONAL (ditulis jelas opsional).
-// Yang ditulis di sini hanya fakta yang sudah ada: bagi hasil
-// 95% driver / 5% Tinulung, jam ONLINE diatur sendiri, layanan
-// T-Bike/T-Car/T-Delivere/T-Mart/T-Shop (+ T-Food segera).
-// JANGAN tulis angka penghasilan, jumlah driver, bonus, atau
-// testimoni — tidak ada sumbernya di sistem.
-// Server Component: bahasa dibaca dari cookie lewat getServerLang()
-// (10 Des 2026, i18n batch kedua). Chip bahasa dihapus dari portal
-// driver (Andrea, 11 Des 2026) — portal driver Indonesia saja.
+// Layar sambutan portal driver — SATU-SATUNYA isi beranda
+// subdomain driver.tinulung.web.id (Andrea, 11 Des 2026):
+// kartu sambutan ala GoPartner, tampil layar penuh (100dvh,
+// tanpa sudut membulat), HANYA logo + sapaan + tombol Login /
+// Daftar + catatan status + © 2026 Tinulung. Semua seksi teks
+// di bawahnya (keuntungan, syarat dokumen, cara gabung, kartu
+// "Yang perlu diketahui") DIHAPUS atas perintah Andrea —
+// info syarat dokumen tetap ada di halaman /daftar dan /dokumen.
+// Daftar DIWAJIBKAN dulu: dashboard tidak ditautkan di sini,
+// dan halaman dashboard/dokumen memang terkunci sesi.
+// Identitas tetap biru Tinulung — bukan hijau/logo/ilustrasi Gojek.
+// Server Component: bahasa dibaca dari cookie lewat getServerLang().
+// (Chip bahasa dihapus dari portal driver, 11 Des 2026.)
 export default async function DriverLanding() {
   const lang = await getServerLang();
   const d = driverDict[lang] || driverDict.id;
-  const syarat = [
-    { doc: "KTP", note: d["drv.landing.docs.ktp"] },
-    { doc: "SIM", note: d["drv.landing.docs.sim"] },
-    { doc: "STNK", note: d["drv.landing.docs.stnk"] },
-    { doc: d["drv.landing.docs.vehiclePhotoName"], note: d["drv.landing.docs.vehiclePhoto"] },
-    { doc: d["drv.landing.docs.facePhotoName"], note: d["drv.landing.docs.facePhoto"] },
-    { doc: "SKCK", note: d["drv.landing.docs.skck"], optional: true },
-  ];
-  const benefits = [
-    { title: d["drv.landing.benefits.splitTitle"], text: d["drv.landing.benefits.splitText"] },
-    { title: d["drv.landing.benefits.flexTitle"], text: d["drv.landing.benefits.flexText"] },
-    { title: d["drv.landing.benefits.servicesTitle"], text: d["drv.landing.benefits.servicesText"] },
-    { title: d["drv.landing.benefits.payTitle"], text: d["drv.landing.benefits.payText"] },
-  ];
-  const steps = [
-    { title: d["drv.landing.steps.s1.title"], text: d["drv.landing.steps.s1.text"] },
-    { title: d["drv.landing.steps.s2.title"], text: d["drv.landing.steps.s2.text"] },
-    { title: d["drv.landing.steps.s3.title"], text: d["drv.landing.steps.s3.text"] },
-    { title: d["drv.landing.steps.s4.title"], text: d["drv.landing.steps.s4.text"] },
-  ];
   return (
-    <>
-      {/* Layar sambutan ala GoPartner (Andrea, 11 Des 2026): kartu
-          sambutan jadi tampilan awal portal driver — logo, sapaan,
-          tombol Login (utama) + Daftar jadi Mitra Driver (outline),
-          catatan lanjutkan pendaftaran + lihat status. Daftar
-          DIWAJIBKAN dulu: dashboard tidak ditautkan di sini, dan
-          halaman dashboard/dokumen memang terkunci sesi (middleware).
-          Identitas tetap biru Tinulung — bukan hijau/logo/ilustrasi
-          Gojek. Konten rekrutmen (keuntungan, syarat, cara gabung)
-          tetap ada di bawah kartu sambutan. */}
-      <div className="hero" style={{ textAlign: "center" }}>
+    <div
+      className="hero"
+      style={{
+        minHeight: "100dvh",
+        borderRadius: 0,
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "center",
+        alignItems: "center",
+        textAlign: "center",
+      }}
+    >
+      <div style={{ width: "100%", maxWidth: 560 }}>
         <img src="/tinulung-logo-lockup-white.png" alt="Tinulung by Bakulanku" className="ao-lockup" style={{ width: 110, margin: "0 auto 1rem" }} />
         <h1>{d["drv.landing.welcome.title"]}</h1>
         <p>{d["drv.landing.welcome.text"]}</p>
@@ -61,39 +42,6 @@ export default async function DriverLanding() {
         <p style={{ fontSize: "0.85rem", marginTop: "1rem" }}>{d["drv.landing.welcome.registerNote"]}</p>
         <p style={{ fontSize: "0.8rem", marginTop: "0.5rem", color: "rgba(255,255,255,0.7)" }}>{d["drv.landing.welcome.rights"]}</p>
       </div>
-
-      <h2>{d["drv.landing.benefits.title"]}</h2>
-      <div className="grid grid-2">
-        {benefits.map((b) => (
-          <div className="card" key={b.title}>
-            <h3>{b.title}</h3>
-            <p>{b.text}</p>
-          </div>
-        ))}
-      </div>
-
-      <h2>{d["drv.landing.docs.title"]}</h2>
-      <div className="grid grid-2">
-        {syarat.map((s) => (
-          <div className="card" key={s.doc}>
-            <h3>{s.doc} {s.optional && <span className="badge" style={{ background: "#eef2f9", color: "#5b6b8c" }}>{d["drv.landing.optional"]}</span>}</h3>
-            <p>{s.note}</p>
-          </div>
-        ))}
-      </div>
-
-      <h2>{d["drv.landing.steps.title"]}</h2>
-      <div className="steps">
-        {steps.map((s) => (
-          <div className="step" key={s.title}><div><h3>{s.title}</h3><p>{s.text}</p></div></div>
-        ))}
-      </div>
-
-      <div className="card" style={{ marginTop: "1.5rem" }}>
-        <h3 style={{ marginTop: 0 }}>{d["drv.landing.note.title"]}</h3>
-        <p>{d["drv.landing.note.text"]}</p>
-        <Link href="/daftar" className="btn">{d["drv.landing.note.cta"]}</Link>
-      </div>
-    </>
+    </div>
   );
 }

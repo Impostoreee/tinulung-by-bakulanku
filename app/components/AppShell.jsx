@@ -31,6 +31,12 @@ function AppShellInner({ nav, driverHost, children }) {
   const isDriver =
     driverHost || pathname === "/driver" || pathname.startsWith("/driver/");
   if (isDriver) {
+    // Beranda portal driver (Andrea, 11 Des 2026): HANYA kartu
+    // sambutan, layar penuh — tanpa pembungkus .content supaya
+    // hero 100dvh benar-benar selebar + setinggi layar.
+    const isDriverLanding =
+      (driverHost && pathname === "/") || pathname === "/driver";
+    if (isDriverLanding) return <>{children}</>;
     return <main className="content">{children}</main>;
   }
   // Halaman pesan (/pesan-cepat) tampil full-screen ala Gojek
