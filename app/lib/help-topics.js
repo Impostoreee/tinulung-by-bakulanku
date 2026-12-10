@@ -200,9 +200,9 @@ export const HELP_TOPICS = [
       {
         q: "Berapa perkiraan jarak perjalanan saya?",
         q_en: "What is the estimated distance of my trip?",
-        a: "Jarak dihitung otomatis dari rute jalan (OpenStreetMap) begitu kamu memilih alamat jemput dan tujuan dari saran yang muncul — total tarif langsung terhitung dari jarak itu.",
+        a: "Jarak dihitung otomatis dari rute jalan (Google Maps) begitu kamu memilih alamat jemput dan tujuan dari saran yang muncul — total tarif langsung terhitung dari jarak itu.",
         a_en:
-          "The distance is calculated automatically from the road route (OpenStreetMap) once you pick the pickup and destination addresses from the suggestions that appear — the total fare is calculated directly from that distance.",
+          "The distance is calculated automatically from the road route (Google Maps) once you pick the pickup and destination addresses from the suggestions that appear — the total fare is calculated directly from that distance.",
       },
       {
         q: "Kapan bisa pesan lewat WhatsApp?",
@@ -280,9 +280,9 @@ export const HELP_TOPICS = [
       {
         q: "Peta tidak tampil saat memesan?",
         q_en: "The map doesn't show when booking?",
-        a: "Peta memakai OpenStreetMap dan butuh koneksi internet. Coba muat ulang halaman Pesan Cepat. Bila tetap tidak tampil, kamu tetap bisa mengetik alamat jemput dan tujuan — saran alamat akan muncul saat mengetik.",
+        a: "Peta memakai Google Maps dan butuh koneksi internet. Coba muat ulang halaman Pesan Cepat. Bila tetap tidak tampil, kamu tetap bisa mengetik alamat jemput dan tujuan — saran alamat akan muncul saat mengetik.",
         a_en:
-          "The map uses OpenStreetMap and needs an internet connection. Try reloading the Quick Order page. If it still doesn't show, you can still type the pickup and destination addresses — address suggestions will appear as you type.",
+          "The map uses Google Maps and needs an internet connection. Try reloading the Quick Order page. If it still doesn't show, you can still type the pickup and destination addresses — address suggestions will appear as you type.",
       },
     ],
   },
@@ -426,9 +426,9 @@ export const HELP_TOPICS = [
       {
         q: "Peta apa yang dipakai website ini?",
         q_en: "What map does this website use?",
-        a: "Peta OpenStreetMap — gratis, tanpa kartu dan tanpa API key. Peta di Beranda, Pesan Cepat, dan dashboard memakai OpenStreetMap, dan tombol “Buka Rute di OpenStreetMap” membuka rute berkendara dari titik jemput ke tujuanmu.",
+        a: "Peta Google Maps. Peta di Beranda, Pesan Cepat, dan dashboard memakai Google Maps — pencarian alamat, rute, dan tarif dihitung dari Google Maps.",
         a_en:
-          "OpenStreetMap — free, no card and no API key. The maps on Home, Quick Order, and the dashboard use OpenStreetMap, and the “Open Route in OpenStreetMap” button opens the driving route from your pickup point to your destination.",
+          "Google Maps. The maps on Home, Quick Order, and the dashboard use Google Maps — address search, routes, and fares are calculated from Google Maps.",
       },
       {
         q: "Di mana saya bisa membaca Ketentuan Layanan Tinulung?",

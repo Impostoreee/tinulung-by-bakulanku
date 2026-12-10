@@ -25,7 +25,7 @@ export const PLACE_CATEGORIES = ["Rumah", "Kantor", "Hotel", "Lainnya"];
 // Mengembalikan { status, places } — status: "ok" | "unavailable"
 // (503, tabel belum ada) | "unauthorized" (401) | "error" (lainnya).
 // Pemanggil yang menampilkan saran (QuickOrder) diam saja bila bukan
-// "ok": saran Nominatim tetap jalan normal.
+// "ok": saran Google Places tetap jalan normal.
 export async function fetchSavedPlaces() {
   const r = await apiFetch("/places");
   if (r.ok) {

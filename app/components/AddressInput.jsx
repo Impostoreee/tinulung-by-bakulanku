@@ -1,14 +1,18 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { geocodeAddress } from "../lib/osm";
+import { fetchPlaceSuggestions, fetchPlaceDetails, newAutocompleteSessionToken } from "../lib/gmaps";
 import ServiceIcon from "./ServiceIcon";
 import { useLanguage } from "./LanguageProvider";
 
-// Input alamat dengan saran dari Nominatim (OpenStreetMap).
-// Pencarian di-debounce 500 ms sesuai batas pemakaian wajar Nominatim
-// (~1 permintaan/detik). Bila pencarian gagal, saran disembunyikan saja
-// dan alamat tetap bisa diketik manual — tidak ada error mentah.
-// onSelect dipanggil dengan { label, short, lat, lon } saat saran dipilih.
+// Input alamat dengan saran dari Google Places (Places API New).
+// Pencarian di-debounce 500 ms untuk hemat kuota; satu sesi
+// autocomplete = banyak ketikan + satu fetchFields saat saran
+// dipilih (token sesi dibuat baru setelah tiap pilihan, karena
+// fetchFields mengakhiri sesi). Bila pencarian gagal / key belum
+// dikonfigurasi, saran disembunyikan saja dan alamat tetap bisa
+// diketik manual — tidak ada error mentah.
+// onSelect dipanggil dengan { label, short, lat, lon } saat saran dipilih
+// (koordinat diambil lewat fetchFields SETELAH saran diklik).
 // Props tambahan (opsional, untuk wizard): icon = nama ikon ServiceIcon
 // yang tampil di dalam kolom (titik/kotak ala Uber); inputRef = ref ke
 // <input> supaya wizard bisa memindahkan fokus antar-kolom; ariaLabel =
@@ -23,7 +27,7 @@ import { useLanguage } from "./LanguageProvider";
 // default di sana TIDAK berubah.
 // saved = [{ id, name, address, lat, lng }] (opsional, dari
 // GET /api/tinulung/places): alamat tersimpan tampil di ATAS saran
-// Nominatim, dengan judul "Alamat tersimpan", ikon bookmark, nama
+// Google Places, dengan judul "Alamat tersimpan", ikon bookmark, nama
 // tempat tebal + alamat kecil — ketuk memanggil onSavedSelect(place)
 // (pemanggil mengisi kolom + koordinatnya). Hanya tampil bila saved
 // terisi; tanpa saved, dropdown berperilaku seperti sebelumnya.
@@ -34,6 +38,9 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
   const [loading, setLoading] = useState(false);
   const timer = useRef(null);
   const boxRef = useRef(null);
+  // Token sesi autocomplete Google Places: dibuat sekali per rangkaian
+  // ketikan; dihapus setelah saran dipilih (fetchFields mengakhiri
+  // sesi) supaya rangkaian ketikan berikutnya memakai token baru.
   // Setelah saran dipilih, nilai input berubah ke label saran — tanpa
   // penanda ini, efek pencarian di bawah akan mencari lagi dan dropdown
   // saran + teks "Mencari alamat…" muncul kembali (glitch).
@@ -88,7 +95,7 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
     timer.current = setTimeout(async () => {
       setLoading(true);
       try {
-        const results = await geocodeAddress(q);
+        const results = await fetchPlaceSuggestions(q, await getSessionToken());
         setSuggest(results);
         setOpen(results.length > 0 || hasFooter);
       } catch {
@@ -110,6 +117,27 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
     document.addEventListener("click", outside);
     return () => document.removeEventListener("click", outside);
   }, []);
+
+  const sessionRef = useRef(null);
+  async function getSessionToken() {
+    if (!sessionRef.current) sessionRef.current = await newAutocompleteSessionToken();
+    return sessionRef.current;
+  }
+  // Dipanggil saat saran dipilih: ambil koordinat tempat itu, lalu
+  // teruskan ke pemanggil. Teks kolom diisi langsung (s.short) supaya
+  // terasa instan; bila detail gagal diambil, pilihan dibatalkan diam-
+  // diam dan pengguna bisa memilih saran lagi (tanpa koordinat,
+  // jarak tidak bisa dihitung).
+  async function selectSuggestion(s) {
+    suppressSearch.current = true;
+    setLoading(false);
+    setSuggest([]);
+    setOpen(false);
+    onChange(s.short);
+    const place = await fetchPlaceDetails(s).catch(() => null);
+    sessionRef.current = null;
+    if (place) onSelect(place);
+  }
 
   const showDropdown = open && (suggest.length > 0 || loading || hasFooter || savedVisible.length > 0);
 
@@ -168,16 +196,9 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
             )}
             {suggest.map((s) => (
               <button
-                key={`${s.lat},${s.lon}`}
+                key={s.placeId || `${s.label}`}
                 type="button"
-                onClick={() => {
-                  suppressSearch.current = true;
-                  setLoading(false);
-                  setSuggest([]);
-                  setOpen(false);
-                  onChange(s.short);
-                  onSelect(s);
-                }}
+                onClick={() => selectSuggestion(s)}
               >
                 <span className="addr-suggest-ic" aria-hidden="true"><ServiceIcon name="pin" size={16} /></span>
                 <span className="addr-suggest-text">

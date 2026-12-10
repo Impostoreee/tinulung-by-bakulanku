@@ -285,6 +285,6 @@ Semua respons JSON: `{ ok: true, data }` atau `{ ok: false, error, code }`.
 6. **Pembayaran Tunai/QRIS di lapangan** belum ditindaklanjuti di backend
    (QRIS butuh gateway; tunai: komisi dipotong dari saldo driver — belum
    diimplementasikan, mengikuti pola Kawai).
-7. Peta tetap OpenStreetMap (Leaflet + Nominatim + OSRM, `app/lib/osm.js`);
-   jarak rute dihitung klien (OSRM) dan dikirim sebagai `distance_km` saat
-   buat order — server tidak memanggil ulang OSRM.
+7. Peta memakai Google Maps (Maps JS API + Places + Routes, `app/lib/gmaps.js`);
+   jarak rute dihitung klien (Routes API) dan dikirim sebagai `distance_km` saat
+   buat order — server tidak memanggil ulang Routes API.

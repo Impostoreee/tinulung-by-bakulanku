@@ -72,7 +72,7 @@ function SosBody({ pin }) {
             <p>{t("adm.sos.order")}: {s.order_id || "—"} · {formatDateTime(s.created_at, lang)}</p>
             <p>{t("adm.sos.reporter")}: {s.user_role === "DRIVER" ? t("adm.sos.driver") : t("adm.sos.passenger")} · {s.user_id || "—"}</p>
             <p>{t("adm.sos.location")}: {lat != null && lon != null ? (
-              <a href={`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}`} target="_blank" rel="noreferrer">
+              <a href={`https://www.google.com/maps/search/?api=1&query=${lat},${lon}`} target="_blank" rel="noreferrer">
                 {Number(lat).toFixed(5)}, {Number(lon).toFixed(5)} ({t("adm.sos.openMap")})
               </a>
             ) : t("adm.sos.noCoords")}</p>

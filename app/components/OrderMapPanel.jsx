@@ -1,20 +1,20 @@
 "use client";
 import { useState } from "react";
-import OsmMap from "./OsmMap";
+import GoogleMap from "./GoogleMap";
 import ServiceIcon from "./ServiceIcon";
-import { reverseGeocode } from "../lib/osm";
+import { reverseGeocode } from "../lib/gmaps";
 import { getRecentDestinations } from "../lib/dashboard";
 import { useLanguage } from "./LanguageProvider";
 
-// Panel peta ala dashboard Nujek: peta OpenStreetMap full-width di atas,
+// Panel peta ala dashboard Nujek: peta Google Maps full-width di atas,
 // dengan tombol Riwayat perjalanan dan ganti mode terang/gelap di
 // sudut peta. Dipakai bersama oleh QuickOrder (Beranda / Pesan Cepat)
 // dan DashboardOrderForm (/dashboard/pesan) supaya polanya sama.
 //
 // Props:
-// - pickupPlace / destPlace / route: seperti OsmMap
+// - pickupPlace / destPlace / route: seperti GoogleMap
 // - pickMode: "pickup" | "dest" | null — bila aktif, ketukan di peta
-//   memilih titik itu (geocoding balik Nominatim).
+//   memilih titik itu (geocoding balik Google Maps).
 // - onPickMode(mode): ganti mode pilih-dari-peta.
 // - onPlacePicked(which, place): place = { label, short, lat, lon }.
 // - onTextPicked(which, text): untuk riwayat lama tanpa koordinat —
@@ -58,7 +58,7 @@ export default function OrderMapPanel({
 
   return (
     <div className="order-map">
-      <OsmMap
+      <GoogleMap
         pickup={pickupPlace}
         dest={destPlace}
         route={route}

@@ -87,9 +87,9 @@ p { color: var(--muted); line-height: 1.6; }
 /* Header sticky berlatar SOLID putih (bukan translusen): isi halaman
    yang digulir tidak boleh terlihat menembus dan bertabrakan dengan
    tombol Masuk/Daftar di header (laporan HP 10 Des 2026).
-   z-index 1200 — HARUS di atas pane/kontrol Leaflet (400–1000):
+   z-index 1200 — HARUS di atas kontrol peta Google Maps:
    saat halaman digulir, peta pernah menutupi header karena
-   z-index header lama (20) kalah dari Leaflet. */
+   z-index header lama (20) kalah dari peta. */
 .topbar {
   position: sticky; top: 0; z-index: 1200; background: #fff;
   border-bottom: 1px solid var(--line);
@@ -226,9 +226,8 @@ p { color: var(--muted); line-height: 1.6; }
 .how-steps .step h3 { margin: 0.35rem 0 0.35rem; }
 .how-steps .step p { margin: 0; }
 .map-wrap { border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: #dfe9f7; isolation: isolate; }
-.map-wrap .osm-map { display: block; width: 100%; border: 0; }
-.map-wrap .osm-map .leaflet-container { font: inherit; }
-/* Saran alamat Nominatim (OpenStreetMap) — dropdown di bawah input. */
+.map-wrap .gmap { display: block; width: 100%; border: 0; }
+/* Saran alamat Google Places — dropdown di bawah input. */
 .addr-wrap { position: relative; }
 .addr-suggest { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: 0 8px 24px rgba(12, 27, 63, 0.16); }
 .addr-suggest button { display: block; width: 100%; text-align: left; background: #fff; border: 0; border-bottom: 1px solid #eef2f9; padding: 0.6rem 0.85rem; font: inherit; font-size: 0.92rem; font-weight: 600; color: var(--ink); cursor: pointer; }
@@ -285,9 +284,9 @@ p { color: var(--muted); line-height: 1.6; }
    latar pill abu-abu membulat + ikon/label BIRU Tinulung; tidak
    aktif: abu-abu gelap. Tombol tengah "Bayar": pill gradasi biru
    Bakulanku dengan ikon + label putih.
-   z-index 1200 — HARUS di atas pane/kontrol Leaflet (400–1000):
+   z-index 1200 — HARUS di atas kontrol peta Google Maps:
    laporan HP 10 Des 2026: saat halaman digulir, peta menutupi menu
-   bawah karena z-index lama (30) kalah dari Leaflet. */
+   bawah karena z-index lama (30) kalah dari peta. */
 .bottomnav {
   display: none; position: fixed; left: 0.75rem; right: 0.75rem; z-index: 1200;
   bottom: calc(0.75rem + env(safe-area-inset-bottom));
@@ -419,14 +418,13 @@ p { color: var(--muted); line-height: 1.6; }
 
 /* Sheet pesan ala dashboard Nujek: peta full-width di atas, sheet
    "Mau ke mana?" menumpuk di bawahnya seperti bottom sheet.
-   isolation: isolate pada wadah peta — z-index internal Leaflet
-   (pane 400, marker 600, kontrol 1000) TERKURUNG di dalam kotak
-   peta dan tidak bisa lagi menutupi menu bawah/header/drawer saat
-   halaman digulir, apa pun z-index di dalam peta. */
+   isolation: isolate pada wadah peta — z-index internal Google Maps
+   TERKURUNG di dalam kotak peta dan tidak bisa lagi menutupi menu
+   bawah/header/drawer saat halaman digulir, apa pun z-index di
+   dalam peta. */
 .order-nujek { display: block; }
 .order-map { position: relative; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: #dfe9f7; isolation: isolate; }
-.order-map .osm-map { display: block; width: 100%; border: 0; }
-.order-map .osm-map .leaflet-container { font: inherit; }
+.order-map .gmap { display: block; width: 100%; border: 0; }
 .map-tools { position: absolute; top: 0.75rem; right: 0.75rem; z-index: 500; display: flex; gap: 0.5rem; }
 .map-tool-btn { border: 1.5px solid var(--line); background: #fff; border-radius: 999px; padding: 0.45rem 0.85rem; font: inherit; font-size: 0.88rem; font-weight: 600; color: var(--ink); cursor: pointer; box-shadow: 0 2px 8px rgba(15, 30, 61, 0.15); }
 .map-tool-btn:hover { border-color: var(--blue2); }
@@ -441,16 +439,16 @@ p { color: var(--muted); line-height: 1.6; }
 .order-sheet { position: relative; z-index: 10; margin-top: 0; border-radius: 20px 20px 18px 18px; box-shadow: 0 -4px 20px rgba(15, 30, 61, 0.1); padding-top: 1.5rem; }
 /* Sheet TIDAK lagi ditarik menumpuk ke atas peta: margin-top -0.75rem
    dulu menutupi 12px tepi bawah peta, termasuk bagian bawah baris
-   atribusi Leaflet/OpenStreetMap. Dengan margin 0, atribusi terlihat
-   penuh; tampilan bottom sheet tetap terjaga lewat sudut atas
-   membulat + bayangan. */
-.osm-map-wrap { position: relative; overflow: hidden; isolation: isolate; }
-.osm-map-wrap .osm-map { display: block; width: 100%; border: 0; }
-.osm-loading, .osm-failed { position: absolute; inset: 0; z-index: 400; display: flex; flex-direction: column; gap: 0.6rem; align-items: center; justify-content: center; background: #dfe9f7; color: var(--blue1); font-weight: 600; font-size: 0.95rem; text-align: center; padding: 1rem; }
-.osm-loading .osm-spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid #b9cdf3; border-top-color: var(--blue1); animation: osm-spin 0.8s linear infinite; }
-@keyframes osm-spin { to { transform: rotate(360deg); } }
-.osm-failed p { margin: 0; color: var(--ink); }
-.osm-failed button { border: 0; background: var(--blue1); color: #fff; font: inherit; font-weight: 700; border-radius: 999px; padding: 0.55rem 1.1rem; cursor: pointer; }
+   atribusi Google Maps. Dengan margin 0, atribusi terlihat penuh;
+   tampilan bottom sheet tetap terjaga lewat sudut atas membulat +
+   bayangan. */
+.gmap-wrap { position: relative; overflow: hidden; isolation: isolate; }
+.gmap-wrap .gmap { display: block; width: 100%; border: 0; }
+.gmap-loading, .gmap-failed { position: absolute; inset: 0; z-index: 400; display: flex; flex-direction: column; gap: 0.6rem; align-items: center; justify-content: center; background: #dfe9f7; color: var(--blue1); font-weight: 600; font-size: 0.95rem; text-align: center; padding: 1rem; }
+.gmap-loading .gmap-spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid #b9cdf3; border-top-color: var(--blue1); animation: gmap-spin 0.8s linear infinite; }
+@keyframes gmap-spin { to { transform: rotate(360deg); } }
+.gmap-failed p { margin: 0; color: var(--ink); }
+.gmap-failed button { border: 0; background: var(--blue1); color: #fff; font: inherit; font-weight: 700; border-radius: 999px; padding: 0.55rem 1.1rem; cursor: pointer; }
 .sheet-sub { color: var(--muted); margin: -0.5rem 0 0.75rem; }
 .region-label { font-weight: 700; color: var(--blue1); margin: 0 0 0.9rem; }
 .sheet-hint { color: var(--muted); background: #f4f7fd; border: 1.5px dashed var(--line); border-radius: 12px; padding: 0.9rem 1rem; }
@@ -749,12 +747,12 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
   /* Peta order di HP dipendekkan (380px -> 240px) supaya sheet
      "Mau ke mana?" — kolom jemput/tujuan, layanan, tombol pesan —
      terlihat tanpa harus menggulir jauh melewati peta yang memenuhi
-     layar. Tinggi inline OsmMap ditimpa dengan !important; sheet
+     layar. Tinggi inline GoogleMap ditimpa dengan !important; sheet
      sengaja TIDAK ditarik menumpuk ke atas peta supaya atribusi
-     OpenStreetMap di bawah peta tetap terlihat. Berlaku untuk
+     Google Maps di bawah peta tetap terlihat. Berlaku untuk
      QuickOrder (Beranda/Pesan Cepat) dan DashboardOrderForm karena
-     keduanya memakai .order-nujek. Logika peta/OSRM tidak disentuh. */
-  .order-nujek .osm-map-wrap { height: 240px !important; }
+     keduanya memakai .order-nujek. Logika peta/rute tidak disentuh. */
+  .order-nujek .gmap-wrap { height: 240px !important; }
 }
 
 /* ============================================================
@@ -782,7 +780,7 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
 .google-skeleton .spin {
   width: 18px; height: 18px; border-radius: 50%;
   border: 2.5px solid #b9cdf3; border-top-color: var(--blue1);
-  animation: osm-spin 0.8s linear infinite; flex-shrink: 0;
+  animation: gmap-spin 0.8s linear infinite; flex-shrink: 0;
 }
 @media (prefers-reduced-motion: reduce) {
   .google-skeleton .spin { animation: none; }
@@ -808,7 +806,7 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
      sheet "Mau ke mana?" lebih cepat mengintip di bawah lipatan,
      jadi form terjangkau tanpa menggulir jauh melewati peta. Peta
      tetap cukup tinggi untuk melihat jalan + mengetuk titik. */
-  .order-nujek .osm-map-wrap { height: 200px !important; }
+  .order-nujek .gmap-wrap { height: 200px !important; }
   /* Kartu layanan di HP: satu baris ringkas — ikon + nama/varian +
      status sebaris, harga di kanan — supaya daftar 9 layanan tidak
      memanjang ke bawah. Sebelumnya kartu membungkus dua baris (harga
@@ -886,24 +884,10 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
   height: 55vh; min-height: 320px; max-height: 560px;
   border-radius: 0; border: 0;
 }
-.qo-map .osm-map-wrap { height: 100% !important; }
-.qo-map .osm-map-wrap .leaflet-container { height: 100% !important; }
-/* Zoom +/− Leaflet dipindah ke kanan tengah peta (bukan kiri atas),
-   tombol 44px, dan digabung jadi SATU pill putih bertumpuk (seperti
-   Uber) — bukan dua tombol kotak terpisah. */
-.qo-map .leaflet-top.leaflet-left {
-  top: 50%; left: auto; right: 12px; transform: translateY(-50%);
-}
-.qo-map .leaflet-control-zoom {
-  border: 0 !important; border-radius: 12px !important;
-  overflow: hidden; box-shadow: 0 2px 10px rgba(15, 30, 61, 0.18) !important;
-}
-.qo-map .leaflet-control-zoom a {
-  width: 44px !important; height: 44px !important;
-  line-height: 44px !important; font-size: 1.4rem;
-  border: 0 !important; border-radius: 0 !important;
-}
-.qo-map .leaflet-control-zoom a + a { border-top: 1px solid var(--line) !important; }
+.qo-map .gmap-wrap { height: 100% !important; }
+/* Tombol zoom +/− Google Maps dipindah ke kanan tengah peta
+   (bukan kiri atas) — posisinya diatur via API di GoogleMap.jsx
+   (zoomControlOptions RIGHT_CENTER), bukan CSS. */
 /* Tombol kembali bundar putih di kiri atas peta. */
 .qo-map-back {
   position: absolute; top: 12px; left: 12px; z-index: 1000;
@@ -1279,8 +1263,7 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
 .qo-map-picker-bar strong { flex: 1; text-align: center; font-size: 1rem; }
 .qo-map-picker-spacer { width: 44px; flex: none; }
 .qo-map-picker .order-map { flex: 1; min-height: 0; border: 0; border-radius: 0; }
-.qo-map-picker .osm-map-wrap { height: 100% !important; }
-.qo-map-picker .osm-map-wrap .leaflet-container { height: 100% !important; }
+.qo-map-picker .gmap-wrap { height: 100% !important; }
 .qo-map-picker-hint {
   margin: 0; padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
   text-align: center; font-size: 0.9rem; color: var(--muted);
@@ -1550,10 +1533,10 @@ button.pf-row:hover { background: #f8fbff; }
 }
 /* Badan peta di overlay "Pilih dari peta" (pola .qo-map-picker). */
 .sp-map-body { flex: 1; min-height: 0; }
-.sp-map-body .osm-map-wrap { height: 100% !important; }
+.sp-map-body .gmap-wrap { height: 100% !important; }
 
 /* Alamat tersimpan di dropdown saran AddressInput (di atas saran
-   Nominatim): judul seksi + baris bookmark/nama/alamat. Tombol
+   Google Places): judul seksi + baris bookmark/nama/alamat. Tombol
    memakai gaya .addr-suggest button yang sudah ada. */
 .addr-saved { border-bottom: 1px solid var(--line); }
 .addr-saved-title {

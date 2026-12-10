@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getSession } from "../../lib/dashboard";
 import { apiFetch } from "../../lib/tinulung-api";
-import { reverseGeocode } from "../../lib/osm";
+import { reverseGeocode } from "../../lib/gmaps";
 import ServiceIcon from "../../components/ServiceIcon";
 import AddressInput from "../../components/AddressInput";
-import OsmMap from "../../components/OsmMap";
+import GoogleMap from "../../components/GoogleMap";
 import { PLACE_CATEGORIES, fetchSavedPlaces } from "../../components/savedPlaces";
 import { useLanguage } from "../../components/LanguageProvider";
 
@@ -22,8 +22,8 @@ import { useLanguage } from "../../components/LanguageProvider";
 // screenshot Gojek adalah data Gojek pengguna, TIDAK diimpor/di-seed. Bila API menjawab 503 (tabel belum
 // ada, migrasi 014 belum jalan), tampilkan "Alamat tersimpan belum
 // tersedia." dan tombol Tambah nonaktif — bukan angka/data palsu.
-// Form alamat memakai ulang AddressInput (saran Nominatim, seperti
-// alur pesan) + "Pilih dari peta" (OsmMap + reverseGeocode, seperti
+// Form alamat memakai ulang AddressInput (saran Google Places, seperti
+// alur pesan) + "Pilih dari peta" (GoogleMap + reverseGeocode, seperti
 // pemilih titik QuickOrder). Koordinat disimpan bila tersedia.
 
 const TABS = [
@@ -464,7 +464,7 @@ export default function DashboardAlamat() {
       )}
 
       {/* Pemilih titik di peta — pola overlay QuickOrder (qo-map-picker)
-          + OsmMap langsung (pickMode truthy = ketukan memilih titik);
+          + GoogleMap langsung (pickMode truthy = ketukan memilih titik);
           geocoding balik mengisi alamat + koordinat form. */}
       {mapOpen && (
         <div className="qo-map-picker" role="dialog" aria-modal="true" aria-label={t("dash.address.map.title")}>
@@ -476,7 +476,7 @@ export default function DashboardAlamat() {
             <span className="qo-map-picker-spacer" aria-hidden="true" />
           </div>
           <div className="sp-map-body">
-            <OsmMap
+            <GoogleMap
               pickup={fCoords ? { lat: fCoords.lat, lon: fCoords.lon, label: fName || "Alamat" } : null}
               dest={null}
               route={null}

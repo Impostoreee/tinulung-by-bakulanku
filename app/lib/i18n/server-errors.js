@@ -124,7 +124,7 @@ export const serverErrorDict = {
     "srv.order.invalid_address":
       "pickup_address dan destination_address wajib diisi.",
     "srv.order.invalid_distance":
-      "distance_km wajib angka > 0 (dihitung OSRM di klien).",
+      "distance_km wajib angka > 0 (dihitung Google Maps di klien).",
     "srv.order.goods_estimate_invalid": "goods_estimate harus angka >= 0.",
     "srv.order.weight_invalid": "package_weight_kg harus angka > 0.",
     "srv.order.dhemat_distance":
@@ -488,7 +488,7 @@ export const serverErrorDict = {
     "srv.order.invalid_address":
       "pickup_address and destination_address are required.",
     "srv.order.invalid_distance":
-      "distance_km must be a number greater than 0 (calculated by OSRM on the client).",
+      "distance_km must be a number greater than 0 (calculated by Google Maps on the client).",
     "srv.order.goods_estimate_invalid":
       "goods_estimate must be a number >= 0.",
     "srv.order.weight_invalid":

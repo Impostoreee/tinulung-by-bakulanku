@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SERVICES, totalFare, rupiah } from "../lib/fares";
-import { routeBetween, locateMe } from "../lib/osm";
+import { routeBetween, locateMe } from "../lib/gmaps";
 import OrderMapPanel from "./OrderMapPanel";
 import AddressInput from "./AddressInput";
 import ServiceIcon from "./ServiceIcon";
@@ -37,12 +37,12 @@ function kmText(km) {
 }
 
 // Form pemesanan dashboard, sheet ala dashboard Nujek: peta
-// OpenStreetMap full-width di atas, sheet "Mau ke mana?" di bawah.
+// Google Maps full-width di atas, sheet "Mau ke mana?" di bawah.
 // BERBEDA dari Nujek: pilihan pemesanan (kategori, layanan, tarif,
 // tombol "Pesan sekarang") TAMPIL SEJAK AWAL dengan jarak contoh 5 km —
 // jangan sembunyikan di balik tujuan, supaya halaman tidak terlihat
 // kosong/rusak. Setelah jemput & tujuan terisi, jarak dihitung otomatis
-// dari rute OSRM dan peta berpindah ke rute. Bayar Saldo/Tunai/QRIS,
+// dari rute Google Maps dan peta berpindah ke rute. Bayar Saldo/Tunai/QRIS,
 // total tampil langsung, tanpa harga /km. T-Food belum bisa dipesan
 // (comingSoon). Saldo dipotong dari dompet dashboard lokal.
 export default function DashboardOrderForm() {
@@ -130,7 +130,7 @@ export default function DashboardOrderForm() {
     }
   }
 
-  // Jarak otomatis dari rute jalan (OSRM, OpenStreetMap) begitu jemput &
+  // Jarak otomatis dari rute jalan (Google Maps, Google Maps) begitu jemput &
   // tujuan dipilih. Bila salah satu titik belum terisi, rute dibersihkan
   // dan tarif kembali ke jarak contoh.
   useEffect(() => {

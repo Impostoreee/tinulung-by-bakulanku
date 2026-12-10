@@ -26,7 +26,7 @@ const CAR_BASE = SERVICES.find((s) => s.id === "hemat")?.base ?? 11000;
 // Bakulanku, tanpa aset/merek ojek lain, tanpa angka promo
 // karangan):
 //   1. hero banner: ilustrasi latar + kolom pencarian pill
-//      menumpuk di atas (AddressInput, saran Nominatim + alamat
+//      menumpuk di atas (AddressInput, saran Google Places + alamat
 //      tersimpan — pilih saran membuka /pesan-cepat dengan tujuan
 //      terisi, dest-only, lihat parseRoute di
 //      app/pesan-cepat/page.jsx) + 3 kartu layanan menumpuk di
@@ -55,7 +55,7 @@ export default function BerandaHome() {
   const [savedPlaces, setSavedPlaces] = useState([]);
   // Alamat tersimpan untuk saran — HANYA bila ada sesi lokal,
   // pola yang sama seperti QuickOrder. Gagal: diam saja, saran
-  // Nominatim tetap jalan.
+  // Google Places tetap jalan.
   useEffect(() => {
     if (!getSession()) return;
     let cancelled = false;
@@ -76,7 +76,7 @@ export default function BerandaHome() {
     const q = `dest=${encodeURIComponent(label)}&dest_lat=${lat}&dest_lng=${lon}`;
     router.push(`/pesan-cepat?${q}`);
   }
-  // Saran Nominatim dipilih: label yang tampil di kolom adalah
+  // Saran Google Places dipilih: label yang tampil di kolom adalah
   // s.short, jadi itu yang dipakai sebagai label tujuan.
   function onPickSuggestion(s) {
     if (s && Number.isFinite(s.lat) && Number.isFinite(s.lon)) {
