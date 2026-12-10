@@ -205,6 +205,21 @@ export const driverDict = {
     "drv.dash.tripsTitle": "Riwayat trip",
     "drv.dash.noTrips": "Belum ada trip selesai.",
 
+    // Home driver gaya Grab (11 Des 2026): peta full-screen, pill
+    // status, tombol power, avatar, menu bawah. Hanya pola layout
+    // yang diambil — bukan warna hijau, logo, atau nama menu Grab.
+    "drv.home.tabHome": "Beranda",
+    "drv.home.tabEarnings": "Pendapatan",
+    "drv.home.tabDocs": "Dokumen",
+    "drv.home.online": "ONLINE",
+    "drv.home.offline": "OFFLINE",
+    "drv.home.searching": "Mencari order…",
+    "drv.home.myLocation": "Lokasi saya",
+    "drv.home.mapDark": "Peta gelap",
+    "drv.home.mapLight": "Peta terang",
+    "drv.home.recenter": "Ke lokasiku",
+    "drv.home.noGpsMap": "Lokasi belum tersedia — peta menampilkan Madiun.",
+
     // Dokumen driver (app/driver/dokumen/page.jsx).
     "drv.docs.title": "Dokumen driver",
     "drv.docs.enterIdLead": "Masukkan ID driver kamu untuk melihat dan mengunggah dokumen.",
@@ -439,6 +454,18 @@ export const driverDict = {
       "Earnings are calculated from ledger records, not from a balance that can be changed manually.",
     "drv.dash.tripsTitle": "Trip history",
     "drv.dash.noTrips": "No completed trips yet.",
+
+    "drv.home.tabHome": "Home",
+    "drv.home.tabEarnings": "Earnings",
+    "drv.home.tabDocs": "Documents",
+    "drv.home.online": "ONLINE",
+    "drv.home.offline": "OFFLINE",
+    "drv.home.searching": "Looking for orders…",
+    "drv.home.myLocation": "My location",
+    "drv.home.mapDark": "Dark map",
+    "drv.home.mapLight": "Light map",
+    "drv.home.recenter": "My location",
+    "drv.home.noGpsMap": "Location unavailable — map shows Madiun.",
 
     // Driver documents (app/driver/dokumen/page.jsx).
     "drv.docs.title": "Driver documents",

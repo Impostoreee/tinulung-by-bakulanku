@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { rupiah, orderNeedsPhotos } from "../../lib/fares";
 import {
@@ -11,6 +11,7 @@ import { driverDict } from "../../lib/i18n/driver";
 import FreshnessBadge from "../../components/FreshnessBadge";
 import OrderChat from "../../components/OrderChat";
 import DriverOfferCard from "../../components/DriverOfferCard";
+import TomTomMap from "../../components/TomTomMap";
 
 // Sudut arah (bearing) dari dua titik GPS, derajat 0–359,9 (0 = utara).
 // Dipakai supaya pin driver di peta pelanggan berputar mengikuti arah
@@ -152,6 +153,18 @@ export default function DriverDashboard() {
   const [loading, setLoading] = useState(false);
   const [apiDown, setApiDown] = useState(false);
   const [msg, setMsg] = useState("");
+  const [tab, setTab] = useState("beranda"); // "beranda" (peta) | "pendapatan"
+  const [mapDark, setMapDark] = useState(false);
+  // Posisi driver untuk pin di peta (useMemo supaya objeknya stabil —
+  // TomTomMap menggambar ulang marker tiap objek pickup berubah).
+  const driverPos = useMemo(
+    () => (gps ? { lat: gps.lat, lon: gps.lng, label: td("drv.home.myLocation") } : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [gps?.lat, gps?.lng],
+  );
+  // Avatar = inisial nama driver (foto wajah belum tersedia di data
+  // dashboard; huruf awal selalu ada).
+  const avatarInitial = ((profile?.name || driver?.name || "D").trim().charAt(0) || "D").toUpperCase();
   const sendingRef = useRef(false);
   const prevPosRef = useRef(null); // posisi GPS sebelumnya (untuk bearing)
 
@@ -370,7 +383,7 @@ export default function DriverDashboard() {
 
   if (!driver) {
     return (
-      <>
+      <div style={{ padding: "1.5rem 1.25rem", maxWidth: 560, margin: "0 auto" }}>
         <h1>{td("drv.dash.title")}</h1>
         <p className="lead">{td("drv.dash.enterIdLead")}</p>
         <form onSubmit={saveDriverId} className="card" style={{ maxWidth: 480 }}>
@@ -378,7 +391,7 @@ export default function DriverDashboard() {
           <button className="btn" type="submit">{td("drv.dash.enter")}</button>
         </form>
         <p>{td("drv.dash.notRegistered")} <Link href="/daftar">{td("drv.dash.registerHere")}</Link> · <Link href="/dokumen">{td("drv.dash.documents")}</Link></p>
-      </>
+      </div>
     );
   }
 
@@ -393,118 +406,188 @@ export default function DriverDashboard() {
   const completeLocked = activeOrder?.status === "IN_TRIP" && activeNeedsPhotos && !activeHasDelivery;
 
   return (
-    <>
-      <h1>{td("drv.dash.title")}</h1>
-      <p className="lead">ID: {driver.id}{driver.name ? ` · ${driver.name}` : ""}</p>
-      {profile && (profile.vehicle_brand || profile.vehicle_plate) && (
-        <p className="lead">
-          {td("drv.dash.vehicle")}: {profile.vehicle_brand || "—"}
-          {profile.vehicle_plate ? ` · ${td("drv.dash.plate")} ${profile.vehicle_plate}` : ""}
-          {profile.vehicle_category === "comfort" ? ` · ${td("drv.dash.comfortTag")}` : ""}
-        </p>
-      )}
-      {msg && <p>{msg}</p>}
-      {loading && <p>{td("drv.dash.loading")}</p>}
-      {apiDown && <p className="sheet-hint">{td("drv.dash.apiDown")}</p>}
-
-      <DriverOfferCard onRespond={() => loadAll(driver.id)} />
-
-      <div className="grid grid-2">
-        <div className="card">
-          <h3 style={{ marginTop: 0 }}>{td("drv.dash.onlineTitle")}</h3>
-          <p>
-            <button type="button" className={"btn " + (online ? "" : "btn-ghost")} onClick={toggleOnline} style={{ minWidth: 160 }}>
-              {online ? "● ONLINE" : "○ OFFLINE"}
-            </button>
-          </p>
-          <p>{online ? td("drv.dash.onlineText") : td("drv.dash.offlineText")}</p>
-          <p><Link href="/dokumen">{td("drv.dash.checkDocs")}</Link></p>
-        </div>
-        <div className="card">
-          <h3 style={{ marginTop: 0 }}>{td("drv.dash.gpsTitle")}</h3>
-          {gps ? (
+    <div className="drv-home">
+      {tab === "beranda" ? (
+        <>
+          <div className="drv-map">
+            <TomTomMap pickup={driverPos} height="100%" dark={mapDark} />
+            <div className="drv-top">
+              <Link href="/dokumen" className="drv-avatar" aria-label={td("drv.dash.documents")}>
+                {avatarInitial}
+              </Link>
+              <button type="button" className={"drv-pill" + (online ? " on" : "")} onClick={toggleOnline}>
+                <span className="drv-dot" aria-hidden="true" />
+                {online ? td("drv.home.online") : td("drv.home.offline")}
+                <span aria-hidden="true">›</span>
+              </button>
+              <button
+                type="button"
+                className={"drv-power" + (online ? " on" : "")}
+                onClick={toggleOnline}
+                aria-label={online ? td("drv.home.online") : td("drv.home.offline")}
+              >
+                <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M12 3v8" />
+                  <path d="M6.3 6.5a8 8 0 1 0 11.4 0" />
+                </svg>
+              </button>
+            </div>
+            <div className="drv-side">
+              <button
+                type="button"
+                className="drv-round"
+                onClick={() => setMapDark(!mapDark)}
+                aria-label={mapDark ? td("drv.home.mapLight") : td("drv.home.mapDark")}
+              >
+                {mapDark ? (
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+                  </svg>
+                ) : (
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z" />
+                  </svg>
+                )}
+              </button>
+              <button type="button" className="drv-round" onClick={refreshGps} aria-label={td("drv.home.recenter")}>
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="6.5" />
+                  <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" />
+                  <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+                </svg>
+              </button>
+            </div>
+            {!gps && <p className="drv-map-note">{td("drv.home.noGpsMap")}</p>}
+          </div>
+          <div className="drv-sheet">
+            {msg && <p className="drv-msg">{msg}</p>}
+            {loading && <p className="drv-msg">{td("drv.dash.loading")}</p>}
+            {apiDown && <p className="drv-msg">{td("drv.dash.apiDown")}</p>}
+            <DriverOfferCard onRespond={() => loadAll(driver.id)} />
+            {activeOrder ? (
+              <div className="drv-order">
+                <p><strong>{activeOrder.service_type || ""} · {activeOrder.variant || ""}</strong> — {statusLabel(activeOrder.status, lang)}</p>
+                <p>{activeOrder.pickup_address || ""} → {activeOrder.destination_address || ""}</p>
+                <p>{td("drv.dash.fareTotal")} {activeOrder.total_fare != null ? rupiah(activeOrder.total_fare) : "—"} · {td("drv.dash.payBy")} {activeOrder.payment_method || "—"}</p>
+                <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", margin: "0.5rem 0" }}>
+                  {activeOrder.status === "ASSIGNED" && <button className="btn" onClick={() => updateOrderStatus("ARRIVED")}>{td("drv.dash.arrived")}</button>}
+                  {activeOrder.status === "ARRIVED" && <button className="btn" disabled={startLocked} style={startLocked ? { opacity: 0.5 } : undefined} onClick={() => updateOrderStatus("IN_TRIP")}>{td("drv.dash.startTrip")}</button>}
+                  {activeOrder.status === "IN_TRIP" && <button className="btn" disabled={completeLocked} style={completeLocked ? { opacity: 0.5 } : undefined} onClick={() => updateOrderStatus("COMPLETED")}>{td("drv.dash.completeTrip")}</button>}
+                </div>
+                {startLocked && <p style={{ margin: "0.5rem 0 0", fontSize: "0.9rem" }}>{td("drv.dash.photoNeedPickup")}</p>}
+                {completeLocked && <p style={{ margin: "0.5rem 0 0", fontSize: "0.9rem" }}>{td("drv.dash.photoNeedDelivery")}</p>}
+                {activeNeedsPhotos && <OrderPhotoBox order={activeOrder} onUploaded={() => loadAll(driver.id)} td={td} />}
+                {["ASSIGNED", "ARRIVED", "IN_TRIP"].includes((activeOrder.status || "").toUpperCase()) && (
+                  <div style={{ marginTop: "1rem" }}>
+                    <OrderChat orderId={activeOrder.id} role="driver" />
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="drv-status">
+                <p><strong>{online ? td("drv.dash.onlineText") : td("drv.dash.offlineText")}</strong></p>
+                {online && <p>{td("drv.home.searching")}</p>}
+                {profile && (profile.vehicle_brand || profile.vehicle_plate) && (
+                  <p>
+                    {td("drv.dash.vehicle")}: {profile.vehicle_brand || "—"}
+                    {profile.vehicle_plate ? ` · ${td("drv.dash.plate")} ${profile.vehicle_plate}` : ""}
+                    {profile.vehicle_category === "comfort" ? ` · ${td("drv.dash.comfortTag")}` : ""}
+                  </p>
+                )}
+                {earnings && (
+                  <p>{td("drv.dash.today")}: <strong>{rupiah(earnings.earned_today ?? 0)}</strong> · {(earnings.trips_today ?? 0) === 1 ? td("drv.dash.tripOne", { n: earnings.trips_today ?? 0 }) : td("drv.dash.tripMany", { n: earnings.trips_today ?? 0 })}</p>
+                )}
+                {gps ? (
+                  <p style={{ fontSize: "0.9rem" }}>
+                    {gps.lat.toFixed(5)}, {gps.lng.toFixed(5)}
+                    {gps.bearing != null && ` · ${td("drv.dash.gpsBearing", { deg: Math.round(gps.bearing) })}`}{" "}
+                    <FreshnessBadge updatedAt={gps.updated_at} serverFreshness={gps.freshness} />
+                  </p>
+                ) : (
+                  <p>{td("drv.dash.gpsNone")}</p>
+                )}
+                {gpsError && <p>{gpsError}</p>}
+                <p style={{ display: "flex", gap: "0.75rem", alignItems: "center", flexWrap: "wrap" }}>
+                  <button type="button" className="btn btn-ghost" onClick={refreshGps}>{td("drv.dash.refreshGps")}</button>
+                  <Link href="/dokumen">{td("drv.dash.checkDocs")}</Link>
+                </p>
+                {tripActive && (
+                  <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{td("drv.dash.gpsAuto")}</p>
+                )}
+              </div>
+            )}
+          </div>
+        </>
+      ) : (
+        <div className="drv-earn">
+          <h2 style={{ marginTop: 0 }}>{td("drv.dash.earningsTitle")}</h2>
+          {earnings ? (
             <>
-              <p>{gps.lat.toFixed(5)}, {gps.lng.toFixed(5)}</p>
-              {gps.bearing != null && <p>{td("drv.dash.gpsBearing", { deg: Math.round(gps.bearing) })}</p>}
-              <p><FreshnessBadge updatedAt={gps.updated_at} serverFreshness={gps.freshness} /></p>
+              <p style={{ fontSize: "1.6rem", fontWeight: 800, margin: "0.25rem 0" }}>{rupiah(earnings.balance_payable ?? 0)}</p>
+              <p>{td("drv.dash.balanceNote")}</p>
+              <p>{td("drv.dash.today")}: <strong>{rupiah(earnings.earned_today ?? 0)}</strong> · {(earnings.trips_today ?? 0) === 1 ? td("drv.dash.tripOne", { n: earnings.trips_today ?? 0 }) : td("drv.dash.tripMany", { n: earnings.trips_today ?? 0 })} · {td("drv.dash.thisMonth")}: <strong>{rupiah(earnings.earned_this_month ?? 0)}</strong> · {td("drv.dash.total")}: <strong>{rupiah(earnings.total_earned ?? 0)}</strong> ({(earnings.trips_paid ?? 0) === 1 ? td("drv.dash.paidOne", { n: earnings.trips_paid ?? 0 }) : td("drv.dash.paidMany", { n: earnings.trips_paid ?? 0 })})</p>
+              {(earnings.refunded ?? 0) > 0 && <p>{td("drv.dash.refunded", { amount: rupiah(earnings.refunded) })}</p>}
+              <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{earnings.payout_note || td("drv.dash.payoutDefault")}</p>
+              {Array.isArray(earnings.entries) && earnings.entries.length > 0 && (
+                <>
+                  <h3 style={{ marginBottom: "0.25rem" }}>{td("drv.dash.recentTitle")}</h3>
+                  {earnings.entries.slice(0, 5).map((e) => (
+                    <p key={e.id} style={{ fontSize: "0.9rem", margin: "0.25rem 0" }}>
+                      {formatDateTime(e.created_at, lang)} · {e.description || e.ref_type || ""} ·{" "}
+                      <span style={{ color: e.amount >= 0 ? "#0a7d3b" : "#c0392b" }}>
+                        {e.amount >= 0 ? "+" : "−"}{rupiah(Math.abs(e.amount))}
+                      </span>
+                    </p>
+                  ))}
+                </>
+              )}
+              {(!earnings.entries || earnings.entries.length === 0) && (
+                <p>{td("drv.dash.noEarnings")}</p>
+              )}
             </>
           ) : (
-            <p>{td("drv.dash.gpsNone")}</p>
+            <>
+              <p>{earningsError && earningsError !== "unavailable" ? td("drv.dash.earningsErr", { error: earningsError }) : td("drv.dash.earningsDown")}</p>
+              <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{td("drv.dash.earningsNote")}</p>
+            </>
           )}
-          {gpsError && <p>{gpsError}</p>}
-          <button type="button" className="btn btn-ghost" onClick={refreshGps}>{td("drv.dash.refreshGps")}</button>
-          {tripActive && (
-            <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{td("drv.dash.gpsAuto")}</p>
-          )}
-        </div>
-      </div>
-
-      <h2>{td("drv.dash.activeTitle")}</h2>
-      {!activeOrder && <p>{td("drv.dash.noActive")}</p>}
-      {activeOrder && (
-        <div className="card">
-          <p><strong>{activeOrder.service_type || ""} · {activeOrder.variant || ""}</strong> — {statusLabel(activeOrder.status, lang)}</p>
-          <p>{activeOrder.pickup_address || ""} → {activeOrder.destination_address || ""}</p>
-          <p>{td("drv.dash.fareTotal")} {activeOrder.total_fare != null ? rupiah(activeOrder.total_fare) : "—"} · {td("drv.dash.payBy")} {activeOrder.payment_method || "—"}</p>
-          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-            {activeOrder.status === "ASSIGNED" && <button className="btn" onClick={() => updateOrderStatus("ARRIVED")}>{td("drv.dash.arrived")}</button>}
-            {activeOrder.status === "ARRIVED" && <button className="btn" disabled={startLocked} style={startLocked ? { opacity: 0.5 } : undefined} onClick={() => updateOrderStatus("IN_TRIP")}>{td("drv.dash.startTrip")}</button>}
-            {activeOrder.status === "IN_TRIP" && <button className="btn" disabled={completeLocked} style={completeLocked ? { opacity: 0.5 } : undefined} onClick={() => updateOrderStatus("COMPLETED")}>{td("drv.dash.completeTrip")}</button>}
-          </div>
-          {startLocked && <p style={{ margin: "0.5rem 0 0", fontSize: "0.9rem" }}>{td("drv.dash.photoNeedPickup")}</p>}
-          {completeLocked && <p style={{ margin: "0.5rem 0 0", fontSize: "0.9rem" }}>{td("drv.dash.photoNeedDelivery")}</p>}
-          {activeNeedsPhotos && <OrderPhotoBox order={activeOrder} onUploaded={() => loadAll(driver.id)} td={td} />}
-          {["ASSIGNED", "ARRIVED", "IN_TRIP"].includes((activeOrder.status || "").toUpperCase()) && (
-            <div style={{ marginTop: "1rem" }}>
-              <OrderChat orderId={activeOrder.id} role="driver" />
+          <h2>{td("drv.dash.tripsTitle")}</h2>
+          {trips.length === 0 && <p>{td("drv.dash.noTrips")}</p>}
+          {trips.slice(0, 20).map((t) => (
+            <div className="card" key={t.id}>
+              <p><strong>{t.service_type || ""} · {t.variant || ""}</strong> — {statusLabel(t.status, lang)}</p>
+              <p>{t.pickup_address || ""} → {t.destination_address || ""}</p>
+              <p>{formatDateTime(t.updated_at || t.created_at, lang)} · {t.total_fare != null ? rupiah(t.total_fare) : ""}</p>
             </div>
-          )}
+          ))}
         </div>
       )}
-
-      <h2>{td("drv.dash.earningsTitle")}</h2>
-      <div className="card">
-        {earnings ? (
-          <>
-            <p style={{ fontSize: "1.6rem", fontWeight: 800, margin: "0.25rem 0" }}>{rupiah(earnings.balance_payable ?? 0)}</p>
-            <p>{td("drv.dash.balanceNote")}</p>
-            <p>{td("drv.dash.today")}: <strong>{rupiah(earnings.earned_today ?? 0)}</strong> · {(earnings.trips_today ?? 0) === 1 ? td("drv.dash.tripOne", { n: earnings.trips_today ?? 0 }) : td("drv.dash.tripMany", { n: earnings.trips_today ?? 0 })} · {td("drv.dash.thisMonth")}: <strong>{rupiah(earnings.earned_this_month ?? 0)}</strong> · {td("drv.dash.total")}: <strong>{rupiah(earnings.total_earned ?? 0)}</strong> ({(earnings.trips_paid ?? 0) === 1 ? td("drv.dash.paidOne", { n: earnings.trips_paid ?? 0 }) : td("drv.dash.paidMany", { n: earnings.trips_paid ?? 0 })})</p>
-            {(earnings.refunded ?? 0) > 0 && <p>{td("drv.dash.refunded", { amount: rupiah(earnings.refunded) })}</p>}
-            <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{earnings.payout_note || td("drv.dash.payoutDefault")}</p>
-            {Array.isArray(earnings.entries) && earnings.entries.length > 0 && (
-              <>
-                <h3 style={{ marginBottom: "0.25rem" }}>{td("drv.dash.recentTitle")}</h3>
-                {earnings.entries.slice(0, 5).map((e) => (
-                  <p key={e.id} style={{ fontSize: "0.9rem", margin: "0.25rem 0" }}>
-                    {formatDateTime(e.created_at, lang)} · {e.description || e.ref_type || ""} ·{" "}
-                    <span style={{ color: e.amount >= 0 ? "#0a7d3b" : "#c0392b" }}>
-                      {e.amount >= 0 ? "+" : "−"}{rupiah(Math.abs(e.amount))}
-                    </span>
-                  </p>
-                ))}
-              </>
-            )}
-            {(!earnings.entries || earnings.entries.length === 0) && (
-              <p>{td("drv.dash.noEarnings")}</p>
-            )}
-          </>
-        ) : (
-          <>
-            <p>{earningsError && earningsError !== "unavailable" ? td("drv.dash.earningsErr", { error: earningsError }) : td("drv.dash.earningsDown")}</p>
-            <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{td("drv.dash.earningsNote")}</p>
-          </>
-        )}
-      </div>
-
-      <h2>{td("drv.dash.tripsTitle")}</h2>
-      {trips.length === 0 && <p>{td("drv.dash.noTrips")}</p>}
-      {trips.slice(0, 20).map((t) => (
-        <div className="card" key={t.id}>
-          <p><strong>{t.service_type || ""} · {t.variant || ""}</strong> — {statusLabel(t.status, lang)}</p>
-          <p>{t.pickup_address || ""} → {t.destination_address || ""}</p>
-          <p>{formatDateTime(t.updated_at || t.created_at, lang)} · {t.total_fare != null ? rupiah(t.total_fare) : ""}</p>
-        </div>
-      ))}
-    </>
+      <nav className="drv-nav">
+        <button type="button" className={tab === "beranda" ? "on" : ""} onClick={() => setTab("beranda")}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 11.5 12 3.5l9 8" />
+            <path d="M5.5 10.5V20h13v-9.5" />
+          </svg>
+          <span>{td("drv.home.tabHome")}</span>
+        </button>
+        <button type="button" className={tab === "pendapatan" ? "on" : ""} onClick={() => setTab("pendapatan")}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+            <rect x="2.5" y="6" width="19" height="13" rx="2.5" />
+            <path d="M2.5 10h19" />
+            <circle cx="17.5" cy="14.5" r="1.4" fill="currentColor" stroke="none" />
+          </svg>
+          <span>{td("drv.home.tabEarnings")}</span>
+        </button>
+        <Link href="/dokumen" className="">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M6 2.5h8L19 8v13.5H6Z" />
+            <path d="M13.5 2.5V8H19" />
+            <path d="M9 12.5h6M9 16h6" />
+          </svg>
+          <span>{td("drv.home.tabDocs")}</span>
+        </Link>
+      </nav>
+    </div>
   );
 }

@@ -34,9 +34,14 @@ function AppShellInner({ nav, driverHost, children }) {
     // Beranda portal driver (Andrea, 11 Des 2026): HANYA kartu
     // sambutan, layar penuh — tanpa pembungkus .content supaya
     // hero 100dvh benar-benar selebar + setinggi layar.
+    // Dashboard driver (Andrea, 11 Des 2026): home gaya Grab —
+    // peta full-screen, jadi tanpa .content juga.
     const isDriverLanding =
       (driverHost && pathname === "/") || pathname === "/driver";
-    if (isDriverLanding) return <>{children}</>;
+    const isDriverDashboard =
+      (driverHost && pathname === "/dashboard") ||
+      pathname === "/driver/dashboard";
+    if (isDriverLanding || isDriverDashboard) return <>{children}</>;
     return <main className="content">{children}</main>;
   }
   // Halaman pesan (/pesan-cepat) tampil full-screen ala Gojek
