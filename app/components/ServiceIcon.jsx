@@ -250,6 +250,14 @@ const PATHS = {
       <circle cx="17.5" cy="17.5" r="2.5" />
     </>
   ),
+  // Kaca pembesar (kolom pencarian Bantuan, 10 Des 2026):
+  // lingkaran + gagang — lucide "search".
+  search: (
+    <>
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.3-4.3" />
+    </>
+  ),
   dots: (
     <>
       <circle cx="12" cy="12" r="1" />
