@@ -10,12 +10,13 @@
   --green: #16a34a;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; }
+html, body { margin: 0; padding: 0; overscroll-behavior: none; }
 body {
   font-family: "Outfit", system-ui, -apple-system, "Segoe UI", sans-serif;
   background: var(--bg);
   color: var(--ink);
   min-height: 100vh;
+  min-height: 100dvh;
 }
 a { color: var(--blue1); text-decoration: none; }
 a:hover { text-decoration: underline; }
@@ -64,10 +65,10 @@ p { color: var(--muted); line-height: 1.6; }
 .svc-price small { font-size: 0.85rem; font-weight: 500; color: var(--muted); }
 
 /* Shell: sidebar + main */
-.shell { display: flex; min-height: 100vh; }
+.shell { display: flex; min-height: 100vh; min-height: 100dvh; }
 .sidebar {
   width: 264px; flex-shrink: 0; background: #0c1b3f; color: #dbe6ff;
-  padding: 1.25rem 1rem; position: sticky; top: 0; height: 100vh;
+  padding: 1.25rem 1rem; position: sticky; top: 0; height: 100vh; height: 100dvh;
   display: flex; flex-direction: column; gap: 0.25rem; overflow-y: auto;
 }
 .sidebar .logo { font-size: 1.6rem; font-weight: 700; color: #fff; padding: 0.25rem 0.6rem 1rem; }

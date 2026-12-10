@@ -668,6 +668,13 @@ a.hl-row { border-bottom: 1px solid var(--line); }
 .content-booking { max-width: none; padding: 0; margin: 0; }
 .content-booking .qo-uber { margin: 0; }
 .content-booking .qo-plan, .content-booking .qo-schedule { padding: 1.25rem; }
+/* Stage langkah 4: 100dvh. PENTING (Andrea 11 Des 03:27 WIB): rantai
+   di atasnya (body + .shell) HARUS 100dvh juga — dulu 100vh (viewport
+   BESAR Safari, saat toolbar bawah tersembunyi) sehingga dokumen
+   lebih tinggi dari layar saat toolbar tampil: footer tidak sampai
+   ke bawah (ada pita putih di bawahnya) dan halaman bisa digulir
+   (ditarik ke bawah, putih muncul di atas). overscroll-behavior:
+   none di html/body mematikan karet gelang Safari. */
 .qo-uber--step4 { position: relative; height: 100dvh; min-height: 480px; overflow: hidden; }
 .qo-uber--step4 .qo-map { position: absolute; inset: 0; height: auto; }
 .qo-uber--step4 .qo-map .order-map { height: 100%; }
