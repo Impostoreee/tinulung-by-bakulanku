@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTinulungSession } from "./AuthMenu";
 
 // Menu bawah Tinulung — item tetap milik Tinulung, hanya GAYA yang
 // meniru menu bawah Bakulanku: bar navy gelap solid menempel di bawah,
@@ -18,9 +19,14 @@ const ITEMS = [
 
 export default function BottomNav() {
   const pathname = usePathname();
+  const { session, ready } = useTinulungSession();
+  // Sudah masuk: item kelima jadi "Akun" ke Profil, bukan "Masuk" lagi.
+  const items = ready && session
+    ? [...ITEMS.slice(0, 4), { href: "/dashboard/profil", label: "Akun", icon: "◉" }]
+    : ITEMS;
   return (
     <nav className="bottomnav" aria-label="Menu bawah">
-      {ITEMS.map((it) => (
+      {items.map((it) => (
         <Link
           key={it.href}
           href={it.href}

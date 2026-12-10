@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { DASHBOARD_URL } from "../lib/fares";
 import BrandLogo from "./BrandLogo";
+import { AuthMenuLinks } from "./AuthMenu";
 
 // Drawer sidebar khusus mobile: tombol hamburger ada di dalam topbar
 // (di samping logo "Tinulung.").
@@ -66,20 +67,7 @@ export default function MobileDrawer({ nav }) {
               <span>{n.icon}</span> {n.label}
             </Link>
           ))}
-          <Link
-            href="/masuk"
-            onClick={() => setOpen(false)}
-            className={pathname === "/masuk" ? "active" : ""}
-          >
-            <span>◉</span> Masuk
-          </Link>
-          <Link
-            href="/daftar"
-            onClick={() => setOpen(false)}
-            className={pathname === "/daftar" ? "active" : ""}
-          >
-            <span>✚</span> Daftar
-          </Link>
+          <AuthMenuLinks onNavigate={() => setOpen(false)} />
           <div style={{ height: "1rem" }} />
           <a
             className="btn"

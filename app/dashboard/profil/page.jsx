@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getSession, getAccount, writeJSON } from "../../lib/dashboard";
+import { getSession, getAccount, writeJSON, clearSession } from "../../lib/dashboard";
 
 // Tab Profil dashboard: nama, email, HP, penjelasan satu akun/satu saldo,
 // dan tombol keluar.
@@ -18,7 +18,7 @@ export default function DashboardProfil() {
   }, [router]);
 
   function logout() {
-    try { localStorage.removeItem("tinulung-session"); } catch {}
+    clearSession();
     router.push("/dashboard/masuk");
   }
 

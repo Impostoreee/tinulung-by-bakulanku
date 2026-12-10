@@ -31,6 +31,17 @@ export function getSession() {
 }
 export function setSession(session) {
   writeJSON("tinulung-session", session);
+  notifySessionChanged();
+}
+export function clearSession() {
+  try { localStorage.removeItem("tinulung-session"); } catch {}
+  notifySessionChanged();
+}
+// Beri tahu semua menu (header, sidebar, drawer, menu bawah) bahwa status
+// login berubah — event "storage" saja tidak cukup, karena login/logout
+// terjadi di tab yang sama dan event itu hanya jalan antar-tab.
+export function notifySessionChanged() {
+  try { window.dispatchEvent(new Event("tinulung-session-changed")); } catch {}
 }
 export function getBalance() {
   const v = readJSON("tinulung-wallet", 0);

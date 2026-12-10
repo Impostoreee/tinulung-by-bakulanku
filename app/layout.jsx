@@ -5,6 +5,7 @@ import MobileDrawer from "./components/MobileDrawer";
 import BrandLogo from "./components/BrandLogo";
 import SiteFooter from "./components/SiteFooter";
 import BottomNav from "./components/BottomNav";
+import AuthMenu from "./components/AuthMenu";
 
 export const metadata = {
   title: "Tinulung — T-Bike, T-Car, T-Delivere & T-Food Karesidenan Madiun",
@@ -41,8 +42,7 @@ export default function RootLayout({ children }) {
                 <Link href="/tanya-jawab">FAQ</Link>
               </nav>
               <span className="spacer" />
-              <Link className="btn btn-ghost" href="/masuk">Masuk</Link>
-              <Link className="btn" href="/daftar">Daftar</Link>
+              <AuthMenu />
             </header>
             <main className="content">{children}</main>
             <SiteFooter />

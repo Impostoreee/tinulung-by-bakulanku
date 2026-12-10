@@ -94,6 +94,27 @@ p { color: var(--muted); line-height: 1.6; }
 .topbar nav a { color: var(--muted); font-weight: 500; }
 .topbar nav a.active { color: var(--blue1); font-weight: 700; }
 .topbar .spacer { flex: 1; }
+/* Status login di header: sudah masuk → nama + saldo, tombol Masuk/Daftar
+   disembunyikan; belum masuk → tombol Masuk/Daftar seperti biasa. */
+.auth-user { display: inline-flex; align-items: center; gap: 0.6rem; }
+.auth-user-link { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--ink); font-weight: 600; }
+.auth-user-link:hover { text-decoration: none; }
+.auth-avatar {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 2.1rem; height: 2.1rem; border-radius: 50%; flex-shrink: 0;
+  background: linear-gradient(135deg, var(--blue1), var(--blue2)); color: #fff;
+  font-weight: 700;
+}
+.auth-balance {
+  font-size: 0.85rem; font-weight: 700; color: var(--blue1);
+  background: #eaf3ff; border: 1px solid #cfe3ff; border-radius: 999px;
+  padding: 0.2rem 0.6rem; white-space: nowrap;
+}
+.auth-logout { padding: 0.45rem 0.8rem; }
+@media (max-width: 900px) {
+  .auth-name { display: none; }
+  .auth-balance { display: none; }
+}
 .content { max-width: 1080px; margin: 0 auto; padding: 1.5rem 1.25rem; }
 .hero {
   border-radius: 22px; padding: 2rem; color: #fff;
