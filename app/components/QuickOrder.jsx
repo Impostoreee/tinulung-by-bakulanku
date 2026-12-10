@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { SERVICES, totalFare, rupiah } from "../lib/fares";
 import { PROMOS, findPromo, promoAppliesToService, promoMeetsMinOrder, calculateDiscount, SERVICE_KEY_TO_LABEL } from "../lib/promos";
@@ -238,6 +238,103 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     && Number.isFinite(initialRoute.dest.lat) && Number.isFinite(initialRoute.dest.lon),
   );
   const [step, setStep] = useState(hasInitialRoute ? 4 : 1);
+  // Sheet langkah 4 ala Gojek (video referensi Andrea 11 Des 01:42 WIB):
+  // peta full di background, sheet mengambang di atasnya dan bisa
+  // digeser naik/turun dengan halus (ikuti jari + snap beranimasi).
+  // Ke atas = keterangan lengkap, ke bawah = ringkasan (total +
+  // layanan yang dipilih). Seret hanya dari gagang sheet, bukan
+  // dari isi, supaya gulir daftar layanan tidak terganggu.
+  // Mekanisme: sheet selalu merender ringkasan + isi lengkap
+  // bertumpuk; posisinya diatur --qo-sheet-offset (translateY):
+  // 0 = terbuka penuh, collapsedOffset = hanya ringkasan yang
+  // terlihat (sisanya terpotong di bawah stage). Transisi CSS
+  // memberi snap yang halus; saat diseret transisi dimatikan
+  // supaya sheet mengikuti jari 1:1.
+  const [sheetExpanded, setSheetExpanded] = useState(false);
+  const sheetRef = useRef(null);
+  const sheetPeekRef = useRef(null);
+  const sheetDragRef = useRef(null);
+  const sheetCollapsedRef = useRef(0);
+  const sheetExpandedRef = useRef(false);
+  sheetExpandedRef.current = sheetExpanded;
+  function sheetSetOffset(px, animate) {
+    const el = sheetRef.current;
+    if (!el) return;
+    el.classList.toggle("qo-sheet--dragging", !animate);
+    el.style.setProperty("--qo-sheet-offset", `${Math.max(0, Math.round(px))}px`);
+  }
+  function sheetMeasure() {
+    const el = sheetRef.current;
+    const peek = sheetPeekRef.current;
+    if (!el || !peek) return 0;
+    // Tinggi yang harus tetap terlihat saat ringkas = dari atas
+    // sheet sampai bawah ringkasan (gagang + layanan terpilih).
+    // Offset ringkas = tinggi isi penuh − tinggi terlihat − jarak
+    // bawah sheet (12px). getBoundingClientRect dipakai supaya
+    // padding sheet ikut terhitung dan hasil tidak berubah saat
+    // sheet sedang bergeser (keduanya bergeser sama).
+    const sheetRect = el.getBoundingClientRect();
+    const peekRect = peek.getBoundingClientRect();
+    const visible = peekRect.bottom - sheetRect.top;
+    const collapsed = Math.max(0, el.scrollHeight - visible - 12);
+    sheetCollapsedRef.current = collapsed;
+    return collapsed;
+  }
+  function sheetSnap(expanded, animate = true) {
+    setSheetExpanded(expanded);
+    sheetSetOffset(expanded ? 0 : sheetCollapsedRef.current, animate);
+  }
+  // Ukur ulang offset ringkasan setiap kali isi sheet berubah
+  // (voucher dipakai, cara bayar dibuka, kategori diganti, dsb.)
+  // dan saat langkah 4 pertama tampil — supaya snap selalu tepat.
+  // useLayoutEffect (bukan useEffect) supaya offset ringkas sudah
+  // terpasang SEBELUM cat pertama: sheet tidak sempat berkedip
+  // terbuka penuh saat masuk langkah 4. Sengaja TIDAK bergantung
+  // pada sheetExpanded: sheetSnap() yang mengatur animasi saat
+  // mode berganti; efek ini hanya menjaga offset tetap benar
+  // saat ukuran isi berubah (via ResizeObserver).
+  useLayoutEffect(() => {
+    if (step !== 4) return;
+    const el = sheetRef.current;
+    if (!el) return;
+    const apply = () => sheetSetOffset(sheetExpandedRef.current ? 0 : sheetMeasure(), false);
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [step]);
+  function sheetHandlePointerDown(e) {
+    sheetDragRef.current = { startY: e.clientY, startOffset: sheetExpandedRef.current ? 0 : sheetCollapsedRef.current, dy: 0, lastY: e.clientY, lastT: performance.now(), velocity: 0, pointerId: e.pointerId };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* abaikan */ }
+  }
+  function sheetHandlePointerMove(e) {
+    const d = sheetDragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    const now = performance.now();
+    const dt = Math.max(1, now - d.lastT);
+    d.velocity = (e.clientY - d.lastY) / dt; // px/ms, + = ke bawah
+    d.lastY = e.clientY;
+    d.lastT = now;
+    d.dy = e.clientY - d.startY;
+    const next = Math.max(0, Math.min(sheetCollapsedRef.current, d.startOffset + d.dy));
+    sheetSetOffset(next, false);
+  }
+  function sheetHandlePointerUp(e) {
+    const d = sheetDragRef.current;
+    sheetDragRef.current = null;
+    if (!d) return;
+    // Jentik cepat mengalahkan jarak: ke atas cepat = buka,
+    // ke bawah cepat = tutup. Tanpa jentikan, ambil sisi terdekat
+    // dari posisi lepas (ambang 50px dari posisi awal).
+    if (d.velocity < -0.35) return sheetSnap(true);
+    if (d.velocity > 0.35) return sheetSnap(false);
+    if (d.dy < -50) return sheetSnap(true);
+    if (d.dy > 50) return sheetSnap(false);
+    if (Math.abs(d.dy) < 8) return sheetSnap(!sheetExpandedRef.current);
+    const collapsed = sheetCollapsedRef.current;
+    const current = Math.max(0, Math.min(collapsed, d.startOffset + d.dy));
+    sheetSnap(current < collapsed / 2);
+  }
   // Bila chip "Sekarang" ditekan dari langkah 1, "Lanjut"/"Kembali" di
   // langkah 3 kembali ke langkah 1 (bukan maju ke langkah 4).
   const [returnStep, setReturnStep] = useState(null);
@@ -914,14 +1011,15 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   }
 
   return (
-    <div className="order-nujek qo-uber">
-      {/* Peta TomTom full-width (~55% layar) — HANYA di langkah 4
-          ("Choose a ride"). Langkah 1 adalah halaman putih polos
-          tanpa peta (seperti "Plan your ride" Uber); langkah 3 halaman
-          penuh tanpa peta. Tombol kembali bundar di kiri atas peta,
-          zoom +/− jadi satu pill di kanan tengah (diatur CSS),
-          atribusi TomTom tetap terlihat. Hanya tombol "Gelap"
-          (darkOnly, tanpa "Riwayat") di kanan atas peta. */}
+    <div className={`order-nujek qo-uber${step === 4 ? " qo-uber--step4" : ""}`}>
+      {/* Langkah 4 ("Choose a ride"): peta TomTom FULL sebagai
+          background (stage setinggi layar, di bawah header dan di
+          atas menu bawah), sheet "Pilih layanan" mengambang di atas
+          peta dan bisa digeser naik/turun dengan halus. Tombol
+          kembali bundar di kiri atas peta, zoom +/− jadi satu pill
+          di kanan tengah (diatur CSS), atribusi TomTom tetap
+          terlihat. Hanya tombol "Gelap" (darkOnly, tanpa "Riwayat")
+          di kanan atas peta. */}
       {step === 4 && (
         <div className="qo-map">
           <OrderMapPanel
@@ -1228,9 +1326,55 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
       )}
 
       {/* ============ LANGKAH 4 — Pilih layanan ============ */}
+      {/* Sheet bisa digeser dari gagangnya: ke atas = keterangan
+          lengkap (semua layanan, cara bayar, voucher, tombol pesan),
+          ke bawah = ringkasan (total + layanan yang dipilih + tombol
+          pesan). Ketuk gagang juga mengganti mode. */}
       {step === 4 && (
-        <div className="sheet qo-sheet">
-          <span className="qo-sheet-handle" aria-hidden="true" />
+        <div ref={sheetRef} className={`sheet qo-sheet qo-sheet--float${sheetExpanded ? " qo-sheet--expanded" : " qo-sheet--collapsed"}`}>
+          {/* Ringkasan (gagang + layanan terpilih) selalu dirender di
+              atas isi lengkap: saat ringkas, sheet bergeser ke bawah
+              sehingga hanya bagian ini yang terlihat di atas peta;
+              saat terbuka penuh, isi lengkap ikut terlihat. */}
+          <div ref={sheetPeekRef}>
+          <button
+            type="button"
+            className="qo-sheet-drag"
+            aria-expanded={sheetExpanded}
+            aria-label={sheetExpanded ? t("order.sheetCollapseLabel") : t("order.sheetExpandLabel")}
+            onPointerDown={sheetHandlePointerDown}
+            onPointerMove={sheetHandlePointerMove}
+            onPointerUp={sheetHandlePointerUp}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); sheetSnap(!sheetExpandedRef.current); } }}
+          >
+            <span className="qo-sheet-handle" aria-hidden="true" />
+            <span className="qo-sheet-drag-label">{sheetExpanded ? t("order.sheetCollapseHint") : t("order.sheetExpandHint")}</span>
+          </button>
+            <div className="qo-sheet-peek">
+              <button type="button" className="qo-ride qo-ride--peek" aria-pressed="true" onClick={() => sheetSnap(true)}>
+                <span className="qo-ride-icon"><ServiceIcon name={SERVICE_ICON[svc.id]} size={30} /></span>
+                <span className="qo-ride-body">
+                  <span className="qo-ride-name">{svc.name}</span>
+                  <span className="qo-ride-sub">{t(`home.variant.${svc.id}`)}</span>
+                </span>
+                <span className="qo-ride-price">{rupiah(promoAppliesNow ? discountedTotal : total)}</span>
+              </button>
+              <div className="qo-nav">
+                <button type="button" className="btn btn-ghost" onClick={goBack} disabled={submitting}>{t("common.back")}</button>
+                {selectedUnavailable ? (
+                  <button type="button" className="btn qo-order-off" style={{ flex: 1 }} disabled>
+                    {t("order.orderBtnUnavailable").replace("{name}", svc.name)}
+                  </button>
+                ) : (
+                  <button type="button" className="btn btn-order" style={{ flex: 1 }} onClick={submitOrder} disabled={submitting}>
+                    {submitting ? t("order.submitting") : t("order.orderBtn").replace("{name}", svc.name).replace("{total}", rupiah(promoAppliesNow ? discountedTotal : total))}
+                  </button>
+                )}
+              </div>
+              <p className="qo-fare-note">{t("order.fareNote")}{fareIsEstimate ? t("order.fareNoteEstimate") : ""}</p>
+            </div>
+          </div>
+            <div className="qo-sheet-full">
           <h2 className="qo-sheet-title">{t("order.chooseService")}</h2>
           <WhenWhoChips
             whenLabel={whenChipLabel}
@@ -1420,6 +1564,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             )}
           </div>
           <p className="qo-fare-note">{t("order.fareNote")}{fareIsEstimate ? t("order.fareNoteEstimate") : ""}</p>
+            </div>
         </div>
       )}
 

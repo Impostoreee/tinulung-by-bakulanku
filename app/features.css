@@ -649,3 +649,26 @@ a.hl-row { border-bottom: 1px solid var(--line); }
 /* Marker TomTom: titik warna (jemput/tujuan) + pin driver hijau. */
 .tt-dot-marker, .tt-driver-marker { background: transparent; border: 0; }
 .tt-map .maplibregl-ctrl-attrib { font-size: 0.65rem; }
+
+/* Sheet langkah 4 bisa digeser, peta full di background (Andrea
+   11 Des 01:42–01:43 WIB, video Gojek): peta mengisi stage
+   setinggi layar, sheet mengambang di atas peta. Posisi sheet
+   diatur --qo-sheet-offset (translateY): 0 = terbuka penuh,
+   makin besar = makin ringkas. Transisi transform dengan easing
+   yang melambat di akhir memberi snap yang halus seperti di
+   video; saat diseret (.qo-sheet--dragging) transisi dimatikan
+   supaya sheet mengikuti jari 1:1 tanpa lag. Seret hanya dari
+   gagang (touch-action none supaya tidak bentrok dengan gulir);
+   isi penuh bisa digulir sendiri saat terbuka. */
+.qo-uber--step4 { position: relative; height: calc(100dvh - 170px); min-height: 520px; overflow: hidden; }
+.qo-uber--step4 .qo-map { position: absolute; inset: 0; height: auto; }
+.qo-uber--step4 .qo-map .order-map { height: 100%; }
+.qo-sheet--float { position: absolute; left: 0.75rem; right: 0.75rem; bottom: 0.75rem; z-index: 1100; margin: 0; transform: translateY(var(--qo-sheet-offset, 0px)); transition: transform 0.38s cubic-bezier(0.32, 0.72, 0.24, 1); will-change: transform; }
+.qo-sheet--float.qo-sheet--dragging { transition: none; }
+.qo-sheet--float.qo-sheet--expanded { max-height: calc(100% - 1rem); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.qo-sheet--float.qo-sheet--collapsed { overflow: hidden; }
+.qo-sheet-drag { display: block; width: 100%; border: 0; background: transparent; padding: 0.25rem 0 0.5rem; cursor: grab; touch-action: none; font: inherit; -webkit-user-select: none; user-select: none; }
+.qo-sheet-drag:active { cursor: grabbing; }
+.qo-sheet-drag-label { display: block; text-align: center; font-size: 0.82rem; font-weight: 600; color: var(--muted); margin-top: 0.35rem; }
+.qo-sheet-peek .qo-ride--peek { margin: 0.25rem 0 0.75rem; border: 0; box-shadow: none; background: transparent; }
+.qo-sheet-peek .qo-nav { margin-top: 0; }
