@@ -174,12 +174,13 @@ Semua respons JSON: `{ ok: true, data }` atau `{ ok: false, error, code }`.
 
 ## Aturan bisnis yang ditegakkan
 
-- Tarif: BERTINGKAT (10 Des 2026, menggantikan Nujek ×80% lurus) — 10 km
-  pertama: Motor Rp6.160+Rp2.640/km, Mobil Hemat Rp11.440+Rp6.160/km;
-  setelah 10 km: Motor Rp1.900/km, Mobil Hemat Rp3.200/km. Mobil XL 1,2×
-  total Hemat (setelah 10 km Rp3.840/km), Delivery Motor 70% total Motor
-  (setelah 10 km Rp1.330/km), Delivery Mobil 75% total Hemat (setelah 10 km
-  Rp2.400/km). T-Food belum punya tarif. Surge selalu 1.00.
+- Tarif: BERTINGKAT di bawah Gojek (10 Des 2026, menggantikan tarif
+  bertingkat 008 yang masih lebih mahal dari Gojek di 5 dan 10 km) —
+  10 km pertama: Motor Rp5.000+Rp2.250/km, Mobil Hemat Rp11.000+Rp3.900/km;
+  setelah 10 km: Motor Rp2.100/km, Mobil Hemat Rp3.600/km. Mobil XL 1,2×
+  total Hemat (setelah 10 km Rp4.320/km), Delivery Motor 70% total Motor
+  (setelah 10 km Rp1.470/km), Delivery Mobil 75% total Hemat (setelah 10 km
+  Rp2.700/km). T-Food belum punya tarif. Surge selalu 1.00.
 - Bagi hasil 95% driver / 5% Bakulanku; aritmetika integer Rupiah
   (platform = total − driver, tanpa selisih Rp1).
 - Ke pelanggan TIDAK PERNAH dikirim: base_fare/per_km_rate, info pendapatan

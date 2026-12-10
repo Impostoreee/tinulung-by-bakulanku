@@ -1,8 +1,13 @@
 // Tarif internal Tinulung — dipakai HANYA untuk menghitung total.
 // JANGAN tampilkan rincian tarif ke pelanggan di UI mana pun.
-// Tarif BERTINGKAT (DIPUTUSKAN 10 Des 2026, menggantikan Nujek x80% lurus):
+// Tarif BERTINGKAT di bawah Gojek (DIPUTUSKAN 10 Des 2026, menggantikan
+// tarif bertingkat 008: tarif lama masih lebih mahal dari Gojek di 5 dan
+// 10 km). Patokan Gojek Madiun Zona I: GoRide ~Rp5.000+Rp2.300/km,
+// GoCar ~Rp12.000+Rp4.000/km (cocok dengan harga terukur 33,9 km:
+// GoRide Rp83.000, GoCar Rp148.000). Tarif baru ini di bawah Gojek di
+// semua jarak 5/10/33,9/109,7/147,6 km.
 // total = base + perKm * min(jarak, 10 km) + perKmAfter * max(jarak - 10 km, 0),
-// dibulatkan ke rupiah terdekat. 10 km pertama pakai tarif lama;
+// dibulatkan ke rupiah terdekat. 10 km pertama pakai tarif baru;
 // setelah 10 km per-km lebih murah supaya trip antarkota bersaing.
 // Mobil XL = 1,2x total Mobil Hemat; Delivery Motor = 70% total T-Bike;
 // Delivery Mobil = 75% total Mobil Hemat (sudah dihitung ke perKmAfter).
@@ -17,10 +22,10 @@ export const SERVICES = [
     kind: "Penumpang",
     desc: "Paling lincah untuk ke kampus, kantor, stasiun, pasar, dan aktivitas harian di dalam kota.",
     meta: "1 penumpang",
-    base: 6160,
-    perKm: 2640,
+    base: 5000,
+    perKm: 2250,
     tierKm: 10,
-    perKmAfter: 1900,
+    perKmAfter: 2100,
   },
   {
     id: "hemat",
@@ -29,10 +34,10 @@ export const SERVICES = [
     kind: "Penumpang",
     desc: "Pilihan utama mobil untuk harian — kantor, stasiun, antar keluarga, dan perjalanan antarkabupaten.",
     meta: "Maks. 4 penumpang",
-    base: 11440,
-    perKm: 6160,
+    base: 11000,
+    perKm: 3900,
     tierKm: 10,
-    perKmAfter: 3200,
+    perKmAfter: 3600,
   },
   {
     id: "xl",
@@ -41,10 +46,10 @@ export const SERVICES = [
     kind: "Penumpang",
     desc: "Kabin lebih lega untuk rombongan sampai 6 penumpang, keluarga besar, atau barang bawaan banyak.",
     meta: "Maks. 6 penumpang",
-    base: 13728,
-    perKm: 7392,
+    base: 13200,
+    perKm: 4680,
     tierKm: 10,
-    perKmAfter: 3840,
+    perKmAfter: 4320,
   },
   {
     id: "dmotor",
@@ -53,10 +58,10 @@ export const SERVICES = [
     kind: "Delivery",
     desc: "Driver belikan makanan, belanjaan, obat, atau antar paket kecil dengan motor. Harga barang dibayar terpisah sesuai struk.",
     meta: "Beli / belanja / paket kecil",
-    base: 4312,
-    perKm: 1848,
+    base: 3500,
+    perKm: 1575,
     tierKm: 10,
-    perKmAfter: 1330,
+    perKmAfter: 1470,
   },
   {
     id: "dmobil",
@@ -65,10 +70,10 @@ export const SERVICES = [
     kind: "Delivery",
     desc: "Untuk belanjaan besar, paket usaha, dan barang yang tidak muat di motor.",
     meta: "Belanja besar / paket usaha",
-    base: 8580,
-    perKm: 4620,
+    base: 8250,
+    perKm: 2925,
     tierKm: 10,
-    perKmAfter: 2400,
+    perKmAfter: 2700,
   },
   {
     id: "tfood",
