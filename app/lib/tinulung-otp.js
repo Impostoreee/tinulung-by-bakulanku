@@ -26,9 +26,10 @@ export const OTP_RESEND_COOLDOWN_SECONDS = 60;
 export const OTP_MAX_REQUESTS_PER_HOUR = 5;
 export const OTP_MAX_ATTEMPTS = 5;
 export const OTP_MAX_VERIFY_FAILURES_PER_HOUR = 10;
-export const OTP_PURPOSES = ["LOGIN", "PASSWORD_RESET"];
+export const OTP_PURPOSES = ["LOGIN", "PASSWORD_RESET", "PHONE_CHANGE"];
 
-// Purpose membedakan kode login dan kode reset kata sandi (migrasi 007):
+// Purpose membedakan kode login, kode reset kata sandi (migrasi 007),
+// dan kode verifikasi nomor HP baru saat ubah profil (migrasi 015):
 // kode satu purpose tidak bisa dipakai untuk purpose lain. Rate limit /
 // cooldown dihitung PER PURPOSE supaya permintaan reset tidak memakan
 // kuota login (dan sebaliknya).
@@ -53,7 +54,8 @@ function otpError(message, status, code) {
 
 // Minta kode OTP baru untuk nomor HP. Mengembalikan { phone, expires_in }
 // — TIDAK PERNAH mengembalikan kode.
-// purpose: 'LOGIN' (default) atau 'PASSWORD_RESET' (migrasi 007).
+// purpose: 'LOGIN' (default), 'PASSWORD_RESET' (migrasi 007), atau
+// 'PHONE_CHANGE' (migrasi 015 — verifikasi nomor HP baru saat ubah profil).
 export async function requestOtp(rawPhone, purpose = "LOGIN") {
   if (!OTP_PURPOSES.includes(purpose)) {
     throw otpError("Purpose OTP tidak dikenal.", 400, "INVALID_PURPOSE");
@@ -123,7 +125,8 @@ export async function requestOtp(rawPhone, purpose = "LOGIN") {
 // Verifikasi kode OTP. Berhasil -> kode ditandai verified_at (sekali pakai)
 // dan mengembalikan { phone }. Gagal -> attempts +1; kode ditutup bila
 // attempts mencapai maks atau sudah kedaluwarsa.
-// purpose harus sama dengan saat kode diminta ('LOGIN' / 'PASSWORD_RESET').
+// purpose harus sama dengan saat kode diminta ('LOGIN' /
+// 'PASSWORD_RESET' / 'PHONE_CHANGE').
 export async function verifyOtp(rawPhone, rawCode, purpose = "LOGIN") {
   if (!OTP_PURPOSES.includes(purpose)) {
     throw otpError("Purpose OTP tidak dikenal.", 400, "INVALID_PURPOSE");
