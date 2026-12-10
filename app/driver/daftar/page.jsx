@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { apiFetch, setDriverSession } from "../../lib/tinulung-api";
 import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
-import LanguageChip from "../LanguageChip";
 
 // Formulir pendaftaran driver. POST /api/tinulung/drivers.
 // Sukses → simpan sesi driver (id) di localStorage, lanjut ke /dokumen.
@@ -87,9 +86,6 @@ export default function DriverDaftar() {
 
   return (
     <>
-      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "0.75rem" }}>
-        <LanguageChip />
-      </div>
       <h1>{td("drv.register.title")}</h1>
       <p className="lead">{td("drv.register.lead")}</p>
       <form onSubmit={submit} className="card" style={{ maxWidth: 560 }}>

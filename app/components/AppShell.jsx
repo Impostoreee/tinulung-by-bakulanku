@@ -15,13 +15,23 @@ import { LanguageProvider, useLanguage } from "./LanguageProvider";
 // di referensi. Rute lain memakai kerangka penuh seperti biasa.
 // BARE_ROUTES = rute yang tampil bersih; BottomNav sendiri juga
 // hanya tampil bila ada sesi (lihat BottomNav.jsx).
+// Portal driver (Andrea, 11 Des 2026) juga tanpa chrome: di
+// subdomain driver.tinulung.web.id (prop driverHost dari layout,
+// dibaca dari header Host server) maupun di /driver* domain
+// utama — layar penuh berisi masuk & daftar saja, tanpa header
+// pelanggan, sidebar, atau menu bawah.
 const BARE_ROUTES = ["/masuk", "/daftar", "/dashboard/masuk", "/dashboard/daftar"];
 
-function AppShellInner({ nav, children }) {
+function AppShellInner({ nav, driverHost, children }) {
   const pathname = usePathname();
   const { t } = useLanguage();
   if (BARE_ROUTES.includes(pathname)) {
     return <main className="content content-auth">{children}</main>;
+  }
+  const isDriver =
+    driverHost || pathname === "/driver" || pathname.startsWith("/driver/");
+  if (isDriver) {
+    return <main className="content">{children}</main>;
   }
   // Halaman pesan (/pesan-cepat) tampil full-screen ala Gojek
   // (Andrea 11 Des 01:58 WIB): tanpa header, sidebar, dan menu
@@ -67,10 +77,10 @@ function AppShellInner({ nav, children }) {
 // LanguageProvider membungkus SELURUH isi — termasuk cabang
 // BARE_ROUTES /masuk & /daftar — supaya useLanguage() tersedia
 // di semua rute (i18n Tinulung, 10 Des 2026).
-export default function AppShell({ nav, children }) {
+export default function AppShell({ nav, driverHost, children }) {
   return (
     <LanguageProvider>
-      <AppShellInner nav={nav}>{children}</AppShellInner>
+      <AppShellInner nav={nav} driverHost={driverHost}>{children}</AppShellInner>
     </LanguageProvider>
   );
 }

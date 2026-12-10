@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { getServerLang } from "../lib/i18n/server";
 import { driverDict } from "../lib/i18n/driver";
-import LanguageChip from "./LanguageChip";
 
 // Landing rekrutmen Mitra Driver Tinulung — Karesidenan Madiun.
 // Halaman ini adalah beranda subdomain driver.tinulung.web.id
@@ -15,8 +14,8 @@ import LanguageChip from "./LanguageChip";
 // JANGAN tulis angka penghasilan, jumlah driver, bonus, atau
 // testimoni — tidak ada sumbernya di sistem.
 // Server Component: bahasa dibaca dari cookie lewat getServerLang()
-// (10 Des 2026, i18n batch kedua); chip bahasa di atas adalah
-// client component (LanguageChip) yang di-render dari sini.
+// (10 Des 2026, i18n batch kedua). Chip bahasa dihapus dari portal
+// driver (Andrea, 11 Des 2026) — portal driver Indonesia saja.
 export default async function DriverLanding() {
   const lang = await getServerLang();
   const d = driverDict[lang] || driverDict.id;
@@ -42,9 +41,6 @@ export default async function DriverLanding() {
   ];
   return (
     <>
-      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "0.75rem" }}>
-        <LanguageChip />
-      </div>
       {/* Layar sambutan ala GoPartner (Andrea, 11 Des 2026): kartu
           sambutan jadi tampilan awal portal driver — logo, sapaan,
           tombol Login (utama) + Daftar jadi Mitra Driver (outline),

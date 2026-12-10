@@ -8,7 +8,6 @@ import {
 } from "../../lib/tinulung-api";
 import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
-import LanguageChip from "../LanguageChip";
 import FreshnessBadge from "../../components/FreshnessBadge";
 import OrderChat from "../../components/OrderChat";
 import DriverOfferCard from "../../components/DriverOfferCard";
@@ -372,9 +371,6 @@ export default function DriverDashboard() {
   if (!driver) {
     return (
       <>
-        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "0.75rem" }}>
-          <LanguageChip />
-        </div>
         <h1>{td("drv.dash.title")}</h1>
         <p className="lead">{td("drv.dash.enterIdLead")}</p>
         <form onSubmit={saveDriverId} className="card" style={{ maxWidth: 480 }}>
@@ -398,9 +394,6 @@ export default function DriverDashboard() {
 
   return (
     <>
-      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "0.75rem" }}>
-        <LanguageChip />
-      </div>
       <h1>{td("drv.dash.title")}</h1>
       <p className="lead">ID: {driver.id}{driver.name ? ` · ${driver.name}` : ""}</p>
       {profile && (profile.vehicle_brand || profile.vehicle_plate) && (

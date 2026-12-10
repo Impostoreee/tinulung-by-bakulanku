@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { apiFetch, setDriverSession } from "../../lib/tinulung-api";
 import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
-import LanguageChip from "../LanguageChip";
 import OtpBoxes from "../../components/OtpBoxes";
 
 // Masuk driver Tinulung — OTP nomor HP lewat WhatsApp (migrasi 002).
@@ -68,9 +67,6 @@ export default function DriverMasuk() {
 
   return (
     <>
-      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "0.75rem" }}>
-        <LanguageChip />
-      </div>
       <h1>{td("drv.login.title")}</h1>
       <p className="lead">{td("drv.login.lead")}</p>
       {!sent ? (

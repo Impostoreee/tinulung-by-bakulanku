@@ -1,5 +1,6 @@
 import "./globals.css";
 import "./features.css"; // Blok Promo & Bantuan (dulu di globals.css) — dipisah 10 Des 2026 karena globals.css melewati batas argumen CLI skrip deploy (~96 KB/file).
+import { headers } from "next/headers";
 import AppShell from "./components/AppShell";
 import { getServerLang } from "./lib/i18n/server";
 import { t } from "./lib/i18n";
@@ -17,6 +18,15 @@ export default async function RootLayout({ children }) {
   // Bahasa dari cookie 'tinulung-lang' (fallback 'id') — dipakai
   // untuk atribut <html lang> dan label NAV (i18n, 10 Des 2026).
   const lang = await getServerLang();
+  // Host driver (Andrea, 11 Des 2026): portal driver di subdomain
+  // driver.tinulung.web.id tampil TANPA chrome aplikasi (tanpa
+  // header, sidebar, menu bawah) — layar penuh berisi masuk &
+  // daftar saja. Diteruskan ke AppShell sebagai prop, karena
+  // usePathname() di client tidak bisa membedakan host.
+  const host = ((await headers()).get("host") || "")
+    .split(":")[0]
+    .toLowerCase();
+  const isDriverHost = host === "driver.tinulung.web.id";
   const NAV = [
     { href: "/beranda", label: t(lang, "common.nav.home"), icon: "⌂" },
     { href: "/pesan-cepat", label: t(lang, "common.nav.quickOrder"), icon: "◎" },
@@ -37,7 +47,7 @@ export default async function RootLayout({ children }) {
         <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
       </head>
       <body>
-        <AppShell nav={NAV}>{children}</AppShell>
+        <AppShell nav={NAV} driverHost={isDriverHost}>{children}</AppShell>
       </body>
     </html>
   );

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { apiFetch, getDriverSession, setDriverSession, DRIVER_DOC_TYPES, driverHeaders, formatDateTime } from "../../lib/tinulung-api";
 import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
-import LanguageChip from "../LanguageChip";
 
 // Dokumen driver: 6 jenis (KTP, SIM, STNK, FOTO_KENDARAAN, FOTO_WAJAH wajib;
 // SKCK opsional — ditulis jelas).
@@ -112,9 +111,6 @@ export default function DriverDokumen() {
   if (!driver) {
     return (
       <>
-        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "0.75rem" }}>
-          <LanguageChip />
-        </div>
         <h1>{td("drv.docs.title")}</h1>
         <p className="lead">{td("drv.docs.enterIdLead")}</p>
         <form onSubmit={saveDriverId} className="card" style={{ maxWidth: 480 }}>
@@ -128,9 +124,6 @@ export default function DriverDokumen() {
 
   return (
     <>
-      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "0.75rem" }}>
-        <LanguageChip />
-      </div>
       <h1>{td("drv.docs.title")}</h1>
       <p className="lead">{td("drv.docs.lead")}</p>
       {driverStatus && <p>{td("drv.docs.regStatus")} <strong>{driverStatus}</strong>{driverStatus === "APPROVED" ? td("drv.docs.regApproved") : driverStatus === "REJECTED" ? td("drv.docs.regRejected") : td("drv.docs.regPending")}</p>}
