@@ -1,6 +1,5 @@
 import Link from "next/link";
 import QuickOrder from "../components/QuickOrder";
-import WalletTeaser from "../components/WalletTeaser";
 import HeroScene from "../components/HeroScene";
 import ServiceIcon from "../components/ServiceIcon";
 import { DASHBOARD_URL } from "../lib/fares";
@@ -30,12 +29,6 @@ const STEPS = [
 export default function Beranda() {
   return (
     <>
-      {/* Kartu saldo di atas, seperti di pratinjau: navy gelap, saldo
-          besar, tombol "Isi Saldo" + "Riwayat". Angka saldo di dalamnya
-          adalah saldo sungguhan (atau ajakan masuk bila belum masuk),
-          bukan angka contoh pratinjau. */}
-      <WalletTeaser />
-
       {/* Hero ala Gojek: ilustrasi SVG di belakang + kartu biru
           translusen berisi headline besar dan tombol pill putih. */}
       <section className="hero-gojek">

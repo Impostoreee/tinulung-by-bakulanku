@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { clearSession, getAccount, getBalance, getSession } from "../lib/dashboard";
@@ -51,7 +52,9 @@ function useLogout() {
 }
 
 // Header topbar: belum masuk → tombol Masuk + Daftar; sudah masuk → nama
-// pelanggan + saldo singkat + tombol Keluar (tombol Masuk/Daftar disembunyikan).
+// pelanggan + chip saldo berlogo dompet (ke /dashboard/dompet) + tombol
+// Keluar. Saldo diambil dari sumber yang sama seperti sebelumnya
+// (getBalance dari lib/dashboard); chip saldo tidak tampil bila belum masuk.
 export default function AuthMenu() {
   const pathname = usePathname();
   const { session, balance, ready } = useTinulungSession();
@@ -78,7 +81,10 @@ export default function AuthMenu() {
       <Link className="auth-user-link" href="/dashboard/profil" aria-label="Profil saya">
         <span className="auth-avatar" aria-hidden="true">{initialOf(name)}</span>
         <span className="auth-name">{name}</span>
-        <span className="auth-balance">{rupiah(balance)}</span>
+      </Link>
+      <Link className="header-wallet" href="/dashboard/dompet" aria-label={`Saldo Bakulanku ${rupiah(balance)}, buka dompet`}>
+        <Image src="/dompet-bakulanku-tinulung.png" alt="" width={24} height={24} className="header-wallet-logo" />
+        <span className="header-wallet-balance">{rupiah(balance)}</span>
       </Link>
       <button className="btn btn-ghost auth-logout" onClick={logout}>Keluar</button>
     </span>

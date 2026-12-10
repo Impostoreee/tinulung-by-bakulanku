@@ -115,15 +115,20 @@ p { color: var(--muted); line-height: 1.6; }
   background: linear-gradient(135deg, var(--blue1), var(--blue2)); color: #fff;
   font-weight: 700;
 }
-.auth-balance {
+/* Chip saldo di header (seperti di Bakulanku): logo dompet + jumlah saldo,
+   menaut ke /dashboard/dompet. Tetap tampil di HP — berbeda dari saldo
+   teks lama yang disembunyikan di layar kecil. */
+.header-wallet {
+  display: inline-flex; align-items: center; gap: 0.45rem;
   font-size: 0.85rem; font-weight: 700; color: var(--blue1);
   background: #eaf3ff; border: 1px solid #cfe3ff; border-radius: 999px;
-  padding: 0.2rem 0.6rem; white-space: nowrap;
+  padding: 0.2rem 0.65rem 0.2rem 0.3rem; white-space: nowrap;
 }
+.header-wallet:hover { text-decoration: none; border-color: var(--blue2); }
+.header-wallet-logo { width: 24px; height: 24px; display: block; flex-shrink: 0; }
 .auth-logout { padding: 0.45rem 0.8rem; }
 @media (max-width: 900px) {
   .auth-name { display: none; }
-  .auth-balance { display: none; }
 }
 .content { max-width: 1080px; margin: 0 auto; padding: 1.5rem 1.25rem; }
 .hero {
