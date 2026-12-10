@@ -253,6 +253,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const sheetRef = useRef(null);
   const sheetPeekRef = useRef(null);
+  const sheetFullRef = useRef(null);
   const sheetDragRef = useRef(null);
   const sheetCollapsedRef = useRef(0);
   const sheetExpandedRef = useRef(false);
@@ -265,20 +266,25 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   }
   function sheetMeasure() {
     const el = sheetRef.current;
-    const peek = sheetPeekRef.current;
-    if (!el || !peek) return 0;
+    const full = sheetFullRef.current;
+    if (!el || !full) return 0;
     // Tinggi yang harus tetap terlihat saat ringkas = dari atas
-    // sheet sampai bawah ringkasan (gagang + layanan terpilih).
+    // sheet sampai ATAS isi lengkap (bukan bawah ringkasan): cara
+    // ini ikut menghitung celah/margin apa pun di antara keduanya,
+    // sehingga judul "Pilih layanan" tidak pernah mengintip
+    // setengah di tepi bawah layar saat ringkas (temuan cek HP
+    // 11 Des 02:07 WIB). Tambah 6px pengaman supaya benar-benar
+    // tidak ada sliver isi lengkap yang terlihat.
     // Offset ringkas = tinggi isi penuh − tinggi terlihat − jarak
     // bawah sheet (0,75rem + safe-area, dibaca dari gaya terhitung
     // supaya tepat di HP berponi maupun desktop). getBoundingClientRect
     // dipakai supaya padding sheet ikut terhitung dan hasil tidak
     // berubah saat sheet sedang bergeser (keduanya bergeser sama).
     const sheetRect = el.getBoundingClientRect();
-    const peekRect = peek.getBoundingClientRect();
-    const visible = peekRect.bottom - sheetRect.top;
+    const fullRect = full.getBoundingClientRect();
+    const visible = fullRect.top - sheetRect.top;
     const bottomGap = parseFloat(getComputedStyle(el).bottom) || 0;
-    const collapsed = Math.max(0, el.scrollHeight - visible - bottomGap);
+    const collapsed = Math.max(0, el.scrollHeight - visible - bottomGap + 6);
     sheetCollapsedRef.current = collapsed;
     return collapsed;
   }
@@ -299,11 +305,28 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     if (step !== 4) return;
     const el = sheetRef.current;
     if (!el) return;
-    const apply = () => sheetSetOffset(sheetExpandedRef.current ? 0 : sheetMeasure(), false);
+    // Jangan ganggu seretan yang sedang berjalan: pengukur ulang
+    // di tengah drag akan menarik sheet kembali ke posisi snap
+    // dan terasa patah-patah (temuan cek HP 11 Des 02:07 WIB —
+    // toolbar iOS yang muncul/hilang mengubah dvh/safe-area).
+    const apply = () => {
+      if (sheetDragRef.current) return;
+      sheetSetOffset(sheetExpandedRef.current ? 0 : sheetMeasure(), false);
+    };
     apply();
     const ro = new ResizeObserver(apply);
     ro.observe(el);
-    return () => ro.disconnect();
+    // Ukur ulang juga saat viewport berubah (toolbar Safari muncul/
+    // hilang mengubah 100dvh dan safe-area, tapi TIDAK mengubah
+    // ukuran sheet — ResizeObserver saja tidak menangkapnya).
+    window.addEventListener("resize", apply);
+    const vv = window.visualViewport;
+    vv?.addEventListener("resize", apply);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", apply);
+      vv?.removeEventListener("resize", apply);
+    };
   }, [step]);
   function sheetHandlePointerDown(e) {
     sheetDragRef.current = { startY: e.clientY, startOffset: sheetExpandedRef.current ? 0 : sheetCollapsedRef.current, dy: 0, lastY: e.clientY, lastT: performance.now(), velocity: 0, pointerId: e.pointerId };
@@ -1035,6 +1058,10 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             routePill={null}
             darkOnly
             height={380}
+            // Ruang lebih di atas (kartu alamat), bawah (sheet ringkas),
+            // dan kanan (kontrol zoom) supaya rute + pin tidak
+            // tersembunyi di balik panel.
+            fitPadding={{ top: 170, bottom: 230, left: 60, right: 80 }}
           />
           <button type="button" className="qo-map-back" onClick={goBack} aria-label={t("order.mapBack")}>
             <ServiceIcon name="back" size={22} />
@@ -1387,7 +1414,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
               <p className="qo-fare-note">{t("order.fareNote")}{fareIsEstimate ? t("order.fareNoteEstimate") : ""}</p>
             </div>
           </div>
-            <div className="qo-sheet-full">
+            <div ref={sheetFullRef} className="qo-sheet-full">
           <h2 className="qo-sheet-title">{t("order.chooseService")}</h2>
           <WhenWhoChips
             whenLabel={whenChipLabel}

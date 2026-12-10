@@ -38,6 +38,7 @@ export default function OrderMapPanel({
   height = 380,
   showTools = true,
   darkOnly = false,
+  fitPadding,
 }) {
   const { t } = useLanguage();
   const [dark, setDark] = useState(false);
@@ -70,6 +71,7 @@ export default function OrderMapPanel({
         dark={dark}
         pickMode={pickMode}
         onMapClick={handleMapClick}
+        fitPadding={fitPadding}
       />
       {(showTools || darkOnly) && (
         <div className="map-tools">

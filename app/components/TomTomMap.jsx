@@ -26,7 +26,7 @@ function dotElement(color, label) {
 // dark = pakai tile gelap (TomTom night)
 // pickMode = "pickup" | "dest" | null — bila aktif, ketukan di peta
 // memanggil onMapClick({ lat, lng }) untuk memilih titik dari peta.
-export default function TomTomMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick }) {
+export default function TomTomMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick, fitPadding = 40 }) {
   const { t } = useLanguage();
   const elRef = useRef(null);
   const mapRef = useRef(null);
@@ -141,7 +141,11 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
           [Math.min(...lons), Math.min(...lats)],
           [Math.max(...lons), Math.max(...lats)],
         ],
-        { padding: 40 }
+        // fitPadding bisa objek {top, bottom, left, right}: langkah 4
+        // wizard memberi ruang lebih di atas (kartu alamat) dan bawah
+        // (sheet) serta kanan (kontrol zoom), supaya rute dan pin
+        // tidak tersembunyi di balik panel. Default 40 di semua sisi.
+        { padding: fitPadding }
       );
     } else if (bounds.length === 1) {
       map.setCenter(bounds[0]);
