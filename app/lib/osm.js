@@ -93,6 +93,31 @@ export async function reverseGeocode(lat, lon) {
   };
 }
 
+// Lokasi perangkat (bila diizinkan pengguna): geolokasi + balik geocoding
+// supaya kolom jemput terisi otomatis dan jarak rute bisa dihitung
+// OSRM tanpa menunggu pengguna mengetik jemput manual. Mengembalikan
+// place { label, short, lat, lon } atau null bila ditolak/gagal.
+export async function locateMe() {
+  if (typeof navigator === "undefined" || !navigator.geolocation) return null;
+  const pos = await new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(resolve, () => resolve(null), {
+      timeout: 8000,
+      maximumAge: 60000,
+    });
+  });
+  if (!pos) return null;
+  const { latitude, longitude } = pos.coords;
+  const place = await reverseGeocode(latitude, longitude).catch(() => null);
+  return (
+    place || {
+      label: "Lokasi saya",
+      short: "Lokasi saya",
+      lat: latitude,
+      lon: longitude,
+    }
+  );
+}
+
 // Tautan "Buka Rute" ke openstreetmap.org (bila koordinat diketahui),
 // kalau tidak, ke peta Madiun Raya.
 export function osmDirectionsUrl(from, to) {

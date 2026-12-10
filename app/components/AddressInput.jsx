@@ -13,9 +13,21 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
   const [loading, setLoading] = useState(false);
   const timer = useRef(null);
   const boxRef = useRef(null);
+  // Setelah saran dipilih, nilai input berubah ke label saran — tanpa
+  // penanda ini, efek pencarian di bawah akan mencari lagi dan dropdown
+  // saran + teks "Mencari alamat…" muncul kembali (glitch).
+  const suppressSearch = useRef(false);
 
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
+    // Pilihan saran barusan: jangan cari lagi, jangan tampilkan loading.
+    if (suppressSearch.current) {
+      suppressSearch.current = false;
+      setLoading(false);
+      setSuggest([]);
+      setOpen(false);
+      return undefined;
+    }
     const q = (value || "").trim();
     if (q.length < 3) {
       setSuggest([]);
@@ -69,9 +81,12 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
                 key={`${s.lat},${s.lon}`}
                 type="button"
                 onClick={() => {
+                  suppressSearch.current = true;
+                  setLoading(false);
+                  setSuggest([]);
+                  setOpen(false);
                   onChange(s.short);
                   onSelect(s);
-                  setOpen(false);
                 }}
               >
                 📍 {s.short}

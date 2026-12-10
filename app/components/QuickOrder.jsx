@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { SERVICES, totalFare, rupiah, DASHBOARD_URL } from "../lib/fares";
-import { routeBetween, osmDirectionsUrl } from "../lib/osm";
+import { routeBetween, osmDirectionsUrl, locateMe } from "../lib/osm";
 import OrderMapPanel from "./OrderMapPanel";
 import AddressInput from "./AddressInput";
 
@@ -20,9 +20,12 @@ function kmText(km) {
 }
 
 // Sheet pesan ala dashboard Nujek: peta full-width di atas, sheet
-// "Mau ke mana?" di bawahnya. Layanan dan tarif BARU MUNCUL setelah
-// tujuan dipilih; setelah rute dipilih tampil pill jarak & waktu dari
-// OSRM dan garis rute di peta. Tanpa harga /km, tanpa jumlah driver.
+// "Mau ke mana?" di bawahnya. BERBEDA dari Nujek: pilihan pemesanan
+// (kategori, layanan, tarif, tombol "Pesan sekarang") TAMPIL SEJAK AWAL
+// dengan jarak contoh 5 km — jangan sembunyikan di balik tujuan, supaya
+// halaman tidak terlihat kosong/rusak. Setelah jemput & tujuan terisi,
+// jarak dihitung otomatis dari rute OSRM dan peta berpindah ke rute.
+// Tanpa harga /km, tanpa jumlah driver.
 export default function QuickOrder() {
   const [pickup, setPickup] = useState("");
   const [dest, setDest] = useState("");
@@ -35,6 +38,7 @@ export default function QuickOrder() {
   const [category, setCategory] = useState("all");
   const [pay, setPay] = useState("Tunai");
   const [pickMode, setPickMode] = useState(null);
+  const [locating, setLocating] = useState(false);
 
   const cat = CATEGORIES.find((c) => c.id === category) || CATEGORIES[0];
   const visibleServices = cat.kinds
@@ -50,14 +54,53 @@ export default function QuickOrder() {
   }, [category]);
   const svc = SERVICES.find((s) => s.id === svcId) || SERVICES[1];
   const total = totalFare(svc, km);
-  const hasDest = !!destPlace;
   const routePill =
     auto.status === "ok" ? `${kmText(auto.km)} km ~${auto.minutes} menit` : null;
+  // Tarif baru pasti setelah rute jemput→tujuan terhitung; sebelumnya
+  // yang tampil adalah tarif jarak contoh.
+  const fareIsEstimate = auto.status !== "ok";
+
+  // Jemput diisi otomatis dari geolokasi perangkat bila diizinkan,
+  // supaya jarak rute bisa dihitung tanpa menunggu ketikan manual.
+  // Gagal/ditolak → diam saja, pengguna isi manual.
+  useEffect(() => {
+    let cancelled = false;
+    setLocating(true);
+    locateMe()
+      .then((p) => {
+        if (!cancelled && p) {
+          setPickup(p.short);
+          setPickupPlace(p);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLocating(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function useMyLocation() {
+    setLocating(true);
+    const p = await locateMe();
+    setLocating(false);
+    if (p) {
+      setPickup(p.short);
+      setPickupPlace(p);
+    }
+  }
 
   // Jarak otomatis dari rute jalan (OSRM) begitu jemput & tujuan dipilih.
-  // Gagal → tetap jarak manual, tanpa error mentah ke pelanggan.
+  // Bila salah satu titik belum terisi, rute dibersihkan dan tarif kembali
+  // ke jarak contoh — jangan pakai jarak manual sebagai jarak sebenarnya.
   useEffect(() => {
-    if (!pickupPlace || !destPlace) return;
+    if (!pickupPlace || !destPlace) {
+      setRoute(null);
+      setAuto({ status: "idle", km: null, minutes: null });
+      return;
+    }
     let cancelled = false;
     setAuto({ status: "loading", km: null, minutes: null });
     routeBetween(pickupPlace, destPlace)
@@ -118,59 +161,61 @@ export default function QuickOrder() {
         <button type="button" className="pick-map-btn" onClick={() => setPickMode(pickMode === "pickup" ? null : "pickup")}>
           📍 Pilih dari peta
         </button>
+        <button type="button" className="pick-map-btn" onClick={useMyLocation} disabled={locating} style={{ marginLeft: "1rem" }}>
+          {locating ? "Mendeteksi lokasi…" : "◎ Pakai lokasi saya"}
+        </button>
         <AddressInput label="Tujuan — Mau kemana?" value={dest} onChange={(v) => { setDest(v); setDestPlace(null); }} onSelect={(p) => placePicked("dest", p)} placeholder="Contoh: Stasiun Madiun" />
         <button type="button" className="pick-map-btn" onClick={() => setPickMode(pickMode === "dest" ? null : "dest")}>
           📍 Pilih dari peta
         </button>
         <a className="btn btn-ghost" href={osmDirectionsUrl(pickupPlace, destPlace)} target="_blank" rel="noreferrer">Buka Rute di OpenStreetMap ↗</a>
 
-        {!hasDest ? (
-          <p className="sheet-hint">Silakan pilih lokasi tujuan untuk melihat layanan yang tersedia.</p>
-        ) : (
-          <>
-            <div className="field" style={{ marginTop: "1rem" }}>
-              <label>Kategori layanan</label>
-              <select value={category} onChange={(e) => setCategory(e.target.value)}>
-                {CATEGORIES.map((c) => (
-                  <option key={c.id} value={c.id}>{c.label}</option>
-                ))}
-              </select>
-            </div>
-            <div className="field"><label>Jarak perkiraan (km)</label>
-              <div className="chips">{DISTANCES.map((d) => (<button type="button" key={d} className={`chip${km === d ? " active" : ""}`} onClick={() => setKm(d)}>{d} km</button>))}</div>
-              {auto.status === "loading" && <small style={{ color: "#5b6b8c" }}>Menghitung jarak dari rute…</small>}
-              {auto.status === "ok" && <small style={{ color: "#274ba7", fontWeight: 600 }}>Jarak dihitung otomatis dari rute: {kmText(auto.km)} km · ±{auto.minutes} menit</small>}
-              {auto.status === "failed" && <small style={{ color: "#5b6b8c" }}>Jarak otomatis belum tersedia — pilih jarak manual di atas ya.</small>}
-            </div>
-            <div className="svc-grid">
-              {visibleServices.map((s) => (
-                <button key={s.id} type="button" className={`svc-chip${s.id === svcId ? " active" : ""}`} onClick={() => setSvcId(s.id)}>
-                  <span className="nm">{s.name}</span>
-                  <span style={{ display: "block", fontSize: "0.9rem", color: "#274ba7", fontWeight: 700 }}>{s.variant}</span>
-                  <span className="badge"><span className="dot" /> {s.comingSoon ? "Segera" : "Tersedia"}</span>
-                  <span className="pr">{s.comingSoon ? "Segera" : rupiah(totalFare(s, km))}</span>
-                </button>
-              ))}
-            </div>
-            <div className="field" style={{ marginTop: "1rem" }}>
-              <label>Cara bayar</label>
-              <select value={pay} onChange={(e) => setPay(e.target.value)}>
-                {PAYMENTS.map((p) => (
-                  <option key={p} value={p}>{p}</option>
-                ))}
-              </select>
-            </div>
-            <div className="total-box" style={{ marginTop: "1rem" }}>
-              <div><p>Total estimasi</p><div className="amt">{svc.comingSoon ? "Segera" : rupiah(total)}</div><p>{svc.name} · {svc.variant} · jarak {kmText(km)} km — {svc.comingSoon ? "tarif menyusul, belum bisa dipesan." : "total sudah termasuk seluruh biaya perjalanan."}</p></div>
-            </div>
-            {svc.comingSoon ? (
-              <span className="btn btn-dark btn-block" style={{ opacity: 0.55, cursor: "not-allowed" }}>Segera</span>
-            ) : (
-              <a className="btn btn-dark btn-block" href={DASHBOARD_URL} target="_blank" rel="noreferrer">Pesan sekarang · {svc.name} {svc.variant}</a>
-            )}
-            <Link className="btn btn-ghost btn-block" href="/form-pemesanan">Pakai di Form ↓</Link>
-          </>
+        {fareIsEstimate && (
+          <p className="sheet-hint">Tarif di bawah ini memakai jarak contoh {kmText(km)} km — isi jemput &amp; tujuan untuk tarif pasti dari jarak sebenarnya.</p>
         )}
+
+        <div className="field" style={{ marginTop: "1rem" }}>
+          <label>Kategori layanan</label>
+          <select value={category} onChange={(e) => setCategory(e.target.value)}>
+            {CATEGORIES.map((c) => (
+              <option key={c.id} value={c.id}>{c.label}</option>
+            ))}
+          </select>
+        </div>
+        <div className="field"><label>Jarak perkiraan (km)</label>
+          <div className="chips">{DISTANCES.map((d) => (<button type="button" key={d} className={`chip${km === d ? " active" : ""}`} onClick={() => setKm(d)}>{d} km</button>))}</div>
+          {auto.status === "loading" && <small style={{ color: "#5b6b8c" }}>Menghitung jarak dari rute…</small>}
+          {auto.status === "ok" && <small style={{ color: "#274ba7", fontWeight: 600 }}>Jarak dihitung otomatis dari rute: {kmText(auto.km)} km · ±{auto.minutes} menit</small>}
+          {auto.status === "failed" && <small style={{ color: "#5b6b8c" }}>Jarak otomatis belum tersedia — isi jemput &amp; tujuan untuk jarak sebenarnya, atau pilih jarak perkiraan di atas.</small>}
+          {auto.status === "idle" && <small style={{ color: "#5b6b8c" }}>Jarak perkiraan — isi jemput &amp; tujuan untuk jarak sebenarnya.</small>}
+        </div>
+        <div className="svc-grid">
+          {visibleServices.map((s) => (
+            <button key={s.id} type="button" className={`svc-chip${s.id === svcId ? " active" : ""}`} onClick={() => setSvcId(s.id)}>
+              <span className="nm">{s.name}</span>
+              <span style={{ display: "block", fontSize: "0.9rem", color: "#274ba7", fontWeight: 700 }}>{s.variant}</span>
+              <span className="badge"><span className="dot" /> {s.comingSoon ? "Segera" : "Tersedia"}</span>
+              <span className="pr">{s.comingSoon ? "Segera" : rupiah(totalFare(s, km))}</span>
+            </button>
+          ))}
+        </div>
+        <div className="field" style={{ marginTop: "1rem" }}>
+          <label>Cara bayar</label>
+          <select value={pay} onChange={(e) => setPay(e.target.value)}>
+            {PAYMENTS.map((p) => (
+              <option key={p} value={p}>{p}</option>
+            ))}
+          </select>
+        </div>
+        <div className="total-box" style={{ marginTop: "1rem" }}>
+          <div><p>Total estimasi</p><div className="amt">{svc.comingSoon ? "Segera" : rupiah(total)}</div><p>{svc.name} · {svc.variant} · jarak {kmText(km)} km{ fareIsEstimate ? " (contoh)" : "" } — {svc.comingSoon ? "tarif menyusul, belum bisa dipesan." : "total sudah termasuk seluruh biaya perjalanan."}</p></div>
+        </div>
+        {svc.comingSoon ? (
+          <span className="btn btn-dark btn-block" style={{ opacity: 0.55, cursor: "not-allowed" }}>Segera</span>
+        ) : (
+          <a className="btn btn-dark btn-block" href={DASHBOARD_URL} target="_blank" rel="noreferrer">Pesan sekarang · {svc.name} {svc.variant}</a>
+        )}
+        <Link className="btn btn-ghost btn-block" href="/form-pemesanan">Pakai di Form ↓</Link>
       </div>
     </div>
   );

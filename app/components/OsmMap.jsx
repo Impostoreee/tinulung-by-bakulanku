@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MADIUN_CENTER, MADIUN_ZOOM } from "../lib/osm";
 
 // Peta Leaflet + tile OpenStreetMap. Leaflet dimuat dari CDN saat runtime
@@ -7,6 +7,10 @@ import { MADIUN_CENTER, MADIUN_ZOOM } from "../lib/osm";
 // Atribusi "© OpenStreetMap contributors" wajib tampil (sudah di tile layer).
 // Marker memakai divIcon (titik warna) supaya tidak bergantung pada
 // gambar marker bawaan Leaflet yang bisa gagal dimuat dari CDN.
+//
+// Selama Leaflet/tile belum tampil, tampilkan overlay "Memuat peta…"
+// supaya tidak ada kotak biru kosong yang terlihat rusak; bila gagal,
+// tampilkan pesan ramah + tombol muat ulang.
 const LEAFLET_CSS = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css";
 const LEAFLET_JS = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js";
 
@@ -52,6 +56,8 @@ export default function OsmMap({ pickup, dest, route, height = 340, dark = false
   clickRef.current = onMapClick;
   const pickRef = useRef(null);
   pickRef.current = pickMode;
+  const [status, setStatus] = useState("loading"); // loading | ready | failed
+  const [mapReady, setMapReady] = useState(false);
 
   function tileLayerFor(L, isDark) {
     return isDark
@@ -81,12 +87,11 @@ export default function OsmMap({ pickup, dest, route, height = 340, dark = false
           if (clickRef.current && pickRef.current) clickRef.current(e.latlng);
         });
         mapRef.current = map;
+        setStatus("ready");
+        setMapReady(true);
       })
       .catch(() => {
-        if (elRef.current) {
-          elRef.current.innerHTML =
-            '<p style="padding:1rem;font-size:.9rem">Peta belum bisa dimuat — cek koneksimu, lalu muat ulang halaman ini.</p>';
-        }
+        if (!cancelled) setStatus("failed");
       });
     return () => {
       cancelled = true;
@@ -96,6 +101,7 @@ export default function OsmMap({ pickup, dest, route, height = 340, dark = false
         layerRef.current = null;
         tileRef.current = null;
       }
+      setMapReady(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -109,10 +115,15 @@ export default function OsmMap({ pickup, dest, route, height = 340, dark = false
     tileRef.current.addTo(map);
   }, [dark]);
 
+  // Gambar marker + rute, lalu pindah/zoom peta ke titik/rute.
+  // Bergantung pada mapReady: bila titik dipilih SEBELUM peta selesai
+  // dibuat (Leaflet masih dimuat), efek ini jalan lagi setelah peta siap
+  // — sebelumnya peta diam di Madiun karena efek hanya jalan sekali
+  // saat peta belum ada.
   useEffect(() => {
     const map = mapRef.current;
     const layer = layerRef.current;
-    if (!map || !layer || typeof window === "undefined" || !window.L) return;
+    if (!mapReady || !map || !layer || typeof window === "undefined" || !window.L) return;
     const L = window.L;
     layer.clearLayers();
     const bounds = [];
@@ -126,13 +137,32 @@ export default function OsmMap({ pickup, dest, route, height = 340, dark = false
     }
     if (route && route.length > 1) {
       L.polyline(route, { color: "#1b9bff", weight: 5, opacity: 0.9 }).addTo(layer);
+      route.forEach((p) => bounds.push(p));
     }
-    if (bounds.length === 2) {
+    if (bounds.length >= 2) {
       map.fitBounds(bounds, { padding: [40, 40] });
     } else if (bounds.length === 1) {
       map.setView(bounds[0], 14);
     }
-  }, [pickup, dest, route]);
+  }, [pickup, dest, route, mapReady]);
 
-  return <div ref={elRef} className="osm-map" style={{ height }} />;
+  return (
+    <div className="osm-map-wrap" style={{ height }}>
+      <div ref={elRef} className="osm-map" style={{ height: "100%" }} />
+      {status === "loading" && (
+        <div className="osm-loading">
+          <span className="osm-spinner" aria-hidden="true" />
+          Memuat peta…
+        </div>
+      )}
+      {status === "failed" && (
+        <div className="osm-failed">
+          <p>Peta belum bisa dimuat — cek koneksimu, lalu coba lagi.</p>
+          <button type="button" onClick={() => window.location.reload()}>
+            Muat ulang peta
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
