@@ -370,7 +370,7 @@ function SlideArt({ art }) {
   return <ArtPay />;
 }
 
-export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
+export default function DashboardAuth({ mode, authBase = "/dashboard", initialStage = "welcome" }) {
   const isLogin = mode === "masuk";
   const router = useRouter();
   const [nama, setNama] = useState("");
@@ -421,8 +421,12 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
   // stage: "welcome" (carousel + pill akun) -> "phone" (layar
   // "Masukkan nomor HP" + kode OTP) -> "form" (form lama: email +
   // Google + OTP + reset, tetap utuh). Default "welcome" supaya
-  // /masuk dan /daftar langsung menampilkan layar sambutan.
-  const [stage, setStage] = useState("welcome");
+  // /masuk dan /daftar langsung menampilkan layar sambutan — kecuali
+  // dibuka lewat tautan "Daftar di sini"/"Masuk di sini" yang memakai
+  // ?form=1 (initialStage="form" dari halaman), supaya pengguna
+  // langsung masuk form, bukan kembali ke sambutan (cacat 10 Des
+  // 21:01 WIB).
+  const [stage, setStage] = useState(initialStage === "form" ? "form" : "welcome");
   const [slide, setSlide] = useState(0);
   // Splash singkat di /masuk (lihat efek di bawah).
   const [splash, setSplash] = useState(false);
@@ -495,7 +499,9 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
       writeJSON("tinulung-account", { name, email: emailValue, hp: hpValue || (acc && acc.hp) || "" });
     }
     setSession({ name, email: emailValue, via });
-    router.push("/dashboard");
+    // Setelah masuk/daftar berhasil langsung ke /beranda (bukan
+    // /dashboard lama) — pengguna tidak boleh kembali ke sambutan.
+    router.push("/beranda");
   }
 
   async function postAuth(path, body) {
@@ -620,6 +626,34 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
     }
   }, []);
 
+  // Pengguna yang SUDAH masuk lalu membuka /masuk atau /daftar
+  // langsung diarahkan ke /beranda — jangan tampilkan layar
+  // sambutan/form login lagi (cacat 10 Des 21:01 WIB: setelah
+  // "Masuk" pengguna kembali ke halaman awal, karena tidak ada
+  // penjaga sesi di halaman auth). Cek sesi ASLI ke server
+  // (GET /api/tinulung/auth/me, cookie httpOnly), BUKAN cache
+  // localStorage: cache bisa basi (sesi dicabut server) dan
+  // mengalihkan berdasar cache saja bisa berputar — middleware
+  // menolak /beranda tanpa cookie, kembali ke /masuk, cek lagi.
+  // GET /me 200 = sesi valid -> ke /beranda; 401 = tamu -> tetap
+  // di sini. Tidak ada loop: /beranda bukan halaman auth.
+  const redirecting = useRef(false);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/tinulung/auth/me", { credentials: "include" });
+        if (cancelled || !res.ok) return;
+        redirecting.current = true;
+        router.replace("/beranda");
+      } catch {
+        /* abaikan — tamu tetap di layar masuk/daftar */
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Splash singkat (video referensi 10 Des 2026): layar navy gelap
   // + logo lockup Tinulung di tengah, maks ~1 detik, bisa dilewati
   // dengan ketuk. Hanya saat pertama membuka /masuk dalam satu sesi
@@ -636,7 +670,8 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
     }
   }
   useEffect(() => {
-    if (!isLogin) return;
+    // Bila dibuka lewat ?form=1 langsung ke form — tanpa splash.
+    if (!isLogin || initialStage === "form") return;
     let shown = false;
     try {
       shown = sessionStorage.getItem("tinulung-splash-shown") === "1";
@@ -647,7 +682,9 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
     let done = false;
     let cancelled = false;
     const show = () => {
-      if (done || cancelled) return;
+      // Jangan tampilkan splash bila pengguna sudah masuk dan sedang
+      // dialihkan ke /beranda (cek sesi di atas).
+      if (done || cancelled || redirecting.current) return;
       done = true;
       setSplash(true);
     };
@@ -1413,9 +1450,9 @@ export default function DashboardAuth({ mode, authBase = "/dashboard" }) {
         {msg && <p role="alert" className={msgError ? "auth-msg auth-msg-error" : "auth-msg auth-msg-info"}>{msg}</p>}
         <p>
           {isLogin ? (
-            <>Belum punya akun? <Link href={`${authBase}/daftar`}>Daftar di sini</Link></>
+            <>Belum punya akun? <Link href={`${authBase}/daftar?form=1`}>Daftar di sini</Link></>
           ) : (
-            <>Sudah punya akun? <Link href={`${authBase}/masuk`}>Masuk di sini</Link></>
+            <>Sudah punya akun? <Link href={`${authBase}/masuk?form=1`}>Masuk di sini</Link></>
           )}
         </p>
       </div>

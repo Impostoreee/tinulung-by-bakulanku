@@ -445,12 +445,18 @@ a.hl-row { border-bottom: 1px solid var(--line); }
    sendiri (rata kiri) dan logo mark 60px di tengah di atas judul.
    Per 10 Des 2026 20:59 WIB (Andrea): tombol kembali jadi chip bundar
    berisi panah saja, tanpa teks — seperti tombol kembali bundar di
-   layar "Masukkan nomor HP" referensi Gojek. */
+   layar "Masukkan nomor HP" referensi Gojek.
+   Per 10 Des 2026 21:04 WIB (Andrea): chip sempat tampil DI TENGAH
+   atas, bukan pojok kiri atas. Penyebabnya: tombol masih
+   `display: inline-flex` di dalam `.auth-wrap` (globals.css) yang
+   `text-align: center` — elemen inline ikut ketengah. Perbaikan:
+   `display: flex` (kotak blok -> menempel kiri) + `margin-right: auto`
+   supaya tetap di kiri apa pun perataan induknya. */
 .ao-form-back {
   width: 44px; height: 44px; border-radius: 50%; border: 1px solid #e6ebf5;
   background: #fff; color: #274ba7; box-shadow: 0 2px 8px rgba(15, 35, 80, 0.10);
-  display: inline-flex; align-items: center; justify-content: center;
-  margin-bottom: 0.25rem; cursor: pointer; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  margin-bottom: 0.25rem; margin-right: auto; cursor: pointer; padding: 0;
 }
 .ao-form-back:hover { background: #eef4ff; }
 .ao-form-logo { width: 60px; height: 60px; display: block; margin: 0.25rem auto 0.5rem; }
