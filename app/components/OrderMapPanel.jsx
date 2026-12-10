@@ -23,6 +23,9 @@ import { useLanguage } from "./LanguageProvider";
 // - showTools: tampilkan tombol "Riwayat" / "Gelap" di sudut peta
 //   (default true — dipakai DashboardOrderForm; wizard langkah 4
 //   menyembunyikannya supaya peta bersih seperti layar Uber).
+// - darkOnly: tampilkan HANYA tombol "Gelap" (tanpa "Riwayat") —
+//   dipakai wizard QuickOrder (langkah 4 + pemilih titik di peta)
+//   atas permintaan Andrea 11 Des 01:35 WIB.
 export default function OrderMapPanel({
   pickupPlace,
   destPlace,
@@ -34,6 +37,7 @@ export default function OrderMapPanel({
   routePill,
   height = 380,
   showTools = true,
+  darkOnly = false,
 }) {
   const { t } = useLanguage();
   const [dark, setDark] = useState(false);
@@ -67,16 +71,18 @@ export default function OrderMapPanel({
         pickMode={pickMode}
         onMapClick={handleMapClick}
       />
-      {showTools && (
+      {(showTools || darkOnly) && (
         <div className="map-tools">
-          <button
-            type="button"
-            className="map-tool-btn"
-            onClick={() => setShowHistory((v) => !v)}
-            title={t("dash.mappanel.historyTitle")}
-          >
-            <ServiceIcon name="history" size={16} /> {t("dash.mappanel.historyBtn")}
-          </button>
+          {showTools && (
+            <button
+              type="button"
+              className="map-tool-btn"
+              onClick={() => setShowHistory((v) => !v)}
+              title={t("dash.mappanel.historyTitle")}
+            >
+              <ServiceIcon name="history" size={16} /> {t("dash.mappanel.historyBtn")}
+            </button>
+          )}
           <button
             type="button"
             className="map-tool-btn"

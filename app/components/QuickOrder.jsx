@@ -920,7 +920,8 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           tanpa peta (seperti "Plan your ride" Uber); langkah 3 halaman
           penuh tanpa peta. Tombol kembali bundar di kiri atas peta,
           zoom +/− jadi satu pill di kanan tengah (diatur CSS),
-          atribusi TomTom tetap terlihat. Tanpa tombol "Riwayat"/"Gelap". */}
+          atribusi TomTom tetap terlihat. Hanya tombol "Gelap"
+          (darkOnly, tanpa "Riwayat") di kanan atas peta. */}
       {step === 4 && (
         <div className="qo-map">
           <OrderMapPanel
@@ -932,7 +933,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             onPlacePicked={placePicked}
             onTextPicked={textPicked}
             routePill={null}
-            showTools={false}
+            darkOnly
             height={380}
           />
           <button type="button" className="qo-map-back" onClick={goBack} aria-label={t("order.mapBack")}>
@@ -1583,7 +1584,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             onPlacePicked={(which, place) => { placePicked(which, place); setMapPicker(null); }}
             onTextPicked={(which, text) => { textPicked(which, text); setMapPicker(null); }}
             routePill={null}
-            showTools={false}
+            darkOnly
             height="100%"
           />
           <p className="qo-map-picker-hint">{t("order.mapPickerHint").replace("{which}", mapPicker === "pickup" ? t("order.mapPickerPickup") : t("order.mapPickerDest"))}</p>
