@@ -253,9 +253,9 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const sheetRef = useRef(null);
   const sheetPeekRef = useRef(null);
-  const sheetPeekNavRef = useRef(null);
-  const sheetPeekNavHeightRef = useRef(0);
   const sheetFullRef = useRef(null);
+  const footerRef = useRef(null);
+  const footerHeightRef = useRef(96);
   const sheetDragRef = useRef(null);
   const sheetCollapsedRef = useRef(0);
   const sheetExpandedRef = useRef(false);
@@ -270,35 +270,18 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     const el = sheetRef.current;
     const full = sheetFullRef.current;
     if (!el || !full) return 0;
-    // Tinggi yang harus tetap terlihat saat ringkas = dari atas
-    // sheet sampai ATAS isi lengkap (bukan bawah ringkasan): cara
-    // ini ikut menghitung celah/margin apa pun di antara keduanya,
-    // sehingga judul "Pilih layanan" tidak pernah mengintip
-    // setengah di tepi bawah layar saat ringkas (temuan cek HP
-    // 11 Des 02:07 WIB). Tambah 6px pengaman supaya benar-benar
-    // tidak ada sliver isi lengkap yang terlihat.
-    // Offset ringkas = tinggi isi penuh − tinggi terlihat − jarak
-    // bawah sheet (0,75rem + safe-area, dibaca dari gaya terhitung
-    // supaya tepat di HP berponi maupun desktop). getBoundingClientRect
-    // dipakai supaya padding sheet ikut terhitung dan hasil tidak
-    // berubah saat sheet sedang bergeser (keduanya bergeser sama).
-    const sheetRect = el.getBoundingClientRect();
-    const fullRect = full.getBoundingClientRect();
-    // Nav ringkas disembunyikan (display:none) saat sheet terbuka
-    // penuh (CSS .qo-sheet--expanded .qo-sheet-peek .qo-nav):
-    // ukurannya 0 saat tersembunyi, jadi tinggi terlihat harus
-    // ditambah tinggi nav yang terakhir terukur — kalau tidak,
-    // offset ringkas yang disimpan saat terbuka akan terlalu kecil
-    // dan sheet ringkas nanti mengintip isi lengkap.
-    const nav = sheetPeekNavRef.current;
-    let navHidden = 0;
-    if (nav) {
-      if (nav.offsetHeight > 0) sheetPeekNavHeightRef.current = nav.offsetHeight;
-      else navHidden = sheetPeekNavHeightRef.current;
-    }
-    const visible = fullRect.top - sheetRect.top + navHidden;
-    const bottomGap = parseFloat(getComputedStyle(el).bottom) || 0;
-    const collapsed = Math.max(0, el.scrollHeight - visible - bottomGap + 6);
+    // Pengukuran MURNI layout (offsetTop/scrollHeight/offsetHeight),
+    // bukan getBoundingClientRect: kebal terhadap scroll isi sheet,
+    // transform translateY, dan env(safe-area). Selisih ~15px pada
+    // pengukuran rect membuat judul "Pilih layanan" tetap mengintip
+    // di build sebelumnya (cek HP 11 Des 02:36 WIB).
+    // Geometri baru (Andrea 11 Des 02:36 WIB): sheet full-bleed
+    // (kiri/kanan/bawah menempel tepi layar) + footer Pesan
+    // permanen di paling bawah — jadi jarak bawah yang dipakai
+    // adalah tinggi footer, bukan jarak bawah sheet.
+    const visible = full.offsetTop;
+    const footerH = footerHeightRef.current || 96;
+    const collapsed = Math.max(0, el.scrollHeight - visible - footerH + 2);
     sheetCollapsedRef.current = collapsed;
     return collapsed;
   }
@@ -327,9 +310,22 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
       if (sheetDragRef.current) return;
       sheetSetOffset(sheetExpandedRef.current ? 0 : sheetMeasure(), false);
     };
+    // Tinggi footer Pesan permanen: dipakai sheetMeasure sebagai
+    // jarak bawah + padding-bottom sheet (supaya isi tidak tertutup
+    // footer saat digulir sampai bawah).
+    const updateFooter = () => {
+      const f = footerRef.current;
+      if (!f) return;
+      const h = f.offsetHeight || 96;
+      footerHeightRef.current = h;
+      el.style.setProperty("--qo-footer-h", `${h}px`);
+    };
+    updateFooter();
     apply();
     const ro = new ResizeObserver(apply);
     ro.observe(el);
+    const fro = new ResizeObserver(() => { updateFooter(); apply(); });
+    if (footerRef.current) fro.observe(footerRef.current);
     // Ukur ulang juga saat viewport berubah (toolbar Safari muncul/
     // hilang mengubah 100dvh dan safe-area, tapi TIDAK mengubah
     // ukuran sheet — ResizeObserver saja tidak menangkapnya).
@@ -338,6 +334,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     vv?.addEventListener("resize", apply);
     return () => {
       ro.disconnect();
+      fro.disconnect();
       window.removeEventListener("resize", apply);
       vv?.removeEventListener("resize", apply);
     };
@@ -1386,6 +1383,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           ke bawah = ringkasan (total + layanan yang dipilih + tombol
           pesan). Ketuk gagang juga mengganti mode. */}
       {step === 4 && (
+        <>
         <div ref={sheetRef} className={`sheet qo-sheet qo-sheet--float${sheetExpanded ? " qo-sheet--expanded" : " qo-sheet--collapsed"}`}>
           {/* SATU-SATUNYA tombol kembali (Andrea 11 Des 02:15 WIB):
               chip bundar menempel di sudut kiri atas sheet, ikut
@@ -1421,18 +1419,6 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                 </span>
                 <span className="qo-ride-price">{rupiah(promoAppliesNow ? discountedTotal : total)}</span>
               </button>
-              <div className="qo-nav" ref={sheetPeekNavRef}>
-                
-                {selectedUnavailable ? (
-                  <button type="button" className="btn qo-order-off" style={{ flex: 1 }} disabled>
-                    {t("order.orderBtnUnavailable").replace("{name}", svc.name)}
-                  </button>
-                ) : (
-                  <button type="button" className="btn btn-order" style={{ flex: 1 }} onClick={submitOrder} disabled={submitting}>
-                    {submitting ? t("order.submitting") : t("order.orderBtn").replace("{name}", svc.name).replace("{total}", rupiah(promoAppliesNow ? discountedTotal : total))}
-                  </button>
-                )}
-              </div>
               <p className="qo-fare-note">{t("order.fareNote")}{fareIsEstimate ? t("order.fareNoteEstimate") : ""}</p>
             </div>
           </div>
@@ -1613,30 +1599,30 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           )}
           {promoNote && <p className="qo-error" role="alert">{promoNote}</p>}
           {err && <p className="qo-error" role="alert">{err}</p>}
-          {/* Footer Book ala Gojek (Andrea 11 Des 02:26 WIB): menempel
-              di bawah sheet saat terbuka penuh — chip kalender (buka
-              halaman jadwal, sama seperti chip "Sekarang") + tombol
-              Pesan berisi total bayar + panah. Cara bayar + voucher
-              tetap di atasnya di alur isi. Hanya ada SATU tombol Pesan
-              saat terbuka: nav ringkas disembunyikan CSS saat expanded. */}
-          <div className="qo-book-footer">
-            <button type="button" className={`qo-book-cal${when === "scheduled" && schedDt ? " on" : ""}`} onClick={() => openSchedule(4)} aria-label={t("order.scheduleTitle")} disabled={submitting}>
-              <ServiceIcon name="calendar" size={22} />
-            </button>
-            {selectedUnavailable ? (
-              <button type="button" className="btn qo-order-off qo-book-btn" disabled>
-                {t("order.orderBtnUnavailable").replace("{name}", svc.name)}
-              </button>
-            ) : (
-              <button type="button" className="btn btn-order qo-book-btn" onClick={submitOrder} disabled={submitting}>
-                <span className="qo-book-label">{submitting ? t("order.submitting") : t("order.bookNow")}</span>
-                <span className="qo-book-total">{rupiah(promoAppliesNow ? discountedTotal : total)}</span>
-                <span className="qo-book-arrow" aria-hidden="true"><ServiceIcon name="chevron" size={18} /></span>
-              </button>
-            )}
-          </div>
             </div>
         </div>
+        {/* Footer Pesan PERMANEN di paling bawah layar (Andrea 11 Des
+            02:36 WIB): di luar sheet, menempel ke tepi bawah stage —
+            tidak pernah ikut bergeser/digulir bersama sheet, baik
+            saat ringkas maupun terbuka penuh. Satu-satunya tombol
+            Pesan di langkah 4. */}
+        <div ref={footerRef} className="qo-book-footer">
+          <button type="button" className={`qo-book-cal${when === "scheduled" && schedDt ? " on" : ""}`} onClick={() => openSchedule(4)} aria-label={t("order.scheduleTitle")} disabled={submitting}>
+            <ServiceIcon name="calendar" size={22} />
+          </button>
+          {selectedUnavailable ? (
+            <button type="button" className="btn qo-order-off qo-book-btn" disabled>
+              {t("order.orderBtnUnavailable").replace("{name}", svc.name)}
+            </button>
+          ) : (
+            <button type="button" className="btn btn-order qo-book-btn" onClick={submitOrder} disabled={submitting}>
+              <span className="qo-book-label">{submitting ? t("order.submitting") : t("order.bookNow")}</span>
+              <span className="qo-book-total">{rupiah(promoAppliesNow ? discountedTotal : total)}</span>
+              <span className="qo-book-arrow" aria-hidden="true"><ServiceIcon name="chevron" size={18} /></span>
+            </button>
+          )}
+        </div>
+        </>
       )}
 
       {/* ============ DIALOG PENUMPANG (langkah 2 / chip) ============ */}

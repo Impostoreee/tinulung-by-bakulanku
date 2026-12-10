@@ -702,16 +702,11 @@ a.hl-row { border-bottom: 1px solid var(--line); }
    samping supaya teks petunjuk tidak tertutup chip di layar sempit. */
 .qo-sheet-back { position: absolute; top: 12px; left: 12px; z-index: 3; box-shadow: 0 2px 10px rgba(15, 30, 61, 0.18); }
 
-/* Nav ringkas disembunyikan saat sheet terbuka penuh: hanya ada
-   SATU tombol Pesan (di footer Book), tidak dua (Andrea 11 Des
-   02:26 WIB). Pengukuran offset ringkas sudah memperhitungkan
-   nav yang tersembunyi ini (sheetMeasure + sheetPeekNavHeightRef). */
-.qo-sheet--expanded .qo-sheet-peek .qo-nav { display: none; }
-
-/* Footer Book ala Gojek: menempel di bawah sheet saat terbuka —
-   chip kalender + tombol Pesan (label kiri, total kanan, panah).
-   Cara bayar + voucher tetap di atasnya di alur isi. */
-.qo-book-footer { position: sticky; bottom: 0; z-index: 4; display: flex; gap: 0.75rem; align-items: center; margin: 1rem -1.25rem -1.25rem; padding: 0.75rem 1.25rem 1.25rem; background: #fff; border-top: 1px solid var(--line); box-shadow: 0 -6px 18px rgba(15, 30, 61, 0.08); }
+/* Footer Book ala Gojek — PERMANEN di paling bawah layar (Andrea
+   11 Des 02:36 WIB): di luar sheet, menempel ke tepi bawah stage,
+   tidak pernah ikut bergeser/digulir bersama sheet. Chip kalender
+   + tombol Pesan (label kiri, total kanan, panah). */
+.qo-book-footer { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1150; display: flex; gap: 0.75rem; align-items: center; padding: 0.75rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom, 0px)); background: #fff; border-top: 1px solid var(--line); box-shadow: 0 -6px 18px rgba(15, 30, 61, 0.08); }
 .qo-book-cal { flex: none; width: 52px; height: 52px; border-radius: 50%; border: 1.5px solid var(--line); background: #fff; color: var(--blue1); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .qo-book-cal.on { background: var(--blue1); border-color: var(--blue1); color: #fff; }
 .qo-book-cal:disabled { opacity: 0.5; cursor: default; }
@@ -721,7 +716,13 @@ a.hl-row { border-bottom: 1px solid var(--line); }
 .qo-book-arrow { flex: none; width: 32px; height: 32px; border-radius: 50%; background: #fff; color: var(--blue1); display: inline-flex; align-items: center; justify-content: center; }
 .qo-uber--step4 .qo-map { position: absolute; inset: 0; height: auto; }
 .qo-uber--step4 .qo-map .order-map { height: 100%; }
-.qo-sheet--float { position: absolute; left: 0.75rem; right: 0.75rem; bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px)); z-index: 1100; margin: 0; transform: translateY(var(--qo-sheet-offset, 0px)); transition: transform 0.38s cubic-bezier(0.32, 0.72, 0.24, 1); will-change: transform; }
+/* Sheet langkah 4 FULL-BLEED (Andrea 11 Des 02:36 WIB): menempel
+   ke tepi kiri, kanan, dan bawah layar — tanpa celah kosong di
+   sekelilingnya seperti sebelumnya. Sudut atas tetap membulat,
+   sudut bawah rata dengan tepi layar. Padding bawah sebesar
+   tinggi footer Pesan permanen supaya isi sheet tidak tertutup
+   footer saat digulir sampai bawah. */
+.qo-sheet--float { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1100; margin: 0; transform: translateY(var(--qo-sheet-offset, 0px)); transition: transform 0.38s cubic-bezier(0.32, 0.72, 0.24, 1); will-change: transform; border-radius: 24px 24px 0 0; padding-bottom: calc(var(--qo-footer-h, 96px) + 1.25rem); }
 .qo-sheet--float.qo-sheet--dragging { transition: none; }
 /* Saat terbuka penuh, tinggi sheet dibatasi 10rem dari atas supaya
    gagang tetap di BAWAH kartu alamat dan bisa diketuk untuk
