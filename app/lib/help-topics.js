@@ -290,6 +290,10 @@ export const HELP_TOPICS = [
         q: "Peta apa yang dipakai website ini?",
         a: "Peta OpenStreetMap — gratis, tanpa kartu dan tanpa API key. Peta di Beranda, Pesan Cepat, dan dashboard memakai OpenStreetMap, dan tombol “Buka Rute di OpenStreetMap” membuka rute berkendara dari titik jemput ke tujuanmu.",
       },
+      {
+        q: "Di mana saya bisa membaca Ketentuan Layanan Tinulung?",
+        a: "Di halaman Ketentuan Layanan — tautannya ada di Profil, bagian Lainnya, pada baris “Ketentuan layanan”.",
+      },
     ],
   },
 ];

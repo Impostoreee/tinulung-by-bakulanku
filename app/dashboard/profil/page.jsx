@@ -514,7 +514,7 @@ export default function DashboardProfil() {
 
       <Section title="Lainnya">
         <Row icon="help" label="Bantuan & laporan" href="/tanya-jawab" />
-        <Row icon="receipt" label="Ketentuan layanan" href="/tanya-jawab" />
+        <Row icon="receipt" label="Ketentuan layanan" href="/ketentuan-layanan" />
         <Row icon="shield" label="Kebijakan privasi" href="/tanya-jawab" />
         <Row
           icon="trash"

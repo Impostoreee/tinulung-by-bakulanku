@@ -292,3 +292,34 @@ a.hl-row { border-bottom: 1px solid var(--line); }
 /* Kartu voucher yang tidak berlaku: digrey-kan. */
 .pv-card--off { background: #f4f6fb; }
 .pv-card--off .pv-card-disc { color: var(--muted); }
+
+/* ---- Ketentuan Layanan (10 Des 2026) ----
+   Halaman /ketentuan-layanan. Struktur 20 bagian mengikuti
+   halaman Syarat dan Ketentuan aplikasi ojek referensi — teks
+   ditulis baru untuk Tinulung. Biru Tinulung; tanpa merek/warna/
+   teks/logo/aset aplikasi lain. */
+.kl-page { padding-bottom: 1rem; font-size: 0.9375rem; line-height: 1.6; }
+/* Header putih: tombol kembali bundar + judul tengah (pola
+   .hl-head halaman Bantuan). */
+.kl-head {
+  display: flex; align-items: center; gap: 0.5rem;
+  margin: -1.5rem -1.25rem 0; padding: 1rem 1.25rem;
+  background: #fff; border-bottom: 1px solid var(--line);
+}
+.kl-back {
+  flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--ink); background: none; border: 0; cursor: pointer; padding: 0;
+}
+.kl-back:hover { text-decoration: none; background: #eef4ff; }
+.kl-title { flex: 1; min-width: 0; font-size: 1.25rem; margin: 0; text-align: center; }
+.kl-date { color: var(--muted); font-size: 0.875rem; margin: 1rem 0 0.5rem; }
+.kl-intro { margin: 0 0 0.75rem; }
+.kl-summary { margin: 0 0 1rem; padding-left: 1.25rem; }
+.kl-summary li { margin-bottom: 0.5rem; }
+.kl-section { margin-top: 1.5rem; }
+.kl-section h2 { font-size: 1.0625rem; font-weight: 700; margin: 0 0 0.5rem; }
+.kl-section p { margin: 0 0 0.75rem; }
+.kl-section ul { margin: 0 0 0.75rem; padding-left: 1.25rem; }
+.kl-section li { margin-bottom: 0.5rem; }
+.kl-section a { color: var(--blue1); font-weight: 600; }
