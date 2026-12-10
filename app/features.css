@@ -438,11 +438,17 @@ a.hl-row { border-bottom: 1px solid var(--line); }
    tengah, di atas latar putih. Pakai versi transparan teks gelap
    (public/tinulung-logo-lockup.png) — jangan versi berlatar putih. */
 .ao-lockup { width: 96px; height: auto; margin: 0.85rem auto 0; display: block; }
-/* Tautan kembali ke sambutan di atas form lama. */
+/* Header form lama: tombol kembali + logo mark kecil di tengah.
+   Sebelumnya tombol kembali (inline-flex) dan <img class="auth-logo">
+   96px adalah saudara inline — keduanya muat dalam satu baris 390px,
+   jadi logo mendarat di kanan atas dan tombol terdorong ke bawah-kiri
+   (screenshot HP 10 Des 20:40 WIB). Kini tombol jadi baris flex
+   sendiri (rata kiri) dan logo mark 60px di tengah di atas judul. */
 .ao-form-back {
-  display: inline-flex; align-items: center; gap: 0.35rem;
-  margin-bottom: 0.5rem; min-height: 44px;
+  display: flex; align-items: center; gap: 0.35rem;
+  margin-bottom: 0.25rem; min-height: 44px;
 }
+.ao-form-logo { width: 60px; height: 60px; display: block; margin: 0.25rem auto 0.5rem; }
 /* ---- Layar "Masukkan nomor HP" ---- */
 .ao-phone { text-align: left; }
 .ao-phone-top { display: flex; align-items: center; justify-content: space-between; }
