@@ -18,17 +18,18 @@ const CAR_BASE = SERVICES.find((s) => s.id === "hemat")?.base ?? 11000;
 
 // Bagian interaktif Beranda (10 Des 2026, hero banner gaya
 // screenshot Gojek Andrea 17:45 WIB — yang ditiru hanya KOMPOSISI
-// & GAYANYA (foto latar full-bleed + pencarian menumpuk di atas +
-// badge logo + 3 kartu putih di bawah); foto banner buatan Tinulung
-// sendiri (public/hero-banner.jpg), badge memakai wordmark Tinulung
-// yang sudah ada, warna tetap biru Bakulanku, tanpa aset/merek ojek
-// lain, tanpa angka promo karangan):
-//   1. hero banner: foto latar + kolom pencarian pill menumpuk di
-//      atas (AddressInput, saran Nominatim + alamat tersimpan —
-//      pilih saran membuka /pesan-cepat dengan tujuan terisi,
-//      dest-only, lihat parseRoute di app/pesan-cepat/page.jsx)
-//      + badge wordmark putih di kanan + 3 kartu layanan menumpuk
-//      di bawah (T-Bike "Mulai Rp5.000", T-Car "Mulai Rp11.000",
+// & GAYANYA (ilustrasi latar full-bleed + pencarian menumpuk di
+// atas + 3 kartu putih di bawah); ilustrasi banner dari Andrea
+// sendiri (public/hero-banner.jpg, 18:24 WIB), tanpa badge
+// wordmark di hero (logo tetap ada di header), warna tetap biru
+// Bakulanku, tanpa aset/merek ojek lain, tanpa angka promo
+// karangan):
+//   1. hero banner: ilustrasi latar + kolom pencarian pill
+//      menumpuk di atas (AddressInput, saran Nominatim + alamat
+//      tersimpan — pilih saran membuka /pesan-cepat dengan tujuan
+//      terisi, dest-only, lihat parseRoute di
+//      app/pesan-cepat/page.jsx) + 3 kartu layanan menumpuk di
+//      bawah (T-Bike "Mulai Rp5.000", T-Car "Mulai Rp11.000",
 //      T-Food "Segera", tidak bisa diklik);
 //   2. kartu baris kedua: 5 ikon bundar — T-Delivere, T-Mart,
 //      T-Shop, Cek tarif, Lainnya (bottom sheet, pola .qo-overlay /
@@ -137,26 +138,19 @@ export default function BerandaHome() {
 
   return (
     <>
-      {/* 1. Hero banner: foto latar full-bleed + kolom pencarian
-          pill putih menumpuk di atas + badge wordmark Tinulung di
-          kanan + 3 kartu layanan putih menumpuk di bawah banner. */}
+      {/* 1. Hero banner: ilustrasi latar full-bleed + kolom pencarian
+          pill putih menumpuk di atas + 3 kartu layanan putih
+          menumpuk di bawah banner. Tanpa badge wordmark di hero
+          (logo tetap ada di header). */}
       <section className="hb-banner" aria-label="Pesan Tinulung">
         <div className="hb-banner-media">
           <Image
             src="/hero-banner.jpg"
-            alt="Pengendara motor Tinulung di jalan kota yang cerah"
+            alt="Ilustrasi pengendara motor dan mobil Tinulung di jalan kota"
             fill
             sizes="(max-width: 600px) 100vw, 600px"
             priority
           />
-          <div className="hb-banner-badge">
-            <Image
-              src="/tinulung-wordmark.png"
-              alt="Tinulung"
-              width={106}
-              height={40}
-            />
-          </div>
         </div>
         <form className="hb-search hb-banner-search" onSubmit={onSearchSubmit} role="search">
           <AddressInput

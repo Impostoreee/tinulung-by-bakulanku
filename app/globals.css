@@ -1714,28 +1714,29 @@ button.pf-row:hover { background: #f8fbff; }
 }
 
 /* 2. Hero banner gaya screenshot Gojek (KOMPOSISI & GAYA saja —
-   foto latar Tinulung sendiri, badge wordmark Tinulung, kartu biru
-   Tinulung; tanpa aset/merek Gojek, tanpa angka promo karangan):
-   foto full-bleed + kolom pencarian pill menumpuk di atas + badge
-   wordmark putih di kanan + 3 kartu putih menumpuk di bawah banner.
+   ilustrasi latar dari Andrea sendiri, kartu biru Tinulung;
+   tanpa aset/merek Gojek, tanpa angka promo karangan, tanpa
+   badge wordmark di hero — logo tetap ada di header):
+   ilustrasi full-bleed + kolom pencarian pill menumpuk di atas
+   + 3 kartu putih menumpuk di bawah banner.
    Pencarian menumpuk di ATAS foto (bukan di atas kartu), jadi
    .hb-banner-search diposisikan absolut di dalam section; dropdown
    saran AddressInput tetap tampil di atas foto (z-index 3) karena
    section tidak memakai overflow: hidden — yang terpotong sudutnya
-   hanya .hb-banner-media. */
+   hanya .hb-banner-media. Peneduh tipis di atas media
+   (.hb-banner-media::after) membantu kolom pencarian tetap
+   terbaca di atas ilustrasi yang ramai, tanpa menutupi gambar. */
 .hb-banner { position: relative; margin-bottom: 1rem; }
 .hb-banner-media {
   position: relative; aspect-ratio: 16 / 10; border-radius: 28px;
   overflow: hidden; background: #bcd9f7;
 }
 .hb-banner-media > img { object-fit: cover; }
-.hb-banner-badge {
-  position: absolute; top: 4.75rem; right: 0.75rem; z-index: 2;
-  background: #fff; border-radius: 14px; padding: 0.45rem 0.7rem;
-  box-shadow: 0 4px 14px rgba(15, 30, 61, 0.25);
-  display: flex; align-items: center;
+.hb-banner-media::after {
+  content: ""; position: absolute; top: 0; left: 0; right: 0;
+  height: 4.5rem; z-index: 1; pointer-events: none;
+  background: linear-gradient(rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0));
 }
-.hb-banner-badge img { display: block; width: 106px; height: auto; }
 .hb-banner-search {
   position: absolute; top: 0.75rem; left: 0.75rem; right: 0.75rem;
   z-index: 3; margin-bottom: 0;
