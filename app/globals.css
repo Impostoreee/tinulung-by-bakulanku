@@ -86,9 +86,12 @@ p { color: var(--muted); line-height: 1.6; }
 .main { flex: 1; min-width: 0; }
 /* Header sticky berlatar SOLID putih (bukan translusen): isi halaman
    yang digulir tidak boleh terlihat menembus dan bertabrakan dengan
-   tombol Masuk/Daftar di header (laporan HP 10 Des 2026). */
+   tombol Masuk/Daftar di header (laporan HP 10 Des 2026).
+   z-index 1200 — HARUS di atas pane/kontrol Leaflet (400–1000):
+   saat halaman digulir, peta pernah menutupi header karena
+   z-index header lama (20) kalah dari Leaflet. */
 .topbar {
-  position: sticky; top: 0; z-index: 20; background: #fff;
+  position: sticky; top: 0; z-index: 1200; background: #fff;
   border-bottom: 1px solid var(--line);
   display: flex; align-items: center; gap: 1rem; padding: 0.75rem 1.25rem;
 }
@@ -228,7 +231,7 @@ p { color: var(--muted); line-height: 1.6; }
 .how-steps .step { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 1.25rem; }
 .how-steps .step h3 { margin: 0.35rem 0 0.35rem; }
 .how-steps .step p { margin: 0; }
-.map-wrap { border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: #dfe9f7; }
+.map-wrap { border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: #dfe9f7; isolation: isolate; }
 .map-wrap .osm-map { display: block; width: 100%; border: 0; }
 .map-wrap .osm-map .leaflet-container { font: inherit; }
 /* Saran alamat Nominatim (OpenStreetMap) — dropdown di bawah input. */
@@ -334,9 +337,12 @@ p { color: var(--muted); line-height: 1.6; }
    lebar menempel di bawah, latar navy gelap solid, garis tipis di
    atas, 5 kolom sama lebar, ikon di atas + label kecil di bawah,
    item aktif biru terang tebal, sisanya abu-abu kebiruan redup,
-   tanpa tombol tengah menonjol dan tanpa badge. */
+   tanpa tombol tengah menonjol dan tanpa badge.
+   z-index 1200 — HARUS di atas pane/kontrol Leaflet (400–1000):
+   laporan HP 10 Des 2026: saat halaman digulir, peta menutupi menu
+   bawah karena z-index lama (30) kalah dari Leaflet. */
 .bottomnav {
-  display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+  display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1200;
   background: #0c1b3f; border-top: 1px solid rgba(255, 255, 255, 0.12);
   padding: 0.5rem 0 calc(0.5rem + env(safe-area-inset-bottom));
 }
@@ -360,12 +366,12 @@ p { color: var(--muted); line-height: 1.6; }
    jadi fixed di sini benar-benar terhadap viewport — overlay menutupi
    SELURUH layar termasuk topbar, dan drawer full-height. */
 .drawer-overlay {
-  position: fixed; inset: 0; z-index: 60;
+  position: fixed; inset: 0; z-index: 1300;
   width: 100vw; height: 100vh; height: 100dvh;
   background: rgba(12, 27, 63, 0.55);
 }
 .drawer {
-  position: fixed; z-index: 70; left: 0; top: 0; bottom: 0;
+  position: fixed; z-index: 1400; left: 0; top: 0; bottom: 0;
   width: 300px; max-width: 84vw; height: 100vh; height: 100dvh;
   background: #0c1b3f; color: #dbe6ff;
   padding: 0 1rem 1.25rem; display: flex; flex-direction: column;
@@ -447,9 +453,13 @@ p { color: var(--muted); line-height: 1.6; }
 .wallet-logo { width: 56px; height: 56px; }
 
 /* Sheet pesan ala dashboard Nujek: peta full-width di atas, sheet
-   "Mau ke mana?" menumpuk di bawahnya seperti bottom sheet. */
+   "Mau ke mana?" menumpuk di bawahnya seperti bottom sheet.
+   isolation: isolate pada wadah peta — z-index internal Leaflet
+   (pane 400, marker 600, kontrol 1000) TERKURUNG di dalam kotak
+   peta dan tidak bisa lagi menutupi menu bawah/header/drawer saat
+   halaman digulir, apa pun z-index di dalam peta. */
 .order-nujek { display: block; }
-.order-map { position: relative; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: #dfe9f7; }
+.order-map { position: relative; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: #dfe9f7; isolation: isolate; }
 .order-map .osm-map { display: block; width: 100%; border: 0; }
 .order-map .osm-map .leaflet-container { font: inherit; }
 .map-tools { position: absolute; top: 0.75rem; right: 0.75rem; z-index: 500; display: flex; gap: 0.5rem; }
@@ -463,10 +473,13 @@ p { color: var(--muted); line-height: 1.6; }
 .history-list button { display: block; width: 100%; text-align: left; background: #fff; border: 0; border-bottom: 1px solid #eef2f9; padding: 0.55rem 0.25rem; font: inherit; font-size: 0.92rem; cursor: pointer; color: var(--ink); }
 .history-list button:last-child { border-bottom: 0; }
 .history-list button:hover { color: var(--blue1); }
-.order-sheet { position: relative; z-index: 10; margin-top: -0.75rem; border-radius: 20px 20px 18px 18px; box-shadow: 0 -4px 20px rgba(15, 30, 61, 0.1); padding-top: 1.5rem; }
-/* Sheet sebelumnya ditarik -2.5rem ke atas kartu peta sehingga judul
-   "Mau ke mana?" terpotong tepi kartu peta di viewport HP. */
-.osm-map-wrap { position: relative; overflow: hidden; }
+.order-sheet { position: relative; z-index: 10; margin-top: 0; border-radius: 20px 20px 18px 18px; box-shadow: 0 -4px 20px rgba(15, 30, 61, 0.1); padding-top: 1.5rem; }
+/* Sheet TIDAK lagi ditarik menumpuk ke atas peta: margin-top -0.75rem
+   dulu menutupi 12px tepi bawah peta, termasuk bagian bawah baris
+   atribusi Leaflet/OpenStreetMap. Dengan margin 0, atribusi terlihat
+   penuh; tampilan bottom sheet tetap terjaga lewat sudut atas
+   membulat + bayangan. */
+.osm-map-wrap { position: relative; overflow: hidden; isolation: isolate; }
 .osm-map-wrap .osm-map { display: block; width: 100%; border: 0; }
 .osm-loading, .osm-failed { position: absolute; inset: 0; z-index: 400; display: flex; flex-direction: column; gap: 0.6rem; align-items: center; justify-content: center; background: #dfe9f7; color: var(--blue1); font-weight: 600; font-size: 0.95rem; text-align: center; padding: 1rem; }
 .osm-loading .osm-spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid #b9cdf3; border-top-color: var(--blue1); animation: osm-spin 0.8s linear infinite; }
@@ -825,6 +838,12 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
 }
 
 @media (max-width: 640px) {
+  /* Peta order di HP kecil dipendekkan lagi (240px -> 200px, khusus
+     mobile — website ini khusus HP): judul + kolom jemput/tujuan di
+     sheet "Mau ke mana?" lebih cepat mengintip di bawah lipatan,
+     jadi form terjangkau tanpa menggulir jauh melewati peta. Peta
+     tetap cukup tinggi untuk melihat jalan + mengetuk titik. */
+  .order-nujek .osm-map-wrap { height: 200px !important; }
   /* Kartu layanan di HP membungkus ke dua baris: ikon + teks di baris
      pertama, harga + tombol di baris kedua. Pill status tidak lagi
      menutupi catatan harga, dan nama layanan tidak patah di hubung. */
