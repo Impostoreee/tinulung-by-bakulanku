@@ -8,27 +8,40 @@ import ServiceIcon from "./ServiceIcon";
 import { fetchSavedPlaces } from "./savedPlaces";
 import { getSession, getBalance } from "../lib/dashboard";
 import { apiFetch, customerHeaders } from "../lib/tinulung-api";
-import { rupiah } from "../lib/fares";
+import { rupiah, SERVICES } from "../lib/fares";
 
-// Bagian interaktif Beranda (10 Des 2026, mengikuti screenshot
-// Andrea 17:34 WIB — yang ditiru hanya TATA LETAK & ALURNYA,
-// warna tetap biru Bakulanku, tanpa aset/merek ojek lain):
-//   1. kolom pencarian pill "Mau diantar ke mana?" (AddressInput,
-//      saran Nominatim + alamat tersimpan) — pilih saran membuka
-//      /pesan-cepat dengan tujuan terisi (dest-only, lihat
-//      parseRoute di app/pesan-cepat/page.jsx);
-//   2. kartu hero biru muda: judul + tiga foto lingkaran lokal
-//      (public/hero-motor.jpg, hero-mobil.jpg, hero-makanan.jpg)
-//      + "Tarif jelas dari awal" + tombol "Pesan sekarang";
-//   3. baris 3 ubin putih: T-Bike, T-Car, T-Food (Segera, tidak
-//      bisa diklik, lingkaran ikon kuning pucat);
-//   4. kartu baris kedua: 5 ikon bundar — T-Delivere, T-Mart,
+// Tarif dasar ASLI untuk badge kartu hero (dari konstanta tarif
+// klien yang sama seperti kalkulator — bukan angka promo):
+// T-Bike (motor) Rp5.000, T-Car Hemat Rp11.000.
+const BIKE_BASE = SERVICES.find((s) => s.id === "motor")?.base ?? 5000;
+const CAR_BASE = SERVICES.find((s) => s.id === "hemat")?.base ?? 11000;
+
+// Bagian interaktif Beranda (10 Des 2026, hero banner gaya
+// screenshot Gojek Andrea 17:45 WIB — yang ditiru hanya KOMPOSISI
+// & GAYANYA (foto latar full-bleed + pencarian menumpuk di atas +
+// badge logo + 3 kartu putih di bawah); foto banner buatan Tinulung
+// sendiri (public/hero-banner.jpg), badge memakai wordmark Tinulung
+// yang sudah ada, warna tetap biru Bakulanku, tanpa aset/merek ojek
+// lain, tanpa angka promo karangan):
+//   1. hero banner: foto latar + kolom pencarian pill menumpuk di
+//      atas (AddressInput, saran Nominatim + alamat tersimpan —
+//      pilih saran membuka /pesan-cepat dengan tujuan terisi,
+//      dest-only, lihat parseRoute di app/pesan-cepat/page.jsx)
+//      + badge wordmark putih di kanan + 3 kartu layanan menumpuk
+//      di bawah (T-Bike "Mulai Rp5.000", T-Car "Mulai Rp11.000",
+//      T-Food "Segera", tidak bisa diklik);
+//   2. kartu baris kedua: 5 ikon bundar — T-Delivere, T-Mart,
 //      T-Shop, Cek tarif, Lainnya (bottom sheet, pola .qo-overlay /
 //      .qo-dialog yang sama seperti dialog penumpang QuickOrder);
-//   5. kartu Saldo: saldo ASLI dari GET /api/tinulung/wallet
+//   3. kartu Saldo: saldo ASLI dari GET /api/tinulung/wallet
 //      (pola yang sama seperti halaman Dompet: gagal -> saldo
 //      perangkat getBalance() + catatan jujur; belum masuk ->
 //      ajakan masuk, bukan angka contoh).
+// Kartu hero lama (judul + 3 foto lingkaran + "Pesan sekarang") dan
+// 3 ubin lama SUDAH DIGANTI hero banner ini (10 Des 2026) — judul
+// "Ke mana aja, ada Tinulung yang antar." tidak lagi tampil sebagai
+// judul besar hero. Foto hero lama (hero-motor/mobil/makanan.jpg)
+// tetap di repo, tidak dipakai lagi di Beranda.
 // File ini client component; app/beranda/page.jsx tetap server
 // (metadata) dan me-render komponen ini + bagian statis.
 export default function BerandaHome() {
@@ -124,73 +137,60 @@ export default function BerandaHome() {
 
   return (
     <>
-      {/* 1. Kolom pencarian pill putih "Mau diantar ke mana?" */}
-      <form className="hb-search" onSubmit={onSearchSubmit} role="search">
-        <AddressInput
-          label="Mau diantar ke mana?"
-          ariaLabel="Mau diantar ke mana?"
-          value={query}
-          onChange={setQuery}
-          onSelect={onPickSuggestion}
-          placeholder="Mau diantar ke mana?"
-          icon="pin"
-          saved={savedPlaces}
-          onSavedSelect={onPickSaved}
-        />
-      </form>
-
-      {/* 2. Kartu hero biru muda + tiga foto lingkaran. */}
-      <section className="hb-hero" aria-label="Tinulung antar ke mana saja">
-        <h1>Ke mana aja, ada Tinulung yang antar.</h1>
-        <div className="hb-hero-photos">
+      {/* 1. Hero banner: foto latar full-bleed + kolom pencarian
+          pill putih menumpuk di atas + badge wordmark Tinulung di
+          kanan + 3 kartu layanan putih menumpuk di bawah banner. */}
+      <section className="hb-banner" aria-label="Pesan Tinulung">
+        <div className="hb-banner-media">
           <Image
-            src="/hero-motor.jpg"
-            alt="Pengendara motor di jalan kota"
-            width={176}
-            height={176}
-            className="hb-hero-photo"
+            src="/hero-banner.jpg"
+            alt="Pengendara motor Tinulung di jalan kota yang cerah"
+            fill
+            sizes="(max-width: 600px) 100vw, 600px"
+            priority
           />
-          <Image
-            src="/hero-mobil.jpg"
-            alt="Mobil di jalan berpohon"
-            width={176}
-            height={176}
-            className="hb-hero-photo"
-          />
-          <Image
-            src="/hero-makanan.jpg"
-            alt="Aneka hidangan antar"
-            width={176}
-            height={176}
-            className="hb-hero-photo"
-          />
+          <div className="hb-banner-badge">
+            <Image
+              src="/tinulung-wordmark.png"
+              alt="Tinulung"
+              width={106}
+              height={40}
+            />
+          </div>
         </div>
-        <div className="hb-hero-foot">
-          <p>Tarif jelas dari awal</p>
-          <Link className="btn" href="/pesan-cepat">Pesan sekarang</Link>
+        <form className="hb-search hb-banner-search" onSubmit={onSearchSubmit} role="search">
+          <AddressInput
+            label="Mau diantar ke mana?"
+            ariaLabel="Mau diantar ke mana?"
+            value={query}
+            onChange={setQuery}
+            onSelect={onPickSuggestion}
+            placeholder="Mau diantar ke mana?"
+            icon="pin"
+            saved={savedPlaces}
+            onSavedSelect={onPickSaved}
+          />
+        </form>
+        <div className="hb-cards">
+          <Link className="hb-card" href="/pesan-cepat?service=motor" aria-label="Pesan T-Bike">
+            <span className="hb-card-icon"><ServiceIcon name="motor" size={34} /></span>
+            <span className="hb-card-badge">Mulai {rupiah(BIKE_BASE)}</span>
+            <span className="hb-card-name">T-Bike</span>
+          </Link>
+          <Link className="hb-card" href="/pesan-cepat?service=hemat" aria-label="Pesan T-Car">
+            <span className="hb-card-icon"><ServiceIcon name="car" size={34} /></span>
+            <span className="hb-card-badge">Mulai {rupiah(CAR_BASE)}</span>
+            <span className="hb-card-name">T-Car</span>
+          </Link>
+          <div className="hb-card disabled" aria-disabled="true">
+            <span className="hb-card-icon hb-card-icon-soon"><ServiceIcon name="food" size={34} /></span>
+            <span className="hb-card-badge hb-card-badge-soon">Segera</span>
+            <span className="hb-card-name">T-Food</span>
+          </div>
         </div>
       </section>
 
-      {/* 3. Baris ubin: T-Bike, T-Car, T-Food (Segera, tidak bisa diklik). */}
-      <div className="hb-tiles">
-        <Link className="hb-tile" href="/pesan-cepat?service=motor" aria-label="Pesan T-Bike">
-          <span className="hb-tile-icon"><ServiceIcon name="motor" size={30} /></span>
-          <span className="hb-tile-name">T-Bike</span>
-          <span className="hb-tile-sub">Naik motor</span>
-        </Link>
-        <Link className="hb-tile" href="/pesan-cepat?service=hemat" aria-label="Pesan T-Car">
-          <span className="hb-tile-icon"><ServiceIcon name="car" size={30} /></span>
-          <span className="hb-tile-name">T-Car</span>
-          <span className="hb-tile-sub">Naik mobil</span>
-        </Link>
-        <div className="hb-tile disabled" aria-disabled="true">
-          <span className="hb-tile-icon hb-tile-icon-soon"><ServiceIcon name="food" size={30} /></span>
-          <span className="hb-tile-name">T-Food</span>
-          <span className="hb-tile-sub">Segera</span>
-        </div>
-      </div>
-
-      {/* 4. Kartu baris kedua: 5 ikon bundar. */}
+      {/* 2. Kartu baris kedua: 5 ikon bundar. */}
       <div className="hb-row2">
         <Link className="hb-mini" href="/pesan-cepat?service=dmotor" aria-label="Pesan T-Delivere">
           <span className="hb-mini-icon"><ServiceIcon name="box" size={26} /></span>
@@ -251,7 +251,7 @@ export default function BerandaHome() {
         </div>
       )}
 
-      {/* 5. Kartu Saldo (putih): saldo asli, bukan angka contoh. */}
+      {/* 3. Kartu Saldo (putih): saldo asli, bukan angka contoh. */}
       <section className="hb-wallet" aria-label="Saldo Bakulanku">
         <p className="hb-wallet-label">
           <ServiceIcon name="wallet" size={22} /> Saldo Bakulanku
