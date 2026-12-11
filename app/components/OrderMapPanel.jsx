@@ -32,6 +32,12 @@ import { useTheme } from "./ThemeProvider";
 //   (langkah 4 + pemilih titik di peta) atas permintaan Andrea
 //   11 Des 01:35 WIB. (Dulu darkOnly berarti "hanya Gelap tanpa
 //   Riwayat"; kini Riwayat sudah dihapus, jadi keduanya sama.)
+// - locate: { state: "idle" | "loading", onClick, label } | null —
+//   tombol akuratkan lokasi (ikon target, Andrea 11 Des 19:09 WIB)
+//   di bawah tombol bulan; hanya wizard yang mengisinya, form
+//   dashboard tidak berubah.
+// - accuracyCircle / focusPoint: diteruskan ke TomTomMap (lingkaran
+//   radius akurasi GPS + geser/zoom ke titik jemput presisi).
 export default function OrderMapPanel({
   pickupPlace,
   destPlace,
@@ -45,6 +51,9 @@ export default function OrderMapPanel({
   showTools = true,
   darkOnly = false,
   fitPadding,
+  locate = null,
+  accuracyCircle = null,
+  focusPoint = null,
 }) {
   const { t } = useLanguage();
   const { theme } = useTheme();
@@ -114,9 +123,11 @@ export default function OrderMapPanel({
         onMapClick={handleMapClick}
         fitPadding={fitPadding}
         onlineDrivers={onlineDrivers}
+        accuracyCircle={accuracyCircle}
+        focusPoint={focusPoint}
       />
       {(showTools || darkOnly) && (
-        <div className="map-tools">
+        <div className={`map-tools${locate ? " map-tools--stack" : ""}`}>
           {/* Tombol Gelap ikon saja, tanpa teks (Andrea 11 Des 03:02 WIB):
               bulat 44px, ikon bulan/matahari; posisinya diatur CSS tepat
               di bawah kartu alamat, pojok kanan bawah kartu. */}
@@ -130,6 +141,25 @@ export default function OrderMapPanel({
           >
             <ServiceIcon name={dark ? "sun" : "moon"} size={20} />
           </button>
+          {/* Tombol akuratkan lokasi (Andrea 11 Des 19:09 WIB): ikon
+              target yang sama dengan tombol lokasi layar trip,
+              lingkaran putih 44px biru Tinulung di bawah tombol
+              bulan. Diketuk -> GPS akurasi tinggi memperbarui titik
+              jemput (logika di QuickOrder). Saat memuat ikon
+              berdenyut dan tombol nonaktif. */}
+          {locate && (
+            <button
+              type="button"
+              className={`map-tool-btn map-tool-btn--icon map-tool-btn--locate${locate.state === "loading" ? " is-loading" : ""}`}
+              onClick={locate.onClick}
+              disabled={locate.state === "loading"}
+              title={locate.label}
+              aria-label={locate.label}
+              aria-busy={locate.state === "loading"}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="8" /></svg>
+            </button>
+          )}
         </div>
       )}
       {pickMode && (

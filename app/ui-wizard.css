@@ -1159,3 +1159,50 @@ main.content.content-booking:not(.content-admin) .qo-schedule {
   content: ""; position: absolute; inset: -11px -2px;
 }
 .wz-route-card { border-radius: 20px; }
+
+/* Tombol akuratkan lokasi + keterangan akurasi GPS (Andrea 11 Des
+   19:09 WIB: "tambahkan juga icon keakuratan lokasi biar tidak
+   salah titik jemput"). Tombol target lingkaran putih 44px biru
+   Tinulung bertumpuk di bawah tombol bulan, sejajar tepi kanan
+   16px langkah 4; ikon sama dengan tombol lokasi layar trip.
+   Chip status: "Akurasi ±X m" asli dari GPS / peringatan akurasi
+   buruk / pesan gagal — pill kecil di bawah kartu alamat kiri,
+   tidak menutupi kolom kontrol kanan, sheet, atau rute. */
+.order-map .map-tools--stack {
+  flex-direction: column; align-items: flex-end;
+}
+.order-map .map-tool-btn--locate { color: var(--blue1); }
+.order-map .map-tool-btn--locate:disabled { opacity: .75; cursor: default; }
+.order-map .map-tool-btn--locate.is-loading svg {
+  animation: qo-locate-pulse 1s ease-in-out infinite;
+}
+@keyframes qo-locate-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .45; transform: scale(.88); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .order-map .map-tool-btn--locate.is-loading svg { animation: none; }
+}
+.qo-locate-status {
+  margin: 0; padding: .45rem .7rem;
+  background: var(--card); color: var(--ink);
+  border-radius: 18px; box-shadow: 0 4px 18px rgba(12, 27, 63, .14);
+  font-size: .75rem; font-weight: 600; line-height: 1.35;
+  pointer-events: none;
+}
+.qo-locate-status--map {
+  position: absolute; z-index: 1140;
+  left: 1rem; max-width: calc(100% - 5.5rem);
+  top: calc(1rem + env(safe-area-inset-top, 0px) + var(--qo-addr-h, 4.25rem) + .6rem);
+}
+.qo-locate-status--picker {
+  position: absolute; z-index: 10;
+  left: 1rem; max-width: calc(100% - 5.5rem);
+  bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+}
+.qo-locate-status--inline {
+  display: inline-block; margin-top: .75rem; pointer-events: auto;
+}
+.qo-locate-status--poor, .qo-locate-status--error { color: #b45309; }
+html[data-theme="dark"] .qo-locate-status--poor,
+html[data-theme="dark"] .qo-locate-status--error { color: #fbbf24; }
