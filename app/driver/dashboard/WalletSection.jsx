@@ -6,11 +6,11 @@ import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
 
 // Dua kantong saldo driver di tab Pendapatan (koreksi Andrea
-// 11 Des 2026): Dompet (top up + penghasilan, bisa ditarik) dan
+// 11 Des 2026): Saldo (top up + penghasilan, bisa ditarik) dan
 // Saldo bonus (tidak bisa ditarik, hanya untuk potongan order).
 // Angka dari GET /drivers/me/earnings (wallet, bonus, promo).
 // Top up: POST /drivers/me/deposit-topup {amount, idempotency_key}
-// dari Saldo akun yang sama, masuk ke Dompet; top up QRIS menyusul.
+// dari saldo akun yang sama, masuk ke Saldo; top up QRIS menyusul.
 // Umpan balik lewat bubble toast dashboard (onNotify); tanpa
 // onNotify jatuh ke teks inline. onChanged memuat ulang earnings.
 const TOPUP_PRESETS = [10000, 25000, 50000, 100000];
@@ -91,7 +91,6 @@ export default function WalletSection({ earnings = null, onNotify = null, onChan
           <span className="drv2-pocket-amount">
             {wallet != null ? rupiah(wallet) : "—"}
           </span>
-          <span className="drv2-pocket-sub">{td("drv.bal.walletSub")}</span>
         </div>
         <div className="drv2-pocket">
           <span className="drv2-pocket-head">
@@ -101,7 +100,6 @@ export default function WalletSection({ earnings = null, onNotify = null, onChan
           <span className="drv2-pocket-amount">
             {bonus != null ? rupiah(bonus) : "—"}
           </span>
-          <span className="drv2-pocket-sub">{td("drv.bal.bonusSub")}</span>
         </div>
       </div>
       <p className="drv2-pay-note">{td("drv.bal.requirement")}</p>

@@ -359,7 +359,7 @@ function EarningsPanel({ earnings, earningsError, trips, td, lang, onBack, onNot
             jadi driver tetap bisa meminta penarikan walau ringkasan
             ledger earnings gagal dimuat. Grid ringkasannya memakai
             earnings bila ada. */}
-        {/* Dua kantong saldo + top up Dompet (11 Des 2026), di luar
+        {/* Dua kantong saldo + top up Saldo (11 Des 2026), di luar
             blok earnings supaya top up tetap terjangkau walau
             ringkasan earnings gagal dimuat (angka kantong "—"). */}
         <WalletSection earnings={earnings} onNotify={onNotify} onChanged={onRefresh} />
@@ -910,7 +910,7 @@ export default function DriverDashboard() {
         showBubble(td("drv.trip.arrivedBubble"));
       } else if (nextStatus === "COMPLETED") {
         // Respons complete mungkin membawa cash_commission (potongan
-        // Tunai dari Saldo bonus/Dompet) — simpan untuk ringkasan.
+        // Tunai dari Saldo bonus/Saldo) — simpan untuk ringkasan.
         const cashCommission =
           r.data?.cash_commission || r.data?.order?.cash_commission || null;
         setCompletedOrder({
@@ -1365,7 +1365,7 @@ export default function DriverDashboard() {
                   <p className="drv2-share-amount">{sheetShare != null ? rupiah(sheetShare) : "—"}</p>
                   {(() => {
                     // Potongan pada ringkasan selesai: Tunai diambil
-                    // dari Saldo bonus dulu baru Dompet
+                    // dari Saldo bonus dulu baru Saldo
                     // (cash_commission dari respons complete);
                     // Saldo/QRIS sudah termasuk pembayaran pelanggan.
                     const cc = sheetOrder.cash_commission;

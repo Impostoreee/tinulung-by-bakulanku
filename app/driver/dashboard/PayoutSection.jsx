@@ -9,8 +9,8 @@ import { driverDict } from "../../lib/i18n/driver";
 // Pendapatan dashboard driver. Driver mengisi jumlah + rekening
 // bank; permintaan diproses admin (transfer bank manual di luar
 // aplikasi, lalu admin menandai dibayar — saldo terpotong saat itu).
-// Aturan: min Rp25.000, maks = Dompet saat ini (dua kantong saldo,
-// 11 Des 2026: penarikan hanya dari Dompet — Saldo bonus tidak ikut
+// Aturan: min Rp25.000, maks = Saldo saat ini (dua kantong saldo,
+// 11 Des 2026: penarikan hanya dari Saldo — Saldo bonus tidak ikut
 // terhitung), hanya satu permintaan aktif (REQUESTED) dalam satu
 // waktu. Bisa ditarik = earnings.withdrawable (= wallet); fallback
 // balance_payable dari GET payouts bila earnings belum termuat.

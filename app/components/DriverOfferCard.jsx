@@ -263,7 +263,7 @@ export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, 
   const minutes = minutesRaw != null && Number(minutesRaw) > 0 ? Math.round(Number(minutesRaw)) : null;
   const payLabel = paymentChipLabel(o.payment_method, td);
   // Syarat saldo driver (11 Des 2026): potongan Tinulung + status
-  // Dompet+Saldo bonus cukup/tidak dari payload tawaran. Field lama
+  // Saldo+Saldo bonus cukup/tidak dari payload tawaran. Field lama
   // tanpa can_accept = perilaku lama (Terima aktif).
   const commission =
     o.commission_due != null && Number.isFinite(Number(o.commission_due))
