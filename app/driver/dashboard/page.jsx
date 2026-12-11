@@ -4,7 +4,7 @@ import Link from "next/link";
 import { rupiah, orderNeedsPhotos, orderIsPassenger } from "../../lib/fares";
 import {
   apiFetch, getDriverSession, setDriverSession,
-  statusLabel, formatDateTime, driverHeaders,
+  statusLabel, formatDateTime, driverHeaders, DRIVER_DOC_TYPES,
 } from "../../lib/tinulung-api";
 import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
@@ -153,7 +153,7 @@ export default function DriverDashboard() {
   const [loading, setLoading] = useState(false);
   const [apiDown, setApiDown] = useState(false);
   const [msg, setMsg] = useState("");
-  const [tab, setTab] = useState("beranda"); // "beranda" (peta) | "pendapatan" | "pesan"
+  const [tab, setTab] = useState("beranda"); // "beranda" (peta) | "pendapatan" | "pesan" | "akun"
   const [mapDark, setMapDark] = useState(false);
   // Tab Pesan: daftar percakapan driver–penumpang (GET /drivers/me/chats)
   // + percakapan yang sedang dibuka (OrderChat untuk order itu).
@@ -163,6 +163,18 @@ export default function DriverDashboard() {
   const [openChatOrderId, setOpenChatOrderId] = useState(null);
   const openChat = chats.find((c) => c.order_id === openChatOrderId) || null;
   const totalUnread = chats.reduce((n, c) => n + (c.unread_count || 0), 0);
+  // Halaman Akun (ketuk avatar): "menu" | "edit" | "settings" | "status" | "invite" | "checkapp".
+  const [accountView, setAccountView] = useState("menu");
+  const [facePhotoUrl, setFacePhotoUrl] = useState(null); // FOTO_WAJAH terbaru (download_url)
+  const [docsLatest, setDocsLatest] = useState({}); // type -> dokumen terbaru (Status akun)
+  const [driverStatus, setDriverStatus] = useState("");
+  const [editName, setEditName] = useState("");
+  const [editBrand, setEditBrand] = useState("");
+  const [editPlate, setEditPlate] = useState("");
+  const [editCategory, setEditCategory] = useState("standard");
+  const [editSaving, setEditSaving] = useState(false);
+  const [editMsg, setEditMsg] = useState("");
+  const [inviteMsg, setInviteMsg] = useState("");
   // Posisi driver untuk pin di peta (useMemo supaya objeknya stabil —
   // TomTomMap menggambar ulang marker tiap objek pickup berubah).
   const driverPos = useMemo(
@@ -190,11 +202,12 @@ export default function DriverDashboard() {
   const loadAll = useCallback(async (id) => {
     setLoading(true);
     const headers = driverHeaders();
-    const [me, loc, rides, earn] = await Promise.all([
+    const [me, loc, rides, earn, docs] = await Promise.all([
       apiFetch(`/drivers?id=${encodeURIComponent(id)}`, { headers }),
       apiFetch(`/drivers/${id}/location`, { headers }),
       apiFetch("/rides/history", { headers }),
       apiFetch("/drivers/me/earnings", { headers }),
+      apiFetch(`/drivers/${id}/documents`, { headers }),
     ]);
     setLoading(false);
     if (me.ok || loc.ok || rides.ok || earn.ok) setApiDown(false);
@@ -202,15 +215,20 @@ export default function DriverDashboard() {
     if (me.ok) {
       const d = me.data?.driver || me.data || {};
       if (typeof d.is_online === "boolean") setOnline(d.is_online);
-      // Identitas kendaraan (plat) tampil di dashboard driver supaya
-      // driver bisa memastikan data yang dilihat penumpang sudah benar.
-      if (d.vehicle_plate || d.vehicle_brand || d.name) {
-        setProfile({
-          name: d.name || null,
-          vehicle_brand: d.vehicle_brand || null,
-          vehicle_plate: d.vehicle_plate || null,
-        });
-      }
+      // Profil lengkap dipakai kartu Akun (nama, ID, rating, kendaraan,
+      // status) dan sheet Beranda (merk + plat).
+      setProfile({
+        name: d.name || null,
+        email: d.email || null,
+        phone: d.phone || null,
+        vehicle_type: d.vehicle_type || null,
+        vehicle_brand: d.vehicle_brand || null,
+        vehicle_plate: d.vehicle_plate || null,
+        vehicle_category: d.vehicle_category || "standard",
+        status: d.status || null,
+        rating_avg: d.rating_avg != null ? Number(d.rating_avg) : null,
+        rating_count: d.rating_count ?? 0,
+      });
     }
     if (loc.ok) {
       const l = loc.data || {};
@@ -249,6 +267,16 @@ export default function DriverDashboard() {
     } else {
       setEarnings(null);
       setEarningsError(earn.error || "");
+    }
+    // Foto wajah + status dokumen (halaman Akun): FOTO_WAJAH terbaru
+    // dipakai sebagai foto profil; status tiap dokumen dipakai
+    // tampilan "Status akun". Bila belum ada foto, avatar tetap inisial.
+    if (docs.ok) {
+      const latest = docs.data?.latest_by_type || {};
+      setDocsLatest(latest);
+      setDriverStatus(docs.data?.driver_status || "");
+      const face = latest.FOTO_WAJAH;
+      setFacePhotoUrl(face?.download_url || null);
     }
   }, []);
 
@@ -409,6 +437,86 @@ export default function DriverDashboard() {
     }
   }
 
+  // ---- Halaman Akun (ketuk avatar di pojok kiri atas) ----
+  function openAccount() {
+    setAccountView("menu");
+    setTab("akun");
+  }
+  function accountBack() {
+    if (accountView !== "menu") setAccountView("menu");
+    else setTab("beranda");
+  }
+  function startEdit() {
+    setEditName(profile?.name || "");
+    setEditBrand(profile?.vehicle_brand || "");
+    setEditPlate(profile?.vehicle_plate || "");
+    setEditCategory(profile?.vehicle_category || "standard");
+    setEditMsg("");
+    setAccountView("edit");
+  }
+  async function saveProfile(e) {
+    e.preventDefault();
+    if (!driver?.id || editSaving) return;
+    setEditSaving(true);
+    setEditMsg("");
+    const r = await apiFetch(`/drivers?id=${encodeURIComponent(driver.id)}`, {
+      method: "PATCH",
+      headers: driverHeaders(),
+      body: {
+        name: editName.trim(),
+        vehicle_brand: editBrand.trim(),
+        vehicle_plate: editPlate.trim(),
+        vehicle_category: editCategory,
+      },
+    });
+    setEditSaving(false);
+    if (r.ok) {
+      const d = r.data?.driver || {};
+      setProfile((p) => ({
+        ...(p || {}),
+        name: d.name ?? editName.trim(),
+        vehicle_brand: d.vehicle_brand ?? editBrand.trim(),
+        vehicle_plate: d.vehicle_plate ?? editPlate.trim(),
+        vehicle_category: d.vehicle_category ?? editCategory,
+      }));
+      setEditMsg(td("drv.account.saved"));
+    } else {
+      setEditMsg(r.error === "unavailable"
+        ? td("drv.account.saveFail")
+        : td("drv.account.saveFailGeneric", { error: r.error }));
+    }
+  }
+  async function logoutDriver() {
+    if (typeof window !== "undefined" && !window.confirm(td("drv.account.logoutConfirm"))) return;
+    try {
+      await fetch("/api/tinulung/auth/logout", { method: "POST", credentials: "include" });
+    } catch {}
+    setDriverSession(null);
+    window.location.href = "/masuk";
+  }
+  function inviteLink() {
+    if (typeof window === "undefined") return "";
+    return `${window.location.origin}/daftar`;
+  }
+  async function copyInviteLink() {
+    try {
+      await navigator.clipboard.writeText(inviteLink());
+      setInviteMsg(td("drv.account.copied"));
+    } catch {
+      setInviteMsg(td("drv.account.copyFail"));
+    }
+  }
+  async function shareInvite() {
+    const link = inviteLink();
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({ title: "Tinulung", text: td("drv.account.inviteText"), url: link });
+      } catch {}
+    } else {
+      copyInviteLink();
+    }
+  }
+
   if (!driver) {
     return (
       <div style={{ padding: "1.5rem 1.25rem", maxWidth: 560, margin: "0 auto" }}>
@@ -440,9 +548,9 @@ export default function DriverDashboard() {
           <div className="drv-map">
             <TomTomMap pickup={driverPos} height="100%" dark={mapDark} />
             <div className="drv-top">
-              <Link href="/dokumen" className="drv-avatar" aria-label={td("drv.dash.documents")}>
-                {avatarInitial}
-              </Link>
+              <button type="button" className="drv-avatar" onClick={openAccount} aria-label={td("drv.account.title")}>
+                {facePhotoUrl ? <img src={facePhotoUrl} alt={profile?.name || td("drv.account.title")} /> : avatarInitial}
+              </button>
               <button type="button" className={"drv-pill" + (online ? " on" : "")} onClick={toggleOnline}>
                 <span className="drv-dot" aria-hidden="true" />
                 {online ? td("drv.home.online") : td("drv.home.offline")}
@@ -589,6 +697,154 @@ export default function DriverDashboard() {
               <p>{formatDateTime(t.updated_at || t.created_at, lang)} · {t.total_fare != null ? rupiah(t.total_fare) : ""}</p>
             </div>
           ))}
+        </div>
+      ) : tab === "akun" ? (
+        <div className="drv-earn">
+          <div className="drv-account-head">
+            <button type="button" className="drv-back" onClick={accountBack}>
+              {accountView === "menu" ? td("drv.account.back") : td("drv.account.backToAccount")}
+            </button>
+            <h2>
+              {accountView === "edit" ? td("drv.account.editTitle")
+                : accountView === "settings" ? td("drv.account.settingsTitle")
+                : accountView === "status" ? td("drv.account.statusTitle")
+                : accountView === "invite" ? td("drv.account.inviteTitle")
+                : accountView === "checkapp" ? td("drv.account.checkTitle")
+                : td("drv.account.title")}
+            </h2>
+          </div>
+          {accountView === "menu" ? (
+            <>
+              <div className="drv-account-card">
+                <span className="drv-account-photo">
+                  {facePhotoUrl ? <img src={facePhotoUrl} alt={profile?.name || td("drv.account.title")} /> : avatarInitial}
+                </span>
+                <div style={{ minWidth: 0 }}>
+                  <p className="drv-account-name">{profile?.name || driver?.name || "—"}</p>
+                  <p className="drv-account-id">{td("drv.account.driverId", { id: driver?.id || "—" })}</p>
+                  <p className="drv-account-rating">
+                    {profile?.rating_count > 0 && profile?.rating_avg != null
+                      ? `★ ${Number(profile.rating_avg).toFixed(1)} · ${td("drv.account.reviews", { n: profile.rating_count })}`
+                      : td("drv.account.noRating")}
+                  </p>
+                </div>
+              </div>
+              <p className="drv-account-section">{td("drv.account.menuTitle")}</p>
+              <div className="drv-account-menu">
+                <button type="button" className="drv-account-item" onClick={startEdit}>
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 20h9" />
+                    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                  </svg>
+                  <span>{td("drv.account.editProfile")}</span>
+                  <span className="drv-account-chev" aria-hidden="true">›</span>
+                </button>
+                <button type="button" className="drv-account-item" onClick={() => setAccountView("settings")}>
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.65 0-1.27.4-1.51 1Z" />
+                  </svg>
+                  <span>{td("drv.account.settings")}</span>
+                  <span className="drv-account-chev" aria-hidden="true">›</span>
+                </button>
+                <button type="button" className="drv-account-item" onClick={() => setAccountView("status")}>
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10Z" />
+                    <path d="m9 11.5 2 2 4-4" />
+                  </svg>
+                  <span>{td("drv.account.accountStatus")}</span>
+                  <span className="drv-account-chev" aria-hidden="true">›</span>
+                </button>
+                <Link href="/dokumen" className="drv-account-item">
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M6 2.5h8L19 8v13.5H6Z" />
+                    <path d="M13.5 2.5V8H19" />
+                    <path d="M9 12.5h6M9 16h6" />
+                  </svg>
+                  <span>{td("drv.account.documents")}</span>
+                  <span className="drv-account-chev" aria-hidden="true">›</span>
+                </Link>
+                <button type="button" className="drv-account-item" onClick={() => { setInviteMsg(""); setAccountView("invite"); }}>
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9.5" cy="7" r="4" />
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M15.5 3.13a4 4 0 0 1 0 7.75" />
+                  </svg>
+                  <span>{td("drv.account.invite")}</span>
+                  <span className="drv-account-chev" aria-hidden="true">›</span>
+                </button>
+                <button type="button" className="drv-account-item" onClick={() => setAccountView("checkapp")}>
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M23 4v6h-6" />
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                  </svg>
+                  <span>{td("drv.account.checkApp")}</span>
+                  <span className="drv-account-chev" aria-hidden="true">›</span>
+                </button>
+              </div>
+            </>
+          ) : accountView === "edit" ? (
+            <form onSubmit={saveProfile} className="card" style={{ maxWidth: 480 }}>
+              <div className="field"><label>{td("drv.account.name")}</label><input value={editName} onChange={(e) => setEditName(e.target.value)} /></div>
+              <div className="field"><label>{td("drv.account.brand")}</label><input value={editBrand} onChange={(e) => setEditBrand(e.target.value)} /></div>
+              <div className="field"><label>{td("drv.account.plate")}</label><input value={editPlate} onChange={(e) => setEditPlate(e.target.value)} /></div>
+              {profile?.vehicle_type === "MOTOR" && (
+                <div className="field"><label>{td("drv.account.category")}</label>
+                  <select value={editCategory} onChange={(e) => setEditCategory(e.target.value)}>
+                    <option value="standard">{td("drv.account.standard")}</option>
+                    <option value="comfort">{td("drv.account.comfort")}</option>
+                  </select>
+                </div>
+              )}
+              <button className="btn" type="submit" disabled={editSaving}>{editSaving ? td("drv.account.saving") : td("drv.account.save")}</button>
+              {editMsg && <p style={{ margin: "0.5rem 0 0" }}>{editMsg}</p>}
+            </form>
+          ) : accountView === "settings" ? (
+            <>
+              <div className="drv-account-row"><span>{td("drv.account.appVersion")}</span><span>v1.0</span></div>
+              <p style={{ marginTop: "1rem" }}>
+                <button type="button" className="btn btn-ghost drv-account-danger" onClick={logoutDriver}>{td("drv.account.logout")}</button>
+              </p>
+            </>
+          ) : accountView === "status" ? (
+            <>
+              <div className="drv-account-row"><span>{td("drv.account.regStatus")}</span><span>{driverStatus || profile?.status || "—"}</span></div>
+              <div className="drv-account-row"><span>{td("drv.account.rating")}</span><span>{profile?.rating_count > 0 && profile?.rating_avg != null ? `★ ${Number(profile.rating_avg).toFixed(1)} · ${td("drv.account.reviews", { n: profile.rating_count })}` : td("drv.account.noRating")}</span></div>
+              <div className="drv-account-row"><span>{td("drv.account.vehicle")}</span><span>{[profile?.vehicle_brand, profile?.vehicle_plate].filter(Boolean).join(" · ") || "—"}</span></div>
+              {(driverStatus || profile?.status) === "APPROVED" && <p className="sheet-hint">{td("drv.docs.regApproved")}</p>}
+              {(driverStatus || profile?.status) === "REJECTED" && <p className="sheet-hint">{td("drv.docs.regRejected")}</p>}
+              {(driverStatus || profile?.status) === "PENDING" && <p className="sheet-hint">{td("drv.docs.regPending")}</p>}
+              <p className="drv-account-section">{td("drv.account.docsTitle")}</p>
+              {DRIVER_DOC_TYPES.map((t) => {
+                const doc = docsLatest[t.id];
+                const status = doc?.status;
+                const label = lang === "en" && t.label_en ? t.label_en : t.label;
+                return (
+                  <div className="drv-account-row" key={t.id}>
+                    <span>{label}</span>
+                    <span>{status ? td(`drv.docs.status.${String(status).toLowerCase()}`) : td("drv.account.notUploaded")}</span>
+                  </div>
+                );
+              })}
+            </>
+          ) : accountView === "invite" ? (
+            <>
+              <p>{td("drv.account.inviteText")}</p>
+              <div className="field"><label>{td("drv.account.inviteLink")}</label><input value={inviteLink()} readOnly onFocus={(e) => e.target.select()} /></div>
+              <p style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                <button type="button" className="btn" onClick={copyInviteLink}>{td("drv.account.copyLink")}</button>
+                <button type="button" className="btn btn-ghost" onClick={shareInvite}>{td("drv.account.shareLink")}</button>
+              </p>
+              {inviteMsg && <p>{inviteMsg}</p>}
+            </>
+          ) : (
+            <>
+              <div className="drv-account-row"><span>{td("drv.account.appVersion")}</span><span>v1.0</span></div>
+              <p>{td("drv.account.versionCurrent", { v: "v1.0" })}</p>
+              <p className="sheet-hint">{td("drv.account.webUpdateNote")}</p>
+            </>
+          )}
         </div>
       ) : (
         <div className="drv-earn">

@@ -88,3 +88,51 @@ export async function GET(request) {
     return dbErrorResponse(err, lang);
   }
 }
+
+// PATCH /api/tinulung/drivers?id= — edit profil driver sendiri
+// (halaman Akun, 11 Des 2026). Hanya driver pemilik profil yang boleh
+// mengubah, dan hanya: name, vehicle_brand, vehicle_plate,
+// vehicle_category. TIDAK bisa mengubah phone, email, vehicle_type,
+// status, atau rating — phone dipakai sebagai identitas login OTP,
+// vehicle_type memengaruhi dispatch, status/rating milik admin/sistem.
+export async function PATCH(request) {
+  const lang = await getServerLang();
+  const params = new URL(request.url).searchParams;
+  const id = params.get("id") ?? params.get("driver_id");
+  if (!id) return fail(serverErr(lang, "srv.driver.id_required"), 400, "INVALID_BODY");
+  const driver = await getDriver(request);
+  if (!driver || driver.id !== id) {
+    return fail(serverErr(lang, "srv.driver.forbidden_profile"), 403, "FORBIDDEN");
+  }
+  const body = await readJson(request);
+  const name = String(body.name ?? "").trim();
+  const vehicleBrand = String(body.vehicle_brand ?? "").trim();
+  const vehiclePlate = String(body.vehicle_plate ?? "").trim().toUpperCase();
+  const vehicleCategory = String(body.vehicle_category ?? "standard").trim().toLowerCase();
+  if (!name) return fail(serverErr(lang, "srv.driver.name_required"), 400, "INVALID_BODY");
+  if (!vehicleBrand || !vehiclePlate) {
+    return fail(serverErr(lang, "srv.driver.vehicle_required"), 400, "INVALID_BODY");
+  }
+  if (!VEHICLE_CATEGORIES.includes(vehicleCategory)) {
+    return fail(serverErr(lang, "srv.driver.vehicle_category"), 400, "INVALID_VEHICLE");
+  }
+  try {
+    const { rows } = await query("SELECT * FROM tinulung_drivers WHERE id = $1 LIMIT 1", [id]);
+    if (!rows.length) return fail(serverErr(lang, "srv.driver.not_found"), 404, "NOT_FOUND");
+    const current = rows[0];
+    if (vehicleCategory === "comfort" && current.vehicle_type !== "MOTOR") {
+      return fail(serverErr(lang, "srv.driver.comfort_motor_only"), 400, "INVALID_VEHICLE");
+    }
+    const { rows: updated } = await query(
+      `UPDATE tinulung_drivers
+          SET name = $2, vehicle_brand = $3, vehicle_plate = $4,
+              vehicle_category = $5, updated_at = NOW()
+        WHERE id = $1
+        RETURNING *`,
+      [id, name, vehicleBrand, vehiclePlate, vehicleCategory],
+    );
+    return ok({ driver: serializeDriver(updated[0], { selfOrAdmin: true }) });
+  } catch (err) {
+    return dbErrorResponse(err, lang);
+  }
+}

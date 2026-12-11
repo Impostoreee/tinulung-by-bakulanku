@@ -1121,3 +1121,30 @@ a.adm-btn-primary:hover { background: #4A6FE0; color: #fff; text-decoration: non
 .drv-chat-sub { font-size: 0.85rem; color: var(--muted); }
 .drv-chat-preview { font-size: 0.9rem; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .drv-chat-unread { flex: none; min-width: 20px; height: 20px; border-radius: 999px; background: #e11d48; color: #fff; font-size: 0.7rem; font-weight: 800; display: flex; align-items: center; justify-content: center; padding: 0 6px; margin-top: 2px; }
+
+/* Halaman Akun driver (11 Des 2026): ketuk avatar membuka tampilan
+   Akun — kartu profil di paling atas (foto, nama, ID, rating),
+   TANPA banner, lalu daftar "Menu lainnya". Hanya pola layout
+   GoPartner yang diambil — bukan warna/teks/aset mereka. */
+.drv-avatar { padding: 0; cursor: pointer; overflow: hidden; }
+.drv-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.drv-account-head { display: flex; align-items: center; gap: 0.75rem; margin: 0 0 1rem; }
+.drv-account-head h2 { margin: 0; font-size: 1.25rem; }
+.drv-back { background: none; border: 0; font: inherit; font-size: 1rem; font-weight: 700; color: #274ba7; cursor: pointer; padding: 0.25rem 0; flex: none; }
+.drv-account-card { display: flex; gap: 1rem; align-items: center; border: 1px solid var(--line); border-radius: 16px; padding: 1rem; margin-bottom: 1rem; }
+.drv-account-photo { width: 88px; height: 88px; flex: none; border-radius: 50%; background: linear-gradient(135deg, #274ba7, #1b9bff); color: #fff; font-weight: 800; font-size: 2rem; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.drv-account-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.drv-account-name { font-size: 1.15rem; font-weight: 800; margin: 0 0 0.25rem; }
+.drv-account-id { margin: 0 0 0.25rem; font-size: 0.9rem; color: var(--muted); word-break: break-all; }
+.drv-account-rating { margin: 0; font-size: 0.95rem; font-weight: 700; color: #b45309; }
+.drv-account-rating small { color: var(--muted); font-weight: 400; }
+.drv-account-section { font-size: 1rem; font-weight: 800; margin: 1rem 0 0.25rem; }
+.drv-account-menu { display: flex; flex-direction: column; }
+.drv-account-item { display: flex; align-items: center; gap: 0.75rem; width: 100%; text-align: left; background: #fff; border: 0; border-bottom: 1px solid var(--line); padding: 0.9rem 0.25rem; font: inherit; font-size: 1rem; color: var(--ink); cursor: pointer; text-decoration: none; }
+.drv-account-item svg { flex: none; color: #274ba7; }
+.drv-account-item > span { flex: 1; }
+.drv-account-chev { color: var(--muted); flex: none; font-weight: 400; }
+.drv-account-row { display: flex; justify-content: space-between; gap: 1rem; padding: 0.75rem 0; border-bottom: 1px solid var(--line); font-size: 0.95rem; }
+.drv-account-row span:first-child { color: var(--muted); }
+.drv-account-row span:last-child { text-align: right; font-weight: 600; word-break: break-all; }
+.drv-account-danger { color: #c0392b; font-weight: 700; }
