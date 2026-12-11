@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { SERVICES, totalFare, rupiah, REGIONS } from "../lib/fares";
+import { SERVICES, totalFare, rupiah, APP_FEE, REGIONS } from "../lib/fares";
 import { getSession, getBalance } from "../lib/dashboard";
 import DashboardOrderForm from "../components/DashboardOrderForm";
 import { useLanguage } from "../components/LanguageProvider";
@@ -63,7 +63,7 @@ export default function DashboardHome() {
               <span className="svc-row-name">{s.name}</span>
               <span className="svc-row-variant">{t(`home.variant.${s.id}`)}</span>
             </span>
-            <span className="svc-row-price">{s.comingSoon ? t("home.soon") : <>{t("order.dashFrom").replace("{amount}", rupiah(totalFare(s, 5)))}<small>{t("order.dashFromDistance")}</small></>}</span>
+            <span className="svc-row-price">{s.comingSoon ? t("home.soon") : <>{t("order.dashFrom").replace("{amount}", rupiah(totalFare(s, 5) + APP_FEE))}<small>{t("order.dashFromDistance")}</small></>}</span>
             <span className="svc-row-chev"><ServiceIcon name="chevron" size={22} /></span>
           </Link>
         ))}

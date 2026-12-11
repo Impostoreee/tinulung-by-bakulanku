@@ -226,7 +226,10 @@ export default function DashboardDompet() {
       {/* Tukar Poin — 100 poin = Rp1.000 Saldo, min. 100, kelipatan 100.
           Saldo poin ASLI dari GET /points; gagal -> tombol nonaktif. */}
       <div className="card" id="tukar-poin">
-        <h2 style={{ marginTop: 0 }}>{t("dash.wallet.redeem.title")}</h2>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+          <img src="/tinulung-poin.png" alt="Poin Tinulung" width={40} height={40} style={{ objectFit: "contain", flexShrink: 0 }} />
+          <h2 style={{ margin: 0 }}>{t("dash.wallet.redeem.title")}</h2>
+        </div>
         <p>
           {pointsLoading
             ? t("dash.wallet.redeem.loading")

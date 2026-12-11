@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { SERVICES, totalFare, rupiah } from "../lib/fares";
+import { SERVICES, totalFare, rupiah, APP_FEE } from "../lib/fares";
 import { routeBetween, locateMe } from "../lib/tomtom";
 import OrderMapPanel from "./OrderMapPanel";
 import AddressInput from "./AddressInput";
@@ -98,7 +98,11 @@ export default function DashboardOrderForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [category]);
   const service = SERVICES.find((s) => s.id === serviceId) || SERVICES[0];
-  const total = totalFare(service, km);
+  // Total yang dipakai form ini (tampil + cek saldo lokal + catatan
+  // order lokal) SUDAH termasuk biaya jasa aplikasi (Rp2.000 flat,
+  // keputusan Andrea 11 Des 2026) — sama seperti total_fare server.
+  const rideFare = totalFare(service, km);
+  const total = rideFare == null ? null : rideFare + APP_FEE;
   const routePill =
     auto.status === "ok" ? `${kmText(auto.km)} km ~${auto.minutes} menit` : null;
   // Tarif baru pasti setelah rute jemput→tujuan terhitung; sebelumnya
@@ -300,7 +304,7 @@ export default function DashboardOrderForm() {
                 <span className="svc-row-variant">{t(`home.variant.${s.id}`)}</span>
                 <span className="badge"><span className="dot" /> {s.comingSoon ? t("home.soon") : t("home.calcAvailable")}</span>
               </span>
-              <span className="svc-row-price">{s.comingSoon ? <small>{t("order.farePending")}</small> : rupiah(totalFare(s, km))}</span>
+              <span className="svc-row-price">{s.comingSoon ? <small>{t("order.farePending")}</small> : rupiah(totalFare(s, km) + APP_FEE)}</span>
               <span className="svc-row-chev"><ServiceIcon name="chevron" size={22} /></span>
             </button>
           ))}

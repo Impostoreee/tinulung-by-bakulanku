@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SERVICES, totalFare, rupiah, DASHBOARD_URL } from "../lib/fares";
+import { SERVICES, totalFare, rupiah, APP_FEE, DASHBOARD_URL } from "../lib/fares";
 import ServiceIcon from "../components/ServiceIcon";
 import { getServerLang } from "../lib/i18n/server";
 import { t } from "../lib/i18n/index";
@@ -42,7 +42,7 @@ export default async function Layanan() {
         <span className="svc-row-meta">{t(lang, `home.meta.${s.id}`)}</span>
       </span>
       <span className="svc-row-price">
-        {s.comingSoon ? <small>{t(lang, "home.farePending")}</small> : <>{rupiah(totalFare(s, 5))}<small>{t(lang, "home.svcExample")}</small></>}
+        {s.comingSoon ? <small>{t(lang, "home.farePending")}</small> : <>{rupiah(totalFare(s, 5) + APP_FEE)}<small>{t(lang, "home.svcExample")}</small></>}
       </span>
       {s.comingSoon ? (
         <span className="btn" style={{ opacity: 0.55, cursor: "not-allowed" }}>{t(lang, "home.svcNotBookable")}</span>

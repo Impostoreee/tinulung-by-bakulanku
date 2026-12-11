@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { SERVICES, totalFare, rupiah } from "../lib/fares";
+import { SERVICES, totalFare, rupiah, APP_FEE } from "../lib/fares";
 import { PROMOS, findPromo, promoAppliesToService, promoMeetsMinOrder, calculateDiscount, SERVICE_KEY_TO_LABEL } from "../lib/promos";
 import { routeVia, locateMe } from "../lib/tomtom";
 import { apiFetch, fetchMySession, formatDateTime } from "../lib/tinulung-api";
@@ -539,6 +539,12 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   const { discount: promoDiscount, totalAfter: discountedTotal } = promoAppliesNow
     ? calculateDiscount(appliedPromo, total)
     : { discount: 0, totalAfter: total };
+  // Harga yang TAMPIL ke pelanggan sudah termasuk biaya jasa aplikasi
+  // (Rp2.000 flat, keputusan Andrea 11 Des 2026). total /
+  // discountedTotal di atas tetap tarif perjalanan — dipakai hitung
+  // voucher (minimal order + diskon) dan JANGAN diubah.
+  const displayTotal = total == null ? null : total + APP_FEE;
+  const displayDiscountedTotal = discountedTotal + APP_FEE;
   // Jumlah voucher yang berlaku untuk layanan terpilih DAN memenuhi
   // minimal order pada tarif saat ini (pill voucher).
   const applicablePromoCount = PROMOS.filter(
@@ -994,7 +1000,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
         id: orderId,
         when: schedDt.toISOString(),
         serviceLabel: `${svc.name} — ${svc.variant}`,
-        total: res.data?.order?.total_fare ?? (promoAppliesNow ? discountedTotal : total),
+        total: res.data?.order?.total_fare ?? (promoAppliesNow ? displayDiscountedTotal : displayTotal),
       });
       return;
     }
@@ -1605,10 +1611,10 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                       <small>{t("order.farePending")}</small>
                     ) : cardPromo && cardPromo.discount > 0 ? (
                       <>
-                        <s className="pv-strike">{rupiah(fare)}</s> {rupiah(cardPromo.totalAfter)}
+                        <s className="pv-strike">{rupiah(fare + APP_FEE)}</s> {rupiah(cardPromo.totalAfter + APP_FEE)}
                       </>
                     ) : (
-                      rupiah(fare)
+                      rupiah(fare + APP_FEE)
                     )}
                   </span>
                 </button>
@@ -1756,7 +1762,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           ) : (
             <button type="button" className="btn btn-order qo-book-btn" onClick={submitOrder} disabled={submitting}>
               <span className="qo-book-label">{submitting ? t("order.submitting") : t("order.bookNow")}</span>
-              <span className="qo-book-total">{rupiah(promoAppliesNow ? discountedTotal : total)}</span>
+              <span className="qo-book-total">{rupiah(promoAppliesNow ? displayDiscountedTotal : displayTotal)}</span>
               <span className="qo-book-arrow" aria-hidden="true"><ServiceIcon name="chevron" size={18} /></span>
             </button>
           )}

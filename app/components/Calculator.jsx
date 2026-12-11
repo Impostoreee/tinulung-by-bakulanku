@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { SERVICES, totalFare, rupiah } from "../lib/fares";
+import { SERVICES, totalFare, rupiah, APP_FEE } from "../lib/fares";
 import { useLanguage } from "./LanguageProvider";
 
 const DISTANCES = [2, 5, 10, 20, 35];
@@ -43,7 +43,7 @@ export default function Calculator() {
       </div>
       <p style={{ fontSize: "0.9rem" }}>{t("home.calcDistanceNote")}</p>
       <div className="total-box">
-        <div><p>{t("home.calcTotalLabel")}</p><div className="amt">{svc.comingSoon ? t("home.soon") : rupiah(total)}</div><p>{t("home.calcTotalMeta").replace("{name}", svc.name).replace("{variant}", t(`home.variant.${svc.id}`)).replace("{km}", String(km))}{svc.comingSoon ? t("home.calcFarePendingSuffix") : ""}</p></div>
+        <div><p>{t("home.calcTotalLabel")}</p><div className="amt">{svc.comingSoon ? t("home.soon") : rupiah(total + APP_FEE)}</div><p>{t("home.calcTotalMeta").replace("{name}", svc.name).replace("{variant}", t(`home.variant.${svc.id}`)).replace("{km}", String(km))}{svc.comingSoon ? t("home.calcFarePendingSuffix") : ""}</p></div>
       </div>
       <div style={{ marginTop: "1rem" }}>{svc.comingSoon ? <Link className="btn" href="/layanan">{t("home.calcSeeServices")} →</Link> : <Link className="btn" href={`/pesan-cepat?service=${TILE_GROUP[svc.id] || "motor"}`}>{t("home.calcBook")} →</Link>}</div>
     </div>

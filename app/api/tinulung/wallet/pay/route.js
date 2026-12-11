@@ -9,7 +9,7 @@
 // hasil yang sama tanpa memotong dua kali.
 // Respons TIDAK menyertakan bagi hasil driver (disembunyikan dari pelanggan).
 import { ok, fail, readJson, ledgerBalance, insertLedger, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
-import { getCommissionPercent, resolveServiceKey } from "../../../../lib/tinulung-fare.js";
+import { getCommissionPercent, resolveServiceKey, APP_FEE } from "../../../../lib/tinulung-fare.js";
 import { getServerLang } from "../../../../lib/i18n/server";
 import { serverErr } from "../../../../lib/i18n/server-errors";
 import { requireCustomer } from "../../../../lib/tinulung-auth.js";
@@ -67,7 +67,11 @@ export async function POST(request) {
         };
       }
       const commissionPct = await getCommissionPercent(resolveServiceKey(order.service_type, order.variant));
-      const driverShare = Math.round(total * (1 - commissionPct / 100));
+      // Bagi hasil dihitung dari tarif perjalanan (total_fare - biaya
+      // jasa): biaya jasa aplikasi 100% milik Tinulung, driver tidak
+      // mendapat bagian dari biaya ini (keputusan Andrea 11 Des 2026).
+      const appFee = Math.min(APP_FEE, total);
+      const driverShare = Math.round((total - appFee) * (1 - commissionPct / 100));
       const platformShare = total - driverShare;
       await insertLedger(client, {
         account: `CUSTOMER_WALLET:${order.customer_id}`,

@@ -99,6 +99,12 @@ export function newMerchantOrderId() {
   return `TP-${crypto.randomUUID().replace(/-/g, "").slice(0, 16).toUpperCase()}`;
 }
 
+// ID invoice tip (awalan TIP- supaya callback Duitku bisa membedakan tip
+// dari top-up TP-; lihat duitku-callback).
+export function newTipMerchantOrderId() {
+  return `TIP-${crypto.randomUUID().replace(/-/g, "").slice(0, 16).toUpperCase()}`;
+}
+
 // Error Postgres "relation does not exist" — migrasi 005 belum dijalankan.
 export function isMissingTableError(err) {
   return Boolean(err && (err.code === "42P01" || /relation .* does not exist/i.test(err.message || "")));
@@ -392,6 +398,68 @@ export async function creditGatewayTopup(client, merchantOrderId, { payload = nu
 export async function markGatewayTopupFailed(client, merchantOrderId, status, payload = null) {
   const { rows } = await client.query(
     `UPDATE tinulung_gateway_topups
+        SET status = $2, gateway_payload = COALESCE($3, gateway_payload)
+      WHERE merchant_order_id = $1 AND status = 'PENDING'
+      RETURNING *`,
+    [merchantOrderId, status, payload ? JSON.stringify(payload) : null],
+  );
+  return rows[0] ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Tip driver via QRIS (Duitku) — pola sama seperti top-up di atas, tapi
+// yang dikredit adalah DRIVER_PAYABLE (100% tip, tanpa komisi), dan rating
+// penilai ditandai tip_paid=true. Idempotency ledger `tip:<order_id>`
+// (satu rating per order -> satu cara bayar tip per order).
+// ---------------------------------------------------------------------------
+
+// Kreditkan tip QRIS yang sudah lunas (callback terverifikasi). Hanya bila
+// baris tip masih PENDING; callback ganda tidak mengkredit dua kali.
+export async function creditGatewayTip(client, merchantOrderId, { payload = null } = {}) {
+  const { rows } = await client.query(
+    "SELECT * FROM tinulung_gateway_tips WHERE merchant_order_id = $1 FOR UPDATE",
+    [merchantOrderId],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  if (row.status === "PAID") {
+    return { already: true, amount: row.amount, order_id: row.order_id, driver_id: row.driver_id, gateway: row.gateway };
+  }
+  if (row.status !== "PENDING") {
+    return { already: false, skipped: true, status: row.status, amount: row.amount, order_id: row.order_id, driver_id: row.driver_id, gateway: row.gateway };
+  }
+  const amount = Number(row.amount);
+  const entry = await insertLedger(client, {
+    account: `DRIVER_PAYABLE:${row.driver_id}`,
+    entry_type: "TIP",
+    ref_type: "TIP",
+    ref_id: row.order_id,
+    debit: 0,
+    credit: amount,
+    idempotency_key: `tip:${row.order_id}`,
+    description: `Tip order ${row.order_id} via QRIS ${row.gateway} (100% untuk driver)`,
+  });
+  // Tandai lunas di kedua sisi: baris tip + rating penilai.
+  await client.query(
+    `UPDATE tinulung_gateway_tips
+        SET status = 'PAID', paid_at = now(),
+            gateway_payload = COALESCE($2, gateway_payload)
+      WHERE id = $1`,
+    [row.id, payload ? JSON.stringify(payload) : null],
+  );
+  await client.query(
+    `UPDATE tinulung_ratings SET tip_paid = true
+      WHERE order_id = $1 AND reviewer_role = 'CUSTOMER'`,
+    [row.order_id],
+  );
+  return { already: false, ledger_duplicate: entry === null, amount, order_id: row.order_id, driver_id: row.driver_id, gateway: row.gateway };
+}
+
+// Tandai tip QRIS batal/kedaluwarsa menurut gateway (tanpa mengubah saldo;
+// rating tetap tercatat dengan tip_paid=false).
+export async function markGatewayTipFailed(client, merchantOrderId, status, payload = null) {
+  const { rows } = await client.query(
+    `UPDATE tinulung_gateway_tips
         SET status = $2, gateway_payload = COALESCE($3, gateway_payload)
       WHERE merchant_order_id = $1 AND status = 'PENDING'
       RETURNING *`,

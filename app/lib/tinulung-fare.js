@@ -41,6 +41,10 @@
 // JANGAN tampilkan base_fare / per_km_rate ke pelanggan — hanya total.
 // T-Food ("Segera") belum punya tarif: calculateFare mengembalikan null.
 import { query } from "./tinulung-db.js";
+import { APP_FEE } from "./fares.js";
+
+// Re-export supaya kode server cukup mengimpor dari modul tarif ini.
+export { APP_FEE };
 
 export const SURGE_MULTIPLIER = 1.0;
 // Komisi default layanan biasa (5%). Layanan besar punya komisi sendiri

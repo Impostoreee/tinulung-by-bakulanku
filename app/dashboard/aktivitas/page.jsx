@@ -11,7 +11,7 @@ import {
 } from "../../lib/tinulung-api";
 import DriverTracker from "../../components/DriverTracker";
 import OrderChat from "../../components/OrderChat";
-import OrderRating from "../../components/OrderRating";
+import PostTripSummary from "../../components/PostTripSummary";
 import SosButton from "../../components/SosButton";
 import SearchingCountdown from "../../components/SearchingCountdown";
 import ServiceIcon from "../../components/ServiceIcon";
@@ -62,6 +62,10 @@ function normalizeOrder(o, source) {
     tujuanLon: o.destination_lng ?? o.destination_lon ?? o.tujuanLon ?? null,
     km: o.distance_km ?? o.km ?? null,
     total: o.total_fare ?? o.total ?? o.fare?.total ?? null,
+    // Biaya jasa aplikasi + tarif perjalanan (rincian biaya layar
+    // selesai-trip; total_fare sudah termasuk biaya jasa).
+    appFee: o.app_fee ?? null,
+    rideFare: o.ride_fare ?? null,
     pay: o.payment_method || o.pay || "",
     catatan: o.note || o.catatan || "",
     at: o.created_at || o.at || null,
@@ -400,6 +404,9 @@ export default function DashboardAktivitas() {
   const [msg, setMsg] = useState("");
   const [openId, setOpenId] = useState(null);
   const [ratedIds, setRatedIds] = useState(new Set());
+  // Detail rating yang sudah dikirim pelanggan (bintang + tip) — dipakai
+  // layar selesai-trip untuk menampilkan rincian biaya beserta tip.
+  const [ratedDetails, setRatedDetails] = useState({});
   const [tab, setTab] = useState("history");
   const [serviceFilter, setServiceFilter] = useState("Semua");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -463,8 +470,10 @@ export default function DashboardAktivitas() {
     const r = await apiFetch(`/ratings?order_id=${encodeURIComponent(o.id)}`, { headers: customerHeaders() });
     if (r.ok) {
       const list = r.data?.ratings || [];
-      if (list.some((x) => (x.reviewer_role || "").toUpperCase() === "CUSTOMER")) {
+      const mine = list.find((x) => (x.reviewer_role || "").toUpperCase() === "CUSTOMER");
+      if (mine) {
         setRatedIds((s) => new Set(s).add(o.id));
+        setRatedDetails((s) => ({ ...s, [o.id]: mine }));
       }
     }
   }
@@ -506,8 +515,9 @@ export default function DashboardAktivitas() {
     setMsg(orig.pay === "Saldo" ? t("dash.act.cancel.refund").replace("{amount}", rupiah(orig.total)) : t("dash.act.cancel.ok"));
   }
 
-  function markRated(id) {
+  function markRated(id, rating) {
     setRatedIds((s) => new Set(s).add(id));
+    if (rating) setRatedDetails((s) => ({ ...s, [id]: rating }));
   }
 
   return (
@@ -588,8 +598,6 @@ export default function DashboardAktivitas() {
         const open = openId === o.id;
         const active = isTripActive(o.status);
         const completed = o.status === "COMPLETED";
-        const isRated = ratedIds.has(o.id);
-        const showRating = completed && !isRated;
         const cancellable = o.status === "SCHEDULED" || o.status === "SEARCHING" || o.status === "ASSIGNED" || o.status === "ARRIVED" || o.rawStatus === "Menunggu driver";
         const pickup = o.jemputLat != null && o.jemputLon != null ? { lat: o.jemputLat, lon: o.jemputLon, label: o.jemput } : null;
         const dest = o.tujuanLat != null && o.tujuanLon != null ? { lat: o.tujuanLat, lon: o.tujuanLon, label: o.tujuan } : null;
@@ -650,7 +658,7 @@ export default function DashboardAktivitas() {
                 )}
                 {o.catatan && <p>{t("dash.act.detail.note")}{o.catatan}</p>}
                 {o.status === "SEARCHING" && <SearchingCountdown createdAt={o.at} />}
-                {o.driverAssigned && !active && (
+                {o.driverAssigned && !active && !completed && (
                   <DriverCard o={o} t={t} />
                 )}
                 {active && (
@@ -684,11 +692,8 @@ export default function DashboardAktivitas() {
                 {!active && o.source === "local" && o.rawStatus === "Menunggu driver" && (
                   <p className="sheet-hint">{t("dash.act.detail.waitingLocal")}</p>
                 )}
-                {showRating && (
-                  <OrderRating orderId={o.id} onRated={() => markRated(o.id)} />
-                )}
-                {completed && isRated && (
-                  <p style={{ marginTop: "0.75rem" }}>{t("dash.act.detail.rated")}</p>
+                {completed && (
+                  <PostTripSummary order={o} rating={ratedDetails[o.id] || null} onRated={(r) => markRated(o.id, r)} />
                 )}
               </div>
             )}

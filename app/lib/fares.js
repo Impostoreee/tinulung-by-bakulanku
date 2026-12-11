@@ -293,6 +293,15 @@ export const SERVICES = [
   },
 ];
 
+// Biaya jasa aplikasi (DIPUTUSKAN Andrea 11 Des 2026: "tambahkan Rp2.000
+// seperti contoh"): Rp2.000 flat per order, semua layanan, ditambahkan
+// SETELAH diskon voucher (total_fare = tarif - diskon + 2000). 100% ke
+// Tinulung — driver TIDAK mendapat bagian dari biaya ini (bagi hasil
+// driver dihitung dari total_fare - 2000). totalFare() di bawah ini
+// adalah tarif perjalanan TANPA biaya; tempat yang menampilkan harga ke
+// pelanggan HARUS menambahkan APP_FEE supaya yang tampil = yang dibayar.
+export const APP_FEE = 2000;
+
 export function totalFare(service, km) {
   if (!service || service.comingSoon || service.base == null || service.perKm == null) return null;
   const distance = Math.max(0, Number(km) || 0);

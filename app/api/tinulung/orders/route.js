@@ -16,7 +16,7 @@ import { getServerLang } from "../../../lib/i18n/server";
 import { serverErr, promoErrorMessage } from "../../../lib/i18n/server-errors";
 import { requireCustomer, isAdmin } from "../../../lib/tinulung-auth.js";
 import { query, withTransaction } from "../../../lib/tinulung-db.js";
-import { resolveServiceKey, calculateFare, FALLBACK_TARIFFS } from "../../../lib/tinulung-fare.js";
+import { resolveServiceKey, calculateFare, FALLBACK_TARIFFS, APP_FEE } from "../../../lib/tinulung-fare.js";
 import { SERVICES } from "../../../lib/fares.js";
 import { findPromo, calculateDiscount } from "../../../lib/promos.js";
 import { validatePromoForUser, recordPromoRedemption } from "../../../lib/tinulung-promos.js";
@@ -166,14 +166,18 @@ export async function POST(request) {
   // potongan dari tarif DB + menegakkan S&K (layanan berlaku,
   // pengguna baru, batas pemakaian) — angka dari klien TIDAK PERNAH
   // dipercaya. Bila tidak layak -> order DITOLAK (409/503), tidak
-  // dibuat. Bila layak -> total_fare = tarif - diskon (min. 0),
-  // info voucher disimpan di fare_snapshot.promo, pemakaian dicatat
-  // di tinulung_promo_redemptions DALAM transaksi yang sama dengan
-  // pembuatan order (idempotent per order_id).
-  // Bagi hasil driver 95% / Bakulanku 5% dihitung dari total_fare
-  // SETELAH diskon (wallet/pay + pembatalan memakai total_fare) —
-  // lihat app/lib/tinulung-promos.js. Bila Andrea mau Tinulung yang
-  // menanggung penuh potongan, itu perubahan terpisah.
+  // dibuat. Bila layak -> total_fare = max(tarif - diskon, 0) + biaya
+  // jasa aplikasi (APP_FEE, Rp2.000 flat — keputusan Andrea 11 Des
+  // 2026), info voucher disimpan di fare_snapshot.promo, pemakaian
+  // dicatat di tinulung_promo_redemptions DALAM transaksi yang sama
+  // dengan pembuatan order (idempotent per order_id). Minimal order
+  // voucher dinilai dari tarif perjalanan (fare.total), BUKAN dari
+  // total termasuk biaya jasa.
+  // Bagi hasil driver 95% / Bakulanku 5% dihitung dari (total_fare -
+  // APP_FEE) — biaya jasa 100% milik Tinulung, driver tidak mendapat
+  // bagian dari biaya ini (wallet/pay + pembatalan memakai rumus yang
+  // sama) — lihat app/lib/tinulung-promos.js. Bila Andrea mau Tinulung
+  // yang menanggung penuh potongan, itu perubahan terpisah.
   const promoId = body.promo_id != null ? String(body.promo_id).trim() : "";
   const promo = promoId ? findPromo(promoId) : null;
   let promoApplied = null;
@@ -200,6 +204,9 @@ export async function POST(request) {
   }
   const snapshot = {
     ...fare.snapshot,
+    // Biaya jasa aplikasi (Rp2.000 flat, keputusan Andrea 11 Des 2026)
+    // — bagian dari total_fare, 100% milik Tinulung.
+    app_fee: APP_FEE,
     promo: promoApplied
       ? {
           id: promoApplied.id,
@@ -209,7 +216,7 @@ export async function POST(request) {
         }
       : null,
   };
-  const totalFare = promoApplied ? promoApplied.total_after_discount : fare.total;
+  const totalFare = (promoApplied ? promoApplied.total_after_discount : fare.total) + APP_FEE;
 
   // Sisip order — dipakai jalur biasa (pool) maupun jalur voucher
   // (klien transaksi). q = (text, params) => hasil query.

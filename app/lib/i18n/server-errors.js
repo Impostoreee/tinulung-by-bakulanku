@@ -422,7 +422,7 @@ export const serverErrorDict = {
     "srv.rating.tip_gateway_invoice_failed":
       "Gagal membuat halaman pembayaran QRIS. Tip belum dicatat — coba lagi sebentar lagi.",
     "srv.rating.tip_table_missing":
-      "Tabel pembayaran tip belum dibuat (migrasi 023 belum dijalankan). Tip belum dicatat.",
+      "Tabel pembayaran tip belum dibuat (migrasi 025 belum dijalankan). Tip belum dicatat.",
     "srv.rating.only_completed": "Rating hanya untuk order COMPLETED.",
     "srv.rating.only_owner": "Hanya pemilik order yang boleh menilai.",
     "srv.rating.only_driver":
@@ -870,6 +870,12 @@ export const serverErrorDict = {
     // ---- Ratings ----
     "srv.rating.stars_invalid": "stars must be an integer from 1–5.",
     "srv.rating.tip_invalid": "tip must be a number >= 0.",
+    "srv.rating.tip_gateway_not_configured":
+      "QRIS payment is not available yet (the Duitku gateway is not configured). The tip was not recorded — please choose Balance or try again later.",
+    "srv.rating.tip_gateway_invoice_failed":
+      "Failed to create the QRIS payment page. The tip was not recorded — please try again shortly.",
+    "srv.rating.tip_table_missing":
+      "The tip payment table has not been created yet (migration 025 has not been applied). The tip was not recorded.",
     "srv.rating.only_completed": "Ratings are only for COMPLETED orders.",
     "srv.rating.only_owner": "Only the order owner may rate.",
     "srv.rating.only_driver": "Only that order's driver may rate.",

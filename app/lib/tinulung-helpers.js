@@ -4,7 +4,7 @@
 
 import { query, withTransaction, isDbNotConfigured } from "./tinulung-db.js";
 import { serverErr } from "./i18n/server-errors.js";
-import { getCommissionPercent, resolveServiceKey } from "./tinulung-fare.js";
+import { getCommissionPercent, resolveServiceKey, APP_FEE } from "./tinulung-fare.js";
 
 // ---------- respons ----------
 export function ok(data, status = 200) {
@@ -288,6 +288,12 @@ export function serializeChatMessage(row, orderId) {
 export function serializeOrder(row, { admin = false, driverLocation = null, photos = null, driverPhoto = false } = {}) {
   if (!row) return null;
   const snap = parseSnapshot(row);
+  // Biaya jasa aplikasi + tarif perjalanan (rincian biaya pelanggan,
+  // keputusan Andrea 11 Des 2026): order baru menyimpan app_fee di
+  // snapshot; order lama tanpa app_fee memakai fallback APP_FEE bila
+  // total_fare ada.
+  const appFee = snap?.app_fee != null ? Number(snap.app_fee) : row.total_fare != null ? APP_FEE : null;
+  const rideFare = appFee != null && row.total_fare != null ? Math.max(0, Number(row.total_fare) - appFee) : null;
   return {
     id: row.id,
     customer_id: row.customer_id ?? null,
@@ -322,6 +328,10 @@ export function serializeOrder(row, { admin = false, driverLocation = null, phot
     scheduled_at: row.scheduled_at ?? null,
     fare: admin ? snap : publicFareSnapshot(snap),
     total_fare: row.total_fare ?? null,
+    // Biaya jasa aplikasi + tarif perjalanan — angka yang memang
+    // ditampilkan ke pelanggan di rincian biaya (layar selesai-trip).
+    app_fee: appFee,
+    ride_fare: rideFare,
     payment_method: row.payment_method ?? null,
     status: row.status ?? null,
     driver_id: row.driver_id ?? null,
@@ -534,9 +544,13 @@ export async function cancelOrderInTx(client, order, actor) {
     if (paid.rows.length > 0) {
       const total = Number(order.total_fare) || 0;
       // Balikkan bagi hasil yang SAMA seperti saat pembayaran: komisi
-      // mengikuti layanan (5% biasa, 10% T-Delivere besar).
+      // mengikuti layanan (5% biasa, 10% T-Delivere besar), dihitung
+      // dari tarif perjalanan (total - biaya jasa) — biaya jasa 100%
+      // milik Tinulung. Refund ke pelanggan tetap penuh total_fare
+      // (termasuk biaya jasa).
       const commissionPct = await getCommissionPercent(resolveServiceKey(order.service_type, order.variant));
-      const driverShare = Math.round(total * (1 - commissionPct / 100));
+      const appFee = Math.min(APP_FEE, total);
+      const driverShare = Math.round((total - appFee) * (1 - commissionPct / 100));
       const platformShare = total - driverShare;
       const credit = await insertLedger(client, {
         account: `CUSTOMER_WALLET:${order.customer_id}`,
