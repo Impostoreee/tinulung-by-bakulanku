@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import TomTomMap from "./TomTomMap";
 import ServiceIcon from "./ServiceIcon";
 import { reverseGeocode } from "../lib/tomtom";
@@ -43,6 +43,37 @@ export default function OrderMapPanel({
 }) {
   const { t } = useLanguage();
   const [dark, setDark] = useState(false);
+  // Ikon driver online di sekitar titik jemput (ala Gojek, Andrea 11 Des
+  // 09:39 WIB) — dimuat dari endpoint publik anonim, diulang tiap 20
+  // detik selama panel tampil. Tanpa titik jemput, tidak ada yang dimuat.
+  const [onlineDrivers, setOnlineDrivers] = useState([]);
+  useEffect(() => {
+    const lat = pickupPlace && Number(pickupPlace.lat);
+    const lng = pickupPlace && Number(pickupPlace.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      setOnlineDrivers([]);
+      return undefined;
+    }
+    let cancelled = false;
+    async function load() {
+      try {
+        const res = await fetch(
+          `/api/tinulung/drivers/online?lat=${lat}&lng=${lng}&radius_km=5`
+        );
+        if (!res.ok || cancelled) return;
+        const data = await res.json().catch(() => null);
+        if (!cancelled) setOnlineDrivers(Array.isArray(data?.drivers) ? data.drivers : []);
+      } catch {
+        if (!cancelled) setOnlineDrivers([]);
+      }
+    }
+    load();
+    const timer = setInterval(load, 20000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [pickupPlace && pickupPlace.lat, pickupPlace && pickupPlace.lon]);
 
   async function handleMapClick(latlng) {
     if (!pickMode) return;
@@ -71,6 +102,7 @@ export default function OrderMapPanel({
         pickMode={pickMode}
         onMapClick={handleMapClick}
         fitPadding={fitPadding}
+        onlineDrivers={onlineDrivers}
       />
       {(showTools || darkOnly) && (
         <div className="map-tools">
