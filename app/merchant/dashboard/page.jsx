@@ -1,11 +1,12 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch, formatDateTime } from "../../lib/tinulung-api";
 import {
   useTm, useMerchant, patchMerchant, MerchantNav, Switch, Msg, isSuspended,
   MerchantPushSettings, formatRupiah, OutletPicker, accessRole, roleAtLeast,
+  usePendingOrderBadge, useLoadSeq, useSyncGuard, MerchantConfirm,
 } from "../merchant-shared";
 import { MrcIcon } from "../icons";
 
@@ -46,55 +47,56 @@ export default function MerchantDashboard() {
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   const [tempChoice, setTempChoice] = useState("1h");
-  // Batch C: jumlah order pending untuk badge kartu Order masuk.
-  // null = belum berhasil dimuat (badge disembunyikan, tautan tetap).
-  const [pendingCount, setPendingCount] = useState(null);
+  const [closeConfirm, setCloseConfirm] = useState(null); // merchant | null
+  const guard = useSyncGuard();
+  const balanceSeq = useLoadSeq();
   // Batch D: ringkasan saldo warung aktif untuk kartu Saldo.
   // null = belum berhasil dimuat (angka disembunyikan, tautan tetap).
   const [balanceInfo, setBalanceInfo] = useState(null);
   const activeMerchantId = state.merchant?.id || null;
   const isOwner = state.merchant ? accessRole(state.merchant) === "OWNER" : false;
+  // Saldo: token urutan + reset saat outlet berganti (bug A3) —
+  // angka outlet lama tidak tampil di bawah nama outlet baru.
   useEffect(() => {
-    if (!activeMerchantId || !isOwner) return;
+    setBalanceInfo(null);
+    if (!activeMerchantId || !isOwner) return undefined;
     let cancelled = false;
+    const token = balanceSeq.next();
     (async () => {
       const r = await apiFetch(
         `/merchants/me/balance?merchant_id=${encodeURIComponent(activeMerchantId)}`,
       );
-      if (!cancelled && r.ok) {
+      if (!cancelled && balanceSeq.isCurrent(token) && r.ok) {
         setBalanceInfo({
           balance: Number(r.data?.balance) || 0,
           today_in: Number(r.data?.today_in) || 0,
         });
       }
     })();
-    return () => { cancelled = true; };
+    return () => { cancelled = true; balanceSeq.invalidate(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeMerchantId, isOwner]);
 
-  const loadPendingCount = useCallback(async () => {
-    if (!activeMerchantId) return;
-    const r = await apiFetch(
-      `/merchants/me/orders?merchant_id=${encodeURIComponent(activeMerchantId)}`,
-    );
-    if (r.ok && Array.isArray(r.data?.pending)) setPendingCount(r.data.pending.length);
-  }, [activeMerchantId]);
-  useEffect(() => {
-    loadPendingCount();
-    const t = setInterval(loadPendingCount, 20000);
-    return () => clearInterval(t);
-  }, [loadPendingCount]);
+  // Badge order bersama (bug A5): polling + penanganan gagal +
+  // hanya order yang bisa direspons, sama seperti halaman lain.
+  const pendingCount = usePendingOrderBadge(activeMerchantId);
   const [tempReason, setTempReason] = useState("");
 
   async function mutate(key, merchantId, fields, okText) {
-    if (busy) return;
+    if (busy || !guard.tryLock()) return;
     setBusy(key); setMsg(""); setError("");
-    const r = await patchMerchant(merchantId, fields);
-    setBusy("");
-    if (r.ok) {
-      setMsg(okText);
-      await state.reload();
-    } else {
-      setError(tm("mrc.common.saveFailed", { error: r.error || `HTTP ${r.status}` }));
+    try {
+      const r = await patchMerchant(merchantId, fields);
+      if (r.ok) {
+        setMsg(okText);
+        setCloseConfirm(null);
+        await state.reload();
+      } else {
+        setError(tm("mrc.common.saveFailed", { error: r.error || `HTTP ${r.status}` }));
+      }
+    } finally {
+      setBusy("");
+      guard.unlock();
     }
   }
 
@@ -152,7 +154,7 @@ export default function MerchantDashboard() {
       {!state.loading && !state.error && state.merchant && (
         <>
           <OutletPicker tm={tm} merchants={state.merchants} merchant={state.merchant} />
-          <MerchantNav tm={tm} merchantId={state.merchant.id} merchant={state.merchant} active="dashboard" orderBadge={pendingCount || 0} />
+          <MerchantNav tm={tm} merchantId={state.merchant.id} merchant={state.merchant} active="dashboard" orderBadge={pendingCount} />
           <p style={{ maxWidth: 560, margin: "0 0 1rem" }}>
             <span className="mrc-role-badge">
               {tm("mrc.role.yours", { role: tm(`mrc.role.${accessRole(state.merchant)}`) })}
@@ -318,9 +320,10 @@ export default function MerchantDashboard() {
                   checked={!!m.is_open}
                   disabled={suspended || !!busy}
                   label={tm("mrc.dash.switchLabel")}
-                  onChange={(v) =>
-                    mutate(`switch-${m.id}`, m.id, { is_open: v }, v ? tm("mrc.dash.switchOn") : tm("mrc.dash.switchOff"))
-                  }
+                  onChange={(v) => {
+                    if (!v) { setCloseConfirm(m); return; }
+                    mutate(`switch-${m.id}`, m.id, { is_open: true }, tm("mrc.dash.switchOn"));
+                  }}
                 />
               </div>
             </div>
@@ -439,6 +442,18 @@ export default function MerchantDashboard() {
         );
       })}
 
+      {closeConfirm && (
+        <MerchantConfirm
+          tm={tm}
+          title={tm("mrc.dash.closeConfirmTitle")}
+          text={tm("mrc.dash.closeConfirmText")}
+          confirmLabel={tm("mrc.dash.closedNow")}
+          busy={!!busy}
+          onCancel={() => setCloseConfirm(null)}
+          onConfirm={() =>
+            mutate(`switch-${closeConfirm.id}`, closeConfirm.id, { is_open: false }, tm("mrc.dash.switchOff"))}
+        />
+      )}
       <p style={{ maxWidth: 560 }}>
         <button type="button" className="btn btn-ghost" onClick={logout} disabled={loggingOut} style={{ width: "100%" }}>
           {loggingOut ? tm("mrc.dash.loggingOut") : tm("mrc.dash.logout")}

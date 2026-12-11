@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { apiFetch } from "../../lib/tinulung-api";
 import { useLanguage } from "../../components/LanguageProvider";
 import { merchantDict } from "../../lib/i18n/merchant";
-import { MerchantTopBar } from "../merchant-shared";
+import { MerchantTopBar, PhotoUploadField, useSyncGuard } from "../merchant-shared";
 
 // Formulir pendaftaran merchant (Batch A T Merchant, 11 Des 2026).
 // POST /api/tinulung/merchants/register sebagai multipart/form-data
@@ -44,6 +44,8 @@ export default function MerchantDaftar() {
   const [otpVerified, setOtpVerified] = useState(false);
   const [otpMsg, setOtpMsg] = useState("");
   const [otpBusy, setOtpBusy] = useState(false);
+  const guard = useSyncGuard();
+  const otpGuard = useSyncGuard();
 
   function normalizePhoneInput(p) {
     const digits = String(p || "").replace(/[^0-9]/g, "");
@@ -59,9 +61,10 @@ export default function MerchantDaftar() {
   }
 
   async function requestRegOtp() {
-    if (otpBusy) return;
+    if (otpBusy || !otpGuard.tryLock()) return;
     if (!validPhone(form.phone)) {
       setOtpMsg(tm("mrc.register.errPhone"));
+      otpGuard.unlock();
       return;
     }
     setOtpBusy(true);
@@ -70,7 +73,7 @@ export default function MerchantDaftar() {
       method: "POST",
       body: { phone: normalizePhoneInput(form.phone) },
     });
-    setOtpBusy(false);
+    setOtpBusy(false); otpGuard.unlock();
     if (r.ok) {
       setOtpSent(true);
       setOtpMsg(tm("mrc.register.otpSent"));
@@ -80,9 +83,10 @@ export default function MerchantDaftar() {
   }
 
   async function verifyRegOtp() {
-    if (otpBusy) return;
+    if (otpBusy || !otpGuard.tryLock()) return;
     if (otpCode.replace(/\D/g, "").length !== 6) {
       setOtpMsg(tm("mrc.register.errOtpCode"));
+      otpGuard.unlock();
       return;
     }
     setOtpBusy(true);
@@ -91,7 +95,7 @@ export default function MerchantDaftar() {
       method: "POST",
       body: { phone: normalizePhoneInput(form.phone), code: otpCode.replace(/\D/g, "") },
     });
-    setOtpBusy(false);
+    setOtpBusy(false); otpGuard.unlock();
     if (r.ok) {
       setOtpVerified(true);
       setOtpMsg(tm("mrc.register.phoneVerified"));
@@ -104,6 +108,8 @@ export default function MerchantDaftar() {
 
   async function submit(e) {
     e.preventDefault();
+    if (!guard.tryLock()) return;
+    try {
     setError("");
     setMsg("");
     if (
@@ -112,27 +118,27 @@ export default function MerchantDaftar() {
       !form.bank_name.trim() || !form.account_number.trim() || !form.account_holder.trim()
     ) {
       setError(tm("mrc.register.errRequired"));
-      return;
+      guard.unlock(); return;
     }
     if (!validPhone(form.phone)) {
       setError(tm("mrc.register.errPhone"));
-      return;
+      guard.unlock(); return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       setError(tm("mrc.register.errEmail"));
-      return;
+      guard.unlock(); return;
     }
     if (form.password.length < 8 || form.password !== form.passwordConfirm) {
       setError(tm("mrc.register.errPassword"));
-      return;
+      guard.unlock(); return;
     }
     if (!otpVerified) {
       setError(tm("mrc.register.errPhoneNotVerified"));
-      return;
+      guard.unlock(); return;
     }
     if (foto && foto.size > 5 * 1024 * 1024) {
       setError(tm("mrc.register.errPhotoTooBig"));
-      return;
+      guard.unlock(); return;
     }
     setSending(true);
     const body = new FormData();
@@ -173,6 +179,7 @@ export default function MerchantDaftar() {
       // Error server ditampilkan apa adanya.
       setError(tm("mrc.register.errFailed", { error: raw?.error || raw?.message || `HTTP ${res.status}` }));
     }
+    } finally { guard.unlock(); }
   }
 
   const sectionTitle = { fontSize: "1.05rem", fontWeight: 800, margin: "1.25rem 0 0.75rem" };
@@ -214,12 +221,10 @@ export default function MerchantDaftar() {
         <div className="field"><label>{tm("mrc.register.shopName")}</label><input value={form.nama} onChange={(e) => set("nama", e.target.value)} placeholder={tm("mrc.register.shopNamePh")} /></div>
         <div className="field"><label>{tm("mrc.register.shopAddress")}</label><textarea value={form.alamat} onChange={(e) => set("alamat", e.target.value)} placeholder={tm("mrc.register.shopAddressPh")} rows={3} /></div>
         <div className="field"><label>{tm("mrc.register.shopPhone")}</label><input value={form.telepon} onChange={(e) => set("telepon", e.target.value)} placeholder={tm("mrc.register.shopPhonePh")} inputMode="tel" /></div>
-        <div className="field">
-          <label>{tm("mrc.register.shopPhoto")}</label>
-          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFoto(e.target.files?.[0] || null)} />
-          <small style={{ color: "#5b6b8c" }}>{tm("mrc.register.shopPhotoHint")}</small>
-          {foto && <small>{tm("mrc.register.shopPhotoChosen", { name: foto.name, kb: Math.max(1, Math.round(foto.size / 1024)) })}</small>}
-        </div>
+        <PhotoUploadField
+          tm={tm} id="mrc-daftar-foto" label={tm("mrc.register.shopPhoto")}
+          hint={tm("mrc.register.shopPhotoHint")} file={foto} onPick={setFoto}
+        />
 
         <h2 style={sectionTitle}>{tm("mrc.register.bankTitle")}</h2>
         <div className="mrc-warnbox"><b>{tm("mrc.register.accountHolder")}</b> — {tm("mrc.register.ktpWarn")}</div>

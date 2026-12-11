@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import TomTomMap from "../../components/TomTomMap";
 import {
   useTm, useMerchant, patchMerchant, MerchantNav, MerchantTopBar, MerchantGate, OutletPicker, Msg,
-  isSuspended, uploadPhoto, roleAtLeast, accessRole,
+  isSuspended, uploadPhoto, roleAtLeast, accessRole, useSyncGuard, PhotoUploadField,
 } from "../merchant-shared";
 
 // Profil warung (Batch B T Merchant, 11 Des 2026): nama/alamat/
@@ -28,22 +28,30 @@ export default function MerchantProfil() {
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   const [form, setForm] = useState(null);
+  // Outlet pemilik isi form saat ini (bug A1 audit 12 Des 2026):
+  // ganti outlet WAJIB mengisi ulang form dari outlet baru — data
+  // (termasuk rekening) outlet lama tidak boleh tersimpan ke outlet
+  // baru. Reload outlet yang sama tidak menimpa ketikan.
+  const [formForId, setFormForId] = useState(null);
   const [foto, setFoto] = useState(null);
   const [fotoPreview, setFotoPreview] = useState("");
+  const guard = useSyncGuard();
 
-  // Isi form sekali saat data warung pertama tiba (jangan timpa
-  // ketikan pengguna saat reload setelah simpan).
   useEffect(() => {
-    if (m && !form) {
+    if (m && String(formForId) !== String(m.id)) {
       setForm({
         nama: m.nama || "", alamat: m.alamat || "", telepon: m.telepon || "",
         latitude: m.latitude ?? "", longitude: m.longitude ?? "",
         bank_name: m.bank_name || "", account_holder: m.account_holder || "",
         account_number: "",
       });
+      setFoto(null);
       setFotoPreview(m.foto_url || "");
+      setMsg(""); setError("");
+      setFormForId(m.id);
     }
-  }, [m, form]);
+  }, [m, formForId]);
+  const formReady = !!m && !!form && String(formForId) === String(m.id);
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const lat = form ? Number(form.latitude) : NaN;
@@ -72,26 +80,30 @@ export default function MerchantProfil() {
   }
 
   async function uploadFoto() {
-    if (!foto || !m || busy) return;
+    if (!foto || !m || busy || !formReady || !guard.tryLock()) return;
     if (foto.size > 5 * 1024 * 1024) {
       setError(tm("mrc.register.errPhotoTooBig"));
       return;
     }
     setBusy("foto"); setMsg(""); setError("");
-    const r = await uploadPhoto(`/merchants/me/photo`, foto, "PUT", { merchant_id: m.id });
-    setBusy("");
-    if (r.ok) {
-      setMsg(tm("mrc.profile.photoDone"));
-      setFoto(null);
-      await state.reload();
-    } else {
-      setError(tm("mrc.profile.photoFailed", { error: r.error }));
+    try {
+      const r = await uploadPhoto(`/merchants/me/photo`, foto, "PUT", { merchant_id: m.id });
+      if (r.ok) {
+        setMsg(tm("mrc.profile.photoDone"));
+        setFoto(null);
+        await state.reload();
+      } else {
+        setError(tm("mrc.profile.photoFailed", { error: r.error }));
+      }
+    } finally {
+      setBusy("");
+      guard.unlock();
     }
   }
 
   async function submit(e) {
     e.preventDefault();
-    if (!m || !form || busy) return;
+    if (!m || !form || busy || !formReady) return;
     if (!form.nama.trim() || !form.alamat.trim()) {
       setError(tm("mrc.profile.errRequired"));
       return;
@@ -119,15 +131,21 @@ export default function MerchantProfil() {
     // Nomor rekening hanya dikirim bila diisi (mengganti); kosong =
     // tetap nomor lama yang tersamar di server.
     if (isOwner && form.account_number.trim()) fields.account_number = form.account_number.trim();
+    if (!guard.tryLock()) return;
     setBusy("save"); setMsg(""); setError("");
-    const r = await patchMerchant(m.id, fields);
-    setBusy("");
-    if (r.ok) {
-      setMsg(tm("mrc.common.saved"));
-      setForm((f) => ({ ...f, account_number: "" }));
-      await state.reload();
-    } else {
-      setError(tm("mrc.common.saveFailed", { error: r.error || `HTTP ${r.status}` }));
+    try {
+      const r = await patchMerchant(m.id, fields);
+      if (r.ok) {
+        setMsg(tm("mrc.common.saved"));
+        setForm((f) => ({ ...f, account_number: "" }));
+        await state.reload();
+      } else {
+        setError(tm("mrc.common.saveFailed", { error: r.error || `HTTP ${r.status}` }));
+      }
+    } finally {
+      // busy dibersihkan SETELAH muat ulang selesai (bug A7).
+      setBusy("");
+      guard.unlock();
     }
   }
 
@@ -139,7 +157,7 @@ export default function MerchantProfil() {
       <MerchantTopBar tm={tm} title={tm("mrc.profile.title")} />
       <p className="lead">{tm("mrc.profile.lead")}</p>
       <MerchantGate tm={tm} state={state}>
-        {m && form && (
+        {m && formReady && (
           <div style={{ maxWidth: 560 }}>
             <OutletPicker tm={tm} merchants={state.merchants} merchant={m} />
             <MerchantNav tm={tm} merchantId={m.id} merchant={m} active="profil" />
@@ -149,22 +167,21 @@ export default function MerchantProfil() {
 
             <div className="card" style={{ marginBottom: "1rem" }}>
               <h2 style={{ ...sectionTitle, marginTop: 0 }}>{tm("mrc.profile.photoTitle")}</h2>
-              {fotoPreview ? (
+              {fotoPreview && !foto ? (
                 <img src={fotoPreview} alt={m.nama || tm("mrc.profile.photoTitle")}
                   style={{ display: "block", width: "100%", maxHeight: 240, objectFit: "cover", borderRadius: 16, marginBottom: "0.75rem" }} />
               ) : (
                 <p style={{ margin: "0 0 0.75rem", color: "#5b6b8c" }}>{tm("mrc.profile.noPhoto")}</p>
               )}
-              <div className="field">
-                <input type="file" accept="image/jpeg,image/png,image/webp" disabled={suspended}
-                  onChange={(e) => {
-                    const f = e.target.files?.[0] || null;
-                    setFoto(f);
-                    if (f) setFotoPreview(URL.createObjectURL(f));
-                  }} />
-                <small style={{ color: "#5b6b8c" }}>{tm("mrc.profile.photoHint")}</small>
-                {foto && <small>{tm("mrc.register.shopPhotoChosen", { name: foto.name, kb: Math.max(1, Math.round(foto.size / 1024)) })}</small>}
-              </div>
+              <PhotoUploadField
+                tm={tm} id="mrc-profil-foto" file={foto} disabled={suspended || !canManage}
+                hint={tm("mrc.profile.photoHint")}
+                onPick={(f) => {
+                  setFoto(f);
+                  if (f) setFotoPreview(URL.createObjectURL(f));
+                  else setFotoPreview(m.foto_url || "");
+                }}
+              />
               <button type="button" className="btn" disabled={suspended || !canManage || !foto || busy === "foto"} onClick={uploadFoto}>
                 {busy === "foto" ? tm("mrc.common.saving") : tm("mrc.profile.photoUpload")}
               </button>

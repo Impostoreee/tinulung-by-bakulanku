@@ -5,7 +5,11 @@ import { apiFetch, formatDateTime } from "../../lib/tinulung-api";
 import {
   useTm, useMerchant, MerchantNav, MerchantGate, OutletPicker, Switch, Msg,
   formatRupiah, isSuspended, merchantOrderMoney, isCashPayment, accessRole,
+  useLoadSeq, useSyncGuard, MerchantConfirm,
 } from "../merchant-shared";
+import {
+  orderRespondState, actionablePendingCount, actionablePendingOrders,
+} from "../../lib/tinulung-merchant-ui-logic";
 
 // Order masuk merchant (Batch C T Merchant, 11 Des 2026).
 // Kontrak API: GET /merchants/me/orders → { server_now, pending,
@@ -68,6 +72,10 @@ export default function MerchantOrders() {
   const [prepCustom, setPrepCustom] = useState({}); // orderId -> string
   const [rejectOpen, setRejectOpen] = useState(null); // orderId | null
   const [rejectReason, setRejectReason] = useState({}); // orderId -> kode
+  const [readyConfirm, setReadyConfirm] = useState(null); // order | null
+  const [audioReady, setAudioReady] = useState(false);
+  const seq = useLoadSeq();
+  const guard = useSyncGuard();
 
   const dataRef = useRef(null);
   const offsetRef = useRef(0); // server_now - jam perangkat (ms)
@@ -85,7 +93,13 @@ export default function MerchantOrders() {
         if (!Ctx) return null;
         audioRef.current = new Ctx();
       }
-      if (audioRef.current.state === "suspended") audioRef.current.resume();
+      if (audioRef.current.state === "suspended") {
+        audioRef.current.resume().then(() => {
+          setAudioReady(audioRef.current?.state === "running");
+        }).catch(() => {});
+      } else {
+        setAudioReady(audioRef.current.state === "running");
+      }
       return audioRef.current;
     } catch {
       return null;
@@ -139,11 +153,25 @@ export default function MerchantOrders() {
 
   // --- muat + polling ----------------------------------------------
   const merchantId = m?.id || null;
+  // Ganti outlet: kosongkan data lama seketika supaya kartu outlet
+  // lama tidak bisa diaksi di bawah nama outlet baru (bug A3).
+  useEffect(() => {
+    seq.invalidate();
+    dataRef.current = null;
+    setData(null);
+    setLoadError(""); setPollError(""); setMsg(""); setError("");
+    setRejectOpen(null); setReadyConfirm(null);
+    seenPendingRef.current = new Set();
+    firstLoadRef.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [merchantId]);
   const load = useCallback(async () => {
     if (!merchantId) return;
+    const token = seq.next();
     const r = await apiFetch(
       `/merchants/me/orders?merchant_id=${encodeURIComponent(merchantId)}`,
     );
+    if (!seq.isCurrent(token)) return; // respons basi, buang
     if (r.status === 401) {
       router.replace("/merchant/masuk");
       return;
@@ -159,8 +187,11 @@ export default function MerchantOrders() {
     const serverNow = r.data?.server_now ? new Date(r.data.server_now).getTime() : NaN;
     if (Number.isFinite(serverNow)) offsetRef.current = serverNow - Date.now();
 
-    const newOnes = pending.filter((o) => !seenPendingRef.current.has(String(o.id)));
-    for (const o of pending) seenPendingRef.current.add(String(o.id));
+    // Bunyi/getar hanya untuk order yang SUDAH bisa direspons —
+    // order terjadwal besok tidak mendesak (bug A2).
+    const actionable = actionablePendingOrders(pending, Date.now() + offsetRef.current);
+    const newOnes = actionable.filter((o) => !seenPendingRef.current.has(String(o.id)));
+    for (const o of actionable) seenPendingRef.current.add(String(o.id));
     if (!firstLoadRef.current && newOnes.length > 0) {
       if (soundOnRef.current) beep();
       try { navigator.vibrate?.([200, 100, 200]); } catch { /* abaikan */ }
@@ -173,7 +204,7 @@ export default function MerchantOrders() {
     setLoadError("");
     setPollError("");
     setUpdatedAt(new Date());
-  }, [router, beep, merchantId]);
+  }, [router, beep, merchantId, seq]);
 
   useEffect(() => {
     let cancelled = false;
@@ -193,6 +224,21 @@ export default function MerchantOrders() {
     };
   }, [load]);
 
+  // Bunyi diulang berkala selama order pending yang bisa direspons
+  // belum ditangani (bug A6: sekali bunyi mudah terlewat). Berhenti
+  // sendiri saat tidak ada lagi pending actionable / bunyi dimatikan.
+  const actionableCount = data
+    ? actionablePendingCount(data.pending, nowMs + offsetRef.current)
+    : 0;
+  useEffect(() => {
+    if (!soundOn || actionableCount === 0) return undefined;
+    const t = setInterval(() => {
+      beep();
+      try { navigator.vibrate?.([200, 100, 200]); } catch { /* abaikan */ }
+    }, 20000);
+    return () => clearInterval(t);
+  }, [soundOn, actionableCount, beep]);
+
   // Detik berjalan untuk hitung mundur.
   useEffect(() => {
     const t = setInterval(() => setNowMs(Date.now()), 1000);
@@ -208,24 +254,28 @@ export default function MerchantOrders() {
 
   // --- aksi ----------------------------------------------------------
   async function act(order, body, okKey) {
-    if (busy) return;
+    if (busy || !guard.tryLock()) return;
     setBusy(`act-${order.id}`);
     setMsg("");
     setError("");
-    const r = await apiFetch(`/merchants/me/orders/${order.id}/action`, {
-      method: "POST",
-      body,
-    });
-    setBusy("");
-    if (r.ok) {
-      setMsg(tm(okKey));
-      setRejectOpen(null);
+    try {
+      const r = await apiFetch(`/merchants/me/orders/${order.id}/action`, {
+        method: "POST",
+        body,
+      });
+      if (r.ok) {
+        setMsg(tm(okKey));
+        setRejectOpen(null);
+        setReadyConfirm(null);
+      } else {
+        setError(tm("mrc.order.actionFailed", { error: r.error || `HTTP ${r.status}` }));
+      }
+      // Sinkronkan tampilan sebelum tombol aktif lagi (bug A7:
+      // busy tidak dibersihkan sebelum muat ulang selesai).
       await load();
-    } else {
-      setError(tm("mrc.order.actionFailed", { error: r.error || `HTTP ${r.status}` }));
-      // Status order mungkin sudah berubah di server (mis. kedaluwarsa)
-      // — sinkronkan tampilan.
-      await load();
+    } finally {
+      setBusy("");
+      guard.unlock();
     }
   }
 
@@ -273,7 +323,9 @@ export default function MerchantOrders() {
       : NaN;
     const remaining = Number.isFinite(deadlineMs) ? deadlineMs - serverNowMs : null;
     const acting = busy === `act-${order.id}`;
-    const disabled = suspended || !!busy;
+    const respond = orderRespondState(order, serverNowMs);
+    const canRespond = section !== "pending" || respond.canRespond;
+    const disabled = suspended || !!busy || !canRespond;
 
     const historyLabel =
       ms === "REJECTED" || ms === "EXPIRED"
@@ -319,7 +371,17 @@ export default function MerchantOrders() {
           </p>
         )}
 
-        {section === "pending" && remaining !== null && (
+        {section === "pending" && !canRespond && respond.opensAtMs && (
+          <p className="mrc-respond-later">
+            {tm("mrc.order.respondOpensAt", {
+              time: new Date(respond.opensAtMs).toLocaleString(
+                lang === "en" ? "en-GB" : "id-ID",
+                { timeZone: "Asia/Jakarta", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" },
+              ),
+            })}
+          </p>
+        )}
+        {section === "pending" && canRespond && remaining !== null && (
           remaining > 0 ? (
             <p className="mrc-count" role="timer">
               {tm("mrc.order.respondIn", { time: fmtCountdown(remaining) })}
@@ -551,7 +613,7 @@ export default function MerchantOrders() {
               className="btn"
               disabled={disabled}
               style={{ width: "100%" }}
-              onClick={() => act(order, { action: "ready" }, "mrc.order.readyDone")}
+              onClick={() => setReadyConfirm(order)}
             >
               {acting ? tm("mrc.order.sending") : tm("mrc.order.markReady")}
             </button>
@@ -594,7 +656,7 @@ export default function MerchantOrders() {
         {m && (
           <div style={{ maxWidth: 560 }}>
             <OutletPicker tm={tm} merchants={state.merchants} merchant={m} />
-            <MerchantNav tm={tm} merchantId={m.id} merchant={m} active="order" orderBadge={data?.pending?.length || 0} />
+            <MerchantNav tm={tm} merchantId={m.id} merchant={m} active="order" orderBadge={actionableCount} />
             {suspended && <p className="mrc-msg mrc-msg-err">{tm("mrc.common.suspendedNote")}</p>}
             <Msg msg={msg} error={error} />
 
@@ -607,7 +669,11 @@ export default function MerchantOrders() {
               <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
                 <Switch checked={soundOn} label={tm("mrc.order.sound")} onChange={toggleSound} />
                 <span style={{ fontWeight: 700 }}>
-                  {soundOn ? tm("mrc.order.soundOn") : tm("mrc.order.soundOff")}
+                  {soundOn
+                    ? audioReady
+                      ? tm("mrc.order.soundOn")
+                      : tm("mrc.order.soundTapToEnable")
+                    : tm("mrc.order.soundOff")}
                 </span>
               </div>
               <button
@@ -645,6 +711,17 @@ export default function MerchantOrders() {
               </div>
             )}
 
+            {readyConfirm && (
+              <MerchantConfirm
+                tm={tm}
+                title={tm("mrc.order.readyConfirmTitle")}
+                text={tm("mrc.order.readyConfirmText")}
+                confirmLabel={tm("mrc.order.markReady")}
+                busy={!!busy}
+                onCancel={() => setReadyConfirm(null)}
+                onConfirm={() => act(readyConfirm, { action: "ready" }, "mrc.order.readyDone")}
+              />
+            )}
             {data && (
               <>
                 {sectionBlock("mrc.order.pendingTitle", data.pending, "mrc.order.pendingEmpty", "pending")}

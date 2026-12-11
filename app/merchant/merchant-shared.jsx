@@ -1,8 +1,11 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { apiFetch } from "../lib/tinulung-api";
+import {
+  actionablePendingCount, createLoadSeq, createSyncGuard,
+} from "../lib/tinulung-merchant-ui-logic";
 import { useLanguage } from "../components/LanguageProvider";
 import { merchantDict } from "../lib/i18n/merchant";
 import { MrcIcon } from "./icons";
@@ -181,6 +184,125 @@ export async function postMultipart(path, fields, fileField = null) {
   return { ok: false, error: raw?.error || raw?.message || `HTTP ${res.status}`, status: res.status };
 }
 
+
+// Token urutan muat per halaman (bug A3 audit 12 Des 2026): load
+// lama yang selesai belakangan tidak boleh menimpa data outlet/
+// rentang yang lebih baru. Pakai: const token = seq.next() di awal
+// load; sebelum setState cek seq.isCurrent(token).
+export function useLoadSeq() {
+  const ref = useRef(null);
+  if (!ref.current) ref.current = createLoadSeq();
+  return ref.current;
+}
+
+// Guard sinkron anti klik ganda (bug A7): ref berubah seketika,
+// tidak menunggu render state React.
+export function useSyncGuard() {
+  const ref = useRef(null);
+  if (!ref.current) ref.current = createSyncGuard();
+  return ref.current;
+}
+
+// Badge order masuk bersama (bug A5): semua halaman merchant
+// memanggil ini lewat MerchantNav bila pemanggil tidak memberi
+// orderBadge sendiri. Hanya order yang sudah bisa direspons yang
+// dihitung (order terjadwal besok bukan mendesak). Polling 15
+// detik; gagal muat → badge disembunyikan (null), bukan angka basi
+// selamanya. Token urutan menjaga respons outlet lama tidak
+// menimpa outlet baru.
+export function usePendingOrderBadge(merchantId, provided) {
+  const [count, setCount] = useState(null);
+  const seq = useLoadSeq();
+  const hasProvided = provided !== undefined && provided !== null;
+  useEffect(() => {
+    if (!merchantId || hasProvided) return undefined;
+    let cancelled = false;
+    setCount(null);
+    const load = async () => {
+      const token = seq.next();
+      const r = await apiFetch(
+        `/merchants/me/orders?merchant_id=${encodeURIComponent(merchantId)}`,
+      );
+      if (cancelled || !seq.isCurrent(token)) return;
+      if (r.ok && Array.isArray(r.data?.pending)) {
+        setCount(actionablePendingCount(r.data.pending));
+      } else {
+        setCount(null);
+      }
+    };
+    load();
+    const t = setInterval(load, 15000);
+    return () => { cancelled = true; seq.invalidate(); clearInterval(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [merchantId, hasProvided]);
+  return hasProvided ? provided : count;
+}
+
+// Dialog konfirmasi gaya merchant (bug A7: Siap diambil men-dispatch
+// driver, tutup warung — aksi tak-bisa-dibatalkan wajib konfirmasi).
+export function MerchantConfirm({ tm, title, text, confirmLabel, busy, onConfirm, onCancel }) {
+  return (
+    <div className="mrc-confirm-backdrop" role="presentation" onClick={busy ? undefined : onCancel}>
+      <div
+        className="mrc-confirm" role="alertdialog" aria-modal="true" aria-label={title}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <p className="mrc-confirm-title">{title}</p>
+        <p className="mrc-confirm-text">{text}</p>
+        <div className="mrc-confirm-actions">
+          <button type="button" className="btn btn-ghost" disabled={busy} onClick={onCancel}>
+            {tm("mrc.common.cancel")}
+          </button>
+          <button type="button" className="btn" disabled={busy} onClick={onConfirm} autoFocus>
+            {confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Tombol unggah foto gaya merchant (audit live 12 Des 2026: kontrol
+// file bawaan browser berbahasa Inggris "Choose File" diganti tombol
+// Bahasa Indonesia + nama file + pratinjau). Input file asli
+// disembunyikan; label memicunya.
+export function PhotoUploadField({ tm, label, hint, file, previewUrl, disabled, onPick, id }) {
+  const inputId = id || "mrc-photo-input";
+  const [localPreview, setLocalPreview] = useState("");
+  useEffect(() => {
+    if (!file) { setLocalPreview(""); return undefined; }
+    const url = URL.createObjectURL(file);
+    setLocalPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  const preview = localPreview || previewUrl || "";
+  return (
+    <div className="field">
+      {label && <label htmlFor={inputId}>{label}</label>}
+      {preview && (
+        <img src={preview} alt={label || ""} className="mrc-photo-preview" />
+      )}
+      <input
+        id={inputId} type="file" accept="image/jpeg,image/png,image/webp"
+        disabled={disabled} className="mrc-file-hidden"
+        onChange={(e) => onPick(e.target.files?.[0] || null)}
+      />
+      <label
+        htmlFor={disabled ? undefined : inputId}
+        className={`btn btn-ghost mrc-upload-btn${disabled ? " mrc-upload-disabled" : ""}`}
+        aria-disabled={disabled || undefined}
+      >
+        <MrcIcon name="camera" size={18} />
+        {file ? tm("mrc.common.changePhoto") : tm("mrc.common.choosePhoto")}
+      </label>
+      {file && (
+        <small>{tm("mrc.register.shopPhotoChosen", { name: file.name, kb: Math.max(1, Math.round(file.size / 1024)) })}</small>
+      )}
+      {hint && <small style={{ color: "#5b6b8c" }}>{hint}</small>}
+    </div>
+  );
+}
+
 // Pemilih outlet aktif (hanya tampil bila >1 outlet bisa diakses).
 // Pindah outlet = ganti ?m= di halaman yang sama + ingat di
 // localStorage (useMerchant membaca keduanya).
@@ -217,7 +339,8 @@ export function OutletPicker({ tm, merchants, merchant }) {
 // tab Lainnya. Saldo khusus OWNER — peran lain tabnya menyesuaikan
 // (hak tetap ditegakkan API, ini hanya tampilan).
 const MORE_KEYS = ["lainnya", "jam", "promo", "ulasan", "laporan", "cabang", "staf", "profil"];
-export function MerchantNav({ tm, merchantId, active, merchant = null, orderBadge = 0 }) {
+export function MerchantNav({ tm, merchantId, active, merchant = null, orderBadge }) {
+  const badge = usePendingOrderBadge(merchantId, orderBadge);
   const q = merchantId ? `?m=${encodeURIComponent(merchantId)}` : "";
   const role = merchant ? accessRole(merchant) : "OWNER";
   const items = [
@@ -238,8 +361,8 @@ export function MerchantNav({ tm, merchantId, active, merchant = null, orderBadg
         <Link key={key} href={href} className={activeKey === key ? "mrc-nav-on" : undefined} aria-current={activeKey === key ? "page" : undefined}>
           <MrcIcon name={icon} />
           {label}
-          {key === "order" && orderBadge > 0 && (
-            <span className="mrc-nav-badge">{orderBadge > 99 ? "99+" : orderBadge}</span>
+          {key === "order" && badge > 0 && (
+            <span className="mrc-nav-badge">{badge > 99 ? "99+" : badge}</span>
           )}
         </Link>
       ))}

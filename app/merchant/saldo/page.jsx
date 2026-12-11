@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch, formatDateTime } from "../../lib/tinulung-api";
 import {
-  useTm, useMerchant, MerchantNav, MerchantGate, OutletPicker, formatRupiah, isSuspended, accessRole,
+  useTm, useMerchant, MerchantNav, MerchantGate, OutletPicker, formatRupiah, isSuspended, accessRole, useLoadSeq,
 } from "../merchant-shared";
 
 // Saldo merchant (Batch D+E T Merchant, 11 Des 2026): kartu saldo
@@ -57,11 +57,21 @@ export default function MerchantBalance() {
   const [stmtLoading, setStmtLoading] = useState(false);
 
   const isOwner = m ? accessRole(m) === "OWNER" : false;
+  const seq = useLoadSeq();
+  // Ganti outlet: kosongkan angka lama (bug A3).
+  useEffect(() => {
+    seq.invalidate();
+    setData(null); setPayout(null);
+    setLoadError(""); setPayoutError(""); setStmtDate("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [merchantId]);
   const load = useCallback(async () => {
     if (!merchantId || !isOwner) return;
+    const token = seq.next();
     const r = await apiFetch(
       `/merchants/me/balance?merchant_id=${encodeURIComponent(merchantId)}`,
     );
+    if (!seq.isCurrent(token)) return;
     if (r.status === 401) {
       router.replace("/merchant/masuk");
       return;
@@ -76,16 +86,18 @@ export default function MerchantBalance() {
       entries: Array.isArray(r.data?.entries) ? r.data.entries : [],
     });
     setLoadError("");
-  }, [merchantId, router, isOwner]);
+  }, [merchantId, router, isOwner, seq]);
 
   // Tanpa date: statement tanggal bawaan dari API (mengisi input
   // tanggal). Dengan date: statement tanggal pilihan merchant.
   const loadPayouts = useCallback(
     async (date) => {
       if (!merchantId || !isOwner) return;
+      const token = seq.next();
       const qs = new URLSearchParams({ merchant_id: merchantId });
       if (date) qs.set("date", date);
       const r = await apiFetch(`/merchants/me/payouts?${qs.toString()}`);
+      if (!seq.isCurrent(token)) return;
       if (r.status === 401) {
         router.replace("/merchant/masuk");
         return;
@@ -99,7 +111,7 @@ export default function MerchantBalance() {
       const apiDate = r.data?.statement?.date;
       if (apiDate) setStmtDate((prev) => prev || String(apiDate).slice(0, 10));
     },
-    [merchantId, router, isOwner],
+    [merchantId, router, isOwner, seq],
   );
 
   useEffect(() => { load(); }, [load]);
@@ -285,7 +297,7 @@ export default function MerchantBalance() {
             {!isOwner && <p className="mrc-msg mrc-msg-err">{tm("mrc.role.forbidden")}</p>}
 
             {isOwner && !data && !loadError && <p>{tm("mrc.common.loading")}</p>}
-            {!data && loadError && (
+            {isOwner && !data && loadError && (
               <div className="card" style={{ marginTop: "1rem" }}>
                 <p style={{ marginTop: 0 }}>{tm("mrc.saldo.loadError", { error: loadError })}</p>
                 <button type="button" className="btn" onClick={manualRefresh}>
@@ -316,7 +328,7 @@ export default function MerchantBalance() {
 
             {/* Pencairan H+1 (Batch E) — tampil terpisah dari mutasi
                 supaya tetap terlihat walau salah satu API gagal. */}
-            {!payout && !payoutError && <p>{tm("mrc.common.loading")}</p>}
+            {isOwner && !payout && !payoutError && <p>{tm("mrc.common.loading")}</p>}
             {!payout && payoutError && (
               <div className="card" style={{ margin: "0 0 1rem" }}>
                 <p style={{ marginTop: 0 }}>{tm("mrc.payout.loadError", { error: payoutError })}</p>

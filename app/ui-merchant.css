@@ -157,3 +157,15 @@
 .mrc-app .drv-seg button{flex:1;border:0;background:none;border-radius:999px;padding:10px;font:inherit;font-weight:700;font-size:14px;color:#667085;cursor:pointer}
 .mrc-app .drv-seg button.active{background:#fff;color:#274BA7;box-shadow:0 2px 8px rgba(16,24,40,.1)}
 @media (max-width:400px){.mrc-app{padding-left:14px;padding-right:14px}.mrc-hero h1{font-size:24px}}
+/* bug prioritas audit 12 Des 2026: konfirmasi, unggah foto */
+.mrc-confirm-backdrop{position:fixed;inset:0;background:rgba(16,24,40,.45);display:flex;align-items:flex-end;justify-content:center;z-index:80;padding:16px}
+.mrc-confirm{background:#fff;border-radius:20px;padding:20px;width:100%;max-width:440px;box-shadow:0 18px 40px rgba(16,24,40,.25)}
+.mrc-confirm-title{margin:0 0 6px;font-size:17px;font-weight:800;color:#101828}
+.mrc-confirm-text{margin:0 0 16px;color:#475467;line-height:1.55}
+.mrc-confirm-actions{display:flex;gap:10px}
+.mrc-confirm-actions .btn{flex:1}
+.mrc-file-hidden{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.mrc-upload-btn{display:inline-flex;align-items:center;gap:8px;cursor:pointer;width:auto}
+.mrc-upload-disabled{opacity:.5;pointer-events:none}
+.mrc-photo-preview{display:block;width:100%;max-height:240px;object-fit:cover;border-radius:16px;margin-bottom:10px}
+.mrc-respond-later{background:#EEF4FF;color:#274BA7;border-radius:12px;padding:9px 12px;font-weight:700;margin:10px 0 0}

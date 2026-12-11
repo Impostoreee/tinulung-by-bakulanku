@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "../../lib/tinulung-api";
 import {
   useTm, useMerchant, MerchantNav, MerchantTopBar, MerchantGate, OutletPicker, Msg,
-  roleAtLeast,
+  roleAtLeast, useLoadSeq, useSyncGuard,
 } from "../merchant-shared";
 
 // Ulasan warung (Batch F Fase 3): ulasan pelanggan outlet terpilih
@@ -46,36 +46,47 @@ export default function MerchantReviews() {
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
 
+  const seq = useLoadSeq();
+  const guard = useSyncGuard();
   const load = useCallback(async () => {
     if (!merchantId) return;
+    const token = seq.next();
     const r = await apiFetch(
       `/merchants/me/reviews?merchant_id=${encodeURIComponent(merchantId)}&limit=50`,
     );
+    if (!seq.isCurrent(token)) return; // ulasan outlet lama, buang
     if (r.ok) setData(r.data || null);
     else {
       setData({ rating_avg: null, rating_count: 0, reviews: [] });
       setError(r.error || `HTTP ${r.status}`);
     }
-  }, [merchantId]);
+  }, [merchantId, seq]);
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { setDrafts({}); setMsg(""); setError(""); }, [merchantId]);
+  useEffect(() => {
+    seq.invalidate();
+    setData(null); setDrafts({}); setMsg(""); setError("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [merchantId]);
 
   async function submitReply(review) {
     const reply = String(drafts[review.id] || "").trim();
-    if (!reply || busy) return;
+    if (!reply || busy || !guard.tryLock()) return;
     setBusy(review.id); setMsg(""); setError("");
-    const r = await apiFetch(`/merchants/me/reviews/${review.id}/reply`, {
-      method: "POST",
-      body: { merchant_id: merchantId, reply },
-    });
-    setBusy("");
-    if (r.ok) {
-      setMsg(tm("mrc.review.replySent"));
-      setDrafts((d) => ({ ...d, [review.id]: "" }));
+    try {
+      const r = await apiFetch(`/merchants/me/reviews/${review.id}/reply`, {
+        method: "POST",
+        body: { merchant_id: merchantId, reply },
+      });
+      if (r.ok) {
+        setMsg(tm("mrc.review.replySent"));
+        setDrafts((d) => ({ ...d, [review.id]: "" }));
+      } else {
+        setError(r.error || `HTTP ${r.status}`);
+      }
       await load();
-    } else {
-      setError(r.error || `HTTP ${r.status}`);
-      await load();
+    } finally {
+      setBusy("");
+      guard.unlock();
     }
   }
 

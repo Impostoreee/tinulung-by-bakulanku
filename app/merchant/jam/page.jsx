@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import {
-  useTm, useMerchant, patchMerchant, MerchantNav, MerchantTopBar, MerchantGate, OutletPicker, Msg, isSuspended, roleAtLeast,
+  useTm, useMerchant, patchMerchant, MerchantNav, MerchantTopBar, MerchantGate, OutletPicker, Msg, isSuspended, roleAtLeast, useSyncGuard,
 } from "../merchant-shared";
 
 // Jam operasional warung (Batch B T Merchant, 11 Des 2026): per hari
@@ -23,9 +23,13 @@ export default function MerchantJam() {
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   const [days, setDays] = useState(null); // { "1": {buka,tutup}|null, … }
+  // Outlet pemilik isi form (bug A1): ganti outlet = isi ulang jam
+  // dari outlet baru, jangan simpan jam outlet lama ke outlet baru.
+  const [daysForId, setDaysForId] = useState(null);
+  const guard = useSyncGuard();
 
   useEffect(() => {
-    if (m && !days) {
+    if (m && String(daysForId) !== String(m.id)) {
       const src = m.jam_operasional && typeof m.jam_operasional === "object" ? m.jam_operasional : {};
       const init = {};
       for (const d of DAYS) {
@@ -36,14 +40,17 @@ export default function MerchantJam() {
       // semua hari supaya tinggal disesuaikan lalu disimpan (checklist
       // jam operasional baru terpenuhi setelah disimpan ke server).
       setDays(init);
+      setMsg(""); setError("");
+      setDaysForId(m.id);
     }
-  }, [m, days]);
+  }, [m, daysForId]);
+  const daysReady = !!m && !!days && String(daysForId) === String(m.id);
 
   const setDay = (d, v) => setDays((s) => ({ ...s, [d]: v }));
 
   async function submit(e) {
     e.preventDefault();
-    if (!m || !days || busy) return;
+    if (!m || !days || busy || !daysReady) return;
     for (const d of DAYS) {
       const v = days[d];
       if (v && (!v.buka || !v.tutup)) {
@@ -51,14 +58,19 @@ export default function MerchantJam() {
         return;
       }
     }
+    if (!guard.tryLock()) return;
     setBusy(true); setMsg(""); setError("");
-    const r = await patchMerchant(m.id, { jam_operasional: days });
-    setBusy(false);
-    if (r.ok) {
-      setMsg(tm("mrc.common.saved"));
-      await state.reload();
-    } else {
-      setError(tm("mrc.common.saveFailed", { error: r.error || `HTTP ${r.status}` }));
+    try {
+      const r = await patchMerchant(m.id, { jam_operasional: days });
+      if (r.ok) {
+        setMsg(tm("mrc.common.saved"));
+        await state.reload();
+      } else {
+        setError(tm("mrc.common.saveFailed", { error: r.error || `HTTP ${r.status}` }));
+      }
+    } finally {
+      setBusy(false);
+      guard.unlock();
     }
   }
 
@@ -67,7 +79,7 @@ export default function MerchantJam() {
       <MerchantTopBar tm={tm} title={tm("mrc.hours.title")} />
       <p className="lead">{tm("mrc.hours.lead")}</p>
       <MerchantGate tm={tm} state={state}>
-        {m && days && (
+        {m && daysReady && (
           <div style={{ maxWidth: 560 }}>
             <OutletPicker tm={tm} merchants={state.merchants} merchant={m} />
             <MerchantNav tm={tm} merchantId={m.id} merchant={m} active="jam" />
