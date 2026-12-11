@@ -422,26 +422,6 @@ export const driverDict = {
     "drv.account.settingsTitle": "Pengaturan",
     "drv.account.appVersion": "Versi aplikasi",
     "drv.account.logout": "Keluar dari akun",
-    // Notifikasi push tawaran order (11 Des 2026, Paket 3) — Pengaturan.
-    "drv.push.title": "Notifikasi tawaran order",
-    "drv.push.hint":
-      "Bila aktif, tawaran order baru masuk sebagai notifikasi di HP-mu walau aplikasi Tinulung tertutup. Tanpa ini, tawaran hanya terlihat saat aplikasi terbuka.",
-    "drv.push.on": "Aktif",
-    "drv.push.off": "Nonaktif",
-    "drv.push.enable": "Aktifkan notifikasi",
-    "drv.push.disable": "Matikan notifikasi",
-    "drv.push.busy": "Memproses…",
-    "drv.push.loading": "Memeriksa status notifikasi…",
-    "drv.push.onMsg": "Notifikasi tawaran order aktif di perangkat ini.",
-    "drv.push.offMsg": "Notifikasi tawaran order dimatikan di perangkat ini.",
-    "drv.push.failed": "Gagal mengubah notifikasi. Coba lagi.",
-    "drv.push.unsupported":
-      "Browser ini tidak mendukung notifikasi push — tawaran order hanya terlihat saat aplikasi terbuka.",
-    "drv.push.notConfigured":
-      "Notifikasi push belum diaktifkan di server Tinulung — tawaran order hanya terlihat saat aplikasi terbuka.",
-    "drv.push.denied": "Diblokir",
-    "drv.push.deniedHint":
-      "Izin notifikasi diblokir di browser ini. Aktifkan lagi lewat pengaturan situs di browser, lalu kembali ke sini.",
     "drv.account.logoutConfirm": "Keluar dari akun driver ini?",
     "drv.account.statusTitle": "Status akun",
     "drv.account.regStatus": "Status pendaftaran",
@@ -958,26 +938,6 @@ export const driverDict = {
     "drv.account.settingsTitle": "Settings",
     "drv.account.appVersion": "App version",
     "drv.account.logout": "Sign out",
-    // Order-offer push notifications (11 Dec 2026, Package 3) — Settings.
-    "drv.push.title": "Order offer notifications",
-    "drv.push.hint":
-      "When on, new order offers arrive as a notification on your phone even when the Tinulung app is closed. Without this, offers only appear while the app is open.",
-    "drv.push.on": "On",
-    "drv.push.off": "Off",
-    "drv.push.enable": "Turn on notifications",
-    "drv.push.disable": "Turn off notifications",
-    "drv.push.busy": "Working…",
-    "drv.push.loading": "Checking notification status…",
-    "drv.push.onMsg": "Order offer notifications are on for this device.",
-    "drv.push.offMsg": "Order offer notifications are off for this device.",
-    "drv.push.failed": "Could not change notifications. Try again.",
-    "drv.push.unsupported":
-      "This browser does not support push notifications — order offers only appear while the app is open.",
-    "drv.push.notConfigured":
-      "Push notifications are not enabled on the Tinulung server yet — order offers only appear while the app is open.",
-    "drv.push.denied": "Blocked",
-    "drv.push.deniedHint":
-      "Notification permission is blocked in this browser. Allow it in the browser site settings, then come back here.",
     "drv.account.logoutConfirm": "Sign out of this driver account?",
     "drv.account.statusTitle": "Account status",
     "drv.account.regStatus": "Registration status",

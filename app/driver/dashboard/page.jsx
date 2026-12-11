@@ -11,7 +11,6 @@ import { driverDict } from "../../lib/i18n/driver";
 import FreshnessBadge from "../../components/FreshnessBadge";
 import OrderChat from "../../components/OrderChat";
 import DriverOfferCard from "../../components/DriverOfferCard";
-import DriverPushSettings from "../../components/DriverPushSettings";
 import PayoutSection from "./PayoutSection";
 import TomTomMap from "../../components/TomTomMap";
 import QRCode from "qrcode";
@@ -1117,8 +1116,6 @@ export default function DriverDashboard() {
           ) : accountView === "settings" ? (
             <>
               <div className="drv-account-row"><span>{td("drv.account.appVersion")}</span><span>v1.0</span></div>
-              <p className="drv-account-section">{td("drv.push.title")}</p>
-              <DriverPushSettings />
               <p style={{ marginTop: "1rem" }}>
                 <button type="button" className="btn btn-ghost drv-account-danger" onClick={logoutDriver}>{td("drv.account.logout")}</button>
               </p>
