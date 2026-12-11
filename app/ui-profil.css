@@ -141,7 +141,16 @@ html[data-theme="dark"] .up-danger:hover { background: rgba(220, 38, 38, .14); }
 .sp-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .45rem; }
 
 /* ---- Keamanan ---- */
-.sec-score { border-radius: var(--ui-radius-card); box-shadow: var(--ui-shadow-float); }
+/* Kartu skor gradasi biru + teks/cincin putih. Latar gradasi WAJIB
+   ditegaskan di sini: .ui-card (ui-reference.css, di-import sesudah
+   globals.css) menimpa background gradasi .sec-score di globals.css
+   dengan var(--card) karena spesifisitas sama — kartu jadi putih dan
+   ring/persen putih tidak terlihat (Andrea 11 Des 2026 21:52). */
+.ui-card.sec-score {
+  background: linear-gradient(135deg, var(--grad1), var(--grad2));
+  color: #fff; border: 0;
+  border-radius: var(--ui-radius-card); box-shadow: var(--ui-shadow-float);
+}
 .sec-next { background: var(--card); color: var(--ink); border-radius: var(--ui-radius-card); }
 .sec-next p { color: var(--muted); }
 .sec-next .ui-cta { margin-top: .35rem; }
