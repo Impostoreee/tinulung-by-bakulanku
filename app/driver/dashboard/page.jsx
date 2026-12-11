@@ -904,7 +904,6 @@ export default function DriverDashboard() {
               {(!earnings.entries || earnings.entries.length === 0) && (
                 <p>{td("drv.dash.noEarnings")}</p>
               )}
-              <PayoutSection />
             </>
           ) : (
             <>
@@ -912,6 +911,11 @@ export default function DriverDashboard() {
               <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{td("drv.dash.earningsNote")}</p>
             </>
           )}
+          {/* Tarik saldo (PayoutSection) sengaja di luar blok earnings di
+              atas: ia memuat saldonya sendiri lewat GET /drivers/me/payouts,
+              jadi driver tetap bisa meminta penarikan walau ringkasan
+              ledger earnings gagal dimuat. */}
+          <PayoutSection />
           <h2>{td("drv.dash.tripsTitle")}</h2>
           {trips.length === 0 && <p>{td("drv.dash.noTrips")}</p>}
           {trips.slice(0, 20).map((t) => (
