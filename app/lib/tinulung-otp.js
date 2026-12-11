@@ -26,12 +26,14 @@ export const OTP_RESEND_COOLDOWN_SECONDS = 60;
 export const OTP_MAX_REQUESTS_PER_HOUR = 5;
 export const OTP_MAX_ATTEMPTS = 5;
 export const OTP_MAX_VERIFY_FAILURES_PER_HOUR = 10;
-export const OTP_PURPOSES = ["LOGIN", "PASSWORD_RESET", "PHONE_CHANGE", "EMAIL_CHANGE"];
+export const OTP_PURPOSES = ["LOGIN", "PASSWORD_RESET", "PHONE_CHANGE", "EMAIL_CHANGE", "REGISTRATION"];
 
 // Purpose membedakan kode login, kode reset kata sandi (migrasi 007),
 // kode verifikasi nomor HP baru saat ubah profil (migrasi 015), dan kode
 // verifikasi ganti email driver (migrasi 021 — kode dikirim ke nomor HP
-// driver yang sekarang): kode satu purpose tidak bisa dipakai untuk
+// driver yang sekarang), dan kode verifikasi kepemilikan nomor HP saat
+// pendaftaran driver (migrasi 023 — REGISTRATION, wajib sebelum akun +
+// kata sandi dibuat): kode satu purpose tidak bisa dipakai untuk
 // purpose lain. Rate limit / cooldown dihitung PER PURPOSE supaya
 // permintaan reset tidak memakan kuota login (dan sebaliknya).
 
@@ -57,8 +59,10 @@ function otpError(message, status, code) {
 // — TIDAK PERNAH mengembalikan kode.
 // purpose: 'LOGIN' (default), 'PASSWORD_RESET' (migrasi 007),
 // 'PHONE_CHANGE' (migrasi 015 — verifikasi nomor HP baru saat ubah
-// profil), atau 'EMAIL_CHANGE' (migrasi 021 — verifikasi ganti email
-// driver, kode dikirim ke nomor HP sekarang).
+// profil), 'EMAIL_CHANGE' (migrasi 021 — verifikasi ganti email
+// driver, kode dikirim ke nomor HP sekarang), atau 'REGISTRATION'
+// (migrasi 023 — verifikasi kepemilikan nomor HP saat pendaftaran
+// driver; wajib sebelum akun + kata sandi dibuat).
 export async function requestOtp(rawPhone, purpose = "LOGIN") {
   if (!OTP_PURPOSES.includes(purpose)) {
     throw otpError("Purpose OTP tidak dikenal.", 400, "INVALID_PURPOSE");
@@ -129,7 +133,43 @@ export async function requestOtp(rawPhone, purpose = "LOGIN") {
 // dan mengembalikan { phone }. Gagal -> attempts +1; kode ditutup bila
 // attempts mencapai maks atau sudah kedaluwarsa.
 // purpose harus sama dengan saat kode diminta ('LOGIN' /
-// 'PASSWORD_RESET' / 'PHONE_CHANGE').
+// 'PASSWORD_RESET' / 'PHONE_CHANGE' / 'EMAIL_CHANGE' / 'REGISTRATION').
+
+// Apakah nomor ini punya kode purpose yang SUDAH terverifikasi dalam
+// window menit terakhir? Dipakai pendaftaran driver: POST /drivers
+// menolak bila tidak ada kode REGISTRATION terverifikasi untuk nomor
+// itu (11 Des 2026 — tutup celah daftar pakai nomor orang lain).
+// Kode yang sudah terverifikasi tetap "berlaku" selama window, supaya
+// langkah verifikasi (verify) dan langkah pembuatan akun (POST) bisa
+// berupa dua panggilan terpisah.
+export async function hasRecentVerifiedOtp(rawPhone, purpose, windowMinutes = 10) {
+  if (!OTP_PURPOSES.includes(purpose)) return false;
+  const phone = normalizePhone(rawPhone);
+  if (!phone) return false;
+  const { rows } = await query(
+    `SELECT 1 FROM tinulung_otp_codes
+      WHERE phone = $1 AND purpose = $2
+        AND verified_at IS NOT NULL
+        AND verified_at > now() - ($3 || ' minutes')::interval
+      LIMIT 1`,
+    [phone, purpose, String(windowMinutes)],
+  );
+  return rows.length > 0;
+}
+
+// Habiskan kode purpose yang sudah terverifikasi untuk nomor ini
+// (dipakai setelah pendaftaran berhasil — kode tidak bisa dipakai
+// untuk pendaftaran kedua dengan nomor yang sama).
+export async function consumeVerifiedOtp(rawPhone, purpose) {
+  if (!OTP_PURPOSES.includes(purpose)) return;
+  const phone = normalizePhone(rawPhone);
+  if (!phone) return;
+  await query(
+    `UPDATE tinulung_otp_codes SET expires_at = now()
+      WHERE phone = $1 AND purpose = $2 AND verified_at IS NOT NULL`,
+    [phone, purpose],
+  );
+}
 export async function verifyOtp(rawPhone, rawCode, purpose = "LOGIN") {
   if (!OTP_PURPOSES.includes(purpose)) {
     throw otpError("Purpose OTP tidak dikenal.", 400, "INVALID_PURPOSE");

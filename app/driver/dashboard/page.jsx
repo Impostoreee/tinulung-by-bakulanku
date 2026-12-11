@@ -166,7 +166,7 @@ export default function DriverDashboard() {
   const totalUnread = chats.reduce((n, c) => n + (c.unread_count || 0), 0);
   // Halaman Akun (ketuk avatar): "menu" | "edit" | "settings" | "status" | "invite" | "checkapp" | "qr" | "agreement" | "help".
   const [accountView, setAccountView] = useState("menu");
-  const [facePhotoUrl, setFacePhotoUrl] = useState(null); // FOTO_WAJAH terbaru (download_url)
+  const [facePhotoUrl, setFacePhotoUrl] = useState(null); // FOTO_WAJAH APPROVED terbaru (download_url)
   const [docsLatest, setDocsLatest] = useState({}); // type -> dokumen terbaru (Status akun)
   const [driverStatus, setDriverStatus] = useState("");
   // Kode QR saya — dibuat dari ID driver saat tampilan "qr" dibuka
@@ -195,6 +195,13 @@ export default function DriverDashboard() {
   const [editEmailSent, setEditEmailSent] = useState(false);
   const [editEmailMsg, setEditEmailMsg] = useState("");
   const [editEmailBusy, setEditEmailBusy] = useState(false);
+  // Verifikasi email sungguhan (11 Des 2026): kode 6 digit dikirim ke
+  // alamat email baru lewat Resend; null = status belum dicek.
+  const [editEmailVerified, setEditEmailVerified] = useState(null);
+  const [editEmailVerifyCode, setEditEmailVerifyCode] = useState("");
+  const [editEmailVerifySent, setEditEmailVerifySent] = useState(false);
+  const [editEmailVerifyMsg, setEditEmailVerifyMsg] = useState("");
+  const [editEmailVerifyBusy, setEditEmailVerifyBusy] = useState(false);
   const [editPhone, setEditPhone] = useState("");
   const [editPhoneCode, setEditPhoneCode] = useState("");
   const [editPhoneSent, setEditPhoneSent] = useState(false);
@@ -301,15 +308,21 @@ export default function DriverDashboard() {
       setEarnings(null);
       setEarningsError(earn.error || "");
     }
-    // Foto wajah + status dokumen (halaman Akun): FOTO_WAJAH terbaru
-    // dipakai sebagai foto profil; status tiap dokumen dipakai
-    // tampilan "Status akun". Bila belum ada foto, avatar tetap inisial.
+    // Foto wajah + status dokumen (halaman Akun): HANYA FOTO_WAJAH
+    // yang sudah APPROVED dipakai sebagai foto profil (11 Des 2026,
+    // Andrea — tutup celah foto PENDING: driver bisa unggah ulang
+    // FOTO_WAJAH via /dokumen, tapi foto yang belum disetujui admin
+    // TIDAK BOLEH tampil sebagai avatar; sama seperti endpoint
+    // pelanggan /rides/history dan /orders/[id] yang hanya menampilkan
+    // FOTO_WAJAH APPROVED). Status tiap dokumen dipakai tampilan
+    // "Status akun". Bila belum ada foto yang disetujui, avatar
+    // tetap inisial.
     if (docs.ok) {
       const latest = docs.data?.latest_by_type || {};
       setDocsLatest(latest);
       setDriverStatus(docs.data?.driver_status || "");
       const face = latest.FOTO_WAJAH;
-      setFacePhotoUrl(face?.download_url || null);
+      setFacePhotoUrl(face?.status === "APPROVED" ? face.download_url : null);
     }
   }, []);
 
@@ -484,6 +497,10 @@ export default function DriverDashboard() {
     setEditEmailCode("");
     setEditEmailSent(false);
     setEditEmailMsg("");
+    setEditEmailVerifyCode("");
+    setEditEmailVerifySent(false);
+    setEditEmailVerifyMsg("");
+    loadEmailVerifyStatus();
     setEditPhone("");
     setEditPhoneCode("");
     setEditPhoneSent(false);
@@ -538,8 +555,59 @@ export default function DriverDashboard() {
       setEditEmailMsg(td("drv.account.emailSaved"));
       setEditEmailSent(false);
       setEditEmailCode("");
+      // Email baru belum terbukti milik driver — tampilkan kotak
+      // verifikasi kode ke email baru (Resend).
+      setEditEmailVerified(false);
+      setEditEmailVerifyCode("");
+      setEditEmailVerifySent(false);
+      setEditEmailVerifyMsg("");
     } else {
       setEditEmailMsg(editFail(r.error));
+    }
+  }
+
+  // ---- Verifikasi email sungguhan (kode ke alamat email baru) ----
+  async function loadEmailVerifyStatus() {
+    if (!driver?.id) return;
+    const r = await apiFetch("/drivers/me/email-verify", { headers: driverHeaders() });
+    if (r.ok) setEditEmailVerified(Boolean(r.data?.email_verified));
+    else setEditEmailVerified(null);
+  }
+  async function requestEmailVerifyCode() {
+    if (!driver?.id || editEmailVerifyBusy) return;
+    setEditEmailVerifyBusy(true);
+    setEditEmailVerifyMsg("");
+    const r = await apiFetch("/drivers/me/email-verify", {
+      method: "POST",
+      headers: driverHeaders(),
+      body: { action: "request" },
+    });
+    setEditEmailVerifyBusy(false);
+    if (r.ok) {
+      setEditEmailVerifySent(true);
+      setEditEmailVerifyMsg(td("drv.account.emailVerifySent"));
+    } else {
+      setEditEmailVerifyMsg(editFail(r.error));
+    }
+  }
+  async function submitEmailVerifyCode(e) {
+    e.preventDefault();
+    if (!driver?.id || editEmailVerifyBusy) return;
+    setEditEmailVerifyBusy(true);
+    setEditEmailVerifyMsg("");
+    const r = await apiFetch("/drivers/me/email-verify", {
+      method: "POST",
+      headers: driverHeaders(),
+      body: { action: "verify", code: editEmailVerifyCode.replace(/\D/g, "") },
+    });
+    setEditEmailVerifyBusy(false);
+    if (r.ok) {
+      setEditEmailVerified(true);
+      setEditEmailVerifySent(false);
+      setEditEmailVerifyCode("");
+      setEditEmailVerifyMsg(td("drv.account.emailVerified"));
+    } else {
+      setEditEmailVerifyMsg(editFail(r.error));
     }
   }
   async function requestEditPhoneCode() {
@@ -985,6 +1053,22 @@ export default function DriverDashboard() {
                 </p>
                 {editEmailMsg && <p style={{ margin: "0.5rem 0 0" }}>{editEmailMsg}</p>}
               </form>
+              {editEmailVerified === false && (
+                <form onSubmit={submitEmailVerifyCode} className="card" style={{ marginTop: "0.75rem" }}>
+                  <p className="sheet-hint" style={{ marginTop: 0 }}>{td("drv.account.emailVerifyLead")}</p>
+                  {editEmailVerifySent && (
+                    <div className="field"><label>{td("drv.account.codeLabel")}</label><input value={editEmailVerifyCode} onChange={(e) => setEditEmailVerifyCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" placeholder="123456" /><small style={{ color: "#5b6b8c" }}>{td("drv.account.emailVerifyHint")}</small></div>
+                  )}
+                  <p style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                    <button type="button" className="btn btn-ghost" onClick={requestEmailVerifyCode} disabled={editEmailVerifyBusy}>{editEmailVerifyBusy ? td("drv.account.sending") : td("drv.account.emailVerifySend")}</button>
+                    {editEmailVerifySent && <button className="btn" type="submit" disabled={editEmailVerifyBusy}>{editEmailVerifyBusy ? td("drv.account.saving") : td("drv.account.emailVerifySubmit")}</button>}
+                  </p>
+                  {editEmailVerifyMsg && <p style={{ margin: "0.5rem 0 0" }}>{editEmailVerifyMsg}</p>}
+                </form>
+              )}
+              {editEmailVerified === true && (
+                <p className="sheet-hint">✓ {td("drv.account.emailVerifiedBadge")}</p>
+              )}
               <p className="drv-account-section">{td("drv.account.phone")}</p>
               <form onSubmit={saveEditPhone} className="card">
                 <div className="field"><label>{td("drv.account.phoneCurrent")}</label><input value={profile?.phone || driver?.phone || ""} readOnly /></div>

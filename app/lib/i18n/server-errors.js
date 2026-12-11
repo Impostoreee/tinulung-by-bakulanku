@@ -291,6 +291,30 @@ export const serverErrorDict = {
     "srv.driver.wrong_current_password": "Kata sandi lama salah.",
     "srv.driver.edit_not_allowed":
       "Edit profil hanya bisa mengubah email dan nomor telepon.",
+    // ---- Verifikasi OTP pendaftaran (11 Des 2026, migrasi 023) ----
+    "srv.driver.phone_not_verified":
+      "Verifikasi nomor HP dulu dengan kode OTP sebelum mendaftar.",
+    "srv.driver.phone_verified": "Nomor HP terverifikasi.",
+    "srv.driver.registration_otp_unavailable":
+      "Verifikasi pendaftaran belum tersedia — coba lagi nanti.",
+    // ---- Verifikasi email sungguhan (11 Des 2026, migrasi 024) ----
+    "srv.email.no_email": "Akun ini belum punya alamat email.",
+    "srv.email.already_verified": "Email ini sudah terverifikasi.",
+    "srv.email.not_configured":
+      "Pengiriman email belum diatur — hubungi admin Tinulung.",
+    "srv.email.send_failed":
+      "Gagal mengirim kode verifikasi. Coba lagi sebentar lagi.",
+    "srv.email.invalid_body": "Kode 6 digit wajib diisi.",
+    "srv.email.no_active_code": "Belum ada kode aktif. Minta kode baru.",
+    "srv.email.wrong_code": "Kode salah. Periksa lagi kode yang kamu terima.",
+    "srv.email.too_many_requests":
+      "Terlalu banyak permintaan kode. Coba lagi 1 jam lagi.",
+    "srv.email.too_many_attempts":
+      "Terlalu banyak percobaan salah. Minta kode baru 1 jam lagi.",
+    "srv.email.cooldown": "Tunggu {wait} detik sebelum minta kode baru.",
+    "srv.email.code_sent":
+      "Kode verifikasi dikirim ke alamat email kamu.",
+    "srv.email.verified": "Email terverifikasi.",
     // ---- Admin ----
     "srv.admin.drivers_status_invalid": "status tidak valid.",
     "srv.admin.driver_suspended":
@@ -701,6 +725,30 @@ export const serverErrorDict = {
     "srv.driver.wrong_current_password": "Old password is wrong.",
     "srv.driver.edit_not_allowed":
       "Profile editing can only change email and phone number.",
+    // ---- Registration OTP verification (11 Dec 2026, migration 023) ----
+    "srv.driver.phone_not_verified":
+      "Verify your phone number with the OTP code before registering.",
+    "srv.driver.phone_verified": "Phone number verified.",
+    "srv.driver.registration_otp_unavailable":
+      "Registration verification is not available yet — try again later.",
+    // ---- Real email verification (11 Dec 2026, migration 024) ----
+    "srv.email.no_email": "This account doesn't have an email address yet.",
+    "srv.email.already_verified": "This email is already verified.",
+    "srv.email.not_configured":
+      "Email sending isn't configured yet — contact the Tinulung admin.",
+    "srv.email.send_failed":
+      "Failed to send the verification code. Please try again in a moment.",
+    "srv.email.invalid_body": "The 6-digit code is required.",
+    "srv.email.no_active_code": "No active code yet. Request a new code.",
+    "srv.email.wrong_code": "Wrong code. Check the code you received.",
+    "srv.email.too_many_requests":
+      "Too many code requests. Try again in 1 hour.",
+    "srv.email.too_many_attempts":
+      "Too many wrong attempts. Request a new code in 1 hour.",
+    "srv.email.cooldown": "Wait {wait} seconds before requesting a new code.",
+    "srv.email.code_sent":
+      "Verification code sent to your email address.",
+    "srv.email.verified": "Email verified.",
     // ---- Admin ----
     "srv.admin.drivers_status_invalid": "status is not valid.",
     "srv.admin.driver_suspended":

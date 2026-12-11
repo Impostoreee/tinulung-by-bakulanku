@@ -27,6 +27,64 @@ export default function DriverDaftar() {
   const [sending, setSending] = useState(false);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
+  // Verifikasi OTP pendaftaran (11 Des 2026, Andrea): nomor HP HARUS
+  // terbukti milik pendaftar sebelum akun + kata sandi dibuat — tutup
+  // celah daftar pakai nomor HP orang lain. Server (POST /drivers)
+  // menolak bila tidak ada kode REGISTRATION terverifikasi.
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
+  const [otpVerified, setOtpVerified] = useState(false);
+  const [otpMsg, setOtpMsg] = useState("");
+  const [otpBusy, setOtpBusy] = useState(false);
+
+  function normalizePhoneInput(p) {
+    const digits = String(p || "").replace(/[^0-9]/g, "");
+    if (digits.startsWith("62")) return `+${digits}`;
+    if (digits.startsWith("08")) return `+62${digits.slice(1)}`;
+    return `+${digits}`;
+  }
+
+  async function requestRegOtp() {
+    if (otpBusy) return;
+    if (!validPhone(form.phone)) {
+      setOtpMsg(td("drv.register.errPhone"));
+      return;
+    }
+    setOtpBusy(true);
+    setOtpMsg("");
+    const r = await apiFetch("/auth/otp/registration/request", {
+      method: "POST",
+      body: { phone: normalizePhoneInput(form.phone) },
+    });
+    setOtpBusy(false);
+    if (r.ok) {
+      setOtpSent(true);
+      setOtpMsg(td("drv.register.otpSent"));
+    } else {
+      setOtpMsg(r.error === "unavailable" ? td("drv.register.errUnavailable") : td("drv.register.errFailed", { error: r.error }));
+    }
+  }
+
+  async function verifyRegOtp() {
+    if (otpBusy) return;
+    if (otpCode.replace(/\D/g, "").length !== 6) {
+      setOtpMsg(td("drv.register.errOtpCode"));
+      return;
+    }
+    setOtpBusy(true);
+    setOtpMsg("");
+    const r = await apiFetch("/auth/otp/registration/verify", {
+      method: "POST",
+      body: { phone: normalizePhoneInput(form.phone), code: otpCode.replace(/\D/g, "") },
+    });
+    setOtpBusy(false);
+    if (r.ok) {
+      setOtpVerified(true);
+      setOtpMsg(td("drv.register.phoneVerified"));
+    } else {
+      setOtpMsg(r.error === "unavailable" ? td("drv.register.errUnavailable") : td("drv.register.errFailed", { error: r.error }));
+    }
+  }
 
   function set(k, v) { setForm((f) => ({ ...f, [k]: v })); }
 
@@ -54,6 +112,10 @@ export default function DriverDaftar() {
     }
     if (form.password.length < 8 || form.password !== form.passwordConfirm) {
       setError(td("drv.register.errPassword"));
+      return;
+    }
+    if (!otpVerified) {
+      setError(td("drv.register.errPhoneNotVerified"));
       return;
     }
     setSending(true);
@@ -98,7 +160,28 @@ export default function DriverDaftar() {
       <p className="lead">{td("drv.register.lead")}</p>
       <form onSubmit={submit} className="card" style={{ maxWidth: 560 }}>
         <div className="field"><label>{td("drv.register.name")}</label><input value={form.name} onChange={(e) => set("name", e.target.value)} placeholder={td("drv.register.namePh")} /></div>
-        <div className="field"><label>{td("drv.register.phone")}</label><input value={form.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+62…" inputMode="tel" /><small style={{ color: "#5b6b8c" }}>{td("drv.register.phoneHint")}</small></div>
+        <div className="field"><label>{td("drv.register.phone")}</label><input value={form.phone} onChange={(e) => { set("phone", e.target.value); if (otpVerified) { setOtpVerified(false); setOtpSent(false); setOtpCode(""); setOtpMsg(""); } }} placeholder="+62…" inputMode="tel" /><small style={{ color: "#5b6b8c" }}>{td("drv.register.phoneHint")}</small></div>
+        <div className="field" style={{ background: "#f2f6fd", border: "1px solid #dbe6f7", borderRadius: 12, padding: "0.75rem" }}>
+          <label>{td("drv.register.phoneVerify")}</label>
+          {otpVerified ? (
+            <p style={{ margin: "0.25rem 0 0" }}>✓ {td("drv.register.phoneVerified")}</p>
+          ) : (
+            <>
+              <p style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", margin: "0.25rem 0 0" }}>
+                <button type="button" className="btn btn-ghost" onClick={requestRegOtp} disabled={otpBusy}>{otpBusy ? td("drv.register.sending") : td("drv.register.sendOtp")}</button>
+              </p>
+              {otpSent && (
+                <div style={{ marginTop: "0.5rem" }}>
+                  <input value={otpCode} onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" placeholder="123456" />
+                  <p style={{ display: "flex", gap: "0.5rem", margin: "0.5rem 0 0" }}>
+                    <button type="button" className="btn" onClick={verifyRegOtp} disabled={otpBusy}>{otpBusy ? td("drv.register.sending") : td("drv.register.verifyOtp")}</button>
+                  </p>
+                </div>
+              )}
+              {otpMsg && <p style={{ margin: "0.5rem 0 0" }}>{otpMsg}</p>}
+            </>
+          )}
+        </div>
         <div className="field"><label>{td("drv.register.email")}</label><input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} placeholder="nama@email.com" /></div>
         <div className="field"><label>{td("drv.register.password")}</label><input type="password" value={form.password} onChange={(e) => set("password", e.target.value)} autoComplete="new-password" /><small style={{ color: "#5b6b8c" }}>{td("drv.register.passwordHint")}</small></div>
         <div className="field"><label>{td("drv.register.passwordConfirm")}</label><input type="password" value={form.passwordConfirm} onChange={(e) => set("passwordConfirm", e.target.value)} autoComplete="new-password" /></div>

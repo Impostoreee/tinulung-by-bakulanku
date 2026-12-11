@@ -111,6 +111,16 @@ export const driverDict = {
       "Minimal 8 karakter. Dipakai untuk masuk dengan email/nomor HP + kata sandi. Login kata sandi aktif setelah kamu masuk dengan OTP sekali.",
     "drv.register.errPassword":
       "Kata sandi minimal 8 karakter dan harus sama dengan konfirmasi.",
+    // Verifikasi OTP pendaftaran (11 Des 2026): nomor HP wajib terbukti
+    // milik pendaftar sebelum akun + kata sandi dibuat.
+    "drv.register.phoneVerify": "Verifikasi nomor HP",
+    "drv.register.sendOtp": "Kirim kode OTP",
+    "drv.register.verifyOtp": "Verifikasi nomor",
+    "drv.register.otpSent": "Kode OTP dikirim lewat WhatsApp — berlaku 5 menit.",
+    "drv.register.errOtpCode": "Masukkan kode OTP 6 digit.",
+    "drv.register.phoneVerified": "Nomor HP terverifikasi.",
+    "drv.register.errPhoneNotVerified":
+      "Verifikasi nomor HP dulu dengan kode OTP sebelum mendaftar.",
 
     // Masuk driver (app/driver/masuk/page.jsx).
     "drv.login.title": "Masuk driver",
@@ -321,6 +331,17 @@ export const driverDict = {
     "drv.account.emailSendCode": "Kirim kode verifikasi",
     "drv.account.emailSave": "Simpan email",
     "drv.account.emailSaved": "Email tersimpan.",
+    // Verifikasi email sungguhan (11 Des 2026): kode ke alamat email baru.
+    "drv.account.emailVerifyLead":
+      "Alamat email baru belum terverifikasi — kode 6 digit dikirim ke alamat email baru kamu.",
+    "drv.account.emailVerifySend": "Kirim kode ke email",
+    "drv.account.emailVerifySubmit": "Verifikasi email",
+    "drv.account.emailVerifySent":
+      "Kode verifikasi dikirim ke alamat email baru kamu — berlaku 15 menit.",
+    "drv.account.emailVerifyHint":
+      "Kode 6 digit yang dikirim ke alamat email baru kamu.",
+    "drv.account.emailVerified": "Email terverifikasi.",
+    "drv.account.emailVerifiedBadge": "Email terverifikasi",
     "drv.account.emailCodeHint":
       "Kode verifikasi dikirim lewat WhatsApp ke nomor HP kamu yang sekarang.",
     "drv.account.phone": "Nomor HP",
@@ -571,6 +592,17 @@ export const driverDict = {
       "At least 8 characters. Used to sign in with email/phone + password. Password sign-in becomes active after you sign in with OTP once.",
     "drv.register.errPassword":
       "Password must be at least 8 characters and match the confirmation.",
+    // Registration OTP verification (11 Dec 2026): the phone number
+    // must be proven to belong to the registrant before the account
+    // and password are created.
+    "drv.register.phoneVerify": "Verify your phone number",
+    "drv.register.sendOtp": "Send OTP code",
+    "drv.register.verifyOtp": "Verify number",
+    "drv.register.otpSent": "OTP code sent via WhatsApp — valid for 5 minutes.",
+    "drv.register.errOtpCode": "Enter the 6-digit OTP code.",
+    "drv.register.phoneVerified": "Phone number verified.",
+    "drv.register.errPhoneNotVerified":
+      "Verify your phone number with the OTP code before registering.",
 
     // Driver sign-in (app/driver/masuk/page.jsx).
     "drv.login.title": "Driver sign in",
@@ -770,6 +802,17 @@ export const driverDict = {
     "drv.account.emailSendCode": "Send verification code",
     "drv.account.emailSave": "Save email",
     "drv.account.emailSaved": "Email saved.",
+    // Real email verification (11 Dec 2026): code to the new email address.
+    "drv.account.emailVerifyLead":
+      "Your new email address isn't verified yet — a 6-digit code will be sent to your new email address.",
+    "drv.account.emailVerifySend": "Send code to email",
+    "drv.account.emailVerifySubmit": "Verify email",
+    "drv.account.emailVerifySent":
+      "Verification code sent to your new email address — valid for 15 minutes.",
+    "drv.account.emailVerifyHint":
+      "The 6-digit code sent to your new email address.",
+    "drv.account.emailVerified": "Email verified.",
+    "drv.account.emailVerifiedBadge": "Email verified",
     "drv.account.emailCodeHint":
       "The verification code is sent via WhatsApp to your current phone number.",
     "drv.account.phone": "Phone number",

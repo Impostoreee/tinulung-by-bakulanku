@@ -17,6 +17,7 @@ import {
   applyDriverEmailChange,
   createDriverPasswordAccount,
 } from "../../../lib/tinulung-driver-profile.js";
+import { hasRecentVerifiedOtp, consumeVerifiedOtp } from "../../../lib/tinulung-otp.js";
 import { query } from "../../../lib/tinulung-db.js";
 
 const VEHICLE_TYPES = ["MOTOR", "MOBIL", "PICKUP", "VAN", "BOX", "ENGKEL", "CDD", "FUSO"];
@@ -76,6 +77,16 @@ export async function POST(request) {
     if (dup.rows.length > 0) {
       return fail(serverErr(lang, "srv.driver.phone_duplicate"), 409, "DUPLICATE_PHONE");
     }
+    // Verifikasi OTP pendaftaran WAJIB (11 Des 2026, Andrea — tutup celah
+    // daftar pakai nomor HP orang lain): nomor harus sudah terverifikasi
+    // kode REGISTRATION (migrasi 023) dalam 10 menit terakhir. Tanpa ini,
+    // orang asing bisa mendaftar memakai nomor orang lain + mengatur kata
+    // sandi, dan kata sandi itu menjadi aktif begitu korban kemudian
+    // login OTP (saat itu phone_verified menjadi true).
+    const phoneVerified = await hasRecentVerifiedOtp(phone, "REGISTRATION", 10);
+    if (!phoneVerified) {
+      return fail(serverErr(lang, "srv.driver.phone_not_verified"), 400, "PHONE_NOT_VERIFIED");
+    }
     const { rows } = await query(
       `INSERT INTO tinulung_drivers
          (name, phone, email, vehicle_type, vehicle_brand, vehicle_plate, vehicle_category, status, is_online)
@@ -102,6 +113,9 @@ export async function POST(request) {
         console.error("[tinulung] gagal membuat akun login driver", rows[0].id, err.message);
       }
     }
+    // Habiskan kode REGISTRATION yang sudah terverifikasi — kode tidak
+    // bisa dipakai untuk pendaftaran kedua dengan nomor yang sama.
+    await consumeVerifiedOtp(phone, "REGISTRATION").catch(() => {});
     return ok(
       {
         driver: serializeDriver(rows[0], { selfOrAdmin: true }),
