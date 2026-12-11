@@ -241,7 +241,11 @@ export default function TDelivereHome({
   const destinationPlace = normalizePlace(destination);
   const recent = normalizePlaces(recentPlaces).slice(0, 3);
   const favorites = normalizePlaces(savedPlaces).slice(0, 3);
-  const voucherList = (Array.isArray(vouchers) ? vouchers : []).filter(Boolean);
+  // Hanya voucher yang berlaku untuk T-Delivere yang dipromosikan
+  // di halaman ini (Rp5.000 T-Bike/T-Car tidak tampil).
+  const voucherList = (Array.isArray(vouchers) ? vouchers : []).filter(
+    (v) => v && promoAppliesToService(v, "dmotor"),
+  );
   const canSwap = Boolean(pickupPlace && destinationPlace);
 
   return (

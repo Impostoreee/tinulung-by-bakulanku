@@ -273,12 +273,14 @@ html[data-theme="dark"] .tdv-route-pin { color: var(--blue1); }
 /* ---------- Kartu bantuan horizontal ---------- */
 .tdv-help-track {
   display: flex; gap: .75rem; overflow-x: auto;
-  padding: .25rem .1rem .75rem; margin: 0 -.1rem;
+  padding: .25rem 1rem .75rem .1rem; margin: 0 -.1rem;
+  scroll-padding-right: 1rem;
   scrollbar-width: none; -webkit-overflow-scrolling: touch;
 }
 .tdv-help-track::-webkit-scrollbar { display: none; }
 .tdv-help-card {
-  flex: 0 0 216px; padding: 1rem; border-radius: 18px;
+  flex: 0 0 min(216px, 78vw); padding: 1rem; border-radius: 18px;
+  overflow-wrap: break-word;
   background: var(--card); box-shadow: var(--ui-shadow); color: var(--ink);
   box-sizing: border-box;
 }

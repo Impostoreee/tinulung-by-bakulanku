@@ -162,6 +162,48 @@ export function clearDraft() {
   try { localStorage.removeItem(DRAFT_KEY); } catch { /* abaikan */ }
 }
 
+// ---- Alamat terakhir lokal (perangkat ini saja) ----
+// Alamat yang dipilih pengguna disimpan supaya "Alamat terakhir"
+// terisi walau belum ada riwayat order server. Maks 8, tanpa
+// duplikat (alamat+koordinat sama), terbaru di depan.
+const RECENT_KEY = "tinulung-tdelivere-recent-places";
+const RECENT_MAX = 8;
+
+export function loadRecentPlaces() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((p) => {
+        const lat = Number(p?.lat);
+        const lng = Number(p?.lng ?? p?.lon);
+        const address = String(p?.address || p?.label || "").trim();
+        if (!address || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+        return { address, label: String(p?.label || address), lat, lng };
+      })
+      .filter(Boolean)
+      .slice(0, RECENT_MAX);
+  } catch {
+    return [];
+  }
+}
+
+export function saveRecentPlace(place) {
+  const lat = Number(place?.lat);
+  const lng = Number(place?.lng ?? place?.lon);
+  const address = String(place?.address || place?.label || "").trim();
+  if (!address || !Number.isFinite(lat) || !Number.isFinite(lng)) return loadRecentPlaces();
+  const key = `${address}|${lat.toFixed(5)}|${lng.toFixed(5)}`;
+  const next = [
+    { address, label: String(place?.label || address), lat, lng },
+    ...loadRecentPlaces().filter(
+      (p) => `${p.address}|${p.lat.toFixed(5)}|${p.lng.toFixed(5)}` !== key,
+    ),
+  ].slice(0, RECENT_MAX);
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* abaikan */ }
+  return next;
+}
+
 // ---- Submit order ----
 // Niat idempotency terakhir di sesi halaman ini (pola idemRef
 // QuickOrder): sidik jari sama -> kunci sama -> server

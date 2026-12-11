@@ -639,3 +639,20 @@ html[data-theme="dark"] .tdvd-code-warn { background: rgba(251, 191, 36, .12); }
   .tdvd-sheet--service { transition: none; }
   .tdvd-switch, .tdvd-switch-knob { transition: none; }
 }
+
+/* Harga awal dicoret saat voucher terpasang (harga akhir tampil) */
+.tdvd-price-strike {
+  display: block;
+  font-size: .75rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.tdvd-selected-price .tdvd-price-strike { display: inline; margin-right: .4rem; }
+.tdvd-capacity-note {
+  margin: 1rem 0 0;
+  font-size: .8125rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.tdvd-sheet-body { padding-bottom: 1.75rem; }

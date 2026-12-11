@@ -60,6 +60,8 @@ export default function TDelivereSummary({
   service,
   size = null,
   recipient = null,
+  senderName = "",
+  walletBalance = null,
   codeEnabled = false,
   fare = null,
   appFee = APP_FEE,
@@ -146,6 +148,8 @@ export default function TDelivereSummary({
       : Math.floor((Math.max(0, fareAmount - discountAmount) + (appFeeAmount ?? 0)) / 1000);
 
   const payId = paymentMethod === "Saldo Bakulanku" ? "Saldo" : paymentMethod;
+  const saldoKnown = walletBalance != null && Number.isFinite(Number(walletBalance));
+  const saldoInsufficient = saldoKnown && totalAmount != null && Number(walletBalance) < totalAmount;
 
   return (
     <div className="tdvs-page">
@@ -177,7 +181,8 @@ export default function TDelivereSummary({
               <span className="tdvs-dot tdvs-dot--pickup" aria-hidden="true" />
               <div className="tdvs-route-text">
                 <span className="tdvs-route-label">{tt("tdvsum.pickupLabel")}</span>
-                <strong>{from.name}</strong>
+                <strong>{String(senderName || "").trim() || from.name}</strong>
+                {String(senderName || "").trim() && from.name ? <small>{from.name}</small> : null}
                 {from.address && <small>{from.address}</small>}
               </div>
             </li>
@@ -263,17 +268,18 @@ export default function TDelivereSummary({
           <div className="tdvs-pays" role="radiogroup" aria-label={tt("tdvsum.payTitle")}>
             {PAYMENTS.map((p) => {
               const checked = payId === p.id;
+              const saldoDisabled = p.id === "Saldo" && saldoInsufficient;
               return (
                 <label
                   key={p.id}
-                  className={`tdvs-pay${checked ? " tdvs-pay--checked" : ""}`}
+                  className={`tdvs-pay${checked ? " tdvs-pay--checked" : ""}${saldoDisabled ? " tdvs-pay--disabled" : ""}`}
                 >
                   <input
                     type="radio"
                     name="tdvs-payment"
                     value={p.id}
                     checked={checked}
-                    disabled={submitting}
+                    disabled={submitting || saldoDisabled}
                     onChange={() => onPaymentChange?.(p.id)}
                   />
                   <span className="tdvs-pay-icon" aria-hidden="true">
@@ -281,7 +287,13 @@ export default function TDelivereSummary({
                   </span>
                   <span className="tdvs-pay-text">
                     <strong>{tt(p.labelKey)}</strong>
-                    <small>{tt(p.hintKey)}</small>
+                    <small>
+                      {p.id === "Saldo" && saldoKnown
+                        ? saldoInsufficient
+                          ? tt("tdvsum.paySaldoInsufficient", { balance: rupiah(Number(walletBalance)) })
+                          : tt("tdvsum.paySaldoBalance", { balance: rupiah(Number(walletBalance)) })
+                        : tt(p.hintKey)}
+                    </small>
                   </span>
                   <span className="tdvs-radio" aria-hidden="true" />
                 </label>
@@ -342,7 +354,7 @@ export default function TDelivereSummary({
           type="button"
           className="tdvs-order-btn"
           onClick={onSubmit}
-          disabled={submitting || totalAmount == null}
+          disabled={submitting || totalAmount == null || (payId === "Saldo" && saldoInsufficient)}
         >
           {submitting
             ? tt("tdvsum.submitting")

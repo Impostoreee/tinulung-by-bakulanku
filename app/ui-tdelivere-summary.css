@@ -382,3 +382,5 @@ html[data-theme="dark"] .tdvs-error { color: #fca5a5; }
   color: var(--muted);
 }
 .tdvs-points svg { color: #f59e0b; }
+
+.tdvs-pay--disabled { opacity: .55; cursor: not-allowed; }

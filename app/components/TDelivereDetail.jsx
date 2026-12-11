@@ -39,23 +39,32 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import TomTomMap from "./TomTomMap";
 import { useTheme } from "./ThemeProvider";
 import { rupiah } from "../lib/services-public";
+import { TDV_SERVICES } from "../lib/tdelivere-client";
+import { calculateDiscount, promoAppliesToService, promoMeetsMinOrder } from "../lib/promos";
 import { tdelivereDetailDict } from "../lib/i18n/tdelivere-detail";
 
 // 9 varian T-Delivere (id layanan asli, urutan pratinjau).
 // maxWeightKg: dhemat 5, dmotor 20, dmobil 100 (pratinjau), layanan
 // besar sesuai katalog publik. maxDistanceKm: dhemat 15,
 // dmotor/dmobil 300, layanan besar 500.
-const VARIANTS = [
-  { id: "dhemat", nameKey: "tdvdetail.svcDhemat", icon: "motor", maxWeightKg: 5, maxDistanceKm: 15, sameDay: true },
-  { id: "dmotor", nameKey: "tdvdetail.svcDmotor", icon: "motor", maxWeightKg: 20, maxDistanceKm: 300 },
-  { id: "dmobil", nameKey: "tdvdetail.svcDmobil", icon: "car", maxWeightKg: 100, maxDistanceKm: 300 },
-  { id: "dpickup", nameKey: "tdvdetail.svcDpickup", icon: "pickup", maxWeightKg: 1000, maxDistanceKm: 500 },
-  { id: "dbox", nameKey: "tdvdetail.svcDbox", icon: "boxTruck", maxWeightKg: 800, maxDistanceKm: 500 },
-  { id: "dvan", nameKey: "tdvdetail.svcDvan", icon: "van", maxWeightKg: 720, maxDistanceKm: 500 },
-  { id: "dcde", nameKey: "tdvdetail.svcDcde", icon: "truck", maxWeightKg: 2200, maxDistanceKm: 500 },
-  { id: "dcdd", nameKey: "tdvdetail.svcDcdd", icon: "truck6", maxWeightKg: 4000, maxDistanceKm: 500 },
-  { id: "dfuso", nameKey: "tdvdetail.svcDfuso", icon: "fuso", maxWeightKg: 8000, maxDistanceKm: 500 },
+// Kapasitas/jarak dari TDV_SERVICES (satu-satunya sumber, sama
+// dengan yang ditegakkan eligibleServices klien) — sheet layanan
+// dan sheet Ukuran tidak bisa lagi bertentangan.
+const VARIANT_META = [
+  { id: "dhemat", nameKey: "tdvdetail.svcDhemat", icon: "motor", sameDay: true },
+  { id: "dmotor", nameKey: "tdvdetail.svcDmotor", icon: "motor" },
+  { id: "dmobil", nameKey: "tdvdetail.svcDmobil", icon: "car" },
+  { id: "dpickup", nameKey: "tdvdetail.svcDpickup", icon: "pickup" },
+  { id: "dbox", nameKey: "tdvdetail.svcDbox", icon: "boxTruck" },
+  { id: "dvan", nameKey: "tdvdetail.svcDvan", icon: "van" },
+  { id: "dcde", nameKey: "tdvdetail.svcDcde", icon: "truck" },
+  { id: "dcdd", nameKey: "tdvdetail.svcDcdd", icon: "truck6" },
+  { id: "dfuso", nameKey: "tdvdetail.svcDfuso", icon: "fuso" },
 ];
+const VARIANTS = VARIANT_META.map((v) => {
+  const svc = TDV_SERVICES.find((x) => x.id === v.id);
+  return { ...v, maxWeightKg: svc.maxWeightKg, maxDistanceKm: svc.maxDistanceKm };
+});
 
 const TIERS = [
   { id: "kecil", maxKg: 5, nameKey: "tdvdetail.tierKecil", descKey: "tdvdetail.tierKecilDesc", frequentKey: "tdvdetail.frequentKecil", ranges: [[0, 1], [1, 3], [3, 5]] },
@@ -300,6 +309,8 @@ export default function TDelivereDetail({
   stops = [],
   route = null,
   quotes = {},
+  fares = {},
+  appliedPromo = null,
   quotesState = "loading",
   selectedService = null,
   onSelectService,
@@ -317,6 +328,7 @@ export default function TDelivereDetail({
   onEditDestination,
   onContinue,
   autoOpenSheet = false,
+  onAutoOpenSheetConsumed,
   onSwap,
   onRetryQuotes,
   routeState = null,
@@ -360,6 +372,12 @@ export default function TDelivereDetail({
     autoOpenSheet && validPoint(pickup) && validPoint(destination) ? "service" : null,
   );
   const closeSheet = useCallback(() => setOpenSheet(null), []);
+  useEffect(() => {
+    // Sheet otomatis hanya untuk mount ini; kembali ke Detail
+    // berikutnya tidak membuka lagi.
+    onAutoOpenSheetConsumed?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!openSheet) return undefined;
@@ -391,14 +409,29 @@ export default function TDelivereDetail({
         } else if (quotesState === "ok" && !Number.isFinite(quotes?.[v.id])) {
           reason = { key: "tdvdetail.unavailableQuote", vars: null };
         }
-        return { ...v, eligible: reason === null, reason, total: Number.isFinite(quotes?.[v.id]) ? quotes[v.id] : null };
+        const total = Number.isFinite(quotes?.[v.id]) ? quotes[v.id] : null;
+        const fare = Number.isFinite(fares?.[v.id]) ? fares[v.id] : null;
+        const discount =
+          appliedPromo && total !== null && fare !== null
+          && promoAppliesToService(appliedPromo, v.id)
+          && promoMeetsMinOrder(appliedPromo, fare)
+            ? calculateDiscount(appliedPromo, fare).discount
+            : 0;
+        return {
+          ...v,
+          eligible: reason === null,
+          reason,
+          total,
+          discount,
+          finalTotal: total === null ? null : total - discount,
+        };
       }),
-    [weightKg, distanceKm, quotes, quotesState, fmtKg],
+    [weightKg, distanceKm, quotes, fares, appliedPromo, quotesState, fmtKg],
   );
   const bestPriceId = useMemo(() => {
     let best = null;
     for (const v of evaluated) {
-      if (v.eligible && v.total !== null && (best === null || v.total < best.total)) best = v;
+      if (v.eligible && v.finalTotal !== null && (best === null || v.finalTotal < best.finalTotal)) best = v;
     }
     return best ? best.id : null;
   }, [evaluated]);
@@ -554,7 +587,7 @@ export default function TDelivereDetail({
           </span>
           <span className="tdvd-row-main">
             <strong>{tt("tdvdetail.sizeTitle")}</strong>
-            <small>{sizeValue || tt("tdvdetail.sizeHint")}</small>
+            <small>{tt("tdvdetail.sizeHint")}</small>
           </span>
           <span className={sizeValue ? "tdvd-row-value" : "tdvd-row-choose"}>
             {sizeValue || tt("tdvdetail.sizeChoose")}
@@ -661,8 +694,13 @@ export default function TDelivereDetail({
               <span className="tdvd-selected-price">
                 {quotesPending ? (
                   <span className="tdvd-skeleton tdvd-skeleton--price" aria-label={tt("tdvdetail.quotesLoading")} />
-                ) : selected && selected.total !== null && quotesState === "ok" ? (
-                  rupiah(selected.total)
+                ) : selected && selected.finalTotal !== null && quotesState === "ok" ? (
+                  <>
+                    {selected.discount > 0 ? (
+                      <s className="tdvd-price-strike">{rupiah(selected.total)}</s>
+                    ) : null}
+                    {rupiah(selected.finalTotal)}
+                  </>
                 ) : (
                   "—"
                 )}
@@ -914,8 +952,11 @@ function ServiceSheet({
               <span className="tdvd-service-price">
                 {quotesPending ? (
                   <span className="tdvd-skeleton tdvd-skeleton--price" aria-label={tt("tdvdetail.quotesLoading")} />
-                ) : v.total !== null && quotesState === "ok" ? (
-                  rupiah(v.total)
+                ) : v.finalTotal !== null && quotesState === "ok" ? (
+                  <>
+                    {v.discount > 0 ? <s className="tdvd-price-strike">{rupiah(v.total)}</s> : null}
+                    {rupiah(v.finalTotal)}
+                  </>
                 ) : (
                   "—"
                 )}
@@ -968,7 +1009,13 @@ function SizeSheet({ tt, fmtKg, size, onSave, onClose }) {
     Number.isFinite(size?.weightKg) && size.weightKg > 0 ? String(size.weightKg).replace(".", ",") : "",
   );
   const [error, setError] = useState(false);
+  const errorRef = useRef(null);
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [error]);
   const activeTier = TIERS.find((x) => x.id === tier) || null;
+  const motorMax = VARIANTS.find((v) => v.id === "dmotor").maxWeightKg;
+  const mobilMax = VARIANTS.find((v) => v.id === "dmobil").maxWeightKg;
 
   const chooseTier = (nextTier) => {
     setTier(nextTier);
@@ -1073,8 +1120,11 @@ function SizeSheet({ tt, fmtKg, size, onSave, onClose }) {
           />
           <small>{tt("tdvdetail.weightCustomHint")}</small>
         </label>
+        <p className="tdvd-capacity-note">
+          {tt("tdvdetail.capacityNote", { motor: fmtKg(motorMax), mobil: fmtKg(mobilMax) })}
+        </p>
         {error ? (
-          <p className="tdvd-form-error" role="alert">
+          <p className="tdvd-form-error" role="alert" ref={errorRef}>
             {tt("tdvdetail.weightInvalid")}
           </p>
         ) : null}

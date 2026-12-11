@@ -114,7 +114,7 @@ export default function BerandaHome() {
     setFirstName(String(name).trim().split(/\s+/)[0] || "");
     const h = new Date().getHours();
     setGreetingKey(
-      h < 11 ? "home.greetMorning" : h < 15 ? "home.greetAfternoon" : h < 19 ? "home.greetEvening" : "home.greetNight"
+      h < 4 ? "home.greetNight" : h < 11 ? "home.greetMorning" : h < 15 ? "home.greetAfternoon" : h < 19 ? "home.greetEvening" : "home.greetNight"
     );
   }, []);
 

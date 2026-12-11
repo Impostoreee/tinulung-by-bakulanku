@@ -26,6 +26,8 @@ import {
   saveDraft,
   loadDraft,
   clearDraft,
+  loadRecentPlaces,
+  saveRecentPlace,
 } from "../lib/tdelivere-client";
 
 const APP_FEE = 2000;
@@ -73,9 +75,14 @@ export default function TDelivereApp() {
   const [submitError, setSubmitError] = useState("");
   const [createdOrderId, setCreatedOrderId] = useState(null);
   const [notice, setNotice] = useState("");
+  const [walletBalance, setWalletBalance] = useState(null); // null = belum diketahui
   const routeSeq = useRef(0);
   const submitLock = useRef(false);
   const autoSheetRef = useRef(false);
+  const autoSheetShownRef = useRef(false); // sheet otomatis hanya sekali per isian
+  const preferredServiceRef = useRef(selectedService); // pilihan manual pengguna
+  const autoSwitchedRef = useRef(false); // layanan diganti sistem (berat/jarak)
+  const draftDiscardedRef = useRef(false); // "Gak usah" -> jangan hidupkan draf lagi
 
   // Auth-gate sama halaman customer lain + sinkron sesi server.
   useEffect(() => {
@@ -101,6 +108,7 @@ export default function TDelivereApp() {
 
   // Titik jemput awal: cache presisi Beranda (maks 5 menit) atau draf.
   useEffect(() => {
+    setRecentPlaces(loadRecentPlaces());
     const draft = loadDraft();
     if (draft && (draft.pickup || draft.destination)) {
       setPickup(placeOf(draft.pickup));
@@ -109,7 +117,13 @@ export default function TDelivereApp() {
       if (draft.size) setSize(draft.size);
       if (draft.recipient) setRecipient(draft.recipient);
       if (typeof draft.codeEnabled === "boolean") setCodeEnabled(draft.codeEnabled);
-      if (TDV_SERVICES.some((s) => s.id === draft.selectedService)) setSelectedService(draft.selectedService);
+      if (TDV_SERVICES.some((s) => s.id === draft.selectedService)) {
+        setSelectedService(draft.selectedService);
+        preferredServiceRef.current = draft.selectedService;
+      }
+      const draftPromo = draft.promoId ? findPromo(draft.promoId) : null;
+      if (draftPromo && promoAppliesToService(draftPromo, "dmotor")) setPromoId(draftPromo.id);
+      if (["Tunai", "QRIS", "Saldo"].includes(draft.paymentMethod)) setPaymentMethod(draft.paymentMethod);
       return;
     }
     const precise = readPrecisePickup();
@@ -140,17 +154,32 @@ export default function TDelivereApp() {
         seen.add(key);
         dests.push({ ...p, label: p.address });
       }
-      setRecentPlaces(dests);
+      setRecentPlaces((prev) => {
+        const seenKeys = new Set(prev.map((x) => `${x.address}|${x.lat}|${x.lng}`));
+        return [...prev, ...dests.filter((x) => !seenKeys.has(`${x.address}|${x.lat}|${x.lng}`))].slice(0, 8);
+      });
     });
     return () => { cancelled = true; };
   }, [authed]);
 
+  // Saldo asli dari server (GET /wallet, pola Beranda/Dompet).
+  const loadWallet = useCallback(() => {
+    apiFetch("/wallet", { headers: customerHeaders() }).then((r) => {
+      if (!r.ok) return;
+      const v = r.data?.balance ?? r.data?.saldo;
+      if (Number.isFinite(Number(v))) setWalletBalance(Number(v));
+    }).catch(() => {});
+  }, []);
+  useEffect(() => { if (authed) loadWallet(); }, [authed, loadWallet]);
+  useEffect(() => { if (screen === "summary") loadWallet(); }, [screen, loadWallet]);
+
   // Simpan draf otomatis (mekanisme localStorage yang sama) supaya
   // reload/deploy tidak mengosongkan alamat jemput/tujuan.
   useEffect(() => {
+    if (draftDiscardedRef.current) return;
     if (!pickup && !destination) return;
-    saveDraft({ pickup, destination, stops, size, recipient, codeEnabled, selectedService });
-  }, [pickup, destination, stops, size, recipient, codeEnabled, selectedService]);
+    saveDraft({ pickup, destination, stops, size, recipient, codeEnabled, selectedService, promoId, paymentMethod });
+  }, [pickup, destination, stops, size, recipient, codeEnabled, selectedService, promoId, paymentMethod]);
 
   const pointsKey = useMemo(() => {
     if (!pickup || !destination) return "";
@@ -163,6 +192,7 @@ export default function TDelivereApp() {
     const seq = ++routeSeq.current;
     setRouteState("loading");
     setQuotesState("loading");
+    setRoute(null); // jarak/harga lama tidak tampil selama hitung ulang
     setQuotes({});
     setFares({});
     const points = [pickup, ...stops, destination].map((p) => ({ lat: p.lat, lon: p.lng }));
@@ -208,15 +238,45 @@ export default function TDelivereApp() {
     [distanceKm, effectiveWeightKg],
   );
 
-  // Layanan terpilih tidak layak -> pindah ke termurah yang layak.
+  // Layanan terpilih tidak layak (berat/jarak) -> pindah ke
+  // termurah yang layak DENGAN pemberitahuan; bila berat/jarak
+  // kembali layak untuk pilihan semula, kembalikan + beri tahu.
   useEffect(() => {
     if (distanceKm == null) return;
+    const preferred = preferredServiceRef.current;
+    if (autoSwitchedRef.current && selectedService !== preferred && eligibility[preferred]?.ok) {
+      autoSwitchedRef.current = false;
+      setSelectedService(preferred);
+      setNotice(t(lang, "tdvapp.serviceRestored").replace("{service}", TDV_SERVICES.find((x) => x.id === preferred)?.variant || preferred));
+      return;
+    }
     if (eligibility[selectedService]?.ok) return;
     const cheapest = TDV_SERVICES
       .filter((s) => eligibility[s.id]?.ok && quotes[s.id] != null)
       .sort((a, b) => quotes[a.id] - quotes[b.id])[0];
-    if (cheapest) setSelectedService(cheapest.id);
-  }, [eligibility, quotes, selectedService, distanceKm]);
+    if (cheapest && cheapest.id !== selectedService) {
+      autoSwitchedRef.current = true;
+      setNotice(
+        t(lang, "tdvapp.serviceSwitched")
+          .replace("{from}", TDV_SERVICES.find((x) => x.id === selectedService)?.variant || selectedService)
+          .replace("{to}", cheapest.variant),
+      );
+      setSelectedService(cheapest.id);
+    }
+  }, [eligibility, quotes, selectedService, distanceKm, lang]);
+
+  // Pemberitahuan hilang sendiri supaya tidak menutupi layar terus.
+  useEffect(() => {
+    if (!notice) return undefined;
+    const id = setTimeout(() => setNotice(""), 7000);
+    return () => clearTimeout(id);
+  }, [notice]);
+
+  function onSelectServiceManual(id) {
+    preferredServiceRef.current = id;
+    autoSwitchedRef.current = false;
+    setSelectedService(id);
+  }
 
   const fare = fares[selectedService] ?? null;
   const appliedPromo = promoId ? findPromo(promoId) : null;
@@ -232,22 +292,40 @@ export default function TDelivereApp() {
     if (promoId && fare != null && !promoApplies) setPromoId(null);
   }, [promoId, fare, promoApplies]);
 
+  const saldoInsufficient = walletBalance != null && total != null && walletBalance < total;
+  useEffect(() => {
+    if (paymentMethod === "Saldo" && saldoInsufficient) {
+      setPaymentMethod("Tunai");
+      setNotice(t(lang, "tdvapp.saldoInsufficient"));
+    }
+  }, [paymentMethod, saldoInsufficient, lang]);
+
   const swap = useCallback(() => {
     setPickup(destination);
     setDestination(pickup);
   }, [pickup, destination]);
 
-  function goDetail(autoSheet) {
-    autoSheetRef.current = Boolean(autoSheet);
+  function goDetail(autoSheet, forceSheet = false) {
+    // Sheet layanan otomatis hanya SEKALI sesudah tujuan pertama
+    // dipilih; kembali ke Detail (dari Ringkasan/pencarian/tambah
+    // tujuan) selalu tertutup. forceSheet = ketuk "Ganti" manual.
+    autoSheetRef.current = forceSheet || (Boolean(autoSheet) && !autoSheetShownRef.current);
+    if (autoSheetRef.current) autoSheetShownRef.current = true;
     setScreen("detail");
+  }
+
+  function rememberPlace(p) {
+    draftDiscardedRef.current = false;
+    setRecentPlaces(saveRecentPlace(p));
   }
 
   function onSelectPlace(place) {
     const p = placeOf(place);
     if (!p) return;
+    rememberPlace(p);
     if (screen === "pickup") {
       setPickup(p);
-      if (destination) goDetail(true);
+      if (destination) goDetail(false);
       else setScreen("destination");
     } else if (screen === "stop") {
       setStops((prev) => [...prev, p].slice(0, MAX_STOPS));
@@ -264,6 +342,7 @@ export default function TDelivereApp() {
   function onPickPlaceFromHome(place) {
     const p = placeOf(place);
     if (!p) return;
+    rememberPlace(p);
     setDestination(p);
     if (pickup) goDetail(true);
     else setScreen("pickup");
@@ -282,7 +361,7 @@ export default function TDelivereApp() {
     if (res && res.ok) setPromoCheck(res.data);
   }
 
-  const voucherItems = PROMOS.map((p) => {
+  const voucherItems = PROMOS.filter((p) => promoAppliesToService(p, selectedService)).map((p) => {
     const serverEntry = promoCheck?.promos?.find((e) => e.promo_id === p.id) || null;
     const clientApplies = fare != null && promoAppliesToService(p, selectedService) && promoMeetsMinOrder(p, fare);
     return {
@@ -351,7 +430,7 @@ export default function TDelivereApp() {
           destination={destination}
           recentPlaces={recentPlaces}
           savedPlaces={savedPlaces}
-          vouchers={PROMOS}
+          vouchers={PROMOS.filter((p) => promoAppliesToService(p, "dmotor"))}
           onBack={() => router.push("/beranda")}
           onPickPickup={() => setScreen("pickup")}
           onPickDestination={() => (destination ? goDetail(false) : setScreen("destination"))}
@@ -387,10 +466,12 @@ export default function TDelivereApp() {
           route={route}
           routeState={routeState}
           quotes={quotes}
+          fares={fares}
+          appliedPromo={promoApplies ? appliedPromo : null}
           quotesState={quotesState}
           eligibility={eligibility}
           selectedService={selectedService}
-          onSelectService={setSelectedService}
+          onSelectService={onSelectServiceManual}
           size={size}
           onSizeChange={setSize}
           recipient={recipient}
@@ -406,6 +487,7 @@ export default function TDelivereApp() {
           onEditDestination={() => setScreen("destination")}
           onRetryQuotes={loadRouteAndQuotes}
           autoOpenSheet={autoSheetRef.current}
+          onAutoOpenSheetConsumed={() => { autoSheetRef.current = false; }}
           onContinue={() => {
             if (!size) { setNotice(t(lang, "tdvapp.needSize")); return; }
             setNotice("");
@@ -424,6 +506,8 @@ export default function TDelivereApp() {
           service={TDV_SERVICES.find((s) => s.id === selectedService)}
           size={size ? { ...size, label: { kecil: lang === "en" ? "Small" : "Kecil", sedang: lang === "en" ? "Medium" : "Sedang", besar: lang === "en" ? "Large" : "Besar" }[size.tier] || "" } : null}
           recipient={recipient}
+          senderName={user.name}
+          walletBalance={walletBalance}
           codeEnabled={codeEnabled}
           fare={fare}
           appFee={APP_FEE}
@@ -437,7 +521,7 @@ export default function TDelivereApp() {
           error={submitError}
           createdOrderId={createdOrderId}
           onBack={() => setScreen("detail")}
-          onChangeService={() => { autoSheetRef.current = true; setScreen("detail"); }}
+          onChangeService={() => goDetail(false, true)}
           onSubmit={onSubmit}
         />
       )}
@@ -459,14 +543,41 @@ export default function TDelivereApp() {
               <>
                 <h2>{t(lang, "tdvapp.draftTitle")}</h2>
                 <p>{t(lang, "tdvapp.draftBody")}</p>
-                <button type="button" className="tdv-sheet-btn tdv-sheet-btn--ghost" onClick={() => { closeSheet(); setScreen("home"); }}>
+                <button
+                  type="button"
+                  className="tdv-sheet-btn tdv-sheet-btn--ghost"
+                  onClick={() => {
+                    // "Gak usah" = benar-benar bersih: draf dihapus
+                    // dan semua isian sesi ini dikosongkan; draf
+                    // otomatis tidak menghidupkannya lagi sampai
+                    // pengguna memilih alamat baru.
+                    draftDiscardedRef.current = true;
+                    clearDraft();
+                    setPickup(null);
+                    setDestination(null);
+                    setStops([]);
+                    setSize(null);
+                    setRecipient({ name: "", phone: "", note: "" });
+                    setCodeEnabled(false);
+                    setPromoId(null);
+                    setPaymentMethod("Tunai");
+                    setSelectedService("dmotor");
+                    preferredServiceRef.current = "dmotor";
+                    autoSwitchedRef.current = false;
+                    autoSheetShownRef.current = false;
+                    autoSheetRef.current = false;
+                    closeSheet();
+                    setScreen("home");
+                  }}
+                >
                   {t(lang, "tdvapp.draftNo")}
                 </button>
                 <button
                   type="button"
                   className="tdv-sheet-btn"
                   onClick={() => {
-                    saveDraft({ pickup, destination, stops, size, recipient, codeEnabled, selectedService });
+                    draftDiscardedRef.current = false;
+                    saveDraft({ pickup, destination, stops, size, recipient, codeEnabled, selectedService, promoId, paymentMethod });
                     closeSheet();
                     setNotice(t(lang, "tdvapp.draftSaved"));
                     setScreen("home");

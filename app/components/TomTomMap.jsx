@@ -77,7 +77,7 @@ function accuracyCircleCoords(lat, lon, radiusM) {
 // menggambar ulang marker tidak me-reset zoom/geser manual. Tanpa
 // preserveCamera perilaku lama tidak berubah (wizard pemesanan).
 export default function TomTomMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick, fitPadding = 40, onlineDrivers = [], accuracyCircle = null, focusPoint = null, preserveCamera = false, cameraKey = null }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const elRef = useRef(null);
   const mapRef = useRef(null);
   const markersRef = useRef([]);
@@ -109,6 +109,11 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
           center: [MADIUN_CENTER.lon, MADIUN_CENTER.lat],
           zoom: MADIUN_ZOOM,
           cooperativeGestures: true,
+          locale: lang === "en" ? undefined : {
+            "CooperativeGesturesHandler.WindowsHelpText": "Tekan Ctrl + gulir untuk memperbesar peta",
+            "CooperativeGesturesHandler.MacHelpText": "Tekan ⌘ + gulir untuk memperbesar peta",
+            "CooperativeGesturesHandler.MobileHelpText": "Gunakan dua jari untuk menggerakkan peta",
+          },
         });
         map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
         map.on("click", (e) => {

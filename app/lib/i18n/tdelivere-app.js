@@ -25,6 +25,9 @@ export const tdelivereAppDict = {
     "tdvapp.needSize": "Pilih ukuran & berat paket dulu ya.",
     "tdvapp.needService": "Pilih layanan pengiriman dulu ya.",
     "tdvapp.loading": "Memuat…",
+    "tdvapp.serviceSwitched": "{from} tidak muat untuk paket ini, diganti ke {to}.",
+    "tdvapp.serviceRestored": "Kembali ke {service} karena paketmu muat lagi.",
+    "tdvapp.saldoInsufficient": "Saldo tidak cukup untuk pesanan ini, cara bayar diganti ke Tunai.",
   },
   en: {
     "tdvapp.friendTitle": "Ask a friend for their location",
@@ -50,5 +53,8 @@ export const tdelivereAppDict = {
     "tdvapp.needSize": "Please choose the parcel size & weight first.",
     "tdvapp.needService": "Please choose a delivery service first.",
     "tdvapp.loading": "Loading…",
+    "tdvapp.serviceSwitched": "{from} doesn't fit this parcel, switched to {to}.",
+    "tdvapp.serviceRestored": "Back to {service} since your parcel fits again.",
+    "tdvapp.saldoInsufficient": "Your balance isn't enough for this order, payment switched to Cash.",
   },
 };
