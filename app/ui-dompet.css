@@ -255,3 +255,16 @@ html[data-theme="dark"] .dm-status--rejected { background: rgba(220, 38, 38, .22
 /* Kartu saldo dashboard: teks muat/gagal (bukan angka) lebih kecil
    dari nominal besar .wallet-balance (Paket A #7). */
 .wallet-balance--text { font-size: 1.15rem; font-weight: 700; }
+
+/* Badge simulasi top-up (inspeksi 30): penanda per baris riwayat
+   + di kepala bagian top up, biru Tinulung, terbaca terang+malam.
+   Bukan target sentuh (label saja), jadi tidak wajib 44px. */
+.dm-sim-badge {
+  display: inline-flex; align-items: center; margin-left: .45rem;
+  padding: .1rem .5rem; border-radius: 999px; vertical-align: middle;
+  background: rgba(39, 75, 167, .12); color: #274BA7;
+  font-size: .68rem; font-weight: 800; letter-spacing: .02em;
+  text-transform: uppercase; white-space: nowrap;
+}
+.dm-sim-badge--head { margin-left: 0; }
+html[data-theme="dark"] .dm-sim-badge { background: rgba(27, 155, 255, .2); color: #7cc4ff; }

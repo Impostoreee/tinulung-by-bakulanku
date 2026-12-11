@@ -1206,3 +1206,16 @@ main.content.content-booking:not(.content-admin) .qo-schedule {
 .qo-locate-status--poor, .qo-locate-status--error { color: #b45309; }
 html[data-theme="dark"] .qo-locate-status--poor,
 html[data-theme="dark"] .qo-locate-status--error { color: #fbbf24; }
+
+/* Kesegaran T-Food + rincian barang (inspeksi #24/#26): tombol
+   coba lagi target sentuh >= 44px, biru Tinulung. */
+.wz-step4 .wz-food-retry {
+  min-height: 44px; padding: .55rem 1.1rem; margin-top: .5rem;
+  border-radius: 999px; border: 1px solid var(--blue1);
+  background: var(--card); color: var(--blue1);
+  font: inherit; font-size: .875rem; font-weight: 800; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.wz-step4 .wz-food-retry:disabled { opacity: .5; cursor: not-allowed; }
+.wz-step4 .wz-goods-breakdown { display: block; margin-top: .35rem; font-weight: 700; }
+.wz-book-btn:disabled { cursor: not-allowed; }

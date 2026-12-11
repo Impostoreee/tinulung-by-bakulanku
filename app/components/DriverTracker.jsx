@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { MADIUN_CENTER, MADIUN_ZOOM, loadTomTomMap, isTomTomConfigured, tomtomMapStyle } from "../lib/tomtom";
+import { MADIUN_CENTER, MADIUN_ZOOM, loadTomTomMap, isTomTomConfigured, tomtomMapStyle, routeVia } from "../lib/tomtom";
 import { apiFetch, TRACK_POLL_MS, customerHeaders } from "../lib/tinulung-api";
 import { useTinulungRealtime } from "../lib/tinulung-realtime-client";
 import FreshnessBadge from "./FreshnessBadge";
@@ -25,6 +25,17 @@ import { useTheme } from "./ThemeProvider";
 // Tanpa API key TomTom, peta menampilkan pesan "belum dikonfigurasi"
 // (bukan blank/crash); pelacakan teks (lencana kesegaran, status)
 // tetap jalan.
+//
+// GARIS RUTE + KAMERA + ETA BASI (inspeksi 11 Des 2026 temuan 17/18):
+// garis rute jemput→(stop)→tujuan digambar dari geometri rute jalan
+// TomTom (routeVia, sekali per kombinasi titik — bukan per polling);
+// bila routing gagal, garis lurus antar titik order yang ada dipakai
+// (bukan rute karangan). Kamera hanya di-fit saat titik/rute pertama
+// tampil atau status trip berubah — polling posisi tidak me-reset
+// zoom/geser manual pelanggan. ETA dari posisi driver yang basi
+// (>60 detik) diberi tanda umur posisinya; posisi >=300 detik
+// (kedaluwarsa, ambang yang sama dengan lencana kesegaran) tidak
+// lagi menampilkan angka ETA.
 
 function dotElement(color, label) {
   const el = document.createElement("div");
@@ -67,7 +78,7 @@ function haversineM(lat1, lon1, lat2, lon2) {
 
 // Posisi driver diambil dari detail order:
 // d.driver_location = { lat, lng, updated_at, freshness, gps_age_seconds }.
-export default function DriverTracker({ orderId, pickup = null, dest = null, route = null, height = 300, pickupLabel = null, destLabel = null, orderStatus = null, onBack = null, onSos = null }) {
+export default function DriverTracker({ orderId, pickup = null, dest = null, stops = [], route = null, height = 300, pickupLabel = null, destLabel = null, orderStatus = null, onBack = null, onSos = null }) {
   const { t } = useLanguage();
   const { theme } = useTheme();
   const dark = theme === "dark";
@@ -83,6 +94,11 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
   const [driverPos, setDriverPos] = useState(null); // {lat, lon, bearing, updated_at}
   const [driverAssigned, setDriverAssigned] = useState(false);
   const [apiDown, setApiDown] = useState(false);
+  // Geometri rute jalan hasil routeVia ([[lat, lon], ...]) + jam
+  // berjalan supaya umur posisi/ETA basi ikut menua tanpa polling baru.
+  const [fetchedRoute, setFetchedRoute] = useState(null);
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  const fittedKeyRef = useRef(null);
 
   // Posisi live lewat WebSocket (fallback: polling cerdas /events).
   const { transport, connected } = useTinulungRealtime({
@@ -100,6 +116,49 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
       setDriverAssigned(true);
     },
   });
+
+  // Titik rute order (jemput -> stop -> tujuan) + kuncinya: identitas
+  // objek pickup/dest berubah tiap polling Aktivitas, jadi semua efek
+  // peta dikunci ke nilai koordinatnya, bukan identitas objek.
+  const stopPoints = (Array.isArray(stops) ? stops : [])
+    .map((st) => ({ lat: Number(st?.lat), lon: Number(st?.lng ?? st?.lon) }))
+    .filter((st) => Number.isFinite(st.lat) && Number.isFinite(st.lon));
+  const routePoints = [pickup, ...stopPoints, dest].filter(
+    (pt) => pt && Number.isFinite(Number(pt.lat)) && Number.isFinite(Number(pt.lon)),
+  );
+  const routePointsKey = routePoints.map((pt) => `${pt.lat},${pt.lon}`).join("|");
+  const effectiveRoute =
+    route && route.length > 1
+      ? route
+      : fetchedRoute && fetchedRoute.length > 1
+        ? fetchedRoute
+        : routePoints.length > 1
+          ? routePoints.map((pt) => [Number(pt.lat), Number(pt.lon)])
+          : null;
+  const effectiveRouteKey = effectiveRoute
+    ? `${effectiveRoute.length}:${effectiveRoute[0]}:${effectiveRoute[effectiveRoute.length - 1]}`
+    : "";
+
+  // Geometri rute jalan asli, sekali per kombinasi titik order.
+  useEffect(() => {
+    if (route && route.length > 1) return undefined;
+    if (routePoints.length < 2 || !isTomTomConfigured()) return undefined;
+    let cancelled = false;
+    routeVia(routePoints.map((pt) => ({ lat: Number(pt.lat), lon: Number(pt.lon) })))
+      .then((r) => {
+        if (!cancelled && r?.geometry?.length > 1) setFetchedRoute(r.geometry);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routePointsKey]);
+
+  // Umur posisi driver menua mengikuti waktu nyata (lencana + ETA).
+  useEffect(() => {
+    if (!driverPos?.updated_at) return undefined;
+    const timer = setInterval(() => setNowTick(Date.now()), 10000);
+    return () => clearInterval(timer);
+  }, [driverPos?.updated_at]);
 
   // Peta dibuat sekali.
   useEffect(() => {
@@ -207,8 +266,8 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
       markersRef.current.push(m);
       bounds.push([dest.lon, dest.lat]);
     }
-    if (route && route.length > 1) {
-      const coords = route.map(([lat, lon]) => [lon, lat]);
+    if (effectiveRoute && effectiveRoute.length > 1) {
+      const coords = effectiveRoute.map(([lat, lon]) => [lon, lat]);
       map.addSource("tt-route", {
         type: "geojson",
         data: { type: "Feature", geometry: { type: "LineString", coordinates: coords } },
@@ -217,6 +276,12 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
       coords.forEach((p) => bounds.push(p));
     }
     if (posRef.current) bounds.push([posRef.current.lon, posRef.current.lat]);
+    // Kamera: fit hanya saat kombinasi titik/rute/status berubah
+    // (termasuk pertama kali tampil) — bukan tiap polling/gambar ulang,
+    // supaya zoom/geser manual pelanggan tidak ter-reset.
+    const fitKey = `${routePointsKey}#${effectiveRouteKey}#${orderStatus || ""}`;
+    if (fittedKeyRef.current === fitKey) return;
+    fittedKeyRef.current = fitKey;
     if (bounds.length >= 2) {
       const lons = bounds.map((p) => p[0]);
       const lats = bounds.map((p) => p[1]);
@@ -232,7 +297,7 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
       map.setZoom(14);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pickup, dest, route, mapReady]);
+  }, [routePointsKey, effectiveRouteKey, orderStatus, mapReady]);
 
   // Pin driver: dibuat sekali, lalu dianimasikan (interpolasi halus
   // ~1 detik) setiap kali posisi berubah. Ikon diperbarui tiap update
@@ -281,11 +346,24 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
     driverPos && etaTarget && Number.isFinite(etaTarget.lat) && Number.isFinite(etaTarget.lon)
       ? Math.max(1, Math.ceil(haversineM(driverPos.lat, driverPos.lon, etaTarget.lat, etaTarget.lon) / 500))
       : null;
+  // Umur posisi driver: >60 dtk = basi (ETA diberi tanda), >=300 dtk =
+  // kedaluwarsa (angka ETA tidak ditampilkan — jangan mengarang).
+  const posAgeSec = driverPos?.updated_at
+    ? Math.max(0, Math.round((nowTick - new Date(driverPos.updated_at).getTime()) / 1000))
+    : null;
+  const etaStale = posAgeSec != null && posAgeSec > 60 && posAgeSec < 300;
+  const etaExpired = posAgeSec != null && posAgeSec >= 300;
+  const posAgeText =
+    posAgeSec == null
+      ? ""
+      : posAgeSec < 120
+        ? t("dash.tracker.posAgeSec").replace("{sec}", String(posAgeSec))
+        : t("dash.tracker.posAgeMin").replace("{min}", String(Math.floor(posAgeSec / 60)));
   // Teks banner ETA (dipulihkan 11 Des 10:14 WIB atas perintah Andrea:
   // lingkaran bulat dihapus, banner biru yang sudah dibuat sebelumnya
   // yang dipakai — estimasi tetap tampil saat menuju jemput DAN saat
   // sudah bersama driver menuju tujuan).
-  const etaText =
+  const etaBaseText =
     orderStatus === "ARRIVED"
       ? t("dash.tracker.arrived")
       : orderStatus === "IN_TRIP"
@@ -297,6 +375,12 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
             ? t("dash.tracker.etaPickup").replace("{n}", String(etaMinutes))
             : t("dash.tracker.waitingLocShort")
           : null;
+  const etaText =
+    etaBaseText && etaMinutes != null && etaExpired
+      ? t("dash.tracker.etaStaleExpired").replace("{age}", posAgeText)
+      : etaBaseText && etaMinutes != null && etaStale
+        ? `${etaBaseText} · ${t("dash.tracker.etaStaleNote").replace("{age}", posAgeText)}`
+        : etaBaseText;
 
   // Judul keadaan trip di bawah peta (pola contoh Gojek/Grab 11 Des 10:07 WIB).
   const headline =

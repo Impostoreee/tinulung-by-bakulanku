@@ -102,7 +102,25 @@ export default function HelpCenter() {
 
   function openTopic(topic) {
     if (topic.href) return; // Baris tautan (Mitra Driver) — Link yang menangani.
+    // Pencarian daftar TIDAK ikut menyaring detail topik (di detail
+    // tidak ada kolom pencarian untuk membersihkannya) — reset di
+    // sini supaya semua pertanyaan topik tampil.
+    setQuery("");
     setActiveId(topic.id);
+  }
+
+  // Kembali dari daftar Bantuan: hanya router.back() bila memang
+  // datang dari halaman Tinulung sendiri; tamu dari tautan luar
+  // (atau tab baru) diarahkan ke Beranda, bukan keluar situs.
+  function goBack() {
+    let fromOwnSite = false;
+    try {
+      fromOwnSite = Boolean(document.referrer)
+        && new URL(document.referrer).origin === window.location.origin
+        && window.history.length > 1;
+    } catch { fromOwnSite = false; }
+    if (fromOwnSite) router.back();
+    else router.push("/");
   }
 
   // ---- Tampilan detail topik ----
@@ -159,7 +177,7 @@ export default function HelpCenter() {
           type="button"
           className="hl-back"
           aria-label={t("help.back")}
-          onClick={() => router.back()}
+          onClick={goBack}
         >
           <ServiceIcon name="back" size={24} />
         </button>
@@ -194,6 +212,11 @@ export default function HelpCenter() {
           placeholder={t("help.searchPlaceholder")}
           aria-label={t("help.searchTitle")}
         />
+        {query && (
+          <button type="button" className="hl-clear-search" onClick={() => setQuery("")}>
+            {t("help.clearSearch")}
+          </button>
+        )}
       </div>
 
       {visibleTopics.length === 0 ? (

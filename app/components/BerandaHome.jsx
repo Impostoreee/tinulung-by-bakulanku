@@ -25,6 +25,35 @@ const FOOD_BASE = SERVICES.find((s) => s.id === "tfood")?.base ?? 3000;
 // voucher app/lib/promos.js — bukan teks karangan.
 const PROMO = PROMOS.find((p) => p.id === "diskon-5000") || PROMOS[0];
 
+// Kuota TomTom label lokasi (inspeksi 13): reverse geocode saat
+// bergerak paling sering sekali per 60 detik DAN hanya bila sudah
+// berpindah >150 m dari titik geocode terakhir (sebelumnya
+// 20 detik/75 m — terlalu boros kuota untuk label jalan). Ketuk
+// label tetap memperbarui, tapi paling sering sekali per 20 detik
+// supaya ketukan berulang tidak menembak reverse geocode terus.
+export const GEOCODE_MIN_INTERVAL_MS = 60000;
+export const GEOCODE_MIN_DISTANCE_M = 150;
+export const LOCATION_TAP_MIN_INTERVAL_MS = 20000;
+
+// Koordinat dari API bisa berupa string: kolom numeric Postgres
+// (destination_lat/lng, lat/lng alamat tersimpan) diserialisasi pg
+// sebagai string, jadi Number.isFinite("−7.6298") selalu false dan
+// tujuan terakhir tidak pernah tampil (inspeksi 11). Parse dulu
+// dengan Number(), lalu saring NaN di luar rentang sah. null/""
+// harus jadi NaN (Number(null) dan Number("") sama-sama 0 — titik
+// 0,0 bukan lokasi asli pelanggan).
+export function parseCoordinate(value, min, max) {
+  if (value === null || value === undefined || value === "") return NaN;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= min && n <= max ? n : NaN;
+}
+export function parseLat(value) {
+  return parseCoordinate(value, -90, 90);
+}
+export function parseLng(value) {
+  return parseCoordinate(value, -180, 180);
+}
+
 // Grid layanan 4×2 (Figma 11 Des 2026): ikon pastel per layanan,
 // semua menaut ke tujuan nyata yang sudah ada.
 const SERVICE_GRID = [
@@ -93,22 +122,38 @@ export default function BerandaHome() {
   // 2026 19:27 WIB — bukan "Lokasi saya" saja). GPS presisi
   // (locatePrecise, jalur yang sama seperti tombol akuratkan
   // lokasi wizard) + reverse geocode TomTom -> "Jl. Anggrek
-  // No. 70". Realtime secukupnya: watchPosition, label hanya
-  // diperbarui bila berpindah >75 m DAN jeda reverse geocode
-  // >=20 detik (hemat baterai, tidak spam TomTom); pemantauan
-  // berhenti saat Beranda ditinggalkan. Titik presisi disimpan
-  // sessionStorage supaya wizard memakai titik jemput yang sama.
+  // No. 70". Realtime secukupnya + hemat kuota TomTom (inspeksi
+  // 13): watchPosition, label hanya diperbarui bila berpindah
+  // >150 m DAN jeda reverse geocode >=60 detik; bila sudah jauh
+  // tapi jeda belum lewat, satu geocode dijadwalkan tepat saat
+  // jeda berakhir memakai posisi terakhir (label tetap menyusul
+  // walau perangkat berhenti bergerak). Ketuk label memperbarui
+  // sekarang juga, paling sering sekali per 20 detik. Titik
+  // presisi disimpan sessionStorage supaya wizard memakai titik
+  // jemput yang sama (format cache tidak berubah).
+  // Cleanup anti-bocor (inspeksi 12): flag mountedRef dimatikan
+  // PERTAMA saat unmount, lalu watch + timer geocode dibersihkan;
+  // hasil async (locatePrecise/reverseGeocode) yang tiba setelah
+  // halaman ditinggalkan dibuang — pemantauan tidak pernah mulai
+  // sesudah Beranda ditinggalkan.
   // Keadaan jujur: "locating" -> "Mencari lokasi…"; izin belum
   // diminta/ditolak/GPS gagal -> "Lokasi saya", ketuk = coba
-  // lagi sekarang juga. Nama jalan tidak pernah dikarang. ---
+  // lagi. Nama jalan tidak pernah dikarang. ---
   const [locState, setLocState] = useState("locating"); // locating|ok|idle|error
   const [locationLabel, setLocationLabel] = useState("");
   const [locAccuracy, setLocAccuracy] = useState(null);
   const stopWatchRef = useRef(null);
   const lastGeocodeRef = useRef(null); // {lat, lon, ts}
   const hasLabelRef = useRef(false);
+  const mountedRef = useRef(true);
+  const refreshInFlightRef = useRef(false);
+  const lastRefreshAttemptRef = useRef(0);
+  const geocodeInFlightRef = useRef(false);
+  const geocodeTimerRef = useRef(null);
+  const latestPosRef = useRef(null);
 
   function applyPlace(place, accuracy) {
+    if (!mountedRef.current) return;
     const label = place.street || (place.geocoded ? place.short : "");
     savePrecisePickup(place, accuracy);
     setLocAccuracy(accuracy);
@@ -123,46 +168,87 @@ export default function BerandaHome() {
     }
   }
 
+  // Satu reverse geocode dari watch/timer, dengan penjaga
+  // in-flight + mounted supaya tidak dobel dan tidak menulis
+  // label/cache setelah halaman ditinggalkan.
+  async function geocodeWatchedPos(pos) {
+    if (!mountedRef.current || geocodeInFlightRef.current) return;
+    geocodeInFlightRef.current = true;
+    lastGeocodeRef.current = { lat: pos.lat, lon: pos.lon, ts: Date.now() };
+    try {
+      const place = await reverseGeocode(pos.lat, pos.lon).catch(() => null);
+      if (!mountedRef.current) return;
+      applyPlace(
+        place
+          ? { ...place, lat: pos.lat, lon: pos.lon }
+          : { label: "Lokasi saya", short: "Lokasi saya", street: null, geocoded: false, lat: pos.lat, lon: pos.lon },
+        pos.accuracy
+      );
+    } finally {
+      geocodeInFlightRef.current = false;
+    }
+  }
+
+  function onWatchedPos(pos) {
+    if (!mountedRef.current) return;
+    latestPosRef.current = pos;
+    const last = lastGeocodeRef.current;
+    if (!last) {
+      geocodeWatchedPos(pos);
+      return;
+    }
+    if (distanceMeters(last, pos) <= GEOCODE_MIN_DISTANCE_M) return;
+    const waitMs = last.ts + GEOCODE_MIN_INTERVAL_MS - Date.now();
+    if (waitMs <= 0) {
+      geocodeWatchedPos(pos);
+      return;
+    }
+    // Sudah berpindah jauh tapi jeda kuota belum lewat: jadwalkan
+    // SATU geocode saat jeda berakhir (posisi terakhir saat itu),
+    // bukan menembak sekarang. Timer lama tidak ditumpuk.
+    if (geocodeTimerRef.current) return;
+    geocodeTimerRef.current = setTimeout(() => {
+      geocodeTimerRef.current = null;
+      if (!mountedRef.current) return;
+      const latest = latestPosRef.current;
+      const lastNow = lastGeocodeRef.current;
+      if (!latest) return;
+      if (lastNow && distanceMeters(lastNow, latest) <= GEOCODE_MIN_DISTANCE_M) return;
+      geocodeWatchedPos(latest);
+    }, waitMs);
+  }
+
   function startWatch() {
-    if (stopWatchRef.current) return;
-    stopWatchRef.current = watchPrecise(
-      async (pos) => {
-        const last = lastGeocodeRef.current;
-        const now = Date.now();
-        if (
-          last &&
-          (distanceMeters(last, pos) <= 75 || now - last.ts < 20000)
-        ) {
-          return;
-        }
-        lastGeocodeRef.current = { lat: pos.lat, lon: pos.lon, ts: now };
-        const place = await reverseGeocode(pos.lat, pos.lon).catch(() => null);
-        applyPlace(
-          place
-            ? { ...place, lat: pos.lat, lon: pos.lon }
-            : { label: "Lokasi saya", short: "Lokasi saya", street: null, geocoded: false, lat: pos.lat, lon: pos.lon },
-          pos.accuracy
-        );
-      },
-      () => {
-        if (!hasLabelRef.current) setLocState("error");
-      }
-    );
+    if (!mountedRef.current || stopWatchRef.current) return;
+    stopWatchRef.current = watchPrecise(onWatchedPos, () => {
+      if (mountedRef.current && !hasLabelRef.current) setLocState("error");
+    });
   }
 
   async function refreshLocation() {
+    if (!mountedRef.current || refreshInFlightRef.current) return;
+    refreshInFlightRef.current = true;
+    lastRefreshAttemptRef.current = Date.now();
     setLocState((s) => (s === "ok" ? s : "locating"));
-    const res = await locatePrecise(t("home.locationMine"));
-    if (res.place) {
-      lastGeocodeRef.current = { lat: res.place.lat, lon: res.place.lon, ts: Date.now() };
-      applyPlace(res.place, res.accuracy);
-      startWatch();
-    } else if (!hasLabelRef.current) {
-      setLocState("error");
+    try {
+      const res = await locatePrecise(t("home.locationMine"));
+      // Halaman sudah ditinggalkan selagi GPS bekerja: buang
+      // hasil, JANGAN mulai watch (inspeksi 12).
+      if (!mountedRef.current) return;
+      if (res.place) {
+        lastGeocodeRef.current = { lat: res.place.lat, lon: res.place.lon, ts: Date.now() };
+        applyPlace(res.place, res.accuracy);
+        startWatch();
+      } else if (!hasLabelRef.current) {
+        setLocState("error");
+      }
+    } finally {
+      refreshInFlightRef.current = false;
     }
   }
 
   useEffect(() => {
+    mountedRef.current = true;
     let cancelled = false;
     async function begin() {
       // Izin sudah diberikan -> langsung presisi + pantau. Izin
@@ -177,7 +263,7 @@ export default function BerandaHome() {
           state = (await navigator.permissions.query({ name: "geolocation" })).state;
         }
       } catch {}
-      if (cancelled) return;
+      if (cancelled || !mountedRef.current) return;
       if (state === "prompt" || state === "denied") {
         setLocState(state === "denied" ? "error" : "idle");
         return;
@@ -187,6 +273,13 @@ export default function BerandaHome() {
     begin();
     return () => {
       cancelled = true;
+      // Matikan flag dulu: hasil async yang tiba sesudah ini
+      // dibuang dan tidak bisa memulai watch/timer baru.
+      mountedRef.current = false;
+      if (geocodeTimerRef.current) {
+        clearTimeout(geocodeTimerRef.current);
+        geocodeTimerRef.current = null;
+      }
       if (stopWatchRef.current) {
         stopWatchRef.current();
         stopWatchRef.current = null;
@@ -196,6 +289,15 @@ export default function BerandaHome() {
   }, []);
 
   function onLocationTap() {
+    // Penjaga ketuk berulang (inspeksi 13): ketukan dalam 20 detik
+    // sejak percobaan/geocode terakhir tidak menembak reverse
+    // geocode lagi; lewat jeda itu ketuk memperbarui seperti biasa.
+    const now = Date.now();
+    const lastAttempt = Math.max(
+      lastRefreshAttemptRef.current || 0,
+      lastGeocodeRef.current?.ts || 0
+    );
+    if (refreshInFlightRef.current || now - lastAttempt < LOCATION_TAP_MIN_INTERVAL_MS) return;
     refreshLocation();
   }
 
@@ -214,8 +316,12 @@ export default function BerandaHome() {
       if (cancelled) return;
       setPlacesLoaded(true);
       if (r.status === "ok") {
+        // lat/lng alamat tersimpan juga kolom numeric -> bisa
+        // string dari pg; parse Number() + saring NaN (inspeksi 11).
         setSavedPlaces(
-          r.places.filter((p) => typeof p.lat === "number" && typeof p.lng === "number")
+          r.places
+            .map((p) => ({ ...p, lat: parseLat(p.lat), lng: parseLng(p.lng) }))
+            .filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng))
         );
       }
     });
@@ -232,8 +338,12 @@ export default function BerandaHome() {
       const dests = [];
       for (const o of raw) {
         const label = o?.destination_address || o?.tujuan || "";
-        const lat = o?.destination_lat ?? o?.tujuanLat;
-        const lng = o?.destination_lng ?? o?.destination_lon ?? o?.tujuanLon;
+        // destination_lat/lng numeric Postgres tiba sebagai string
+        // ("-7.6298000"); Number.isFinite mentah membuang semuanya
+        // sehingga tujuan terakhir tidak pernah tampil (inspeksi
+        // 11). Parse Number() dulu, NaN/luar rentang dibuang.
+        const lat = parseLat(o?.destination_lat ?? o?.tujuanLat);
+        const lng = parseLng(o?.destination_lng ?? o?.destination_lon ?? o?.tujuanLon);
         if (!label || !Number.isFinite(lat) || !Number.isFinite(lng)) continue;
         if (o?.status === "CANCELLED") continue;
         const key = `${label}|${lat}|${lng}`;
@@ -253,13 +363,17 @@ export default function BerandaHome() {
     router.push(`/pesan-cepat?${q}`);
   }
   function onPickSuggestion(s) {
-    if (s && Number.isFinite(s.lat) && Number.isFinite(s.lon)) {
-      goWithDest(s.short || s.label, s.lat, s.lon);
+    const lat = parseLat(s?.lat);
+    const lon = parseLng(s?.lon);
+    if (s && Number.isFinite(lat) && Number.isFinite(lon)) {
+      goWithDest(s.short || s.label, lat, lon);
     }
   }
   function onPickSaved(p) {
-    if (p && Number.isFinite(p.lat) && Number.isFinite(p.lng)) {
-      goWithDest(p.address || p.name, p.lat, p.lng);
+    const lat = parseLat(p?.lat);
+    const lng = parseLng(p?.lng);
+    if (p && Number.isFinite(lat) && Number.isFinite(lng)) {
+      goWithDest(p.address || p.name, lat, lng);
     }
   }
   function onSearchSubmit(e) {

@@ -245,6 +245,8 @@ export const serverErrorDict = {
       "Data langganan push tidak valid (endpoint + kunci p256dh/auth wajib).",
     "srv.push.endpoint_required": "endpoint langganan push wajib diisi.",
     // ---- Driver ----
+    "srv.driver.use_portal":
+      "Akun ini akun driver. Masuk lewat portal driver di driver.tinulung.web.id.",
     "srv.driver.name_required": "name wajib diisi.",
     "srv.driver.phone_invalid":
       "phone wajib nomor HP Indonesia valid (cth. 812xxxx / +62812xxxx).",
@@ -711,12 +713,23 @@ export const serverErrorDict = {
     "srv.sos.recorded_note":
       "SOS tercatat sebagai OPEN. Admin akan menindaklanjuti.",
     "srv.sos.forbidden_view": "Hanya boleh melihat SOS milik sendiri.",
+    "srv.sos.throttled":
+      "Terlalu banyak sinyal SOS dalam sejam terakhir — sinyal sebelumnya sudah tercatat dan ditindaklanjuti admin. Bila mendesak, hubungi nomor darurat.",
     // ---- Tarif publik ----
     "srv.tariff.note":
       "Total contoh untuk jarak 5 km. Total pasti dihitung saat order dibuat.",
+    // ---- Quote tarif (POST/GET /fare-quote, Paket F) ----
+    "srv.farequote.items_invalid":
+      "items harus berisi 1–32 permintaan tarif.",
+    "srv.farequote.item_invalid":
+      "Setiap item harus berisi service dan km (angka 0–500).",
+    "srv.farequote.rate_limited":
+      "Terlalu banyak permintaan tarif — tunggu sebentar lalu coba lagi.",
     // ---- Umum (helper dbErrorResponse di tinulung-helpers.js) ----
     "srv.common.db_not_configured":
       "Layanan masuk sedang bermasalah, coba lagi sebentar lagi.",
+    "srv.common.csrf_forbidden":
+      "Permintaan ditolak karena berasal dari situs lain. Muat ulang halaman Tinulung lalu coba lagi.",
     "srv.common.internal": "Kesalahan server.",
   },
   en: {
@@ -957,6 +970,8 @@ export const serverErrorDict = {
       "Push subscription data is invalid (endpoint + p256dh/auth keys are required).",
     "srv.push.endpoint_required": "Push subscription endpoint is required.",
     // ---- Driver ----
+    "srv.driver.use_portal":
+      "This is a driver account. Sign in through the driver portal at driver.tinulung.web.id.",
     "srv.driver.name_required": "name is required.",
     "srv.driver.phone_invalid":
       "phone must be a valid Indonesian phone number (e.g. 812xxxx / +62812xxxx).",
@@ -1427,12 +1442,23 @@ export const serverErrorDict = {
     "srv.sos.recorded_note":
       "SOS recorded as OPEN. An admin will follow up.",
     "srv.sos.forbidden_view": "You can only view your own SOS alerts.",
+    "srv.sos.throttled":
+      "Too many SOS signals in the last hour — your earlier signal is already recorded and being followed up by an admin. If it is urgent, call the emergency numbers.",
     // ---- Public tariffs ----
     "srv.tariff.note":
       "Example total for a 5 km distance. The exact total is calculated when the order is created.",
+    // ---- Fare quote (POST/GET /fare-quote, Package F) ----
+    "srv.farequote.items_invalid":
+      "items must contain 1–32 fare requests.",
+    "srv.farequote.item_invalid":
+      "Each item must contain service and km (a number from 0–500).",
+    "srv.farequote.rate_limited":
+      "Too many fare requests — wait a moment and try again.",
     // ---- Common (dbErrorResponse helper in tinulung-helpers.js) ----
     "srv.common.db_not_configured":
       "Sign-in service is having trouble, please try again shortly.",
+    "srv.common.csrf_forbidden":
+      "Request rejected because it came from another site. Reload the Tinulung page and try again.",
     "srv.common.internal": "Server error.",
   },
 };

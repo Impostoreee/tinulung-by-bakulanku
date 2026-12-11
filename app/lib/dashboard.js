@@ -33,9 +33,110 @@ export function setSession(session) {
   writeJSON("tinulung-session", session);
   notifySessionChanged();
 }
+
+// Cache yang terikat akun (inspeksi #40): nama/email/nomor HP, saldo
+// tampilan, pesanan + mutasi lokal, dan cache tampilan driver.
+// Semuanya dibersihkan saat keluar / sesi server ternyata tamu /
+// akun berganti — nomor HP akun sebelumnya tidak boleh tertinggal
+// di HP bersama, dan sapaan tidak boleh memakai nama akun lama.
+export const ACCOUNT_CACHE_KEYS = [
+  "tinulung-session",
+  "tinulung-account",
+  "tinulung-wallet",
+  "tinulung-orders",
+  "tinulung-mutations",
+  "tinulung-driver",
+];
+export function clearAccountCache() {
+  for (const key of ACCOUNT_CACHE_KEYS) {
+    try { localStorage.removeItem(key); } catch {}
+  }
+}
 export function clearSession() {
-  try { localStorage.removeItem("tinulung-session"); } catch {}
+  clearAccountCache();
   notifySessionChanged();
+}
+
+// Tulis cache tampilan dari user server (GET /auth/me atau respons
+// login). Bila identitasnya beda dari cache lama, cache akun lama
+// dibersihkan dulu supaya data antar akun tidak tercampur.
+export function setSessionFromUser(user, via = null) {
+  if (!user) return;
+  const prevSession = getSession();
+  const prevAccount = getAccount();
+  const sameIdentity =
+    (user.id && prevSession?.id === user.id) ||
+    (user.email && prevSession?.email === user.email) ||
+    (user.phone && prevAccount?.hp === user.phone);
+  if (!sameIdentity) clearAccountCache();
+  writeJSON("tinulung-account", {
+    name: user.name || "",
+    email: user.email || "",
+    hp: user.phone || "",
+  });
+  writeJSON("tinulung-session", {
+    id: user.id || null,
+    name: user.name || user.email || user.phone || "",
+    email: user.email || "",
+    role: user.role || "CUSTOMER",
+    via: via || prevSession?.via || null,
+  });
+  notifySessionChanged();
+}
+
+let syncInFlight = null;
+// Sinkronkan cache lokal dengan sesi server (inspeksi #36/#40):
+// cookie sah tapi cache hilang -> cache diisi dari server (bukan
+// dianggap tamu); access kedaluwarsa -> coba refresh sekali;
+// benar-benar tamu -> cache akun dibersihkan. Kegagalan jaringan /
+// 5xx -> "unknown", cache dibiarkan (jangan mengusir pelanggan sah
+// hanya karena server sesaat tidak terjangkau).
+// Mengembalikan { status: "signed-in" | "guest" | "unknown", user }.
+// Panggilan bersamaan berbagi satu permintaan yang sama.
+// Titik integrasi BerandaHome/QuickOrder: panggil fungsi ini (atau
+// dengarkan event "tinulung-session-changed") sebelum membaca
+// getSession()/getAccount() untuk sapaan.
+export function syncSessionFromServer() {
+  if (syncInFlight) return syncInFlight;
+  syncInFlight = (async () => {
+    try {
+      let res = await fetch("/api/tinulung/auth/me", { credentials: "include" });
+      if (res.status === 401) {
+        const refreshed = await fetch("/api/tinulung/auth/refresh", {
+          method: "POST",
+          credentials: "include",
+        }).catch(() => null);
+        if (refreshed?.ok) {
+          res = await fetch("/api/tinulung/auth/me", { credentials: "include" });
+        } else {
+          // Tab lain mungkin baru saja me-refresh (rotasi atomik:
+          // hanya satu yang menang) — cek /me sekali lagi sebelum
+          // menyimpulkan tamu dan membersihkan cache.
+          await new Promise((r) => setTimeout(r, 300));
+          res = await fetch("/api/tinulung/auth/me", { credentials: "include" });
+        }
+      }
+      if (res.status === 401) {
+        clearSession();
+        return { status: "guest", user: null };
+      }
+      if (!res.ok) return { status: "unknown", user: null };
+      const raw = await res.json().catch(() => null);
+      const user = raw?.data?.user ?? null;
+      if (!user) return { status: "unknown", user: null };
+      // Cache tampilan pelanggan hanya untuk CUSTOMER/DRIVER; sesi
+      // ADMIN/MERCHANT tidak ditulis ke cache pelanggan.
+      if (user.role === "CUSTOMER" || user.role === "DRIVER") {
+        setSessionFromUser(user);
+      }
+      return { status: "signed-in", user };
+    } catch {
+      return { status: "unknown", user: null };
+    } finally {
+      syncInFlight = null;
+    }
+  })();
+  return syncInFlight;
 }
 // Beri tahu semua menu (header, sidebar, drawer, menu bawah) bahwa status
 // login berubah — event "storage" saja tidak cukup, karena login/logout

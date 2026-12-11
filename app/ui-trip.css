@@ -671,3 +671,12 @@ html[data-theme="dark"] .posttrip .trip-tip-error { color: #f87171; }
 }
 .hl-report, .act-help, .up-add-pill { flex: none; margin-left: auto; }
 .pf-title { font-weight: 700; }
+
+/* --- Paket D (inspeksi 11 Des 2026): kesegaran/ETA basi di /lacak --- */
+.lc-fresh-row { display: flex; margin-top: .5rem; }
+.lc-eta--stale { color: #b45309; }
+html[data-theme="dark"] .lc-eta--stale { color: #fbbf24; }
+/* Tautan nomor darurat SOS: target sentuh >= 44px. */
+.sos-numbers-inline a {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 .15rem;
+}

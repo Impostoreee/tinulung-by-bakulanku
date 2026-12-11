@@ -71,7 +71,12 @@ function accuracyCircleCoords(lat, lon, radiusM) {
 // menahan kamera di sana: gambar ulang marker/rute berikutnya tidak
 // menarik kamera kembali ke seluruh rute selama titik jemput masih
 // titik fokus itu.
-export default function TomTomMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick, fitPadding = 40, onlineDrivers = [], accuracyCircle = null, focusPoint = null }) {
+// preserveCamera + cameraKey (inspeksi 11 Des 2026 temuan 17, dipakai
+// /lacak): kamera hanya di-fit saat titik/rute pertama tampil atau
+// cameraKey berubah (mis. status trip) — polling posisi driver yang
+// menggambar ulang marker tidak me-reset zoom/geser manual. Tanpa
+// preserveCamera perilaku lama tidak berubah (wizard pemesanan).
+export default function TomTomMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick, fitPadding = 40, onlineDrivers = [], accuracyCircle = null, focusPoint = null, preserveCamera = false, cameraKey = null }) {
   const { t } = useLanguage();
   const elRef = useRef(null);
   const mapRef = useRef(null);
@@ -85,6 +90,8 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
   // Nonce fokus terakhir yang sudah diterapkan — selama titik jemput
   // masih titik fokus ini, efek marker/rute tidak menggerakkan kamera.
   const focusHoldRef = useRef(null);
+  // Kunci fit kamera terakhir (preserveCamera): fit hanya bila berubah.
+  const fittedKeyRef = useRef(null);
 
   useEffect(() => {
     if (!isTomTomConfigured()) {
@@ -233,9 +240,20 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
       && Math.abs(pickup.lat - focusPoint.lat) < 1e-9
       && Math.abs(pickup.lon - focusPoint.lon) < 1e-9
     );
+    const fitKey = preserveCamera
+      ? [
+          pickup ? `${pickup.lat},${pickup.lon}` : "",
+          dest ? `${dest.lat},${dest.lon}` : "",
+          route && route.length > 1 ? `${route.length}:${route[0]}:${route[route.length - 1]}` : "",
+          cameraKey || "",
+        ].join("#")
+      : null;
     if (holdingFocus) {
       // kamera diam di titik jemput
+    } else if (preserveCamera && fittedKeyRef.current === fitKey) {
+      // kamera diam: polling posisi tidak me-reset zoom/geser manual
     } else if (bounds.length >= 2) {
+      if (preserveCamera) fittedKeyRef.current = fitKey;
       const lons = bounds.map((p) => p[0]);
       const lats = bounds.map((p) => p[1]);
       map.fitBounds(
@@ -250,10 +268,11 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
         { padding: fitPadding }
       );
     } else if (bounds.length === 1) {
+      if (preserveCamera) fittedKeyRef.current = fitKey;
       map.setCenter(bounds[0]);
       map.setZoom(14);
     }
-  }, [pickup, dest, route, mapReady, onlineDrivers, accuracyCircle, focusPoint]);
+  }, [pickup, dest, route, mapReady, onlineDrivers, accuracyCircle, focusPoint, preserveCamera, cameraKey]);
 
   return (
     <div className="tt-map-wrap" style={{ height }}>

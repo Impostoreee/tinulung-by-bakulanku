@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { apiFetch, customerHeaders } from "../lib/tinulung-api";
-import { rupiah, APP_FEE } from "../lib/fares";
+import { rupiah, APP_FEE } from "../lib/services-public";
 import ServiceIcon from "./ServiceIcon";
 import { useLanguage } from "./LanguageProvider";
 

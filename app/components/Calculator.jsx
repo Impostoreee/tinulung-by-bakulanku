@@ -19,7 +19,7 @@ const SERVICE_TONE = {
   dfuso: "violet", tmart: "teal", tshop: "pink", tfood: "peach",
 };
 
-const DISTANCES = [2, 5, 10, 20, 35];
+const DISTANCES = [2, 5, 10, 20, 35, 50, 100, 200, 300, 500];
 
 // Layanan kalkulator → kelompok ubin /pesan-cepat (sama seperti TILE_GROUPS
 // di QuickOrder): varian layanan dibuka di kelompok ubinnya.
@@ -38,16 +38,17 @@ export default function Calculator() {
   const [km, setKm] = useState(5);
   const svc = SERVICES.find((s) => s.id === svcId);
   // Batas jarak layanan (maxDistanceKm di fares.js, ditegakkan
-  // server): slider tidak boleh melewati batas layanan terpilih
-  // (mis. Delivery Hemat maks. 15 km) supaya kalkulator tidak
-  // menampilkan tarif yang akan ditolak server. Slider umum
-  // tetap 1-35 km untuk layanan berbatas lebih jauh.
-  const sliderMax = Math.min(35, svc?.maxDistanceKm ?? 35);
+  // server): slider mengikuti batas layanan terpilih apa adanya
+  // — T-Bike/T-Car & T-Delivere Motor/Mobil 300 km, T-Delivere
+  // besar 500 km, T-Mart/T-Shop/T-Food 100 km, Delivery Hemat
+  // 15 km — supaya kalkulator tidak menampilkan tarif yang akan
+  // ditolak server, dan jarak jauh yang sah tetap bisa dihitung.
+  const sliderMax = svc?.maxDistanceKm ?? 35;
   const effKm = Math.min(km, sliderMax);
   const total = totalFare(svc, effKm);
   function pickService(s) {
     setSvcId(s.id);
-    setKm((k) => Math.min(k, Math.min(35, s.maxDistanceKm ?? 35)));
+    setKm((k) => Math.min(k, s.maxDistanceKm ?? 35));
   }
   return (
     <div className="card ui-card wz-calc">
@@ -65,24 +66,25 @@ export default function Calculator() {
         ))}
       </div>
       <div className="field" style={{ marginTop: "1rem" }}><label>{t("home.calcDistance").replace("{km}", String(effKm))}</label>
-        <input type="range" className="wz-range" min="1" max={sliderMax} value={effKm} onChange={(e) => setKm(Math.min(Number(e.target.value), sliderMax))} />
+        <input type="range" className="wz-range" min="1" max={sliderMax} step={sliderMax > 100 ? 5 : 1} value={effKm} onChange={(e) => setKm(Math.min(Number(e.target.value), sliderMax))} aria-label={t("home.calcDistance").replace("{km}", String(effKm))} />
         <div className="chips wz-chips">{DISTANCES.filter((d) => d <= sliderMax).map((d) => (<button key={d} type="button" aria-pressed={effKm === d} className={`chip ui-chip${effKm === d ? " active ui-chip--on" : ""}`} onClick={() => setKm(d)}>{d} km</button>))}</div>
-        {svc.maxDistanceKm != null && svc.maxDistanceKm < 35 && (
+        {svc.maxDistanceKm != null && (
           <p className="wz-calc-max">{t("home.calcMaxDistance").replace("{max}", String(svc.maxDistanceKm))}</p>
         )}
       </div>
       <p className="wz-note" style={{ marginBottom: "0.9rem" }}>{t("home.calcDistanceNote")}</p>
       <div className="wz-calc-total">
-        <div><p>{t("home.calcTotalLabel")}</p><div className="amt">{svc.comingSoon ? t("home.soon") : rupiah(total + APP_FEE)}</div><p>{t("home.calcTotalMeta").replace("{name}", svc.name).replace("{variant}", t(`home.variant.${svc.id}`)).replace("{km}", String(effKm))}{svc.comingSoon ? t("home.calcFarePendingSuffix") : ""}</p></div>
+        <div><p>{t("home.calcTotalLabel")}</p><div className="amt">{svc.comingSoon ? t("home.soon") : rupiah(total + APP_FEE)}</div><p>{t("home.calcTotalMeta").replace("{name}", svc.name).replace("{variant}", t(`home.variant.${svc.id}`)).replace("{km}", String(effKm))}{svc.comingSoon ? t("home.calcFarePendingSuffix") : ""}</p>{svc.id === "tfood" ? <p>{t("home.calcFoodNote")}</p> : (svc.id === "tmart" || svc.id === "tshop") ? <p>{t("home.calcGoodsNote")}</p> : null}</div>
       </div>
       {svc.comingSoon ? (
         <Link className="wz-btn-secondary" href="/layanan">{t("home.calcSeeServices")}</Link>
       ) : (
-        <Link className="ui-cta wz-cta" href={`/pesan-cepat?service=${TILE_GROUP[svc.id] || "motor"}`}>
+        <Link className="ui-cta wz-cta" href={`/pesan-cepat?service=${TILE_GROUP[svc.id] || "motor"}&svc=${svc.id}`}>
           <span className="ui-cta-main"><span className="ui-cta-label">{t("home.calcBook")}</span></span>
           <span className="ui-cta-arrow" aria-hidden="true"><ServiceIcon name="chevron" size={18} /></span>
         </Link>
       )}
+      {!svc.comingSoon && <p className="wz-note">{t("home.calcBookNote")}</p>}
     </div>
   );
 }

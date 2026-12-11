@@ -12,7 +12,9 @@
 // - Voucher 1 berlaku satu kali per pelanggan per hari.
 // - Voucher 2 berlaku untuk layanan di daftar services-nya
 //   (T-Bike, T-Car, T-Delivere, T-Mart, T-Shop). T-Food sudah
-//   live (11 Des 2026) tetapi belum termasuk daftar itu.
+//   live (11 Des 2026) tetapi belum termasuk daftar itu — label
+//   voucher menyebut layanan yang termasuk apa adanya (bukan
+//   "Semua layanan"); cakupan TIDAK diubah.
 // - "Pengguna baru" = pelanggan yang belum pernah menyelesaikan
 //   satu pun order.
 // - Minimal order (Andrea, 10 Des 2026 19:16 & 19:17 WIB):
@@ -78,9 +80,10 @@ export const PROMOS = [
     // voucher pertama. "Maks Rp7.000" tetap HANYA ada di terms/terms_en
     // (S&K detail), tidak pernah di banner/kartu.
     title_en: "50% Discount",
-    desc_en: "50% off your total fare, for new users.",
+    desc_en: "50% off your total fare on T-Bike, T-Car, T-Delivere, T-Mart, or T-Shop, for new users. Not valid for T-Food.",
     terms_en: [
       "50% off the total fare, maximum discount Rp7,000.",
+      "Valid for T-Bike, T-Car, T-Delivere, T-Mart, and T-Shop. Not valid for T-Food.",
       "Valid when the total fare is at least Rp17,000.",
       "For new users only — customers who have never completed an order.",
       "Valid once per customer.",
@@ -91,8 +94,8 @@ export const PROMOS = [
     badge: "Pengguna baru",
     badge_en: "New users",
     services: ["T-Bike", "T-Car", "T-Delivere", "T-Mart", "T-Shop"],
-    serviceLabel: "Semua layanan",
-    serviceLabel_en: "All services",
+    serviceLabel: "T-Bike, T-Car, T-Delivere, T-Mart & T-Shop",
+    serviceLabel_en: "T-Bike, T-Car, T-Delivere, T-Mart & T-Shop",
     // Total tarif minimal supaya voucher bisa dipakai (Andrea,
     // 10 Des 2026 19:17 WIB).
     minOrder: 17000,
@@ -100,6 +103,7 @@ export const PROMOS = [
     validity_en: "Valid while the promotion runs",
     terms: [
       "Diskon 50% dari total tarif, maksimum potongan Rp7.000.",
+      "Berlaku untuk T-Bike, T-Car, T-Delivere, T-Mart, dan T-Shop. Tidak berlaku untuk T-Food.",
       "Berlaku bila total tarif minimal Rp17.000.",
       "Khusus pengguna baru — pelanggan yang belum pernah menyelesaikan satu pun order.",
       "Berlaku satu kali per pelanggan.",
@@ -120,6 +124,16 @@ export const SERVICE_KEY_TO_LABEL = {
   dmotor: "T-Delivere",
   dmobil: "T-Delivere",
   dhemat: "T-Delivere",
+  // Enam varian T-Delivere besar — label sama "T-Delivere" supaya
+  // voucher yang berlaku untuk T-Delivere juga berlaku di sini,
+  // konsisten klien + server (keduanya memakai peta ini lewat
+  // promoAppliesToService; server: tinulung-promos.js).
+  dpickup: "T-Delivere",
+  dbox: "T-Delivere",
+  dvan: "T-Delivere",
+  dcde: "T-Delivere",
+  dcdd: "T-Delivere",
+  dfuso: "T-Delivere",
   tmart: "T-Mart",
   tshop: "T-Shop",
   tfood: "T-Food",

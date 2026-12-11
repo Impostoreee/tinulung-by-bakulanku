@@ -221,9 +221,9 @@ export const HELP_TOPICS = [
       {
         q: "Bagaimana cara menghubungi bantuan darurat saat perjalanan?",
         q_en: "How do I reach emergency help during a trip?",
-        a: "Gunakan tombol SOS di detail perjalanan (menu Aktivitas) saat trip sedang berjalan. Nomor darurat umum: 112 (darurat), 110 (polisi), 118/119 (ambulans).",
+        a: "Gunakan tombol SOS di detail perjalanan (menu Aktivitas) saat trip sedang berjalan. Nomor darurat umum: 112 (darurat), 110 (polisi), 118 (ambulans), 119 (darurat medis/PSC 119).",
         a_en:
-          "Use the SOS button in the trip detail (Activity menu) while the trip is in progress. General emergency numbers: 112 (emergency), 110 (police), 118/119 (ambulance).",
+          "Use the SOS button in the trip detail (Activity menu) while the trip is in progress. General emergency numbers: 112 (emergency), 110 (police), 118 (ambulance), 119 (medical emergency/PSC 119).",
       },
       {
         q: "Apakah driver Tinulung terverifikasi?",

@@ -42,7 +42,17 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
   // dengan nilai yang SUDAH terpilih, jangan cari lagi: pencarian
   // ulang itu membuka dropdown saran basi + teks "Mencari alamat…"
   // yang menggantung untuk alamat yang sudah punya titik di peta.
-  const firstRun = useRef(true);
+  // HANYA bila nilai AWAL memang sudah >= 3 karakter (inspeksi #10):
+  // kolom kosong lalu ketikan pertama mencapai 3 karakter adalah
+  // pencarian sungguhan, bukan pemasangan ulang — dulu ketikan
+  // pertama itu ikut terlewati karena penanda ini selalu true.
+  const firstRun = useRef((value || "").trim().length >= 3);
+  // Urutan + pembatalan pencarian (inspeksi #10): tiap perubahan
+  // nilai menaikkan nomor urut dan membatalkan fetch sebelumnya,
+  // jadi hasil kueri lama yang datang belakangan tidak pernah
+  // menimpa saran kueri yang lebih baru.
+  const searchSeq = useRef(0);
+  const searchAbort = useRef(null);
   const hasFooter = Array.isArray(footerRows) && footerRows.length > 0;
   // Alamat tersimpan yang tampil: disaring kata kunci yang diketik
   // (nama/alamat mengandung kueri), atau semuanya bila kolom kosong;
@@ -61,9 +71,16 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
 
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
+    // Nilai berubah: pencarian sebelumnya (debounce/fetch) tidak
+    // berlaku lagi — batalkan dan naikkan nomor urutnya.
+    searchSeq.current += 1;
+    const seq = searchSeq.current;
+    if (searchAbort.current) searchAbort.current.abort();
+    searchAbort.current = null;
     // Pilihan saran barusan: jangan cari lagi, jangan tampilkan loading.
     if (suppressSearch.current) {
       suppressSearch.current = false;
+      firstRun.current = false;
       setLoading(false);
       setSuggest([]);
       setOpen(false);
@@ -71,6 +88,7 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
     }
     const q = (value || "").trim();
     if (q.length < 3) {
+      setLoading(false);
       setSuggest([]);
       // Tanpa kueri, dropdown hanya dibuka oleh fokus (baris footer).
       return undefined;
@@ -85,21 +103,30 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
       return undefined;
     }
     firstRun.current = false;
+    // Saran kueri sebelumnya dibersihkan sekarang juga, bukan
+    // menunggu hasil baru — daftar lama di bawah ketikan baru
+    // menyesatkan (titiknya untuk alamat yang berbeda).
+    setSuggest([]);
+    setLoading(true);
     timer.current = setTimeout(async () => {
-      setLoading(true);
+      const ctrl = new AbortController();
+      searchAbort.current = ctrl;
       try {
-        const results = await geocodeAddress(q);
+        const results = await geocodeAddress(q, ctrl.signal);
+        if (searchSeq.current !== seq) return; // sudah digantikan kueri baru
         setSuggest(results);
         setOpen(results.length > 0 || hasFooter);
       } catch {
+        if (searchSeq.current !== seq) return;
         setSuggest([]);
         setOpen(hasFooter);
       } finally {
-        setLoading(false);
+        if (searchSeq.current === seq) setLoading(false);
       }
     }, 500);
     return () => {
       if (timer.current) clearTimeout(timer.current);
+      if (searchAbort.current) searchAbort.current.abort();
     };
   }, [value]);
 

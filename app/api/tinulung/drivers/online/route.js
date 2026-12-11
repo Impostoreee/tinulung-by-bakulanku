@@ -1,8 +1,11 @@
-// GET /api/tinulung/drivers/online — publik.
+// GET /api/tinulung/drivers/online — sesi pelanggan wajib.
 // Ikon driver online di peta pelanggan (ala Gojek, Andrea 11 Des 09:39 WIB):
 // posisi driver di sekitar titik jemput, SEBELUM memesan. Yang dikirim
-// HANYA koordinat + jenis kendaraan — TANPA id, nama, nomor HP, plat,
-// atau data lain. Maks. 20 driver, radius bawaan 5 km (maks. 10 km).
+// HANYA koordinat KASAR (3 desimal, ±100 m — cukup untuk ikon peta,
+// inspeksi #38) + jenis kendaraan — TANPA id, nama, nomor HP, plat,
+// atau data lain. Tanpa sesi pelanggan: 401 (posisi persis driver
+// tidak lagi bisa dipanen anonim). Maks. 20 driver, radius bawaan
+// 5 km (maks. 10 km).
 //
 // Kesegaran 5 menit (bukan 15 detik seperti dispatch): dashboard driver
 // saat ini hanya mengirim lokasi otomatis tiap 10 detik SELAMA TRIP;
@@ -17,6 +20,7 @@
 // Fail-soft: bila DB belum dikonfigurasi / error, kembalikan daftar
 // kosong — peta tetap jalan, hanya tanpa ikon driver.
 import { ok, haversineMeters, isValidLatLng } from "../../../../lib/tinulung-helpers.js";
+import { requireCustomer } from "../../../../lib/tinulung-auth.js";
 import { query } from "../../../../lib/tinulung-db.js";
 
 const DEFAULT_RADIUS_KM = 5;
@@ -25,6 +29,8 @@ const MAX_DRIVERS = 20;
 const FRESH_MINUTES = 5;
 
 export async function GET(request) {
+  const auth = await requireCustomer(request);
+  if (auth.error) return auth.error;
   const params = new URL(request.url).searchParams;
   const lat = Number(params.get("lat"));
   const lng = Number(params.get("lng"));
@@ -65,6 +71,12 @@ export async function GET(request) {
     .filter((d) => Number.isFinite(d.lat) && Number.isFinite(d.lng))
     .filter((d) => haversineMeters(lat, lng, d.lat, d.lng) <= radiusM)
     .slice(0, MAX_DRIVERS)
-    .map((d) => ({ lat: d.lat, lng: d.lng, vehicle_type: d.vehicle_type }));
+    // Presisi dikurangi ke 3 desimal (±100 m) — ikon peta tetap
+    // masuk akal, posisi persis driver tidak bocor (inspeksi #38).
+    .map((d) => ({
+      lat: Math.round(d.lat * 1000) / 1000,
+      lng: Math.round(d.lng * 1000) / 1000,
+      vehicle_type: d.vehicle_type,
+    }));
   return ok({ drivers });
 }

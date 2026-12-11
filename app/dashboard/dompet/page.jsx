@@ -16,8 +16,12 @@ import { useLanguage } from "../../components/LanguageProvider";
 // belum tersinkron. Riwayat mutasi dibaca dari
 // GET /api/tinulung/wallet/transactions (ledger server, paginasi);
 // bila endpoint itu belum menjawab, tampilkan mutasi perangkat lama
-// + catatan jujur. Top up TETAP simulasi lokal + label jelas —
-// gateway belum terhubung. Poin dibaca dari GET /api/tinulung/points
+// + catatan jujur. Top up TETAP simulasi lokal + label simulasi
+// jelas di tombol, pesan sukses, dan tiap baris riwayat (inspeksi
+// 30) — gateway belum terhubung, saldo server tidak berubah, dan
+// mutasi simulasi tidak pernah tampil sebagai riwayat resmi.
+// Poin dibaca dari GET /api/tinulung/points (saldo + entri riwayat
+// poin ditampilkan apa adanya dari server, inspeksi 22)
 // (daftar +100; order SELESAI +1 per Rp1.000; tukar 100 poin =
 // Rp1.000 Saldo, min. 100, kelipatan 100). Bila API poin belum
 // menjawab, bagian Tukar Poin tetap tampil tapi tombol nonaktif —
@@ -36,6 +40,9 @@ export default function DashboardDompet() {
   const [msg, setMsg] = useState("");
   // Poin (GET /points): null = belum dimuat / gagal — jangan tampilkan 0.
   const [points, setPoints] = useState(null);
+  // Entri riwayat poin dari GET /points (entries): null = belum
+  // dimuat/gagal -> riwayat tidak ditampilkan, bukan daftar contoh.
+  const [pointsEntries, setPointsEntries] = useState(null);
   const [pointsLoading, setPointsLoading] = useState(true);
   const [pointsError, setPointsError] = useState(false);
   const [redeemPoints, setRedeemPoints] = useState(100);
@@ -87,8 +94,10 @@ export default function DashboardDompet() {
       setPointsLoading(false);
       if (r.ok && typeof r.data?.points_balance === "number") {
         setPoints(r.data.points_balance);
+        setPointsEntries(Array.isArray(r.data.entries) ? r.data.entries : []);
       } else {
         setPoints(null);
+        setPointsEntries(null);
         setPointsError(true);
       }
     });
@@ -131,6 +140,7 @@ export default function DashboardDompet() {
     apiFetch("/points", { headers: customerHeaders() }).then((r) => {
       if (r.ok && typeof r.data?.points_balance === "number") {
         setPoints(r.data.points_balance);
+        setPointsEntries(Array.isArray(r.data.entries) ? r.data.entries : []);
         setPointsError(false);
       }
     });
@@ -268,6 +278,35 @@ export default function DashboardDompet() {
     }
   }
 
+  // Mutasi simulasi perangkat: top-up lokal (kind "topup" lama
+  // maupun simulated:true baru) — selalu ditandai simulasi per
+  // baris, tidak pernah dicampur ke riwayat resmi server.
+  const isSimMutation = (m) => Boolean(m && (m.simulated === true || m.kind === "topup"));
+  const simMutations = mutations.filter(isSimMutation);
+
+  function renderLocalMutationRow(m) {
+    const sim = isSimMutation(m);
+    return (
+      <div className="ui-row dm-row-static" key={m.id}>
+        <span className={`ui-tile ${m.amount >= 0 ? "ui-tile--green" : "ui-tile--peach"}`}>
+          <ServiceIcon name={m.amount >= 0 ? "plus" : "receipt"} size={22} />
+        </span>
+        <span className="ui-row-main">
+          <span className="ui-row-title">{m.label}</span>
+          <span className="ui-row-sub">
+            {new Date(m.at).toLocaleString(numLocale)}{m.pay ? ` · ${m.pay}` : ""}
+            {sim && <span className="dm-sim-badge">{t("dash.wallet.simBadge")}</span>}
+          </span>
+        </span>
+        <span className="ui-row-right">
+          <span className={`ui-row-value ${m.amount >= 0 ? "dm-amt-pos" : "dm-amt-neg"}`}>
+            {m.amount >= 0 ? "+" : "−"}{rupiah(Math.abs(m.amount))}
+          </span>
+        </span>
+      </div>
+    );
+  }
+
   function topup(e) {
     e.preventDefault();
     if (!amount || amount < TOPUP_MIN || amount > TOPUP_MAX) {
@@ -275,13 +314,15 @@ export default function DashboardDompet() {
       return;
     }
     // Top-up masih simulasi lokal (gateway belum terhubung) — dicatat
-    // di perangkat saja, bukan ke server.
+    // di perangkat saja, bukan ke server. Pesan sukses TIDAK menyebut
+    // "Saldo sekarang" dari saldo lokal: kartu saldo menampilkan
+    // saldo server yang tidak berubah oleh simulasi ini (inspeksi 30).
     const next = getBalance() + amount;
     setBalance(next);
-    addMutation({ kind: "topup", label: t("dash.wallet.tx.topupLabel").replace("{method}", method), amount, pay: method });
+    addMutation({ kind: "topup", simulated: true, label: t("dash.wallet.tx.topupLabel").replace("{method}", method), amount, pay: method });
     if (!synced) setBalanceState(next);
     setMutations(getMutations());
-    setMsg(t("dash.wallet.topUpRecorded").replace("{amount}", rupiah(amount)).replace("{balance}", rupiah(next)));
+    setMsg(t("dash.wallet.topUpRecorded").replace("{amount}", rupiah(amount)));
   }
 
   return (
@@ -333,7 +374,10 @@ export default function DashboardDompet() {
         </div>
       </div>
       <section className="ui-card dm-anchor" id="topup">
-        <h2 className="ui-section-title">{t("dash.wallet.topUp")}</h2>
+        <div className="dm-section-head">
+          <h2 className="ui-section-title">{t("dash.wallet.topUp")}</h2>
+          <span className="dm-sim-badge dm-sim-badge--head">{t("dash.wallet.simBadge")}</span>
+        </div>
         <form onSubmit={topup}>
           <div className="dm-field">
             <label htmlFor="topup-amount">{t("dash.wallet.topUpAmount")}</label>
@@ -412,6 +456,15 @@ export default function DashboardDompet() {
                 </div>
               </div>
             )}
+            {simMutations.length > 0 && (
+              <>
+                <h3 className="ui-section-title dm-subhead">{t("dash.wallet.tx.simTitle")}</h3>
+                <p className="ui-meta" style={{ marginBottom: "0.65rem" }}>{t("dash.wallet.tx.simNote")}</p>
+                <div className="ui-card ui-card--flush">
+                  <div className="ui-list">{simMutations.map(renderLocalMutationRow)}</div>
+                </div>
+              </>
+            )}
           </>
         )}
         {!txLoading && !serverTx && (
@@ -424,24 +477,7 @@ export default function DashboardDompet() {
             )}
             {mutations.length > 0 && (
               <div className="ui-card ui-card--flush">
-                <div className="ui-list">
-                  {mutations.map((m) => (
-                    <div className="ui-row dm-row-static" key={m.id}>
-                      <span className={`ui-tile ${m.amount >= 0 ? "ui-tile--green" : "ui-tile--peach"}`}>
-                        <ServiceIcon name={m.amount >= 0 ? "plus" : "receipt"} size={22} />
-                      </span>
-                      <span className="ui-row-main">
-                        <span className="ui-row-title">{m.label}</span>
-                        <span className="ui-row-sub">{new Date(m.at).toLocaleString(numLocale)}{m.pay ? ` · ${m.pay}` : ""}</span>
-                      </span>
-                      <span className="ui-row-right">
-                        <span className={`ui-row-value ${m.amount >= 0 ? "dm-amt-pos" : "dm-amt-neg"}`}>
-                          {m.amount >= 0 ? "+" : "−"}{rupiah(Math.abs(m.amount))}
-                        </span>
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                <div className="ui-list">{mutations.map(renderLocalMutationRow)}</div>
               </div>
             )}
           </>
@@ -525,6 +561,54 @@ export default function DashboardDompet() {
           <p role="alert" className={`auth-msg ${redeemMsgErr ? "auth-msg-error" : "auth-msg-info"}`}>
             {redeemMsg}
           </p>
+        )}
+        {/* Riwayat poin ASLI dari entri GET /points (inspeksi 22):
+            bonus daftar, poin order selesai, penukaran — angka dari
+            server, bukan hitungan klien. API gagal -> tidak tampil. */}
+        {!pointsLoading && !pointsError && pointsEntries !== null && (
+          <>
+            <h3 className="ui-section-title dm-subhead">{t("dash.wallet.pointsHistory.title")}</h3>
+            {pointsEntries.length === 0 ? (
+              <p className="ui-meta">{t("dash.wallet.pointsHistory.empty")}</p>
+            ) : (
+              <div className="ui-card ui-card--flush">
+                <div className="ui-list">
+                  {pointsEntries.map((entry) => {
+                    const pts = Number(entry.points) || 0;
+                    const label =
+                      entry.entry_type === "SIGNUP"
+                        ? t("dash.wallet.pointsHistory.signup")
+                        : entry.entry_type === "EARN"
+                          ? t("dash.wallet.pointsHistory.earn")
+                          : entry.entry_type === "REDEEM"
+                            ? t("dash.wallet.pointsHistory.redeem")
+                            : entry.description || t("dash.wallet.pointsHistory.title");
+                    return (
+                      <div className="ui-row dm-row-static" key={entry.id}>
+                        <span className={`ui-tile ${pts >= 0 ? "ui-tile--yellow" : "ui-tile--peach"}`}>
+                          <ServiceIcon name="star" size={22} />
+                        </span>
+                        <span className="ui-row-main">
+                          <span className="ui-row-title">{label}</span>
+                          <span className="ui-row-sub">
+                            {entry.created_at ? new Date(entry.created_at).toLocaleString(numLocale) : ""}
+                            {typeof entry.balance_after === "number" &&
+                              ` · ${t("dash.wallet.pointsHistory.balanceAfter").replace("{points}", entry.balance_after.toLocaleString(numLocale))}`}
+                          </span>
+                        </span>
+                        <span className="ui-row-right">
+                          <span className={`ui-row-value ${pts >= 0 ? "dm-amt-pos" : "dm-amt-neg"}`}>
+                            {pts >= 0 ? "+" : "−"}
+                            {t("dash.wallet.pointsHistory.amount").replace("{points}", Math.abs(pts).toLocaleString(numLocale))}
+                          </span>
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </>
         )}
       </section>
       {/* Tarik Saldo — min Rp25.000, tanpa biaya, satu permintaan

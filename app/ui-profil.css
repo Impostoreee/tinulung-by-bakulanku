@@ -302,3 +302,25 @@ html[data-theme="dark"] .up-danger:hover { background: rgba(220, 38, 38, .14); }
   background: rgba(255, 255, 255, .18); color: #fff;
 }
 .sec-hero .pf-title { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Bantuan: tombol hapus pencarian + warna chip status laporan per
+   status (baru kuning, diproses biru Tinulung, selesai hijau,
+   ditolak merah) + tombol coba lagi saat laporan gagal dimuat. */
+.hl-clear-search {
+  flex: none; min-height: 44px; padding: .5rem .75rem; border: 0;
+  background: none; color: var(--blue1); font: inherit;
+  font-size: .8125rem; font-weight: 700; cursor: pointer;
+  border-radius: 999px;
+}
+.hl-clear-search:hover { background: var(--ui-selected); }
+.hl-clear-search:focus-visible, .up-retry-btn:focus-visible {
+  outline: 3px solid rgba(27, 155, 255, .55); outline-offset: 2px;
+}
+.up-status--open { background: #fef3c7; color: #92400e; }
+.up-status--progress { background: var(--ui-selected); color: var(--blue1); }
+.up-status--ok { background: #dcfce7; color: #166534; }
+.up-status--rejected { background: #fee2e2; color: #991b1b; }
+html[data-theme="dark"] .up-status--open { background: rgba(245, 158, 11, .18); color: #fbbf24; }
+html[data-theme="dark"] .up-status--ok { background: rgba(34, 197, 94, .16); color: #4ade80; }
+html[data-theme="dark"] .up-status--rejected { background: rgba(239, 68, 68, .16); color: #f87171; }
+.up-retry-btn { min-height: 44px; margin-top: .75rem; padding: .625rem 1.25rem; }

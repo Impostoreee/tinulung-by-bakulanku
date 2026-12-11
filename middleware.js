@@ -37,17 +37,28 @@ import { NextResponse } from "next/server";
 // terpisah dari sesi pelanggan di domain utama — memang begitu
 // maunya, tiap portal berdiri sendiri di subdomainnya.
 //
-// MEKANISME: middleware (Edge) hanya memeriksa KEBERADAAN cookie
-// sesi httpOnly `tinulung_session` (60 menit) ATAU
-// `tinulung_refresh` (30 hari) — cookie refresh ikut dihitung
-// supaya sesi yang access-nya kedaluwarsa tapi masih bisa
-// di-refresh tidak terpental ke /masuk. Validasi sesi yang
-// sebenarnya (hash DB, revoked, kedaluwarsa) tetap dilakukan
-// per-route API oleh requireAuth di app/lib/tinulung-auth.js —
-// middleware ini hanya gerbang UX, bukan pengganti auth.
-// /api/* tidak dilewati middleware (matcher di bawah) supaya
-// panggilan API klien tetap dijawab 401 oleh route-nya sendiri,
-// bukan dialihkan.
+// MEKANISME: middleware (Edge) memeriksa cookie sesi httpOnly
+// `tinulung_session` (60 menit) ATAU `tinulung_refresh` (30 hari)
+// dengan FORMAT token yang benar (43 karakter base64url dari 32
+// byte acak, inspeksi #36) — cookie asal-asalan tidak membuka
+// shell aplikasi. Cookie refresh ikut dihitung supaya sesi yang
+// access-nya kedaluwarsa tapi masih bisa di-refresh tidak terpental
+// ke /masuk; layar auth mencoba refresh sah sebelum menampilkan
+// sambutan (DashboardAuth). Validasi sesi yang sebenarnya (hash
+// DB, revoked, kedaluwarsa) tetap dilakukan per-route API oleh
+// requireAuth di app/lib/tinulung-auth.js — middleware ini hanya
+// gerbang UX, bukan pengganti auth.
+//
+// CSRF (inspeksi #39): /api/* kini melewati middleware HANYA untuk
+// cek Origin (fallback Referer) pada POST/PUT/PATCH/DELETE yang
+// membawa cookie sesi — asal harus host yang sama (atau keluarga
+// *.tinulung.web.id untuk portal). Tanpa Origin/Referer sama
+// sekali (klien non-browser) dibiarkan: browser selalu mengirim
+// Origin pada POST lintas situs, dan cookie SameSite=Lax sudah
+// menahan kiriman form lintas situs. Webhook/callback gateway,
+// cron (secret sendiri), dan callback OAuth dikecualikan — mereka
+// tidak memakai cookie sesi. Panggilan API tidak pernah dialihkan;
+// penolakan CSRF dijawab 403 JSON.
 //
 // TIDAK ADA LOOP: /masuk ada di daftar publik, jadi pengalihan
 // tidak pernah mengarah ke rute yang mengalihkan lagi. Pelanggan
@@ -89,10 +100,57 @@ function isPublicPath(pathname) {
   );
 }
 
+// Token sesi = 32 byte acak base64url = tepat 43 karakter
+// [A-Za-z0-9_-] (lihat randomToken di app/lib/tinulung-auth.js).
+const SESSION_TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
+
 function hasSession(request) {
-  return (
-    request.cookies.has("tinulung_session") ||
-    request.cookies.has("tinulung_refresh")
+  const access = request.cookies.get("tinulung_session")?.value || "";
+  const refresh = request.cookies.get("tinulung_refresh")?.value || "";
+  return SESSION_TOKEN_RE.test(access) || SESSION_TOKEN_RE.test(refresh);
+}
+
+const CSRF_METHODS = ["POST", "PUT", "PATCH", "DELETE"];
+// Jalur tanpa cookie sesi yang punya autentikasi sendiri
+// (signature/secret): webhook + callback gateway, cron, callback
+// OAuth — jangan pernah ditolak cek Origin.
+const CSRF_EXEMPT = /(webhook|callback|\/cron\/|oauth)/i;
+
+function isSameSiteHost(originHost, host) {
+  if (!originHost || !host) return false;
+  if (originHost === host) return true;
+  const family = (h) => h === "tinulung.web.id" || h.endsWith(".tinulung.web.id");
+  return family(originHost) && family(host);
+}
+
+// null = lolos; Response 403 = ditolak.
+function csrfRejection(request, pathname, host) {
+  if (!CSRF_METHODS.includes(request.method)) return null;
+  if (CSRF_EXEMPT.test(pathname)) return null;
+  // Hanya permintaan terautentikasi (cookie sesi berformat benar)
+  // yang bisa disalahgunakan CSRF; login/daftar tamu tidak.
+  if (!hasSession(request)) return null;
+  const origin = request.headers.get("origin");
+  const referer = request.headers.get("referer");
+  let sourceHost = null;
+  try {
+    if (origin) sourceHost = new URL(origin).host.split(":")[0].toLowerCase();
+    else if (referer) sourceHost = new URL(referer).host.split(":")[0].toLowerCase();
+  } catch {
+    sourceHost = "invalid";
+  }
+  if (!sourceHost) return null; // klien non-browser tanpa Origin/Referer
+  if (isSameSiteHost(sourceHost, host)) return null;
+  const en = (request.cookies.get("tinulung-lang")?.value || "") === "en";
+  return NextResponse.json(
+    {
+      ok: false,
+      error: en
+        ? "Request rejected because it came from another site. Reload the Tinulung page and try again."
+        : "Permintaan ditolak karena berasal dari situs lain. Muat ulang halaman Tinulung lalu coba lagi.",
+      code: "CSRF_FORBIDDEN",
+    },
+    { status: 403 },
   );
 }
 
@@ -101,6 +159,11 @@ export function middleware(request) {
   const host = (request.headers.get("host") || "")
     .split(":")[0]
     .toLowerCase();
+
+  // --- API: hanya cek CSRF, tidak pernah dialihkan/dipetakan ---
+  if (pathname === "/api" || pathname.startsWith("/api/")) {
+    return csrfRejection(request, pathname, host) || NextResponse.next();
+  }
 
   // --- Portal driver/merchant di subdomain sendiri ---
   const portal = PORTALS.find((p) => p.host === host);
@@ -155,5 +218,5 @@ export function middleware(request) {
 }
 
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|.*\\..*).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)"],
 };

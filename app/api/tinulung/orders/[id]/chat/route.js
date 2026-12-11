@@ -26,6 +26,15 @@
 // lewat WebSocket, atau polling cerdas GET ?since=<ISO> /
 // GET /orders/[id]/events (hanya pesan baru). Pesan tersimpan di
 // tinulung_chat_messages.
+//
+// PAGING RIWAYAT (inspeksi 11 Des 2026 temuan 14): GET tanpa ?since
+// mengembalikan `limit` pesan TERBARU (bukan 20 pertama — pesan ke-21+
+// dulu hilang saat chat dibuka ulang), tetap terurut lama→baru untuk
+// tampilan. Pesan yang lebih lama dimuat dengan kursor
+// ?before=<created_at ISO>&before_id=<uuid pesan tertua yang sudah
+// tampil> — kursor (created_at, id) supaya pesan se-milis yang sama
+// tidak terlewat/terduplikat. Respons membawa has_more +
+// next_before { created_at, id } (null bila habis).
 import {
   ok,
   fail,
@@ -78,12 +87,22 @@ export async function GET(request, context) {
   if (auth.error) return auth.error;
   const { id } = await context.params;
   const params = new URL(request.url).searchParams;
-  const { page, limit, offset } = pagination(params);
+  const { page, limit } = pagination(params);
   // ?since=<ISO> — polling cerdas: hanya pesan setelah waktu itu.
   const sinceRaw = params.get("since");
   const sinceDate = sinceRaw ? new Date(sinceRaw) : null;
   const since =
     sinceDate && !Number.isNaN(sinceDate.getTime()) ? sinceDate.toISOString() : null;
+  // ?before=<ISO>&before_id=<uuid> — kursor muat pesan lebih lama.
+  const beforeRaw = params.get("before");
+  const beforeDate = beforeRaw ? new Date(beforeRaw) : null;
+  const before =
+    beforeDate && !Number.isNaN(beforeDate.getTime()) ? beforeDate.toISOString() : null;
+  const beforeIdRaw = params.get("before_id") || "";
+  const beforeId =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(beforeIdRaw)
+      ? beforeIdRaw
+      : null;
   try {
     const authz = await authorize(request, id, lang);
     if (authz.error) return authz.error;
@@ -112,6 +131,8 @@ export async function GET(request, context) {
             ? serverErr(lang, "srv.chat.realtime_on")
             : serverErr(lang, "srv.chat.realtime_off"),
           messages: [],
+          has_more: false,
+          next_before: null,
           pagination: pageMeta(page, limit, 0),
         });
       }
@@ -128,15 +149,45 @@ export async function GET(request, context) {
         WHERE order_id = $1${since ? " AND created_at > $2" : ""}`,
       since ? [id, since] : [id],
     );
-    const listParams = since ? [id, since, limit, offset] : [id, limit, offset];
-    const { rows } = await query(
-      `SELECT ${CHAT_MESSAGE_COLUMNS}
-         FROM tinulung_chat_messages
-        WHERE order_id = $1${since ? " AND created_at > $2" : ""}
-        ORDER BY created_at ASC
-        LIMIT $${since ? 3 : 2} OFFSET $${since ? 4 : 3}`,
-      listParams,
-    );
+    let rows;
+    let hasMore = false;
+    if (since) {
+      // Polling pesan baru: lama→baru sejak kursor, seperti dulu.
+      ({ rows } = await query(
+        `SELECT ${CHAT_MESSAGE_COLUMNS}
+           FROM tinulung_chat_messages
+          WHERE order_id = $1 AND created_at > $2
+          ORDER BY created_at ASC, id ASC
+          LIMIT $3`,
+        [id, since, limit],
+      ));
+    } else {
+      // Riwayat: ambil limit+1 pesan TERBARU sebelum kursor (atau
+      // terbaru keseluruhan), lalu balik jadi lama→baru. Baris
+      // ke-(limit+1) hanya penanda masih ada yang lebih lama.
+      const cursorClause = before
+        ? beforeId
+          ? " AND (created_at, id) < ($2::timestamptz, $3::uuid)"
+          : " AND created_at < $2::timestamptz"
+        : "";
+      const listParams = before
+        ? beforeId
+          ? [id, before, beforeId, limit + 1]
+          : [id, before, limit + 1]
+        : [id, limit + 1];
+      const limitPlaceholder = `$${listParams.length}`;
+      const res = await query(
+        `SELECT ${CHAT_MESSAGE_COLUMNS}
+           FROM tinulung_chat_messages
+          WHERE order_id = $1${cursorClause}
+          ORDER BY created_at DESC, id DESC
+          LIMIT ${limitPlaceholder}`,
+        listParams,
+      );
+      hasMore = res.rows.length > limit;
+      rows = res.rows.slice(0, limit).reverse();
+    }
+    const oldest = rows[0] || null;
     return ok({
       order_id: id,
       chat_closed: chatClosed,
@@ -148,6 +199,17 @@ export async function GET(request, context) {
         ? serverErr(lang, "srv.chat.realtime_on")
         : serverErr(lang, "srv.chat.realtime_off"),
       messages: rows.map((r) => serializeChatMessage(r, id)),
+      has_more: hasMore,
+      next_before:
+        hasMore && oldest
+          ? {
+              created_at:
+                oldest.created_at instanceof Date
+                  ? oldest.created_at.toISOString()
+                  : oldest.created_at,
+              id: oldest.id,
+            }
+          : null,
       pagination: pageMeta(page, limit, totalRes.rows[0]?.total ?? 0),
     });
   } catch (err) {

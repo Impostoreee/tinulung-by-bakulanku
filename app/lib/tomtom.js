@@ -35,8 +35,9 @@
 // menampilkan pesan ramah (bukan blank/crash), saran alamat
 // dimatikan diam-diam (geocodeAddress mengembalikan []), dan
 // alamat tetap bisa diketik manual; routeBetween() mengembalikan
-// null seperti saat rute lama gagal dulu (pemanggil sudah menangani
-// null: tarif kembali ke jarak contoh).
+// null seperti saat rute lama gagal dulu (pemanggil wizard kini
+// mengunci tombol Pesan sampai rute titik saat ini berhasil —
+// tarif jarak contoh tidak pernah ditampilkan seolah tarif asli).
 
 export const MADIUN_CENTER = { lat: -7.6298, lon: 111.5239 };
 export const MADIUN_ZOOM = 12;
@@ -179,9 +180,16 @@ export function distanceMeters(a, b) {
   return 6371000 * 2 * Math.asin(Math.sqrt(s));
 }
 
-async function fetchJson(url, timeoutMs = 12000) {
+async function fetchJson(url, timeoutMs = 12000, externalSignal = null) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  // Sinyal pemanggil (mis. kueri saran alamat yang sudah digantikan
+  // ketikan baru) ikut membatalkan fetch ini.
+  const onAbort = () => ctrl.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) ctrl.abort();
+    else externalSignal.addEventListener("abort", onAbort, { once: true });
+  }
   try {
     const res = await fetch(url, { signal: ctrl.signal });
     if (!res.ok) return null;
@@ -190,6 +198,7 @@ async function fetchJson(url, timeoutMs = 12000) {
     return null;
   } finally {
     clearTimeout(timer);
+    if (externalSignal) externalSignal.removeEventListener("abort", onAbort);
   }
 }
 
@@ -227,7 +236,7 @@ function mapSearchResult(r) {
   };
 }
 
-async function fuzzySearch(query, biased) {
+async function fuzzySearch(query, biased, signal = null) {
   const params = new URLSearchParams({
     key: tomtomApiKey(),
     language: "id-ID",
@@ -241,7 +250,9 @@ async function fuzzySearch(query, biased) {
     params.set("radius", String(MADIUN_BIAS_RADIUS_M));
   }
   const data = await fetchJson(
-    `https://api.tomtom.com/search/2/search/${encodeURIComponent(query)}.json?${params}`
+    `https://api.tomtom.com/search/2/search/${encodeURIComponent(query)}.json?${params}`,
+    12000,
+    signal
   );
   const results = (data && Array.isArray(data.results) ? data.results : [])
     .map(mapSearchResult)
@@ -275,15 +286,17 @@ function rankSuggestions(query, results) {
 // tapi tidak ada yang diawali kata kunci, gabungkan juga hasil
 // tanpa bias lalu urutkan — supaya tempat terkenal tidak hilang
 // hanya karena pencarian lokal mengembalikan hasil lain.
-export async function geocodeAddress(query) {
+export async function geocodeAddress(query, signal = null) {
   const q = (query || "").trim();
   if (q.length < 3) return [];
   if (!isTomTomConfigured()) return [];
-  const local = await fuzzySearch(q, true).catch(() => []);
+  if (signal && signal.aborted) return [];
+  const local = await fuzzySearch(q, true, signal).catch(() => []);
   const startsWithQuery = (s) =>
     (s.short || s.label || "").split(",")[0].trim().toLowerCase().startsWith(q.toLowerCase());
   if (local.length > 0 && local.some(startsWithQuery)) return rankSuggestions(q, local);
-  const global = await fuzzySearch(q, false).catch(() => []);
+  if (signal && signal.aborted) return [];
+  const global = await fuzzySearch(q, false, signal).catch(() => []);
   const merged = local.concat(
     global.filter((g) => !local.some((l) => l.lat === g.lat && l.lon === g.lon))
   );
@@ -447,21 +460,39 @@ export async function routeVia(points) {
   // berasal dari rute terpilih yang sama ini. Dampak tarif: jarak
   // rute jalan utama bisa berbeda dari rute desa (mis. tarif T-Car
   // Ponorogo -> Madiun Rp159.280 pada 18:54 WIB bisa berubah).
-  const params = new URLSearchParams({
-    key: tomtomApiKey(),
-    travelMode: "car",
-    traffic: "false",
-    routeType: "fastest",
-    maxAlternatives: "3",
-  });
-  params.append("avoid", "tollRoads");
-  params.append("avoid", "unpavedRoads");
-  params.append("sectionType", "importantRoadStretch");
-  const data = await fetchJson(
-    `https://api.tomtom.com/routing/1/calculateRoute/${locations}/json?${params}`
-  );
-  const routes = (data && data.routes) || [];
-  const route = routes[pickMainRoadRouteIndex(routes)];
+  // Fallback longgar bertahap (inspeksi #27): rute ketat
+  // (hindari tol + jalan tak beraspal) bisa kosong/gagal untuk
+  // titik yang hanya terhubung lewat jalan tak beraspal atau tol.
+  // Sebelum menyerah, coba ulang makin longgar — tetap utamakan
+  // non-tol: (1) tol+tak beraspal dihindari, (2) hanya tol
+  // dihindari, (3) tanpa avoid. Setiap percobaan tetap meminta
+  // alternatif + sections jalan penting, jadi pemilihan rute
+  // jalan utama berlaku di semua tahap. Kegagalan kunci/kuota
+  // (401/403/429) TIDAK diulang — melonggarkan avoid tidak
+  // memperbaikinya dan hanya membakar kuota.
+  const attempts = [["tollRoads", "unpavedRoads"], ["tollRoads"], []];
+  let route = null;
+  for (const avoid of attempts) {
+    const params = new URLSearchParams({
+      key: tomtomApiKey(),
+      travelMode: "car",
+      traffic: "false",
+      routeType: "fastest",
+      maxAlternatives: "3",
+    });
+    avoid.forEach((a) => params.append("avoid", a));
+    params.append("sectionType", "importantRoadStretch");
+    const { data, status } = await fetchJsonStatus(
+      `https://api.tomtom.com/routing/1/calculateRoute/${locations}/json?${params}`
+    );
+    const routes = (data && data.routes) || [];
+    const candidate = routes[pickMainRoadRouteIndex(routes)];
+    if (candidate && candidate.summary) {
+      route = candidate;
+      break;
+    }
+    if (status === 401 || status === 403 || status === 429) break;
+  }
   if (!route || !route.summary) return null;
   const geometry = routeGeometry(route);
   const km = Math.max(1, Math.round((route.summary.lengthInMeters / 1000) * 10) / 10);

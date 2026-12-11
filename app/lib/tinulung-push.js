@@ -36,7 +36,7 @@
 // browser yang sudah tersimpan terikat pada kunci ini.
 import crypto from "crypto";
 import { query } from "./tinulung-db.js";
-import { rupiah } from "./fares.js";
+import { rupiah } from "./services-public.js";
 
 const PUSH_TTL_SECONDS = 60; // Tawaran hidup 30 detik — push basi tidak perlu antre.
 const RECORD_SIZE = 4096;

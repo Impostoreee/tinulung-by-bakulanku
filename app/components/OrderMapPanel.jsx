@@ -64,7 +64,7 @@ export default function OrderMapPanel({
     setDark(theme === "dark");
   }, [theme]);
   // Ikon driver online di sekitar titik jemput (ala Gojek, Andrea 11 Des
-  // 09:39 WIB) — dimuat dari endpoint publik anonim, diulang tiap 20
+  // 09:39 WIB) — dimuat dari endpoint bersesi pelanggan, diulang tiap 20
   // detik selama panel tampil. Tanpa titik jemput, tidak ada yang dimuat.
   const [onlineDrivers, setOnlineDrivers] = useState([]);
   useEffect(() => {
@@ -82,7 +82,7 @@ export default function OrderMapPanel({
         );
         if (!res.ok || cancelled) return;
         const data = await res.json().catch(() => null);
-        if (!cancelled) setOnlineDrivers(Array.isArray(data?.drivers) ? data.drivers : []);
+        if (!cancelled) setOnlineDrivers(Array.isArray(data?.data?.drivers) ? data.data.drivers : Array.isArray(data?.drivers) ? data.drivers : []);
       } catch {
         if (!cancelled) setOnlineDrivers([]);
       }

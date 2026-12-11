@@ -16,11 +16,12 @@
 //     tanpa sistem push baru) + event realtime "order:call_requested"
 //     (best-effort, masuk outbox bila Pusher belum dikonfigurasi).
 // GET (driver yang ditugaskan):
-//   - mengembalikan nomor HP yang harus dihubungi (guest_phone bila
-//     order untuk orang lain, jika tidak customer_phone — LENGKAP, bukan
-//     masker) + penanda call_requested dari notifikasi terakhir.
+//   - nomor HP LENGKAP hanya bila pelanggan sudah minta ditelepon
+//     (notifikasi CALL_REQUEST ada) selama trip aktif (inspeksi #38);
+//     sebelum itu customer_phone = null dan hanya bentuk termasker
+//     yang dikirim. guest_phone didahulukan untuk order orang lain.
 //   - pelanggan / driver lain / trip tidak aktif -> 403/409.
-import { ok, fail, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
+import { ok, fail, dbErrorResponse, maskPhone } from "../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
 import {
@@ -167,20 +168,23 @@ export async function GET(request, context) {
       );
     }
     // Order untuk orang lain: yang dihubungi adalah penumpang (guest),
-    // bukan pemilik akun. Nomor lengkap — HANYA untuk driver order ini,
-    // HANYA selama trip aktif.
+    // bukan pemilik akun. Nomor LENGKAP hanya untuk driver order ini,
+    // hanya selama trip aktif, dan hanya setelah pelanggan minta
+    // ditelepon (inspeksi #38) — sebelumnya termasker saja.
     const isGuest = Boolean(order.guest_phone);
     const phone = isGuest ? order.guest_phone : order.customer_phone;
     const name = isGuest
       ? order.guest_name || order.customer_name
       : order.customer_name;
     const requestedAt = await loadCallRequest(order.id, order.driver_id);
+    const callRequested = Boolean(requestedAt);
     return ok({
       order_id: order.id,
       customer_name: name ?? null,
-      customer_phone: phone ?? null,
+      customer_phone: callRequested ? (phone ?? null) : null,
+      customer_phone_masked: maskPhone(phone),
       is_guest: isGuest,
-      call_requested: Boolean(requestedAt),
+      call_requested: callRequested,
       call_requested_at: requestedAt,
     });
   } catch (err) {

@@ -8,8 +8,10 @@ import LanguageSheet from "./LanguageSheet";
 import OtpBoxes from "./OtpBoxes";
 import {
   GOOGLE_CLIENT_ID,
+  clearAccountCache,
   getAccount,
   setSession,
+  syncSessionFromServer,
   writeJSON,
 } from "../lib/dashboard";
 
@@ -500,11 +502,20 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
   }
 
   // Cache tampilan saja (bukan bukti login — sesi ada di cookie httpOnly).
+  // Akun berganti -> cache akun lama dibersihkan dulu dan nomor HP
+  // akun sebelumnya TIDAK diwarisi akun baru (inspeksi #40).
   function saveSession(name, emailValue, hpValue, via) {
     const acc = getAccount();
-    if (!acc || acc.email !== emailValue) {
-      writeJSON("tinulung-account", { name, email: emailValue, hp: hpValue || (acc && acc.hp) || "" });
-    }
+    const sameAccount =
+      acc &&
+      ((emailValue && acc.email === emailValue) ||
+        (hpValue && acc.hp === hpValue));
+    if (!sameAccount) clearAccountCache();
+    writeJSON("tinulung-account", {
+      name,
+      email: emailValue,
+      hp: hpValue || (sameAccount ? acc.hp : "") || "",
+    });
     setSession({ name, email: emailValue, via });
     // Setelah masuk/daftar berhasil langsung ke /beranda (bukan
     // /dashboard lama) — pengguna tidak boleh kembali ke sambutan.
@@ -529,7 +540,36 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
     }
     let raw = null;
     try { raw = await res.json(); } catch { raw = null; }
-    return { ok: res.ok, status: res.status, data: raw?.data ?? null, error: raw?.error || null };
+    return {
+      ok: res.ok,
+      status: res.status,
+      data: raw?.data ?? null,
+      error: raw?.error || null,
+      code: raw?.code || null,
+      portalUrl: raw?.portal_url || null,
+    };
+  }
+
+  // Akun driver/merchant yang masuk lewat jalur pelanggan (mis.
+  // Google) diarahkan ke portalnya (inspeksi #37) — pesan server
+  // ditampilkan, lalu pindah ke portal di host produksi.
+  function handlePortalRedirect(r) {
+    if (r.code !== "DRIVER_PORTAL_REQUIRED" && r.code !== "MERCHANT_PORTAL_REQUIRED") {
+      return false;
+    }
+    say(friendlyServerError(r, t), true);
+    const portalUrl =
+      r.portalUrl ||
+      (r.code === "DRIVER_PORTAL_REQUIRED"
+        ? "https://driver.tinulung.web.id/masuk"
+        : "https://merchant.tinulung.web.id/masuk");
+    const host = window.location.hostname;
+    if (host === "tinulung.web.id" || host.endsWith(".tinulung.web.id")) {
+      window.setTimeout(() => {
+        window.location.href = portalUrl;
+      }, 1200);
+    }
+    return true;
   }
 
   // Callback Google bersama — dipakai tombol GIS maupun tombol
@@ -540,6 +580,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
     say(t("auth.status.verifyingGoogle"));
     const r = await postAuth("/auth/google", { id_token: res.credential || "" });
     if (!r.ok || !r.data?.user) {
+      if (handlePortalRedirect(r)) return;
       say(friendlyServerError(r, t), true);
       return;
     }
@@ -657,14 +698,14 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      try {
-        const res = await fetch("/api/tinulung/auth/me", { credentials: "include" });
-        if (cancelled || !res.ok) return;
-        redirecting.current = true;
-        router.replace("/beranda");
-      } catch {
-        /* abaikan — tamu tetap di layar masuk/daftar */
-      }
+      // syncSessionFromServer mencoba refresh sah bila access
+      // kedaluwarsa (inspeksi #36) dan mengisi cache tampilan dari
+      // server; tamu sungguhan membersihkan cache akun lama.
+      const result = await syncSessionFromServer();
+      if (cancelled || result.status !== "signed-in") return;
+      if (result.user?.role !== "CUSTOMER" && result.user?.role !== "DRIVER") return;
+      redirecting.current = true;
+      router.replace("/beranda");
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -791,6 +832,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
       phone: isLogin ? undefined : hp.trim(),
     });
     if (!r.ok || !r.data?.user) {
+      if (handlePortalRedirect(r)) return;
       say(friendlyServerError(r, t), true);
       return;
     }
@@ -822,7 +864,11 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
     say(t("auth.status.checking"));
     const r = await postAuth("/auth/otp/verify", { phone: otpPhone.trim(), code: otpCode });
     setOtpBusy(false);
-    if (!r.ok || !r.data?.user) { say(friendlyServerError(r, t), true); return; }
+    if (!r.ok || !r.data?.user) {
+      if (handlePortalRedirect(r)) return;
+      say(friendlyServerError(r, t), true);
+      return;
+    }
     const u = r.data.user;
     saveSession(u.name || u.phone, u.email || "", u.phone || "", "otp");
   }

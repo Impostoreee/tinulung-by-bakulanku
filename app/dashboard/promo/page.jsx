@@ -45,7 +45,7 @@ import ServiceIcon from "../../components/ServiceIcon";
 // HANYA ada di S&K — tidak pernah tampil di banner/kartu.
 
 // Chip filter layanan — tampil bila ada voucher.
-const SERVICE_FILTERS = ["Semua", "T-Bike", "T-Car", "T-Delivere", "T-Mart", "T-Shop"];
+const SERVICE_FILTERS = ["Semua", "T-Bike", "T-Car", "T-Delivere", "T-Mart", "T-Shop", "T-Food"];
 
 export default function DashboardPromo() {
   const { lang, t } = useLanguage();
@@ -131,11 +131,19 @@ export default function DashboardPromo() {
     "T-Delivere": "dmotor",
     "T-Mart": "tmart",
     "T-Shop": "tshop",
+    "T-Food": "tfood",
   };
-  function pakaiHref(voucherId) {
+  function pakaiHref(voucher) {
+    const q = new URLSearchParams({ promo: voucher.id });
+    // Hanya bawa kelompok layanan filter bila voucher memang
+    // berlaku untuk layanan itu. Yang dibawa KELOMPOK layanannya
+    // (mis. T-Car), bukan varian dasarnya: di langkah pilih
+    // layanan wizard semua varian kelompok itu tampil dan bisa
+    // dipilih (Mobil XL, Motor Comfort, T-Delivere besar, dst.)
+    // tanpa voucher terlepas. Filter "Semua" tidak membawa
+    // layanan — wizard menampilkan semua layanan.
     const group = SERVICE_GROUP[serviceFilter];
-    const q = new URLSearchParams({ promo: voucherId });
-    if (group) q.set("service", group);
+    if (group && voucher.services.includes(serviceFilter)) q.set("service", group);
     return `/pesan-cepat?${q.toString()}`;
   }
 
@@ -267,16 +275,25 @@ export default function DashboardPromo() {
                   {pv(v, "validity")}
                 </p>
               </div>
-              <button
-                type="button"
-                className="btn prx-pakai"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setDetailId(v.id);
-                }}
-              >
-                {t("dash.promo.use")}
-              </button>
+              <span className="prx-voucher-actions">
+                <button
+                  type="button"
+                  className="prx-terms-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setDetailId(v.id);
+                  }}
+                >
+                  {t("dash.promo.termsBtn")}
+                </button>
+                <Link
+                  className="btn prx-pakai"
+                  href={pakaiHref(v)}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {t("dash.promo.use")}
+                </Link>
+              </span>
             </div>
           </article>
         ))
@@ -316,7 +333,7 @@ export default function DashboardPromo() {
                 <li key={i}>{term}</li>
               ))}
             </ol>
-            <Link className="ui-cta" href={pakaiHref(detail.id)} onClick={() => setDetailId(null)}>
+            <Link className="ui-cta" href={pakaiHref(detail)} onClick={() => setDetailId(null)}>
               <span className="ui-cta-main">
                 <span className="ui-cta-label">{t("dash.promo.use")}</span>
               </span>

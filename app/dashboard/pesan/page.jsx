@@ -8,7 +8,7 @@
 // pola yang sama dengan "Pesan lagi" di Aktivitas). Nilai tidak dikenal
 // atau tanpa param: wizard dibuka biasa.
 import { redirect } from "next/navigation";
-import { SERVICES } from "../../lib/fares";
+import { SERVICES_PUBLIC as SERVICES } from "../../lib/services-public";
 
 // Id varian -> kelompok ubin wizard (sama seperti TILE_GROUPS QuickOrder).
 const TILE_GROUP = {

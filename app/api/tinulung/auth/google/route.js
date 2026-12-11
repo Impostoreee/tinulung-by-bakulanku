@@ -35,7 +35,9 @@ export async function POST(request) {
     }
     const user = await findOrCreateUserByGoogle(profile);
     if (!user) {
-      return fail(serverErr(lang, "srv.auth.google_link_failed"), 500, "INTERNAL");
+      // Bukan 500 (inspeksi #37): penautan tidak menghasilkan akun
+      // pelanggan — jawab 409 yang bisa ditindaklanjuti pengguna.
+      return fail(serverErr(lang, "srv.auth.google_link_failed"), 409, "GOOGLE_LINK_FAILED");
     }
     const meta = requestMeta(request);
     const tokens = await createSession({
@@ -51,6 +53,24 @@ export async function POST(request) {
     });
     return attachSessionCookies(res, tokens);
   } catch (err) {
+    // Akun driver/merchant (inspeksi #37): arahkan ke portal
+    // masing-masing dengan pesan + portal_url, tanpa menerbitkan
+    // sesi pelanggan dan tanpa membuka data akun.
+    if (err && (err.code === "DRIVER_PORTAL_REQUIRED" || err.code === "MERCHANT_PORTAL_REQUIRED")) {
+      const key =
+        err.code === "DRIVER_PORTAL_REQUIRED"
+          ? "srv.driver.use_portal"
+          : "srv.merchant.use_portal";
+      return Response.json(
+        {
+          ok: false,
+          error: serverErr(lang, key),
+          code: err.code,
+          portal_url: err.portalUrl ?? null,
+        },
+        { status: 403 },
+      );
+    }
     if (err && err.code === "GOOGLE_LINK_CONFLICT") {
       return fail(
         serverErr(lang, "srv.auth.google_link_conflict"),

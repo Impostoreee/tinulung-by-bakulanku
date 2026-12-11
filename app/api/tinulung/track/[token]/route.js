@@ -7,8 +7,11 @@
 //   dengan pesan yang SAMA (anti-enumerasi: tidak dibedakan).
 // - trip masih aktif (ASSIGNED/ARRIVED/IN_TRIP) -> live: true +
 //   posisi driver terakhir + kesegaran GPS + alamat jemput/tujuan.
-// - trip sudah COMPLETED/CANCELLED (atau SEARCHING tanpa driver) ->
-//   live: false + status akhir saja, TANPA posisi driver.
+//   SEARCHING/SCHEDULED (belum ada driver) tetap alamat jemput/tujuan
+//   supaya tautan berguna sebelum driver ditugaskan.
+// - trip sudah COMPLETED/CANCELLED -> status akhir SAJA (inspeksi
+//   #21): tanpa alamat, koordinat, kendaraan, maupun posisi, walau
+//   token tautan masih dalam masa 24 jamnya.
 // - TIDAK PERNAH dikembalikan: nomor HP siapa pun, nama lengkap driver
 //   (nama depan saja), nama/HP pelanggan, chat, tarif, atau data lain
 //   di luar yang perlu dilihat penerima tautan.
@@ -59,7 +62,20 @@ export async function GET(request, context) {
       // apakah token pernah ada, dicabut, atau kedaluwarsa.
       return fail(serverErr(lang, "srv.order.not_found"), 404, "NOT_FOUND");
     }
-    const live = ACTIVE_TRIP.includes(String(row.status || "").toUpperCase());
+    const status = String(row.status || "").toUpperCase();
+    const live = ACTIVE_TRIP.includes(status);
+    // Selesai/batal: kurangi jadi status saja (inspeksi #21).
+    if (status === "COMPLETED" || status === "CANCELLED") {
+      return ok({
+        order_id: row.order_id,
+        status: row.status,
+        live: false,
+        pickup: null,
+        destination: null,
+        driver: null,
+        driver_location: null,
+      });
+    }
     const driverLocation =
       live && row.last_lat != null && row.last_lng != null
         ? {

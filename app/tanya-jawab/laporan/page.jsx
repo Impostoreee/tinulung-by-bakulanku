@@ -14,7 +14,10 @@ import ServiceIcon from "../../components/ServiceIcon";
 // sama). Tamu (belum masuk) hanya melihat ajakan masuk + kontak CS —
 // laporan butuh akun supaya bisa ditindaklanjuti.
 const CATEGORIES = ["DRIVER", "PAYMENT", "APP", "OTHER"];
-const STATUS_KEY = { OPEN: "help.reports.statusOpen", IN_PROGRESS: "help.reports.statusProgress", RESOLVED: "help.reports.statusResolved" };
+const STATUS_KEY = { OPEN: "help.reports.statusOpen", IN_PROGRESS: "help.reports.statusProgress", RESOLVED: "help.reports.statusResolved", REJECTED: "help.reports.statusRejected" };
+// Warna chip per status (ui-profil.css): baru = kuning, diproses =
+// biru Tinulung, selesai = hijau, ditolak = merah.
+const STATUS_CLASS = { OPEN: "up-status--open", IN_PROGRESS: "up-status--progress", RESOLVED: "up-status--ok", REJECTED: "up-status--rejected" };
 
 export default function LaporanPage() {
   const { lang } = useLanguage();
@@ -27,25 +30,34 @@ export default function LaporanPage() {
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState("");
+  const [loadError, setLoadError] = useState(false);
 
-  useEffect(() => {
-    (async () => {
-      const s = getSession();
-      setAuthed(!!s);
-      if (!s) {
-        setLoading(false);
-        return;
-      }
-      const headers = customerHeaders(s);
-      const [h, r] = await Promise.all([
-        apiFetch("/rides/history", { headers }),
-        apiFetch("/customer-reports", { headers }),
-      ]);
-      if (h.ok && Array.isArray(h.data?.orders)) setOrders(h.data.orders.slice(0, 20));
-      if (r.ok && Array.isArray(r.data?.reports)) setReports(r.data.reports);
+  async function load(showLoading = true) {
+    const s = getSession();
+    setAuthed(!!s);
+    if (!s) {
       setLoading(false);
-    })();
-  }, []);
+      return;
+    }
+    if (showLoading) setLoading(true);
+    setLoadError(false);
+    const headers = customerHeaders(s);
+    const [h, r] = await Promise.all([
+      apiFetch("/rides/history", { headers }),
+      apiFetch("/customer-reports", { headers }),
+    ]);
+    if (h.ok && Array.isArray(h.data?.orders)) setOrders(h.data.orders.slice(0, 20));
+    if (r.ok && Array.isArray(r.data?.reports)) {
+      setReports(r.data.reports);
+    } else {
+      // Gagal muat BUKAN daftar kosong — tampilkan keadaan gagal
+      // + tombol coba lagi, jangan "Belum ada laporan".
+      setLoadError(true);
+    }
+    setLoading(false);
+  }
+
+  useEffect(() => { load(); }, []);
 
   async function submit(e) {
     e.preventDefault();
@@ -117,7 +129,7 @@ export default function LaporanPage() {
                 <option value="">{t(lang, "help.reports.orderNone")}</option>
                 {orders.map((o) => (
                   <option key={o.id} value={o.id}>
-                    {o.service || "Tinulung"} · {o.created_at ? new Date(o.created_at).toLocaleDateString("id-ID") : ""}
+                    {o.service || "Tinulung"} · {o.created_at ? new Date(o.created_at).toLocaleDateString(lang === "en" ? "en-GB" : "id-ID") : ""}
                   </option>
                 ))}
               </select>
@@ -154,7 +166,14 @@ export default function LaporanPage() {
           </form>
 
           <h2 className="ui-section-title up-title-spaced">{t(lang, "help.reports.listTitle")}</h2>
-          {reports.length === 0 ? (
+          {loadError ? (
+            <div className="hl-report-empty" role="alert">
+              <p className="hl-empty-title">{t(lang, "help.reports.loadError")}</p>
+              <button type="button" className="btn up-retry-btn" onClick={() => load(false)}>
+                {t(lang, "help.reports.retry")}
+              </button>
+            </div>
+          ) : reports.length === 0 ? (
             <div className="hl-report-empty">
               <p className="hl-empty-title">{t(lang, "help.reports.emptyTitle")}</p>
               <p className="hl-empty-sub">{t(lang, "help.reports.emptySub")}</p>
@@ -165,7 +184,7 @@ export default function LaporanPage() {
                 <li key={rep.id} className="ui-card up-report-item">
                   <div className="up-report-head">
                     <strong>{t(lang, catKey(rep.category))}</strong>
-                    <span className="ui-chip up-status up-status--ok">{t(lang, STATUS_KEY[rep.status] || "help.reports.statusOpen")}</span>
+                    <span className={`ui-chip up-status ${STATUS_CLASS[rep.status] || "up-status--open"}`}>{t(lang, STATUS_KEY[rep.status] || "help.reports.statusOpen")}</span>
                   </div>
                   <p className="hl-report-msg">{rep.message}</p>
                   {rep.admin_note ? (
@@ -174,7 +193,7 @@ export default function LaporanPage() {
                     </p>
                   ) : null}
                   <p className="hl-report-date">
-                    {rep.created_at ? new Date(rep.created_at).toLocaleString("id-ID") : ""}
+                    {rep.created_at ? new Date(rep.created_at).toLocaleString(lang === "en" ? "en-GB" : "id-ID") : ""}
                   </p>
                 </li>
               ))}

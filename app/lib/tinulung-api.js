@@ -79,6 +79,40 @@
 
 export const API_BASE = "/api/tinulung";
 
+// Sesi benar-benar berakhir (401 setelah refresh dicoba): bersihkan
+// cache akun dan arahkan masuk dengan jujur dari rute pelanggan
+// terlindungi (inspeksi #40) — bukan tampil kosong. Rute publik dan
+// portal driver/merchant/admin tidak diarahkan dari sini (portal
+// punya layar masuknya sendiri).
+const GUEST_OK_PREFIXES = [
+  "/masuk", "/daftar", "/dashboard/masuk", "/dashboard/daftar",
+  "/ketentuan-layanan", "/kebijakan-privasi", "/tanya-jawab",
+  "/lacak", "/driver", "/merchant", "/admin",
+];
+let expiredRedirectDone = false;
+function handleSessionExpired() {
+  try {
+    for (const key of [
+      "tinulung-session", "tinulung-account", "tinulung-wallet",
+      "tinulung-orders", "tinulung-mutations", "tinulung-driver",
+    ]) {
+      localStorage.removeItem(key);
+    }
+    window.dispatchEvent(new Event("tinulung-session-changed"));
+    window.dispatchEvent(new Event("tinulung-session-expired"));
+  } catch { /* abaikan */ }
+  try {
+    const pathname = window.location.pathname;
+    const guestOk = GUEST_OK_PREFIXES.some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+    );
+    if (!guestOk && !expiredRedirectDone) {
+      expiredRedirectDone = true;
+      window.location.replace("/masuk");
+    }
+  } catch { /* abaikan */ }
+}
+
 // Interval FALLBACK polling (dipakai hook realtime bila WebSocket /
 // Pusher tidak tersedia; bila WS jalan, interval ini tidak dipakai).
 export const CHAT_POLL_MS = 5000;
@@ -125,6 +159,7 @@ export async function apiFetch(path, { method = "GET", body = null, pin = null, 
       /* refresh gagal -> kembalikan 401 awal */
     }
     if (!res) return { ok: false, status: 0, data: null, error: "unavailable" };
+    if (res.status === 401) handleSessionExpired();
   }
   if (res.status === 503) return { ok: false, status: 503, data: raw, error: "not-configured" };
   if (!res.ok) {

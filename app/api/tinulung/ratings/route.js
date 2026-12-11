@@ -1,6 +1,9 @@
 // POST /api/tinulung/ratings — beri rating pasca-perjalanan.
-// GET  /api/tinulung/ratings?driver_id= — rating driver (rata-rata + jumlah,
-//      TANPA nama/identitas reviewer).
+// GET  /api/tinulung/ratings?driver_id= — PUBLIK, agregat saja:
+//      rata-rata + jumlah ulasan. Komentar/tags/tip per ulasan TIDAK
+//      dikembalikan: komentar belum punya moderasi, dan jumlah/metode/
+//      status lunas tip adalah data transaksi pihak lain (inspeksi
+//      #20). Rincian per order hanya lewat ?order_id= oleh pihak order.
 // Aturan: hanya order COMPLETED; satu reviewer satu rating per order;
 // tidak boleh menilai diri sendiri; stars 1–5; tags + comment + tip opsional.
 // Rating driver di tabel drivers dihitung ulang dari tabel ratings.
@@ -259,20 +262,14 @@ export async function GET(request) {
            FROM tinulung_ratings WHERE reviewed_id = $1`,
         [driverId],
       );
-      const { rows } = await query(
-        `SELECT stars, tags, comment, tip, tip_method, tip_paid, created_at
-           FROM tinulung_ratings
-          WHERE reviewed_id = $1
-          ORDER BY created_at DESC
-          LIMIT $2 OFFSET $3`,
-        [driverId, limit, offset],
-      );
-      // TANPA nama/identitas reviewer.
+      // Agregat saja (inspeksi #20): tanpa baris ulasan, komentar,
+      // tags, maupun tip. ratings: [] + pagination dipertahankan
+      // supaya bentuk respons lama tidak pecah di klien.
       return ok({
         driver_id: driverId,
         rating_avg: Number(agg.rows[0]?.rating_avg ?? 0),
         rating_count: agg.rows[0]?.rating_count ?? 0,
-        ratings: rows,
+        ratings: [],
         pagination: pageMeta(page, limit, agg.rows[0]?.rating_count ?? 0),
       });
     }

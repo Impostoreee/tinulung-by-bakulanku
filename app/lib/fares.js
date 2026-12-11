@@ -47,6 +47,16 @@
 //   tarif Andrea dulu (tidak dikarang di sini).
 // Ditegakkan server (orders route, kode DISTANCE_LIMIT) + klien
 // (kartu layanan nonaktif + pesan validasi di langkah 4).
+// !!! LEGACY — Paket F (temuan 35, 11 Des 2026): SERVICES di bawah
+// masih berisi base/perKm/komisi dan TIDAK BOLEH diimpor komponen
+// klien pelanggan lagi. Katalog publik tanpa rumus tarif:
+// app/lib/services-public.js (SERVICES_PUBLIC). Total tarif klien:
+// POST /api/tinulung/fare-quote via app/lib/fare-quote-client.js.
+// Modul ini dipertahankan sementara untuk pemakai lama yang belum
+// dimigrasikan koordinator (wizard/kalkulator/Beranda/dashboard
+// pelanggan + fallback admin tarif + kartu tawaran driver); setelah
+// semua pindah, file ini dihapus. Tarif resmi server:
+// app/lib/tinulung-fare.js (DB + fallback, angka sama persis).
 export const SERVICES = [
   {
     id: "motor",
@@ -298,7 +308,9 @@ export const SERVICES = [
 // driver dihitung dari total_fare - 2000). totalFare() di bawah ini
 // adalah tarif perjalanan TANPA biaya; tempat yang menampilkan harga ke
 // pelanggan HARUS menambahkan APP_FEE supaya yang tampil = yang dibayar.
-export const APP_FEE = 2000;
+// Definisi tunggal kini di services-public.js (nilai tampil ke
+// pelanggan, aman publik); di-re-export di sini untuk pemakai lama.
+export { APP_FEE } from "./services-public.js";
 
 export function totalFare(service, km) {
   if (!service || service.comingSoon || service.base == null || service.perKm == null) return null;
@@ -310,35 +322,14 @@ export function totalFare(service, km) {
   return Math.round(service.base + service.perKm * firstLeg + perKmAfter * restLeg);
 }
 
-export function rupiah(n) {
-  return "Rp" + new Intl.NumberFormat("id-ID").format(n);
-}
-
-export const DASHBOARD_URL = "https://ordertinulung.bakulanku.web.id";
-
-// Layanan yang wajib foto bukti (aturan Andrea 11 Des 2026, migrasi
-// 018): T-Delivere, T-Shop, T-Mart, T-Food. Ditaruh di sini (modul
-// murni tanpa dependensi server) supaya bisa dipakai komponen klien
-// (dashboard driver, admin) tanpa menarik driver database `pg` ke
-// bundle browser.
-export const PHOTO_REQUIRED_SERVICE_TYPES = ["T-Delivere", "T-Shop", "T-Mart", "T-Food"];
-export function orderNeedsPhotos(serviceType) {
-  return PHOTO_REQUIRED_SERVICE_TYPES.includes(String(serviceType || ""));
-}
-
-// Layanan antar penumpang (bukan barang): T-Bike & T-Car, semua varian.
-// Di dashboard driver, tombol mulai perjalanan untuk layanan ini
-// berbunyi "Sudah sama penumpang" (Andrea, 11 Des 2026) — driver
-// memastikan penumpang sudah naik sebelum berangkat; transisi status
-// tetap ARRIVED → IN_TRIP seperti biasa, tanpa status baru.
-export const PASSENGER_SERVICE_TYPES = ["T-Bike", "T-Car"];
-export function orderIsPassenger(serviceType) {
-  return PASSENGER_SERVICE_TYPES.includes(String(serviceType || ""));
-}export const REGIONS = [
-  { code: "Md", name: "Kota Madiun", desc: "Pusat layanan · cakupan penuh" },
-  { code: "Md", name: "Kab. Madiun", desc: "Mejayan, Dolopo, Geger & sekitarnya" },
-  { code: "Mg", name: "Magetan", desc: "Magetan kota, Maospati, Sarangan" },
-  { code: "Ng", name: "Ngawi", desc: "Ngawi kota, Paron, Mantingan" },
-  { code: "Po", name: "Ponorogo", desc: "Ponorogo kota, Jenangan, Babadan" },
-  { code: "Pc", name: "Pacitan", desc: "Pacitan kota & jalur selatan" },
-];
+// rupiah/DASHBOARD_URL/foto/penumpang/REGIONS: definisi tunggal di
+// services-public.js, di-re-export untuk pemakai lama fares.js.
+export {
+  rupiah,
+  DASHBOARD_URL,
+  PHOTO_REQUIRED_SERVICE_TYPES,
+  orderNeedsPhotos,
+  PASSENGER_SERVICE_TYPES,
+  orderIsPassenger,
+  REGIONS,
+} from "./services-public.js";

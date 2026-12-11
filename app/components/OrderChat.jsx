@@ -17,10 +17,20 @@ import { driverDict } from "../lib/i18n/driver";
 // unduh), maks 5 MB. Dikirim sebagai multipart ke POST /chat yang sama
 // (teks + file, atau file saja); teks saja tetap JSON seperti dulu.
 //
+// RIWAYAT (inspeksi 11 Des 2026 temuan 14): muat awal mengambil 20
+// pesan TERBARU dari server; tombol "Muat pesan sebelumnya" di atas
+// daftar mengambil halaman yang lebih lama dengan kursor
+// before/before_id (tanpa duplikat, urutan lama→baru dipertahankan,
+// posisi gulir tidak melompat). Pesan baru realtime menempel di bawah.
+//
 // REALTIME: pesan baru diterima lewat WebSocket (Pusher, channel privat
 // order — otorisasi pakai sesi backend) dan langsung ditambahkan ke
 // daftar; bila WebSocket tidak tersedia, hook otomatis memakai polling
-// cerdas ke /orders/[id]/events?since=. Kirim tetap via POST ke
+// cerdas ke /orders/[id]/events?since=. Koneksi dibagi dengan peta
+// trip untuk order yang sama (satu koneksi, lihat
+// tinulung-realtime-client). Chat riwayat (selesai/batal/terhapus)
+// TIDAK membuka realtime/polling sama sekali dan labelnya jujur
+// "riwayat" — bukan live/polling (temuan 15). Kirim tetap via POST ke
 // /orders/[id]/chat — server yang menerbitkan event chat:message.
 // Bila API belum live: tampilkan daftar kosong yang jujur + pesan kirim
 // gagal dengan penjelasan, bukan balasan otomatis/palsu.
@@ -96,6 +106,13 @@ export default function OrderChat({ orderId, role = "customer" }) {
   const [chatDeleteAt, setChatDeleteAt] = useState(null);
   const [chatDeleted, setChatDeleted] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
+  // Paging riwayat: masih ada pesan lebih lama + sedang memuatnya.
+  const [hasMoreOlder, setHasMoreOlder] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [loadOlderError, setLoadOlderError] = useState(false);
+  // Riwayat awal sudah termuat: realtime baru dibuka sesudahnya,
+  // supaya chat yang ternyata sudah tutup tidak pernah polling.
+  const [historyLoaded, setHistoryLoaded] = useState(false);
   const td = (key, vars) => {
     let str = driverDict[lang]?.[key] ?? driverDict.id[key] ?? key;
     if (vars) for (const [k, v] of Object.entries(vars)) str = str.replaceAll(`{${k}}`, String(v));
@@ -104,6 +121,10 @@ export default function OrderChat({ orderId, role = "customer" }) {
   // Notice pelanggaran — HANYA lokal di layar pengirim (lihat header).
   const [notices, setNotices] = useState([]);
   const bottomRef = useRef(null);
+  const listRef = useRef(null);
+  // Saat memuat pesan lama, jangan gulir ke bawah; posisi baca dijaga.
+  const prependRef = useRef(false);
+  const loadingOlderRef = useRef(false);
 
   // Template pesan cepat per peran: driver dari kamus driver
   // (drv.orderchat.quick.*), customer dari kamus dashboard.
@@ -141,7 +162,9 @@ export default function OrderChat({ orderId, role = "customer" }) {
 
   const { transport, connected } = useTinulungRealtime({
     orderId,
-    enabled: Boolean(orderId),
+    // Hanya chat yang masih aktif yang realtime: riwayat selesai/
+    // batal/terhapus tidak polling dan tidak berlabel live.
+    enabled: Boolean(orderId) && historyLoaded && !chatClosed && !chatDeleted && !apiDown,
     pollIntervalMs: CHAT_POLL_MS,
     onChatMessage: (m) => {
       if (!m) return;
@@ -154,16 +177,18 @@ export default function OrderChat({ orderId, role = "customer" }) {
     },
   });
 
-  // Muat riwayat sekali saat dibuka (bukan polling — live update lewat hook).
+  // Muat riwayat sekali saat dibuka (bukan polling — live update lewat
+  // hook): 20 pesan terbaru; yang lebih lama lewat tombol di atas.
   useEffect(() => {
     if (!orderId) { setLoading(false); setApiDown(true); return; }
     let cancelled = false;
     (async () => {
-      const r = await apiFetch(`/orders/${orderId}/chat`, { headers });
+      const r = await apiFetch(`/orders/${orderId}/chat?limit=20`, { headers });
       if (cancelled) return;
       if (r.ok) {
         const list = Array.isArray(r.data) ? r.data : r.data?.messages || [];
         setMessages(list);
+        setHasMoreOlder(Boolean(r.data?.has_more));
         if (r.data && r.data.chat_closed) setChatClosed(true);
         setChatDeleteAt(r.data?.chat_delete_at || null);
         setChatDeleted(Boolean(r.data?.chat_deleted));
@@ -173,12 +198,58 @@ export default function OrderChat({ orderId, role = "customer" }) {
         setApiDown(true);
       }
       setLoading(false);
+      setHistoryLoaded(true);
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderId]);
 
+  // Muat halaman pesan yang lebih lama (kursor dari pesan tertua yang
+  // tampil). Hasil ditempel di atas tanpa duplikat; posisi gulir
+  // dijaga supaya pesan yang sedang dibaca tidak melompat.
+  async function loadOlder() {
+    if (loadingOlderRef.current || !hasMoreOlder || messages.length === 0) return;
+    const oldest = messages.reduce((a, b) =>
+      new Date(a.created_at || 0) <= new Date(b.created_at || 0) ? a : b,
+    );
+    if (!oldest?.created_at || !oldest?.id) return;
+    loadingOlderRef.current = true;
+    setLoadingOlder(true);
+    setLoadOlderError(false);
+    const listEl = listRef.current;
+    const prevHeight = listEl ? listEl.scrollHeight : 0;
+    const prevTop = listEl ? listEl.scrollTop : 0;
+    const q = new URLSearchParams({
+      limit: "20",
+      before: oldest.created_at,
+      before_id: oldest.id,
+    });
+    const r = await apiFetch(`/orders/${orderId}/chat?${q.toString()}`, { headers });
+    loadingOlderRef.current = false;
+    setLoadingOlder(false);
+    if (!r.ok) {
+      setLoadOlderError(true);
+      return;
+    }
+    const older = Array.isArray(r.data) ? r.data : r.data?.messages || [];
+    prependRef.current = true;
+    setMessages((prev) => {
+      const seen = new Set(prev.map((m) => m.id));
+      return [...older.filter((m) => !seen.has(m.id)), ...prev];
+    });
+    setHasMoreOlder(Boolean(r.data?.has_more));
+    // Pulihkan posisi baca sesudah daftar yang lebih panjang ter-render.
+    requestAnimationFrame(() => {
+      const el = listRef.current;
+      if (el) el.scrollTop = prevTop + (el.scrollHeight - prevHeight);
+    });
+  }
+
   useEffect(() => {
+    if (prependRef.current) {
+      prependRef.current = false;
+      return;
+    }
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [messages.length, notices.length]);
 
@@ -303,13 +374,15 @@ export default function OrderChat({ orderId, role = "customer" }) {
       )}
     <div className={`chat-box ui-card act-chat${role === "driver" ? " drv2-chat" : ""}`}>
       <h3 className="ui-section-title">{t("dash.orderchat.title")}</h3>
-      {!loading && !apiDown && (
+      {!loading && !apiDown && !chatDeleted && (
         <p className="ui-meta">
-          {connected
-            ? t("dash.orderchat.live")
-            : transport === "polling"
-              ? t("dash.orderchat.polling")
-              : t("dash.orderchat.connecting")}
+          {chatClosed
+            ? t("dash.orderchat.historyLabel")
+            : connected
+              ? t("dash.orderchat.live")
+              : transport === "polling"
+                ? t("dash.orderchat.polling")
+                : t("dash.orderchat.connecting")}
         </p>
       )}
       {loading && <p className="ui-meta">{t("dash.orderchat.loading")}</p>}
@@ -333,7 +406,20 @@ export default function OrderChat({ orderId, role = "customer" }) {
       {!loading && !apiDown && !chatDeleted && messages.length === 0 && (
         <p className="ui-meta">{t("dash.orderchat.empty")}</p>
       )}
-      <div className="chat-list">
+      {!loading && !apiDown && !chatDeleted && hasMoreOlder && (
+        <div className="act-chat-older-wrap">
+          <button
+            type="button"
+            className="ui-chip act-chat-older"
+            disabled={loadingOlder}
+            onClick={loadOlder}
+          >
+            {loadingOlder ? t("dash.common.loadingMore") : t("dash.orderchat.loadOlder")}
+          </button>
+          {loadOlderError && <p className="ui-meta">{t("dash.orderchat.loadOlderFailed")}</p>}
+        </div>
+      )}
+      <div className="chat-list" ref={listRef}>
         {[...messages, ...notices]
           .slice()
           .sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0))

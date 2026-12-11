@@ -4,6 +4,7 @@ import Link from "next/link";
 import { SERVICES, totalFare, rupiah, APP_FEE } from "../lib/fares";
 import { PROMOS, findPromo, promoAppliesToService, promoMeetsMinOrder, calculateDiscount, SERVICE_KEY_TO_LABEL } from "../lib/promos";
 import { pickBestMerchantPromo } from "../lib/tinulung-merchant-promo";
+import { statusEfektif } from "../lib/tinulung-merchant-hours";
 import { idempotencyKeyForIntent } from "../lib/tinulung-order-guard";
 import { routeVia, locateMe, locatePrecise, readPrecisePickup } from "../lib/tomtom";
 import { apiFetch, fetchMySession, formatDateTime } from "../lib/tinulung-api";
@@ -46,7 +47,6 @@ const SERVICE_TONE = {
 // Kapasitas kartu layanan langkah 4 ada di kamus (order.capacity.*)
 
 
-const DISTANCES = [2, 5, 10, 20];
 // Label kategori ada di kamus (order.cat*) — di sini hanya id + kinds.
 const CATEGORIES = [
   { id: "all", kinds: null },
@@ -109,6 +109,8 @@ const FRIENDLY_ERROR_KEYS = {
   INVALID_PROMO: "order.err.invalidPromo",
   PROMO_UNAVAILABLE: "order.err.merchantPromoUnavailable",
   DISTANCE_UNREASONABLE: "order.err.distanceUnreasonable",
+  MERCHANT_CLOSED: "order.err.merchantClosed",
+  MENU_UNAVAILABLE: "order.err.menuUnavailable",
 };
 function friendlyError(result, t) {
   const code = result?.data?.code || result?.data?.error || null;
@@ -145,7 +147,7 @@ function WhenWhoChips({ whenLabel, whoLabel, onWhen, onWho, t }) {
 // di tiap layarnya. km = null berarti jarak BELUM terhitung: tampilkan
 // status memuat, JANGAN angka contoh sebagai jarak nyata (satu sumber
 // kebenaran: hanya jarak TomTom yang sudah terhitung yang ditampilkan).
-function RouteMini({ pickup, dest, km, minutes, loading, t }) {
+function RouteMini({ pickup, dest, km, minutes, loading, failed, t }) {
   return (
     <div className="qo-route-mini ui-route-card wz-route-mini">
       <p className="qo-route-mini-line">
@@ -157,7 +159,9 @@ function RouteMini({ pickup, dest, km, minutes, loading, t }) {
           ? `${kmText(km)} km${minutes ? ` · ±${minutes} menit` : ""}`
           : loading
             ? t("order.calcRoute")
-            : t("order.routeMiniEmpty")}
+            : failed
+              ? t("order.routeFailed")
+              : t("order.routeMiniEmpty")}
       </p>
     </div>
   );
@@ -443,9 +447,52 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     : null);
   const stopInputRefs = useRef([]);
   const addrCardRef = useRef(null);
-  const [route, setRoute] = useState(null);
-  const [auto, setAuto] = useState({ status: "idle", km: null, minutes: null });
-  const [km, setKm] = useState(5);
+  // Rute terikat kunci waypoint titik SAAT INI (inspeksi #8):
+  // hasil rute lama (jarak + garis peta) hanya berlaku bila
+  // kuncinya sama dengan titik jemput/stop/tujuan sekarang.
+  // Begitu titik berubah — termasuk akuratkan lokasi — render
+  // yang sama langsung menganggap rute belum terhitung, tanpa
+  // menunggu efek, jadi jarak/garis lama tidak pernah tampil
+  // atau terkirim untuk titik baru.
+  const [route, setRoute] = useState(null); // { key, geometry } | null
+  const [auto, setAuto] = useState({ status: "idle", key: "", km: null, minutes: null });
+  // Jemput sudah ditentukan bukan oleh GPS otomatis (Pesan lagi,
+  // cache Beranda, pilihan manual/peta/alamat tersimpan, atau
+  // akuratkan lokasi): GPS otomatis yang sedang berjalan tidak
+  // boleh menimpanya (inspeksi #9).
+  const pickupTouchedRef = useRef(hasInitialRoute);
+  // Titik rute lengkap: jemput -> pemberhentian -> tujuan. Stop
+  // yang belum terpetakan membuat rute BELUM lengkap (bukan
+  // diabaikan diam-diam): kunci ikut memuat stop kosong, jadi
+  // menambah/mengubah/menghapus stop langsung membatalkan rute
+  // lama. Kunci berubah hanya bila koordinat/kelengkapan berubah
+  // (mengetik teks stop tanpa memilih titik tetap membatalkan
+  // karena place-nya kosong).
+  const waypointPlaces = useMemo(() => {
+    if (!pickupPlace || !destPlace || stops.some((st) => !st.place)) return null;
+    return [pickupPlace, ...stops.map((st) => st.place), destPlace];
+  }, [pickupPlace, destPlace, stops]);
+  const waypointKey = [
+    pickupPlace ? `${pickupPlace.lat},${pickupPlace.lon}` : "-",
+    ...stops.map((st) => (st.place ? `${st.place.lat},${st.place.lon}` : "kosong")),
+    destPlace ? `${destPlace.lat},${destPlace.lon}` : "-",
+  ].join("|");
+  // Status rute untuk titik SAAT INI: hasil berkunci lama tidak
+  // dihitung; titik lengkap yang hasilnya belum datang = sedang
+  // menghitung (jujur), titik belum lengkap = idle.
+  const routeStatus = auto.key === waypointKey
+    ? auto.status
+    : waypointPlaces
+      ? "loading"
+      : "idle";
+  const routeOk = routeStatus === "ok" && auto.km != null;
+  // Jarak HANYA dari rute titik saat ini yang berhasil; selain
+  // itu null — tidak ada lagi jarak contoh 5 km yang menyamar
+  // sebagai jarak/tarif asli (inspeksi #8).
+  const km = routeOk ? auto.km : null;
+  const routeKm = km;
+  const routeMinutes = routeOk ? auto.minutes : null;
+  const routeGeometry = route && route.key === waypointKey ? route.geometry : null;
   const [svcId, setSvcId] = useState(initialSvcId);
   const [category, setCategory] = useState("all");
   const [pay, setPay] = useState("Tunai");
@@ -499,6 +546,14 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // Langkah 4 — T-Food: merchant + keranjang menu (menu_id -> jumlah).
   const [foodMerchants, setFoodMerchants] = useState(null); // null = belum dimuat
   const [foodLoadFailed, setFoodLoadFailed] = useState(false);
+  const [foodLoading, setFoodLoading] = useState(false);
+  // Catatan kesegaran T-Food (warung tutup/menu habis/harga berubah
+  // sesudah muat ulang) — ditampilkan jujur, bukan diam-diam.
+  const [foodFreshNote, setFoodFreshNote] = useState("");
+  const foodSeqRef = useRef(0);
+  const foodMerchantIdRef = useRef("");
+  const foodCartRef = useRef({});
+  const foodMerchantsRef = useRef(null);
   const [foodMerchantId, setFoodMerchantId] = useState("");
   const [foodCart, setFoodCart] = useState({});
   // Catatan untuk warung (Batch C, opsional maks 200 karakter) —
@@ -566,7 +621,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [category]);
   const svc = SERVICES.find((s) => s.id === svcId) || SERVICES[1];
-  const total = totalFare(svc, km);
+  const total = km == null ? null : totalFare(svc, km);
   // ---- T-Food: merchant + keranjang (turunan dari state di atas) ----
   // foodSubtotal = total harga makanan saja (tanpa ongkir/biaya jasa).
   // Voucher dinilai dari ongkir (total) saja, BUKAN dari harga makanan.
@@ -606,21 +661,103 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
         .filter((pr) => Number(pr.min_belanja) > foodSubtotal)
         .sort((a, b) => Number(a.min_belanja) - Number(b.min_belanja))[0] || null
     : null;
-  // Muat daftar merchant yang sedang buka sekali saat T-Food dipilih
-  // (API publik menyaringnya; daftar kosong = belum ada warung buka).
-  // Gagal ->
-  // foodMerchants = [] + foodLoadFailed, UI menampilkan pesannya.
+  // Kesegaran T-Food (inspeksi #26): daftar warung/menu dimuat
+  // ulang tiap langkah 4 T-Food dibuka, saat warung dipilih, dan
+  // sebelum submit — bukan sekali seumur wizard. API publik hanya
+  // mengirim warung yang sedang buka + menu aktif/tersedia, jadi
+  // warung yang tutup / menu yang habis sesudah muat sebelumnya
+  // terdeteksi dari daftar segar ini dan diberitahukan jujur
+  // (pilihan/keranjang dibersihkan, bukan diam-diam diganti).
+  // Mengembalikan { ok, merchants, problem } — problem = pesan
+  // yang harus menghentikan submit sekali ini supaya pelanggan
+  // melihat keadaan barunya dulu.
+  async function reloadFoodMerchants() {
+    const seq = ++foodSeqRef.current;
+    setFoodLoading(true);
+    const r = await apiFetch("/food/merchants").catch(() => null);
+    if (foodSeqRef.current !== seq) return { ok: false, stale: true };
+    setFoodLoading(false);
+    if (!r || !r.ok || !Array.isArray(r.data?.merchants)) {
+      setFoodLoadFailed(true);
+      if (foodMerchantsRef.current == null) setFoodMerchants([]);
+      return { ok: false };
+    }
+    const merchants = r.data.merchants;
+    const selectedId = foodMerchantIdRef.current;
+    const cart = foodCartRef.current || {};
+    const notes = [];
+    let problem = null;
+    if (selectedId) {
+      const fresh = merchants.find((m) => m.id === selectedId) || null;
+      if (!fresh) {
+        // Warung terpilih sudah tutup/tidak tampil lagi.
+        setFoodMerchantId("");
+        foodMerchantIdRef.current = "";
+        setFoodCart({});
+        foodCartRef.current = {};
+        setFoodReviewsOpen(false);
+        setFoodReviews(null);
+        notes.push(t("order.foodMerchantClosedSelected"));
+        problem = t("order.foodMerchantClosedSelected");
+      } else {
+        const freshMenus = new Map((fresh.menus || []).map((m) => [m.id, m]));
+        const oldMerchant = (foodMerchantsRef.current || []).find((m) => m.id === selectedId);
+        const oldMenus = new Map(((oldMerchant && oldMerchant.menus) || []).map((m) => [m.id, m]));
+        const kept = {};
+        let removed = false;
+        let priceChanged = false;
+        Object.entries(cart).forEach(([menuId, qty]) => {
+          const menu = freshMenus.get(menuId);
+          if (!menu || menu.tersedia === false || menu.aktif === false) {
+            removed = true;
+            return;
+          }
+          kept[menuId] = Math.min(99, qty);
+          const old = oldMenus.get(menuId);
+          if (old && Number(old.harga) !== Number(menu.harga)) priceChanged = true;
+        });
+        if (removed) {
+          setFoodCart(kept);
+          foodCartRef.current = kept;
+          notes.push(t("order.foodMenuGoneCart"));
+          problem = t("order.foodMenuGoneCart");
+        }
+        if (priceChanged) {
+          notes.push(t("order.foodPriceChanged"));
+          if (!problem) problem = t("order.foodPriceChanged");
+        }
+        // Promo warung berubah (id/diskon terbaik untuk keranjang
+        // yang sama) juga menghentikan submit sekali ini.
+        const subtotalOf = (menus) => Object.entries(cart).reduce((sum, [menuId, qty]) => {
+          const menu = menus.get(menuId);
+          return menu ? sum + Number(menu.harga) * qty : sum;
+        }, 0);
+        const oldBest = oldMerchant ? pickBestMerchantPromo(oldMerchant.promos || [], subtotalOf(oldMenus)) : null;
+        const freshBest = pickBestMerchantPromo(fresh.promos || [], subtotalOf(freshMenus));
+        if ((oldBest?.promo?.id || null) !== (freshBest?.promo?.id || null)
+          || (oldBest?.discount || 0) !== (freshBest?.discount || 0)) {
+          if (!notes.includes(t("order.foodPriceChanged"))) notes.push(t("order.foodPriceChanged"));
+          if (!problem) problem = t("order.foodPriceChanged");
+        }
+      }
+    }
+    foodMerchantsRef.current = merchants;
+    setFoodMerchants(merchants);
+    setFoodLoadFailed(false);
+    if (notes.length > 0) setFoodFreshNote(notes.join(" "));
+    return { ok: true, merchants, problem };
+  }
+  // Ref cermin state untuk rekonsiliasi muat ulang di atas.
+  useEffect(() => { foodMerchantIdRef.current = foodMerchantId; }, [foodMerchantId]);
+  useEffect(() => { foodCartRef.current = foodCart; }, [foodCart]);
+  useEffect(() => { foodMerchantsRef.current = foodMerchants; }, [foodMerchants]);
+  // Muat ulang saat langkah/layanan T-Food dibuka (termasuk
+  // kembali ke langkah 4 sesudah mengubah alamat/jadwal).
   useEffect(() => {
-    if (svcId !== "tfood" || foodMerchants !== null) return;
-    let cancelled = false;
-    apiFetch("/food/merchants").then((r) => {
-      if (cancelled) return;
-      if (r.ok && Array.isArray(r.data?.merchants)) setFoodMerchants(r.data.merchants);
-      else { setFoodMerchants([]); setFoodLoadFailed(true); }
-    });
-    return () => { cancelled = true; };
+    if (step !== 4 || svcId !== "tfood") return;
+    reloadFoodMerchants();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [svcId]);
+  }, [step, svcId]);
   // ---- Voucher (10 Des 2026): penerapan diskon di checkout ----
   // promoId = voucher yang dipilih pelanggan (dari sheet voucher di
   // langkah 4 atau ?promo= dari halaman Promo). Potongan dihitung
@@ -640,10 +777,12 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // saat order dibuat).
   const [promoCheck, setPromoCheck] = useState(null);
   const [promoChecking, setPromoChecking] = useState(false);
+  const promoCheckSeqRef = useRef(0);
   const [promoNote, setPromoNote] = useState("");
   const appliedPromo = promoId ? findPromo(promoId) : null;
   const promoAppliesNow = Boolean(
     appliedPromo
+      && total != null
       && promoAppliesToService(appliedPromo, svcId)
       && promoMeetsMinOrder(appliedPromo, total),
   );
@@ -659,19 +798,35 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // Total tombol Pesan memakai makanan SESUDAH diskon warung;
   // voucher ongkir tetap dinilai dari ongkir saja dan bisa digabung.
   const foodExtra = isFood ? foodSubtotal - foodPromoDiscount : 0;
-  const displayTotal = total == null ? null : total + APP_FEE + foodExtra;
-  const displayDiscountedTotal = discountedTotal + APP_FEE + foodExtra;
+  // Perkiraan harga barang T-Mart/T-Shop (inspeksi #24): angka
+  // besar tombol Pesan memasukkannya, sama dengan yang ditahan
+  // dari Saldo (ongkir + biaya jasa + perkiraan barang).
+  const goodsExtra = svc.shopping && goodsEstimate !== "" && Number.isFinite(Number(goodsEstimate))
+    ? Math.max(0, Math.round(Number(goodsEstimate)))
+    : 0;
+  const displayTotal = total == null ? null : total + APP_FEE + foodExtra + goodsExtra;
+  const displayDiscountedTotal = discountedTotal == null
+    ? null
+    : discountedTotal + APP_FEE + foodExtra + goodsExtra;
   // Jumlah voucher yang berlaku untuk layanan terpilih DAN memenuhi
   // minimal order pada tarif saat ini (pill voucher).
-  const applicablePromos = PROMOS.filter(
+  const applicablePromos = total == null ? [] : PROMOS.filter(
     (p) => promoAppliesToService(p, svcId) && promoMeetsMinOrder(p, total),
   );
   const applicablePromoCount = applicablePromos.length;
-  // Total tombol Pesan persis yang ditagih (biaya jasa + diskon +
-  // makanan T-Food; perkiraan barang tidak termasuk, seperti
-  // sebelumnya). Poin tampil = floor(total/1000), 0 disembunyikan.
+  // Total tombol Pesan persis yang dibayar/ditahan (biaya jasa +
+  // diskon voucher ongkir + makanan T-Food + perkiraan barang
+  // T-Mart/T-Shop). Null selama rute titik saat ini belum
+  // berhasil — tombol terkunci, tidak ada tarif contoh.
   const bookTotal = promoAppliesNow ? displayDiscountedTotal : displayTotal;
-  const bookPoints = bookTotal == null ? 0 : Math.floor(bookTotal / 1000);
+  // Pratinjau poin seperti server (inspeksi #23): dasar poin =
+  // ongkir sesudah diskon + biaya jasa SAJA. Harga makanan
+  // T-Food dan perkiraan barang tidak menghasilkan poin, jadi
+  // tidak ikut dihitung di sini (dulu kelebihan janji).
+  const pointsBase = total == null
+    ? null
+    : (promoAppliesNow ? discountedTotal : total) + APP_FEE;
+  const bookPoints = pointsBase == null ? 0 : Math.floor(pointsBase / 1000);
   // Voucher dilepas otomatis bila layanan diganti ke yang tidak
   // berlaku untuk voucher itu, ATAU bila tarif berubah di bawah
   // minimal order voucher itu (mis. ganti layanan ke yang lebih
@@ -685,34 +840,34 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     if (!promoAppliesToService(p, svcId)) {
       setPromoId(null);
       setPromoNote(t("order.voucherReleasedService").replace("{title}", promoTitle(p)));
-    } else if (!promoMeetsMinOrder(p, total)) {
+    } else if (total != null && !promoMeetsMinOrder(p, total)) {
+      // total null = rute sedang dihitung/gagal: voucher JANGAN
+      // dilepas hanya karena tarif sesaat belum diketahui.
       setPromoId(null);
       setPromoNote(t("order.voucherReleasedMin").replace("{min}", (p.minOrder || 0).toLocaleString(locale)).replace("{title}", promoTitle(p)));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [svcId, promoId, total]);
-  // Tarif baru pasti setelah rute jemput→tujuan terhitung; sebelumnya
-  // yang tampil adalah tarif jarak contoh.
-  const fareIsEstimate = auto.status !== "ok";
-  // SATU sumber kebenaran jarak: hanya jarak TomTom yang sudah terhitung
-  // (auto.status === "ok") yang boleh tampil sebagai jarak perjalanan.
-  // Sebelum itu (idle/loading/failed) jaraknya null — komponen tampilan
-  // WAJIB menampilkan status memuat/belum terhitung, bukan angka contoh
-  // 5 km seolah-olah nyata (pernah tampil "5 km" di samping "~65 km").
-  const routeKm = auto.status === "ok" ? auto.km : null;
-  const routeMinutes = auto.status === "ok" ? auto.minutes : null;
+  // Tarif/jarak hanya ada setelah rute titik saat ini berhasil
+  // (routeOk/km/routeKm/routeMinutes di atas, terikat kunci
+  // waypoint) — selain itu status menghitung/gagal yang tampil.
 
   // Jemput diisi otomatis dari geolokasi perangkat bila diizinkan,
   // supaya jarak rute bisa dihitung tanpa menunggu ketikan manual.
   // Gagal/ditolak → diam saja, pengguna isi manual.
   useEffect(() => {
+    // "Pesan lagi" sudah punya jemput: GPS otomatis tidak jalan
+    // sama sekali (inspeksi #9 — dulu locateMe tetap berjalan dan
+    // menimpa jemput Pesan lagi begitu hasilnya datang).
+    if (hasInitialRoute) return undefined;
     let cancelled = false;
     // Titik presisi dari header Beranda (Andrea 19:27 WIB) dipakai
     // apa adanya supaya jemput wizard = lokasi yang tampil di
-    // Beranda, bukan titik kedua yang berbeda. "Pesan lagi"
-    // (initialRoute) tidak ditimpa cache ini.
-    const cached = hasInitialRoute ? null : readPrecisePickup();
+    // Beranda, bukan titik kedua yang berbeda. Cache ini juga
+    // tidak ditimpa GPS otomatis sesudahnya.
+    const cached = readPrecisePickup();
     if (cached) {
+      pickupTouchedRef.current = true;
       setPickup(cached.street || cached.short);
       setPickupPlace(cached);
       return undefined;
@@ -720,7 +875,9 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     setLocating(true);
     locateMe()
       .then((p) => {
-        if (!cancelled && p) {
+        // Pilihan manual/peta/akuratkan lokasi selama GPS berjalan
+        // menang: hasil GPS otomatis dibuang, bukan menimpa.
+        if (!cancelled && p && !pickupTouchedRef.current) {
           setPickup(p.street || p.short);
           setPickupPlace(p);
         }
@@ -744,6 +901,9 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // dipilih dari ketukan peta).
   async function preciseLocate() {
     if (locating) return false;
+    // Akuratkan lokasi adalah pilihan eksplisit pelanggan: GPS
+    // otomatis yang masih berjalan tidak boleh menimpa hasilnya.
+    pickupTouchedRef.current = true;
     setLocating(true);
     setLocateError(null);
     const res = await locatePrecise(t("order.myLocation"));
@@ -758,6 +918,11 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
       );
       return false;
     }
+    // Titik jemput baru: jarak/garis rute lama dibersihkan
+    // seketika (kunci waypoint berubah + state rute dikosongkan),
+    // tarif dihitung ulang dari rute titik presisi ini (#8).
+    setRoute(null);
+    setAuto({ status: "idle", key: "", km: null, minutes: null });
     setPickup(res.place.street || res.place.short);
     setPickupPlace(res.place);
     setGpsInfo({ lat: res.place.lat, lon: res.place.lon, accuracy: res.accuracy });
@@ -820,43 +985,39 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     label: t("order.locatePrecise"),
   };
 
-  // Jarak otomatis dari rute jalan (TomTom) begitu jemput & tujuan dipilih.
-  // Bila salah satu titik belum terisi, rute dibersihkan dan tarif kembali
-  // ke jarak contoh — jangan pakai jarak manual sebagai jarak sebenarnya.
-  // PERBAIKAN BUG (10 Des 2026): penjaga pembatalan di bawah pernah
-  // tertulis terbalik ("if (!cancelled) return") sehingga rute TIDAK
-  // PERNAH selesai — status macet di "loading", kartu layanan langkah 4
-  // macet di skeleton, dan km macet di jarak contoh. Sekarang benar:
-  // abaikan hasil hanya bila efeknya sudah dibatalkan.
-  // Titik rute lengkap: jemput -> pemberhentian (yang sudah terpetakan)
-  // -> tujuan. Kunci waypoint berubah hanya bila koordinat berubah
-  // (mengetik teks stop tidak memicu hitung ulang rute).
-  const waypointPlaces = useMemo(() => {
-    if (!pickupPlace || !destPlace) return null;
-    return [pickupPlace, ...stops.map((st) => st.place).filter(Boolean), destPlace];
-  }, [pickupPlace, destPlace, stops]);
-  const waypointKey = waypointPlaces ? waypointPlaces.map((pl) => `${pl.lat},${pl.lon}`).join("|") : "";
+  // Jarak otomatis dari rute jalan (TomTom) begitu jemput, semua
+  // pemberhentian, dan tujuan terpetakan. Hasil disimpan bersama
+  // kunci waypoint-nya; titik berubah = kunci berubah = hasil
+  // lama langsung tidak berlaku (routeStatus di atas), dan efek
+  // ini menghitung ulang untuk titik yang baru. Gagal = status
+  // "failed" berkunci sama — tombol Pesan tetap terkunci dengan
+  // pesan jujur, tidak ada tarif contoh yang bisa terkirim (#8).
   useEffect(() => {
     if (!waypointPlaces) {
       setRoute(null);
-      setAuto({ status: "idle", km: null, minutes: null });
-      return;
+      setAuto({ status: "idle", key: waypointKey, km: null, minutes: null });
+      return undefined;
     }
     let cancelled = false;
-    setAuto({ status: "loading", km: null, minutes: null });
+    const key = waypointKey;
+    setRoute(null);
+    setAuto({ status: "loading", key, km: null, minutes: null });
     routeVia(waypointPlaces)
       .then((r) => {
         if (cancelled) return;
         if (!r) {
-          setAuto({ status: "failed", km: null, minutes: null });
+          setRoute(null);
+          setAuto({ status: "failed", key, km: null, minutes: null });
           return;
         }
-        setRoute(r.geometry);
-        setKm(r.km);
-        setAuto({ status: "ok", km: r.km, minutes: r.minutes });
+        setRoute({ key, geometry: r.geometry });
+        setAuto({ status: "ok", key, km: r.km, minutes: r.minutes });
       })
       .catch(() => {
-        if (!cancelled) setAuto({ status: "failed", km: null, minutes: null });
+        if (!cancelled) {
+          setRoute(null);
+          setAuto({ status: "failed", key, km: null, minutes: null });
+        }
       });
     return () => {
       cancelled = true;
@@ -928,8 +1089,17 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     }
   }, [step, focusTarget]);
 
+  // Titik berubah lewat jalur mana pun: garis rute lama dibersihkan
+  // seketika (kunci waypoint juga berubah, jadi jarak lama tidak
+  // berlaku di render yang sama — inspeksi #8).
+  function clearRoute() {
+    setRoute(null);
+    setAuto({ status: "idle", key: "", km: null, minutes: null });
+  }
   function placePicked(which, place) {
+    clearRoute();
     if (which === "pickup") {
+      pickupTouchedRef.current = true;
       setPickup(place.short);
       setPickupPlace(place);
       // Setelah jemput dipilih, fokus pindah ke kolom tujuan (Uber).
@@ -943,7 +1113,9 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     }
   }
   function textPicked(which, text) {
+    clearRoute();
     if (which === "pickup") {
+      pickupTouchedRef.current = true;
       setPickup(text);
       setPickupPlace(null);
     } else if (typeof which === "string" && which.startsWith("stop:")) {
@@ -959,12 +1131,14 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // sama dengan jemput/tujuan (saran TomTom / pilih dari peta).
   function addStop() {
     if (stops.length >= 5) return;
+    clearRoute();
     const i = stops.length;
     setStops((prev) => [...prev, { text: "", place: null }]);
     setFocusTarget(`stop:${i}`);
     setStep(1);
   }
   function removeStop(i) {
+    clearRoute();
     setStops((prev) => prev.filter((_, j) => j !== i));
   }
 
@@ -1005,8 +1179,17 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     if (when !== "scheduled" || !schedDate || !schedTime) return null;
     const dt = new Date(`${schedDate}T${schedTime}:00`);
     if (Number.isNaN(dt.getTime())) return null;
-    if (schedMode === "dropoff" && auto.minutes) {
-      return new Date(dt.getTime() - auto.minutes * 60000);
+    if (schedMode === "dropoff") {
+      // Tanpa durasi rute titik saat ini, jam jemput tidak bisa
+      // dihitung — null (belum siap), bukan jam tiba yang
+      // menyamar jadi jam jemput.
+      if (!routeMinutes) return null;
+      // Lintas tengah malam (inspeksi #28): tiba besok 00:05
+      // dengan durasi 60 menit = jemput hari ini 23:05. Hitungan
+      // epoch ini benar; yang dulu lolos adalah jemput negatif /
+      // malam sebelumnya yang sudah lewat — itu ditolak
+      // step3Ready + penyaring slot di bawah.
+      return new Date(dt.getTime() - routeMinutes * 60000);
     }
     return dt;
   }
@@ -1018,14 +1201,23 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   }
   const schedDt = scheduledDateTime();
   const schedArrivalDt = scheduledArrival();
-  const step3Ready = when === "now" || (
-    schedDt && schedDt > new Date() && schedDate >= todayStr && schedDate <= maxDateStr &&
-    (schedMode === "pickup" || auto.minutes)
+  // Siap hanya bila JAM JEMPUT (bukan jam tiba) masih di masa
+  // depan dan tidak lebih dari 30 hari ke depan. Jemput boleh
+  // jatuh di hari sebelum tanggal tiba (lintas tengah malam)
+  // asalkan belum lewat; jemput yang sudah lewat tidak pernah
+  // lolos, termasuk tiba dini hari ini dengan durasi panjang.
+  const step3Ready = when === "now" || Boolean(
+    schedDt && schedDt > new Date()
+    && schedDt.getTime() <= Date.now() + 30 * 24 * 60 * 60000
+    && schedDate >= todayStr && schedDate <= maxDateStr
+    && (schedMode === "pickup" || routeMinutes)
   );
   const step3Hint = when === "scheduled" && !step3Ready
-    ? (schedMode === "dropoff" && !auto.minutes
+    ? (schedMode === "dropoff" && !routeMinutes
       ? t("order.step3HintArrival")
-      : t("order.step3Hint"))
+      : schedMode === "dropoff" && schedDt && schedDt <= new Date()
+        ? t("order.step3HintPickupPast")
+        : t("order.step3Hint"))
     : null;
 
   // Slot jam 10 menitan (ala Uber): "Sekarang" paling atas, lalu slot
@@ -1038,14 +1230,26 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     const now = new Date();
     let startMin = 0;
     if (isToday) {
-      const buffer = schedMode === "dropoff" && auto.minutes ? auto.minutes + 20 : 40;
+      const buffer = schedMode === "dropoff" && routeMinutes ? routeMinutes + 20 : 40;
       const base = now.getTime() + buffer * 60000;
       const d = new Date(base);
-      startMin = Math.ceil((d.getHours() * 60 + d.getMinutes()) / 10) * 10;
+      // Buffer bisa melewati tengah malam: slot hari ini habis.
+      startMin = toDateInput(d) === dateStr
+        ? Math.ceil((d.getHours() * 60 + d.getMinutes()) / 10) * 10
+        : 24 * 60;
     }
     const slots = [];
     for (let m = startMin; m <= 23 * 60 + 50; m += 10) {
-      slots.push(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
+      const hhmm = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+      // Saring slot yang jam JEMPUTNYA sudah lewat (inspeksi #28):
+      // tiba besok 00:05 durasi 60 menit = jemput hari ini 23:05 —
+      // hanya ditawarkan bila 23:05 itu masih di masa depan.
+      const slotDt = new Date(`${dateStr}T${hhmm}:00`);
+      const pickupDt = schedMode === "dropoff" && routeMinutes
+        ? new Date(slotDt.getTime() - routeMinutes * 60000)
+        : slotDt;
+      if (pickupDt <= now) continue;
+      slots.push(hhmm);
     }
     return slots;
   }
@@ -1074,6 +1278,11 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   function validateStep4() {
     if (svc.comingSoon) return t("order.valSoon");
     if (!step1Ready) return stopsReady ? t("order.valRoute") : t("order.stopsHint");
+    // Rute titik saat ini wajib berhasil (inspeksi #8): order
+    // tidak pernah terkirim dengan jarak lama/contoh.
+    if (!routeOk) {
+      return routeStatus === "failed" ? t("order.valRouteFailed") : t("order.valRouteLoading");
+    }
     if (svc.maxDistanceKm != null && km > svc.maxDistanceKm) {
       return t("order.valDistance").replace("{max}", String(svc.maxDistanceKm));
     }
@@ -1090,6 +1299,9 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
       // bersama ongkir. Tunai/QRIS tetap opsional (bayar tunai ke
       // driver), jadi tidak divalidasi di sini; server menegakkan
       // aturan Saldo sebagai jaring pengaman.
+      if (goodsEstimate !== "" && (!Number.isFinite(Number(goodsEstimate)) || Number(goodsEstimate) < 0)) {
+        return t("order.valGoodsRequired");
+      }
       if (pay === "Saldo Bakulanku") {
         const g = goodsEstimate === "" ? null : Math.round(Number(goodsEstimate));
         if (g == null || !Number.isFinite(g)) return t("order.valGoodsRequired");
@@ -1098,7 +1310,17 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     }
     if (svcId === "tfood") {
       if (!foodMerchantId) return t("order.valFoodMerchant");
+      if (!foodMerchant) return t("order.foodMerchantClosedSelected");
       if (foodCartItems.length === 0) return t("order.valFoodItems");
+      if (foodCartItems.some((it) => it.qty > 99)) return t("order.foodQtyMax");
+      // Order terjadwal dinilai pada jam terjadwalnya, bukan
+      // sekarang (inspeksi #26), dari jam_operasional yang
+      // dikirim API publik. Tanpa jam_operasional (warung lama
+      // tanpa jadwal) statusEfektif mengikuti saklar buka —
+      // batas data API, server tetap memutuskan final.
+      if (when === "scheduled" && schedDt && !statusEfektif(foodMerchant, schedDt).buka) {
+        return t("order.valFoodClosedAtSchedule");
+      }
     }
     if (when === "scheduled" && !step3Ready) return t("order.valSchedule");
     if (who === "other" && !step2Ready) return t("order.valGuest");
@@ -1110,27 +1332,42 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // jarak saat ini. Gagal/503 (mis. migrasi 016 belum jalan) ->
   // sheet tetap tampil memakai pencocokan layanan di klien saja;
   // server memutuskan final saat order dibuat.
+  // Kunci konteks cek voucher: hasil cek hanya berlaku untuk
+  // layanan + jarak + total yang sama persis.
+  const promoCheckKey = `${svcId}|${km == null ? "-" : km}|${total == null ? "-" : total}`;
   async function openPromoSheet() {
     setPromoSheetOpen(true);
+    // Hasil cek lama dibersihkan SEBELUM cek baru berjalan
+    // (inspeksi #25): sheet tidak menampilkan kelayakan/total
+    // dari konteks sebelumnya selama menunggu.
+    const seq = ++promoCheckSeqRef.current;
+    setPromoCheck(null);
+    if (!routeOk) {
+      setPromoChecking(false);
+      return;
+    }
     setPromoChecking(true);
+    const key = promoCheckKey;
     const res = await apiFetch("/promos/validate", {
       method: "POST",
       body: { service_key: svcId, distance_km: Math.round(km * 10) / 10 },
-    });
+    }).catch(() => null);
+    if (promoCheckSeqRef.current !== seq) return;
     setPromoChecking(false);
-    if (res.ok) {
-      setPromoCheck(res.data);
+    if (res && res.ok) {
+      setPromoCheck({ key, data: res.data });
     } else {
-      setPromoCheck({ error: res.error || "unavailable", code: res.data?.code || null });
+      setPromoCheck({ key, error: (res && res.error) || "unavailable", code: res?.data?.code || null });
     }
   }
   // Daftar voucher untuk sheet: gabungkan pencocokan layanan klien
   // + hasil cek server (bila ada). eligible=false -> seksi "Gak
   // tersedia sekarang" beserta alasannya (termasuk minimal order:
   // voucher dengan tarif di bawah minimal masuk seksi ini).
+  const promoCheckCurrent = promoCheck && promoCheck.key === promoCheckKey ? promoCheck : null;
   const promoSheetItems = PROMOS.map((p) => {
-    const serverEntry = promoCheck?.promos?.find((e) => e.promo_id === p.id) || null;
-    const clientApplies = promoAppliesToService(p, svcId) && promoMeetsMinOrder(p, total);
+    const serverEntry = promoCheckCurrent?.data?.promos?.find((e) => e.promo_id === p.id) || null;
+    const clientApplies = total != null && promoAppliesToService(p, svcId) && promoMeetsMinOrder(p, total);
     const serverDiscount = serverEntry && serverEntry.eligible
       ? serverEntry.discount_amount
       : null;
@@ -1151,7 +1388,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     .filter((i) => i.eligible)
     .sort((a, b) => b.discount - a.discount);
   const promoUnavailable = promoSheetItems.filter((i) => !i.eligible);
-  const promoCheckFailed = Boolean(promoCheck?.error);
+  const promoCheckFailed = Boolean(promoCheckCurrent?.error);
 
   async function submitOrder() {
     // Kunci sinkron (Paket B #4): ketuk dua kali sebelum state
@@ -1171,6 +1408,25 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     };
     setErr("");
     setSubmitting(true);
+    // T-Food: muat ulang warung/menu tepat sebelum submit
+    // (inspeksi #26). Warung tutup/menu habis/harga berubah
+    // sesudah muat sebelumnya menghentikan submit ini dengan
+    // pesan jujur + keadaan segar tampil; pelanggan memeriksa
+    // lalu menekan Pesan lagi. Gagal muat ulang juga berhenti —
+    // tidak mengirim berdasarkan daftar basi.
+    if (svcId === "tfood") {
+      const fresh = await reloadFoodMerchants();
+      if (!fresh.ok) {
+        finish();
+        setErr(t("order.foodReloadFailedSubmit"));
+        return;
+      }
+      if (fresh.problem) {
+        finish();
+        setErr(fresh.problem);
+        return;
+      }
+    }
     const isScheduled = when === "scheduled" && schedDt;
     const body = {
       service_type: svc.id,
@@ -1189,7 +1445,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
         lng: st.place.lon,
       })),
       distance_km: Math.round(km * 10) / 10,
-      duration_min: auto.minutes ?? null,
+      duration_min: routeMinutes ?? null,
       payment_method: PAYMENT_VALUE[pay],
       guest_name: who === "other" ? guestName.trim() : null,
       guest_phone: who === "other" ? guestDigits : null,
@@ -1253,9 +1509,14 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
       // Promo warung berubah sejak pratinjau: muat ulang daftar
       // warung/promo supaya badge + total yang terlihat segar,
       // keranjang tetap dipertahankan.
-      if (res.data?.code === "PROMO_UNAVAILABLE") {
-        setFoodMerchants(null);
-        setFoodLoadFailed(false);
+      if (
+        res.data?.code === "PROMO_UNAVAILABLE"
+        || res.data?.code === "MERCHANT_CLOSED"
+        || res.data?.code === "MENU_UNAVAILABLE"
+      ) {
+        // Keadaan warung/menu berubah di server: muat ulang daftar
+        // segar (rekonsiliasi memberi tahu yang tutup/habis).
+        reloadFoodMerchants();
       }
       setErr(friendlyError(res, t));
       return;
@@ -1411,7 +1672,11 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   const whenChipLabel = when === "now"
     ? t("order.whenNow")
     : schedDt
-      ? t("order.whenScheduledAt").replace("{date}", schedDt.toLocaleDateString(locale, { day: "numeric", month: "short" })).replace("{time}", schedTime)
+      // Tanggal + jam JEMPUT sebenarnya (mode tiba lintas tengah
+      // malam: jemput bisa di hari sebelum tanggal tiba).
+      ? t("order.whenScheduledAt")
+          .replace("{date}", schedDt.toLocaleDateString(locale, { day: "numeric", month: "short" }))
+          .replace("{time}", `${String(schedDt.getHours()).padStart(2, "0")}:${String(schedDt.getMinutes()).padStart(2, "0")}`)
       : t("order.whenScheduled");
   const whoChipLabel = who === "me"
     ? t("order.whoMe")
@@ -1419,7 +1684,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
       ? t("order.whoOther").replace("{name}", guestName.trim())
       : t("order.whoOtherFallback");
   const accountName = sessionUser?.name || sessionUser?.email || t("order.accountFallback");
-  const selectedUnavailable = svc.comingSoon || (svc.maxDistanceKm != null && km > svc.maxDistanceKm);
+  const selectedUnavailable = svc.comingSoon || (km != null && svc.maxDistanceKm != null && km > svc.maxDistanceKm);
 
   // Panel order sudah tercipta tapi dispatch gagal (Paket B #4):
   // menggantikan form — pelanggan melihat keadaan ordernya dan
@@ -1467,7 +1732,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             <p>{t("order.sumPickupTime").replace("{value}", formatDateTime(scheduledOrder.when, lang))}</p>
             <p>{t("order.sumPickup").replace("{value}", pickup)}</p>
             <p>{t("order.sumDest").replace("{value}", dest)}</p>
-            <p>{t("order.sumDistance").replace("{value}", routeKm != null ? `${kmText(routeKm)} km` : t("order.sumDistanceEst").replace("{km}", kmText(km)))}{routeMinutes ? ` · ±${routeMinutes} ${t("order.minutesUnit")}` : ""}</p>
+            <p>{t("order.sumDistance").replace("{value}", routeKm != null ? `${kmText(routeKm)} km` : "-")}{routeMinutes ? ` · ±${routeMinutes} ${t("order.minutesUnit")}` : ""}</p>
             <p>{t("order.sumTotal").replace("{value}", rupiah(scheduledOrder.total))}</p>
             <p>{t("order.sumPay").replace("{value}", payLabel(pay))}</p>
             {who === "other" && <p>{t("order.sumPassenger").replace("{value}", `${guestName.trim()} (${guestPhone.trim()})`)}</p>}
@@ -1506,7 +1771,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           <OrderMapPanel
             pickupPlace={pickupPlace}
             destPlace={destPlace}
-            route={route}
+            route={routeGeometry}
             pickMode={null}
             onPickMode={() => {}}
             onPlacePicked={placePicked}
@@ -1602,7 +1867,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             <h2 className="qo-plan-title ui-screen-title">{t("order.planTitle")}</h2>
           </div>
           <div className="qo-plan-fields ui-route-card wz-route-card">
-            <AddressInput variant="uber" label={t("order.pickupLabel")} icon="dot" inputRef={pickupInputRef} ariaLabel={t("order.pickupLabel")} value={pickup} onChange={(v) => { setPickup(v); setPickupPlace(null); }} onSelect={(p) => placePicked("pickup", p)} placeholder={t("order.pickupLabel")}
+            <AddressInput variant="uber" label={t("order.pickupLabel")} icon="dot" inputRef={pickupInputRef} ariaLabel={t("order.pickupLabel")} value={pickup} onChange={(v) => { pickupTouchedRef.current = true; clearRoute(); setPickup(v); setPickupPlace(null); }} onSelect={(p) => placePicked("pickup", p)} placeholder={t("order.pickupLabel")}
               saved={savedPlaces} onSavedSelect={(p) => placePicked("pickup", { label: p.address, short: p.address, lat: p.lat, lon: p.lng })}
               footerRows={[
                 { icon: "pin", label: t("order.pickFromMap"), onClick: () => setMapPicker("pickup") },
@@ -1610,7 +1875,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
               ]}
             />
             <span className="qo-plan-connector" aria-hidden="true" />
-            <AddressInput variant="uber" label={t("order.destLabel")} icon="square" inputRef={destInputRef} ariaLabel={t("order.destLabel")} value={dest} onChange={(v) => { setDest(v); setDestPlace(null); }} onSelect={(p) => placePicked("dest", p)} placeholder={t("order.destPlaceholder")}
+            <AddressInput variant="uber" label={t("order.destLabel")} icon="square" inputRef={destInputRef} ariaLabel={t("order.destLabel")} value={dest} onChange={(v) => { clearRoute(); setDest(v); setDestPlace(null); }} onSelect={(p) => placePicked("dest", p)} placeholder={t("order.destPlaceholder")}
               saved={savedPlaces} onSavedSelect={(p) => placePicked("dest", { label: p.address, short: p.address, lat: p.lat, lon: p.lng })}
               footerRows={[
                 { icon: "pin", label: t("order.pickFromMap"), onClick: () => setMapPicker("dest") },
@@ -1622,7 +1887,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                   inputRef={(el) => { stopInputRefs.current[i] = el; }}
                   ariaLabel={t("order.stopLabel").replace("{n}", String(i + 1))}
                   value={st.text}
-                  onChange={(v) => { setStops((prev) => prev.map((s2, j) => (j === i ? { text: v, place: null } : s2))); }}
+                  onChange={(v) => { clearRoute(); setStops((prev) => prev.map((s2, j) => (j === i ? { text: v, place: null } : s2))); }}
                   onSelect={(pl) => placePicked(`stop:${i}`, pl)}
                   placeholder={t("order.stopPlaceholder")}
                   saved={savedPlaces} onSavedSelect={(pl) => placePicked(`stop:${i}`, { label: pl.address, short: pl.address, lat: pl.lat, lon: pl.lng })}
@@ -1655,10 +1920,10 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             t={t}
           />
           {renderLocateStatus("inline")}
-          {auto.status === "loading" && <p className="sheet-hint">{t("order.calcRoute")}</p>}
-          {auto.status === "ok" && <p className="sheet-hint">{t("order.routeOk").replace("{km}", kmText(auto.km)).replace("{minutes}", String(auto.minutes))}</p>}
-          {auto.status === "failed" && <p className="sheet-hint">{t("order.routeFailed")}</p>}
-          {auto.status === "idle" && <p className="sheet-hint">{t("order.routeIdle")}</p>}
+          {routeStatus === "loading" && <p className="sheet-hint">{t("order.calcRoute")}</p>}
+          {routeOk && <p className="sheet-hint">{t("order.routeOk").replace("{km}", kmText(routeKm)).replace("{minutes}", String(routeMinutes))}</p>}
+          {routeStatus === "failed" && <p className="sheet-hint">{t("order.routeFailed")}</p>}
+          {routeStatus === "idle" && <p className="sheet-hint">{t("order.routeIdle")}</p>}
           {step1Hint && <p className="qo-error" role="alert">{step1Hint}</p>}
           <button type="button" className="ui-cta wz-cta" onClick={goNext} disabled={!step1Ready}>
             <span className="ui-cta-main"><span className="ui-cta-label">{t("common.continue")}</span></span>
@@ -1677,7 +1942,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             <ServiceIcon name="back" size={18} /> {t("common.back")}
           </button>
           <h2 className="qo-sheet-title ui-screen-title">{t("order.scheduleTitle")}</h2>
-          <RouteMini pickup={pickup} dest={dest} km={routeKm} minutes={routeMinutes} loading={auto.status === "loading"} t={t} />
+          <RouteMini pickup={pickup} dest={dest} km={routeKm} minutes={routeMinutes} loading={routeStatus === "loading"} failed={routeStatus === "failed"} t={t} />
           <div className="qo-seg ui-seg wz-seg" role="group" aria-label={t("order.scheduleTitle")}>
             <button type="button" className={when === "now" ? "ui-seg-on" : ""} aria-pressed={when === "now"} onClick={() => { setWhen("now"); setDateOpen(false); setTimeOpen(false); setCalPicker(null); }}>
               {t("order.scheduleNow")}
@@ -1688,7 +1953,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           </div>
           {when === "scheduled" && (
             <>
-              {auto.status === "ok" && (
+              {routeOk && (
                 <div className="qo-seg ui-seg wz-seg" role="group" aria-label={t("order.scheduleKind")}>
                   <button type="button" className={schedMode === "pickup" ? "ui-seg-on" : ""} aria-pressed={schedMode === "pickup"} onClick={() => setSchedMode("pickup")}>{t("order.pickupAt")}</button>
                   <button type="button" className={schedMode === "dropoff" ? "ui-seg-on" : ""} aria-pressed={schedMode === "dropoff"} onClick={() => setSchedMode("dropoff")}>{t("order.arriveAt")}</button>
@@ -1864,6 +2129,13 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                 )}
               </div>
               <p className="sheet-hint">{t("order.scheduleNote")}</p>
+              {schedMode === "dropoff" && schedDt && schedArrivalDt && (
+                <p className="sheet-hint" role="status">
+                  {t("order.schedPickupAt")
+                    .replace("{date}", schedDt.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" }))
+                    .replace("{time}", `${String(schedDt.getHours()).padStart(2, "0")}:${String(schedDt.getMinutes()).padStart(2, "0")}`)}
+                </p>
+              )}
             </>
           )}
           {when === "now" && (
@@ -1931,25 +2203,33 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             <span className="qo-sheet-handle" aria-hidden="true" />
             <span className="qo-sheet-drag-label">{sheetExpanded ? t("order.sheetCollapseHint") : t("order.sheetExpandHint")}</span>
           </button>
-          {auto.status === "loading" && (
-            <p className="sheet-hint">{t("order.loadingFareNote")}</p>
+          {routeStatus === "loading" && (
+            <p className="sheet-hint" role="status">{t("order.loadingFareNote")}</p>
+          )}
+          {routeStatus === "failed" && (
+            <p className="sheet-hint" role="alert">{t("order.routeFailed")}</p>
+          )}
+          {routeStatus === "idle" && (
+            <p className="sheet-hint">{t("order.routeIdle")}</p>
           )}
           {/* Kartu layanan SELALU tampil — tidak menunggu rute selesai
               (dulu: macet di skeleton "Memuat pilihan layanan…" karena
               status rute tidak pernah selesai; lihat perbaikan bug di
               efek rute). Harga kartu & tombol pesan dihitung dari jarak
-              yang sama, jadi keduanya selalu konsisten. Saat rute masih
-              dihitung, tarifnya memakai jarak contoh (diberi label). */}
+              yang sama, jadi keduanya selalu konsisten. Selama rute
+              titik saat ini belum berhasil, kartu tidak menampilkan
+              tarif apa pun (bukan tarif jarak contoh) dan tombol
+              Pesan terkunci (inspeksi #8). */}
           <div className="qo-rides" role="group" aria-label={t("order.chooseService")}>
             {visibleServices.map((s) => {
-              const fare = totalFare(s, km);
-              const overLimit = s.maxDistanceKm != null && km > s.maxDistanceKm;
+              const fare = km == null ? null : totalFare(s, km);
+              const overLimit = km != null && s.maxDistanceKm != null && km > s.maxDistanceKm;
               const unavailable = Boolean(s.comingSoon || overLimit);
               // Voucher terpilih yang berlaku untuk layanan kartu ini
               // DAN memenuhi minimal order pada tarif kartu ini:
               // harga asli DICORET + harga setelah diskon di sampingnya.
               // Tarif kartu di bawah minimal -> harga normal, tanpa coret.
-              const cardPromo = appliedPromo
+              const cardPromo = appliedPromo && fare != null
                 && promoAppliesToService(appliedPromo, s.id)
                 && promoMeetsMinOrder(appliedPromo, fare)
                 ? calculateDiscount(appliedPromo, fare)
@@ -1982,6 +2262,8 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                   <span className="qo-ride-price">
                     {s.comingSoon ? (
                       <small>{t("order.farePending")}</small>
+                    ) : fare == null ? (
+                      <small>{routeStatus === "failed" ? t("order.fareRouteFailed") : t("order.fareRouteLoading")}</small>
                     ) : cardPromo && cardPromo.discount > 0 ? (
                       <>
                         <s className="pv-strike">{rupiah(fare + APP_FEE)}</s> {rupiah(cardPromo.totalAfter + APP_FEE)}
@@ -1997,10 +2279,10 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           </div>
             <div ref={sheetFullRef} className="qo-sheet-full">
 
-          {/* Filter kategori + jarak perkiraan: hanya bila semua layanan
-              tampil (tanpa initialService) dan showOrderOptions aktif.
-              Jarak perkiraan manual hanya saat jarak rute belum terhitung
-              (bila rute sudah ada, jarak memakai rute itu). */}
+          {/* Filter kategori: hanya bila semua layanan tampil
+              (tanpa initialService) dan showOrderOptions aktif.
+              Tidak ada lagi pilihan jarak perkiraan manual —
+              jarak hanya dari rute titik saat ini (inspeksi #8). */}
           {!groupIds && showOrderOptions && (
             <div className="field wz-cat-field">
               <span className="field-label wz-cat-label" id="qo-cat-label">{t("order.categoryLabel")}</span>
@@ -2011,16 +2293,6 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
               </div>
             </div>
           )}
-          {!groupIds && showOrderOptions && auto.status !== "ok" && (
-            <div className="field"><label>{t("order.estDistance")}</label>
-              <div className="chips wz-chips">{DISTANCES.map((d) => (<button type="button" key={d} className={`chip ui-chip${km === d ? " active ui-chip--on" : ""}`} aria-pressed={km === d} onClick={() => setKm(d)}>{d} km</button>))}</div>
-              {auto.status === "failed" && <small className="wz-field-note">{t("order.estDistanceFailed")}</small>}
-            </div>
-          )}
-          {groupIds && auto.status === "failed" && (
-            <p className="sheet-hint">{t("order.groupFailedHint").replace("{km}", kmText(km))}</p>
-          )}
-
           {svcId === "dhemat" && (
             <>
               <p className="sheet-hint">{t("order.dhematHint")}</p>
@@ -2031,7 +2303,16 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             <>
               <div className="field"><label htmlFor="qo-store">{t("order.storeLabel")}</label><input id="qo-store" value={storeName} onChange={(e) => setStoreName(e.target.value)} placeholder={svcId === "tmart" ? t("order.storePlaceholderMart") : t("order.storePlaceholderShop")} /></div>
               <div className="field"><label htmlFor="qo-list">{t("order.listLabel")}</label><textarea id="qo-list" rows={3} value={shoppingList} onChange={(e) => setShoppingList(e.target.value)} placeholder={t("order.listPlaceholder")} /></div>
-              <div className="field"><label htmlFor="qo-goods">{pay === "Saldo Bakulanku" ? t("order.goodsLabelSaldo") : t("order.goodsLabel")}</label><input id="qo-goods" type="number" min={pay === "Saldo Bakulanku" ? "1000" : "0"} value={goodsEstimate} onChange={(e) => setGoodsEstimate(e.target.value)} placeholder={t("order.goodsPlaceholder")} inputMode="numeric" /><small className="wz-field-note">{pay === "Saldo Bakulanku" ? t("order.goodsNoteSaldo") : t("order.goodsNote")}</small></div>
+              <div className="field"><label htmlFor="qo-goods">{pay === "Saldo Bakulanku" ? t("order.goodsLabelSaldo") : t("order.goodsLabel")}</label><input id="qo-goods" type="number" min={pay === "Saldo Bakulanku" ? "1000" : "0"} value={goodsEstimate} onChange={(e) => setGoodsEstimate(e.target.value)} placeholder={t("order.goodsPlaceholder")} inputMode="numeric" /><small className="wz-field-note">{pay === "Saldo Bakulanku" ? t("order.goodsNoteSaldo") : t("order.goodsNote")}</small>
+              {goodsExtra > 0 && bookTotal != null && (
+                <small className="wz-field-note wz-goods-breakdown" role="status">
+                  {t("order.goodsBreakdown")
+                    .replace("{fare}", rupiah(bookTotal - goodsExtra))
+                    .replace("{goods}", rupiah(goodsExtra))
+                    .replace("{total}", rupiah(bookTotal))}
+                </small>
+              )}
+              </div>
             </>
           )}
           {svcId === "tfood" && (
@@ -2039,11 +2320,16 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
               <div className="field">
                 <label htmlFor="qo-food-merchant">{t("order.foodMerchantLabel")}</label>
                 {foodMerchants === null ? (
-                  <p className="sheet-hint">{t("order.foodLoading")}</p>
+                  <p className="sheet-hint" role="status">{t("order.foodLoading")}</p>
                 ) : foodMerchants.length === 0 ? (
-                  <p className="sheet-hint">{foodLoadFailed ? t("order.foodLoadFailed") : t("order.foodNoMerchant")}</p>
+                  <>
+                    <p className="sheet-hint" role={foodLoadFailed ? "alert" : undefined}>{foodLoadFailed ? t("order.foodLoadFailed") : t("order.foodNoMerchant")}</p>
+                    <button type="button" className="wz-food-retry" disabled={foodLoading} onClick={() => reloadFoodMerchants()}>
+                      {foodLoading ? t("order.foodLoading") : t("order.foodRetry")}
+                    </button>
+                  </>
                 ) : (
-                  <select id="qo-food-merchant" value={foodMerchantId} onChange={(e) => { setFoodMerchantId(e.target.value); setFoodCart({}); setFoodReviewsOpen(false); setFoodReviews(null); }}>
+                  <select id="qo-food-merchant" value={foodMerchantId} onChange={(e) => { setFoodMerchantId(e.target.value); foodMerchantIdRef.current = e.target.value; setFoodCart({}); foodCartRef.current = {}; setFoodReviewsOpen(false); setFoodReviews(null); setFoodFreshNote(""); if (e.target.value) reloadFoodMerchants(); }}>
                     <option value="">{t("order.foodMerchantPlaceholder")}</option>
                     {foodMerchants.map((m) => {
                       const bestPercent = Array.isArray(m.promos) && m.promos.length > 0
@@ -2067,6 +2353,25 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                       );
                     })}
                   </select>
+                )}
+                {foodLoading && foodMerchants !== null && foodMerchants.length > 0 && (
+                  <p className="sheet-hint" role="status">{t("order.foodRefreshing")}</p>
+                )}
+                {foodLoadFailed && foodMerchants !== null && foodMerchants.length > 0 && (
+                  <>
+                    <p className="sheet-hint" role="alert">{t("order.foodLoadFailed")}</p>
+                    <button type="button" className="wz-food-retry" disabled={foodLoading} onClick={() => reloadFoodMerchants()}>
+                      {foodLoading ? t("order.foodLoading") : t("order.foodRetry")}
+                    </button>
+                  </>
+                )}
+                {foodFreshNote && <p className="qo-error" role="alert">{foodFreshNote}</p>}
+                {foodMerchant && when === "scheduled" && schedDt && (
+                  <p className="sheet-hint" role="status">
+                    {statusEfektif(foodMerchant, schedDt).buka
+                      ? t("order.foodOpenAtSchedule")
+                      : t("order.valFoodClosedAtSchedule")}
+                  </p>
                 )}
                 {foodMerchant && (foodMerchant.foto_url || foodMerchant.alamat || foodMerchant.jam_buka) && (
                   <div className="wz-merchant-row">
@@ -2201,7 +2506,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                             <span className="wz-food-qty">
                               <button type="button" aria-label={t("order.foodQtyLess").replace("{name}", m.nama)} disabled={qty === 0 || habis} onClick={() => setFoodCart((c) => { const n = { ...c }; if ((n[m.id] || 0) <= 1) delete n[m.id]; else n[m.id] -= 1; return n; })} className="wz-food-qty-btn">−</button>
                               <span aria-live="polite" className="wz-food-qty-num">{habis ? 0 : qty}</span>
-                              <button type="button" aria-label={t("order.foodQtyMore").replace("{name}", m.nama)} disabled={habis} onClick={() => setFoodCart((c) => ({ ...c, [m.id]: (c[m.id] || 0) + 1 }))} className="wz-food-qty-btn">+</button>
+                              <button type="button" aria-label={t("order.foodQtyMore").replace("{name}", m.nama)} disabled={habis || qty >= 99} onClick={() => setFoodCart((c) => ({ ...c, [m.id]: Math.min(99, (c[m.id] || 0) + 1) }))} className="wz-food-qty-btn">+</button>
                             </span>
                           </div>
                         </div>
@@ -2366,7 +2671,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
               {t("order.orderBtnUnavailable").replace("{name}", svc.name)}
             </button>
           ) : (
-            <button type="button" className="btn btn-order qo-book-btn wz-book-btn" onClick={submitOrder} disabled={submitting || !!createdOrder}>
+            <button type="button" className={`btn btn-order qo-book-btn wz-book-btn${!routeOk ? " wz-book-btn--off" : ""}`} onClick={submitOrder} disabled={submitting || !!createdOrder || !routeOk} aria-disabled={!routeOk}>
               {/* Dua baris (Andrea 11 Des 18:54 WIB): baris utama
                   "Pesan <layanan> · Rp<total>", di bawahnya poin
                   dengan logo koin kecil. Poin 0 -> baris poin tidak
@@ -2375,9 +2680,15 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                 <span className="wz-book-main">
                   {submitting
                     ? t("order.submitting")
-                    : t("order.orderBtn").replace("{name}", svc.name).replace("{total}", rupiah(bookTotal))}
+                    : !routeOk
+                      ? routeStatus === "failed"
+                        ? t("order.bookRouteFailed")
+                        : routeStatus === "idle"
+                          ? t("order.bookRouteIdle")
+                          : t("order.bookRouteLoading")
+                      : t("order.orderBtn").replace("{name}", svc.name).replace("{total}", rupiah(bookTotal))}
                 </span>
-                {!submitting && bookPoints > 0 && (
+                {!submitting && routeOk && bookPoints > 0 && (
                   <span className="wz-book-points">
                     <img src="/tinulung-poin.png" alt="" width={16} height={16} aria-hidden="true" />
                     {t("order.orderBtnPointsLine").replace("{points}", bookPoints.toLocaleString(locale))}
@@ -2398,7 +2709,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           initialDate={schedDate}
           initialTime={schedTime}
           schedMode={schedMode}
-          routeMinutes={auto.minutes}
+          routeMinutes={routeMinutes}
           todayStr={todayStr}
           maxDateStr={maxDateStr}
           weekdays={WEEKDAYS}
@@ -2488,11 +2799,18 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             {/* ITEM 17 (11 Des 2026): pill "Punya kode promo?"
                 disembunyikan — belum ada kode promo yang berlaku,
                 voucher dipakai langsung dari daftar di bawah. */}
-            {promoChecking && <p className="sheet-hint">{t("order.voucherChecking")}</p>}
-            {promoCheckFailed && (
+            {/* Selama cek baru berjalan HANYA status cek yang
+                tampil — hasil cek lama tidak ditampilkan
+                (inspeksi #25). Rute belum berhasil: jujur, tanpa
+                daftar voucher bertarif contoh. */}
+            {promoChecking && <p className="sheet-hint" role="status">{t("order.voucherChecking")}</p>}
+            {!promoChecking && !routeOk && (
+              <p className="sheet-hint" role="alert">{routeStatus === "failed" ? t("order.valRouteFailed") : t("order.valRouteLoading")}</p>
+            )}
+            {!promoChecking && routeOk && promoCheckFailed && (
               <p className="sheet-hint">{t("order.voucherCheckFailed")}</p>
             )}
-            {promoAvailable.length > 0 && (
+            {!promoChecking && routeOk && promoAvailable.length > 0 && (
               <>
                 <h3 className="pv-section-title">{t("order.voucherAvailableFor").replace("{service}", svc.name).replace("{variant}", t(`home.variant.${svc.id}`))}</h3>
                 {promoAvailable.map((item, idx) => (
@@ -2506,7 +2824,11 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                         {promoField(item.promo, "serviceLabel")} · {promoField(item.promo, "validity")}
                       </p>
                       <p className="pv-card-price">
-                        {rupiah(total + APP_FEE)} {t("order.voucherStruck")} <strong>{rupiah(item.totalAfter + APP_FEE)}</strong>
+                        {/* Total sheet = yang dibayar: ongkir +
+                            biaya jasa + makanan T-Food/perkiraan
+                            barang; diskon tetap hanya dari ongkir
+                            (inspeksi #25). */}
+                        {rupiah(total + APP_FEE + foodExtra + goodsExtra)} {t("order.voucherStruck")} <strong>{rupiah(item.totalAfter + APP_FEE + foodExtra + goodsExtra)}</strong>
                         {item.discount > 0 && ` · ${t("order.voucherSave")} ${rupiah(item.discount)}`}
                       </p>
                     </div>
@@ -2525,7 +2847,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                 ))}
               </>
             )}
-            {promoUnavailable.length > 0 && (
+            {!promoChecking && routeOk && promoUnavailable.length > 0 && (
               <>
                 <h3 className="pv-section-title">{t("order.voucherUnavailableTitle")}</h3>
                 <p className="pv-section-sub">{t("order.voucherUnavailableSub")}</p>
@@ -2542,7 +2864,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                 ))}
               </>
             )}
-            {promoAvailable.length === 0 && promoUnavailable.length === 0 && !promoChecking && (
+            {promoAvailable.length === 0 && promoUnavailable.length === 0 && !promoChecking && routeOk && (
               <p className="sheet-hint">{t("order.voucherNone")}</p>
             )}
           </div>
@@ -2563,7 +2885,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           <OrderMapPanel
             pickupPlace={pickupPlace}
             destPlace={destPlace}
-            route={route}
+            route={routeGeometry}
             pickMode={mapPicker}
             onPickMode={(m) => { if (m === null) setMapPicker(null); }}
             onPlacePicked={(which, place) => { placePicked(which, place); setMapPicker(null); }}

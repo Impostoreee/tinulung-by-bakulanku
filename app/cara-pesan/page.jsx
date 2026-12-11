@@ -1,4 +1,4 @@
-import { DASHBOARD_URL } from "../lib/fares";
+import { DASHBOARD_URL } from "../lib/services-public";
 import ServiceIcon from "../components/ServiceIcon";
 import { getServerLang } from "../lib/i18n/server";
 import { t } from "../lib/i18n/index";

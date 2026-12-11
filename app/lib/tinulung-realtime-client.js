@@ -27,6 +27,15 @@
 // dicoba refresh sekali lalu otorisasi diulang.
 // pusher-js dimuat dari CDN resmi (js.pusher.com) secara malas — pola
 // yang sama seperti MapLibre di DriverTracker; tanpa dependensi npm baru.
+//
+// SATU KONEKSI PER ORDER (inspeksi 11 Des 2026 temuan 15): beberapa
+// komponen di layar yang sama (peta trip DriverTracker + OrderChat)
+// sama-sama memakai hook ini untuk order yang sama — dulu masing-masing
+// membuka koneksi Pusher / polling sendiri. Kini koneksi dibagi lewat
+// registry per orderId dengan refcount: pelanggan pertama membuka
+// koneksi, pelanggan berikutnya menumpang, koneksi ditutup saat
+// pelanggan terakhir lepas. Interval polling = yang tercepat di antara
+// pelanggan. API hook tidak berubah untuk pemanggil.
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, CHAT_POLL_MS } from "./tinulung-api";
 
@@ -91,6 +100,231 @@ function isFiniteCoord(v) {
   return Number.isFinite(Number(v));
 }
 
+// --- Registry koneksi bersama per order ---
+const sharedConnections = new Map();
+
+function broadcastState(conn) {
+  for (const sub of conn.subscribers) {
+    sub.setTransport(conn.transport);
+    sub.setConnected(conn.connected);
+    sub.setRealtimeAvailable(conn.realtimeAvailable);
+  }
+}
+
+function setConnState(conn, patch) {
+  Object.assign(conn, patch);
+  broadcastState(conn);
+}
+
+// Satu event (bentuk sama dari WS maupun polling) -> callback semua
+// pelanggan yang pas. Lokasi/status yang sama tidak diteruskan dua
+// kali (dedupe updated_at / status terakhir per koneksi).
+function dispatchEvent(conn, ev) {
+  if (!ev || typeof ev !== "object") return;
+  const subs = [...conn.subscribers];
+  if (ev.event === "chat:message" && ev.message) {
+    if (ev.at) conn.cursor = maxIso(conn.cursor, ev.at);
+    for (const sub of subs) sub.callbacksRef.current.onChatMessage?.(ev.message);
+  } else if (ev.event === "order:status" && ev.status) {
+    if (ev.at) conn.cursor = maxIso(conn.cursor, ev.at);
+    if (ev.status !== conn.lastStatus) {
+      conn.lastStatus = ev.status;
+      for (const sub of subs) {
+        sub.callbacksRef.current.onOrderStatus?.({
+          status: ev.status,
+          version: ev.version ?? null,
+          updated_at: ev.updated_at ?? ev.at ?? null,
+        });
+      }
+    }
+  } else if (ev.event === "location:update" && ev.location) {
+    const loc = ev.location;
+    if (ev.at) conn.cursor = maxIso(conn.cursor, ev.at);
+    if (loc.updated_at) {
+      if (loc.updated_at === conn.lastLocationAt) return;
+      conn.lastLocationAt = loc.updated_at;
+    }
+    if (isFiniteCoord(loc.lat) && isFiniteCoord(loc.lng)) {
+      const payload = {
+        lat: Number(loc.lat),
+        lng: Number(loc.lng),
+        bearing: Number.isFinite(Number(loc.bearing)) ? Number(loc.bearing) : null,
+        updated_at: loc.updated_at ?? null,
+        freshness: loc.freshness ?? null,
+        gps_age_seconds: loc.gps_age_seconds ?? null,
+      };
+      for (const sub of subs) sub.callbacksRef.current.onLocation?.(payload);
+    }
+  }
+}
+
+// Polling cerdas: hanya event sejak cursor terakhir; snapshot
+// status + driver_location di respons dipakai sebagai catch-up bila
+// outbox belum ada / event terlewat (dedupe oleh state koneksi).
+async function pollOnce(conn) {
+  if (conn.closed) return;
+  const since = conn.cursor ? `?since=${encodeURIComponent(conn.cursor)}` : "";
+  const r = await apiFetch(`/orders/${conn.orderId}/events${since}`);
+  if (conn.closed || !r.ok) return;
+  const list = Array.isArray(r.data?.events) ? r.data.events : [];
+  for (const ev of list) {
+    if (ev.id) {
+      if (conn.seen.has(ev.id)) continue;
+      conn.seen.add(ev.id);
+      if (conn.seen.size > MAX_SEEN_EVENT_IDS) {
+        conn.seen.delete(conn.seen.values().next().value);
+      }
+    }
+    if (ev.created_at) conn.cursor = maxIso(conn.cursor, ev.created_at);
+    dispatchEvent(conn, ev);
+  }
+  const dl = r.data?.driver_location;
+  if (
+    dl &&
+    isFiniteCoord(dl.lat) &&
+    isFiniteCoord(dl.lng) &&
+    dl.updated_at &&
+    dl.updated_at !== conn.lastLocationAt
+  ) {
+    conn.lastLocationAt = dl.updated_at;
+    const payload = {
+      lat: Number(dl.lat),
+      lng: Number(dl.lng),
+      bearing: Number.isFinite(Number(dl.bearing)) ? Number(dl.bearing) : null,
+      updated_at: dl.updated_at,
+      freshness: dl.freshness ?? null,
+      gps_age_seconds: dl.gps_age_seconds ?? null,
+    };
+    for (const sub of [...conn.subscribers]) {
+      sub.callbacksRef.current.onLocation?.(payload);
+    }
+  }
+  if (r.data?.status && r.data.status !== conn.lastStatus) {
+    conn.lastStatus = r.data.status;
+    for (const sub of [...conn.subscribers]) {
+      sub.callbacksRef.current.onOrderStatus?.({
+        status: r.data.status,
+        version: r.data?.version ?? null,
+        updated_at: r.data?.updated_at ?? null,
+      });
+    }
+  }
+}
+
+function startPolling(conn) {
+  if (conn.closed || conn.polling) return;
+  conn.polling = true;
+  setConnState(conn, { transport: "polling", connected: false });
+  pollOnce(conn);
+  conn.pollTimer = setInterval(() => pollOnce(conn), conn.pollIntervalMs);
+}
+
+function stopPolling(conn) {
+  conn.polling = false;
+  if (conn.pollTimer) {
+    clearInterval(conn.pollTimer);
+    conn.pollTimer = null;
+  }
+}
+
+// Pelanggan baru bisa meminta interval lebih cepat (chat 5 dtk vs
+// tracker 10 dtk): pakai yang tercepat; bila polling sudah jalan
+// dengan interval lebih lambat, mulai ulang timernya.
+function refreshPollInterval(conn) {
+  const fastest = Math.min(
+    ...[...conn.subscribers].map((sub) => sub.pollIntervalMs),
+  );
+  if (!Number.isFinite(fastest) || fastest === conn.pollIntervalMs) return;
+  conn.pollIntervalMs = fastest;
+  if (conn.polling) {
+    stopPolling(conn);
+    startPolling(conn);
+  }
+}
+
+async function setupConnection(conn) {
+  setConnState(conn, { transport: "connecting" });
+  const cfg = await apiFetch("/realtime/config");
+  if (conn.closed) return;
+  setConnState(conn, { realtimeAvailable: Boolean(cfg.ok && cfg.data?.enabled) });
+  const pusherCfg = cfg.ok ? cfg.data?.pusher : null;
+  if (!pusherCfg?.key) {
+    startPolling(conn);
+    return;
+  }
+  let PusherLib;
+  try {
+    PusherLib = await loadPusherJs();
+  } catch {
+    if (!conn.closed) startPolling(conn);
+    return;
+  }
+  if (conn.closed) return;
+  try {
+    conn.pusher = new PusherLib(pusherCfg.key, {
+      cluster: pusherCfg.cluster || "ap1",
+      forceTLS: true,
+      authorizer: (ch) => ({
+        authorize: (socketId, callback) => {
+          authorizeChannel(socketId, ch.name, conn.refreshedRef)
+            .then((data) => callback(false, data))
+            .catch((err) => callback(true, err));
+        },
+      }),
+    });
+  } catch {
+    if (!conn.closed) startPolling(conn);
+    return;
+  }
+  conn.channel = conn.pusher.subscribe(`private-order-${conn.orderId}`);
+  conn.channel.bind("pusher:subscription_succeeded", () => {
+    if (conn.closed) return;
+    stopPolling(conn);
+    setConnState(conn, { transport: "websocket", connected: true });
+    pollOnce(conn); // kejar event yang terlewat selama connect
+  });
+  conn.channel.bind("pusher:subscription_error", () => {
+    if (!conn.closed) startPolling(conn);
+  });
+  conn.channel.bind("chat:message", (data) => {
+    if (!conn.closed) dispatchEvent(conn, { event: "chat:message", ...(data || {}) });
+  });
+  conn.channel.bind("order:status", (data) => {
+    if (!conn.closed) dispatchEvent(conn, { event: "order:status", ...(data || {}) });
+  });
+  conn.channel.bind("location:update", (data) => {
+    if (!conn.closed) dispatchEvent(conn, { event: "location:update", ...(data || {}) });
+  });
+  conn.pusher.connection.bind("disconnected", () => {
+    if (!conn.closed) {
+      setConnState(conn, { connected: false });
+      startPolling(conn);
+    }
+  });
+  // Bila WS tidak tersambung dalam 8 detik, polling dulu — WS yang
+  // berhasil connect belakangan tetap mengambil alih (subscription
+  // succeeded menghentikan polling).
+  conn.watchdog = setTimeout(() => {
+    if (!conn.closed && !conn.connected) startPolling(conn);
+  }, WS_CONNECT_TIMEOUT_MS);
+}
+
+function teardownConnection(conn) {
+  conn.closed = true;
+  stopPolling(conn);
+  if (conn.watchdog) clearTimeout(conn.watchdog);
+  try {
+    if (conn.channel) conn.channel.unbind_all();
+  } catch {
+    /* abaikan */
+  }
+  try {
+    if (conn.pusher) conn.pusher.disconnect();
+  } catch {
+    /* abaikan */
+  }
+}
+
 export function useTinulungRealtime({
   orderId,
   enabled = true,
@@ -104,214 +338,57 @@ export function useTinulungRealtime({
   const [realtimeAvailable, setRealtimeAvailable] = useState(false);
   const callbacksRef = useRef({});
   callbacksRef.current = { onChatMessage, onOrderStatus, onLocation };
-  const seenRef = useRef(new Set());
-  const cursorRef = useRef(null); // ISO event terakhir yang sudah diproses
-  const lastLocationAtRef = useRef(null);
-  const lastStatusRef = useRef(null);
-  const connectedRef = useRef(false);
-
-  // Satu event (bentuk sama dari WS maupun polling) -> callback yang pas.
-  // Lokasi/status yang sama tidak diteruskan dua kali (dedupe updated_at).
-  function dispatchEvent(ev) {
-    if (!ev || typeof ev !== "object") return;
-    const cb = callbacksRef.current;
-    if (ev.event === "chat:message" && ev.message) {
-      if (ev.at) cursorRef.current = maxIso(cursorRef.current, ev.at);
-      cb.onChatMessage?.(ev.message);
-    } else if (ev.event === "order:status" && ev.status) {
-      if (ev.at) cursorRef.current = maxIso(cursorRef.current, ev.at);
-      if (ev.status !== lastStatusRef.current) {
-        lastStatusRef.current = ev.status;
-        cb.onOrderStatus?.({
-          status: ev.status,
-          version: ev.version ?? null,
-          updated_at: ev.updated_at ?? ev.at ?? null,
-        });
-      }
-    } else if (ev.event === "location:update" && ev.location) {
-      const loc = ev.location;
-      if (ev.at) cursorRef.current = maxIso(cursorRef.current, ev.at);
-      if (loc.updated_at) {
-        if (loc.updated_at === lastLocationAtRef.current) return;
-        lastLocationAtRef.current = loc.updated_at;
-      }
-      if (isFiniteCoord(loc.lat) && isFiniteCoord(loc.lng)) {
-        cb.onLocation?.({
-          lat: Number(loc.lat),
-          lng: Number(loc.lng),
-          bearing: Number.isFinite(Number(loc.bearing)) ? Number(loc.bearing) : null,
-          updated_at: loc.updated_at ?? null,
-          freshness: loc.freshness ?? null,
-          gps_age_seconds: loc.gps_age_seconds ?? null,
-        });
-      }
-    }
-  }
-
-  // Polling cerdas: hanya event sejak cursor terakhir; snapshot
-  // status + driver_location di respons dipakai sebagai catch-up bila
-  // outbox belum ada / event terlewat (dedupe oleh ref di atas).
-  async function pollOnce() {
-    if (!orderId) return;
-    const since = cursorRef.current ? `?since=${encodeURIComponent(cursorRef.current)}` : "";
-    const r = await apiFetch(`/orders/${orderId}/events${since}`);
-    if (!r.ok) return;
-    const list = Array.isArray(r.data?.events) ? r.data.events : [];
-    for (const ev of list) {
-      if (ev.id) {
-        if (seenRef.current.has(ev.id)) continue;
-        seenRef.current.add(ev.id);
-        if (seenRef.current.size > MAX_SEEN_EVENT_IDS) {
-          seenRef.current.delete(seenRef.current.values().next().value);
-        }
-      }
-      if (ev.created_at) cursorRef.current = maxIso(cursorRef.current, ev.created_at);
-      dispatchEvent(ev);
-    }
-    const cb = callbacksRef.current;
-    const dl = r.data?.driver_location;
-    if (
-      dl &&
-      isFiniteCoord(dl.lat) &&
-      isFiniteCoord(dl.lng) &&
-      dl.updated_at &&
-      dl.updated_at !== lastLocationAtRef.current
-    ) {
-      lastLocationAtRef.current = dl.updated_at;
-      cb.onLocation?.({
-        lat: Number(dl.lat),
-        lng: Number(dl.lng),
-        bearing: Number.isFinite(Number(dl.bearing)) ? Number(dl.bearing) : null,
-        updated_at: dl.updated_at,
-        freshness: dl.freshness ?? null,
-        gps_age_seconds: dl.gps_age_seconds ?? null,
-      });
-    }
-    if (r.data?.status && r.data.status !== lastStatusRef.current) {
-      lastStatusRef.current = r.data.status;
-      cb.onOrderStatus?.({
-        status: r.data.status,
-        version: r.data?.version ?? null,
-        updated_at: r.data?.updated_at ?? null,
-      });
-    }
-  }
 
   useEffect(() => {
     if (!orderId || !enabled) {
       setTransport("off");
       setConnected(false);
-      connectedRef.current = false;
-      return;
+      return undefined;
     }
-    let cancelled = false;
-    let pusher = null;
-    let channel = null;
-    let pollTimer = null;
-    let watchdog = null;
-    let polling = false;
-    const refreshedRef = { current: false };
-
-    function startPolling() {
-      if (cancelled || polling) return;
-      polling = true;
-      setTransport("polling");
-      setConnected(false);
-      connectedRef.current = false;
-      pollOnce();
-      pollTimer = setInterval(pollOnce, pollIntervalMs);
+    let conn = sharedConnections.get(orderId);
+    if (!conn) {
+      conn = {
+        orderId,
+        subscribers: new Set(),
+        transport: "off",
+        connected: false,
+        realtimeAvailable: false,
+        seen: new Set(),
+        cursor: null,
+        lastLocationAt: null,
+        lastStatus: null,
+        pollIntervalMs,
+        polling: false,
+        pollTimer: null,
+        watchdog: null,
+        pusher: null,
+        channel: null,
+        refreshedRef: { current: false },
+        closed: false,
+      };
+      sharedConnections.set(orderId, conn);
     }
-    function stopPolling() {
-      polling = false;
-      if (pollTimer) {
-        clearInterval(pollTimer);
-        pollTimer = null;
-      }
-    }
-
-    async function setup() {
-      setTransport("connecting");
-      const cfg = await apiFetch("/realtime/config");
-      if (cancelled) return;
-      setRealtimeAvailable(Boolean(cfg.ok && cfg.data?.enabled));
-      const pusherCfg = cfg.ok ? cfg.data?.pusher : null;
-      if (!pusherCfg?.key) {
-        startPolling();
-        return;
-      }
-      let PusherLib;
-      try {
-        PusherLib = await loadPusherJs();
-      } catch {
-        if (!cancelled) startPolling();
-        return;
-      }
-      if (cancelled) return;
-      try {
-        pusher = new PusherLib(pusherCfg.key, {
-          cluster: pusherCfg.cluster || "ap1",
-          forceTLS: true,
-          authorizer: (ch) => ({
-            authorize: (socketId, callback) => {
-              authorizeChannel(socketId, ch.name, refreshedRef)
-                .then((data) => callback(false, data))
-                .catch((err) => callback(true, err));
-            },
-          }),
-        });
-      } catch {
-        if (!cancelled) startPolling();
-        return;
-      }
-      channel = pusher.subscribe(`private-order-${orderId}`);
-      channel.bind("pusher:subscription_succeeded", () => {
-        if (cancelled) return;
-        stopPolling();
-        setTransport("websocket");
-        setConnected(true);
-        connectedRef.current = true;
-        pollOnce(); // kejar event yang terlewat selama connect
-      });
-      channel.bind("pusher:subscription_error", () => {
-        if (!cancelled) startPolling();
-      });
-      channel.bind("chat:message", (data) => {
-        if (!cancelled) dispatchEvent({ event: "chat:message", ...(data || {}) });
-      });
-      channel.bind("order:status", (data) => {
-        if (!cancelled) dispatchEvent({ event: "order:status", ...(data || {}) });
-      });
-      channel.bind("location:update", (data) => {
-        if (!cancelled) dispatchEvent({ event: "location:update", ...(data || {}) });
-      });
-      pusher.connection.bind("disconnected", () => {
-        if (!cancelled) {
-          setConnected(false);
-          connectedRef.current = false;
-          startPolling();
-        }
-      });
-      // Bila WS tidak tersambung dalam 8 detik, polling dulu — WS yang
-      // berhasil connect belakangan tetap mengambil alih (subscription
-      // succeeded menghentikan polling).
-      watchdog = setTimeout(() => {
-        if (!cancelled && !connectedRef.current) startPolling();
-      }, WS_CONNECT_TIMEOUT_MS);
-    }
-    setup();
+    const sub = {
+      callbacksRef,
+      setTransport,
+      setConnected,
+      setRealtimeAvailable,
+      pollIntervalMs,
+    };
+    conn.subscribers.add(sub);
+    // Samakan state pelanggan baru dengan koneksi yang sudah jalan.
+    setTransport(conn.transport);
+    setConnected(conn.connected);
+    setRealtimeAvailable(conn.realtimeAvailable);
+    refreshPollInterval(conn);
+    if (conn.subscribers.size === 1) setupConnection(conn);
     return () => {
-      cancelled = true;
-      stopPolling();
-      if (watchdog) clearTimeout(watchdog);
-      try {
-        if (channel) channel.unbind_all();
-      } catch {
-        /* abaikan */
-      }
-      try {
-        if (pusher) pusher.disconnect();
-      } catch {
-        /* abaikan */
+      conn.subscribers.delete(sub);
+      if (conn.subscribers.size === 0) {
+        sharedConnections.delete(orderId);
+        teardownConnection(conn);
+      } else {
+        refreshPollInterval(conn);
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

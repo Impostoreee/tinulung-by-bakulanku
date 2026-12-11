@@ -9,12 +9,23 @@
 // Bila trip sudah selesai/batal: hanya status akhirnya, tanpa posisi
 // live. Bila token tidak dikenal/dicabut/kedaluwarsa: pesan tidak
 // berlaku (tanpa membedakan penyebabnya).
+//
+// GARIS RUTE + KESEGARAN + KAMERA (inspeksi 11 Des 2026 temuan 17/18):
+// garis rute jemput→tujuan dari geometri rute jalan TomTom (sekali per
+// titik, bukan per polling; gagal routing = garis lurus antar titik
+// yang ada). Lencana kesegaran posisi driver tampil dari data server
+// (freshness + last_location_at). ETA dari posisi basi (>60 dtk)
+// diberi tanda umur posisi; >=300 dtk angka ETA tidak ditampilkan.
+// Kamera peta tidak ter-reset polling 10 detik (preserveCamera) —
+// hanya fit pertama / saat status trip berubah.
 "use client";
 
-import { use, useCallback, useEffect, useRef, useState } from "react";
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch } from "../../lib/tinulung-api";
 import { useLanguage } from "../../components/LanguageProvider";
 import TomTomMap from "../../components/TomTomMap";
+import FreshnessBadge from "../../components/FreshnessBadge";
+import { routeVia, isTomTomConfigured } from "../../lib/tomtom";
 
 // Jarak lurus (haversine) untuk perkiraan waktu sampai driver —
 // 30 km/jam = 500 m/menit, konstanta yang sama dengan dispatch dan
@@ -39,6 +50,8 @@ export default function TrackTripPage({ params }) {
   const [state, setState] = useState("loading"); // loading | invalid | ready
   const [trip, setTrip] = useState(null);
   const timerRef = useRef(null);
+  const [fetchedRoute, setFetchedRoute] = useState(null);
+  const [nowTick, setNowTick] = useState(() => Date.now());
 
   const load = useCallback(async () => {
     const r = await apiFetch(`/track/${encodeURIComponent(token)}`);
@@ -66,12 +79,60 @@ export default function TrackTripPage({ params }) {
   const driverPos = trip?.driver_location
     ? { lat: Number(trip.driver_location.lat), lng: Number(trip.driver_location.lng) }
     : null;
-  const pickup = trip?.pickup?.lat != null && trip?.pickup?.lng != null
-    ? { lat: Number(trip.pickup.lat), lon: Number(trip.pickup.lng), label: trip.pickup.address || t("dash.map.pickupLabel") }
-    : null;
-  const dest = trip?.destination?.lat != null && trip?.destination?.lng != null
-    ? { lat: Number(trip.destination.lat), lon: Number(trip.destination.lng), label: trip.destination.address || t("dash.map.destLabel") }
-    : null;
+  // Objek titik dimemo per nilai koordinat: polling 10 detik tidak
+  // membuat identitas baru yang menggambar ulang seluruh peta.
+  const pickupLat = trip?.pickup?.lat != null ? Number(trip.pickup.lat) : null;
+  const pickupLng = trip?.pickup?.lng != null ? Number(trip.pickup.lng) : null;
+  const destLat = trip?.destination?.lat != null ? Number(trip.destination.lat) : null;
+  const destLng = trip?.destination?.lng != null ? Number(trip.destination.lng) : null;
+  const pickup = useMemo(
+    () =>
+      pickupLat != null && pickupLng != null
+        ? { lat: pickupLat, lon: pickupLng, label: trip?.pickup?.address || t("dash.map.pickupLabel") }
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pickupLat, pickupLng],
+  );
+  const dest = useMemo(
+    () =>
+      destLat != null && destLng != null
+        ? { lat: destLat, lon: destLng, label: trip?.destination?.address || t("dash.map.destLabel") }
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [destLat, destLng],
+  );
+  const onlineDrivers = useMemo(
+    () =>
+      driverPos
+        ? [{ lat: driverPos.lat, lng: driverPos.lng, vehicle_type: trip?.driver?.vehicle_type }]
+        : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [driverPos?.lat, driverPos?.lng, trip?.driver?.vehicle_type],
+  );
+  const route = useMemo(() => {
+    if (fetchedRoute && fetchedRoute.length > 1) return fetchedRoute;
+    if (pickup && dest) return [[pickup.lat, pickup.lon], [dest.lat, dest.lon]];
+    return null;
+  }, [fetchedRoute, pickup, dest]);
+
+  // Geometri rute jalan asli jemput→tujuan, sekali per kombinasi titik.
+  useEffect(() => {
+    if (!pickup || !dest || !isTomTomConfigured()) return undefined;
+    let cancelled = false;
+    routeVia([pickup, dest])
+      .then((r) => {
+        if (!cancelled && r?.geometry?.length > 1) setFetchedRoute(r.geometry);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [pickup, dest]);
+
+  // Umur posisi menua mengikuti waktu nyata di antara polling.
+  useEffect(() => {
+    if (!trip?.live) return undefined;
+    const timer = setInterval(() => setNowTick(Date.now()), 10000);
+    return () => clearInterval(timer);
+  }, [trip?.live]);
 
   // ETA: menuju jemput saat ASSIGNED, menuju tujuan saat IN_TRIP.
   const etaTarget =
@@ -80,6 +141,21 @@ export default function TrackTripPage({ params }) {
     driverPos && etaTarget
       ? Math.max(1, Math.ceil(haversineM(driverPos.lat, driverPos.lng, etaTarget.lat, etaTarget.lon) / 500))
       : null;
+  // Umur posisi driver dari server (last_location_at): >60 dtk basi
+  // (ETA diberi tanda), >=300 dtk kedaluwarsa (tanpa angka ETA).
+  const posUpdatedAt =
+    trip?.driver_location?.last_location_at || trip?.driver_location?.updated_at || null;
+  const posAgeSec = posUpdatedAt
+    ? Math.max(0, Math.round((nowTick - new Date(posUpdatedAt).getTime()) / 1000))
+    : null;
+  const etaStale = posAgeSec != null && posAgeSec > 60 && posAgeSec < 300;
+  const etaExpired = posAgeSec != null && posAgeSec >= 300;
+  const posAgeText =
+    posAgeSec == null
+      ? ""
+      : posAgeSec < 120
+        ? t("dash.tracker.posAgeSec").replace("{sec}", String(posAgeSec))
+        : t("dash.tracker.posAgeMin").replace("{min}", String(Math.floor(posAgeSec / 60)));
 
   const serviceLabel = [trip?.service_type, trip?.variant].filter(Boolean).join(" ");
   const driverLine = trip?.driver
@@ -134,12 +210,11 @@ export default function TrackTripPage({ params }) {
               <TomTomMap
                 pickup={pickup}
                 dest={dest}
+                route={route}
                 height={320}
-                onlineDrivers={
-                  driverPos
-                    ? [{ lat: driverPos.lat, lng: driverPos.lng, vehicle_type: trip.driver?.vehicle_type }]
-                    : []
-                }
+                preserveCamera
+                cameraKey={trip.status}
+                onlineDrivers={onlineDrivers}
               />
             </div>
           )}
@@ -148,17 +223,34 @@ export default function TrackTripPage({ params }) {
             <div className="ui-handle" aria-hidden="true" />
             <div className="lc-status-row">
               <h2 className="lc-status-title">{statusText}</h2>
-              {trip.live && etaMinutes != null && (
+              {trip.live && etaMinutes != null && !etaExpired && (
                 <span className="lc-eta">
                   {trip.status === "IN_TRIP"
                     ? t("dash.tracker.etaDest").replace("{n}", String(etaMinutes))
                     : t("dash.tracker.etaPickup").replace("{n}", String(etaMinutes))}
+                  {etaStale
+                    ? ` · ${t("dash.tracker.etaStaleNote").replace("{age}", posAgeText)}`
+                    : ""}
+                </span>
+              )}
+              {trip.live && etaMinutes != null && etaExpired && (
+                <span className="lc-eta lc-eta--stale">
+                  {t("dash.tracker.etaStaleExpired").replace("{age}", posAgeText)}
                 </span>
               )}
               {trip.live && !driverPos && (
                 <span className="ui-meta">{t("dash.share.trackWaitingLoc")}</span>
               )}
             </div>
+
+            {trip.live && driverPos && (
+              <div className="lc-fresh-row">
+                <FreshnessBadge
+                  updatedAt={posUpdatedAt}
+                  serverFreshness={trip.driver_location?.freshness || null}
+                />
+              </div>
+            )}
 
             {(trip.pickup?.address || trip.destination?.address) && (
               <div className="lc-route">

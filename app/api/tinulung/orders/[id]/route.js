@@ -25,8 +25,11 @@
 // dan diterbitkan sebagai event realtime `order:status` (best-effort;
 // gagal publish tidak menggagalkan transisi).
 // Transisi ke COMPLETED memberi poin ke pelanggan (+1 per Rp1.000 total
-// tarif, idempotent per order) — juga best-effort: gagal catat poin
-// tidak menggagalkan transisi.
+// tarif, idempotent per order) di dalam SAVEPOINT: gagal catat poin
+// tidak menggagalkan transisi DAN tidak membatalkan transaksi
+// (settle/log tetap jalan). Poin yang terlewat tidak hilang —
+// GET /points merekonsiliasi order COMPLETED tanpa entri poin
+// (inspeksi 22).
 // Catatan: PATCH ke CANCELLED memakai cancelOrderInTx yang sama
 // dengan POST /orders/[id]/cancel, jadi refund Saldo + voucher
 // kembali berlaku juga di sini (komentar lama yang bilang tidak
@@ -329,14 +332,22 @@ export async function PATCH(request, context) {
           error: fail(serverErr(lang, "srv.order.version_conflict"), 409, "VERSION_CONFLICT"),
         };
       }
-      // Order SELESAI -> beri poin ke pelanggan (best-effort: tabel poin
-      // belum ada / gagal catat tidak boleh menggagalkan transisi —
-      // order tetap COMPLETED).
+      // Order SELESAI -> beri poin ke pelanggan di dalam SAVEPOINT
+      // (inspeksi 22): tanpa savepoint, error DB saat catat poin
+      // membatalkan SELURUH transaksi Postgres sehingga settle/log
+      // sesudahnya ikut gagal; error non-DB sebaliknya hilang
+      // diam-diam. Dengan savepoint transisi tetap sah, dan poin
+      // yang terlewat dicatat ulang oleh rekonsiliasi GET /points
+      // (idempoten per order) — tidak hilang, tidak dobel.
       if (toStatus === "COMPLETED") {
+        await client.query("SAVEPOINT award_order_points");
         try {
           await awardOrderPoints(client, updated.rows[0]);
+          await client.query("RELEASE SAVEPOINT award_order_points");
         } catch (err) {
-          console.error("[tinulung] gagal memberi poin order", id, err.message);
+          await client.query("ROLLBACK TO SAVEPOINT award_order_points").catch(() => {});
+          await client.query("RELEASE SAVEPOINT award_order_points").catch(() => {});
+          console.error("[tinulung] gagal memberi poin order, direkonsiliasi GET /points", id, err.message);
         }
       }
       // Order SELESAI + bayar Saldo di awal (Andrea 11 Des 2026): pelanggan

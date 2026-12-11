@@ -25,27 +25,48 @@ function parseMin(hhmm) {
 function toHHMM(min) {
   return `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 }
+// Normalisasi menit yang bisa negatif / melewati tengah malam
+// (jemput = tiba dini hari - durasi, inspeksi #28) ke 0..1439.
+function normMin(min) {
+  return ((min % 1440) + 1440) % 1440;
+}
 // "04:20" (format 12 jam, 2 digit) untuk label roda.
 function fmt12(min) {
-  const h24 = Math.floor(min / 60) % 24;
+  const m = normMin(min);
+  const h24 = Math.floor(m / 60);
   const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-  return `${String(h12).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+  return `${String(h12).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 }
 function periodOf(min) {
-  return Math.floor(min / 60) % 24 < 12 ? "AM" : "PM";
+  return Math.floor(normMin(min) / 60) < 12 ? "AM" : "PM";
 }
 // Slot untuk satu tanggal: hari ini mulai ~40 menit dari sekarang
 // (mode "tiba": durasi rute + 20 menit supaya jam jemputnya masih
 // di masa depan); tanggal lain mulai 00:00.
-function slotsForDate(dateStr, todayStr, mode, routeMinutes) {
+export function slotsForDate(dateStr, todayStr, mode, routeMinutes) {
   let startMin = 0;
   if (dateStr === todayStr) {
     const buffer = mode === "dropoff" && routeMinutes ? routeMinutes + 20 : BUFFER_MIN;
     const base = new Date(Date.now() + buffer * 60000);
-    startMin = Math.ceil((base.getHours() * 60 + base.getMinutes()) / SLOT_STEP) * SLOT_STEP;
+    // Buffer melewati tengah malam = slot hari ini habis.
+    startMin = toISODate(base) === dateStr
+      ? Math.ceil((base.getHours() * 60 + base.getMinutes()) / SLOT_STEP) * SLOT_STEP
+      : 24 * 60;
   }
+  const now = Date.now();
   const slots = [];
-  for (let m = startMin; m <= 23 * 60 + 55; m += SLOT_STEP) slots.push(m);
+  for (let m = startMin; m <= 23 * 60 + 55; m += SLOT_STEP) {
+    // Slot hanya ditawarkan bila JAM JEMPUTNYA masih di masa
+    // depan (inspeksi #28): tiba besok 00:05 durasi 60 menit =
+    // jemput hari ini 23:05 — ditolak bila 23:05 sudah lewat,
+    // bukan ditampilkan sebagai jemput negatif.
+    const slotDt = new Date(`${dateStr}T${toHHMM(m)}:00`);
+    const pickupDt = mode === "dropoff" && routeMinutes
+      ? new Date(slotDt.getTime() - routeMinutes * 60000)
+      : slotDt;
+    if (pickupDt.getTime() <= now) continue;
+    slots.push(m);
+  }
   return slots;
 }
 
@@ -192,8 +213,23 @@ export default function ScheduleSheet({
 
   // Mode "tiba": roda memilih jam TIBA, kotak estimasi menampilkan
   // jam JEMPUT (= jam tiba - durasi rute). Mode jemput: keduanya sama.
+  // Jemput bisa jatuh di hari SEBELUM tanggal tiba (lintas tengah
+  // malam): label hari + jamnya dihitung dari tanggal jemput
+  // sebenarnya, bukan menit negatif (inspeksi #28).
   const pickupMin = slotMin == null ? null
     : schedMode === "dropoff" && routeMinutes ? slotMin - routeMinutes : slotMin;
+  const pickupDateStr = pickupMin == null ? activeDate : (() => {
+    const d = new Date(`${activeDate}T00:00:00`);
+    d.setDate(d.getDate() + Math.floor(pickupMin / 1440));
+    return toISODate(d);
+  })();
+  const pickupInPast = slotMin != null && (() => {
+    const slotDt = new Date(`${activeDate}T${toHHMM(slotMin)}:00`);
+    const pickupDt = schedMode === "dropoff" && routeMinutes
+      ? new Date(slotDt.getTime() - routeMinutes * 60000)
+      : slotDt;
+    return pickupDt.getTime() <= Date.now();
+  })();
 
   const periods = useMemo(() => [...new Set(slots.map(periodOf))], [slots]);
   const period = slotMin == null ? "AM" : periodOf(slotMin);
@@ -224,7 +260,7 @@ export default function ScheduleSheet({
   const periodItems = periods.map((p) => ({ key: p, label: p }));
 
   function confirm() {
-    if (slotMin == null) return;
+    if (slotMin == null || pickupInPast) return;
     onConfirm({ date: activeDate, time: toHHMM(slotMin) });
   }
 
@@ -279,7 +315,7 @@ export default function ScheduleSheet({
               <strong className="sch-est-value">{t("order.noTimeToday")}</strong>
             ) : (
               <strong className="sch-est-value">
-                {dayLabel(activeDate)}&nbsp;|&nbsp;{fmt12(pickupMin)}-{fmt12(pickupMin + SLOT_STEP)}&nbsp;|&nbsp;{periodOf(pickupMin)}
+                {dayLabel(pickupDateStr)}&nbsp;|&nbsp;{fmt12(pickupMin)}-{fmt12(pickupMin + SLOT_STEP)}&nbsp;|&nbsp;{periodOf(pickupMin)}
               </strong>
             )}
           </div>
@@ -315,7 +351,7 @@ export default function ScheduleSheet({
             <button type="button" className="sch-btn-cancel" onClick={requestClose}>
               {t("order.schedCancel")}
             </button>
-            <button type="button" className="sch-btn-set ui-cta" onClick={confirm} disabled={slotMin == null}>
+            <button type="button" className="sch-btn-set ui-cta" onClick={confirm} disabled={slotMin == null || pickupInPast}>
               <span className="ui-cta-main"><span className="ui-cta-label">{t("order.schedSet")}</span></span>
               <span className="ui-cta-arrow" aria-hidden="true"><ServiceIcon name="chevron" size={18} /></span>
             </button>

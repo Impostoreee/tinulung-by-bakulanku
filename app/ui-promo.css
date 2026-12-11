@@ -156,3 +156,24 @@ html[data-theme="dark"] .prx-dot > span { background: rgba(148, 170, 220, .35); 
   font-size: 1.1875rem; font-weight: 700; letter-spacing: -.015em; line-height: 1.25;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink);
 }
+
+/* Kartu voucher: "Lihat syarat" (teks biru) + "Pakai" (langsung ke
+   wizard) berdampingan; target sentuh keduanya >= 44px. Chip
+   filter layanan juga >= 44px. */
+.prx-filter { min-height: 44px; }
+.prx-voucher-actions {
+  flex: none; display: inline-flex; align-items: center; gap: .25rem;
+}
+.prx-terms-btn {
+  min-height: 44px; padding: .5rem .625rem; border: 0; background: none;
+  color: var(--blue1); font: inherit; font-size: .8125rem; font-weight: 700;
+  letter-spacing: -.01em; cursor: pointer; border-radius: 999px;
+}
+.prx-terms-btn:hover { background: var(--ui-selected); }
+.prx-pakai {
+  min-height: 44px; display: inline-flex; align-items: center;
+  justify-content: center; text-decoration: none;
+}
+.pr-page .prx-terms-btn:focus-visible {
+  outline: 3px solid rgba(27, 155, 255, .55); outline-offset: 2px;
+}

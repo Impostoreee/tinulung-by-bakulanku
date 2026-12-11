@@ -13,11 +13,21 @@
 //   - Kode yang berhasil diverifikasi ditandai verified_at — satu kode
 //     hanya bisa dipakai sekali (replay ditolak).
 //   - Pengiriman lewat provider interface (tinulung-otp-provider.js).
-//     Bila provider gagal (mis. template belum APPROVED), kode TIDAK
-//     disimpan — peminta diminta coba lagi nanti (502 OTP_SEND_FAILED).
-//     Jangan pernah mengirim kode lewat jalur lain (tanpa SMS baru).
+//     Bila provider gagal (mis. template belum APPROVED), kode tidak
+//     pernah aktif — peminta diminta coba lagi nanti (502
+//     OTP_SEND_FAILED). Jangan pernah mengirim kode lewat jalur lain
+//     (tanpa SMS baru).
+//   - ATOMIK (inspeksi #34): kuota/cooldown diperiksa + baris kode
+//     di-RESERVASI dalam satu transaksi berkunci advisory per
+//     (phone, purpose) SEBELUM provider dipanggil. Reservasi lahir
+//     kedaluwarsa (expires_at = now()) dan baru diaktifkan setelah
+//     provider sukses — jadi kegagalan provider tetap memakan kuota
+//     + cooldown (endpoint tidak bisa dipanggil tanpa batas), dan
+//     permintaan bersamaan tidak bisa sama-sama lolos kuota/cooldown.
+//     Verifikasi juga satu transaksi berkunci yang sama: hitung gagal
+//     per jam, tambah attempts, dan tanda sekali pakai tidak balapan.
 import crypto from "crypto";
-import { query } from "./tinulung-db.js";
+import { query, withTransaction } from "./tinulung-db.js";
 import { normalizePhone } from "./tinulung-helpers.js";
 import { sendOtp } from "./tinulung-otp-provider.js";
 
@@ -75,43 +85,51 @@ export async function requestOtp(rawPhone, purpose = "LOGIN") {
       "INVALID_PHONE",
     );
   }
-  // Rate limit: maks 5 kode/jam per nomor per purpose.
-  const recent = await query(
-    `SELECT id, created_at FROM tinulung_otp_codes
-      WHERE phone = $1 AND purpose = $2 AND created_at > now() - interval '1 hour'
-      ORDER BY created_at DESC`,
-    [phone, purpose],
-  );
-  if (recent.rows.length >= OTP_MAX_REQUESTS_PER_HOUR) {
-    throw otpError(
-      "Terlalu banyak permintaan kode. Coba lagi 1 jam lagi.",
-      429,
-      "RATE_LIMITED",
-    );
-  }
-  // Cooldown 60 detik sejak kode terakhir.
-  if (recent.rows.length > 0) {
-    const wait =
-      OTP_RESEND_COOLDOWN_SECONDS -
-      Math.floor((Date.now() - new Date(recent.rows[0].created_at).getTime()) / 1000);
-    if (wait > 0) {
-      const err = otpError(
-        `Tunggu ${wait} detik sebelum minta kode baru.`,
-        429,
-        "COOLDOWN",
-      );
-      err.retryAfter = wait;
-      throw err;
-    }
-  }
-
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
-  // Kirim DULU, simpan hash SETELAH provider sukses — supaya tidak ada
-  // kode aktif yang tidak pernah terkirim ke pemilik nomor.
+  // Reservasi atomik: kunci advisory per (phone, purpose) menyerialkan
+  // permintaan bersamaan; cek kuota 5/jam + cooldown 60 detik dan
+  // INSERT reservasi terjadi dalam transaksi yang sama. Reservasi
+  // lahir kedaluwarsa supaya kode yang belum terkirim tidak bisa
+  // diverifikasi; diaktifkan hanya setelah provider sukses. Baris
+  // reservasi tetap terhitung kuota/cooldown walau provider gagal.
+  const reserved = await withTransaction(async (client) => {
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+      `tinulung-otp:${phone}:${purpose}`,
+    ]);
+    const recent = await client.query(
+      `SELECT id, created_at FROM tinulung_otp_codes
+        WHERE phone = $1 AND purpose = $2 AND created_at > now() - interval '1 hour'
+        ORDER BY created_at DESC`,
+      [phone, purpose],
+    );
+    if (recent.rows.length >= OTP_MAX_REQUESTS_PER_HOUR) {
+      return { error: otpError("Terlalu banyak permintaan kode. Coba lagi 1 jam lagi.", 429, "RATE_LIMITED") };
+    }
+    if (recent.rows.length > 0) {
+      const wait =
+        OTP_RESEND_COOLDOWN_SECONDS -
+        Math.floor((Date.now() - new Date(recent.rows[0].created_at).getTime()) / 1000);
+      if (wait > 0) {
+        const err = otpError(`Tunggu ${wait} detik sebelum minta kode baru.`, 429, "COOLDOWN");
+        err.retryAfter = wait;
+        return { error: err };
+      }
+    }
+    const { rows } = await client.query(
+      `INSERT INTO tinulung_otp_codes (phone, code_hash, purpose, expires_at)
+       VALUES ($1, $2, $3, now()) RETURNING id`,
+      [phone, sha256Hex(code), purpose],
+    );
+    return { id: rows[0].id };
+  });
+  if (reserved.error) throw reserved.error;
+
   let sent;
   try {
     sent = await sendOtp({ phone, code });
   } catch (err) {
+    // Reservasi dibiarkan kedaluwarsa: kuota + cooldown tetap berlaku
+    // (inspeksi #34 — provider gagal bukan jalan memanggil tanpa batas).
     if (err.code === "NOT_CONFIGURED") {
       throw otpError(err.message, 503, "OTP_NOT_CONFIGURED");
     }
@@ -121,10 +139,12 @@ export async function requestOtp(rawPhone, purpose = "LOGIN") {
       "OTP_SEND_FAILED",
     );
   }
+  // Aktifkan kode yang baru terkirim (bersyarat: belum terverifikasi).
   await query(
-    `INSERT INTO tinulung_otp_codes (phone, code_hash, purpose, expires_at)
-     VALUES ($1, $2, $3, now() + interval '${OTP_TTL_SECONDS} seconds')`,
-    [phone, sha256Hex(code), purpose],
+    `UPDATE tinulung_otp_codes
+        SET expires_at = now() + interval '${OTP_TTL_SECONDS} seconds'
+      WHERE id = $1 AND verified_at IS NULL`,
+    [reserved.id],
   );
   return { phone, channel: sent?.channel ?? "whatsapp", expires_in: OTP_TTL_SECONDS };
 }
@@ -179,46 +199,57 @@ export async function verifyOtp(rawPhone, rawCode, purpose = "LOGIN") {
   if (!phone || code.length !== 6) {
     throw otpError("Nomor HP dan kode 6 digit wajib diisi.", 400, "INVALID_BODY");
   }
-  // Rate limit verifikasi: maks 10 percobaan gagal/jam per nomor per purpose.
-  const failures = await query(
-    `SELECT COALESCE(SUM(attempts), 0)::int AS total
-       FROM tinulung_otp_codes
-      WHERE phone = $1 AND purpose = $2 AND created_at > now() - interval '1 hour'`,
-    [phone, purpose],
-  );
-  if (Number(failures.rows[0]?.total ?? 0) >= OTP_MAX_VERIFY_FAILURES_PER_HOUR) {
-    throw otpError(
-      "Terlalu banyak percobaan salah. Minta kode baru 1 jam lagi.",
-      429,
-      "RATE_LIMITED",
-    );
-  }
-  const { rows } = await query(
-    `SELECT * FROM tinulung_otp_codes
-      WHERE phone = $1 AND purpose = $2 AND verified_at IS NULL AND expires_at > now()
-      ORDER BY created_at DESC LIMIT 1`,
-    [phone, purpose],
-  );
-  const session = rows[0];
-  if (!session) {
-    throw otpError("Belum ada kode aktif. Minta kode baru.", 400, "NO_ACTIVE_CODE");
-  }
-  if (session.attempts >= OTP_MAX_ATTEMPTS) {
-    await query("UPDATE tinulung_otp_codes SET expires_at = now() WHERE id = $1", [
-      session.id,
+  // Satu transaksi berkunci advisory yang sama dengan requestOtp:
+  // batas 10 gagal/jam, attempts per kode (maks 5), dan tanda sekali
+  // pakai diperiksa + ditulis tanpa balapan (inspeksi #34). Hasil
+  // dikembalikan sebagai nilai (bukan throw di dalam transaksi)
+  // supaya penambahan attempts ikut ter-commit.
+  const result = await withTransaction(async (client) => {
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+      `tinulung-otp:${phone}:${purpose}`,
     ]);
-    throw otpError("Terlalu banyak percobaan salah. Minta kode baru.", 429, "RATE_LIMITED");
-  }
-  if (!hashEqual(session.code_hash, sha256Hex(code))) {
-    await query(
-      "UPDATE tinulung_otp_codes SET attempts = attempts + 1 WHERE id = $1",
+    const failures = await client.query(
+      `SELECT COALESCE(SUM(attempts), 0)::int AS total
+         FROM tinulung_otp_codes
+        WHERE phone = $1 AND purpose = $2 AND created_at > now() - interval '1 hour'`,
+      [phone, purpose],
+    );
+    if (Number(failures.rows[0]?.total ?? 0) >= OTP_MAX_VERIFY_FAILURES_PER_HOUR) {
+      return { error: otpError("Terlalu banyak percobaan salah. Minta kode baru 1 jam lagi.", 429, "RATE_LIMITED") };
+    }
+    const { rows } = await client.query(
+      `SELECT * FROM tinulung_otp_codes
+        WHERE phone = $1 AND purpose = $2 AND verified_at IS NULL AND expires_at > now()
+        ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
+      [phone, purpose],
+    );
+    const session = rows[0];
+    if (!session) {
+      return { error: otpError("Belum ada kode aktif. Minta kode baru.", 400, "NO_ACTIVE_CODE") };
+    }
+    if (session.attempts >= OTP_MAX_ATTEMPTS) {
+      await client.query("UPDATE tinulung_otp_codes SET expires_at = now() WHERE id = $1", [session.id]);
+      return { error: otpError("Terlalu banyak percobaan salah. Minta kode baru.", 429, "RATE_LIMITED") };
+    }
+    if (!hashEqual(session.code_hash, sha256Hex(code))) {
+      await client.query(
+        "UPDATE tinulung_otp_codes SET attempts = attempts + 1 WHERE id = $1",
+        [session.id],
+      );
+      return { error: otpError("Kode salah. Periksa lagi kode yang kamu terima.", 401, "WRONG_CODE") };
+    }
+    // Sekali pakai bersyarat: hanya baris yang belum terverifikasi.
+    const used = await client.query(
+      `UPDATE tinulung_otp_codes SET verified_at = now()
+        WHERE id = $1 AND verified_at IS NULL AND expires_at > now()
+        RETURNING id`,
       [session.id],
     );
-    throw otpError("Kode salah. Periksa lagi kode yang kamu terima.", 401, "WRONG_CODE");
-  }
-  await query(
-    "UPDATE tinulung_otp_codes SET verified_at = now() WHERE id = $1",
-    [session.id],
-  );
-  return { phone };
+    if (used.rows.length === 0) {
+      return { error: otpError("Belum ada kode aktif. Minta kode baru.", 400, "NO_ACTIVE_CODE") };
+    }
+    return { phone };
+  });
+  if (result.error) throw result.error;
+  return { phone: result.phone };
 }

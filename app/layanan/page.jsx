@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SERVICES, totalFare, rupiah, APP_FEE, DASHBOARD_URL } from "../lib/fares";
+import { SERVICES, totalFare, rupiah, APP_FEE } from "../lib/fares";
 import ServiceIcon, { PastelServiceIcon } from "../components/ServiceIcon";
 import { getServerLang } from "../lib/i18n/server";
 import { t } from "../lib/i18n/index";
@@ -34,6 +34,19 @@ const SERVICE_TONE = {
   dfuso: "violet", tmart: "teal", tshop: "pink", tfood: "peach",
 };
 
+// Layanan -> kelompok ubin wizard /pesan-cepat (sama seperti
+// TILE_GROUPS QuickOrder). Tombol "Pesan" per layanan membawa
+// kelompok + varian persis (?service=&svc=) ke wizard yang sama
+// dengan CTA bawah — bukan domain lain tanpa pilihan.
+const TILE_GROUP = {
+  motor: "motor", bike_comfort: "motor",
+  hemat: "hemat", xl: "hemat",
+  dmotor: "dmotor", dmobil: "dmotor", dhemat: "dmotor",
+  dpickup: "dmotor", dbox: "dmotor", dvan: "dmotor",
+  dcde: "dmotor", dcdd: "dmotor", dfuso: "dmotor",
+  tmart: "tmart", tshop: "tshop", tfood: "tfood",
+};
+
 export default async function Layanan() {
   const lang = await getServerLang();
   const penumpang = SERVICES.filter((s) => s.kind === "Penumpang");
@@ -56,7 +69,7 @@ export default async function Layanan() {
       {s.comingSoon ? (
         <span className="wz-book-btn wz-book-btn--off" aria-disabled="true">{t(lang, "home.svcNotBookable")}</span>
       ) : (
-        <a className="wz-book-btn" href={DASHBOARD_URL} target="_blank" rel="noreferrer">{t(lang, "home.svcBook")}</a>
+        <Link className="wz-book-btn" href={`/pesan-cepat?service=${TILE_GROUP[s.id] || "motor"}&svc=${s.id}`}>{t(lang, "home.svcBook")}</Link>
       )}
     </div>
   );

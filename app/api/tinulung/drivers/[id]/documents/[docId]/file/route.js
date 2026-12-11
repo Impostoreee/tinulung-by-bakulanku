@@ -20,16 +20,20 @@ export async function GET(request, context) {
   const admin = await isAdmin(request);
   // Pelanggan pemilik order yang ditugaskan ke driver ini boleh mengunduh
   // foto wajah driver (identifikasi di titik jemput, Andrea 11 Des 09:53
-  // WIB) — HANYA dokumen FOTO_WAJAH yang APPROVED, dan hanya selama ada
-  // order miliknya (belum batal) dengan driver itu. Pemeriksaan jenis +
-  // status dokumen dilakukan setelah baris dokumen dibaca di bawah.
+  // WIB) — HANYA dokumen FOTO_WAJAH yang APPROVED, dan hanya selama
+  // order miliknya dengan driver itu MASIH AKTIF (ASSIGNED/ARRIVED/
+  // IN_TRIP, inspeksi #38): order lama yang sudah selesai/batal tidak
+  // lagi membuka foto wajah. Pemilik dokumen + admin tetap boleh.
+  // Pemeriksaan jenis + status dokumen dilakukan setelah baris dokumen
+  // dibaca di bawah.
   let customerAllowed = false;
   if (!admin && (!driver || driver.id !== id)) {
     const user = await getSessionUser(request);
     if (user?.role === "CUSTOMER") {
       const { rows } = await query(
         `SELECT 1 FROM tinulung_orders
-          WHERE driver_id = $1 AND customer_id = $2 AND status <> 'CANCELLED' LIMIT 1`,
+          WHERE driver_id = $1 AND customer_id = $2
+            AND status IN ('ASSIGNED', 'ARRIVED', 'IN_TRIP') LIMIT 1`,
         [id, user.id]
       );
       customerAllowed = rows.length > 0;

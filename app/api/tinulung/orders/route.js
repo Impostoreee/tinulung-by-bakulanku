@@ -29,7 +29,7 @@ import { serverErr, promoErrorMessage } from "../../../lib/i18n/server-errors";
 import { requireCustomer, isAdmin } from "../../../lib/tinulung-auth.js";
 import { query, withTransaction } from "../../../lib/tinulung-db.js";
 import { resolveServiceKey, calculateFare, FALLBACK_TARIFFS, APP_FEE } from "../../../lib/tinulung-fare.js";
-import { SERVICES } from "../../../lib/fares.js";
+import { SERVICES_PUBLIC as SERVICES } from "../../../lib/services-public.js";
 import { findPromo, calculateDiscount } from "../../../lib/promos.js";
 import { validatePromoForUser, recordPromoRedemption } from "../../../lib/tinulung-promos.js";
 import { tampilKePelanggan } from "../../../lib/tinulung-merchant-hours.js";
@@ -189,7 +189,7 @@ export async function POST(request) {
   }
   // Batas jarak MAKSIMAL per layanan (DIPUTUSKAN Andrea 11 Des 2026
   // 04:26 WIB, demi keselamatan driver & penumpang — maxDistanceKm di
-  // app/lib/fares.js): T-Bike & T-Car 300 km, Delivere Motor/Mobil
+  // app/lib/services-public.js): T-Bike & T-Car 300 km, Delivere Motor/Mobil
   // 300 km, Delivere Hemat 15 km, T-Mart/T-Shop/T-Food 100 km.
   // Ditegakkan di sini (server) + kartu layanan nonaktif di klien.
   const svcDef = SERVICES.find((s) => s.id === serviceKey);

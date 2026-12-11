@@ -1,5 +1,5 @@
 import QuickOrder from "../components/QuickOrder";
-import { SERVICES } from "../lib/fares";
+import { SERVICES_PUBLIC as SERVICES } from "../lib/services-public";
 import { findPromo } from "../lib/promos";
 export const metadata = { title: "Pesan Cepat — Tinulung" };
 

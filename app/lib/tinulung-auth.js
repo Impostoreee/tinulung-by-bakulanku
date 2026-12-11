@@ -47,7 +47,7 @@
 //     klaim lagi; semuanya baca cookie sesi.
 import crypto from "crypto";
 import { fail, awardSignupBonus } from "./tinulung-helpers.js";
-import { query } from "./tinulung-db.js";
+import { query, withTransaction } from "./tinulung-db.js";
 import { getServerLang } from "./i18n/server.js";
 import { serverErr } from "./i18n/server-errors.js";
 import {
@@ -237,33 +237,58 @@ export async function getSession(request) {
 
 // Rotasi refresh token: refresh lama dicabut, sesi baru dibuat.
 // Mengembalikan token baru atau null bila refresh tidak sah.
+// ATOMIK (inspeksi #36): pencabutan bersyarat (refresh_token_hash +
+// belum dicabut + belum kedaluwarsa) dan pembuatan sesi pengganti
+// dalam satu transaksi — dua refresh bersamaan dengan token yang
+// sama, hanya satu yang menang; yang kalah menerima null (401),
+// bukan sesi kedua dari refresh token yang sama.
 export async function refreshSession(request) {
   const cookies = parseCookies(request);
   const token = cookies[REFRESH_COOKIE];
   if (!token) return null;
-  const { rows } = await query(
-    `SELECT s.*, u.role AS user_role
-       FROM tinulung_sessions s
-       JOIN tinulung_users u ON u.id = s.user_id
-      WHERE s.refresh_token_hash = $1
-        AND s.revoked_at IS NULL
-        AND s.refresh_expires_at > now()
-      LIMIT 1`,
-    [sha256Hex(token)],
-  );
-  const row = rows[0];
-  if (!row) return null;
-  await revokeSession(row.id);
   const ua = request.headers.get("user-agent");
   const ip =
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
-  return createSession({
-    userId: row.user_id,
-    role: row.role,
-    driverId: row.driver_id,
-    userAgent: ua,
-    ip,
+  return withTransaction(async (client) => {
+    const { rows } = await client.query(
+      `UPDATE tinulung_sessions s SET revoked_at = now()
+        WHERE s.refresh_token_hash = $1
+          AND s.revoked_at IS NULL
+          AND s.refresh_expires_at > now()
+        RETURNING s.*`,
+      [sha256Hex(token)],
+    );
+    const row = rows[0];
+    if (!row) return null;
+    return createSession(
+      {
+        userId: row.user_id,
+        role: row.role,
+        driverId: row.driver_id,
+        userAgent: ua,
+        ip,
+      },
+      client,
+    );
   });
+}
+
+// Cabut sesi dari cookie access DAN/ATAU refresh (logout, inspeksi
+// #36): access yang sudah kedaluwarsa tidak boleh membuat refresh
+// 30 hari tetap hidup. Mencabut baris sesi yang cocok dengan salah
+// satu hash; selalu berhasil diam-diam (logout tidak boleh gagal).
+export async function revokeSessionByRequest(request) {
+  const cookies = parseCookies(request);
+  const hashes = [cookies[SESSION_COOKIE], cookies[REFRESH_COOKIE]]
+    .filter(Boolean)
+    .map(sha256Hex);
+  if (hashes.length === 0) return;
+  await query(
+    `UPDATE tinulung_sessions SET revoked_at = now()
+      WHERE revoked_at IS NULL
+        AND (token_hash = ANY($1) OR refresh_token_hash = ANY($1))`,
+    [hashes],
+  ).catch(() => {});
 }
 
 // ---------- user (upsert per jalur masuk) ----------
@@ -385,6 +410,22 @@ export async function verifyGoogleIdToken(idToken) {
   };
 }
 
+// Error berkode untuk akun berperan portal (DRIVER/MERCHANT) yang
+// mencoba masuk lewat Google pelanggan — route memetakannya ke
+// pesan + alamat portal yang benar (inspeksi #37).
+function portalRoleError(role) {
+  const err = new Error(
+    role === "DRIVER" ? "DRIVER_PORTAL_REQUIRED" : "MERCHANT_PORTAL_REQUIRED",
+  );
+  err.code =
+    role === "DRIVER" ? "DRIVER_PORTAL_REQUIRED" : "MERCHANT_PORTAL_REQUIRED";
+  err.portalUrl =
+    role === "DRIVER"
+      ? "https://driver.tinulung.web.id/masuk"
+      : "https://merchant.tinulung.web.id/masuk";
+  return err;
+}
+
 export async function findOrCreateUserByGoogle(profile) {
   try {
     const { rows } = await query(
@@ -399,7 +440,11 @@ export async function findOrCreateUserByGoogle(profile) {
       [profile.name, profile.email, profile.sub, profile.email_verified],
     );
     if (rows[0]) {
-      if (rows[0].role === "MERCHANT") return null;
+      // Akun DRIVER/MERCHANT tidak diterbitkan sesi pelanggan dari
+      // Google (inspeksi #37): lempar kode portal supaya route
+      // mengarahkan ke portal masing-masing — bukan sesi DRIVER
+      // tanpa driver_id yang buntu 403, bukan 500 untuk merchant.
+      if (rows[0].role !== "CUSTOMER") throw portalRoleError(rows[0].role);
       // Akun BARU (xmax = 0) -> bonus daftar +100 poin (best-effort;
       // akun lama tidak dapat bonus retroaktif).
       const user = rows[0];
@@ -441,9 +486,10 @@ export async function findOrCreateUserByGoogle(profile) {
   );
   if (byEmail.rows.length > 0) {
     const existing = byEmail.rows[0];
-    // Akun MERCHANT tidak masuk lewat Google pelanggan — portal
-    // merchant punya jalur masuknya sendiri (OTP/kata sandi).
-    if (existing.role === "MERCHANT") return null;
+    // Akun DRIVER/MERCHANT tidak masuk lewat Google pelanggan —
+    // portal masing-masing punya jalur masuknya sendiri (OTP/kata
+    // sandi); arahkan ke sana (inspeksi #37).
+    if (existing.role !== "CUSTOMER") throw portalRoleError(existing.role);
     // Sudah tertaut ke akun Google LAIN: jangan timpa diam-diam.
     if (existing.google_sub && existing.google_sub !== profile.sub) {
       const err = new Error("GOOGLE_LINK_CONFLICT");

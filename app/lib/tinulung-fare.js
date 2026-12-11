@@ -47,7 +47,7 @@
 // JANGAN tampilkan base_fare / per_km_rate ke pelanggan — hanya total.
 // (Komentar T-Food "Segera" dihapus — layanan sudah live.)
 import { query } from "./tinulung-db.js";
-import { APP_FEE } from "./fares.js";
+import { APP_FEE } from "./services-public.js";
 
 // Re-export supaya kode server cukup mengimpor dari modul tarif ini.
 export { APP_FEE };

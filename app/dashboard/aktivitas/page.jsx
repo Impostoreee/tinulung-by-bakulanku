@@ -516,6 +516,11 @@ export default function DashboardAktivitas() {
   const [msg, setMsg] = useState("");
   // Minta driver menelepon (ITEM 1): orderId -> "sending" | "sent".
   const [callReq, setCallReq] = useState({});
+  // Konfirmasi batalkan order (temuan 29): tombol Batalkan hanya
+  // membuka dialog ini — pembatalan baru jalan setelah ketukan
+  // kedua yang jelas, termasuk saat driver sudah tiba (ARRIVED).
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [cancelling, setCancelling] = useState(false);
   // Bagi lokasi perjalanan (ITEM 7): orderId -> { shared, url, expires_at, busy, copied }.
   // url hanya ada sesaat setelah tautan dibuat (token mentah tidak
   // tersimpan di server, jadi GET status tidak bisa mengembalikannya).
@@ -741,33 +746,66 @@ export default function DashboardAktivitas() {
   // selama ada order aktif/terjadwal, riwayat dimuat ulang berkala
   // supaya banner ETA, headline, dan tab kartu mengikuti status
   // sebenarnya (driver ditemukan / tiba / trip selesai) tanpa reload
-  // manual. Berhenti sendiri bila tidak ada order aktif.
-  // ITEM 14: polling hanya menyegarkan HALAMAN PERTAMA — item tambahan
-  // yang sudah dimuat lewat "Muat lagi" (dan order deep-link yang
-  // diambil terpisah) dipertahankan di bawahnya, tanpa duplikat: versi
-  // segar halaman pertama menggantikan salinan lamanya, sisanya tetap.
+  // manual. Berhenti sendiri bila tidak ada order aktif/terjadwal.
+  // Temuan 16: polling menyegarkan SEMUA order aktif/terjadwal yang
+  // tampil — bukan hanya halaman pertama. Order aktif dari "Muat
+  // lagi"/deep-link yang tidak ada di halaman pertama diambil
+  // detailnya satu per satu (GET /orders/[id]); item riwayat lain
+  // yang sudah dimuat dipertahankan di bawah halaman pertama segar,
+  // tanpa duplikat. Begitu order aktif terakhir selesai/batal,
+  // hasActiveOrder false dan interval berhenti sendiri.
   const hasActiveOrder = orders.some((o) =>
     ["SEARCHING", "ASSIGNED", "ARRIVED", "IN_TRIP", "SCHEDULED"].includes(o.status),
   );
+  const pollRunningRef = useRef(false);
   useEffect(() => {
     if (!hasActiveOrder || !fromApi) return undefined;
     let cancelled = false;
-    const timer = setInterval(() => {
-      apiFetch(`/rides/history?page=1&limit=${PAGE_SIZE}`, { headers: customerHeaders() }).then((r) => {
+    const timer = setInterval(async () => {
+      if (pollRunningRef.current) return;
+      pollRunningRef.current = true;
+      try {
+        const r = await apiFetch(`/rides/history?page=1&limit=${PAGE_SIZE}`, {
+          headers: customerHeaders(),
+        });
         if (cancelled || !r.ok) return;
         const raw = Array.isArray(r.data) ? r.data : r.data?.rides || r.data?.orders || [];
         const fresh = raw.map((o) => normalizeOrder(o, "api"));
-        setOrders((prev) => {
-          const freshIds = new Set(fresh.map((o) => o.id));
-          return [...fresh, ...prev.filter((o) => !freshIds.has(o.id))];
-        });
+        const freshIds = new Set(fresh.map((o) => o.id));
+        // Order aktif/terjadwal tampil yang tidak ikut halaman pertama.
+        const extraActive = ordersRef.current.filter(
+          (o) =>
+            o.source === "api" &&
+            !freshIds.has(o.id) &&
+            ["SEARCHING", "ASSIGNED", "ARRIVED", "IN_TRIP", "SCHEDULED"].includes(o.status),
+        );
+        const refreshed = new Map();
+        await Promise.all(
+          extraActive.map(async (o) => {
+            const d = await apiFetch(`/orders/${encodeURIComponent(o.id)}`, {
+              headers: customerHeaders(),
+            });
+            if (d.ok && d.data?.order) {
+              refreshed.set(o.id, normalizeOrder(d.data.order, "api"));
+            }
+          }),
+        );
+        if (cancelled) return;
+        setOrders((prev) => [
+          ...fresh,
+          ...prev
+            .filter((o) => !freshIds.has(o.id))
+            .map((o) => refreshed.get(o.id) || o),
+        ]);
         // Total bisa bertambah (order baru): hitung ulang sisa halaman
         // dari posisi halaman yang sudah termuat.
         const totalPages = Number(r.data?.pagination?.total_pages);
         if (Number.isFinite(totalPages) && pageRef.current >= 1) {
           applyPaging(pageRef.current, pageRef.current < totalPages);
         }
-      });
+      } finally {
+        pollRunningRef.current = false;
+      }
     }, 10000);
     return () => { cancelled = true; clearInterval(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -914,6 +952,33 @@ export default function DashboardAktivitas() {
       setMsg(t("dash.share.copied"));
     } else {
       setMsg(t("dash.share.copyFailed"));
+    }
+  }
+
+  // Semua tombol Batalkan lewat sini: buka konfirmasi dulu.
+  function requestCancel(o) {
+    setCancelTarget(o);
+  }
+
+  // Escape menutup dialog konfirmasi tanpa membatalkan apa pun.
+  useEffect(() => {
+    if (!cancelTarget) return undefined;
+    const onKey = (e) => {
+      if (e.key === "Escape" && !cancelling) setCancelTarget(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [cancelTarget, cancelling]);
+
+  async function confirmCancel() {
+    const o = cancelTarget;
+    if (!o || cancelling) return;
+    setCancelling(true);
+    try {
+      await cancel(o);
+    } finally {
+      setCancelling(false);
+      setCancelTarget(null);
     }
   }
 
@@ -1108,7 +1173,7 @@ export default function DashboardAktivitas() {
               {/* Saat detail order SEARCHING terbuka, tombol Batalkan
                   ada di sheet Mencari driver — jangan dobel. */}
               {cancellable && !(open && o.status === "SEARCHING" && !isMerchantStage(o)) && (
-                <button type="button" className="act-action act-action--danger" onClick={() => cancel(o)}>{t("dash.act.cancelOrder")}</button>
+                <button type="button" className="act-action act-action--danger" onClick={() => requestCancel(o)}>{t("dash.act.cancelOrder")}</button>
               )}
             </div>
             {open && (
@@ -1250,7 +1315,7 @@ export default function DashboardAktivitas() {
                         ? { label: t("dash.searching.total"), value: `${rupiah(o.total)}${o.pay ? ` · ${o.pay}` : ""}` }
                         : null,
                     ]}
-                    onCancel={() => cancel(o)}
+                    onCancel={() => requestCancel(o)}
                     cancelLabel={t("dash.act.cancelOrder")}
                   />
                 )}
@@ -1263,6 +1328,7 @@ export default function DashboardAktivitas() {
                       orderId={o.source === "api" ? o.id : null}
                       pickup={pickup}
                       dest={dest}
+                      stops={o.stops}
                       pickupLabel={shortAddress(o.jemput)}
                       destLabel={shortAddress(o.tujuan)}
                       orderStatus={o.rawStatus}
@@ -1378,6 +1444,54 @@ export default function DashboardAktivitas() {
         );
       })}
       </div>
+      )}
+      {cancelTarget && (
+        <div
+          className="act-cancel-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="act-cancel-title"
+          onClick={() => { if (!cancelling) setCancelTarget(null); }}
+        >
+          <div className="ui-card act-cancel-card" onClick={(e) => e.stopPropagation()}>
+            <p id="act-cancel-title" className="act-cancel-title">
+              {t("dash.act.cancelConfirm.title")}
+            </p>
+            <p className="act-cancel-text">
+              {cancelTarget.status === "ARRIVED"
+                ? t("dash.act.cancelConfirm.arrived")
+                : t("dash.act.cancelConfirm.text")}
+            </p>
+            {cancelTarget.pay === "Saldo" && (
+              <p className="act-cancel-text act-pos">
+                {t("dash.act.cancelConfirm.refundSaldo")}
+              </p>
+            )}
+            {Number(cancelTarget.discount) > 0 && (
+              <p className="act-cancel-text act-pos">
+                {t("dash.act.cancelConfirm.voucherBack")}
+              </p>
+            )}
+            <div className="act-cancel-actions">
+              <button
+                type="button"
+                className="btn btn-ghost act-cancel-keep"
+                disabled={cancelling}
+                onClick={() => setCancelTarget(null)}
+              >
+                {t("dash.act.cancelConfirm.keep")}
+              </button>
+              <button
+                type="button"
+                className="act-cancel-yes"
+                disabled={cancelling}
+                onClick={confirmCancel}
+              >
+                {cancelling ? t("dash.common.sending") : t("dash.act.cancelConfirm.yes")}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
       {fromApi && hasMore && (
         <div className="act-load-wrap">

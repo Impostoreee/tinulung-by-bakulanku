@@ -135,9 +135,11 @@ function validateNewPassword(password, passwordConfirm, oldHash) {
   }
 }
 
-// Langkah 3 — ganti kata sandi dengan token reset. Token dipakai sekali:
-// baris token ditandai used_at DALAM transaksi yang sama dengan ganti
-// kata sandi + cabut sesi, supaya tidak ada celah pakai ulang.
+// Langkah 3 — ganti kata sandi dengan token reset. Token dipakai sekali
+// secara ATOMIK (inspeksi #34): UPDATE bersyarat used_at IS NULL +
+// belum kedaluwarsa dalam transaksi yang sama dengan ganti kata sandi
+// + cabut sesi — dua confirm bersamaan, hanya satu yang menang;
+// yang kalah ditolak INVALID_TOKEN tanpa mengubah apa pun.
 export async function confirmPasswordReset(resetToken, password, passwordConfirm) {
   const token = String(resetToken ?? "").trim();
   if (!token) {
@@ -155,12 +157,17 @@ export async function confirmPasswordReset(resetToken, password, passwordConfirm
   if (!row) {
     throw resetError("Token reset tidak valid atau sudah kedaluwarsa.", 400, "INVALID_TOKEN");
   }
+  // Validasi SEBELUM token dihabiskan: kata sandi tidak sah tidak
+  // membakar token (pengguna bisa perbaiki lalu kirim ulang).
   validateNewPassword(password, passwordConfirm, row.password_hash);
-  await withTransaction(async (client) => {
-    await client.query(
-      "UPDATE tinulung_password_reset_tokens SET used_at = now() WHERE id = $1",
+  const result = await withTransaction(async (client) => {
+    const used = await client.query(
+      `UPDATE tinulung_password_reset_tokens SET used_at = now()
+        WHERE id = $1 AND used_at IS NULL AND expires_at > now()
+        RETURNING user_id`,
       [row.id],
     );
+    if (used.rows.length === 0) return { error: true };
     await client.query(
       "UPDATE tinulung_users SET password_hash = $1, updated_at = now() WHERE id = $2",
       [hashPassword(password), row.user_id],
@@ -170,6 +177,10 @@ export async function confirmPasswordReset(resetToken, password, passwordConfirm
       "UPDATE tinulung_sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL",
       [row.user_id],
     );
+    return { userId: row.user_id };
   });
-  return { userId: row.user_id };
+  if (result.error) {
+    throw resetError("Token reset tidak valid atau sudah kedaluwarsa.", 400, "INVALID_TOKEN");
+  }
+  return { userId: result.userId };
 }
