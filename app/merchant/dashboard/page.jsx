@@ -7,6 +7,7 @@ import {
   useTm, useMerchant, patchMerchant, MerchantNav, Switch, Msg, isSuspended,
   MerchantPushSettings, formatRupiah, OutletPicker, accessRole, roleAtLeast,
 } from "../merchant-shared";
+import { MrcIcon } from "../icons";
 
 // Dashboard merchant (Batch A status verifikasi + Batch B kelola
 // warung, 11 Des 2026): kartu verifikasi PENDING/APPROVED/REJECTED/
@@ -151,7 +152,7 @@ export default function MerchantDashboard() {
       {!state.loading && !state.error && state.merchant && (
         <>
           <OutletPicker tm={tm} merchants={state.merchants} merchant={state.merchant} />
-          <MerchantNav tm={tm} merchantId={state.merchant.id} merchant={state.merchant} active="dashboard" />
+          <MerchantNav tm={tm} merchantId={state.merchant.id} merchant={state.merchant} active="dashboard" orderBadge={pendingCount || 0} />
           <p style={{ maxWidth: 560, margin: "0 0 1rem" }}>
             <span className="mrc-role-badge">
               {tm("mrc.role.yours", { role: tm(`mrc.role.${accessRole(state.merchant)}`) })}
@@ -162,7 +163,42 @@ export default function MerchantDashboard() {
       <div style={{ maxWidth: 560 }}><Msg msg={msg} error={error} /></div>
 
       {!state.loading && !state.error && state.merchant && (
-        <div style={{ maxWidth: 560, display: "flex", flexDirection: "column", gap: "1rem", marginBottom: "1rem" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 12 }}>
+          <div className="card" style={{ margin: 0 }}>
+            <div className="mrc-warung">
+              <div className="mrc-avatar">
+                {state.merchant.foto_url ? (
+                  <img src={state.merchant.foto_url} alt={state.merchant.nama || ""} />
+                ) : (
+                  (state.merchant.nama || "?").trim().charAt(0).toUpperCase()
+                )}
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <p style={{ margin: 0, fontWeight: 800, fontSize: 17 }}>{state.merchant.nama || "—"}</p>
+                <p style={{ margin: "2px 0 0", color: "#667085", fontSize: 13 }}>
+                  {tm("mrc.role.yours", { role: tm(`mrc.role.${accessRole(state.merchant)}`) })}
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="mrc-quick" style={{ marginBottom: 0 }}>
+            <Link href={`/merchant/menu?m=${state.merchant.id}`}>
+              <span className="mrc-ic mrc-ic-blue"><MrcIcon name="book" size={22} /></span>
+              {tm("mrc.nav.menu")}
+            </Link>
+            <Link href={`/merchant/jam?m=${state.merchant.id}`}>
+              <span className="mrc-ic mrc-ic-sky"><MrcIcon name="clock" size={22} /></span>
+              {tm("mrc.nav.hoursShort")}
+            </Link>
+            <Link href={`/merchant/promo?m=${state.merchant.id}`}>
+              <span className="mrc-ic mrc-ic-amber"><MrcIcon name="tag" size={22} /></span>
+              {tm("mrc.nav.promo")}
+            </Link>
+            <Link href={`/merchant/laporan?m=${state.merchant.id}`}>
+              <span className="mrc-ic mrc-ic-green"><MrcIcon name="chart" size={22} /></span>
+              {tm("mrc.nav.reports")}
+            </Link>
+          </div>
           <div className="card" style={{ margin: 0 }}>
             <h2 style={{ fontSize: "1.05rem", fontWeight: 800, margin: "0 0 0.5rem" }}>
               {tm("mrc.dash.ordersTitle")}
@@ -357,13 +393,18 @@ export default function MerchantDashboard() {
               <div className="card" style={{ margin: 0 }}>
                 <h2 style={{ fontSize: "1.05rem", fontWeight: 800, margin: "0 0 0.5rem" }}>{tm("mrc.dash.checklistTitle")}</h2>
                 {checklist.lengkap ? (
-                  <p style={{ margin: 0 }}>✓ {tm("mrc.dash.checklistDone")}</p>
+                  <div className="mrc-check"><span className="mrc-tick"><MrcIcon name="check" size={13} /></span><span>{tm("mrc.dash.checklistDone")}</span></div>
                 ) : (
                   <>
                     <p style={{ margin: "0 0 0.5rem", color: "#5b6b8c" }}>{tm("mrc.dash.checklistText")}</p>
                     {checkItems.map(([key, label, href]) => (
-                      <div key={key} style={{ display: "flex", justifyContent: "space-between", gap: "1rem", padding: "0.45rem 0", borderBottom: "1px solid #eef2f9" }}>
-                        <span>{checklist[key] ? "✓" : "○"} {label}</span>
+                      <div key={key} className="mrc-check" style={{ justifyContent: "space-between" }}>
+                        <span style={{ display: "flex", gap: 11, alignItems: "flex-start" }}>
+                          <span className={`mrc-tick${checklist[key] ? "" : " mrc-tick-off"}`}>
+                            {checklist[key] && <MrcIcon name="check" size={13} />}
+                          </span>
+                          {label}
+                        </span>
                         {checklist[key] ? (
                           <span style={{ color: "#146c2e", fontWeight: 700 }}>{tm("mrc.dash.check.done")}</span>
                         ) : href ? (

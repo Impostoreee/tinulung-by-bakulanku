@@ -321,11 +321,7 @@ export default function MerchantOrders() {
 
         {section === "pending" && remaining !== null && (
           remaining > 0 ? (
-            <p
-              className={remaining < 60000 ? "mrc-countdown-urgent" : undefined}
-              style={{ margin: "0.5rem 0 0", fontWeight: 800, color: remaining < 60000 ? undefined : "#274BA7" }}
-              role="timer"
-            >
+            <p className="mrc-count" role="timer">
               {tm("mrc.order.respondIn", { time: fmtCountdown(remaining) })}
             </p>
           ) : (
@@ -598,7 +594,7 @@ export default function MerchantOrders() {
         {m && (
           <div style={{ maxWidth: 560 }}>
             <OutletPicker tm={tm} merchants={state.merchants} merchant={m} />
-            <MerchantNav tm={tm} merchantId={m.id} merchant={m} active="order" />
+            <MerchantNav tm={tm} merchantId={m.id} merchant={m} active="order" orderBadge={data?.pending?.length || 0} />
             {suspended && <p className="mrc-msg mrc-msg-err">{tm("mrc.common.suspendedNote")}</p>}
             <Msg msg={msg} error={error} />
 

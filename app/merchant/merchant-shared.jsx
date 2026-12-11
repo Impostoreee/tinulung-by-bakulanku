@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { apiFetch } from "../lib/tinulung-api";
 import { useLanguage } from "../components/LanguageProvider";
 import { merchantDict } from "../lib/i18n/merchant";
+import { MrcIcon } from "./icons";
 import {
   pushSupported, pushPermission, getPushStatus, enablePush, disablePush,
 } from "../lib/tinulung-push-client";
@@ -209,34 +210,53 @@ export function OutletPicker({ tm, merchants, merchant }) {
   );
 }
 
-export function MerchantNav({ tm, merchantId, active, merchant = null }) {
+// Menu bawah gaya pratinjau T Merchant: Beranda | Order | Menu |
+// Saldo | Lainnya, ikon garis + label 11px, badge merah jumlah
+// order masuk bila pemanggil memberi orderBadge (data asli).
+// Halaman sub (jam/promo/ulasan/laporan/cabang/staf/profil) masuk
+// tab Lainnya. Saldo khusus OWNER — peran lain tabnya menyesuaikan
+// (hak tetap ditegakkan API, ini hanya tampilan).
+const MORE_KEYS = ["lainnya", "jam", "promo", "ulasan", "laporan", "cabang", "staf", "profil"];
+export function MerchantNav({ tm, merchantId, active, merchant = null, orderBadge = 0 }) {
   const q = merchantId ? `?m=${encodeURIComponent(merchantId)}` : "";
-  // Navigasi menyesuaikan peran (Batch F): saldo/cabang/staf khusus
-  // OWNER, profil/jam MANAGER+. Tanpa merchant (pemanggil lama)
-  // semua tampil seperti sebelumnya.
   const role = merchant ? accessRole(merchant) : "OWNER";
   const items = [
-    ["dashboard", `/merchant/dashboard${q}`, tm("mrc.nav.dashboard"), true],
-    ["order", `/merchant/order${q}`, tm("mrc.nav.orders"), true],
-    ["saldo", `/merchant/saldo${q}`, tm("mrc.nav.balance"), role === "OWNER"],
-    ["menu", `/merchant/menu${q}`, tm("mrc.nav.menu"), true],
-    ["promo", `/merchant/promo${q}`, tm("mrc.nav.promo"), role !== "STAFF"],
-    // Ulasan: STAFF lihat, MANAGER+ balas. Laporan: MANAGER+.
-    ["ulasan", `/merchant/ulasan${q}`, tm("mrc.nav.reviews"), true],
-    ["laporan", `/merchant/laporan${q}`, tm("mrc.nav.reports"), role !== "STAFF"],
-    ["profil", `/merchant/profil${q}`, tm("mrc.nav.profile"), role !== "STAFF"],
-    ["jam", `/merchant/jam${q}`, tm("mrc.nav.hours"), role !== "STAFF"],
-    ["cabang", `/merchant/cabang${q}`, tm("mrc.nav.branches"), role === "OWNER"],
-    ["staf", `/merchant/staf${q}`, tm("mrc.nav.staff"), role === "OWNER"],
-  ].filter(([, , , show]) => show);
+    ["dashboard", `/merchant/dashboard${q}`, tm("mrc.nav.home"), "home", true],
+    ["order", `/merchant/order${q}`, tm("mrc.nav.ordersShort"), "receipt", true],
+    ["menu", `/merchant/menu${q}`, tm("mrc.nav.menu"), "book", true],
+    ["saldo", `/merchant/saldo${q}`, tm("mrc.nav.balance"), "wallet", role === "OWNER"],
+    ["lainnya", `/merchant/lainnya${q}`, tm("mrc.nav.more"), "grid", true],
+  ].filter(([, , , , show]) => show);
+  const activeKey = MORE_KEYS.includes(active) ? "lainnya" : active;
   return (
-    <nav className="mrc-nav" aria-label={tm("mrc.nav.label")}>
-      {items.map(([key, href, label]) => (
-        <Link key={key} href={href} className={active === key ? "mrc-nav-on" : undefined} aria-current={active === key ? "page" : undefined}>
+    <nav
+      className="mrc-nav"
+      aria-label={tm("mrc.nav.label")}
+      style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }}
+    >
+      {items.map(([key, href, label, icon]) => (
+        <Link key={key} href={href} className={activeKey === key ? "mrc-nav-on" : undefined} aria-current={activeKey === key ? "page" : undefined}>
+          <MrcIcon name={icon} />
           {label}
+          {key === "order" && orderBadge > 0 && (
+            <span className="mrc-nav-badge">{orderBadge > 99 ? "99+" : orderBadge}</span>
+          )}
         </Link>
       ))}
     </nav>
+  );
+}
+
+// Kepala halaman sub gaya pratinjau: tombol kembali bulat putih +
+// judul 20px. Kembali ke Lainnya (atau href yang diberikan).
+export function MerchantTopBar({ tm, title, backHref = "/merchant/lainnya" }) {
+  return (
+    <div className="mrc-topbar">
+      <Link href={backHref} className="mrc-back" aria-label={tm("mrc.common.back")}>
+        <MrcIcon name="back" size={20} />
+      </Link>
+      <h1>{title}</h1>
+    </div>
   );
 }
 

@@ -30,6 +30,9 @@ export const merchantDict = {
     "mrc.landing.terms.freeTitle": "Daftar gratis, verifikasi admin",
     "mrc.landing.terms.freeText":
       "Tidak ada biaya pendaftaran. Admin memeriksa data pemilik, warung, dan rekening secara manual sebelum warung diaktifkan.",
+    "mrc.landing.terms.ktpTitle": "Nama rekening sama dengan KTP",
+    "mrc.landing.terms.ktpText":
+      "Nama pemilik rekening pencairan wajib sama dengan nama pada KTP pemilik. Bila tidak sama, pendaftaran ditolak.",
     "mrc.landing.requirements.title": "Yang perlu disiapkan",
     "mrc.landing.requirements.owner":
       "Data pemilik: nama lengkap, nomor HP aktif (diverifikasi kode OTP WhatsApp), email, dan kata sandi.",
@@ -75,6 +78,7 @@ export const merchantDict = {
     "mrc.register.accountNumberPh": "Mis. 1234567890",
     "mrc.register.accountHolder": "Nama pemilik rekening",
     "mrc.register.accountHolderPh": "Harus sama dengan nama pada KTP",
+    "mrc.register.ktpWarn": "Nama pemilik rekening pencairan wajib sama dengan nama pada KTP. Bila tidak sama, pendaftaran ditolak.",
     "mrc.register.bankHint":
       "Hasil penjualan dicairkan ke rekening ini pada H+1 pukul 09.00 WIB, setelah komisi 10%.",
     "mrc.register.submit": "Kirim pendaftaran",
@@ -178,9 +182,16 @@ export const merchantDict = {
       "Warung belum tampil ke pelanggan, tapi kamu sudah bisa menyiapkan menu, profil, dan jam operasional.",
     "mrc.nav.label": "Kelola warung",
     "mrc.nav.dashboard": "Dashboard",
+    "mrc.nav.home": "Beranda",
+    "mrc.nav.ordersShort": "Order",
+    "mrc.nav.more": "Lainnya",
+    "mrc.more.title": "Lainnya",
+    "mrc.more.lead": "Kelola warung, promo, ulasan, laporan, cabang, dan staf.",
+    "mrc.common.back": "Kembali",
     "mrc.nav.menu": "Menu",
     "mrc.nav.profile": "Profil warung",
     "mrc.nav.hours": "Jam operasional",
+    "mrc.nav.hoursShort": "Jam",
     "mrc.dash.openNow": "Buka sekarang",
     "mrc.dash.closedNow": "Tutup sekarang",
     "mrc.dash.reason.BUKA": "Warungmu sedang menerima pesanan.",
@@ -596,6 +607,9 @@ export const merchantDict = {
     "mrc.landing.terms.freeTitle": "Free registration, admin verification",
     "mrc.landing.terms.freeText":
       "There is no registration fee. Admin manually reviews the owner, eatery, and bank account details before the eatery is activated.",
+    "mrc.landing.terms.ktpTitle": "Account name matches ID card",
+    "mrc.landing.terms.ktpText":
+      "The payout account holder name must match the owner's ID card (KTP). Registration is rejected when they differ.",
     "mrc.landing.requirements.title": "What to prepare",
     "mrc.landing.requirements.owner":
       "Owner details: full name, an active phone number (verified with a WhatsApp OTP code), email, and a password.",
@@ -641,6 +655,7 @@ export const merchantDict = {
     "mrc.register.accountNumberPh": "E.g. 1234567890",
     "mrc.register.accountHolder": "Account holder name",
     "mrc.register.accountHolderPh": "Must match the name on the ID card",
+    "mrc.register.ktpWarn": "The payout account holder name must match the name on the ID card (KTP). Registration is rejected when they differ.",
     "mrc.register.bankHint":
       "Sales proceeds are paid out to this account on H+1 at 09:00 WIB, after the 10% commission.",
     "mrc.register.submit": "Submit registration",
@@ -744,9 +759,16 @@ export const merchantDict = {
       "Your eatery isn't visible to customers yet, but you can already prepare its menu, profile, and opening hours.",
     "mrc.nav.label": "Manage eatery",
     "mrc.nav.dashboard": "Dashboard",
+    "mrc.nav.home": "Home",
+    "mrc.nav.ordersShort": "Orders",
+    "mrc.nav.more": "More",
+    "mrc.more.title": "More",
+    "mrc.more.lead": "Manage your eatery, promos, reviews, reports, branches, and staff.",
+    "mrc.common.back": "Back",
     "mrc.nav.menu": "Menu",
     "mrc.nav.profile": "Eatery profile",
     "mrc.nav.hours": "Opening hours",
+    "mrc.nav.hoursShort": "Hours",
     "mrc.dash.openNow": "Open now",
     "mrc.dash.closedNow": "Closed now",
     "mrc.dash.reason.BUKA": "Your eatery is receiving orders.",

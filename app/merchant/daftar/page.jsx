@@ -182,7 +182,7 @@ export default function MerchantDaftar() {
         <h2 style={{ ...sectionTitle, marginTop: 0 }}>{tm("mrc.register.ownerTitle")}</h2>
         <div className="field"><label>{tm("mrc.register.ownerName")}</label><input value={form.owner_name} onChange={(e) => set("owner_name", e.target.value)} placeholder={tm("mrc.register.ownerNamePh")} autoComplete="name" /></div>
         <div className="field"><label>{tm("mrc.register.phone")}</label><input value={form.phone} onChange={(e) => { set("phone", e.target.value); if (otpVerified) { setOtpVerified(false); setOtpSent(false); setOtpCode(""); setOtpMsg(""); } }} placeholder="+62…" inputMode="tel" autoComplete="tel" /><small style={{ color: "#5b6b8c" }}>{tm("mrc.register.phoneHint")}</small></div>
-        <div className="field" style={{ background: "#f2f6fd", border: "1px solid #dbe6f7", borderRadius: 12, padding: "0.75rem" }}>
+        <div className="field" style={{ background: "#F0F6FF", border: "1px solid #DCEBFF", borderRadius: 14, padding: "0.85rem" }}>
           <label>{tm("mrc.register.phoneVerify")}</label>
           {otpVerified ? (
             <p style={{ margin: "0.25rem 0 0" }}>✓ {tm("mrc.register.phoneVerified")}</p>
@@ -219,6 +219,7 @@ export default function MerchantDaftar() {
         </div>
 
         <h2 style={sectionTitle}>{tm("mrc.register.bankTitle")}</h2>
+        <div className="mrc-warnbox"><b>{tm("mrc.register.accountHolder")}</b> — {tm("mrc.register.ktpWarn")}</div>
         <div className="field"><label>{tm("mrc.register.bankName")}</label><input value={form.bank_name} onChange={(e) => set("bank_name", e.target.value)} placeholder={tm("mrc.register.bankNamePh")} /></div>
         <div className="field"><label>{tm("mrc.register.accountNumber")}</label><input value={form.account_number} onChange={(e) => set("account_number", e.target.value)} placeholder={tm("mrc.register.accountNumberPh")} inputMode="numeric" /></div>
         <div className="field"><label>{tm("mrc.register.accountHolder")}</label><input value={form.account_holder} onChange={(e) => set("account_holder", e.target.value)} placeholder={tm("mrc.register.accountHolderPh")} /><small style={{ color: "#5b6b8c" }}>{tm("mrc.register.bankHint")}</small></div>

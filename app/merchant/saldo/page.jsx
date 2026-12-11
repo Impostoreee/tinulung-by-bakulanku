@@ -296,17 +296,11 @@ export default function MerchantBalance() {
 
             {data && (
               <>
-                <div
-                  className="card"
-                  style={{
-                    margin: "0 0 1rem", color: "#fff", border: 0,
-                    background: "linear-gradient(135deg,#274BA7,#1B9BFF)",
-                  }}
-                >
+                <div className="mrc-balance">
                   <p style={{ margin: 0, opacity: 0.92, fontWeight: 600 }}>
                     {tm("mrc.saldo.current")}{m.nama ? ` · ${m.nama}` : ""}
                   </p>
-                  <p style={{ margin: "0.25rem 0 0", fontWeight: 800, fontSize: "1.9rem" }}>
+                  <p className="mrc-amt">
                     {formatRupiah(data.balance)}
                   </p>
                   <p style={{ margin: "0.35rem 0 0", fontWeight: 700 }}>

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import TomTomMap from "../../components/TomTomMap";
 import {
-  useTm, useMerchant, patchMerchant, MerchantNav, MerchantGate, OutletPicker, Msg,
+  useTm, useMerchant, patchMerchant, MerchantNav, MerchantTopBar, MerchantGate, OutletPicker, Msg,
   isSuspended, uploadPhoto, roleAtLeast, accessRole,
 } from "../merchant-shared";
 
@@ -136,7 +136,7 @@ export default function MerchantProfil() {
 
   return (
     <>
-      <h1>{tm("mrc.profile.title")}</h1>
+      <MerchantTopBar tm={tm} title={tm("mrc.profile.title")} />
       <p className="lead">{tm("mrc.profile.lead")}</p>
       <MerchantGate tm={tm} state={state}>
         {m && form && (

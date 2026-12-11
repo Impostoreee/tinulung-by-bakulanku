@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "../../lib/tinulung-api";
 import {
-  useTm, useMerchant, MerchantNav, MerchantGate, OutletPicker, Msg, accessRole,
+  useTm, useMerchant, MerchantNav, MerchantTopBar, MerchantGate, OutletPicker, Msg, accessRole,
 } from "../merchant-shared";
 
 // Staf warung (Batch F Fase 1): pemilik mengundang MANAGER/STAFF per
@@ -100,7 +100,7 @@ export default function MerchantStaf() {
 
   return (
     <>
-      <h1>{tm("mrc.staff.title")}</h1>
+      <MerchantTopBar tm={tm} title={tm("mrc.staff.title")} />
       <p className="lead">{tm("mrc.staff.lead")}</p>
       <MerchantGate tm={tm} state={state}>
         {m && (

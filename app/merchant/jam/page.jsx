@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import {
-  useTm, useMerchant, patchMerchant, MerchantNav, MerchantGate, OutletPicker, Msg, isSuspended, roleAtLeast,
+  useTm, useMerchant, patchMerchant, MerchantNav, MerchantTopBar, MerchantGate, OutletPicker, Msg, isSuspended, roleAtLeast,
 } from "../merchant-shared";
 
 // Jam operasional warung (Batch B T Merchant, 11 Des 2026): per hari
@@ -64,7 +64,7 @@ export default function MerchantJam() {
 
   return (
     <>
-      <h1>{tm("mrc.hours.title")}</h1>
+      <MerchantTopBar tm={tm} title={tm("mrc.hours.title")} />
       <p className="lead">{tm("mrc.hours.lead")}</p>
       <MerchantGate tm={tm} state={state}>
         {m && days && (

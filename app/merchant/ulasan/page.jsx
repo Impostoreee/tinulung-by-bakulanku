@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "../../lib/tinulung-api";
 import {
-  useTm, useMerchant, MerchantNav, MerchantGate, OutletPicker, Msg,
+  useTm, useMerchant, MerchantNav, MerchantTopBar, MerchantGate, OutletPicker, Msg,
   roleAtLeast,
 } from "../merchant-shared";
 
@@ -83,7 +83,7 @@ export default function MerchantReviews() {
 
   return (
     <>
-      <h1>{tm("mrc.review.title")}</h1>
+      <MerchantTopBar tm={tm} title={tm("mrc.review.title")} />
       <p className="lead">{tm("mrc.review.lead")}</p>
       <MerchantGate tm={tm} state={state}>
         {m && (

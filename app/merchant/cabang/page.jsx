@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  useTm, useMerchant, MerchantNav, MerchantGate, OutletPicker, Msg,
+  useTm, useMerchant, MerchantNav, MerchantTopBar, MerchantGate, OutletPicker, Msg,
   accessRole, postMultipart,
 } from "../merchant-shared";
 
@@ -92,7 +92,7 @@ export default function MerchantCabang() {
 
   return (
     <>
-      <h1>{tm("mrc.branch.title")}</h1>
+      <MerchantTopBar tm={tm} title={tm("mrc.branch.title")} />
       <p className="lead">{tm("mrc.branch.lead")}</p>
       <MerchantGate tm={tm} state={state}>
         {m && (

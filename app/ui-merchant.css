@@ -43,3 +43,116 @@
 .mrc-wizard-reviews{margin:.5rem 0}
 .mrc-wizard-review{padding:.55rem 0;border-bottom:1px solid #eef2f9}
 .mrc-wizard-review:last-child{border-bottom:0}
+
+/* ===== Gaya pratinjau T Merchant (Andrea 11 Des 2026) =====
+   Samakan 100% tampilan portal merchant dengan pratinjau artifact
+   pratinjau-t-merchant: font SF Pro/sistem, gradasi biru
+   #274BA7→#1B9BFF, kartu putih radius 20 bayangan lembut, tombol
+   pill gradasi, menu bawah 5 tab berikon garis. Semua berawalan
+   .mrc-app (pembungkus app/merchant/layout.jsx) supaya tidak
+   membocor ke customer/driver/admin. */
+.mrc-app{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#101828;background:#F6F8FC;min-height:100dvh;max-width:560px;margin:0 auto;padding:14px 18px calc(104px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
+.mrc-app *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+.mrc-app h1{font-size:20px;font-weight:800;letter-spacing:-.01em;margin:6px 0 4px;color:#101828}
+.mrc-app h2{letter-spacing:-.01em}
+.mrc-app .lead{color:#667085;font-size:14px;line-height:1.55;margin:0 0 16px}
+.mrc-app .card{background:#fff;border:0;border-radius:20px;padding:16px;box-shadow:0 3px 14px rgba(16,40,90,.06);margin-bottom:12px;max-width:none}
+.mrc-app .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:999px;padding:15px 18px;font-size:16px;font-weight:700;font-family:inherit;background:linear-gradient(90deg,#274BA7,#1B9BFF);color:#fff;box-shadow:0 10px 22px rgba(27,155,255,.32);cursor:pointer;text-decoration:none;text-align:center}
+.mrc-app .btn:active{transform:scale(.985)}
+.mrc-app .btn:disabled{opacity:.55;box-shadow:none}
+.mrc-app .btn-ghost{background:#fff;color:#274BA7;border:1.5px solid #274BA7;box-shadow:none}
+.mrc-app .btn-danger{background:#FFF1F0;color:#D92D20;box-shadow:none}
+.mrc-app .field{margin-bottom:14px}
+.mrc-app .field label{display:block;font-size:13.5px;font-weight:700;margin-bottom:6px;color:#101828}
+.mrc-app .field input,.mrc-app .field select,.mrc-app .field textarea{width:100%;border:1.5px solid #D0D5DD;border-radius:14px;padding:13px 14px;background:#fff;outline:none;font:inherit;font-size:16px;color:#101828}
+.mrc-app .field input:focus,.mrc-app .field select:focus,.mrc-app .field textarea:focus{border-color:#1B9BFF}
+.mrc-app .field small{color:#667085;font-size:12.5px;line-height:1.5}
+.mrc-app input,.mrc-app select,.mrc-app textarea{font-size:16px}
+.mrc-app a{color:#274BA7}
+/* menu bawah pratinjau */
+.mrc-app .mrc-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:560px;display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin:0;background:rgba(255,255,255,.97);border-top:1px solid #EAECF0;padding:6px 8px calc(10px + env(safe-area-inset-bottom,0px));z-index:50}
+.mrc-app .mrc-nav a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:#98A2B3;padding:6px 0 2px;border:0;border-radius:14px;background:none;text-decoration:none;position:relative}
+.mrc-app .mrc-nav a svg{width:24px;height:24px}
+.mrc-app .mrc-nav a.mrc-nav-on{color:#274BA7;background:none}
+.mrc-app .mrc-nav .mrc-nav-badge{position:absolute;top:2px;right:calc(50% - 20px);background:#D92D20;color:#fff;font-size:10px;font-weight:800;min-width:18px;height:18px;border-radius:999px;display:flex;align-items:center;justify-content:center;padding:0 5px;margin:0}
+/* topbar + tombol kembali halaman sub */
+.mrc-topbar{display:flex;align-items:center;gap:10px;padding:2px 0 14px}
+.mrc-back{width:40px;height:40px;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(16,24,40,.08);display:flex;align-items:center;justify-content:center;flex:0 0 auto;color:#101828}
+.mrc-back svg{width:20px;height:20px}
+.mrc-topbar h1{margin:0}
+/* hero + keunggulan landing */
+.mrc-hero{border-radius:24px;background:linear-gradient(140deg,#123A8F,#1B9BFF 70%,#4FC3FF);color:#fff;padding:22px 20px 18px;position:relative;overflow:hidden;margin-bottom:18px}
+.mrc-hero h1{color:#fff;font-size:27px;line-height:1.15;margin:0 0 8px;letter-spacing:-.02em;max-width:300px}
+.mrc-hero p{margin:0;font-size:14px;opacity:.92;line-height:1.5;max-width:320px}
+.mrc-hero .mrc-plate{position:absolute;border-radius:50%;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.35)}
+.mrc-hero .mrc-plate::after{content:"";position:absolute;inset:22%;border-radius:50%;background:rgba(255,255,255,.85)}
+.mrc-benefit{display:flex;gap:13px;background:#F0F6FF;border:1px solid #DCEBFF;border-radius:18px;padding:15px;margin-bottom:10px}
+.mrc-benefit .mrc-ic{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#274BA7,#1B9BFF);color:#fff;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.mrc-benefit .mrc-ic svg{width:22px;height:22px}
+.mrc-benefit b{color:#274BA7;font-size:15.5px}
+.mrc-benefit p{margin:3px 0 0;font-size:13.5px;color:#475467;line-height:1.5}
+.mrc-sec{font-size:16.5px;font-weight:800;margin:20px 2px 10px;letter-spacing:-.01em;color:#101828}
+.mrc-warnbox{background:#FFFAEB;border:1px solid #FEDF89;color:#7A2E0E;border-radius:14px;padding:12px 14px;font-size:13.5px;line-height:1.55;margin-bottom:14px}
+.mrc-warnbox b{color:#B54708}
+/* dashboard */
+.mrc-warung{display:flex;gap:13px;align-items:center}
+.mrc-avatar{width:56px;height:56px;border-radius:18px;background:linear-gradient(135deg,#F79009,#FDB022);color:#fff;font-size:24px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:0 0 auto;overflow:hidden}
+.mrc-avatar img{width:100%;height:100%;object-fit:cover}
+.mrc-quick{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.mrc-quick a{background:#fff;border-radius:18px;padding:14px 4px 11px;box-shadow:0 3px 14px rgba(16,40,90,.06);display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12.5px;font-weight:700;color:#101828;text-decoration:none;text-align:center}
+.mrc-quick .mrc-ic{width:42px;height:42px;border-radius:14px;display:flex;align-items:center;justify-content:center}
+.mrc-quick svg{width:22px;height:22px}
+.mrc-ic-blue{background:#EEF4FF;color:#274BA7}.mrc-ic-sky{background:#E0F2FE;color:#0284C7}
+.mrc-ic-amber{background:#FFFAEB;color:#B54708}.mrc-ic-green{background:#ECFDF3;color:#079455}
+.mrc-ic-violet{background:#F4F3FF;color:#6941C6}.mrc-ic-red{background:#FFF1F0;color:#D92D20}
+.mrc-pill{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;border-radius:999px;padding:4px 10px;background:#EEF4FF;color:#274BA7}
+.mrc-pill-green{background:#ECFDF3;color:#079455}.mrc-pill-amber{background:#FFFAEB;color:#B54708}
+.mrc-pill-red{background:#FFF1F0;color:#D92D20}.mrc-pill-grey{background:#F2F4F7;color:#475467}
+.mrc-app .mrc-switch{width:52px;height:32px;background:#D0D5DD}
+.mrc-app .mrc-switch span{width:26px;height:26px}
+.mrc-app .mrc-switch-on{background:linear-gradient(90deg,#274BA7,#1B9BFF)}
+.mrc-app .mrc-switch-on span{left:23px}
+.mrc-check{display:flex;gap:11px;align-items:flex-start;padding:9px 0;border-bottom:1px solid #EAECF0;font-size:14.5px}
+.mrc-check:last-child{border:0}
+.mrc-tick{width:22px;height:22px;border-radius:50%;background:#ECFDF3;color:#079455;display:flex;align-items:center;justify-content:center;flex:0 0 auto;margin-top:1px}
+.mrc-tick-off{background:#F2F4F7;color:#98A2B3}
+.mrc-tick svg{width:13px;height:13px}
+/* baris menu Lainnya */
+.mrc-menurow{display:flex;align-items:center;gap:13px;width:100%;text-align:left;background:#fff;border:0;border-radius:18px;padding:15px;box-shadow:0 3px 14px rgba(16,40,90,.06);margin-bottom:10px;font-size:15.5px;font-weight:700;color:#101828;text-decoration:none;font-family:inherit;cursor:pointer}
+.mrc-menurow .mrc-ic{width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.mrc-menurow svg{width:22px;height:22px}
+.mrc-menurow .mrc-chev{margin-left:auto;color:#98A2B3;display:flex}
+.mrc-menurow small{display:block;font-size:12.5px;font-weight:500;color:#667085;margin-top:2px}
+/* order */
+.mrc-app .mrc-chip{border:1.5px solid #D0D5DD;color:#101828;font-weight:700;padding:10px 16px;font-size:14px}
+.mrc-app .mrc-chip-on{border-color:#274BA7;background:#EEF4FF;color:#274BA7}
+.mrc-count{display:flex;align-items:center;gap:8px;background:#FFFAEB;color:#B54708;border-radius:12px;padding:10px 12px;font-weight:800;font-size:14px;margin:12px 0}
+.mrc-note{background:#FFFAEB;border-radius:12px;padding:10px 12px;font-size:13.5px;color:#7A2E0E;margin-top:10px}
+.mrc-app .mrc-badge{background:#D92D20}
+.mrc-app .mrc-badge-soft{background:#EEF4FF;color:#274BA7}
+.mrc-app .mrc-msg{border-radius:14px;padding:12px 14px;font-size:13.5px;line-height:1.55}
+.mrc-app .mrc-msg-ok{background:#ECFDF3;color:#067647}
+.mrc-app .mrc-msg-err{background:#FFF1F0;color:#D92D20;border:1px solid #FECDCA}
+/* menu */
+.mrc-app .mrc-menu-row{padding:13px 0;border-bottom:1px solid #EAECF0}
+.mrc-app .mrc-menu-thumb{width:62px;height:62px;border-radius:16px}
+/* saldo */
+.mrc-balance{border-radius:24px;background:linear-gradient(135deg,#123A8F,#274BA7 45%,#1B9BFF);color:#fff;padding:20px;margin-bottom:12px;box-shadow:0 16px 30px rgba(39,75,167,.32)}
+.mrc-balance .mrc-amt{font-size:34px;font-weight:800;letter-spacing:-.02em;margin:4px 0 2px}
+.mrc-kv{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px solid #EAECF0;font-size:14.5px}
+.mrc-kv:last-child{border:0}
+/* laporan + ulasan + promo + staf */
+.mrc-app .mrc-report-ranges{background:#EAEEF6;border-radius:999px;padding:4px;gap:0}
+.mrc-app .mrc-report-range{flex:1;border:0;background:none;color:#667085;font-size:14px;padding:10px 6px}
+.mrc-app .mrc-report-range-on{background:#fff;color:#274BA7;box-shadow:0 2px 8px rgba(16,24,40,.1)}
+.mrc-app .mrc-report-csv{flex:0 0 auto;margin-left:6px;color:#274BA7}
+.mrc-app .mrc-report-bar{background:linear-gradient(180deg,#1B9BFF,#274BA7);border-radius:8px 8px 3px 3px}
+.mrc-app .mrc-star-on{color:#F79009}
+.mrc-app .mrc-review-reply{background:#EEF4FF;border-radius:13px;padding:11px 13px;font-size:14px;line-height:1.5}
+.mrc-app .mrc-promo-badge{background:#EEF4FF}
+.mrc-app .mrc-outlet-picker{max-width:none;margin:0 0 12px}
+.mrc-app .mrc-outlet-picker select{font-size:16px;border-color:#D0D5DD;border-radius:14px;padding:11px 12px}
+.mrc-app .drv-seg{background:#EAEEF6;border-radius:999px;padding:4px;display:flex;margin-bottom:14px}
+.mrc-app .drv-seg button{flex:1;border:0;background:none;border-radius:999px;padding:10px;font:inherit;font-weight:700;font-size:14px;color:#667085;cursor:pointer}
+.mrc-app .drv-seg button.active{background:#fff;color:#274BA7;box-shadow:0 2px 8px rgba(16,24,40,.1)}
+@media (max-width:400px){.mrc-app{padding-left:14px;padding-right:14px}.mrc-hero h1{font-size:24px}}
