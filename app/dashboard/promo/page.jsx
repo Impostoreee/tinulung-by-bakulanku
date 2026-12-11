@@ -7,17 +7,14 @@ import { PROMOS } from "../../lib/promos";
 import { useLanguage } from "../../components/LanguageProvider";
 import ServiceIcon from "../../components/ServiceIcon";
 
-// Halaman "Promo buat kamu" pelanggan — pola tata letak & alur
-// halaman promo aplikasi ojek referensi (kartu ringkasan dua sisi
-// + pill kode promo + tab Voucher / Paket yang dibeli / Beli paket),
-// identitas biru Tinulung, tanpa merek/warna/teks/logo/aset
-// aplikasi lain.
+// Halaman "Promo buat kamu" pelanggan — kartu ringkasan voucher +
+// daftar voucher, identitas biru Tinulung, tanpa merek/warna/teks/
+// logo/aset aplikasi lain.
 //
 // DATA ASLI: 2 voucher Tinulung (Andrea, 10 Des 2026 18:46 WIB),
 // didefinisikan di app/lib/promos.js — bukan tabel DB, bukan data
-// contoh. Jumlah di kartu ringkasan = PROMOS.length (2). Tab
-// Voucher menampilkan kedua kartu voucher; chip filter tampil dan
-// memfilter berdasarkan layanan voucher.
+// contoh. Jumlah di kartu ringkasan = PROMOS.length (2). Chip filter
+// tampil dan memfilter berdasarkan layanan voucher.
 //
 // "Maksimum potongan" voucher "Diskon 50%" HANYA ada di S&K
 // detail voucher itu (di app/lib/promos.js) — tidak pernah tampil
@@ -27,9 +24,14 @@ import ServiceIcon from "../../components/ServiceIcon";
 // YANG SENGAJA TIDAK DIBANGUN: "Hadiah Harian" (reward harian),
 // game berhadiah, paket langganan (pernah diusulkan, BELUM
 // diputuskan Andrea), dan semua promo/banner bermerek aplikasi
-// ojek lain beserta bank mitranya. Halaman kode promo tetap belum
-// punya kode yang berlaku — voucher dipakai lewat tombol "Pakai",
-// bukan kode.
+// ojek lain beserta bank mitranya. ITEM 17 (11 Des 2026): pintu
+// masuk produk yang belum ada DISEMBUNYIKAN — kartu "Langganan",
+// tab "Paket yang dibeli"/"Beli paket", dan pill kode promo tidak
+// lagi ditampilkan sampai produknya sungguhan ada (Andrea belum
+// memutuskan paket/harga langganan dan belum ada kode promo yang
+// berlaku; jangan karang keduanya). Voucher dipakai lewat tombol
+// "Pakai", bukan kode. Halaman /dashboard/promo/kode tetap ada
+// sebagai keadaan kosong yang jujur untuk tautan lama.
 //
 // PENERAPAN VOUCHER DI CHECKOUT (10 Des 2026, migrasi 016):
 // tombol "Pakai" di sini membawa ke /pesan-cepat?promo=<id> (+
@@ -40,19 +42,12 @@ import ServiceIcon from "../../components/ServiceIcon";
 // tinulung_promo_redemptions). "Maks Rp7.000" voucher 50% tetap
 // HANYA ada di S&K — tidak pernah tampil di banner/kartu.
 
-const TABS = [
-  { id: "voucher", label: "dash.promo.tab.voucher" },
-  { id: "dibeli", label: "dash.promo.tab.bought" },
-  { id: "beli", label: "dash.promo.tab.buy" },
-];
-
 // Chip filter layanan — tampil bila ada voucher.
 const SERVICE_FILTERS = ["Semua", "T-Bike", "T-Car", "T-Delivere", "T-Mart", "T-Shop"];
 
 export default function DashboardPromo() {
   const { lang, t } = useLanguage();
   const router = useRouter();
-  const [tab, setTab] = useState("voucher");
   const [serviceFilter, setServiceFilter] = useState("Semua");
   // Voucher yang detail S&K-nya dibuka (null = tidak ada).
   const [detailId, setDetailId] = useState(null);
@@ -66,13 +61,7 @@ export default function DashboardPromo() {
     }
   }, [router]);
 
-  // Ganti tab: filter layanan kembali ke "Semua".
-  function changeTab(id) {
-    setTab(id);
-    setServiceFilter("Semua");
-  }
-
-  // Voucher yang tampil di tab Voucher setelah filter layanan.
+  // Voucher yang tampil setelah filter layanan.
   const visiblePromos = PROMOS.filter(
     (v) => serviceFilter === "Semua" || v.services.includes(serviceFilter),
   );
@@ -105,11 +94,13 @@ export default function DashboardPromo() {
         <h1 className="pr-title">{t("dash.promo.title")}</h1>
       </div>
 
-      {/* Kartu ringkasan: kiri = jumlah voucher asli, kanan =
-          Langganan -> tab Beli paket. Di bawahnya pill kode promo. */}
+      {/* Kartu ringkasan: jumlah voucher asli saja (ITEM 17 — sisi
+          "Langganan" dan pill kode promo disembunyikan sampai
+          produknya sungguhan ada). Bukan tombol: tidak ada tab lain
+          untuk dituju. */}
       <div className="pr-summary">
         <div className="pr-summary-top">
-          <button type="button" className="pr-summary-half" onClick={() => changeTab("voucher")}>
+          <div className="pr-summary-half" style={{ cursor: "default" }}>
             <span className="pr-sum-icon pr-sum-icon--peach" aria-hidden="true">
               <ServiceIcon name="percent" size={26} />
             </span>
@@ -117,45 +108,13 @@ export default function DashboardPromo() {
               <span className="pr-sum-big">{t("dash.promo.summary.vouchers").replace("{n}", String(PROMOS.length))}</span>
               <span className="pr-sum-sub">{t("dash.promo.summary.use")}</span>
             </span>
-          </button>
-          <span className="pr-summary-div" aria-hidden="true" />
-          <button type="button" className="pr-summary-half" onClick={() => changeTab("beli")}>
-            <span className="pr-sum-icon pr-sum-icon--blue" aria-hidden="true">
-              <ServiceIcon name="box" size={26} />
-            </span>
-            <span className="pr-sum-text">
-              <span className="pr-sum-big">{t("dash.promo.summary.sub")}</span>
-              <span className="pr-sum-sub">{t("dash.promo.summary.buy")}</span>
-            </span>
-          </button>
+          </div>
         </div>
-        <Link href="/dashboard/promo/kode" className="pr-code-pill">
-          <span className="pr-code-badge" aria-hidden="true">
-            <ServiceIcon name="percent" size={18} />
-          </span>
-          <span className="pr-code-pill-text">{t("dash.promo.codePill")}</span>
-          <ServiceIcon name="chevron" size={20} className="pr-code-pill-chevron" />
-        </Link>
-      </div>
-
-      <div className="act-tabs" role="tablist" aria-label={t("dash.promo.tabsLabel")}>
-        {TABS.map((tb) => (
-          <button
-            key={tb.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === tb.id}
-            className={tab === tb.id ? "active" : ""}
-            onClick={() => changeTab(tb.id)}
-          >
-            {t(tb.label)}
-          </button>
-        ))}
       </div>
 
       {/* Chip filter layanan — tampil karena ada voucher; memfilter
           kartu voucher berdasarkan layanan yang berlaku. */}
-      {tab === "voucher" && PROMOS.length > 0 && (
+      {PROMOS.length > 0 && (
         <div className="act-filters">
           {SERVICE_FILTERS.map((s) => (
             <button
@@ -171,78 +130,42 @@ export default function DashboardPromo() {
         </div>
       )}
 
-      {tab === "voucher" && (
-        <>
-          {visiblePromos.length === 0 ? (
-            <div className="pr-empty">
-              <p className="pr-empty-title">{t("dash.promo.emptyFilter.title")}</p>
-              <p className="pr-empty-sub">{t("dash.promo.emptyFilter.sub")}</p>
-              <button type="button" className="btn" onClick={() => setServiceFilter("Semua")}>{t("dash.promo.emptyFilter.btn")}</button>
+      {visiblePromos.length === 0 ? (
+        <div className="pr-empty">
+          <p className="pr-empty-title">{t("dash.promo.emptyFilter.title")}</p>
+          <p className="pr-empty-sub">{t("dash.promo.emptyFilter.sub")}</p>
+          <button type="button" className="btn" onClick={() => setServiceFilter("Semua")}>{t("dash.promo.emptyFilter.btn")}</button>
+        </div>
+      ) : (
+        visiblePromos.map((v) => (
+          <article key={v.id} className="pr-voucher" onClick={() => setDetailId(v.id)}>
+            <div className="pr-voucher-banner">
+              {pv(v, "badge") && <span className="pr-voucher-badge">{pv(v, "badge")}</span>}
+              <p className="pr-voucher-disc">{pv(v, "bannerTitle")}</p>
             </div>
-          ) : (
-            visiblePromos.map((v) => (
-              <article key={v.id} className="pr-voucher" onClick={() => setDetailId(v.id)}>
-                <div className="pr-voucher-banner">
-                  {pv(v, "badge") && <span className="pr-voucher-badge">{pv(v, "badge")}</span>}
-                  <p className="pr-voucher-disc">{pv(v, "bannerTitle")}</p>
-                </div>
-                <div className="pr-voucher-body">
-                  <div className="pr-voucher-meta">
-                    <p className="pr-voucher-services">{pv(v, "serviceLabel")}</p>
-                    <p className="pr-voucher-validity">
-                      <ServiceIcon name="calendar" size={16} />
-                      {pv(v, "validity")}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn pr-voucher-pakai"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setDetailId(v.id);
-                    }}
-                  >
-                    {t("dash.promo.use")}
-                  </button>
-                </div>
-              </article>
-            ))
-          )}
-        </>
+            <div className="pr-voucher-body">
+              <div className="pr-voucher-meta">
+                <p className="pr-voucher-services">{pv(v, "serviceLabel")}</p>
+                <p className="pr-voucher-validity">
+                  <ServiceIcon name="calendar" size={16} />
+                  {pv(v, "validity")}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn pr-voucher-pakai"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setDetailId(v.id);
+                }}
+              >
+                {t("dash.promo.use")}
+              </button>
+            </div>
+          </article>
+        ))
       )}
 
-      {tab === "dibeli" && (
-        <div className="pr-empty">
-          {/* Ilustrasi keadaan kosong buatan sendiri (piring + garpu +
-              sendok + kotak makanan, biru Tinulung) — bukan ilustrasi
-              aplikasi lain. */}
-          <svg className="pr-empty-art" width="220" height="140" viewBox="0 0 220 140" aria-hidden="true">
-            <rect x="10" y="15" width="200" height="110" rx="24" fill="#eaf3ff" />
-            <ellipse cx="75" cy="92" rx="38" ry="12" fill="#ffffff" stroke="#1b9bff" strokeWidth="3" />
-            <ellipse cx="75" cy="90" rx="24" ry="7" fill="none" stroke="#1b9bff" strokeWidth="2" />
-            <path d="M128 78v34" stroke="#274ba7" strokeWidth="4" strokeLinecap="round" />
-            <path d="M121 78v-10M128 78v-12M135 78v-10" stroke="#274ba7" strokeWidth="4" strokeLinecap="round" />
-            <ellipse cx="155" cy="66" rx="9" ry="12" fill="#ffffff" stroke="#274ba7" strokeWidth="3" />
-            <path d="M155 78v30" stroke="#274ba7" strokeWidth="4" strokeLinecap="round" />
-            <rect x="118" y="28" width="56" height="52" rx="8" fill="#f59e0b" />
-            <rect x="118" y="28" width="56" height="14" rx="7" fill="#d97706" />
-            <path d="M146 42v38" stroke="#ffffff" strokeWidth="3" />
-            <circle cx="146" cy="60" r="11" fill="#ffffff" />
-            <text x="146" y="65" textAnchor="middle" fontSize="14" fontWeight="800" fill="#274ba7">%</text>
-          </svg>
-          <p className="pr-empty-title">{t("dash.promo.emptyBought.title")}</p>
-          <p className="pr-empty-sub">{t("dash.promo.emptyBought.sub")}</p>
-          <button type="button" className="btn" onClick={() => changeTab("beli")}>{t("dash.promo.emptyBought.btn")}</button>
-        </div>
-      )}
-
-      {tab === "beli" && (
-        <div className="pr-empty">
-          <p className="pr-empty-title">{t("dash.promo.emptyBuy.title")}</p>
-          <p className="pr-empty-sub">{t("dash.promo.emptyBuy.sub")}</p>
-          <button type="button" className="btn" onClick={() => changeTab("voucher")}>{t("dash.promo.emptyBuy.btn")}</button>
-        </div>
-      )}
 
       {/* Detail voucher (bottom sheet, pola .qo-overlay/.qo-dialog
           yang sama seperti dialog penumpang): S&K lengkap voucher

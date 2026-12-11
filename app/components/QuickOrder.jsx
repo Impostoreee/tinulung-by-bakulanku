@@ -1767,9 +1767,9 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                             <span style={{ color: "#5b6b8c", fontSize: "0.9rem" }}>{m.kategori ? `${m.kategori} · ` : ""}{rupiah(m.harga)}</span>
                           </span>
                           <span style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexShrink: 0 }}>
-                            <button type="button" aria-label={t("order.foodQtyLess").replace("{name}", m.nama)} disabled={qty === 0} onClick={() => setFoodCart((c) => { const n = { ...c }; if ((n[m.id] || 0) <= 1) delete n[m.id]; else n[m.id] -= 1; return n; })} style={{ width: "2rem", height: "2rem", borderRadius: "999px", border: "1px solid #cbd5e1", background: "#fff", fontSize: "1.1rem", lineHeight: 1 }}>−</button>
+                            <button type="button" aria-label={t("order.foodQtyLess").replace("{name}", m.nama)} disabled={qty === 0} onClick={() => setFoodCart((c) => { const n = { ...c }; if ((n[m.id] || 0) <= 1) delete n[m.id]; else n[m.id] -= 1; return n; })} style={{ width: "2rem", height: "2rem", borderRadius: "999px", border: "1px solid var(--line, #cbd5e1)", background: "var(--surface, #fff)", color: "var(--ink)", fontSize: "1.1rem", lineHeight: 1 }}>−</button>
                             <span aria-live="polite" style={{ minWidth: "1.25rem", textAlign: "center", fontWeight: 600 }}>{qty}</span>
-                            <button type="button" aria-label={t("order.foodQtyMore").replace("{name}", m.nama)} onClick={() => setFoodCart((c) => ({ ...c, [m.id]: (c[m.id] || 0) + 1 }))} style={{ width: "2rem", height: "2rem", borderRadius: "999px", border: "1px solid #cbd5e1", background: "#fff", fontSize: "1.1rem", lineHeight: 1 }}>+</button>
+                            <button type="button" aria-label={t("order.foodQtyMore").replace("{name}", m.nama)} onClick={() => setFoodCart((c) => ({ ...c, [m.id]: (c[m.id] || 0) + 1 }))} style={{ width: "2rem", height: "2rem", borderRadius: "999px", border: "1px solid var(--line, #cbd5e1)", background: "var(--surface, #fff)", color: "var(--ink)", fontSize: "1.1rem", lineHeight: 1 }}>+</button>
                           </span>
                         </div>
                       );
@@ -1989,13 +1989,9 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             <span className="qo-sheet-handle" aria-hidden="true" />
             <button type="button" className="qo-dialog-x" onClick={() => setPromoSheetOpen(false)} aria-label={t("common.close")}>✕</button>
             <h2 className="qo-sheet-title">{t("order.voucherTitle")}</h2>
-            <Link href="/dashboard/promo/kode" className="pv-code-pill" onClick={() => setPromoSheetOpen(false)}>
-              <span className="pv-code-badge" aria-hidden="true">
-                <ServiceIcon name="percent" size={18} />
-              </span>
-              <span className="pv-code-text">{t("order.voucherCode")}</span>
-              <ServiceIcon name="chevron" size={18} className="pv-code-chev" />
-            </Link>
+            {/* ITEM 17 (11 Des 2026): pill "Punya kode promo?"
+                disembunyikan — belum ada kode promo yang berlaku,
+                voucher dipakai langsung dari daftar di bawah. */}
             {promoChecking && <p className="sheet-hint">{t("order.voucherChecking")}</p>}
             {promoCheckFailed && (
               <p className="sheet-hint">{t("order.voucherCheckFailed")}</p>

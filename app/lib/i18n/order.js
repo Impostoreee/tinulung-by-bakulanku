@@ -183,7 +183,6 @@ export const orderDict = {
     "order.newOrder": "Buat pesanan baru",
     // Sheet voucher.
     "order.voucherTitle": "Voucher",
-    "order.voucherCode": "Punya kode promo? Masukkin di sini, ya…",
     "order.voucherChecking": "Memeriksa voucher…",
     "order.voucherCheckFailed": "Status pemakaian voucher belum bisa dicek — potongan akhir dihitung server saat memesan.",
     "order.voucherAvailableFor": "Tersedia buat {service} — {variant}",
@@ -471,7 +470,6 @@ export const orderDict = {
     "order.newOrder": "Create a new order",
     // Voucher sheet.
     "order.voucherTitle": "Vouchers",
-    "order.voucherCode": "Have a promo code? Enter it here…",
     "order.voucherChecking": "Checking vouchers…",
     "order.voucherCheckFailed": "Voucher usage status couldn't be checked — the final discount is calculated by the server when you book.",
     "order.voucherAvailableFor": "Available for {service} — {variant}",

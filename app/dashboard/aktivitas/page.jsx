@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -428,6 +428,25 @@ function reorderHref(o) {
   return `/pesan-cepat?${q.toString()}`;
 }
 
+// Paging riwayat (ITEM 14, 11 Des 2026): 20 order per halaman lewat
+// ?page=&limit= di GET /rides/history (respons menyertakan pagination
+// { page, limit, total, total_pages }); habis saat page >= total_pages.
+// Urutan server terbaru dulu + tiebreaker id, dan penggabungan di
+// klien selalu membuang id yang sudah ada — tidak ada duplikat antar
+// halaman maupun sesudah polling menyegarkan halaman pertama.
+const PAGE_SIZE = 20;
+
+function pageHasMore(data, list, page) {
+  const p = data?.pagination;
+  if (p && Number.isFinite(Number(p.total_pages))) return page < Number(p.total_pages);
+  return list.length >= PAGE_SIZE;
+}
+
+function appendUnique(prev, incoming) {
+  const seen = new Set(prev.map((o) => o.id));
+  return [...prev, ...incoming.filter((o) => !seen.has(o.id))];
+}
+
 const EMPTY_TEXT = {
   history: "dash.act.empty.history",
   active: "dash.act.empty.active",
@@ -458,6 +477,50 @@ export default function DashboardAktivitas() {
   // Deep-link dari inbox Chat (?order=<id>, ITEM 2 chat inbox 11 Des
   // 2026): buka otomatis detail order itu dan gulir ke chatnya.
   const [orderAutoOpened, setOrderAutoOpened] = useState(false);
+  // Paging (ITEM 14): halaman terakhir yang termuat + masih ada
+  // halaman berikutnya. Ref dipakai logika async (muat lagi, polling,
+  // deep-link) supaya tidak membaca state basi; state hasMore hanya
+  // untuk render tombol.
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
+  const pageRef = useRef(0);
+  const hasMoreRef = useRef(false);
+  const loadingMoreRef = useRef(false);
+  const ordersRef = useRef([]);
+  const deepLinkStartedRef = useRef(false);
+  useEffect(() => { ordersRef.current = orders; }, [orders]);
+
+  function applyPaging(page, more) {
+    pageRef.current = page;
+    hasMoreRef.current = more;
+    setHasMore(more);
+  }
+
+  // Muat halaman berikutnya dan tempel di bawah (tanpa duplikat).
+  // Mengembalikan daftar halaman itu, atau null bila gagal / habis /
+  // sedang memuat — deep-link memakainya untuk mencari order tujuan.
+  async function loadMoreOrders() {
+    if (loadingMoreRef.current || !hasMoreRef.current) return null;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    setLoadMoreError(false);
+    const next = pageRef.current + 1;
+    const r = await apiFetch(`/rides/history?page=${next}&limit=${PAGE_SIZE}`, {
+      headers: customerHeaders(),
+    });
+    loadingMoreRef.current = false;
+    setLoadingMore(false);
+    if (!r.ok) {
+      setLoadMoreError(true);
+      return null;
+    }
+    const raw = Array.isArray(r.data) ? r.data : r.data?.rides || r.data?.orders || [];
+    const list = raw.map((o) => normalizeOrder(o, "api"));
+    applyPaging(next, pageHasMore(r.data, list, next));
+    setOrders((prev) => appendUnique(prev, list));
+    return list;
+  }
 
   useEffect(() => {
     if (tipAutoOpened || orders.length === 0) return;
@@ -525,8 +588,16 @@ export default function DashboardAktivitas() {
   // itu, lalu gulir ke chatnya (OrderChat; untuk order selesai/batal
   // tampil sebagai riwayat baca-saja, lihat blok di bawah). Param
   // dibersihkan supaya refresh tidak membuka ulang.
+  // ITEM 14: order tujuan bisa belum termuat (di halaman riwayat yang
+  // lebih lama) — muat halaman berikutnya satu per satu sampai ketemu
+  // atau habis; bila tetap tidak ada di riwayat, ambil detailnya
+  // langsung (GET /orders/[id], anti-IDOR di server: hanya pemilik).
+  // Bila server pun menolak/tidak menemukan, tampilkan pesan jujur —
+  // bukan diam. Tab + filter disesuaikan dengan status order tujuan
+  // supaya kartunya benar-benar tampil (order aktif ada di tab
+  // "Dalam proses", bukan tab awal "Riwayat").
   useEffect(() => {
-    if (orderAutoOpened || orders.length === 0) return;
+    if (orderAutoOpened || loading || deepLinkStartedRef.current) return;
     let orderParam = "";
     try {
       orderParam = new URLSearchParams(window.location.search).get("order") || "";
@@ -534,20 +605,47 @@ export default function DashboardAktivitas() {
       orderParam = "";
     }
     if (!orderParam) return;
-    const target = orders.find((o) => o.id === orderParam);
-    if (!target) return;
-    setOrderAutoOpened(true);
-    setOpenId(target.id);
-    setTimeout(() => {
-      document.getElementById(`chat-${target.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 150);
-    try {
-      router.replace("/dashboard/aktivitas");
-    } catch {
-      // Abaikan.
-    }
+    deepLinkStartedRef.current = true;
+    (async () => {
+      let target = ordersRef.current.find((o) => o.id === orderParam) || null;
+      while (!target && hasMoreRef.current) {
+        const list = await loadMoreOrders();
+        if (!list) break;
+        target = list.find((o) => o.id === orderParam) || null;
+      }
+      if (!target && fromApi) {
+        const r = await apiFetch(`/orders/${encodeURIComponent(orderParam)}`, {
+          headers: customerHeaders(),
+        });
+        if (r.ok && r.data?.order) {
+          target = normalizeOrder(r.data.order, "api");
+          const found = target;
+          setOrders((prev) => appendUnique(prev, [found]));
+        }
+      }
+      setOrderAutoOpened(true);
+      if (target) {
+        const tabId =
+          Object.keys(TAB_STATUSES).find((k) => TAB_STATUSES[k].includes(target.status)) || "history";
+        setTab(tabId);
+        setServiceFilter("Semua");
+        setStatusFilter("all");
+        setOpenId(target.id);
+        checkRated(target);
+        setTimeout(() => {
+          document.getElementById(`chat-${target.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 300);
+      } else {
+        setMsg(t("dash.act.orderNotFound"));
+      }
+      try {
+        router.replace("/dashboard/aktivitas");
+      } catch {
+        // Abaikan.
+      }
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orders, orderAutoOpened, router]);
+  }, [loading, fromApi, orderAutoOpened, router]);
   const [tab, setTab] = useState("history");
   const [serviceFilter, setServiceFilter] = useState("Semua");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -564,17 +662,20 @@ export default function DashboardAktivitas() {
   useEffect(() => {
     if (!getSession()) { router.replace("/dashboard/masuk"); return; }
     let cancelled = false;
-    apiFetch("/rides/history", { headers: customerHeaders() }).then((r) => {
+    apiFetch(`/rides/history?page=1&limit=${PAGE_SIZE}`, { headers: customerHeaders() }).then((r) => {
       if (cancelled) return;
       setLoading(false);
       if (r.ok) {
-        const list = Array.isArray(r.data) ? r.data : r.data?.rides || r.data?.orders || [];
-        setOrders(list.map((o) => normalizeOrder(o, "api")));
+        const raw = Array.isArray(r.data) ? r.data : r.data?.rides || r.data?.orders || [];
+        const list = raw.map((o) => normalizeOrder(o, "api"));
+        setOrders(list);
+        applyPaging(1, pageHasMore(r.data, list, 1));
         setFromApi(true);
         return;
       }
-      // Fallback: data lokal lama.
+      // Fallback: data lokal lama (tanpa paging server).
       setOrders(getOrders().map((o) => normalizeOrder(o, "local")));
+      applyPaging(0, false);
       setFromApi(false);
     });
     return () => { cancelled = true; };
@@ -585,6 +686,10 @@ export default function DashboardAktivitas() {
   // supaya banner ETA, headline, dan tab kartu mengikuti status
   // sebenarnya (driver ditemukan / tiba / trip selesai) tanpa reload
   // manual. Berhenti sendiri bila tidak ada order aktif.
+  // ITEM 14: polling hanya menyegarkan HALAMAN PERTAMA — item tambahan
+  // yang sudah dimuat lewat "Muat lagi" (dan order deep-link yang
+  // diambil terpisah) dipertahankan di bawahnya, tanpa duplikat: versi
+  // segar halaman pertama menggantikan salinan lamanya, sisanya tetap.
   const hasActiveOrder = orders.some((o) =>
     ["SEARCHING", "ASSIGNED", "ARRIVED", "IN_TRIP", "SCHEDULED"].includes(o.status),
   );
@@ -592,13 +697,24 @@ export default function DashboardAktivitas() {
     if (!hasActiveOrder || !fromApi) return undefined;
     let cancelled = false;
     const timer = setInterval(() => {
-      apiFetch("/rides/history", { headers: customerHeaders() }).then((r) => {
+      apiFetch(`/rides/history?page=1&limit=${PAGE_SIZE}`, { headers: customerHeaders() }).then((r) => {
         if (cancelled || !r.ok) return;
-        const list = Array.isArray(r.data) ? r.data : r.data?.rides || r.data?.orders || [];
-        setOrders(list.map((o) => normalizeOrder(o, "api")));
+        const raw = Array.isArray(r.data) ? r.data : r.data?.rides || r.data?.orders || [];
+        const fresh = raw.map((o) => normalizeOrder(o, "api"));
+        setOrders((prev) => {
+          const freshIds = new Set(fresh.map((o) => o.id));
+          return [...fresh, ...prev.filter((o) => !freshIds.has(o.id))];
+        });
+        // Total bisa bertambah (order baru): hitung ulang sisa halaman
+        // dari posisi halaman yang sudah termuat.
+        const totalPages = Number(r.data?.pagination?.total_pages);
+        if (Number.isFinite(totalPages) && pageRef.current >= 1) {
+          applyPaging(pageRef.current, pageRef.current < totalPages);
+        }
       });
     }, 10000);
     return () => { cancelled = true; clearInterval(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasActiveOrder, fromApi]);
 
   // Ganti tab: filter status kembali ke "Semua status".
@@ -856,7 +972,12 @@ export default function DashboardAktivitas() {
 
       {msg && <p>{msg}</p>}
       {loading && <p>{t("dash.act.loading")}</p>}
-      {!loading && visibleOrders.length === 0 && tab === "history" && tabOrders.length === 0 ? (
+      {/* Keadaan kosong hanya bila riwayat sudah habis dimuat — bila
+          masih ada halaman berikutnya, order tab ini bisa ada di
+          halaman yang lebih lama (ITEM 14), jadi jangan klaim kosong. */}
+      {!loading && visibleOrders.length === 0 && hasMore ? (
+        <p className="act-empty">{t("dash.act.emptyMore")}</p>
+      ) : !loading && visibleOrders.length === 0 && tab === "history" && tabOrders.length === 0 ? (
         <div className="act-empty-hero">
           <Image src="/hero-banner.jpg" alt={t("dash.act.emptyHero.alt")} width={800} height={450} className="act-empty-img" />
           <p className="act-empty-title">{t("dash.act.emptyHero.title")}</p>
@@ -1105,6 +1226,19 @@ export default function DashboardAktivitas() {
           </div>
         );
       })}
+      {fromApi && hasMore && (
+        <div style={{ textAlign: "center", marginTop: "1rem" }}>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={loadingMore}
+            onClick={() => loadMoreOrders()}
+          >
+            {loadingMore ? t("dash.common.loadingMore") : t("dash.common.loadMore")}
+          </button>
+          {loadMoreError && <p className="sheet-hint">{t("dash.common.loadMoreFailed")}</p>}
+        </div>
+      )}
     </div>
   );
 }

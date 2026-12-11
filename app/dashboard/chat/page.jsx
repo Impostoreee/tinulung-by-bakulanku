@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import ServiceIcon from "../../components/ServiceIcon";
 import { useLanguage } from "../../components/LanguageProvider";
@@ -17,6 +17,20 @@ import { apiFetch, customerHeaders, formatDateTime } from "../../lib/tinulung-ap
 // sini berkurang saat pelanggan kembali. Bila belum ada percakapan,
 // tampilkan keadaan kosong yang jujur — tanpa percakapan palsu.
 
+// Paging inbox (ITEM 14, 11 Des 2026): 20 percakapan per halaman
+// lewat ?page=&limit= di GET /orders/chat-list (respons menyertakan
+// pagination { page, limit, total, total_pages }); habis saat
+// page >= total_pages. Urutan server terbaru dulu + tiebreaker id,
+// dan penggabungan di klien membuang order_id yang sudah ada —
+// tidak ada duplikat antar halaman.
+const PAGE_SIZE = 20;
+
+function pageHasMore(data, list, page) {
+  const p = data?.pagination;
+  if (p && Number.isFinite(Number(p.total_pages))) return page < Number(p.total_pages);
+  return list.length >= PAGE_SIZE;
+}
+
 const SERVICE_ICON = {
   "T-Bike": "motor",
   "T-Car": "car",
@@ -30,21 +44,59 @@ export default function DashboardChat() {
   const { lang, t } = useLanguage();
   const [conversations, setConversations] = useState(null);
   const [failed, setFailed] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
+  const pageRef = useRef(0);
+  const loadingMoreRef = useRef(false);
+
+  function applyPaging(page, more) {
+    pageRef.current = page;
+    setHasMore(more);
+  }
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const r = await apiFetch("/orders/chat-list", { headers: customerHeaders() });
+      const r = await apiFetch(`/orders/chat-list?page=1&limit=${PAGE_SIZE}`, {
+        headers: customerHeaders(),
+      });
       if (cancelled) return;
       if (r.ok) {
-        setConversations(Array.isArray(r.data?.conversations) ? r.data.conversations : []);
+        const list = Array.isArray(r.data?.conversations) ? r.data.conversations : [];
+        setConversations(list);
+        applyPaging(1, pageHasMore(r.data, list, 1));
         setFailed(false);
       } else {
         setFailed(true);
       }
     })();
     return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  async function loadMore() {
+    if (loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    setLoadMoreError(false);
+    const next = pageRef.current + 1;
+    const r = await apiFetch(`/orders/chat-list?page=${next}&limit=${PAGE_SIZE}`, {
+      headers: customerHeaders(),
+    });
+    loadingMoreRef.current = false;
+    setLoadingMore(false);
+    if (!r.ok) {
+      setLoadMoreError(true);
+      return;
+    }
+    const list = Array.isArray(r.data?.conversations) ? r.data.conversations : [];
+    applyPaging(next, pageHasMore(r.data, list, next));
+    setConversations((prev) => {
+      const seen = new Set((prev || []).map((c) => c.order_id));
+      return [...(prev || []), ...list.filter((c) => !seen.has(c.order_id))];
+    });
+  }
 
   function snippet(c) {
     const text = String(c.last_message || "").trim();
@@ -115,6 +167,20 @@ export default function DashboardChat() {
           </Link>
         );
       })}
+
+      {conversations !== null && !failed && hasMore && (
+        <div style={{ textAlign: "center", marginTop: "1rem" }}>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={loadingMore}
+            onClick={loadMore}
+          >
+            {loadingMore ? t("dash.common.loadingMore") : t("dash.common.loadMore")}
+          </button>
+          {loadMoreError && <p className="sheet-hint">{t("dash.common.loadMoreFailed")}</p>}
+        </div>
+      )}
     </div>
   );
 }

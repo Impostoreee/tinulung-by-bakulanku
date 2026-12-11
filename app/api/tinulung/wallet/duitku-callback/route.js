@@ -7,8 +7,11 @@
 //   resultCode '00' = sukses dibayar.
 // Urutan WAJIB: verifikasi signature DULU, baru kredit. Callback dengan
 // signature tidak sah ditolak 403 dan TIDAK PERNAH mengubah saldo.
-// Idempotency: creditGatewayTopup()/creditGatewayTip() hanya mengkredit
-// bila baris masih PENDING; callback ganda tidak menambah saldo dua kali.
+// Idempotency: creditGatewayTopup() hanya mengkredit bila baris masih
+// PENDING; creditGatewayTip() memutuskan dari keadaan rating — tip yang
+// sudah lunas lewat Saldo/invoice lain atau sudah dibatalkan tidak
+// mengkredit driver lagi, jumlahnya kembali ke Saldo pelanggan
+// (ITEM 16). Callback ganda tidak menambah saldo dua kali.
 // Yang dikredit selalu amount yang tercatat di database, bukan angka dari
 // callback. Callback untuk kode yang tidak dikenal tetap dijawab 200
 // (supaya Duitku tidak retry tanpa henti) dan dicatat di log server.
@@ -77,7 +80,12 @@ export async function POST(request) {
     } else if (result.already) {
       console.log(`[duitku] callback ${isTip ? "tip" : "top-up"} sudah diproses sebelumnya`, merchantOrderId);
     } else if (!result.pending && !result.failed) {
-      if (isTip) {
+      if (isTip && result.refunded) {
+        // Invoice dibayar setelah tip diselesaikan lewat Saldo/invoice
+        // lain atau dibatalkan — jumlahnya kembali ke Saldo pelanggan,
+        // driver tidak dikredit dua kali (ITEM 16).
+        console.log(`[duitku] callback tip dikembalikan ke Saldo pelanggan`, merchantOrderId, `+Rp${result.amount} ke pelanggan ${result.customer_id}`);
+      } else if (isTip) {
         console.log(`[duitku] callback tip diproses`, merchantOrderId, `tip +Rp${result.amount} ke driver ${result.driver_id}`);
       } else {
         console.log(`[duitku] callback top-up diproses`, merchantOrderId, `saldo +Rp${result.amount}`);

@@ -7,6 +7,11 @@
 // DRIVER). Anti-IDOR: customer_id diambil dari sesi, bukan parameter.
 // Tidak ada migrasi baru — kolom is_read sudah ada sejak migrasi 001
 // (kolom `message` sejak migrasi 003).
+// Paging (ITEM 14, 11 Des 2026): ?page= & ?limit= (default 20, maks
+// 100) + pagination { page, limit, total, total_pages } di respons —
+// klien tahu habis saat page >= total_pages. Tiebreaker o.id DESC
+// supaya urutan stabil antar halaman (tidak ada duplikat walau waktu
+// pesan terakhir sama persis).
 import {
   ok,
   pagination,
@@ -51,7 +56,7 @@ export async function GET(request) {
             LIMIT 1
          ) m ON true
         WHERE o.customer_id = $1
-        ORDER BY m.created_at DESC
+        ORDER BY m.created_at DESC, o.id DESC
         LIMIT $2 OFFSET $3`,
       [customer.id, limit, offset],
     );

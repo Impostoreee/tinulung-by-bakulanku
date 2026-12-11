@@ -410,11 +410,33 @@ export async function markGatewayTopupFailed(client, merchantOrderId, status, pa
 // Tip driver via QRIS (Duitku) — pola sama seperti top-up di atas, tapi
 // yang dikredit adalah DRIVER_PAYABLE (100% tip, tanpa komisi), dan rating
 // penilai ditandai tip_paid=true. Idempotency ledger `tip:<order_id>`
-// (satu rating per order -> satu cara bayar tip per order).
+// (satu rating per order -> driver dikredit tepat satu kali, jalan
+// bayar mana pun yang lunas duluan; invoice lain yang terlanjur dibayar
+// dikembalikan ke Saldo pelanggan — lihat creditGatewayTip).
 // ---------------------------------------------------------------------------
 
-// Kreditkan tip QRIS yang sudah lunas (callback terverifikasi). Hanya bila
-// baris tip masih PENDING; callback ganda tidak mengkredit dua kali.
+// Kreditkan tip QRIS yang sudah lunas (callback terverifikasi).
+//
+// Keputusan berdasarkan KEADAAN RATING, bukan status baris invoice
+// (ITEM 16, 11 Des 2026): pelanggan yang invoice-nya belum lunas bisa
+// "Bayar lagi" (invoice baru), beralih ke Saldo, atau membatalkan tip
+// lewat POST /api/tinulung/gateway-tips/resolve — invoice lama ditandai
+// FAILED (superseded) di sana. Bila invoice lama itu ternyata TETAP
+// dibayar dan callback-nya datang belakangan:
+//   * tip masih menunggu pembayaran (tip QRIS, tip_paid=false) ->
+//     kredit 100% ke driver + tip_paid=true, apa pun status baris
+//     invoice (PENDING/FAILED/EXPIRED — uangnya benar-benar masuk dan
+//     tipnya masih terutang).
+//   * tip sudah lunas lewat jalan lain (Saldo / invoice lain) atau
+//     sudah dibatalkan -> driver TIDAK dikredit lagi; jumlah yang
+//     masuk kembali ke Saldo pelanggan (ledger REFUND, idempotency
+//     `tip-refund:<merchant_order_id>`), baris invoice ditandai PAID
+//     dengan payload refunded_to_balance.
+// Callback ganda untuk invoice yang sama: baris sudah PAID -> already,
+// tanpa memindahkan uang lagi. Urutan kunci baris tip -> rating sama
+// dengan endpoint resolve (tip-sebelum-rating) supaya tidak deadlock;
+// kunci rating menyerialkan dua invoice yang dibayar bersamaan — yang
+// pertama mengkredit driver, yang kedua mengembalikan ke Saldo.
 export async function creditGatewayTip(client, merchantOrderId, { payload = null } = {}) {
   const { rows } = await client.query(
     "SELECT * FROM tinulung_gateway_tips WHERE merchant_order_id = $1 FOR UPDATE",
@@ -425,10 +447,44 @@ export async function creditGatewayTip(client, merchantOrderId, { payload = null
   if (row.status === "PAID") {
     return { already: true, amount: row.amount, order_id: row.order_id, driver_id: row.driver_id, gateway: row.gateway };
   }
-  if (row.status !== "PENDING") {
-    return { already: false, skipped: true, status: row.status, amount: row.amount, order_id: row.order_id, driver_id: row.driver_id, gateway: row.gateway };
-  }
   const amount = Number(row.amount);
+  const { rows: ratingRows } = await client.query(
+    `SELECT * FROM tinulung_ratings
+      WHERE order_id = $1 AND reviewer_role = 'CUSTOMER'
+      FOR UPDATE`,
+    [row.order_id],
+  );
+  const rating = ratingRows[0];
+  const tipStillOwed = Boolean(
+    rating &&
+      Number(rating.tip) > 0 &&
+      rating.tip_method === "QRIS" &&
+      rating.tip_paid === false,
+  );
+
+  if (!tipStillOwed) {
+    // Sudah lunas lewat Saldo/invoice lain, sudah dibatalkan, atau
+    // rating tidak ditemukan — uang yang masuk milik pelanggan lagi.
+    const entry = await insertLedger(client, {
+      account: `CUSTOMER_WALLET:${row.customer_id}`,
+      entry_type: "REFUND",
+      ref_type: "REFUND",
+      ref_id: row.order_id,
+      debit: 0,
+      credit: amount,
+      idempotency_key: `tip-refund:${merchantOrderId}`,
+      description: `Pengembalian tip order ${row.order_id} ke Saldo (invoice QRIS ${merchantOrderId} dibayar setelah tip diselesaikan/dibatalkan)`,
+    });
+    await client.query(
+      `UPDATE tinulung_gateway_tips
+          SET status = 'PAID', paid_at = now(),
+              gateway_payload = gateway_payload || $2::jsonb
+        WHERE id = $1`,
+      [row.id, JSON.stringify({ ...(payload || {}), refunded_to_balance: true })],
+    );
+    return { already: false, refunded: true, ledger_duplicate: entry === null, amount, order_id: row.order_id, driver_id: row.driver_id, customer_id: row.customer_id, gateway: row.gateway };
+  }
+
   const entry = await insertLedger(client, {
     account: `DRIVER_PAYABLE:${row.driver_id}`,
     entry_type: "TIP",

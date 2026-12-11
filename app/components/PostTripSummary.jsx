@@ -13,7 +13,9 @@ import { useLanguage } from "./LanguageProvider";
 // Dipakai di detail Aktivitas untuk order COMPLETED. Satu rating per
 // order; tip dicatat di tinulung_ratings (tip_method BALANCE/QRIS;
 // Tunai DIHAPUS 11 Des 2026). Tip QRIS: invoice Duitku, 100% ke driver
-// setelah callback lunas (tip_paid=false sampai lunas).
+// setelah callback lunas (tip_paid=false sampai lunas). Tip QRIS yang
+// belum lunas punya tiga jalan keluar di banner (ITEM 16): Bayar lagi,
+// Bayar pakai Saldo, Batalkan tip — POST /gateway-tips/resolve.
 // Poin: 1 Poin per Rp1.000 tarif (POINTS_EARN_PER_RUPIAH) — sama seperti
 // yang diberikan sistem saat order selesai. Order T-Food: dasar poin
 // TIDAK termasuk total harga makanan (ITEM 13, 11 Des 2026), sama
@@ -44,6 +46,12 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
   const [tipMethod, setTipMethod] = useState("BALANCE"); // BALANCE = Saldo, QRIS = QRIS (Tunai dihapus 11 Des 2026)
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  // Jalan keluar tip QRIS belum lunas (ITEM 16): aksi yang sedang jalan
+  // ("RETRY_QRIS" | "PAY_BALANCE" | "CANCEL" | null), konfirmasi batal
+  // dua langkah, dan pesan galat khusus banner tip.
+  const [tipAction, setTipAction] = useState(null);
+  const [tipCancelConfirm, setTipCancelConfirm] = useState(false);
+  const [tipError, setTipError] = useState("");
 
   const fare = Number(o.total) || 0; // total_fare — SUDAH termasuk biaya jasa
   // Rincian biaya (keputusan Andrea 11 Des 2026): Biaya Perjalanan =
@@ -123,6 +131,36 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
       setError(t("dash.rating.tipInsufficient"));
     } else {
       setError(r.error === "unavailable" ? t("dash.rating.unavailable") : t("dash.rating.failed"));
+    }
+  }
+
+  // Tiga jalan keluar tip QRIS yang belum lunas (ITEM 16, 11 Des 2026):
+  // Bayar lagi (invoice QRIS baru nominal sama), Bayar pakai Saldo
+  // (100% ke driver), Batalkan tip. Server yang menjaga aturan uang
+  // (driver dikredit tepat satu kali; invoice lama yang terlanjur
+  // dibayar dikembalikan ke Saldo) — lihat
+  // app/api/tinulung/gateway-tips/resolve/route.js.
+  async function resolveTip(action) {
+    if (tipAction) return;
+    setTipAction(action);
+    setTipError("");
+    const r = await apiFetch("/gateway-tips/resolve", {
+      method: "POST",
+      headers: customerHeaders(),
+      body: { order_id: o.id, action },
+    });
+    setTipAction(null);
+    if (r.ok) {
+      if (r.data?.payment_url) {
+        window.location.href = r.data.payment_url;
+        return;
+      }
+      setTipCancelConfirm(false);
+      if (onRated) onRated(r.data?.rating || null);
+    } else if (r.data?.code === "INSUFFICIENT_BALANCE") {
+      setTipError(t("dash.rating.tipInsufficient"));
+    } else {
+      setTipError(t("dash.posttrip.tipActionFailed"));
     }
   }
 
@@ -348,9 +386,38 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
             {rating.comment && <p style={{ color: "var(--muted)", marginBottom: 0 }}>“{rating.comment}”</p>}
           </div>
           {tipPending && (
-            <p style={{ margin: "0.5rem 0 0", color: "#92400e", background: "#fef3c7", borderRadius: "0.6rem", padding: "0.6rem 0.75rem", fontSize: "0.9rem" }}>
-              {t("dash.posttrip.tipPending").replace("{tip}", rupiah(Number(rating.tip) || 0))}
-            </p>
+            <div style={{ margin: "0.5rem 0 0", color: "#92400e", background: "#fef3c7", borderRadius: "0.6rem", padding: "0.6rem 0.75rem", fontSize: "0.9rem" }}>
+              <p style={{ margin: 0 }}>
+                {t("dash.posttrip.tipPending").replace("{tip}", rupiah(Number(rating.tip) || 0))}
+              </p>
+              {/* Tiga jalan keluar (ITEM 16) — banner tidak lagi buntu. */}
+              {!tipCancelConfirm ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", marginTop: "0.6rem" }}>
+                  <button type="button" className="btn" disabled={Boolean(tipAction)} onClick={() => resolveTip("RETRY_QRIS")} style={{ width: "100%" }}>
+                    {tipAction === "RETRY_QRIS" ? t("dash.rating.sending") : t("dash.posttrip.tipPayAgain")}
+                  </button>
+                  <button type="button" className="btn btn-ghost" disabled={Boolean(tipAction)} onClick={() => resolveTip("PAY_BALANCE")} style={{ width: "100%" }}>
+                    {tipAction === "PAY_BALANCE" ? t("dash.rating.sending") : t("dash.posttrip.tipPayBalance")}
+                  </button>
+                  <button type="button" className="btn btn-ghost" disabled={Boolean(tipAction)} onClick={() => setTipCancelConfirm(true)} style={{ width: "100%", color: "#dc2626" }}>
+                    {t("dash.posttrip.tipCancel")}
+                  </button>
+                </div>
+              ) : (
+                <div style={{ marginTop: "0.6rem" }}>
+                  <p style={{ margin: "0 0 0.5rem", fontWeight: 600 }}>{t("dash.posttrip.tipCancelConfirm")}</p>
+                  <div style={{ display: "flex", gap: "0.5rem" }}>
+                    <button type="button" className="btn btn-ghost" disabled={Boolean(tipAction)} onClick={() => setTipCancelConfirm(false)} style={{ flex: 1 }}>
+                      {t("dash.posttrip.tipCancelNo")}
+                    </button>
+                    <button type="button" className="btn" disabled={Boolean(tipAction)} onClick={() => resolveTip("CANCEL")} style={{ flex: 1, background: "#dc2626" }}>
+                      {tipAction === "CANCEL" ? t("dash.rating.sending") : t("dash.posttrip.tipCancelYes")}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {tipError && <p style={{ color: "#dc2626", margin: "0.5rem 0 0" }}>{tipError}</p>}
+            </div>
           )}
           {driverCard}
         </>

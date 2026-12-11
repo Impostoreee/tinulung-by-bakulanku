@@ -515,6 +515,13 @@ export const serverErrorDict = {
       "Gagal membuat halaman pembayaran QRIS. Tip belum dicatat — coba lagi sebentar lagi.",
     "srv.rating.tip_table_missing":
       "Tabel pembayaran tip belum dibuat (migrasi 025 belum dijalankan). Tip belum dicatat.",
+    "srv.rating.tip_action_invalid": "Aksi tip tidak valid.",
+    "srv.rating.tip_not_pending":
+      "Tidak ada tip QRIS yang menunggu pembayaran untuk order ini.",
+    "srv.rating.tip_retry_gateway_not_configured":
+      "Pembayaran QRIS belum tersedia (gateway Duitku belum terkonfigurasi). Tip kamu tetap tercatat — silakan bayar pakai Saldo atau coba lagi nanti.",
+    "srv.rating.tip_retry_invoice_failed":
+      "Gagal membuat halaman pembayaran QRIS baru. Tip kamu tetap tercatat — coba lagi sebentar lagi atau bayar pakai Saldo.",
     "srv.rating.only_completed": "Rating hanya untuk order COMPLETED.",
     "srv.rating.only_owner": "Hanya pemilik order yang boleh menilai.",
     "srv.rating.only_driver":
@@ -1060,6 +1067,13 @@ export const serverErrorDict = {
       "Failed to create the QRIS payment page. The tip was not recorded — please try again shortly.",
     "srv.rating.tip_table_missing":
       "The tip payment table has not been created yet (migration 025 has not been applied). The tip was not recorded.",
+    "srv.rating.tip_action_invalid": "Invalid tip action.",
+    "srv.rating.tip_not_pending":
+      "There is no QRIS tip waiting for payment for this order.",
+    "srv.rating.tip_retry_gateway_not_configured":
+      "QRIS payment is not available yet (the Duitku gateway is not configured). Your tip is still recorded — please pay with Balance or try again later.",
+    "srv.rating.tip_retry_invoice_failed":
+      "Failed to create a new QRIS payment page. Your tip is still recorded — please try again shortly or pay with Balance.",
     "srv.rating.only_completed": "Ratings are only for COMPLETED orders.",
     "srv.rating.only_owner": "Only the order owner may rate.",
     "srv.rating.only_driver": "Only that order's driver may rate.",

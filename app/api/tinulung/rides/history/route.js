@@ -3,7 +3,11 @@
 // - pelanggan (sesi CUSTOMER): hanya order miliknya.
 // - driver (sesi DRIVER): hanya order yang ditugaskan padanya.
 // - admin (sesi ADMIN): semua; boleh filter ?customer_id= / ?driver_id=.
-// ?status= & ?page= & ?limit=.
+// ?status= & ?page= & ?limit= (default 20, maks 100; respons menyertakan
+// pagination { page, limit, total, total_pages } — klien tahu habis
+// saat page >= total_pages). Urutan terbaru dulu dengan tiebreaker
+// id DESC supaya paging offset stabil (tidak ada duplikat antar
+// halaman walau created_at sama persis).
 import { ok, fail, pagination, pageMeta, serializeOrder, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../lib/i18n/server";
 import { requireCustomerOrDriver, getCustomer, getDriver, isAdmin } from "../../../../lib/tinulung-auth.js";
@@ -66,7 +70,7 @@ export async function GET(request) {
          FROM tinulung_orders o
          LEFT JOIN tinulung_drivers d ON d.id = o.driver_id
         ${whereSql}
-        ORDER BY o.created_at DESC
+        ORDER BY o.created_at DESC, o.id DESC
         LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
       [...values, limit, offset],
     );

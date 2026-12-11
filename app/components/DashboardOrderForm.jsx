@@ -6,7 +6,8 @@ import { routeBetween, locateMe } from "../lib/tomtom";
 import OrderMapPanel from "./OrderMapPanel";
 import AddressInput from "./AddressInput";
 import ServiceIcon from "./ServiceIcon";
-import { getBalance, setBalance, getOrders, writeJSON, addMutation } from "../lib/dashboard";
+import { getBalance, setBalance, getOrders, writeJSON, addMutation, getSession } from "../lib/dashboard";
+import { fetchSavedPlaces } from "./savedPlaces";
 import { useLeaveGuard } from "../lib/leave-guard";
 import { useLanguage } from "./LanguageProvider";
 
@@ -86,11 +87,39 @@ function DashboardOrderFormInner() {
   const [pickMode, setPickMode] = useState(null);
   const [locating, setLocating] = useState(false);
   const [sending, setSending] = useState(false);
+  // Alamat tersimpan untuk saran jemput/tujuan (hanya bila ada sesi),
+  // pola yang sama dengan wizard QuickOrder (ITEM 13, 11 Des 2026).
+  const [savedPlaces, setSavedPlaces] = useState([]);
 
   // Pengaman keluar halaman saat order sedang dikirim (pola Ayo-Jek:
   // jangan sampai pelanggan pergi / menekan kembali tanpa sadar saat
   // pemesanan berjalan dan order terkirim dua kali).
   useLeaveGuard(sending, t("order.dashLeaveGuard"));
+
+  // Muat alamat tersimpan sekali saat form dibuka — HANYA bila ada
+  // sesi lokal (sama seperti QuickOrder). Tanpa sesi/tamu: tidak ada
+  // pemanggilan API sama sekali dan tidak ada saran tersimpan.
+  // Gagal/503/401: diam saja, saran TomTom tetap jalan. Hanya tempat
+  // yang punya koordinat yang ditawarkan (tanpa lat/lng, kolom tidak
+  // bisa dipetakan). Saran tampil di atas saran TomTom via props
+  // `saved` AddressInput; ketuk mengisi kolom + koordinatnya.
+  useEffect(() => {
+    if (!getSession()) return;
+    let cancelled = false;
+    fetchSavedPlaces().then((r) => {
+      if (cancelled) return;
+      if (r.status === "ok") {
+        setSavedPlaces(
+          r.places.filter((p) => typeof p.lat === "number" && typeof p.lng === "number")
+        );
+      }
+      // Gagal/503/401: diam saja, saran TomTom tetap jalan.
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Bila ?service= berubah selagi form terpasang (navigasi klien ke
   // /dashboard/pesan?service=... yang lain), ikuti layanan yang
@@ -276,14 +305,16 @@ function DashboardOrderFormInner() {
         <h2>{t("order.dashTitle")}</h2>
         <p className="sheet-sub">{t("order.dashSub")}</p>
         <p className="region-label"><span className="inline-icon"><ServiceIcon name="pin" size={18} /></span>Karesidenan Madiun</p>
-        <AddressInput label={t("order.dashPickupLabel")} value={jemput} onChange={(v) => { setJemput(v); setJemputPlace(null); }} onSelect={(p) => placePicked("pickup", p)} placeholder={t("order.dashPickupPlaceholder")} />
+        <AddressInput label={t("order.dashPickupLabel")} value={jemput} onChange={(v) => { setJemput(v); setJemputPlace(null); }} onSelect={(p) => placePicked("pickup", p)} placeholder={t("order.dashPickupPlaceholder")}
+          saved={savedPlaces} onSavedSelect={(p) => placePicked("pickup", { label: p.address, short: p.address, lat: p.lat, lon: p.lng })} />
         <button type="button" className="pick-map-btn" onClick={() => setPickMode(pickMode === "pickup" ? null : "pickup")}>
           <ServiceIcon name="pin" size={16} /> {t("order.pickFromMap")}
         </button>
         <button type="button" className="pick-map-btn" onClick={useMyLocation} disabled={locating} style={{ marginLeft: "1rem" }}>
           <ServiceIcon name="target" size={16} /> {locating ? t("order.locating") : t("order.useMyLocation")}
         </button>
-        <AddressInput label={t("order.dashDestLabel")} value={tujuan} onChange={(v) => { setTujuan(v); setTujuanPlace(null); }} onSelect={(p) => placePicked("dest", p)} placeholder={t("order.dashDestPlaceholder")} />
+        <AddressInput label={t("order.dashDestLabel")} value={tujuan} onChange={(v) => { setTujuan(v); setTujuanPlace(null); }} onSelect={(p) => placePicked("dest", p)} placeholder={t("order.dashDestPlaceholder")}
+          saved={savedPlaces} onSavedSelect={(p) => placePicked("dest", { label: p.address, short: p.address, lat: p.lat, lon: p.lng })} />
         <button type="button" className="pick-map-btn" onClick={() => setPickMode(pickMode === "dest" ? null : "dest")}>
           <ServiceIcon name="pin" size={16} /> {t("order.pickFromMap")}
         </button>
