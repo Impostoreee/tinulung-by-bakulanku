@@ -1233,67 +1233,78 @@ html[data-theme="dark"] .qo-locate-status--error { color: #fbbf24; }
 .wz-page { gap: 1rem; }
 .wz-page > .lead { font-size: .84375rem; line-height: 1.45; }
 .wz-page > h2.ui-section-title { font-size: 1.0625rem; font-weight: 700; margin: .5rem 0 -.4rem; }
+/* Rampingkan lagi (Andrea 22:29 WIB): teks kartu rata tengah
+   karena .svc-row-body HP di globals.css align-items:center
+   terbawa saat diubah jadi flex column di sini. Kini rata kiri
+   eksplisit, kartu ringkas pola pratinjau. */
+.svc-page { gap: .8rem; }
+.svc-page > .lead { font-size: .8125rem; line-height: 1.4; }
+.svc-page > h2.ui-section-title { font-size: .96875rem; font-weight: 700; margin: .35rem 0 -.3rem; text-align: left; }
 .svc-page .wz-cat-tabs {
   flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
-  margin: 0 -1rem; padding: 0 1rem;
+  margin: 0 -1rem; padding: 0 1rem; gap: .4rem;
 }
 .svc-page .wz-cat-tabs::-webkit-scrollbar { display: none; }
 .svc-page .wz-cat-tabs .pill-tab {
-  flex: none; min-height: 44px; padding: .45rem .9rem;
-  font-size: .8125rem; white-space: nowrap;
+  flex: none; min-height: 40px; padding: .35rem .8rem;
+  font-size: .78125rem; white-space: nowrap;
 }
-.svc-page .wz-svc-list { gap: .6rem; }
+.svc-page .wz-svc-list { gap: .625rem; }
 .svc-page .wz-svc-list .svc-row {
-  display: grid; grid-template-columns: 52px minmax(0, 1fr) 92px;
-  align-items: center; gap: .75rem; flex-wrap: nowrap;
-  padding: .8rem .85rem; min-height: 0; cursor: default;
+  display: grid; grid-template-columns: 46px minmax(0, 1fr) 84px;
+  align-items: center; gap: .65rem; flex-wrap: nowrap;
+  padding: .75rem; min-height: 0; cursor: default; text-align: left;
+  border-radius: 18px;
 }
-.svc-page .wz-svc-list .svc-pastel { width: 52px; height: 52px; border-radius: 16px; }
-.svc-page .svc-row-body { display: flex; flex-direction: column; gap: .12rem; min-width: 0; }
-.svc-page .svc-row-head { display: flex; flex-wrap: wrap; align-items: center; column-gap: .45rem; row-gap: .2rem; min-width: 0; }
+.svc-page .wz-svc-list .svc-pastel { width: 46px; height: 46px; border-radius: 14px; }
+.svc-page .svc-row-body {
+  display: flex; flex-direction: column; align-items: stretch;
+  gap: .15rem; min-width: 0; text-align: left;
+}
+.svc-page .svc-row-head {
+  display: flex; flex-wrap: nowrap; align-items: center;
+  column-gap: .4rem; min-width: 0; text-align: left;
+}
 .svc-page .wz-svc-list .svc-row-name {
-  order: 0; font-size: .9375rem; font-weight: 700; line-height: 1.25;
+  order: 0; flex: 1 1 auto; min-width: 0;
+  font-size: .875rem; font-weight: 700; line-height: 1.25; text-align: left;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.svc-page .wz-svc-list .svc-row-variant {
+  order: 0; flex-basis: auto; display: inline;
+  font-size: .75rem; font-weight: 600; color: var(--blue1);
 }
 .svc-page .wz-svc-list .badge {
   order: 0; flex: none; white-space: nowrap;
-  font-size: .6875rem; font-weight: 700; padding: .14rem .5rem; margin: 0;
+  font-size: .625rem; font-weight: 700; padding: .12rem .45rem; margin: 0;
 }
 .svc-page .wz-svc-list .badge .dot { width: 6px; height: 6px; flex: none; }
-.svc-page .wz-svc-list .svc-row-variant {
-  order: 0; flex-basis: auto; font-size: .8125rem; font-weight: 600;
-  color: var(--blue1); line-height: 1.3;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
 .svc-page .wz-svc-list .svc-row-desc {
   order: 0; display: -webkit-box; -webkit-box-orient: vertical;
   -webkit-line-clamp: 2; overflow: hidden;
-  font-size: .75rem; line-height: 1.4; margin: 0;
-}
-.svc-page .wz-svc-list .svc-row-meta {
-  order: 0; flex-basis: auto; font-size: .6875rem; line-height: 1.35; margin: 0;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: .75rem; line-height: 1.35; margin: 0; text-align: left;
 }
 .svc-page .svc-row-side {
-  display: flex; flex-direction: column; align-items: stretch;
-  gap: .45rem; min-width: 0;
+  display: flex; flex-direction: column; align-items: flex-end;
+  gap: .35rem; min-width: 0;
 }
 .svc-page .wz-svc-list .svc-row-price {
-  font-size: .9375rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; text-align: right;
+  font-size: .875rem; font-weight: 700; letter-spacing: -.03em;
+  line-height: 1.2; text-align: right; white-space: nowrap;
 }
 .svc-page .wz-svc-list .svc-row-price small {
-  font-size: .625rem; line-height: 1.3; text-align: right; white-space: normal;
+  font-size: .625rem; line-height: 1.25; text-align: right; white-space: nowrap;
 }
 .svc-page .wz-book-btn {
-  position: relative; justify-content: center; min-height: 38px;
-  padding: .45rem .6rem; font-size: .8125rem; font-weight: 700;
+  position: relative; justify-content: center; width: 72px; min-height: 36px;
+  padding: .35rem .5rem; font-size: .78125rem; font-weight: 700;
   white-space: nowrap;
 }
-/* Area sentuh tombol tetap >= 44px walau pill visual 38px. */
-.svc-page .wz-book-btn::after { content: ""; position: absolute; inset: -3px 0; }
+/* Area sentuh tombol tetap >= 44px walau pill visual 36px. */
+.svc-page .wz-book-btn::after { content: ""; position: absolute; inset: -4px 0; }
 @media (max-width: 374px) {
-  .svc-page .wz-svc-list .svc-row { grid-template-columns: 46px minmax(0, 1fr) 84px; gap: .6rem; padding: .75rem; }
-  .svc-page .wz-svc-list .svc-pastel { width: 46px; height: 46px; border-radius: 14px; }
+  .svc-page .wz-svc-list .svc-row { grid-template-columns: 44px minmax(0, 1fr) 80px; gap: .55rem; padding: .7rem; }
+  .svc-page .wz-svc-list .svc-pastel { width: 44px; height: 44px; }
 }
 /* Sapuan pola sama: lencana Kalkulator tidak membungkus. */
 .wz-fare-cards .badge, .wz-fare-wrap .badge { white-space: nowrap; flex: none; }

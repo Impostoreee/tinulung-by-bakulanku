@@ -58,12 +58,10 @@ export default async function Layanan() {
       <PastelServiceIcon name={SERVICE_ICON[s.id]} tone={SERVICE_TONE[s.id] || "blue"} size={24} />
       <span className="svc-row-body">
         <span className="svc-row-head">
-          <span className="svc-row-name">{s.name}</span>
+          <span className="svc-row-name">{s.name} <span className="svc-row-variant">· {t(lang, `home.variant.${s.id}`)}</span></span>
           <span className="badge"><span className="dot" />{s.comingSoon ? t(lang, "home.soon") : t(lang, "home.svcAvailable")}</span>
         </span>
-        <span className="svc-row-variant">{t(lang, `home.variant.${s.id}`)}</span>
-        <span className="svc-row-desc">{t(lang, `home.desc.${s.id}`)}</span>
-        <span className="svc-row-meta">{t(lang, `home.meta.${s.id}`)}</span>
+        <span className="svc-row-desc">{t(lang, `home.desc.${s.id}`)} · {t(lang, `home.meta.${s.id}`)}</span>
       </span>
       <span className="svc-row-side">
         <span className="svc-row-price">
