@@ -11,6 +11,7 @@ import { driverDict } from "../../lib/i18n/driver";
 import FreshnessBadge from "../../components/FreshnessBadge";
 import OrderChat from "../../components/OrderChat";
 import DriverOfferCard from "../../components/DriverOfferCard";
+import PayoutSection from "./PayoutSection";
 import TomTomMap from "../../components/TomTomMap";
 import QRCode from "qrcode";
 
@@ -902,6 +903,7 @@ export default function DriverDashboard() {
               {(!earnings.entries || earnings.entries.length === 0) && (
                 <p>{td("drv.dash.noEarnings")}</p>
               )}
+              <PayoutSection />
             </>
           ) : (
             <>

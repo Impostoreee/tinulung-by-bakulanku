@@ -6,8 +6,11 @@
 //   - total_earned: SUM(credit) ref_type PAYMENT (bagi hasil 95% per
 //     trip yang sudah dibayar Saldo; refund mengurangi lewat debit).
 //   - balance_payable: SUM(credit - debit) akun DRIVER_PAYABLE — hak
-//     driver yang tercatat dan belum ditarik. (Fitur penarikan BELUM
-//     ada; angka ini BUKAN janji pembayaran, hanya catatan ledger.)
+//     driver yang tercatat dan belum ditarik. Penarikan kini tersedia
+//     lewat POST /drivers/me/payouts (min Rp50.000, satu permintaan
+//     aktif); payout_available di bawah memberi tahu apakah saldo
+//     saat ini memenuhi syarat nominal (dan tidak ada permintaan
+//     REQUESTED aktif).
 //   - earned_today / earned_this_month: batas hari/bulan WIB
 //     (Asia/Jakarta), bukan UTC.
 //   - trips: jumlah order berbeda yang menghasilkan credit PAYMENT.
@@ -55,19 +58,26 @@ export async function GET(request) {
       ),
     ]);
     const s = summary.rows[0] ?? {};
+    const balancePayable = Number(s.balance_payable ?? 0);
+    // Penarikan tersedia bila saldo >= Rp50.000 dan tidak ada
+    // permintaan REQUESTED yang masih aktif.
+    const activePayout = await query(
+      `SELECT id FROM tinulung_driver_payouts
+        WHERE driver_id = $1 AND status = 'REQUESTED' LIMIT 1`,
+      [driverId],
+    );
     return ok({
       driver_id: driverId,
       currency: "IDR",
-      balance_payable: Number(s.balance_payable ?? 0),
+      balance_payable: balancePayable,
       total_earned: Number(s.total_earned ?? 0),
       refunded: Number(s.refunded ?? 0),
       earned_today: Number(s.earned_today ?? 0),
       earned_this_month: Number(s.earned_this_month ?? 0),
       trips_paid: Number(s.trips_paid ?? 0),
       trips_today: Number(s.trips_today ?? 0),
-      // Catatan jujur: penarikan belum ada — saldo di sini hanya
-      // catatan ledger, bukan uang yang sudah ditransfer.
-      payout_available: false,
+      payout_available:
+        balancePayable >= 50000 && activePayout.rows.length === 0,
       payout_note: serverErr(lang, "srv.driver.payout_note"),
       entries: recent.rows.map(serializeLedgerEntry),
       pagination: pageMeta(page, limit, totalRes.rows[0]?.total ?? 0),

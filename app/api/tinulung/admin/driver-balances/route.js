@@ -7,10 +7,13 @@
 //   total_earned = SUM(credit) ref_type PAYMENT (trip saja; top-up
 //     manual ref_type TOPUP tidak ikut di sini).
 //   trips_paid, last_earning_at.
-// POST /api/tinulung/admin/driver-balances — top-up manual saldo driver.
-//   Body { driver_id, amount, note? } — amount Rp1.000–Rp10.000.000,
-//   driver harus APPROVED. Dicatat sebagai credit ref_type TOPUP
-//   dengan idempotency key unik per top-up (aman dari klik ganda).
+// POST /api/tinulung/admin/driver-balances — top-up / koreksi manual.
+//   Body { driver_id, amount, note?, kind?: "topup"|"deduction" }
+//   kind "topup" (default): credit ref_type TOPUP, note opsional.
+//   kind "deduction": DEBIT ref_type DEDUCTION — note WAJIB min 3
+//     karakter, saldo harus >= amount (bila kurang -> 409).
+//   Keduanya: amount Rp1.000–Rp10.000.000, driver harus APPROVED,
+//   idempotency key unik per aksi (aman dari klik ganda).
 import { randomUUID } from "crypto";
 import {
   ok,
@@ -81,6 +84,9 @@ export async function POST(request) {
   const amount = Number(body?.amount);
   const note =
     typeof body?.note === "string" ? body.note.trim().slice(0, 200) : "";
+  const kind =
+    typeof body?.kind === "string" ? body.kind.toLowerCase() : "topup";
+  const isDeduction = kind === "deduction";
   if (!driverId) {
     return fail(
       serverErr(lang, "srv.admin.topup_driver_required"),
@@ -88,11 +94,25 @@ export async function POST(request) {
       "DRIVER_REQUIRED",
     );
   }
+  if (kind !== "topup" && kind !== "deduction") {
+    return fail(
+      serverErr(lang, "srv.admin.balance_kind_invalid"),
+      400,
+      "INVALID_KIND",
+    );
+  }
   if (!Number.isInteger(amount) || amount < TOPUP_MIN || amount > TOPUP_MAX) {
     return fail(
       serverErr(lang, "srv.admin.topup_amount_invalid"),
       400,
       "INVALID_AMOUNT",
+    );
+  }
+  if (isDeduction && note.length < 3) {
+    return fail(
+      serverErr(lang, "srv.admin.deduction_reason"),
+      400,
+      "REASON_REQUIRED",
     );
   }
   try {
@@ -113,18 +133,40 @@ export async function POST(request) {
         throw e;
       }
       const account = `DRIVER_PAYABLE:${driverId}`;
-      const entry = await insertLedger(client, {
-        account,
-        ref_type: "TOPUP",
-        ref_id: driverId,
-        credit: amount,
-        idempotency_key: `admintopup:${driverId}:${randomUUID()}`,
-        description: `Top-up manual admin${note ? `: ${note}` : ""}`,
-      });
-      if (!entry) {
-        const e = new Error("TOPUP_DUPLICATE");
-        e.code = "TOPUP_DUPLICATE";
-        throw e;
+      if (isDeduction) {
+        const balanceBefore = await ledgerBalance(client, account);
+        if (balanceBefore < amount) {
+          const e = new Error("DEDUCTION_INSUFFICIENT");
+          e.code = "DEDUCTION_INSUFFICIENT";
+          throw e;
+        }
+        const entry = await insertLedger(client, {
+          account,
+          ref_type: "DEDUCTION",
+          ref_id: driverId,
+          debit: amount,
+          idempotency_key: `admindeduct:${driverId}:${randomUUID()}`,
+          description: `Koreksi saldo oleh admin: ${note}`,
+        });
+        if (!entry) {
+          const e = new Error("TOPUP_DUPLICATE");
+          e.code = "TOPUP_DUPLICATE";
+          throw e;
+        }
+      } else {
+        const entry = await insertLedger(client, {
+          account,
+          ref_type: "TOPUP",
+          ref_id: driverId,
+          credit: amount,
+          idempotency_key: `admintopup:${driverId}:${randomUUID()}`,
+          description: `Top-up manual admin${note ? `: ${note}` : ""}`,
+        });
+        if (!entry) {
+          const e = new Error("TOPUP_DUPLICATE");
+          e.code = "TOPUP_DUPLICATE";
+          throw e;
+        }
       }
       const balance = await ledgerBalance(client, account);
       return { driver, balance };
@@ -133,6 +175,7 @@ export async function POST(request) {
       driver_id: driverId,
       driver_name: result.driver.name,
       amount,
+      kind: isDeduction ? "deduction" : "topup",
       balance: result.balance,
     });
   } catch (err) {
@@ -155,6 +198,13 @@ export async function POST(request) {
         serverErr(lang, "srv.admin.topup_duplicate"),
         409,
         "TOPUP_DUPLICATE",
+      );
+    }
+    if (err.code === "DEDUCTION_INSUFFICIENT") {
+      return fail(
+        serverErr(lang, "srv.admin.deduction_insufficient"),
+        409,
+        "INSUFFICIENT",
       );
     }
     return dbErrorResponse(err, lang);

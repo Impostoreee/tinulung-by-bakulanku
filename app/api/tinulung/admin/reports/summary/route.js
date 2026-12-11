@@ -1,0 +1,144 @@
+// GET /api/tinulung/admin/reports/summary — admin only.
+// Rekap order + pendapatan per rentang tanggal (WIB).
+// ?from=YYYY-MM-DD&to=YYYY-MM-DD (default 30 hari terakhir;
+// rentang maks 90 hari, lebih -> 400).
+//   totals: { orders, completed, cancelled, revenue_platform,
+//             driver_share, app_fees }
+//   daily: [{ date, orders, completed, cancelled, revenue }]
+// Definisi:
+//   revenue_platform = PLATFORM net (SUM credit-debit akun PLATFORM),
+//     sama seperti overview.
+//   driver_share = SUM credit akun DRIVER_PAYABLE:* ref_type PAYMENT.
+//   app_fees = 0 — biaya jasa aplikasi Rp2.000/order TIDAK terpisah
+//     dari komisi di ledger (platform credit = komisi + biaya jasa
+//     dalam satu entri), jadi tidak bisa dihitung bersih dari ledger.
+//     Angka ini sengaja 0, bukan karangan.
+import { ok, fail, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../../lib/i18n/server";
+import { serverErr } from "../../../../../lib/i18n/server-errors";
+import { requireAdmin } from "../../../../../lib/tinulung-auth.js";
+import { query } from "../../../../../lib/tinulung-db.js";
+
+const MAX_DAYS = 90;
+
+function todayWib() {
+  return new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+function isValidDate(s) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+}
+
+function parseRange(params) {
+  const to = params.get("to") || todayWib();
+  const fromParam = params.get("from");
+  const from =
+    fromParam ||
+    new Date(new Date(`${to}T00:00:00Z`).getTime() - 29 * 86400000)
+      .toISOString()
+      .slice(0, 10);
+  if (!isValidDate(from) || !isValidDate(to)) return { error: "INVALID_DATE" };
+  const days =
+    Math.round(
+      (new Date(`${to}T00:00:00Z`) - new Date(`${from}T00:00:00Z`)) / 86400000,
+    ) + 1;
+  if (days < 1) return { error: "INVALID_RANGE" };
+  if (days > MAX_DAYS) return { error: "RANGE_TOO_LONG" };
+  return { from, to };
+}
+
+const DAY_KEY = `(created_at AT TIME ZONE 'Asia/Jakarta')::date`;
+
+export async function GET(request) {
+  const lang = await getServerLang();
+  const auth = await requireAdmin(request);
+  if (auth.error) return auth.error;
+  const params = new URL(request.url).searchParams;
+  const range = parseRange(params);
+  if (range.error) {
+    const key =
+      range.error === "RANGE_TOO_LONG"
+        ? "srv.admin.report_range_too_long"
+        : "srv.admin.report_date_invalid";
+    return fail(serverErr(lang, key), 400, range.error);
+  }
+  const { from, to } = range;
+  try {
+    const [ordersRes, platformRes, driverRes, dailyRes] = await Promise.all([
+      query(
+        `SELECT COUNT(*)::int AS orders,
+                COUNT(*) FILTER (WHERE status = 'COMPLETED')::int AS completed,
+                COUNT(*) FILTER (WHERE status = 'CANCELLED')::int AS cancelled
+           FROM tinulung_orders
+          WHERE ${DAY_KEY} BETWEEN $1 AND $2`,
+        [from, to],
+      ),
+      query(
+        `SELECT COALESCE(SUM(credit - debit), 0)::bigint AS revenue
+           FROM tinulung_ledger_entries
+          WHERE account = 'PLATFORM' AND ${DAY_KEY} BETWEEN $1 AND $2`,
+        [from, to],
+      ),
+      query(
+        `SELECT COALESCE(SUM(credit), 0)::bigint AS driver_share
+           FROM tinulung_ledger_entries
+          WHERE account LIKE 'DRIVER_PAYABLE:%' AND ref_type = 'PAYMENT'
+            AND ${DAY_KEY} BETWEEN $1 AND $2`,
+        [from, to],
+      ),
+      query(
+        `SELECT gs.d::date AS date,
+                COALESCE(o.orders, 0)::int AS orders,
+                COALESCE(o.completed, 0)::int AS completed,
+                COALESCE(o.cancelled, 0)::int AS cancelled,
+                COALESCE(p.revenue, 0)::bigint AS revenue
+           FROM generate_series($1::date, $2::date, interval '1 day') AS gs(d)
+           LEFT JOIN (
+             SELECT ${DAY_KEY} AS d, COUNT(*)::int AS orders,
+                    COUNT(*) FILTER (WHERE status = 'COMPLETED')::int AS completed,
+                    COUNT(*) FILTER (WHERE status = 'CANCELLED')::int AS cancelled
+               FROM tinulung_orders
+              WHERE ${DAY_KEY} BETWEEN $1 AND $2
+              GROUP BY d
+           ) o ON o.d = gs.d::date
+           LEFT JOIN (
+             SELECT ${DAY_KEY} AS d, SUM(credit - debit)::bigint AS revenue
+               FROM tinulung_ledger_entries
+              WHERE account = 'PLATFORM' AND ${DAY_KEY} BETWEEN $1 AND $2
+              GROUP BY d
+           ) p ON p.d = gs.d::date
+          ORDER BY gs.d`,
+        [from, to],
+      ),
+    ]);
+    const o = ordersRes.rows[0] ?? {};
+    return ok({
+      from,
+      to,
+      totals: {
+        orders: Number(o.orders) || 0,
+        completed: Number(o.completed) || 0,
+        cancelled: Number(o.cancelled) || 0,
+        revenue_platform: Number(platformRes.rows[0]?.revenue) || 0,
+        driver_share: Number(driverRes.rows[0]?.driver_share) || 0,
+        // Biaya jasa TIDAK terpisah dari komisi di ledger (lihat
+        // catatan di atas) — 0 yang jujur, bukan karangan.
+        app_fees: 0,
+      },
+      daily: dailyRes.rows.map((r) => ({
+        date:
+          r.date instanceof Date
+            ? r.date.toISOString().slice(0, 10)
+            : String(r.date).slice(0, 10),
+        orders: Number(r.orders) || 0,
+        completed: Number(r.completed) || 0,
+        cancelled: Number(r.cancelled) || 0,
+        revenue: Number(r.revenue) || 0,
+      })),
+    });
+  } catch (err) {
+    return dbErrorResponse(err, lang);
+  }
+}

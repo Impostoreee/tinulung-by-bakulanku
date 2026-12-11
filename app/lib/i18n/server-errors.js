@@ -271,7 +271,15 @@ export const serverErrorDict = {
       "Hanya driver itu sendiri atau admin yang boleh melihat lokasi.",
     "srv.driver.location_invalid": "lat/lng wajib angka koordinat valid.",
     "srv.driver.payout_note":
-      "Penarikan pendapatan belum tersedia — angka di atas adalah catatan ledger (hak driver yang tercatat), bukan uang yang sudah ditransfer.",
+      "Tarik saldomu lewat bagian Tarik saldo di bawah — minimal Rp50.000, satu permintaan aktif dalam satu waktu, diproses admin (transfer bank manual).",
+    "srv.driver.payout_amount_invalid":
+      "Jumlah penarikan minimal Rp50.000 dan tidak boleh melebihi saldomu.",
+    "srv.driver.payout_bank_required":
+      "Nama bank, nomor rekening, dan nama pemilik rekening wajib diisi.",
+    "srv.driver.payout_insufficient":
+      "Saldo tidak mencukupi untuk jumlah penarikan ini.",
+    "srv.driver.payout_has_active":
+      "Kamu masih punya satu permintaan penarikan yang menunggu diproses — tunggu sampai selesai dulu.",
     // ---- Edit Profil driver: email / nomor HP / kata sandi (11 Des 2026) ----
     "srv.driver.email_unchanged": "Email itu sudah terdaftar di akun ini.",
     "srv.driver.email_taken": "Email itu sudah dipakai akun lain.",
@@ -344,6 +352,29 @@ export const serverErrorDict = {
       "Top-up hanya untuk driver yang sudah APPROVED.",
     "srv.admin.topup_duplicate":
       "Top-up ini sudah tercatat — coba lagi bila saldo belum berubah.",
+    "srv.admin.balance_kind_invalid":
+      "kind harus topup atau deduction.",
+    "srv.admin.deduction_reason":
+      "Alasan pengurangan wajib diisi (min. 3 karakter) supaya driver tahu kenapa saldonya dikurangi.",
+    "srv.admin.deduction_insufficient":
+      "Saldo driver tidak mencukupi untuk pengurangan ini.",
+    "srv.admin.payouts_status_invalid":
+      "status harus REQUESTED, PAID, REJECTED, atau ALL.",
+    "srv.admin.payout_action_invalid":
+      "action harus PAID atau REJECTED.",
+    "srv.admin.payout_reject_reason":
+      "Alasan penolakan wajib diisi (min. 3 karakter) supaya driver tahu kenapa ditolak.",
+    "srv.admin.payout_not_found": "Permintaan penarikan tidak ditemukan.",
+    "srv.admin.payout_not_requested":
+      "Permintaan penarikan ini sudah diproses sebelumnya.",
+    "srv.admin.payout_insufficient":
+      "Saldo driver tidak mencukupi jumlah penarikan ini.",
+    "srv.admin.payout_duplicate":
+      "Penarikan ini sudah ditandai dibayar sebelumnya.",
+    "srv.admin.report_date_invalid":
+      "Tanggal harus format YYYY-MM-DD dan tanggal awal tidak boleh lewat tanggal akhir.",
+    "srv.admin.report_range_too_long":
+      "Rentang laporan maksimal 90 hari.",
     "srv.admin.sos_status_invalid":
       "status harus OPEN, RESOLVED, atau ALL.",
     "srv.admin.sos_not_found": "SOS tidak ditemukan.",
@@ -721,7 +752,15 @@ export const serverErrorDict = {
       "Only that driver or an admin may view the location.",
     "srv.driver.location_invalid": "lat/lng must be valid coordinates.",
     "srv.driver.payout_note":
-      "Payouts are not available yet — the figures above are ledger records (the driver's recorded entitlement), not money already transferred.",
+      "Withdraw your balance in the Withdraw balance section below — min Rp50,000, one active request at a time, processed by the admin (manual bank transfer).",
+    "srv.driver.payout_amount_invalid":
+      "Withdrawal amount must be at least Rp50,000 and no more than your balance.",
+    "srv.driver.payout_bank_required":
+      "Bank name, account number, and account holder name are required.",
+    "srv.driver.payout_insufficient":
+      "Your balance is not enough for this withdrawal amount.",
+    "srv.driver.payout_has_active":
+      "You still have one payout request waiting to be processed — wait until it is done first.",
     // ---- Driver profile editing: email / phone / password (11 Dec 2026) ----
     "srv.driver.email_unchanged": "That email is already registered to this account.",
     "srv.driver.email_taken": "That email is already used by another account.",
@@ -794,6 +833,29 @@ export const serverErrorDict = {
       "Top-ups are only for APPROVED drivers.",
     "srv.admin.topup_duplicate":
       "This top-up was already recorded — try again if the balance has not changed.",
+    "srv.admin.balance_kind_invalid":
+      "kind must be topup or deduction.",
+    "srv.admin.deduction_reason":
+      "A reason for the deduction is required (min. 3 characters) so the driver knows why their balance was reduced.",
+    "srv.admin.deduction_insufficient":
+      "The driver's balance is not enough for this deduction.",
+    "srv.admin.payouts_status_invalid":
+      "status must be REQUESTED, PAID, REJECTED, or ALL.",
+    "srv.admin.payout_action_invalid":
+      "action must be PAID or REJECTED.",
+    "srv.admin.payout_reject_reason":
+      "A rejection reason is required (min. 3 characters) so the driver knows why it was rejected.",
+    "srv.admin.payout_not_found": "Payout request not found.",
+    "srv.admin.payout_not_requested":
+      "This payout request was already processed.",
+    "srv.admin.payout_insufficient":
+      "The driver's balance is not enough for this payout amount.",
+    "srv.admin.payout_duplicate":
+      "This payout was already marked as paid.",
+    "srv.admin.report_date_invalid":
+      "Dates must be YYYY-MM-DD and the start date must not be after the end date.",
+    "srv.admin.report_range_too_long":
+      "Report range is at most 90 days.",
     "srv.admin.sos_status_invalid":
       "status must be OPEN, RESOLVED, or ALL.",
     "srv.admin.sos_not_found": "SOS not found.",

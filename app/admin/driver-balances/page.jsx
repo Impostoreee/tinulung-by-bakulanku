@@ -8,13 +8,17 @@ import { tAdmin } from "../../lib/i18n/admin";
 // Admin — saldo driver (Andrea 11 Des 2026).
 // Daftar saldo hak tiap driver dari ledger DRIVER_PAYABLE (bagi hasil
 // 95% per trip yang dibayar Saldo + tip Saldo 100% + top-up manual
-// admin), plus top-up manual oleh admin (Rp1.000–Rp10.000.000, hanya
-// untuk driver APPROVED, dicatat ref_type TOPUP — tidak menggelembungkan
-// "penghasilan trip" driver). Saldo ini BELUM bisa ditarik: fitur
-// penarikan driver belum ada, jadi angka di sini hanya catatan hak.
+// admin), plus top-up manual dan koreksi (pengurangan) oleh admin
+// (Rp1.000–Rp10.000.000, hanya untuk driver APPROVED; top-up dicatat
+// ref_type TOPUP, koreksi ref_type DEDUCTION — keduanya tidak
+// menggelembungkan "penghasilan trip" driver). Tiap kartu bisa
+// membuka riwayat mutasi ledger driver itu (lazy load).
+// Penarikan saldo driver: lihat /admin/payouts.
 // API:
 //   GET  /admin/driver-balances — daftar driver + saldo + ringkasan.
-//   POST /admin/driver-balances { driver_id, amount, note? } — top-up.
+//   POST /admin/driver-balances { driver_id, amount, note?, kind? }
+//        kind "topup" (default) | "deduction" (note wajib).
+//   GET  /admin/driver-balances/[id]/entries — mutasi ledger driver.
 const QUICK_AMOUNTS = [10000, 25000, 50000, 100000];
 
 export default function AdminDriverBalances() {
@@ -38,10 +42,45 @@ function BalancesBody({ pin }) {
   const [apiDown, setApiDown] = useState(false);
   const [msg, setMsg] = useState("");
   const [topupFor, setTopupFor] = useState(null);
+  const [adjustKind, setAdjustKind] = useState("topup"); // "topup" | "deduction"
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState("");
+  const [entriesOpen, setEntriesOpen] = useState({});
+  const [entriesByDriver, setEntriesByDriver] = useState({});
+  const [entriesLoading, setEntriesLoading] = useState({});
+
+  const entryTypeLabel = (code) => {
+    const label = t(`adm.bal.entryType.${String(code || "").toLowerCase()}`);
+    return label.startsWith("adm.") ? code : label;
+  };
+
+  // Mutasi satu driver — baru dimuat saat dibuka (bukan sekaligus),
+  // supaya daftar tetap ringan.
+  const loadEntriesFor = useCallback(
+    async (driverId) => {
+      if (entriesByDriver[driverId] || entriesLoading[driverId]) return;
+      setEntriesLoading((m) => ({ ...m, [driverId]: true }));
+      const r = await apiFetch(`/admin/driver-balances/${driverId}/entries`, {
+        pin,
+      });
+      setEntriesLoading((m) => ({ ...m, [driverId]: false }));
+      if (r.ok) {
+        setEntriesByDriver((m) => ({
+          ...m,
+          [driverId]: Array.isArray(r.data?.entries) ? r.data.entries : [],
+        }));
+      }
+    },
+    [pin, entriesByDriver, entriesLoading],
+  );
+
+  function toggleEntries(driverId) {
+    const next = !entriesOpen[driverId];
+    setEntriesOpen((m) => ({ ...m, [driverId]: next }));
+    if (next) loadEntriesFor(driverId);
+  }
 
   // Cari driver berdasarkan nama, ID, HP, atau kendaraan/plat.
   const visibleDrivers = drivers.filter((d) => {
@@ -82,8 +121,9 @@ function BalancesBody({ pin }) {
     load();
   }, [load]);
 
-  function openTopup(d) {
+  function openTopup(d, kind = "topup") {
     setTopupFor(d);
+    setAdjustKind(kind);
     setAmount("");
     setNote("");
     setMsg("");
@@ -96,9 +136,14 @@ function BalancesBody({ pin }) {
       setMsg(t("adm.bal.amountInvalid"));
       return;
     }
+    const isDeduction = adjustKind === "deduction";
+    if (isDeduction && note.trim().length < 3) {
+      setMsg(t("adm.bal.deductReasonRequired"));
+      return;
+    }
     if (
       !confirm(
-        t("adm.bal.confirm")
+        (isDeduction ? t("adm.bal.deductConfirm") : t("adm.bal.confirm"))
           .replace("{amount}", value.toLocaleString("id-ID"))
           .replace("{name}", topupFor.name || topupFor.id),
       )
@@ -109,12 +154,17 @@ function BalancesBody({ pin }) {
     const r = await apiFetch("/admin/driver-balances", {
       method: "POST",
       pin,
-      body: { driver_id: topupFor.id, amount: value, note: note.trim() || undefined },
+      body: {
+        driver_id: topupFor.id,
+        amount: value,
+        note: note.trim() || undefined,
+        kind: isDeduction ? "deduction" : "topup",
+      },
     });
     setBusy(false);
     if (r.ok) {
       setMsg(
-        t("adm.bal.success")
+        (isDeduction ? t("adm.bal.deductSuccess") : t("adm.bal.success"))
           .replace("{amount}", value.toLocaleString("id-ID"))
           .replace("{name}", r.data?.driver_name || topupFor.name || topupFor.id)
           .replace("{balance}", (Number(r.data?.balance) || 0).toLocaleString("id-ID")),
@@ -228,6 +278,11 @@ function BalancesBody({ pin }) {
                   {d.status === "APPROVED" ? (
                     isOpen ? (
                       <div style={{ marginTop: "0.75rem" }}>
+                        {adjustKind === "deduction" && (
+                          <p style={{ color: "#b91c1c", fontWeight: 700 }}>
+                            {t("adm.bal.deductWarning")}
+                          </p>
+                        )}
                         <div className="field">
                           <label>{t("adm.bal.amount")}</label>
                           <input
@@ -260,7 +315,11 @@ function BalancesBody({ pin }) {
                           ))}
                         </div>
                         <div className="field">
-                          <label>{t("adm.bal.note")}</label>
+                          <label>
+                            {adjustKind === "deduction"
+                              ? t("adm.bal.noteRequired")
+                              : t("adm.bal.note")}
+                          </label>
                           <input
                             type="text"
                             maxLength={200}
@@ -276,7 +335,11 @@ function BalancesBody({ pin }) {
                             disabled={busy}
                             onClick={submitTopup}
                           >
-                            {busy ? t("adm.common.saving") : t("adm.bal.submit")}
+                            {busy
+                              ? t("adm.common.saving")
+                              : adjustKind === "deduction"
+                                ? t("adm.bal.deductSubmit")
+                                : t("adm.bal.submit")}
                           </button>
                           <button
                             type="button"
@@ -289,19 +352,82 @@ function BalancesBody({ pin }) {
                         </div>
                       </div>
                     ) : (
-                      <div style={{ marginTop: "0.75rem" }}>
+                      <div
+                        style={{
+                          marginTop: "0.75rem",
+                          display: "flex",
+                          gap: "0.5rem",
+                          flexWrap: "wrap",
+                        }}
+                      >
                         <button
                           type="button"
                           className="btn"
-                          onClick={() => openTopup(d)}
+                          onClick={() => openTopup(d, "topup")}
                         >
                           {t("adm.bal.topup")}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost"
+                          onClick={() => openTopup(d, "deduction")}
+                        >
+                          {t("adm.bal.deduct")}
                         </button>
                       </div>
                     )
                   ) : (
                     <p className="sheet-hint">{t("adm.bal.topupOnlyApproved")}</p>
                   )}
+                  <div style={{ marginTop: "0.75rem" }}>
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      onClick={() => toggleEntries(d.id)}
+                    >
+                      {entriesOpen[d.id]
+                        ? t("adm.bal.hideEntries")
+                        : t("adm.bal.showEntries")}
+                    </button>
+                    {entriesOpen[d.id] &&
+                      (entriesLoading[d.id] ? (
+                        <p className="lead">{t("adm.ov.loading")}</p>
+                      ) : (entriesByDriver[d.id] || []).length === 0 ? (
+                        <p className="lead">{t("adm.bal.entriesEmpty")}</p>
+                      ) : (
+                        <table className="table" style={{ marginTop: "0.5rem" }}>
+                          <thead>
+                            <tr>
+                              <th>{t("adm.bal.entryDate")}</th>
+                              <th>{t("adm.bal.entryType")}</th>
+                              <th>{t("adm.bal.entryDesc")}</th>
+                              <th>{t("adm.bal.entryAmount")}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {entriesByDriver[d.id].map((e) => (
+                              <tr key={e.id}>
+                                <td>{formatDateTime(e.created_at)}</td>
+                                <td>{entryTypeLabel(e.ref_type)}</td>
+                                <td>{e.description || "—"}</td>
+                                <td
+                                  style={{
+                                    color:
+                                      (Number(e.amount) || 0) >= 0
+                                        ? "#0a7d3b"
+                                        : "#c0392b",
+                                    fontWeight: 700,
+                                  }}
+                                >
+                                  {(Number(e.amount) || 0) >= 0 ? "+" : "−"}
+                                  {rupiah(Math.abs(Number(e.amount) || 0))}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      ))}
+                  </div>
                 </div>
               );
             })
