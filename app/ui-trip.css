@@ -133,6 +133,59 @@ html[data-theme="dark"] .bottomnav {
 html[data-theme="dark"] .bottomnav a.active {
   background: var(--ui-selected); color: var(--blue1);
 }
+/* Lapisan batas bawah di belakang pill (Andrea 11 Des 2026
+   18:37 WIB: "harusnya itu jadi batas bawahnya dan tulisan
+   belakangnya itu sudah tidak terlihat atau blur tapi disitu
+   masih terlihat"). Zona selebar layar dari sedikit di atas
+   pill sampai tepi bawah: gradasi transparan -> warna latar
+   halaman pekat + blur kaca buram yang ikut memudar di tepi
+   atas (mask), jadi konten yang menggulir ke belakang area
+   menu bawah tidak terbaca. Tidak menangkap sentuhan.
+   z-index 1190: di bawah pill (1200), drawer (1300) dan modal
+   (1500), di atas konten biasa; footer/sheet wizard (1100/
+   1150) tidak tertutup karena menu bawah tidak tampil di sana.
+   Hanya mobile, sama seperti pill-nya. */
+.bottomnav-backdrop { display: none; }
+@media (max-width: 900px) {
+  .bottomnav-backdrop {
+    display: block;
+    position: fixed; left: 0; right: 0; bottom: 0;
+    z-index: 1190;
+    height: calc(7rem + env(safe-area-inset-bottom));
+    pointer-events: none;
+    background: linear-gradient(to bottom,
+      transparent 0,
+      color-mix(in srgb, var(--bg) 55%, transparent) 34%,
+      var(--bg) 62%);
+    backdrop-filter: blur(14px) saturate(1.4);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 42%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 42%);
+  }
+}
+/* Tanpa dukungan blur / pengguna mengurangi transparansi:
+   gradasi lebih cepat pekat supaya tulisan belakang tetap
+   tidak terbaca. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .bottomnav-backdrop {
+    background: linear-gradient(to bottom,
+      transparent 0,
+      color-mix(in srgb, var(--bg) 80%, transparent) 26%,
+      var(--bg) 52%);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .bottomnav-backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    mask-image: none;
+    -webkit-mask-image: none;
+    background: linear-gradient(to bottom,
+      transparent 0,
+      color-mix(in srgb, var(--bg) 85%, transparent) 24%,
+      var(--bg) 50%);
+  }
+}
 /* Drawer tertutup tidak boleh meninggalkan bayangan di tepi kiri. */
 .drawer:not(.open) { box-shadow: none; }
 /* Ruang bawah konten: tinggi nav (~58px) + jarak bawah (10px) +

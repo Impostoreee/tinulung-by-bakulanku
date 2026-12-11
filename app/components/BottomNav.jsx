@@ -61,7 +61,14 @@ export default function BottomNav() {
     return pathname === it.href;
   };
   return (
-    <nav className="bottomnav" aria-label={t("dash.nav.menuLabel")}>
+    <>
+      {/* Lapisan batas bawah (Andrea 11 Des 2026 18:37 WIB):
+          konten yang menggulir ke belakang area menu bawah harus
+          memudar + blur, tidak terbaca — menu bawah jadi batas
+          bawah layar seperti aplikasi. Lapisan ini tidak menangkap
+          sentuhan; hanya pill-nya yang bisa diketuk. */}
+      <div className="bottomnav-backdrop" aria-hidden="true" />
+      <nav className="bottomnav" aria-label={t("dash.nav.menuLabel")}>
       {items.map((it) => (
         <Link
           key={it.href}
@@ -74,6 +81,7 @@ export default function BottomNav() {
           <span className="bn-dot" aria-hidden="true" />
         </Link>
       ))}
-    </nav>
+      </nav>
+    </>
   );
 }
