@@ -25,6 +25,7 @@ import {
   requestMeta,
 } from "../../../../lib/tinulung-auth.js";
 import { query } from "../../../../lib/tinulung-db.js";
+import { normalizeDeviceSignals, assertDeviceNotBlocked } from "../../../../lib/tinulung-fake-order.js";
 
 export async function POST(request) {
   const lang = await getServerLang();
@@ -38,6 +39,7 @@ export async function POST(request) {
     return fail(serverErr(lang, "srv.auth.name_required"), 400, "INVALID_BODY");
   }
   try {
+    if (mode === "daftar") await assertDeviceNotBlocked(request, body);
     const result = await loginByEmail({
       mode,
       email: body.email,
@@ -72,6 +74,7 @@ export async function POST(request) {
       driverId,
       userAgent: meta.userAgent,
       ip: meta.ip,
+      ...normalizeDeviceSignals(body),
     });
     const res = ok({
       user: publicUser(result.user),

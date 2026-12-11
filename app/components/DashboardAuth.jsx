@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { getDeviceSignals } from "../lib/device-signals";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import ServiceIcon from "./ServiceIcon";
@@ -533,7 +534,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...getDeviceSignals(), ...body }),
       });
     } catch {
       return { ok: false, status: 0, data: null, error: null };

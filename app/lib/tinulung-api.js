@@ -77,6 +77,8 @@
 // Bila API/DB belum live, pemanggil WAJIB menampilkan state kosong/
 // loading yang jujur — jangan pernah menampilkan data palsu.
 
+import { getDeviceSignals } from "./device-signals.js";
+
 export const API_BASE = "/api/tinulung";
 
 // Sesi benar-benar berakhir (401 setelah refresh dicoba): bersihkan
@@ -135,7 +137,7 @@ export async function apiFetch(path, { method = "GET", body = null, pin = null, 
         method,
         credentials: "include",
         headers: { "Content-Type": "application/json", ...headers },
-        body: body == null ? null : JSON.stringify(body),
+        body: body == null ? null : JSON.stringify(method === "GET" ? body : { ...getDeviceSignals(), ...body }),
       });
     } catch {
       return { ok: false, status: 0, data: null, error: "unavailable" };

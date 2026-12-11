@@ -22,6 +22,12 @@ export const serverErrorDict = {
   id: {
     // ---- Auth: email / Google / logout / admin / refresh ----
     "srv.auth.mode_invalid": "mode harus 'masuk' atau 'daftar'.",
+    "srv.auth.account_blocked": "Akun tidak dapat digunakan. Hubungi CS Tinulung.",
+    "srv.fake_order.reason_required": "Pilih alasan laporan order palsu.",
+    "srv.fake_order.reported": "Laporan diterima. Akun pelanggan tersebut telah diblokir.",
+    "srv.fake_order.unavailable": "Fitur laporan order palsu belum tersedia.",
+    "srv.fake_order.unblock_reason_required": "Alasan membuka blokir wajib diisi.",
+    "srv.fake_order.blocklist_not_found": "Data blokir tidak ditemukan.",
     "srv.auth.name_required": "name wajib diisi saat daftar.",
     "srv.auth.phone_invalid": "phone tidak valid (contoh: 812xxxx).",
     "srv.auth.signup_welcome": "Akun dibuat. Selamat datang di Tinulung.",
@@ -748,6 +754,12 @@ export const serverErrorDict = {
   en: {
     // ---- Auth: email / Google / logout / admin / refresh ----
     "srv.auth.mode_invalid": "mode must be 'masuk' or 'daftar'.",
+    "srv.auth.account_blocked": "This account cannot be used. Please contact Tinulung support.",
+    "srv.fake_order.reason_required": "Choose a reason for the fake-order report.",
+    "srv.fake_order.reported": "Report received. That customer's account has been blocked.",
+    "srv.fake_order.unavailable": "The fake-order report feature is not available yet.",
+    "srv.fake_order.unblock_reason_required": "A reason for unblocking is required.",
+    "srv.fake_order.blocklist_not_found": "Blocklist entry not found.",
     "srv.auth.name_required": "name is required when signing up.",
     "srv.auth.phone_invalid": "phone is not valid (e.g. 812xxxx).",
     "srv.auth.signup_welcome": "Account created. Welcome to Tinulung.",

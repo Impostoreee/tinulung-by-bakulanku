@@ -4,6 +4,7 @@ import { rupiah, SERVICES, APP_FEE } from "../lib/fares";
 import { apiFetch, driverHeaders } from "../lib/tinulung-api";
 import { useLanguage } from "./LanguageProvider";
 import { driverDict } from "../lib/i18n/driver";
+import { FakeOrderWarning } from "./FakeOrder";
 
 // Bagian driver dari satu order/tawaran — cermin rumus server
 // splitDriverShare() di app/lib/tinulung-fare.js: (100 − komisi)%
@@ -386,6 +387,7 @@ export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, 
           </div>
         </div>
       </div>
+      <FakeOrderWarning cash={String(o.payment_method || "").toLowerCase() === "tunai" || String(o.payment_method || "").toLowerCase() === "cash"} />
       <div className="drv2-chips">
         {(o.service_type || o.variant) && (
           <span className="drv2-chip">{[o.service_type, o.variant].filter(Boolean).join(" · ")}</span>

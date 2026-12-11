@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { getDeviceSignals } from "../../lib/device-signals";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "../../lib/tinulung-api";
@@ -146,6 +147,7 @@ export default function MerchantDaftar() {
     body.append("bank_name", form.bank_name.trim());
     body.append("account_number", form.account_number.trim());
     body.append("account_holder", form.account_holder.trim());
+    for (const [k, v] of Object.entries(getDeviceSignals())) body.append(k, v);
     if (foto) body.append("foto", foto);
     let res;
     try {

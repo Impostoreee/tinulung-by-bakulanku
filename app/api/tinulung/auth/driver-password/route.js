@@ -32,6 +32,7 @@ import {
 } from "../../../../lib/tinulung-auth-rate-limit.js";
 import { findUserByIdentifier } from "../../../../lib/tinulung-password-reset.js";
 import { query } from "../../../../lib/tinulung-db.js";
+import { normalizeDeviceSignals, assertDeviceNotBlocked } from "../../../../lib/tinulung-fake-order.js";
 
 export async function POST(request) {
   const lang = await getServerLang();
@@ -90,6 +91,7 @@ export async function POST(request) {
       driverId: driver.id,
       userAgent: meta.userAgent,
       ip: meta.ip,
+      ...normalizeDeviceSignals(body),
     });
     const res = ok({
       user: publicUser({ ...user, driver_id: driver.id }),

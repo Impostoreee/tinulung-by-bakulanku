@@ -19,6 +19,7 @@ import {
 } from "../../../lib/tinulung-driver-profile.js";
 import { hasRecentVerifiedOtp, consumeVerifiedOtp } from "../../../lib/tinulung-otp.js";
 import { query } from "../../../lib/tinulung-db.js";
+import { assertDeviceNotBlocked, recordDeviceSignal, normalizeDeviceSignals } from "../../../lib/tinulung-fake-order.js";
 
 const VEHICLE_TYPES = ["MOTOR", "MOBIL", "PICKUP", "VAN", "BOX", "ENGKEL", "CDD", "FUSO"];
 // Kategori kendaraan: 'standard' (semua kendaraan), 'comfort' (motor
@@ -78,6 +79,7 @@ export async function POST(request) {
     }
   }
   try {
+    await assertDeviceNotBlocked(request, body);
     const dup = await query("SELECT id FROM tinulung_drivers WHERE phone = $1 LIMIT 1", [phone]);
     if (dup.rows.length > 0) {
       return fail(serverErr(lang, "srv.driver.phone_duplicate"), 409, "DUPLICATE_PHONE");

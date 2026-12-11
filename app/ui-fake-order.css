@@ -1,0 +1,19 @@
+/* Anti fake-order: peringatan driver + modal laporan + admin blokir. */
+.fake-warn { margin: 12px 0; padding: 12px 14px; border-radius: 16px; background: #fff7e6; border: 1px solid #f2d492; color: #6b4e00; }
+.fake-warn p { margin: 2px 0; font-size: 13.5px; line-height: 1.45; color: #6b4e00; }
+.fake-warn strong { display: block; font-size: 14px; margin-bottom: 2px; }
+.fake-report-btn { width: 100%; margin: 10px 0; padding: 12px; border-radius: 999px; border: 1.5px solid #d64545; background: #fff; color: #c53030; font-weight: 700; font-size: 15px; }
+.fake-modal-backdrop { position: fixed; inset: 0; background: rgba(10,20,50,.45); z-index: 90; display: flex; align-items: flex-end; justify-content: center; }
+.fake-modal { background: #fff; width: 100%; max-width: 560px; border-radius: 24px 24px 0 0; padding: 20px 18px calc(18px + env(safe-area-inset-bottom)); max-height: 88vh; overflow: auto; }
+.fake-modal h3 { margin: 0 0 6px; font-size: 19px; }
+.fake-modal p { font-size: 14px; line-height: 1.5; }
+.fake-reason { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; padding: 13px 14px; margin: 8px 0; border-radius: 14px; border: 1.5px solid #d7e0f2; background: #fff; font-size: 15px; }
+.fake-reason.is-on { border-color: #274ba7; background: #eef4ff; font-weight: 700; }
+.fake-note { width: 100%; box-sizing: border-box; border: 1.5px solid #d7e0f2; border-radius: 14px; padding: 12px; font-size: 16px; margin: 8px 0; }
+.fake-actions { display: flex; gap: 10px; margin-top: 12px; }
+.fake-actions button { flex: 1; padding: 13px; border-radius: 999px; font-weight: 800; font-size: 15px; border: none; }
+.fake-cancel { background: #eef1f7; color: #233; }
+.fake-submit { background: linear-gradient(120deg,#274ba7,#1b9bff); color: #fff; }
+.fake-submit:disabled { opacity: .55; }
+.fake-error { color: #c53030; font-size: 14px; }
+.fake-done { color: #137333; font-weight: 700; }

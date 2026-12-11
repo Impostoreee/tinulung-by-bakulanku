@@ -42,6 +42,9 @@ export function fail(message, status = 400, code = null, extra = null) {
 // diteruskan route pemanggil yang sudah membaca getServerLang()
 // (helper ini sinkron dan tidak bisa membaca cookie sendiri).
 export function dbErrorResponse(err, lang = "id") {
+  if (err && err.code === "ACCOUNT_BLOCKED") {
+    return fail(serverErr(lang, "srv.auth.account_blocked"), 403, "ACCOUNT_BLOCKED");
+  }
   if (isDbNotConfigured(err)) {
     return fail(
       serverErr(lang, "srv.common.db_not_configured"),

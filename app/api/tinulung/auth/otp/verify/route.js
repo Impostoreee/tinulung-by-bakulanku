@@ -21,6 +21,7 @@ import {
   requestMeta,
 } from "../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../lib/tinulung-db.js";
+import { normalizeDeviceSignals, assertDeviceNotBlocked } from "../../../../../lib/tinulung-fake-order.js";
 
 export async function POST(request) {
   const lang = await getServerLang();
@@ -38,6 +39,7 @@ export async function POST(request) {
         "MERCHANT_PORTAL_REQUIRED",
       );
     }
+    await assertDeviceNotBlocked(request, body);
     const { user, driver } = await findOrCreateUserByPhone(
       phone,
       body.name ? String(body.name).trim().slice(0, 80) : null,
@@ -49,6 +51,7 @@ export async function POST(request) {
       driverId: driver ? driver.id : null,
       userAgent: meta.userAgent,
       ip: meta.ip,
+      ...normalizeDeviceSignals(body),
     });
     const res = ok({
       user: publicUser({ ...user, driver_id: driver ? driver.id : null }),

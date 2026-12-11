@@ -21,6 +21,7 @@ import {
   publicUser,
   requestMeta,
 } from "../../../../lib/tinulung-auth.js";
+import { normalizeDeviceSignals, assertDeviceNotBlocked } from "../../../../lib/tinulung-fake-order.js";
 
 export async function POST(request) {
   const lang = await getServerLang();
@@ -33,6 +34,7 @@ export async function POST(request) {
     if (!profile) {
       return fail(serverErr(lang, "srv.auth.google_token_invalid"), 401, "INVALID_GOOGLE_TOKEN");
     }
+    await assertDeviceNotBlocked(request, body);
     const user = await findOrCreateUserByGoogle(profile);
     if (!user) {
       // Bukan 500 (inspeksi #37): penautan tidak menghasilkan akun
@@ -46,6 +48,7 @@ export async function POST(request) {
       driverId: null,
       userAgent: meta.userAgent,
       ip: meta.ip,
+      ...normalizeDeviceSignals(body),
     });
     const res = ok({
       user: publicUser(user),

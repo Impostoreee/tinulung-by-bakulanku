@@ -31,6 +31,7 @@ import {
 import { findUserByIdentifier } from "../../../../lib/tinulung-password-reset.js";
 import { serializeMerchant } from "../../../../lib/tinulung-merchant.js";
 import { getFirstAccessibleMerchant } from "../../../../lib/tinulung-merchant-access.js";
+import { normalizeDeviceSignals, assertDeviceNotBlocked } from "../../../../lib/tinulung-fake-order.js";
 
 export async function POST(request) {
   const lang = await getServerLang();
@@ -74,6 +75,7 @@ export async function POST(request) {
       role: "MERCHANT",
       userAgent: meta.userAgent,
       ip: meta.ip,
+      ...normalizeDeviceSignals(body),
     });
     const res = ok({
       user: publicUser(user),

@@ -50,6 +50,7 @@ import { fail, awardSignupBonus } from "./tinulung-helpers.js";
 import { query, withTransaction } from "./tinulung-db.js";
 import { getServerLang } from "./i18n/server.js";
 import { serverErr } from "./i18n/server-errors.js";
+import { checkDeviceBlocklist, recordDeviceSignal, accountBlockedError } from "./tinulung-fake-order.js";
 import {
   checkLoginRateLimit,
   recordLoginFailure,
@@ -171,9 +172,24 @@ export function clearSessionCookies(response) {
 // Buat sesi baru (access + refresh) untuk user. Mengembalikan token MENTAH
 // (hanya untuk dikirim sekali lewat cookie) + baris sesi.
 export async function createSession(
-  { userId, role, driverId = null, userAgent = null, ip = null },
+  { userId, role, driverId = null, userAgent = null, ip = null, deviceId = null, fingerprint = null },
   client = null,
 ) {
+  // Anti fake-order: akun terblokir / perangkat terblokir tidak
+  // pernah mendapat sesi (semua jalur login melewati sini).
+  if (role !== "ADMIN") {
+    try {
+      const { rows: u } = await (client ? client.query.bind(client) : query)(
+        "SELECT blocked_at FROM tinulung_users WHERE id = $1 LIMIT 1", [userId]);
+      if (u[0]?.blocked_at) throw accountBlockedError();
+    } catch (err) {
+      if (err.code === "ACCOUNT_BLOCKED") throw err;
+      if (!(err.code === "42703" || err.code === "42P01")) throw err;
+    }
+    const decision = await checkDeviceBlocklist({ deviceId, fingerprint, ip }, client);
+    if (decision.blocked) throw accountBlockedError();
+    await recordDeviceSignal({ userId, deviceId, fingerprint, ip, context: "login" }, client);
+  }
   const q = client
     ? (text, params) => client.query(text, params)
     : (text, params) => query(text, params);
@@ -208,7 +224,7 @@ export async function getSession(request) {
   if (!token) return null;
   const { rows } = await query(
     `SELECT s.*, u.id AS user_id, u.role AS user_role, u.name, u.email,
-            u.phone, u.google_sub, u.email_verified, u.phone_verified
+            u.phone, u.google_sub, u.email_verified, u.phone_verified, u.blocked_at
        FROM tinulung_sessions s
        JOIN tinulung_users u ON u.id = s.user_id
       WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now()
@@ -231,6 +247,7 @@ export async function getSession(request) {
     email_verified: row.email_verified,
     phone_verified: row.phone_verified,
     driver_id: row.driver_id,
+    blocked_at: row.blocked_at ?? null,
   };
   return { session: row, user };
 }
@@ -260,6 +277,7 @@ export async function refreshSession(request) {
     );
     const row = rows[0];
     if (!row) return null;
+    // createSession memeriksa blocked_at + daftar blokir perangkat.
     return createSession(
       {
         userId: row.user_id,
@@ -671,6 +689,9 @@ export async function requireAuth(request, allowedRoles = null) {
     return authError(serverErr(lang, "srv.auth.unauthorized"), 401, "UNAUTHORIZED");
   }
   const { user, session } = found;
+  if (user.blocked_at && user.role !== "ADMIN") {
+    return authError(serverErr(lang, "srv.auth.account_blocked"), 403, "ACCOUNT_BLOCKED");
+  }
   if (allowedRoles && !allowedRoles.includes(user.role)) {
     return authError(serverErr(lang, "srv.auth.forbidden"), 403, "FORBIDDEN");
   }

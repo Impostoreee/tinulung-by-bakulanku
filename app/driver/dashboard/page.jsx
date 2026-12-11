@@ -11,6 +11,7 @@ import { driverDict } from "../../lib/i18n/driver";
 import OrderChat, { chatDeleteLabel } from "../../components/OrderChat";
 import SosButton from "../../components/SosButton";
 import DriverOfferCard, { DriverSheet, driverShareFor, paymentChipLabel } from "../../components/DriverOfferCard";
+import { FakeOrderWarning, FakeOrderReportButton } from "../../components/FakeOrder";
 import DriverGoodsPriceBox from "../../components/DriverGoodsPriceBox";
 import DriverPushSettings from "../../components/DriverPushSettings";
 import DriverOnlineHeartbeat from "../../components/DriverOnlineHeartbeat";
@@ -1547,6 +1548,12 @@ export default function DriverDashboard() {
               )}
               {activeOrder && (activeOrder.service_type === "T-Mart" || activeOrder.service_type === "T-Shop") && sheetStatus !== "COMPLETED" && (
                 <DriverGoodsPriceBox order={activeOrder} onSaved={() => loadAll(driver.id)} />
+              )}
+              {["ASSIGNED", "ARRIVED", "IN_TRIP", "CANCELLED"].includes(sheetStatus) && (
+                <>
+                  <FakeOrderWarning cash={["tunai", "cash"].includes(String(sheetOrder.payment_method || "").toLowerCase())} />
+                  <FakeOrderReportButton orderId={sheetOrder.id} />
+                </>
               )}
               {["ASSIGNED", "ARRIVED", "IN_TRIP"].includes(sheetStatus) && (
                 <div id="drv-trip-chat" className="drv2-trip-chat">

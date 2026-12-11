@@ -27,6 +27,8 @@ import {
 import { getServerLang } from "../../../lib/i18n/server";
 import { serverErr, promoErrorMessage } from "../../../lib/i18n/server-errors";
 import { requireCustomer, isAdmin } from "../../../lib/tinulung-auth.js";
+import { assertDeviceNotBlocked, recordDeviceSignal, normalizeDeviceSignals } from "../../../lib/tinulung-fake-order.js";
+import { clientIp } from "../../../lib/tinulung-auth-rate-limit.js";
 import { query, withTransaction } from "../../../lib/tinulung-db.js";
 import { resolveServiceKey, calculateFare, FALLBACK_TARIFFS, APP_FEE } from "../../../lib/tinulung-fare.js";
 import { SERVICES_PUBLIC as SERVICES } from "../../../lib/services-public.js";
@@ -57,6 +59,7 @@ export async function POST(request) {
   if (auth.error) return auth.error;
   const { customer } = auth;
   const body = await readJson(request);
+  try { await assertDeviceNotBlocked(request, body); } catch (err) { return dbErrorResponse(err, lang); }
 
   // Idempotency (Paket B #4): kunci terikat pelanggan sesi — kunci
   // pelanggan lain tidak pernah mengembalikan order orang lain.
@@ -711,6 +714,7 @@ export async function POST(request) {
         order,
       }).catch(() => {});
     }
+    await recordDeviceSignal({ userId: customer.id, orderId: order.id, ...normalizeDeviceSignals(body), ip: clientIp(request), context: "order" }).catch(() => {});
     // Respons TANPA info driver/pendapatan (driver belum ditugaskan).
     return ok({ order: serializeOrder(order), idempotent_replay: false }, 201);
   } catch (err) {

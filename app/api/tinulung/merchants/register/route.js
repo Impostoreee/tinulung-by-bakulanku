@@ -23,6 +23,7 @@ import {
   requestMeta,
 } from "../../../../lib/tinulung-auth.js";
 import { hasRecentVerifiedOtp } from "../../../../lib/tinulung-otp.js";
+import { assertDeviceNotBlocked, normalizeDeviceSignals } from "../../../../lib/tinulung-fake-order.js";
 import { query, withTransaction } from "../../../../lib/tinulung-db.js";
 import {
   serializeMerchant,
@@ -70,6 +71,7 @@ export async function POST(request) {
     return fail(serverErr(lang, check.error.key), check.error.status, check.error.code);
   }
   const v = check.value;
+  try { await assertDeviceNotBlocked(request, { device_id: text("device_id"), device_fingerprint: text("device_fingerprint") }); } catch (err) { return dbErrorResponse(err, lang); }
 
   // Foto outlet opsional; part file kosong dari browser = tidak ada foto.
   const foto = form.get("foto");
@@ -180,6 +182,7 @@ export async function POST(request) {
           role: "MERCHANT",
           userAgent: meta.userAgent,
           ip: meta.ip,
+          ...normalizeDeviceSignals({ device_id: text("device_id"), device_fingerprint: text("device_fingerprint") }),
         },
         client,
       );
