@@ -27,6 +27,7 @@ import { useLanguage } from "./LanguageProvider";
 // pelanggan terlindungi yang sesinya ternyata tidak sah diarahkan
 // masuk dengan jujur (bukan tampil kosong).
 const GUEST_OK_PREFIXES = [
+  "/",
   "/masuk",
   "/daftar",
   "/dashboard/masuk",

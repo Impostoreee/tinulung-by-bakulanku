@@ -85,6 +85,7 @@ export const API_BASE = "/api/tinulung";
 // portal driver/merchant/admin tidak diarahkan dari sini (portal
 // punya layar masuknya sendiri).
 const GUEST_OK_PREFIXES = [
+  "/",
   "/masuk", "/daftar", "/dashboard/masuk", "/dashboard/daftar",
   "/ketentuan-layanan", "/kebijakan-privasi", "/tanya-jawab",
   "/lacak", "/driver", "/merchant", "/admin",
