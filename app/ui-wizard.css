@@ -1219,3 +1219,81 @@ html[data-theme="dark"] .qo-locate-status--error { color: #fbbf24; }
 .wz-step4 .wz-food-retry:disabled { opacity: .5; cursor: not-allowed; }
 .wz-step4 .wz-goods-breakdown { display: block; margin-top: .35rem; font-weight: 700; }
 .wz-book-btn:disabled { cursor: not-allowed; }
+
+/* ---------- Halaman Layanan publik (Andrea 11 Des 2026 22:24 WIB:
+   "rusak semua, tidak rapi") ----------
+   Penyebab lama: kartu .svc-row satu baris berisi ubin + badan +
+   harga nowrap + tombol .wz-book-btn (yang di bawah ikut aturan
+   footer langkah 4: min-height 56px) sehingga badan terjepit
+   ~70px — lencana "Tersedia, siap dipesan" membungkus oval
+   3 baris, varian/meta terjepit per kata, tombol oval raksasa.
+   Paragraf pembuka panjang 15px memenuhi separuh layar.
+   Perbaikan terlingkup .svc-page: kartu grid ubin | tengah |
+   kanan (harga + tombol bertumpuk), teks ringkas gaya pratinjau. */
+.wz-page { gap: 1rem; }
+.wz-page > .lead { font-size: .84375rem; line-height: 1.45; }
+.wz-page > h2.ui-section-title { font-size: 1.0625rem; font-weight: 700; margin: .5rem 0 -.4rem; }
+.svc-page .wz-cat-tabs {
+  flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+  margin: 0 -1rem; padding: 0 1rem;
+}
+.svc-page .wz-cat-tabs::-webkit-scrollbar { display: none; }
+.svc-page .wz-cat-tabs .pill-tab {
+  flex: none; min-height: 44px; padding: .45rem .9rem;
+  font-size: .8125rem; white-space: nowrap;
+}
+.svc-page .wz-svc-list { gap: .6rem; }
+.svc-page .wz-svc-list .svc-row {
+  display: grid; grid-template-columns: 52px minmax(0, 1fr) 92px;
+  align-items: center; gap: .75rem; flex-wrap: nowrap;
+  padding: .8rem .85rem; min-height: 0; cursor: default;
+}
+.svc-page .wz-svc-list .svc-pastel { width: 52px; height: 52px; border-radius: 16px; }
+.svc-page .svc-row-body { display: flex; flex-direction: column; gap: .12rem; min-width: 0; }
+.svc-page .svc-row-head { display: flex; flex-wrap: wrap; align-items: center; column-gap: .45rem; row-gap: .2rem; min-width: 0; }
+.svc-page .wz-svc-list .svc-row-name {
+  order: 0; font-size: .9375rem; font-weight: 700; line-height: 1.25;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.svc-page .wz-svc-list .badge {
+  order: 0; flex: none; white-space: nowrap;
+  font-size: .6875rem; font-weight: 700; padding: .14rem .5rem; margin: 0;
+}
+.svc-page .wz-svc-list .badge .dot { width: 6px; height: 6px; flex: none; }
+.svc-page .wz-svc-list .svc-row-variant {
+  order: 0; flex-basis: auto; font-size: .8125rem; font-weight: 600;
+  color: var(--blue1); line-height: 1.3;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.svc-page .wz-svc-list .svc-row-desc {
+  order: 0; display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; overflow: hidden;
+  font-size: .75rem; line-height: 1.4; margin: 0;
+}
+.svc-page .wz-svc-list .svc-row-meta {
+  order: 0; flex-basis: auto; font-size: .6875rem; line-height: 1.35; margin: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.svc-page .svc-row-side {
+  display: flex; flex-direction: column; align-items: stretch;
+  gap: .45rem; min-width: 0;
+}
+.svc-page .wz-svc-list .svc-row-price {
+  font-size: .9375rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; text-align: right;
+}
+.svc-page .wz-svc-list .svc-row-price small {
+  font-size: .625rem; line-height: 1.3; text-align: right; white-space: normal;
+}
+.svc-page .wz-book-btn {
+  position: relative; justify-content: center; min-height: 38px;
+  padding: .45rem .6rem; font-size: .8125rem; font-weight: 700;
+  white-space: nowrap;
+}
+/* Area sentuh tombol tetap >= 44px walau pill visual 38px. */
+.svc-page .wz-book-btn::after { content: ""; position: absolute; inset: -3px 0; }
+@media (max-width: 374px) {
+  .svc-page .wz-svc-list .svc-row { grid-template-columns: 46px minmax(0, 1fr) 84px; gap: .6rem; padding: .75rem; }
+  .svc-page .wz-svc-list .svc-pastel { width: 46px; height: 46px; border-radius: 14px; }
+}
+/* Sapuan pola sama: lencana Kalkulator tidak membungkus. */
+.wz-fare-cards .badge, .wz-fare-wrap .badge { white-space: nowrap; flex: none; }

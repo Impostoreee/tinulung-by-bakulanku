@@ -57,24 +57,28 @@ export default async function Layanan() {
     <div className="svc-row" style={{ cursor: "default" }}>
       <PastelServiceIcon name={SERVICE_ICON[s.id]} tone={SERVICE_TONE[s.id] || "blue"} size={24} />
       <span className="svc-row-body">
-        <span className="svc-row-name">{s.name}</span>
+        <span className="svc-row-head">
+          <span className="svc-row-name">{s.name}</span>
+          <span className="badge"><span className="dot" />{s.comingSoon ? t(lang, "home.soon") : t(lang, "home.svcAvailable")}</span>
+        </span>
         <span className="svc-row-variant">{t(lang, `home.variant.${s.id}`)}</span>
         <span className="svc-row-desc">{t(lang, `home.desc.${s.id}`)}</span>
-        <span className="badge"><span className="dot" /> {s.comingSoon ? t(lang, "home.soon") : t(lang, "home.svcAvailable")}</span>
         <span className="svc-row-meta">{t(lang, `home.meta.${s.id}`)}</span>
       </span>
-      <span className="svc-row-price">
-        {s.comingSoon ? <small>{t(lang, "home.farePending")}</small> : <>{rupiah(totalFare(s, 5) + APP_FEE)}<small>{t(lang, "home.svcExample")}</small></>}
+      <span className="svc-row-side">
+        <span className="svc-row-price">
+          {s.comingSoon ? <small>{t(lang, "home.farePending")}</small> : <>{rupiah(totalFare(s, 5) + APP_FEE)}<small>{t(lang, "home.svcExample")}</small></>}
+        </span>
+        {s.comingSoon ? (
+          <span className="wz-book-btn wz-book-btn--off" aria-disabled="true">{t(lang, "home.svcNotBookable")}</span>
+        ) : (
+          <Link className="wz-book-btn" href={`/pesan-cepat?service=${TILE_GROUP[s.id] || "motor"}&svc=${s.id}`}>{t(lang, "home.svcBook")}</Link>
+        )}
       </span>
-      {s.comingSoon ? (
-        <span className="wz-book-btn wz-book-btn--off" aria-disabled="true">{t(lang, "home.svcNotBookable")}</span>
-      ) : (
-        <Link className="wz-book-btn" href={`/pesan-cepat?service=${TILE_GROUP[s.id] || "motor"}&svc=${s.id}`}>{t(lang, "home.svcBook")}</Link>
-      )}
     </div>
   );
   return (
-    <div className="wz-page">
+    <div className="wz-page svc-page">
       <PublicPageHead title={t(lang, "home.servicesTitle")} />
       <p className="lead">{t(lang, "home.servicesLead")}</p>
       {/* Sub-nav pill ala halaman layanan Gojek: lompat ke kelompok layanan. */}
