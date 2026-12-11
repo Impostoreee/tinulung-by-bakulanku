@@ -95,9 +95,9 @@
 }
 .wz-route-card .addr-icon { left: .45rem; }
 .wz-route-card > .addr-uber-field:first-child .addr-icon { color: #16a34a; }
-.wz-route-card > .addr-uber-field:nth-of-type(2) .addr-icon { color: #f97316; }
+.wz-route-card > .addr-uber-field:nth-of-type(2) .addr-icon { color: var(--blue1); }
 .wz-route-card .qo-stop-field { position: relative; border-top: 1px solid var(--ui-hairline); }
-.wz-route-card .qo-stop-field .addr-icon { color: #f97316; }
+.wz-route-card .qo-stop-field .addr-icon { color: var(--blue1); }
 .wz-route-card > .addr-uber-field:nth-of-type(2) { border-top: 1px solid var(--ui-hairline); }
 .wz-route-card .qo-stop-x {
   position: absolute; right: 0; top: 50%; transform: translateY(-50%);
@@ -259,7 +259,7 @@ html[data-theme="dark"] .wz-benefits .qo-benefit > svg { background: rgba(59, 11
 .wz-dash-route .field label { display: flex; align-items: center; gap: .5rem; font-size: .82rem; font-weight: 800; }
 .wz-dash-route .field label::before { content: ""; width: 10px; height: 10px; flex: none; }
 .wz-route-row--from .field label::before { border-radius: 50%; background: #16a34a; }
-.wz-route-row--to .field label::before { border-radius: 3px; background: #f97316; }
+.wz-route-row--to .field label::before { border-radius: 3px; background: linear-gradient(135deg, var(--grad1), var(--grad2)); }
 .wz-dash-route .field input {
   min-height: 52px; border-radius: 999px; border: 1.5px solid var(--ui-hairline);
   background: var(--card); padding: .8rem 1.1rem; font-weight: 600;
@@ -416,7 +416,8 @@ html[data-theme="dark"] .wz-msg { background: rgba(220, 38, 38, .16); color: #fc
 }
 .wz-step4 .wz-addr-pin { position: relative; }
 .wz-step4 .wz-addr-pin::before {
-  content: ""; width: 15px; height: 15px; background: #f97316;
+  content: ""; width: 15px; height: 15px;
+  background: linear-gradient(135deg, var(--grad1), var(--grad2));
   border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
 }
 .wz-step4 .wz-addr-pin::after {
@@ -425,7 +426,8 @@ html[data-theme="dark"] .wz-msg { background: rgba(220, 38, 38, .16); color: #fc
   transform: translate(-50%, -62%);
 }
 .wz-step4 .qo-addr-icon--stop {
-  width: 22px; height: 22px; margin: 0 1px; background: #f97316;
+  width: 22px; height: 22px; margin: 0 1px;
+  background: linear-gradient(135deg, var(--grad1), var(--grad2));
 }
 .wz-step4 .qo-addr-x { width: 44px; height: 44px; }
 .wz-step4 .qo-addr-add {

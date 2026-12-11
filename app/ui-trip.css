@@ -564,7 +564,7 @@ html[data-theme="dark"] .posttrip .trip-form-error { color: #f87171; }
   flex: none; margin-top: .1rem;
 }
 .posttrip .trip-route-ico--from { background: #16a34a; }
-.posttrip .trip-route-ico--to { background: #f97316; }
+.posttrip .trip-route-ico--to { background: linear-gradient(135deg, var(--grad1), var(--grad2)); }
 .posttrip .trip-route-ico--to span {
   width: 8px; height: 8px; border-radius: 50%; background: #fff;
 }

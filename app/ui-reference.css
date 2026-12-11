@@ -132,7 +132,7 @@ html[data-theme="dark"] .ui-handle { background: rgba(148, 170, 220, .4); }
 .ui-route-row + .ui-route-row { border-top: 1px solid var(--ui-hairline); }
 .ui-route-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; margin: 0 .25rem; }
 .ui-route-dot--from { background: #16a34a; }
-.ui-route-dot--to { background: #f97316; border-radius: 3px; }
+.ui-route-dot--to { background: linear-gradient(135deg, var(--grad1), var(--grad2)); border-radius: 3px; }
 .ui-route-text { flex: 1; min-width: 0; font-size: .875rem; font-weight: 600; letter-spacing: -0.01em; color: var(--ink);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ui-route-text--placeholder { color: var(--muted); font-weight: 500; }
