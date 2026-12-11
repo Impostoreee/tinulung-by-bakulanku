@@ -67,6 +67,7 @@
 }
 
 .tdvs-card {
+  flex: none;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 16px;
