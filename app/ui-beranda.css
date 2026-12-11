@@ -127,3 +127,11 @@
 .hb-merchant-img { height: 88px; border-radius: 12px; }
 .hb-merchant-name { font-size: .875rem; font-weight: 700; letter-spacing: -0.01em; }
 .hb-merchant-meta { font-size: .75rem; }
+
+/* Nama jalan asli lokasi perangkat di header (Andrea 19:27 WIB):
+   satu baris elipsis, tidak meluber menabrak avatar. */
+.hb-location { max-width: 100%; }
+.hb-location-label {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  max-width: min(62vw, 17rem);
+}

@@ -109,6 +109,35 @@ function shortLabel(label) {
   return (label || "").split(",").slice(0, 2).join(",").trim();
 }
 
+// Nama jalan pendek dari objek address TomTom (Andrea 11 Des 2026
+// 19:27 WIB: header Beranda menampilkan nama jalan asli perangkat,
+// contoh "Jl. Anggrek No. 70", bukan "Lokasi saya"). Jalan + nomor
+// bila ada; tanpa nama jalan jatuh ke kelurahan/kecamatan lalu kota.
+// Null bila TomTom tidak memberi apa pun — pemanggil jujur memakai
+// label cadangan, tidak mengarang nama jalan.
+function streetLabel(addr) {
+  if (!addr) return null;
+  const street = String(addr.streetName || "").trim();
+  if (street) {
+    const num = String(addr.streetNumber || "").trim();
+    return num ? `${street} No. ${num}` : street;
+  }
+  const area = String(addr.municipalitySubdivision || addr.municipality || "").trim();
+  return area || null;
+}
+
+// Jarak meter dua koordinat (haversine) — ambang perpindahan
+// pemantauan lokasi Beranda.
+export function distanceMeters(a, b) {
+  const rad = (d) => (d * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat);
+  const dLon = rad(b.lon - a.lon);
+  const s =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return 6371000 * 2 * Math.asin(Math.sqrt(s));
+}
+
 async function fetchJson(url, timeoutMs = 12000) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -397,6 +426,7 @@ export async function reverseGeocode(lat, lon) {
   return {
     label: freeform,
     short: shortLabel(freeform),
+    street: streetLabel(addr.address),
     lat: Number(addr.position.lat),
     lon: Number(addr.position.lon),
   };
@@ -417,14 +447,14 @@ export async function locateMe() {
   if (!pos) return null;
   const { latitude, longitude } = pos.coords;
   const place = await reverseGeocode(latitude, longitude).catch(() => null);
-  return (
-    place || {
-      label: "Lokasi saya",
-      short: "Lokasi saya",
-      lat: latitude,
-      lon: longitude,
-    }
-  );
+  if (place) return { ...place, lat: latitude, lon: longitude };
+  return {
+    label: "Lokasi saya",
+    short: "Lokasi saya",
+    street: null,
+    lat: latitude,
+    lon: longitude,
+  };
 }
 
 // Akuratkan lokasi jemput (Andrea 11 Des 2026 19:09 WIB: ikon
@@ -459,11 +489,57 @@ export async function locatePrecise(fallbackLabel = "Lokasi saya") {
     place: {
       label: place ? place.label : fallbackLabel,
       short: place ? place.short : fallbackLabel,
+      street: place ? place.street : null,
       lat: latitude,
       lon: longitude,
     },
     accuracy: Number.isFinite(accuracy) ? accuracy : null,
   };
+}
+
+// Pantau lokasi presisi realtime (header Beranda, Andrea 11 Des
+// 2026 19:27 WIB): watchPosition akurasi tinggi; pemanggil yang
+// mengatur ambang perpindahan/jeda reverse geocode supaya hemat
+// baterai dan tidak spam TomTom. Mengembalikan fungsi berhenti;
+// WAJIB dipanggil saat halaman ditinggalkan.
+export function watchPrecise(onPos, onError) {
+  if (typeof navigator === "undefined" || !navigator.geolocation) return () => {};
+  const id = navigator.geolocation.watchPosition(
+    (pos) =>
+      onPos({
+        lat: pos.coords.latitude,
+        lon: pos.coords.longitude,
+        accuracy: Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null,
+      }),
+    (err) => onError && onError(err && err.code === 1 ? "denied" : "unavailable"),
+    { enableHighAccuracy: true, timeout: 20000, maximumAge: 5000 }
+  );
+  return () => navigator.geolocation.clearWatch(id);
+}
+
+// Titik jemput presisi terakhir dari Beranda, disimpan di
+// sessionStorage sesi ini saja supaya wizard memakai titik yang
+// SAMA (bukan dua titik berbeda). Tidak dikirim ke server.
+const PRECISE_PICKUP_KEY = "tinulung-precise-pickup";
+export function savePrecisePickup(place, accuracy) {
+  try {
+    sessionStorage.setItem(
+      PRECISE_PICKUP_KEY,
+      JSON.stringify({ ...place, accuracy, ts: Date.now() })
+    );
+  } catch {}
+}
+export function readPrecisePickup(maxAgeMs = 5 * 60 * 1000) {
+  try {
+    const raw = sessionStorage.getItem(PRECISE_PICKUP_KEY);
+    if (!raw) return null;
+    const p = JSON.parse(raw);
+    if (!Number.isFinite(p?.lat) || !Number.isFinite(p?.lon)) return null;
+    if (Date.now() - (p.ts || 0) > maxAgeMs) return null;
+    return p;
+  } catch {
+    return null;
+  }
 }
 
 // Tautan "Buka Rute" ke TomTom Maps (bila koordinat diketahui),

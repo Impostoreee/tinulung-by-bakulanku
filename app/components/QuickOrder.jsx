@@ -4,7 +4,7 @@ import Link from "next/link";
 import { SERVICES, totalFare, rupiah, APP_FEE } from "../lib/fares";
 import { PROMOS, findPromo, promoAppliesToService, promoMeetsMinOrder, calculateDiscount, SERVICE_KEY_TO_LABEL } from "../lib/promos";
 import { pickBestMerchantPromo } from "../lib/tinulung-merchant-promo";
-import { routeVia, locateMe, locatePrecise } from "../lib/tomtom";
+import { routeVia, locateMe, locatePrecise, readPrecisePickup } from "../lib/tomtom";
 import { apiFetch, fetchMySession, formatDateTime } from "../lib/tinulung-api";
 import { getSession } from "../lib/dashboard";
 import { fetchSavedPlaces } from "./savedPlaces";
@@ -695,6 +695,16 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // Gagal/ditolak → diam saja, pengguna isi manual.
   useEffect(() => {
     let cancelled = false;
+    // Titik presisi dari header Beranda (Andrea 19:27 WIB) dipakai
+    // apa adanya supaya jemput wizard = lokasi yang tampil di
+    // Beranda, bukan titik kedua yang berbeda. "Pesan lagi"
+    // (initialRoute) tidak ditimpa cache ini.
+    const cached = hasInitialRoute ? null : readPrecisePickup();
+    if (cached) {
+      setPickup(cached.street || cached.short);
+      setPickupPlace(cached);
+      return undefined;
+    }
     setLocating(true);
     locateMe()
       .then((p) => {

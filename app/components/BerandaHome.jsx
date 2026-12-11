@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import AddressInput from "./AddressInput";
@@ -10,7 +10,13 @@ import { useLanguage } from "./LanguageProvider";
 import { apiFetch, customerHeaders } from "../lib/tinulung-api";
 import { rupiah, SERVICES } from "../lib/fares";
 import { PROMOS } from "../lib/promos";
-import { locateMe } from "../lib/tomtom";
+import {
+  locatePrecise,
+  watchPrecise,
+  reverseGeocode,
+  distanceMeters,
+  savePrecisePickup,
+} from "../lib/tomtom";
 
 // Tarif dasar ASLI T-Food untuk label "ongkir mulai" kartu merchant
 // (konstanta tarif klien yang sama seperti kalkulator/wizard).
@@ -83,33 +89,114 @@ export default function BerandaHome() {
     );
   }, []);
 
-  // --- Lokasi header: wilayah layanan sebagai bawaan jujur; bila
-  // izin geolokasi SUDAH diberikan, label lokasi asli dari
-  // locateMe() (TomTom, fungsi yang sama seperti wizard). Ketuk
-  // lokasi meminta lokasi saat itu juga (gestur pengguna) — tidak
-  // ada prompt izin otomatis saat Beranda dibuka. ---
+  // --- Lokasi header: nama jalan ASLI perangkat (Andrea 11 Des
+  // 2026 19:27 WIB — bukan "Lokasi saya" saja). GPS presisi
+  // (locatePrecise, jalur yang sama seperti tombol akuratkan
+  // lokasi wizard) + reverse geocode TomTom -> "Jl. Anggrek
+  // No. 70". Realtime secukupnya: watchPosition, label hanya
+  // diperbarui bila berpindah >75 m DAN jeda reverse geocode
+  // >=20 detik (hemat baterai, tidak spam TomTom); pemantauan
+  // berhenti saat Beranda ditinggalkan. Titik presisi disimpan
+  // sessionStorage supaya wizard memakai titik jemput yang sama.
+  // Keadaan jujur: "locating" -> "Mencari lokasi…"; izin belum
+  // diminta/ditolak/GPS gagal -> "Lokasi saya", ketuk = coba
+  // lagi sekarang juga. Nama jalan tidak pernah dikarang. ---
+  const [locState, setLocState] = useState("locating"); // locating|ok|idle|error
   const [locationLabel, setLocationLabel] = useState("");
+  const [locAccuracy, setLocAccuracy] = useState(null);
+  const stopWatchRef = useRef(null);
+  const lastGeocodeRef = useRef(null); // {lat, lon, ts}
+  const hasLabelRef = useRef(false);
+
+  function applyPlace(place, accuracy) {
+    const label = place.street || (place.short !== "Lokasi saya" ? place.short : "");
+    savePrecisePickup(place, accuracy);
+    setLocAccuracy(accuracy);
+    if (label) {
+      hasLabelRef.current = true;
+      setLocationLabel(label);
+      setLocState("ok");
+    } else if (!hasLabelRef.current) {
+      // GPS dapat titik tapi TomTom tidak memberi nama jalan:
+      // jujur "Lokasi saya", titiknya tetap dipakai wizard.
+      setLocState("error");
+    }
+  }
+
+  function startWatch() {
+    if (stopWatchRef.current) return;
+    stopWatchRef.current = watchPrecise(
+      async (pos) => {
+        const last = lastGeocodeRef.current;
+        const now = Date.now();
+        if (
+          last &&
+          (distanceMeters(last, pos) <= 75 || now - last.ts < 20000)
+        ) {
+          return;
+        }
+        lastGeocodeRef.current = { lat: pos.lat, lon: pos.lon, ts: now };
+        const place = await reverseGeocode(pos.lat, pos.lon).catch(() => null);
+        applyPlace(
+          place
+            ? { ...place, lat: pos.lat, lon: pos.lon }
+            : { label: "Lokasi saya", short: "Lokasi saya", street: null, lat: pos.lat, lon: pos.lon },
+          pos.accuracy
+        );
+      },
+      () => {
+        if (!hasLabelRef.current) setLocState("error");
+      }
+    );
+  }
+
+  async function refreshLocation() {
+    setLocState((s) => (s === "ok" ? s : "locating"));
+    const res = await locatePrecise(t("home.locationMine"));
+    if (res.place) {
+      lastGeocodeRef.current = { lat: res.place.lat, lon: res.place.lon, ts: Date.now() };
+      applyPlace(res.place, res.accuracy);
+      startWatch();
+    } else if (!hasLabelRef.current) {
+      setLocState("error");
+    }
+  }
+
   useEffect(() => {
     let cancelled = false;
-    if (typeof navigator !== "undefined" && navigator.permissions?.query) {
-      navigator.permissions
-        .query({ name: "geolocation" })
-        .then((st) => {
-          if (cancelled || st.state !== "granted") return;
-          locateMe().then((p) => {
-            if (!cancelled && p?.short) setLocationLabel(p.short);
-          });
-        })
-        .catch(() => {});
+    async function begin() {
+      // Izin sudah diberikan -> langsung presisi + pantau. Izin
+      // belum diminta (prompt) -> jangan prompt otomatis, tampil
+      // "Lokasi saya" dan ketuk untuk meminta. Ditolak -> sama.
+      // Browser tanpa Permissions API (iOS Safari) -> coba sekali
+      // saat Beranda dibuka sesuai permintaan Andrea; penolakan
+      // tidak memblokir Beranda.
+      let state = null;
+      try {
+        if (navigator.permissions?.query) {
+          state = (await navigator.permissions.query({ name: "geolocation" })).state;
+        }
+      } catch {}
+      if (cancelled) return;
+      if (state === "prompt" || state === "denied") {
+        setLocState(state === "denied" ? "error" : "idle");
+        return;
+      }
+      refreshLocation();
     }
+    begin();
     return () => {
       cancelled = true;
+      if (stopWatchRef.current) {
+        stopWatchRef.current();
+        stopWatchRef.current = null;
+      }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
   function onLocationTap() {
-    locateMe().then((p) => {
-      if (p?.short) setLocationLabel(p.short);
-    });
+    refreshLocation();
   }
 
   // --- Pill pencarian: tujuan (AddressInput yang ada) ---
@@ -292,7 +379,16 @@ export default function BerandaHome() {
             </p>
             <button type="button" className="hb-location" onClick={onLocationTap} aria-label={t("home.locationAria")}>
               <ServiceIcon name="pin" size={16} />
-              <span>{locationLabel || t("home.locationDefault")}</span>
+              <span className="hb-location-label">
+                {locState === "locating"
+                  ? t("home.locating")
+                  : locState === "ok"
+                    ? locationLabel +
+                      (locAccuracy > 100
+                        ? ` · ±${Math.round(locAccuracy)} m`
+                        : "")
+                    : t("home.locationMine")}
+              </span>
               <ServiceIcon name="chevron" size={14} />
             </button>
           </div>
