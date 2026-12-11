@@ -229,13 +229,26 @@ export async function routeVia(points) {
   // pelanggan. Rute non-tol biasanya lebih panjang beberapa % — tarif
   // antarkota bisa sedikit naik, tapi itu jarak yang benar-benar
   // ditempuh driver tanpa tol.
+  //
+  // Jalur utama/jalan besar (Andrea 11 Des 18:49 WIB): sejak non-tol,
+  // rute Ponorogo -> Madiun digambar menyusuri jalan kecil/masuk desa,
+  // bukan jalan raya utama. routeType=fastest (optimasi waktu tempuh,
+  // BUKAN shortest/eco yang memotong jalan desa demi jarak/bahan
+  // bakar) sudah terpasang sejak awal dan dipertahankan; yang
+  // ditambah avoid=unpavedRoads supaya jalan tak beraspal/jalan desa
+  // kecil dihindari dan rute menempel jalur utama beraspal. Parameter
+  // `avoid` TomTom Routing v1 memang boleh diulang untuk beberapa
+  // nilai. Catatan jujur: jalan desa BERASPAL yang benar-benar lebih
+  // cepat menurut data TomTom masih mungkin dipilih — tidak ada
+  // parameter resmi "hanya jalan utama" di Routing v1.
   const params = new URLSearchParams({
     key: tomtomApiKey(),
     travelMode: "car",
     traffic: "false",
     routeType: "fastest",
-    avoid: "tollRoads",
   });
+  params.append("avoid", "tollRoads");
+  params.append("avoid", "unpavedRoads");
   const data = await fetchJson(
     `https://api.tomtom.com/routing/1/calculateRoute/${locations}/json?${params}`
   );
