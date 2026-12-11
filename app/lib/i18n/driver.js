@@ -256,6 +256,11 @@ export const driverDict = {
     "drv.account.documents": "Penyerahan dokumen",
     "drv.account.invite": "Ajak teman jadi mitra",
     "drv.account.checkApp": "Cek aplikasi",
+    // Pesan cepat driver di chat order (Andrea, 11 Des 2026).
+    "drv.orderchat.quick.1": "Saya menuju titik jemput",
+    "drv.orderchat.quick.2": "Saya sudah sampai di titik jemput",
+    "drv.orderchat.quick.3": "Mohon tunggu sebentar ya",
+    "drv.orderchat.quick.4": "Saya sudah di depan",
     "drv.account.editTitle": "Edit profil",
     "drv.account.name": "Nama lengkap",
     "drv.account.brand": "Merk & tipe kendaraan",
@@ -619,6 +624,11 @@ export const driverDict = {
     "drv.account.documents": "Submit documents",
     "drv.account.invite": "Invite a friend to become a partner",
     "drv.account.checkApp": "Check app",
+    // Driver quick messages in the order chat (Andrea, 11 Dec 2026).
+    "drv.orderchat.quick.1": "I'm on my way to the pickup point",
+    "drv.orderchat.quick.2": "I've arrived at the pickup point",
+    "drv.orderchat.quick.3": "Please wait a moment",
+    "drv.orderchat.quick.4": "I'm right in front",
     "drv.account.editTitle": "Edit profile",
     "drv.account.name": "Full name",
     "drv.account.brand": "Vehicle brand & model",

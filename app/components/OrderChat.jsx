@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { apiFetch, CHAT_POLL_MS, formatDateTime, customerHeaders, driverHeaders } from "../lib/tinulung-api";
 import { useTinulungRealtime } from "../lib/tinulung-realtime-client";
 import { useLanguage } from "./LanguageProvider";
+import { moderateChatMessage } from "../lib/tinulung-chat-moderation";
+import { driverDict } from "../lib/i18n/driver";
 
 // Chat order driver–penumpang. Hanya dipakai saat order ASSIGNED /
 // ARRIVED / IN_TRIP (pemanggil yang memutuskan — komponen ini tidak
@@ -22,6 +24,19 @@ import { useLanguage } from "./LanguageProvider";
 // /orders/[id]/chat — server yang menerbitkan event chat:message.
 // Bila API belum live: tampilkan daftar kosong yang jujur + pesan kirim
 // gagal dengan penjelasan, bukan balasan otomatis/palsu.
+//
+// MODERASI (Andrea, 11 Des 2026): nomor telepon (format apa pun) dan
+// kata terlarang (rasis/kata kotor/pelecehan) tidak boleh terkirim.
+// Dicek di klien sebelum kirim (umpan balik instan) DAN di server
+// sebelum insert (penegakan). Pesan yang melanggar: tidak terkirim,
+// teks langsung dihapus (input dikosongkan), pengirim melihat
+// peringatan merah + notice lokal "Pesan ini melanggar S&K Tinulung"
+// di daftar chat — notice itu hanya lokal, tidak dikirim ke lawan
+// bicara dan tidak disimpan di DB. Isi foto tidak bisa dimoderasi
+// otomatis (tidak ada layanan moderasi eksternal).
+//
+// PESAN CEPAT (Andrea, 11 Des 2026): deretan chip di atas kolom tulis;
+// ketuk satu chip langsung mengirim teks itu (lewat moderasi yang sama).
 
 const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024; // 5 MB
 const ATTACHMENT_MIME_TYPES = [
@@ -49,7 +64,41 @@ export default function OrderChat({ orderId, role = "customer" }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [chatClosed, setChatClosed] = useState(false);
+  // Notice pelanggaran — HANYA lokal di layar pengirim (lihat header).
+  const [notices, setNotices] = useState([]);
   const bottomRef = useRef(null);
+
+  // Template pesan cepat per peran: driver dari kamus driver
+  // (drv.orderchat.quick.*), customer dari kamus dashboard.
+  const quickTemplates =
+    role === "driver"
+      ? [1, 2, 3, 4].map((n) => {
+          const k = `drv.orderchat.quick.${n}`;
+          return (driverDict[lang] && driverDict[lang][k]) || driverDict.id[k] || k;
+        })
+      : [1, 2, 3].map((n) => t(`dash.orderchat.quick.${n}`));
+
+  // Pesan melanggar aturan: tidak terkirim, teks langsung dihapus
+  // (input dikosongkan), pengirim melihat peringatan merah + notice
+  // S&K di daftar chat.
+  function blockSend(reason) {
+    setError(
+      reason === "phone"
+        ? t("dash.orderchat.blockedPhone")
+        : t("dash.orderchat.blockedContent"),
+    );
+    setNotices((prev) => [
+      ...prev,
+      {
+        id: `notice-${Date.now()}-${prev.length}`,
+        notice: true,
+        message: t("dash.orderchat.violationNotice"),
+        created_at: new Date().toISOString(),
+      },
+    ]);
+    setText("");
+    setFile(null);
+  }
 
   const headers = role === "driver" ? driverHeaders() : customerHeaders();
 
@@ -91,7 +140,7 @@ export default function OrderChat({ orderId, role = "customer" }) {
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [messages.length]);
+  }, [messages.length, notices.length]);
 
   function pickFile(f) {
     setError("");
@@ -104,18 +153,23 @@ export default function OrderChat({ orderId, role = "customer" }) {
     setFile(f);
   }
 
-  async function send(e) {
-    e.preventDefault();
-    const body = text.trim();
-    if ((!body && !file) || sending) return;
+  // Satu pintu kirim — dipakai form tulis dan chip pesan cepat.
+  // Moderasi klien dulu (umpan balik instan); server tetap menegakkan
+  // lagi sebelum insert, jadi penolakan server ditangani sama.
+  async function doSend(body, attachedFile) {
+    if ((!body && !attachedFile) || sending || chatClosed) return;
+    if (body) {
+      const mod = moderateChatMessage(body);
+      if (!mod.ok) { blockSend(mod.reason); return; }
+    }
     setSending(true);
     setError("");
-    if (file) {
+    if (attachedFile) {
       // Multipart: teks (opsional) + file. fetch langsung — apiFetch
       // selalu mengirim JSON.
       const form = new FormData();
       if (body) form.append("message", body);
-      form.append("file", file);
+      form.append("file", attachedFile);
       let res = null;
       let raw = null;
       try {
@@ -141,6 +195,8 @@ export default function OrderChat({ orderId, role = "customer" }) {
       } else if (res && res.status === 409) {
         setChatClosed(true);
         setError(t("dash.orderchat.closed"));
+      } else if (raw && (raw.code === "MODERATION_PHONE" || raw.code === "MODERATION_CONTENT")) {
+        blockSend(raw.code === "MODERATION_PHONE" ? "phone" : "content");
       } else {
         setError(!res ? t("dash.orderchat.downShort") : t("dash.orderchat.attachFailed"));
       }
@@ -165,11 +221,18 @@ export default function OrderChat({ orderId, role = "customer" }) {
     } else if (r.status === 409) {
       setChatClosed(true);
       setError(t("dash.orderchat.closed"));
+    } else if (r.data && (r.data.code === "MODERATION_PHONE" || r.data.code === "MODERATION_CONTENT")) {
+      blockSend(r.data.code === "MODERATION_PHONE" ? "phone" : "content");
     } else {
       setError(r.error === "unavailable"
         ? t("dash.orderchat.downShort")
         : t("dash.orderchat.sendFailed"));
     }
+  }
+
+  function send(e) {
+    e.preventDefault();
+    doSend(text.trim(), file);
   }
 
   const mine = (m) => (m.sender_role || "").toLowerCase() === role.toLowerCase()
@@ -196,26 +259,44 @@ export default function OrderChat({ orderId, role = "customer" }) {
         <p className="sheet-hint">{t("dash.orderchat.empty")}</p>
       )}
       <div className="chat-list">
-        {messages.map((m) => (
-          <div key={m.id || `${m.created_at}-${m.message}`} className={`chat-msg ${mine(m) ? "chat-mine" : "chat-theirs"}`}>
-            {m.attachment?.type === "image" ? (
-              <a href={m.attachment.url} target="_blank" rel="noreferrer">
-                <img src={m.attachment.url} alt={m.attachment.name || t("dash.orderchat.photoLabel")} className="chat-attach-img" />
-              </a>
-            ) : m.attachment ? (
-              <a href={m.attachment.url} target="_blank" rel="noreferrer" className="chat-attach-file">
-                {m.attachment.name || t("dash.orderchat.fileLabel")}
-                {m.attachment.size_bytes ? ` · ${formatBytes(m.attachment.size_bytes)}` : ""}
-              </a>
-            ) : null}
-            {m.message || m.text ? <p>{m.message || m.text}</p> : null}
-            <span>{formatDateTime(m.created_at || m.at, lang)}</span>
-          </div>
-        ))}
+        {[...messages, ...notices]
+          .slice()
+          .sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0))
+          .map((m) =>
+            m.notice ? (
+              <div key={m.id} className="chat-notice">
+                {m.message}
+              </div>
+            ) : (
+              <div key={m.id || `${m.created_at}-${m.message}`} className={`chat-msg ${mine(m) ? "chat-mine" : "chat-theirs"}`}>
+                {m.attachment?.type === "image" ? (
+                  <a href={m.attachment.url} target="_blank" rel="noreferrer">
+                    <img src={m.attachment.url} alt={m.attachment.name || t("dash.orderchat.photoLabel")} className="chat-attach-img" />
+                  </a>
+                ) : m.attachment ? (
+                  <a href={m.attachment.url} target="_blank" rel="noreferrer" className="chat-attach-file">
+                    {m.attachment.name || t("dash.orderchat.fileLabel")}
+                    {m.attachment.size_bytes ? ` · ${formatBytes(m.attachment.size_bytes)}` : ""}
+                  </a>
+                ) : null}
+                {m.message || m.text ? <p>{m.message || m.text}</p> : null}
+                <span>{formatDateTime(m.created_at || m.at, lang)}</span>
+              </div>
+            ),
+          )}
         <div ref={bottomRef} />
       </div>
       {chatClosed && (
         <p className="sheet-hint">{t("dash.orderchat.closed")}</p>
+      )}
+      {!chatClosed && !loading && !apiDown && (
+        <div className="chat-quick" aria-label={t("dash.orderchat.quickLabel")}>
+          {quickTemplates.map((q) => (
+            <button key={q} type="button" className="chat-quick-chip" disabled={sending} onClick={() => doSend(q, null)}>
+              {q}
+            </button>
+          ))}
+        </div>
       )}
       <form onSubmit={send} className="chat-form">
         <label className="btn btn-ghost chat-attach-btn" title={t("dash.orderchat.attachLabel")} style={{ cursor: chatClosed || sending ? "not-allowed" : "pointer", opacity: chatClosed || sending ? 0.6 : 1 }}>
@@ -246,7 +327,7 @@ export default function OrderChat({ orderId, role = "customer" }) {
           <button type="button" onClick={() => setFile(null)} style={{ background: "none", border: 0, cursor: "pointer", color: "#274ba7", fontWeight: 700 }}>✕</button>
         </p>
       )}
-      {error && <p>{error}</p>}
+      {error && <p className="chat-error">{error}</p>}
     </div>
   );
 }

@@ -192,6 +192,10 @@ export const serverErrorDict = {
     "srv.chat.message_required": "message wajib diisi.",
     "srv.chat.message_too_long": "message maksimal 2000 karakter.",
     "srv.chat.empty_message": "Pesan teks atau lampiran wajib diisi.",
+    "srv.chat.blocked_phone":
+      "Pesan tidak terkirim — nomor telepon tidak boleh dibagikan di chat.",
+    "srv.chat.blocked_content":
+      "Pesan tidak terkirim — pesan ini melanggar S&K Tinulung.",
     "srv.chat.realtime_on":
       "Realtime aktif (WebSocket via Pusher); polling hanya fallback.",
     "srv.chat.realtime_off":
@@ -578,6 +582,10 @@ export const serverErrorDict = {
     "srv.chat.message_too_long":
       "message must be at most 2000 characters.",
     "srv.chat.empty_message": "A text message or an attachment is required.",
+    "srv.chat.blocked_phone":
+      "Message not sent — phone numbers can't be shared in chat.",
+    "srv.chat.blocked_content":
+      "Message not sent — this message violates Tinulung's Terms & Conditions.",
     "srv.chat.realtime_on":
       "Realtime is active (WebSocket via Pusher); polling is only a fallback.",
     "srv.chat.realtime_off":

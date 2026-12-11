@@ -36,6 +36,7 @@ import {
   validateChatAttachmentFile,
   saveChatAttachmentFile,
 } from "../../../../../lib/tinulung-doc-storage.js";
+import { moderateChatMessage } from "../../../../../lib/tinulung-chat-moderation.js";
 
 const CHAT_ACTIVE_STATUSES = ["ASSIGNED", "ARRIVED", "IN_TRIP"];
 
@@ -145,6 +146,20 @@ export async function POST(request, context) {
     }
     if (message.length > 2000) return fail(serverErr(lang, "srv.chat.message_too_long"), 400, "INVALID_BODY");
     if (!message && !file) return fail(serverErr(lang, "srv.chat.empty_message"), 400, "INVALID_BODY");
+    // MODERASI (Andrea, 11 Des 2026): nomor telepon dalam format apa
+    // pun + kata terlarang (rasis/kata kotor/pelecehan) TIDAK BOLEH
+    // terkirim — dicek SEBELUM insert dan sebelum file disimpan,
+    // jadi pesan yang melanggar tidak pernah tersimpan. Berlaku untuk
+    // teks dan caption lampiran; isi file sendiri tidak bisa diperiksa
+    // otomatis (tidak ada layanan moderasi eksternal).
+    if (message) {
+      const mod = moderateChatMessage(message);
+      if (!mod.ok) {
+        const code = mod.reason === "phone" ? "MODERATION_PHONE" : "MODERATION_CONTENT";
+        const key = mod.reason === "phone" ? "srv.chat.blocked_phone" : "srv.chat.blocked_content";
+        return fail(serverErr(lang, key), 400, code);
+      }
+    }
     // Validasi lampiran sebelum menyentuh DB (jenis + ukuran).
     let attachmentMeta = null;
     let buffer = null;

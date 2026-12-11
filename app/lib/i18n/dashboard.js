@@ -342,6 +342,15 @@ export const dashboardDict = {
     "dash.orderchat.attachPicked": "Lampiran",
     "dash.orderchat.photoLabel": "Foto",
     "dash.orderchat.fileLabel": "Dokumen",
+    "dash.orderchat.violationNotice": "Pesan ini melanggar S&K Tinulung",
+    "dash.orderchat.blockedPhone":
+      "Pesan tidak terkirim — nomor telepon tidak boleh dibagikan di chat.",
+    "dash.orderchat.blockedContent":
+      "Pesan tidak terkirim — pesan ini melanggar S&K Tinulung.",
+    "dash.orderchat.quickLabel": "Pesan cepat",
+    "dash.orderchat.quick.1": "Saya sudah di titik jemput",
+    "dash.orderchat.quick.2": "Mohon tunggu sebentar ya",
+    "dash.orderchat.quick.3": "Terima kasih",
     "dash.tracker.title": "Posisi driver",
     "dash.tracker.live": "Live",
     "dash.tracker.polling": "Diperbarui berkala",
@@ -763,6 +772,15 @@ export const dashboardDict = {
     "dash.orderchat.attachPicked": "Attachment",
     "dash.orderchat.photoLabel": "Photo",
     "dash.orderchat.fileLabel": "Document",
+    "dash.orderchat.violationNotice": "Pesan ini melanggar S&K Tinulung",
+    "dash.orderchat.blockedPhone":
+      "Message not sent — phone numbers can't be shared in chat.",
+    "dash.orderchat.blockedContent":
+      "Message not sent — this message violates Tinulung's Terms & Conditions.",
+    "dash.orderchat.quickLabel": "Quick messages",
+    "dash.orderchat.quick.1": "I'm at the pickup point",
+    "dash.orderchat.quick.2": "Please wait a moment",
+    "dash.orderchat.quick.3": "Thank you",
     "dash.tracker.title": "Driver location",
     "dash.tracker.live": "Live",
     "dash.tracker.polling": "Updated periodically",
