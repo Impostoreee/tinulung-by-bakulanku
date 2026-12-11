@@ -45,6 +45,15 @@ export default async function MerchantLanding() {
         <p>{d["mrc.landing.welcome.text"]}</p>
       </div>
 
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 18 }}>
+        <Link href="/merchant/daftar" className="btn">
+          {d["mrc.landing.cta.register"]}
+        </Link>
+        <Link href="/merchant/masuk" className="btn btn-ghost">
+          {d["mrc.landing.cta.login"]}
+        </Link>
+      </div>
+
       {terms.map(([icon, titleKey, textKey]) => (
         <div key={titleKey} className="mrc-benefit">
           <span className="mrc-ic"><MrcIcon name={icon} size={22} /></span>
@@ -65,14 +74,6 @@ export default async function MerchantLanding() {
         ))}
       </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 18 }}>
-        <Link href="/merchant/daftar" className="btn">
-          {d["mrc.landing.cta.register"]}
-        </Link>
-        <Link href="/merchant/masuk" className="btn btn-ghost">
-          {d["mrc.landing.cta.login"]}
-        </Link>
-      </div>
       <p style={{ fontSize: 13.5, color: "#667085", textAlign: "center", margin: "14px 0 0", lineHeight: 1.55 }}>
         {d["mrc.landing.registerNote"]}
       </p>
