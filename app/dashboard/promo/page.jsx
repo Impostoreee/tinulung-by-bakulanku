@@ -7,9 +7,8 @@ import { PROMOS } from "../../lib/promos";
 import { useLanguage } from "../../components/LanguageProvider";
 import ServiceIcon from "../../components/ServiceIcon";
 
-// Halaman "Promo buat kamu" pelanggan — kartu ringkasan voucher +
-// daftar voucher, identitas biru Tinulung, tanpa merek/warna/teks/
-// logo/aset aplikasi lain.
+// Halaman "Promo buat kamu" pelanggan — daftar voucher, identitas
+// biru Tinulung, tanpa merek/warna/teks/logo/aset aplikasi lain.
 //
 // DATA ASLI: 2 voucher Tinulung (Andrea, 10 Des 2026 18:46 WIB),
 // didefinisikan di app/lib/promos.js — bukan tabel DB, bukan data
@@ -92,24 +91,6 @@ export default function DashboardPromo() {
           <ServiceIcon name="back" size={24} />
         </Link>
         <h1 className="pr-title">{t("dash.promo.title")}</h1>
-      </div>
-
-      {/* Kartu ringkasan: jumlah voucher asli saja (ITEM 17 — sisi
-          "Langganan" dan pill kode promo disembunyikan sampai
-          produknya sungguhan ada). Bukan tombol: tidak ada tab lain
-          untuk dituju. */}
-      <div className="pr-summary">
-        <div className="pr-summary-top">
-          <div className="pr-summary-half" style={{ cursor: "default" }}>
-            <span className="pr-sum-icon pr-sum-icon--peach" aria-hidden="true">
-              <ServiceIcon name="percent" size={26} />
-            </span>
-            <span className="pr-sum-text">
-              <span className="pr-sum-big">{t("dash.promo.summary.vouchers").replace("{n}", String(PROMOS.length))}</span>
-              <span className="pr-sum-sub">{t("dash.promo.summary.use")}</span>
-            </span>
-          </div>
-        </div>
       </div>
 
       {/* Chip filter layanan — tampil karena ada voucher; memfilter
