@@ -9,7 +9,10 @@ import "./ui-profil.css";
 import "./ui-wizard.css";
 import "./ui-auth.css";
 import "./ui-trip.css";
-import "./ui-merchant.css"; // Pemilih outlet + peran staf portal merchant (Batch F) — terpisah supaya features.css tidak membesar.
+import "./ui-merchant.css"; // Pemilih outlet + peran staf portal merchant (Batch F).
+import "./ui-tfood.css"; // T-Food customer layar penuh pola pratinjau (Andrea 11 Des 23:13 WIB).
+import "./ui-tfood-shop.css";
+import "./ui-tfood-pages.css";
 import { headers } from "next/headers";
 import AppShell from "./components/AppShell";
 import { getServerLang, getServerTheme } from "./lib/i18n/server";

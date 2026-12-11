@@ -7,6 +7,9 @@ import { orderDict } from "./order";
 import { dashboardDict } from "./dashboard";
 import { helpDict } from "./help";
 import { commonDict } from "./common";
+import { tfoodDict } from "./tfood";
+import { tfoodShopDict } from "./tfood-shop";
+import { tfoodPagesDict } from "./tfood-pages";
 
 // Kamus gabungan per bahasa: kunci area ditimpa sesuai urutan impor
 // (common terakhir supaya kunci "common.*" selalu menang bila bentrok).
@@ -17,6 +20,9 @@ export const dictionaries = {
     ...orderDict.id,
     ...dashboardDict.id,
     ...helpDict.id,
+    ...tfoodDict.id,
+    ...tfoodShopDict.id,
+    ...tfoodPagesDict.id,
     ...commonDict.id,
   },
   en: {
@@ -25,6 +31,9 @@ export const dictionaries = {
     ...orderDict.en,
     ...dashboardDict.en,
     ...helpDict.en,
+    ...tfoodDict.en,
+    ...tfoodShopDict.en,
+    ...tfoodPagesDict.en,
     ...commonDict.en,
   },
 };

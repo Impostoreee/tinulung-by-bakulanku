@@ -70,7 +70,7 @@ export default async function Layanan() {
         {s.comingSoon ? (
           <span className="wz-book-btn wz-book-btn--off" aria-disabled="true">{t(lang, "home.svcNotBookable")}</span>
         ) : (
-          <Link className="wz-book-btn" href={`/pesan-cepat?service=${TILE_GROUP[s.id] || "motor"}&svc=${s.id}`}>{t(lang, "home.svcBook")}</Link>
+          <Link className="wz-book-btn" href={s.id === "tfood" ? "/t-food" : `/pesan-cepat?service=${TILE_GROUP[s.id] || "motor"}&svc=${s.id}`}>{t(lang, "home.svcBook")}</Link>
         )}
       </span>
     </div>

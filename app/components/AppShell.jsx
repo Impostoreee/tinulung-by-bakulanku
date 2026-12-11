@@ -87,7 +87,11 @@ function AppShellInner({ nav, driverHost, merchantHost, children }) {
   // supaya tidak ada sidebar pelanggan + sidebar admin ganda.
   // Lebar konten admin lebih lega (1280px, ala Modernize).
   const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
-  const hideChrome = pathname === "/pesan-cepat" || isAdmin;
+  // T-Food (Andrea 11 Des 23:02 + 23:13 WIB): semua layar /t-food*
+  // tampil layar penuh seperti pratinjau — TANPA menu bawah,
+  // header, dan sidebar. Kembali lewat tombol di header T-Food.
+  const isTFood = pathname === "/t-food" || pathname.startsWith("/t-food/");
+  const hideChrome = pathname === "/pesan-cepat" || isAdmin || isTFood;
   // Header dalam aplikasi DIHILANGKAN (Andrea 11 Des 17:50 + 17:55
   // WIB, Kelompok F): halaman sesudah login tampil seperti aplikasi,
   // bukan web — topbar lama (hamburger + logo + nav + nama/chip

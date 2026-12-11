@@ -1,0 +1,298 @@
+/* Halaman T-Food Paket C (Promo/Riwayat/Koleksi) — prefix tfp-.
+   Biru Tinulung #274BA7 -> #1B9BFF lewat --grad1/--grad2 (tetap di
+   tema malam); permukaan/teks lewat --card/--ink/--muted/--line
+   supaya tema terang+malam mengikuti globals.css. Font SF Pro
+   sistem diwarisi dari body. Sentuh >= 44px. Tanpa menu bawah
+   (koordinator) — padding bawah memberi ruang untuknya. */
+.tfp-page {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 1rem 1rem calc(2rem + env(safe-area-inset-bottom));
+  color: var(--ink);
+}
+.tfp-head {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin-bottom: 1rem;
+}
+.tfp-back {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  text-decoration: none;
+}
+.tfp-title {
+  font-size: 1.125rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  margin: 0;
+  text-align: left;
+}
+.tfp-section {
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  margin: 1.5rem 0 .75rem;
+}
+.tfp-note { color: var(--muted); font-size: .875rem; margin: .5rem 0; }
+.tfp-list { display: flex; flex-direction: column; gap: .75rem; }
+
+/* Banner gradasi biru (Promo). */
+.tfp-banner {
+  display: flex;
+  align-items: center;
+  gap: .875rem;
+  padding: 1.125rem 1rem;
+  border-radius: 20px;
+  background: linear-gradient(135deg, var(--grad1), var(--grad2));
+  color: #fff;
+}
+.tfp-banner-icon {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, .18);
+}
+.tfp-banner-text { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+.tfp-banner-text strong { font-size: 1.0625rem; font-weight: 800; letter-spacing: -0.01em; }
+.tfp-banner-text small { font-size: .8125rem; line-height: 1.4; opacity: .92; }
+
+/* Tombol — target sentuh >= 44px. */
+.tfp-btn {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: .625rem 1.125rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--blue1);
+  font-size: .875rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.tfp-btn--primary {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--grad1), var(--grad2));
+  color: #fff;
+}
+.tfp-btn--small { padding: .5rem .9375rem; flex: none; }
+.tfp-btn:disabled { opacity: .55; cursor: default; }
+.tfp-load-more { width: 100%; margin-top: 1rem; }
+
+/* Chip syarat/status. */
+.tfp-chips { display: flex; flex-wrap: wrap; gap: .375rem; margin-top: .5rem; }
+.tfp-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: .2rem .625rem;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--muted);
+  font-size: .75rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.tfp-chip--on { background: rgba(27, 155, 255, .14); color: var(--blue1); }
+.tfp-chip--off { background: rgba(234, 88, 12, .12); color: #c2410c; }
+html[data-theme="dark"] .tfp-chip--off { color: #fdba74; }
+
+/* Kartu voucher. */
+.tfp-voucher {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+}
+.tfp-voucher-top { display: flex; gap: .75rem; align-items: flex-start; }
+.tfp-voucher-icon {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--grad1), var(--grad2));
+  color: #fff;
+}
+.tfp-voucher-main { display: flex; flex-direction: column; min-width: 0; }
+.tfp-voucher-title { font-size: 1rem; font-weight: 800; letter-spacing: -0.01em; }
+.tfp-voucher-sub { font-size: .8125rem; color: var(--muted); line-height: 1.4; margin-top: .125rem; }
+.tfp-terms { border-top: 1px dashed var(--line); padding-top: .5rem; }
+.tfp-terms summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: .8125rem;
+  font-weight: 700;
+  color: var(--blue1);
+  cursor: pointer;
+}
+.tfp-terms ul {
+  margin: .25rem 0 .5rem;
+  padding-left: 1.125rem;
+  color: var(--muted);
+  font-size: .8125rem;
+  line-height: 1.55;
+}
+.tfp-voucher .tfp-btn { align-self: stretch; }
+
+/* Kartu promo warung. */
+.tfp-merchant-promo {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: .75rem;
+}
+.tfp-merchant-img {
+  flex: none;
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  object-fit: cover;
+}
+.tfp-merchant-img--empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(234, 88, 12, .12);
+  color: #ea580c;
+}
+html[data-theme="dark"] .tfp-merchant-img--empty { color: #fdba74; }
+.tfp-merchant-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tfp-merchant-name {
+  font-size: .9375rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tfp-merchant-label { font-size: .8125rem; color: var(--blue1); font-weight: 700; line-height: 1.4; }
+
+/* Kartu riwayat order. */
+.tfp-order {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+}
+.tfp-order-top { display: flex; gap: .75rem; align-items: flex-start; }
+.tfp-order-img {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  object-fit: cover;
+}
+.tfp-order-img--empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(234, 88, 12, .12);
+  color: #ea580c;
+}
+html[data-theme="dark"] .tfp-order-img--empty { color: #fdba74; }
+.tfp-order-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .125rem; }
+.tfp-order-name { font-size: .9375rem; font-weight: 800; letter-spacing: -0.01em; }
+.tfp-order-meta { font-size: .75rem; color: var(--muted); line-height: 1.4; }
+.tfp-order-items {
+  font-size: .8125rem;
+  color: var(--muted);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tfp-order-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  border-top: 1px solid var(--line);
+  padding-top: .75rem;
+}
+.tfp-order-total { display: flex; flex-direction: column; }
+.tfp-order-total small { font-size: .75rem; color: var(--muted); }
+.tfp-order-total strong { font-size: .9375rem; font-weight: 800; }
+
+/* Keadaan kosong jujur. */
+.tfp-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: .375rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 1.75rem 1.25rem;
+}
+.tfp-empty--collection { margin-top: 2.5rem; padding: 2.25rem 1.25rem; }
+.tfp-empty-icon {
+  width: 64px;
+  height: 64px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(27, 155, 255, .12);
+  color: var(--blue1);
+  margin-bottom: .5rem;
+}
+.tfp-empty-title { font-size: 1rem; font-weight: 800; letter-spacing: -0.01em; margin: 0; }
+.tfp-empty-sub {
+  font-size: .875rem;
+  color: var(--muted);
+  line-height: 1.55;
+  margin: 0 0 .75rem;
+  max-width: 320px;
+}
+.tfp-empty-sub:empty { display: none; }
+
+/* Ilustrasi Koleksi (SVG). */
+.tfp-illustration { width: 160px; height: 120px; margin-bottom: .75rem; }
+.tfp-illu-bg { fill: rgba(27, 155, 255, .12); }
+.tfp-illu-bowl { fill: var(--grad2); opacity: .9; }
+.tfp-illu-line {
+  stroke: var(--muted);
+  stroke-width: 4;
+  stroke-linecap: round;
+  fill: none;
+  opacity: .5;
+}
+.tfp-illu-steam {
+  stroke: var(--blue2);
+  stroke-width: 4;
+  stroke-linecap: round;
+  fill: none;
+  opacity: .75;
+}
+.tfp-illu-bookmark { fill: var(--grad1); }

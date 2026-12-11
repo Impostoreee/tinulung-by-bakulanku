@@ -60,7 +60,7 @@ const SERVICE_GRID = [
   { key: "bike", label: "T-Bike", icon: "motor", tone: "blue", href: "/pesan-cepat?service=motor", aria: "home.bookBike" },
   { key: "car", label: "T-Car", icon: "car", tone: "sky", href: "/pesan-cepat?service=hemat", aria: "home.bookCar" },
   { key: "delivere", label: "T-Delivere", icon: "box", tone: "violet", href: "/pesan-cepat?service=dmotor", aria: "home.bookDelivere" },
-  { key: "food", label: "T-Food", icon: "food", tone: "peach", href: "/pesan-cepat?service=tfood", aria: "home.bookFood" },
+  { key: "food", label: "T-Food", icon: "food", tone: "peach", href: "/t-food", aria: "home.bookFood" },
   { key: "mart", label: "T-Mart", icon: "store", tone: "teal", href: "/pesan-cepat?service=tmart", aria: "home.bookMart" },
   { key: "shop", label: "T-Shop", icon: "bag", tone: "pink", href: "/pesan-cepat?service=tshop", aria: "home.bookShop" },
   { key: "promo", labelKey: "home.promoTile", icon: "percent", tone: "yellow", href: "/dashboard/promo", aria: "home.promoTile" },
@@ -683,7 +683,7 @@ export default function BerandaHome() {
         <section className="hb-food" aria-label={t("home.exploreFood")}>
           <div className="hb-food-head">
             <h2>{t("home.exploreFood")}</h2>
-            <Link href="/pesan-cepat?service=tfood">{t("home.promoSeeAll")}</Link>
+            <Link href="/t-food">{t("home.promoSeeAll")}</Link>
           </div>
           <div className="hb-food-row">
             {merchants.map((m) => {
@@ -691,7 +691,7 @@ export default function BerandaHome() {
                 (v) => typeof v === "number" && v > 0
               );
               return (
-                <Link key={m.id} className="hb-merchant" href="/pesan-cepat?service=tfood">
+                <Link key={m.id} className="hb-merchant" href={`/t-food/${m.id}`}>
                   {m.foto_url ? (
                     // Foto merchant asli dari API (bukan aset contoh).
                     // eslint-disable-next-line @next/next/no-img-element
