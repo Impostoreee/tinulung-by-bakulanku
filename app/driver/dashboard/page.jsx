@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { rupiah, orderNeedsPhotos } from "../../lib/fares";
+import { rupiah, orderNeedsPhotos, orderIsPassenger } from "../../lib/fares";
 import {
   apiFetch, getDriverSession, setDriverSession,
   statusLabel, formatDateTime, driverHeaders,
@@ -472,7 +472,7 @@ export default function DriverDashboard() {
                 <p>{td("drv.dash.fareTotal")} {activeOrder.total_fare != null ? rupiah(activeOrder.total_fare) : "—"} · {td("drv.dash.payBy")} {activeOrder.payment_method || "—"}</p>
                 <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", margin: "0.5rem 0" }}>
                   {activeOrder.status === "ASSIGNED" && <button className="btn" onClick={() => updateOrderStatus("ARRIVED")}>{td("drv.dash.arrived")}</button>}
-                  {activeOrder.status === "ARRIVED" && <button className="btn" disabled={startLocked} style={startLocked ? { opacity: 0.5 } : undefined} onClick={() => updateOrderStatus("IN_TRIP")}>{td("drv.dash.startTrip")}</button>}
+                  {activeOrder.status === "ARRIVED" && <button className="btn" disabled={startLocked} style={startLocked ? { opacity: 0.5 } : undefined} onClick={() => updateOrderStatus("IN_TRIP")}>{orderIsPassenger(activeOrder.service_type) ? td("drv.dash.withPassenger") : td("drv.dash.startTrip")}</button>}
                   {activeOrder.status === "IN_TRIP" && <button className="btn" disabled={completeLocked} style={completeLocked ? { opacity: 0.5 } : undefined} onClick={() => updateOrderStatus("COMPLETED")}>{td("drv.dash.completeTrip")}</button>}
                 </div>
                 {startLocked && <p style={{ margin: "0.5rem 0 0", fontSize: "0.9rem" }}>{td("drv.dash.photoNeedPickup")}</p>}

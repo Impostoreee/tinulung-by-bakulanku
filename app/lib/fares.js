@@ -317,6 +317,16 @@ export const DASHBOARD_URL = "https://ordertinulung.bakulanku.web.id";
 export const PHOTO_REQUIRED_SERVICE_TYPES = ["T-Delivere", "T-Shop", "T-Mart", "T-Food"];
 export function orderNeedsPhotos(serviceType) {
   return PHOTO_REQUIRED_SERVICE_TYPES.includes(String(serviceType || ""));
+}
+
+// Layanan antar penumpang (bukan barang): T-Bike & T-Car, semua varian.
+// Di dashboard driver, tombol mulai perjalanan untuk layanan ini
+// berbunyi "Sudah sama penumpang" (Andrea, 11 Des 2026) — driver
+// memastikan penumpang sudah naik sebelum berangkat; transisi status
+// tetap ARRIVED → IN_TRIP seperti biasa, tanpa status baru.
+export const PASSENGER_SERVICE_TYPES = ["T-Bike", "T-Car"];
+export function orderIsPassenger(serviceType) {
+  return PASSENGER_SERVICE_TYPES.includes(String(serviceType || ""));
 }export const REGIONS = [
   { code: "Md", name: "Kota Madiun", desc: "Pusat layanan · cakupan penuh" },
   { code: "Md", name: "Kab. Madiun", desc: "Mejayan, Dolopo, Geger & sekitarnya" },
