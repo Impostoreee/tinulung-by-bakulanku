@@ -38,6 +38,12 @@
 // besar (Pickup/Box/Van/Engkel/CDD/Fuso) 90% driver / 10% Bakulanku
 // (Andrea 11 Des 2026 04:48 WIB) — platform_commission_percent per
 // layanan di bawah; getCommissionPercent() membacanya.
+// ATURAN BARU (Andrea 11 Des 2026 11:33 WIB): bagi hasil dihitung dari
+// TARIF PENUH sebelum diskon voucher (bukan dari total bayar setelah
+// diskon). Tinulung menanggung 100% potongan voucher (sementara).
+// Biaya jasa aplikasi Rp2.000 tetap 100% milik Tinulung dan tidak
+// masuk hitungan driver. splitDriverShare() dipakai wallet/pay dan
+// refund pembatalan supaya rumusnya selalu sama di kedua tempat.
 // JANGAN tampilkan base_fare / per_km_rate ke pelanggan — hanya total.
 // T-Food ("Segera") belum punya tarif: calculateFare mengembalikan null.
 import { query } from "./tinulung-db.js";
@@ -59,6 +65,48 @@ export async function getCommissionPercent(serviceKey) {
   const t = await getTariff(serviceKey);
   const pct = Number(t?.platform_commission_percent ?? COMMISSION_PERCENT);
   return Number.isFinite(pct) && pct >= 0 && pct <= 100 ? pct : COMMISSION_PERCENT;
+}
+
+// Bagi hasil driver dari SATU order (dipakai wallet/pay saat bayar dan
+// cancelOrderInTx saat refund pembatalan — rumus yang sama persis di
+// kedua tempat, supaya refund membalik angka yang sama dengan bayar).
+//   fullFare  = tarif perjalanan PENUH sebelum diskon voucher
+//               (order.fare_snapshot.total / promo.total_before_discount)
+//   totalFare = yang dibayar pelanggan (order.total_fare, sudah termasuk
+//               biaya jasa aplikasi)
+//   driverShare   = (100 - komisi)% x tarif penuh, Math.round (konvensi
+//                   pembulatan yang sudah dipakai rumus lama)
+//   platformShare = totalFare - driverShare, BISA NEGATIF bila diskon
+//                   voucher lebih besar dari bagian Tinulung — itu
+//                   subsidi yang disetujui Andrea (11 Des 2026 11:31
+//                   WIB), jangan "diperbaiki" dengan mengubah angka lain.
+export function splitDriverShare({ fullFare, totalFare, commissionPct }) {
+  const full = Math.max(0, Number(fullFare) || 0);
+  const total = Math.max(0, Number(totalFare) || 0);
+  const pct = Number.isFinite(Number(commissionPct)) ? Number(commissionPct) : COMMISSION_PERCENT;
+  const driverShare = Math.round(full * (1 - pct / 100));
+  const platformShare = total - driverShare;
+  return { driverShare, platformShare, fullFare: full };
+}
+
+// Tarif penuh sebuah order (dasar bagi hasil) dari snapshot-nya.
+// Urutan: snapshot.total (tarif sebelum diskon) -> promo.
+// total_before_discount -> fallback total_fare - APP_FEE (baris lama
+// tanpa snapshot; nilainya sama dengan tarif setelah diskon, yaitu
+// rumus lama — hanya jaring pengaman, bukan jalur normal).
+export function orderFullFare(order) {
+  let snap = order?.fare_snapshot ?? null;
+  if (typeof snap === "string") {
+    try {
+      snap = JSON.parse(snap);
+    } catch {
+      snap = null;
+    }
+  }
+  const fromSnap = Number(snap?.total ?? snap?.promo?.total_before_discount);
+  if (Number.isFinite(fromSnap) && fromSnap > 0) return fromSnap;
+  const total = Number(order?.total_fare) || 0;
+  return Math.max(0, total - Math.min(APP_FEE, total));
 }
 
 // service_key = id layanan di app/lib/fares.js. service_type/variant = nama

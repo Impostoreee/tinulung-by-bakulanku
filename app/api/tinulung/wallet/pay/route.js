@@ -1,15 +1,21 @@
 // POST /api/tinulung/wallet/pay — bayar order dari Saldo Bakulanku.
 // Dipanggil setelah order COMPLETED. Double-entry, satu transaksi:
 //   - debit  CUSTOMER_WALLET:<customer_id>  sebesar total_fare
-//   - credit DRIVER_PAYABLE:<driver_id>      (100 - komisi)% total (dibulatkan)
-//   - credit PLATFORM                        komisi% (sisa, tanpa selisih Rp1)
+//   - credit DRIVER_PAYABLE:<driver_id>      (100 - komisi)% tarif penuh
+//     sebelum diskon voucher (dibulatkan)
+//   - credit PLATFORM                        komisi% (sisa, tanpa selisih Rp1);
+//     bila diskon voucher membuat sisa ini negatif (subsidi Tinulung),
+//     dicatat sebagai debit PLATFORM sebesar nilai mutlaknya.
 // Komisi mengikuti layanan: 5% biasa, 10% T-Delivere besar
 // (Pickup/Box/Van/Engkel/CDD/Fuso, Andrea 11 Des 2026).
+// Bagi hasil dari tarif penuh sebelum diskon voucher; Tinulung
+// menanggung 100% potongan voucher (sementara) — Andrea 11 Des 2026
+// 11:33 WIB.
 // Idempotency: pay:<order_id> — 1 ride = 1 payment; replay mengembalikan
 // hasil yang sama tanpa memotong dua kali.
 // Respons TIDAK menyertakan bagi hasil driver (disembunyikan dari pelanggan).
 import { ok, fail, readJson, ledgerBalance, insertLedger, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
-import { getCommissionPercent, resolveServiceKey, APP_FEE } from "../../../../lib/tinulung-fare.js";
+import { getCommissionPercent, resolveServiceKey, splitDriverShare, orderFullFare } from "../../../../lib/tinulung-fare.js";
 import { getServerLang } from "../../../../lib/i18n/server";
 import { serverErr } from "../../../../lib/i18n/server-errors";
 import { requireCustomer } from "../../../../lib/tinulung-auth.js";
@@ -67,12 +73,18 @@ export async function POST(request) {
         };
       }
       const commissionPct = await getCommissionPercent(resolveServiceKey(order.service_type, order.variant));
-      // Bagi hasil dihitung dari tarif perjalanan (total_fare - biaya
-      // jasa): biaya jasa aplikasi 100% milik Tinulung, driver tidak
-      // mendapat bagian dari biaya ini (keputusan Andrea 11 Des 2026).
-      const appFee = Math.min(APP_FEE, total);
-      const driverShare = Math.round((total - appFee) * (1 - commissionPct / 100));
-      const platformShare = total - driverShare;
+      // Bagi hasil dari TARIF PENUH sebelum diskon voucher (Andrea 11 Des
+      // 2026 11:33 WIB): driver (100-komisi)% x tarif penuh; Tinulung
+      // menanggung 100% potongan voucher (sementara), jadi bagiannya
+      // (total - driverShare) bisa negatif bila diskon besar. Biaya jasa
+      // aplikasi 100% milik Tinulung dan tidak masuk hitungan driver
+      // (sudah di luar tarif penuh). Rumus yang sama dipakai refund
+      // pembatalan (splitDriverShare di tinulung-fare.js).
+      const { driverShare, platformShare } = splitDriverShare({
+        fullFare: orderFullFare(order),
+        totalFare: total,
+        commissionPct,
+      });
       await insertLedger(client, {
         account: `CUSTOMER_WALLET:${order.customer_id}`,
         ref_type: "PAYMENT",
@@ -93,7 +105,9 @@ export async function POST(request) {
         account: "PLATFORM",
         ref_type: "PAYMENT",
         ref_id: order.id,
-        credit: platformShare,
+        // Bagian Tinulung bisa negatif (subsidi voucher) — dicatat
+        // sebagai debit supaya tidak ada entri kredit negatif.
+        ...(platformShare >= 0 ? { credit: platformShare } : { debit: -platformShare }),
         idempotency_key: `pay:${order.id}:platform`,
         description: `Komisi platform order ${order.id}`,
       });

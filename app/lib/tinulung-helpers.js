@@ -4,7 +4,7 @@
 
 import { query, withTransaction, isDbNotConfigured } from "./tinulung-db.js";
 import { serverErr } from "./i18n/server-errors.js";
-import { getCommissionPercent, resolveServiceKey, APP_FEE } from "./tinulung-fare.js";
+import { getCommissionPercent, resolveServiceKey, APP_FEE, splitDriverShare, orderFullFare } from "./tinulung-fare.js";
 
 // ---------- respons ----------
 export function ok(data, status = 200) {
@@ -294,6 +294,14 @@ export function serializeOrder(row, { admin = false, driverLocation = null, phot
   // total_fare ada.
   const appFee = snap?.app_fee != null ? Number(snap.app_fee) : row.total_fare != null ? APP_FEE : null;
   const rideFare = appFee != null && row.total_fare != null ? Math.max(0, Number(row.total_fare) - appFee) : null;
+  // Diskon voucher (rincian biaya layar selesai-trip, 11 Des 2026):
+  // fare_snapshot.promo sudah menyimpan discount_amount +
+  // total_before_discount sejak awal; rideFare di atas adalah tarif
+  // SETELAH diskon, jadi baris diskon butuh angka sebelum diskon.
+  const promo = snap?.promo ?? null;
+  const discountAmount = promo?.discount_amount != null ? Math.max(0, Number(promo.discount_amount)) : 0;
+  const fareBeforeDiscount =
+    promo?.total_before_discount != null ? Math.max(0, Number(promo.total_before_discount)) : null;
   return {
     id: row.id,
     customer_id: row.customer_id ?? null,
@@ -310,6 +318,22 @@ export function serializeOrder(row, { admin = false, driverLocation = null, phot
     destination_lng: row.destination_lng ?? null,
     distance_km: row.distance_km ?? null,
     duration_min: row.duration_min ?? null,
+    // Pemberhentian / multi-stop (maks 5, kolom jsonb) — dipakai
+    // "Pesan lagi" supaya stop lama ikut terisi di wizard. Bentuk tiap
+    // stop: { address, lat, lng } (seperti yang disimpan orders route).
+    stops: (() => {
+      if (row.stops == null) return null;
+      if (Array.isArray(row.stops)) return row.stops;
+      if (typeof row.stops === "string") {
+        try {
+          const parsed = JSON.parse(row.stops);
+          return Array.isArray(parsed) ? parsed : null;
+        } catch {
+          return null;
+        }
+      }
+      return null;
+    })(),
     // Detail belanja/paket (T-Mart/T-Shop/T-Delivere Hemat): nama toko,
     // daftar belanja, perkiraan harga barang, berat paket.
     store_name: row.store_name ?? null,
@@ -332,6 +356,10 @@ export function serializeOrder(row, { admin = false, driverLocation = null, phot
     // ditampilkan ke pelanggan di rincian biaya (layar selesai-trip).
     app_fee: appFee,
     ride_fare: rideFare,
+    // Diskon voucher (0 bila tanpa voucher) + tarif sebelum diskon —
+    // dipakai baris "Diskon voucher" di rincian selesai-trip.
+    discount_amount: discountAmount,
+    fare_before_discount: fareBeforeDiscount,
     payment_method: row.payment_method ?? null,
     status: row.status ?? null,
     driver_id: row.driver_id ?? null,
@@ -543,15 +571,19 @@ export async function cancelOrderInTx(client, order, actor) {
     );
     if (paid.rows.length > 0) {
       const total = Number(order.total_fare) || 0;
-      // Balikkan bagi hasil yang SAMA seperti saat pembayaran: komisi
-      // mengikuti layanan (5% biasa, 10% T-Delivere besar), dihitung
-      // dari tarif perjalanan (total - biaya jasa) — biaya jasa 100%
-      // milik Tinulung. Refund ke pelanggan tetap penuh total_fare
-      // (termasuk biaya jasa).
+      // Balikkan bagi hasil yang SAMA seperti saat pembayaran
+      // (splitDriverShare — rumus yang sama persis dengan wallet/pay):
+      // driver (100-komisi)% dari TARIF PENUH sebelum diskon voucher;
+      // Tinulung menanggung 100% potongan voucher (sementara), jadi
+      // bagiannya bisa negatif (subsidi) — bila begitu, pembalikannya
+      // dicatat sebagai kredit PLATFORM. Refund ke pelanggan tetap
+      // penuh total_fare (termasuk biaya jasa).
       const commissionPct = await getCommissionPercent(resolveServiceKey(order.service_type, order.variant));
-      const appFee = Math.min(APP_FEE, total);
-      const driverShare = Math.round((total - appFee) * (1 - commissionPct / 100));
-      const platformShare = total - driverShare;
+      const { driverShare, platformShare } = splitDriverShare({
+        fullFare: orderFullFare(order),
+        totalFare: total,
+        commissionPct,
+      });
       const credit = await insertLedger(client, {
         account: `CUSTOMER_WALLET:${order.customer_id}`,
         ref_type: "REFUND",
@@ -576,7 +608,10 @@ export async function cancelOrderInTx(client, order, actor) {
           account: "PLATFORM",
           ref_type: "REFUND",
           ref_id: order.id,
-          debit: platformShare,
+          // Cerminan pembayaran: bila saat bayar bagian Tinulung
+          // negatif (subsidi voucher, dicatat sebagai debit), refund
+          // membaliknya sebagai kredit sebesar nilai mutlaknya.
+          ...(platformShare >= 0 ? { debit: platformShare } : { credit: -platformShare }),
           idempotency_key: `refund:${order.id}:platform`,
           description: `Refund pembatalan order ${order.id}`,
         });

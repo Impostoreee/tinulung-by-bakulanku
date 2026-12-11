@@ -4,21 +4,17 @@
 // Dipakai POST /api/tinulung/promos/validate dan POST
 // /api/tinulung/orders (promo_id opsional).
 //
-// ATURAN BAGI HASIL (DIPUTUSKAN — perlu koreksi Andrea bila salah):
-// bagi hasil driver / Bakulanku dihitung dari TOTAL YANG
-// DIBAYAR pelanggan, yaitu total_fare SETELAH diskon (bukan tarif
-// sebelum diskon). Alasannya: wallet/pay dan pembatalan menghitung
-// driverShare dari kolom total_fare dengan komisi per layanan
-// (5% biasa, 10% T-Delivere besar) —
-// begitu order dibuat dengan total_fare yang sudah didiskon, bagi
-// hasil otomatis mengikuti total bayar. Artinya potongan voucher
-// ditanggung BERSAMA driver dan Tinulung secara proporsional
-// (mis. tarif Rp16.250 - voucher Rp5.000 = bayar Rp11.250 ->
-// driver Rp10.688, Tinulung Rp562; tanpa voucher driver Rp15.438).
-// Bila Andrea mau Tinulung yang menanggung penuh potongan (driver
-// tetap dapat 95% dari tarif SEBELUM diskon), itu perubahan terpisah:
-// total_fare tetap didiskon, tapi perlu kolom/snapshot tarif awal
-// untuk dasar bagi hasil.
+// ATURAN BAGI HASIL (Andrea 11 Des 2026 11:33 WIB): bagi hasil driver
+// / Tinulung dihitung dari TARIF PENUH SEBELUM diskon voucher (bukan
+// dari total yang dibayar pelanggan). Tinulung menanggung 100%
+// potongan voucher (sementara). Driver tetap mendapat (100 - komisi)%
+// dari tarif penuh — 95% layanan biasa, 90% enam layanan T-Delivere
+// besar (Pickup/Box/Van/Engkel/CDD/Fuso) — sedangkan bagian Tinulung
+// = total bayar - bagian driver, dan BISA NEGATIF bila diskon voucher
+// lebih besar dari bagiannya (subsidi). Implementasi: wallet/pay dan
+// refund pembatalan memakai splitDriverShare() dari
+// app/lib/tinulung-fare.js dengan dasar orderFullFare(order)
+// (fare_snapshot.total / promo.total_before_discount).
 //
 // Dampak lain total_fare yang didiskon (otomatis, tanpa perubahan
 // kode tambahan): bayar Saldo menagih total setelah diskon

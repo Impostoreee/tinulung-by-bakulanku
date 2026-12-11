@@ -173,11 +173,13 @@ export async function POST(request) {
   // dengan pembuatan order (idempotent per order_id). Minimal order
   // voucher dinilai dari tarif perjalanan (fare.total), BUKAN dari
   // total termasuk biaya jasa.
-  // Bagi hasil driver 95% / Bakulanku 5% dihitung dari (total_fare -
-  // APP_FEE) — biaya jasa 100% milik Tinulung, driver tidak mendapat
-  // bagian dari biaya ini (wallet/pay + pembatalan memakai rumus yang
-  // sama) — lihat app/lib/tinulung-promos.js. Bila Andrea mau Tinulung
-  // yang menanggung penuh potongan, itu perubahan terpisah.
+  // Bagi hasil driver 95% / Bakulanku 5% dihitung dari TARIF PENUH
+  // sebelum diskon voucher (Andrea 11 Des 2026 11:33 WIB) — Tinulung
+  // menanggung 100% potongan voucher (sementara). Biaya jasa 100%
+  // milik Tinulung, driver tidak mendapat bagian dari biaya ini
+  // (wallet/pay + pembatalan memakai rumus yang sama via
+  // splitDriverShare di app/lib/tinulung-fare.js) — lihat
+  // app/lib/tinulung-promos.js.
   const promoId = body.promo_id != null ? String(body.promo_id).trim() : "";
   const promo = promoId ? findPromo(promoId) : null;
   let promoApplied = null;
