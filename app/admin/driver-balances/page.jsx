@@ -41,6 +41,18 @@ function BalancesBody({ pin }) {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [search, setSearch] = useState("");
+
+  // Cari driver berdasarkan nama, ID, HP, atau kendaraan/plat.
+  const visibleDrivers = drivers.filter((d) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    const hay = [d.name, d.id, d.phone, d.vehicle_brand, d.vehicle_plate, d.vehicle_type]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return hay.includes(q);
+  });
 
   const statusLabel = (code) => {
     const label = t(`adm.drv.filter.${String(code || "").toLowerCase()}`);
@@ -154,7 +166,20 @@ function BalancesBody({ pin }) {
           {drivers.length === 0 ? (
             <p className="lead">{t("adm.bal.empty")}</p>
           ) : (
-            drivers.map((d) => {
+            <>
+              <div className="field" style={{ maxWidth: 360 }}>
+                <label>{t("adm.bal.searchLabel")}</label>
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={t("adm.bal.searchPh")}
+                />
+              </div>
+              {visibleDrivers.length === 0 ? (
+                <p className="lead">{t("adm.bal.noMatch")}</p>
+              ) : (
+                visibleDrivers.map((d) => {
               const vehicle = [d.vehicle_brand, d.vehicle_plate]
                 .filter(Boolean)
                 .join(" · ");
@@ -177,6 +202,12 @@ function BalancesBody({ pin }) {
                       <div className="sheet-hint">
                         {maskPhone(d.phone)}
                         {vehicle ? ` · ${vehicle}` : ""}
+                      </div>
+                      <div
+                        className="sheet-hint"
+                        style={{ wordBreak: "break-all" }}
+                      >
+                        {t("adm.bal.idLabel")}: {d.id}
                       </div>
                     </div>
                     <div style={{ textAlign: "right" }}>
@@ -274,6 +305,8 @@ function BalancesBody({ pin }) {
                 </div>
               );
             })
+              )}
+            </>
           )}
         </>
       )}
