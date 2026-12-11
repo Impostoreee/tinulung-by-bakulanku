@@ -648,3 +648,26 @@ html[data-theme="dark"] .posttrip .trip-tip-error { color: #f87171; }
 .pub-back:focus-visible { outline: 2px solid var(--blue2); outline-offset: 2px; }
 .pub-title { flex: 1; min-width: 0; font-size: 1.1875rem; }
 .wz-page > .pub-head { margin-bottom: -.55rem; }
+
+/* ==== Kepala halaman customer seragam (Andrea 11 Des 2026 19:19) ====
+   Judul di KIRI tepat di kanan tombol kembali, bukan di tengah —
+   berlaku Bantuan/Laporan (.hl-*), Ketentuan/Privasi (.kl-*),
+   Layanan/Kalkulator/Wilayah/Cara Pesan (.pub-*), Promo + Layanan
+   dashboard (.pr-*), Alamat (.sp-*), Aktivitas/Chat/Pengaturan
+   (.act-*). Aksi kanan (mis. "Laporan saya", Bantuan, Tambah baru)
+   tetap di kanan. Judul 19/700 satu baris elipsis, chip kembali
+   44px — sama antarhalaman. */
+.hl-head, .kl-head, .pub-head, .pr-head, .sp-head, .act-head {
+  display: flex; align-items: center; gap: .5rem;
+}
+.hl-title, .kl-title, .pub-title, .pr-title, .sp-title, .act-title {
+  flex: 1; min-width: 0; margin: 0; text-align: left;
+  font-size: 1.1875rem; font-weight: 700;
+  letter-spacing: -.015em; line-height: 1.25;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.hl-back, .kl-back, .pub-back, .pr-back, .sp-back, .act-back {
+  flex: none; width: 44px; height: 44px;
+}
+.hl-report, .act-help, .up-add-pill { flex: none; margin-left: auto; }
+.pf-title { font-weight: 700; }

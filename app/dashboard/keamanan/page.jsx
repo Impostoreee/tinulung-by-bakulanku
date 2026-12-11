@@ -441,9 +441,8 @@ export default function DashboardKeamanan() {
     <div className="pf-page">
       {/* Hero gradasi biru (pola header Profil), tombol kembali ke Profil. */}
       <div className="sec-hero">
-        <Link href="/dashboard/profil" className="sec-back">
-          <ServiceIcon name="back" size={20} />
-          {t("dash.security.back")}
+        <Link href="/dashboard/profil" className="sec-back" aria-label={t("dash.security.back")}>
+          <ServiceIcon name="back" size={24} />
         </Link>
         <h1 className="pf-title">{t("dash.security.title")}</h1>
       </div>

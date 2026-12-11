@@ -28,9 +28,12 @@ export default function DashboardPromoKode() {
 
   return (
     <div className="prx-code-page">
-      <Link href="/dashboard/promo" className="pr-code-back prx-code-back" aria-label={t("dash.promocode.back")}>
-        <ServiceIcon name="back" size={24} />
-      </Link>
+      <div className="prx-code-head">
+        <Link href="/dashboard/promo" className="pr-code-back prx-code-back" aria-label={t("dash.promocode.back")}>
+          <ServiceIcon name="back" size={24} />
+        </Link>
+        <h1 className="prx-code-title">{t("dash.promocode.title")}</h1>
+      </div>
 
       {/* Keadaan kosong jujur gaya kartu referensi UI — tanpa kolom
           input, tanpa tombol validasi (belum ada kode yang berlaku). */}

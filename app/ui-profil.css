@@ -291,3 +291,14 @@ html[data-theme="dark"] .up-danger:hover { background: rgba(220, 38, 38, .14); }
 /* Pengaturan: baris pilihan judul 14/700 (dari .ui-row-title),
    centang aktif tetap lingkaran gradasi 28px. */
 .up-setting-row .ui-row-title { letter-spacing: -.01em; }
+
+/* Keamanan: kepala hero pola seragam (Andrea 11 Des 2026 19:19) —
+   chip kembali lingkaran di kiri, judul rata kiri tepat di kanannya,
+   bukan tautan "Kembali" di atas judul. */
+.sec-hero { flex-direction: row; align-items: center; gap: .5rem; }
+.sec-back {
+  flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0;
+  border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, .18); color: #fff;
+}
+.sec-hero .pf-title { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
