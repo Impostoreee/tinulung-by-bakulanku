@@ -12,7 +12,11 @@ import {
 } from "../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../lib/i18n/server";
 import { serverErr } from "../../../lib/i18n/server-errors";
-import { getDriver, isAdmin } from "../../../lib/tinulung-auth.js";
+import {
+  applyDriverPhoneChange,
+  applyDriverEmailChange,
+  createDriverPasswordAccount,
+} from "../../../lib/tinulung-driver-profile.js";
 import { query } from "../../../lib/tinulung-db.js";
 
 const VEHICLE_TYPES = ["MOTOR", "MOBIL", "PICKUP", "VAN", "BOX", "ENGKEL", "CDD", "FUSO"];
@@ -48,6 +52,25 @@ export async function POST(request) {
   if (!vehicleBrand || !vehiclePlate) {
     return fail(serverErr(lang, "srv.driver.vehicle_required"), 400, "INVALID_VEHICLE");
   }
+  // Kata sandi saat pendaftaran (opsional, 11 Des 2026): min 8, maks 128,
+  // harus sama dengan konfirmasi. Kata sandi TIDAK disimpan di
+  // tinulung_drivers — hash scrypt disimpan di tinulung_users
+  // (createDriverPasswordAccount, hanya bila belum ada akun untuk nomor
+  // itu). Login kata sandi baru bisa dipakai setelah nomor HP
+  // terverifikasi lewat login OTP pertama.
+  const password = body.password != null ? String(body.password) : "";
+  const passwordConfirm = body.password_confirm != null ? String(body.password_confirm) : "";
+  if (password) {
+    if (password.length < 8) {
+      return fail(serverErr(lang, "srv.driver.password_too_short"), 400, "PASSWORD_TOO_SHORT");
+    }
+    if (password.length > 128) {
+      return fail(serverErr(lang, "srv.driver.password_too_long"), 400, "PASSWORD_TOO_LONG");
+    }
+    if (password !== passwordConfirm) {
+      return fail(serverErr(lang, "srv.driver.password_mismatch"), 400, "PASSWORD_MISMATCH");
+    }
+  }
   try {
     const dup = await query("SELECT id FROM tinulung_drivers WHERE phone = $1 LIMIT 1", [phone]);
     if (dup.rows.length > 0) {
@@ -60,8 +83,35 @@ export async function POST(request) {
        RETURNING *`,
       [name, phone, email, vehicleType, vehicleBrand, vehiclePlate, vehicleCategory],
     );
+    // Akun login (tinulung_users) + kata sandi — best-effort: gagal
+    // membuat akun login tidak boleh menggagalkan pendaftaran driver
+    // (driver tetap bisa masuk dengan OTP dan mengatur kata sandi
+    // setelahnya lewat Edit Profil).
+    let passwordSet = false;
+    if (password) {
+      try {
+        const r = await createDriverPasswordAccount({
+          driverId: rows[0].id,
+          name,
+          phone,
+          email,
+          password,
+        });
+        passwordSet = r.passwordSet;
+      } catch (err) {
+        console.error("[tinulung] gagal membuat akun login driver", rows[0].id, err.message);
+      }
+    }
     return ok(
-      { driver: serializeDriver(rows[0], { selfOrAdmin: true }), note: serverErr(lang, "srv.driver.registered_note") },
+      {
+        driver: serializeDriver(rows[0], { selfOrAdmin: true }),
+        note: serverErr(lang, "srv.driver.registered_note"),
+        password_set: passwordSet,
+        password_note:
+          password && !passwordSet
+            ? serverErr(lang, "srv.driver.password_not_set_exists")
+            : null,
+      },
       201,
     );
   } catch (err) {
@@ -90,11 +140,33 @@ export async function GET(request) {
 }
 
 // PATCH /api/tinulung/drivers?id= — edit profil driver sendiri
-// (halaman Akun, 11 Des 2026). Hanya driver pemilik profil yang boleh
-// mengubah, dan hanya: name, vehicle_brand, vehicle_plate,
-// vehicle_category. TIDAK bisa mengubah phone, email, vehicle_type,
-// status, atau rating — phone dipakai sebagai identitas login OTP,
-// vehicle_type memengaruhi dispatch, status/rating milik admin/sistem.
+// (halaman Akun, 11 Des 2026). Aturan Andrea: HANYA email dan nomor HP
+// yang bisa diubah, masing-masing WAJIB verifikasi OTP dulu.
+//   - email + email_otp_code: kode EMAIL_CHANGE dikirim ke nomor HP
+//     sekarang (POST /drivers/me/email-otp).
+//   - phone + phone_otp_code: kode PHONE_CHANGE dikirim ke nomor HP
+//     BARU (POST /drivers/me/phone-otp).
+// Field lain (name, vehicle_*, vehicle_type, status, rating, dsb.)
+// DITOLAK 400 — nama/kendaraan hanya-baca (diubah admin/CS), kata
+// sandi diubah lewat POST /drivers/me/password, foto profil lewat CS
+// (cs@tinulung.web.id). Perubahan nomor HP/email disinkronkan ke akun
+// login (tinulung_users) di dalam lib yang sama.
+const PATCH_CODE_KEYS = {
+  INVALID_PHONE: "srv.otp.invalid_phone",
+  PHONE_UNCHANGED: "srv.profile.phone_unchanged",
+  PHONE_TAKEN: "srv.profile.phone_taken",
+  INVALID_EMAIL: "srv.driver.email_invalid",
+  EMAIL_UNCHANGED: "srv.driver.email_unchanged",
+  EMAIL_TAKEN: "srv.driver.email_taken",
+  NO_PHONE: "srv.driver.no_phone",
+  OTP_REQUIRED: "srv.profile.otp_required",
+  NO_ACTIVE_CODE: "srv.otp.no_active_code",
+  WRONG_CODE: "srv.otp.wrong_code",
+  RATE_LIMITED: "srv.otp.too_many_requests",
+  INVALID_BODY: "srv.otp.invalid_body",
+  NOT_FOUND: "srv.driver.not_found",
+};
+
 export async function PATCH(request) {
   const lang = await getServerLang();
   const params = new URL(request.url).searchParams;
@@ -105,34 +177,41 @@ export async function PATCH(request) {
     return fail(serverErr(lang, "srv.driver.forbidden_profile"), 403, "FORBIDDEN");
   }
   const body = await readJson(request);
-  const name = String(body.name ?? "").trim();
-  const vehicleBrand = String(body.vehicle_brand ?? "").trim();
-  const vehiclePlate = String(body.vehicle_plate ?? "").trim().toUpperCase();
-  const vehicleCategory = String(body.vehicle_category ?? "standard").trim().toLowerCase();
-  if (!name) return fail(serverErr(lang, "srv.driver.name_required"), 400, "INVALID_BODY");
-  if (!vehicleBrand || !vehiclePlate) {
-    return fail(serverErr(lang, "srv.driver.vehicle_required"), 400, "INVALID_BODY");
+  const ALLOWED = new Set(["email", "email_otp_code", "phone", "phone_otp_code"]);
+  for (const key of Object.keys(body ?? {})) {
+    if (!ALLOWED.has(key)) {
+      return fail(serverErr(lang, "srv.driver.edit_not_allowed"), 400, "INVALID_BODY");
+    }
   }
-  if (!VEHICLE_CATEGORIES.includes(vehicleCategory)) {
-    return fail(serverErr(lang, "srv.driver.vehicle_category"), 400, "INVALID_VEHICLE");
+  const hasEmail = body.email !== undefined && body.email !== null && String(body.email).trim() !== "";
+  const hasPhone = body.phone !== undefined && body.phone !== null && String(body.phone).trim() !== "";
+  if (!hasEmail && !hasPhone) {
+    return fail(serverErr(lang, "srv.profile.nothing_to_update"), 400, "NOTHING_TO_UPDATE");
   }
   try {
-    const { rows } = await query("SELECT * FROM tinulung_drivers WHERE id = $1 LIMIT 1", [id]);
-    if (!rows.length) return fail(serverErr(lang, "srv.driver.not_found"), 404, "NOT_FOUND");
-    const current = rows[0];
-    if (vehicleCategory === "comfort" && current.vehicle_type !== "MOTOR") {
-      return fail(serverErr(lang, "srv.driver.comfort_motor_only"), 400, "INVALID_VEHICLE");
+    let updated = null;
+    if (hasEmail) {
+      updated = await applyDriverEmailChange(id, {
+        email: body.email,
+        otpCode: body.email_otp_code,
+      });
     }
-    const { rows: updated } = await query(
-      `UPDATE tinulung_drivers
-          SET name = $2, vehicle_brand = $3, vehicle_plate = $4,
-              vehicle_category = $5, updated_at = NOW()
-        WHERE id = $1
-        RETURNING *`,
-      [id, name, vehicleBrand, vehiclePlate, vehicleCategory],
-    );
-    return ok({ driver: serializeDriver(updated[0], { selfOrAdmin: true }) });
+    if (hasPhone) {
+      updated = await applyDriverPhoneChange(id, {
+        phone: body.phone,
+        otpCode: body.phone_otp_code,
+      });
+    }
+    return ok({ driver: serializeDriver(updated, { selfOrAdmin: true }) });
   } catch (err) {
+    if (err && err.status) {
+      const key = PATCH_CODE_KEYS[err.code];
+      return fail(
+        key ? serverErr(lang, key) : err.message,
+        err.status,
+        err.code ?? null,
+      );
+    }
     return dbErrorResponse(err, lang);
   }
 }

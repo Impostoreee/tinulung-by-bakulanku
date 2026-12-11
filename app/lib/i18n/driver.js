@@ -102,6 +102,15 @@ export const driverDict = {
       "Pendaftaran belum bisa dikirim — layanan pendaftaran driver belum aktif. Coba lagi nanti.",
     "drv.register.errFailed": "Pendaftaran gagal: {error}",
     "drv.register.back": "← Kembali ke info driver",
+    // Kata sandi saat pendaftaran (11 Des 2026): dipakai untuk masuk
+    // dengan email/nomor HP + kata sandi. Login kata sandi aktif setelah
+    // driver masuk dengan OTP sekali (verifikasi nomor HP).
+    "drv.register.password": "Buat kata sandi",
+    "drv.register.passwordConfirm": "Konfirmasi kata sandi",
+    "drv.register.passwordHint":
+      "Minimal 8 karakter. Dipakai untuk masuk dengan email/nomor HP + kata sandi. Login kata sandi aktif setelah kamu masuk dengan OTP sekali.",
+    "drv.register.errPassword":
+      "Kata sandi minimal 8 karakter dan harus sama dengan konfirmasi.",
 
     // Masuk driver (app/driver/masuk/page.jsx).
     "drv.login.title": "Masuk driver",
@@ -126,6 +135,33 @@ export const driverDict = {
     "drv.login.notRegistered": "Belum terdaftar sebagai driver?",
     "drv.login.registerHere": "Daftar di sini",
     "drv.login.back": "← Kembali ke info driver",
+    // Masuk dengan kata sandi (11 Des 2026, pilihan tambahan — OTP tetap ada).
+    "drv.login.otpMode": "Masuk dengan OTP WhatsApp",
+    "drv.login.passwordMode": "Masuk dengan kata sandi",
+    "drv.login.identifier": "Email atau nomor HP",
+    "drv.login.identifierPh": "nama@email.com atau 0812…",
+    "drv.login.password": "Kata sandi",
+    "drv.login.passwordSubmit": "Masuk",
+    "drv.login.passwordHint":
+      "Login kata sandi aktif setelah kamu masuk dengan OTP sekali.",
+    "drv.login.forgot": "Lupa kata sandi?",
+    "drv.login.resetTitle": "Lupa kata sandi",
+    "drv.login.resetLead":
+      "Kode reset dikirim lewat WhatsApp ke nomor HP yang terdaftar di akun kamu.",
+    "drv.login.resetSent":
+      "Bila akun itu ada, kode reset sudah dikirim lewat WhatsApp.",
+    "drv.login.resetCodeLabel": "Kode reset (6 digit)",
+    "drv.login.newPassword": "Kata sandi baru",
+    "drv.login.passwordConfirm": "Konfirmasi kata sandi baru",
+    "drv.login.resetSubmit": "Buat kata sandi baru",
+    "drv.login.resetDone":
+      "Kata sandi baru tersimpan. Masuk dengan kata sandi baru.",
+    "drv.login.backToLogin": "← Kembali masuk",
+    "drv.login.errCredentials": "Email/nomor HP atau kata sandi salah.",
+    "drv.login.errPasswordEmpty": "Isi email/nomor HP dan kata sandi.",
+    "drv.login.errResetCode": "Masukkan kode reset 6 digit.",
+    "drv.login.errResetPassword":
+      "Kata sandi baru minimal 8 karakter dan harus sama dengan konfirmasi.",
 
     // Dashboard driver (app/driver/dashboard/page.jsx).
     "drv.dash.title": "Dashboard driver",
@@ -273,6 +309,50 @@ export const driverDict = {
     "drv.account.saved": "Profil tersimpan.",
     "drv.account.saveFail": "Profil belum tersimpan — layanan belum aktif.",
     "drv.account.saveFailGeneric": "Gagal menyimpan profil: {error}",
+    // Edit Profil baru (11 Des 2026): HANYA email, kata sandi, dan nomor
+    // telepon yang bisa diubah. Nama + kendaraan hanya-baca. Foto profil
+    // tidak bisa diganti di aplikasi — lewat CS (cs@tinulung.web.id).
+    "drv.account.editLead":
+      "Hanya email, kata sandi, dan nomor telepon yang bisa diubah di sini. Nama dan kendaraan hanya bisa diubah admin.",
+    "drv.account.readOnly": "Hanya-baca",
+    "drv.account.email": "Email",
+    "drv.account.emailCurrent": "Email sekarang",
+    "drv.account.emailNew": "Email baru",
+    "drv.account.emailSendCode": "Kirim kode verifikasi",
+    "drv.account.emailSave": "Simpan email",
+    "drv.account.emailSaved": "Email tersimpan.",
+    "drv.account.emailCodeHint":
+      "Kode verifikasi dikirim lewat WhatsApp ke nomor HP kamu yang sekarang.",
+    "drv.account.phone": "Nomor HP",
+    "drv.account.phoneCurrent": "Nomor HP sekarang",
+    "drv.account.phoneNew": "Nomor HP baru",
+    "drv.account.phoneSendCode": "Kirim kode verifikasi",
+    "drv.account.phoneSave": "Simpan nomor HP",
+    "drv.account.phoneSaved":
+      "Nomor HP tersimpan. Masuk berikutnya memakai nomor baru.",
+    "drv.account.phoneCodeHint":
+      "Kode verifikasi dikirim lewat WhatsApp ke nomor HP baru.",
+    "drv.account.phoneWarn":
+      "Nomor HP adalah identitas login — setelah diganti, masuk memakai nomor baru.",
+    "drv.account.password": "Kata sandi",
+    "drv.account.oldPassword": "Kata sandi lama (kosongkan bila belum punya)",
+    "drv.account.newPassword": "Kata sandi baru",
+    "drv.account.passwordConfirm": "Konfirmasi kata sandi baru",
+    "drv.account.passwordSendCode": "Kirim kode OTP ke HP saya",
+    "drv.account.passwordSave": "Simpan kata sandi",
+    "drv.account.passwordSaved": "Kata sandi tersimpan.",
+    "drv.account.passwordHint":
+      "Minimal 8 karakter. Verifikasi dengan kata sandi lama atau kode OTP.",
+    "drv.account.codeLabel": "Kode verifikasi (6 digit)",
+    "drv.account.sending": "Mengirim…",
+    "drv.account.codeSent": "Kode terkirim — berlaku 5 menit.",
+    "drv.account.photoTitle": "Ganti foto profil",
+    "drv.account.photoNote":
+      "Foto profil tidak bisa diganti di aplikasi. Untuk mengganti foto, hubungi CS atau kirim form permohonan ganti foto profil ke cs@tinulung.web.id.",
+    "drv.account.photoRequest": "Kirim permohonan ke CS",
+    "drv.account.photoMailSubject": "Permohonan Ganti Foto Profil",
+    "drv.account.photoMailBody":
+      "ID driver: {id}\nNama: {name}\n\nMohon ganti foto profil saya. Terima kasih.",
     "drv.account.settingsTitle": "Pengaturan",
     "drv.account.appVersion": "Versi aplikasi",
     "drv.account.logout": "Keluar dari akun",
@@ -346,7 +426,7 @@ export const driverDict = {
     "drv.account.help.q7": "Bagaimana mengunggah atau memperbarui dokumen?",
     "drv.account.help.a7": "Buka Akun → Penyerahan dokumen. Lima dokumen wajib: KTP, SIM, STNK, foto kendaraan, dan foto wajah. SKCK opsional — boleh dilampirkan bila ada.",
     "drv.account.help.q8": "Bagaimana mengedit profil atau keluar dari akun?",
-    "drv.account.help.a8": "Buka Akun → Edit profil untuk mengubah nama dan data kendaraan. Untuk keluar, buka Akun → Pengaturan → Keluar dari akun.",
+    "drv.account.help.a8": "Buka Akun → Edit profil untuk mengubah email, kata sandi, dan nomor HP. Nama dan kendaraan hanya bisa diubah admin. Foto profil diganti lewat CS. Untuk keluar, buka Akun → Pengaturan → Keluar dari akun.",
     "drv.account.help.q9": "Peta tidak menunjukkan lokasi saya?",
     "drv.account.help.a9": "Ketuk tombol lokasi di sisi peta untuk kembali ke posisimu. Pastikan izin lokasi untuk browser sudah diizinkan dan GPS di HP kamu aktif.",
 
@@ -482,6 +562,15 @@ export const driverDict = {
       "Registration can't be sent yet — the driver registration service isn't active. Please try again later.",
     "drv.register.errFailed": "Registration failed: {error}",
     "drv.register.back": "← Back to driver info",
+    // Password at registration (11 Dec 2026): used to sign in with
+    // email/phone + password. Password sign-in becomes active after the
+    // driver signs in with OTP once (phone verification).
+    "drv.register.password": "Create a password",
+    "drv.register.passwordConfirm": "Confirm password",
+    "drv.register.passwordHint":
+      "At least 8 characters. Used to sign in with email/phone + password. Password sign-in becomes active after you sign in with OTP once.",
+    "drv.register.errPassword":
+      "Password must be at least 8 characters and match the confirmation.",
 
     // Driver sign-in (app/driver/masuk/page.jsx).
     "drv.login.title": "Driver sign in",
@@ -506,6 +595,33 @@ export const driverDict = {
     "drv.login.notRegistered": "Not registered as a driver yet?",
     "drv.login.registerHere": "Register here",
     "drv.login.back": "← Back to driver info",
+    // Password sign-in (11 Dec 2026, additional option — OTP stays).
+    "drv.login.otpMode": "Sign in with WhatsApp OTP",
+    "drv.login.passwordMode": "Sign in with password",
+    "drv.login.identifier": "Email or phone number",
+    "drv.login.identifierPh": "name@email.com or 0812…",
+    "drv.login.password": "Password",
+    "drv.login.passwordSubmit": "Sign in",
+    "drv.login.passwordHint":
+      "Password sign-in becomes active after you sign in with OTP once.",
+    "drv.login.forgot": "Forgot password?",
+    "drv.login.resetTitle": "Forgot password",
+    "drv.login.resetLead":
+      "A reset code is sent via WhatsApp to the phone number registered to your account.",
+    "drv.login.resetSent":
+      "If that account exists, a reset code was sent via WhatsApp.",
+    "drv.login.resetCodeLabel": "Reset code (6 digits)",
+    "drv.login.newPassword": "New password",
+    "drv.login.passwordConfirm": "Confirm new password",
+    "drv.login.resetSubmit": "Create new password",
+    "drv.login.resetDone":
+      "New password saved. Sign in with your new password.",
+    "drv.login.backToLogin": "← Back to sign in",
+    "drv.login.errCredentials": "Email/phone or password is wrong.",
+    "drv.login.errPasswordEmpty": "Enter your email/phone and password.",
+    "drv.login.errResetCode": "Enter the 6-digit reset code.",
+    "drv.login.errResetPassword":
+      "New password must be at least 8 characters and match the confirmation.",
 
     // Driver dashboard (app/driver/dashboard/page.jsx).
     "drv.dash.title": "Driver dashboard",
@@ -641,6 +757,51 @@ export const driverDict = {
     "drv.account.saved": "Profile saved.",
     "drv.account.saveFail": "Profile couldn't be saved yet — the service isn't active.",
     "drv.account.saveFailGeneric": "Failed to save profile: {error}",
+    // New Edit Profile (11 Dec 2026): only email, password, and phone
+    // number can be changed here. Name + vehicle are read-only. The
+    // profile photo cannot be changed in the app — contact CS
+    // (cs@tinulung.web.id).
+    "drv.account.editLead":
+      "Only email, password, and phone number can be changed here. Name and vehicle can only be changed by an admin.",
+    "drv.account.readOnly": "Read-only",
+    "drv.account.email": "Email",
+    "drv.account.emailCurrent": "Current email",
+    "drv.account.emailNew": "New email",
+    "drv.account.emailSendCode": "Send verification code",
+    "drv.account.emailSave": "Save email",
+    "drv.account.emailSaved": "Email saved.",
+    "drv.account.emailCodeHint":
+      "The verification code is sent via WhatsApp to your current phone number.",
+    "drv.account.phone": "Phone number",
+    "drv.account.phoneCurrent": "Current phone number",
+    "drv.account.phoneNew": "New phone number",
+    "drv.account.phoneSendCode": "Send verification code",
+    "drv.account.phoneSave": "Save phone number",
+    "drv.account.phoneSaved":
+      "Phone number saved. Next sign-in uses the new number.",
+    "drv.account.phoneCodeHint":
+      "The verification code is sent via WhatsApp to the new phone number.",
+    "drv.account.phoneWarn":
+      "Your phone number is your sign-in identity — after changing it, sign in with the new number.",
+    "drv.account.password": "Password",
+    "drv.account.oldPassword": "Old password (leave empty if you don't have one yet)",
+    "drv.account.newPassword": "New password",
+    "drv.account.passwordConfirm": "Confirm new password",
+    "drv.account.passwordSendCode": "Send OTP code to my phone",
+    "drv.account.passwordSave": "Save password",
+    "drv.account.passwordSaved": "Password saved.",
+    "drv.account.passwordHint":
+      "At least 8 characters. Verify with your old password or an OTP code.",
+    "drv.account.codeLabel": "Verification code (6 digits)",
+    "drv.account.sending": "Sending…",
+    "drv.account.codeSent": "Code sent — valid for 5 minutes.",
+    "drv.account.photoTitle": "Change profile photo",
+    "drv.account.photoNote":
+      "Your profile photo cannot be changed in the app. To change it, contact CS or send a profile photo change request to cs@tinulung.web.id.",
+    "drv.account.photoRequest": "Send request to CS",
+    "drv.account.photoMailSubject": "Profile Photo Change Request",
+    "drv.account.photoMailBody":
+      "Driver ID: {id}\nName: {name}\n\nPlease change my profile photo. Thank you.",
     "drv.account.settingsTitle": "Settings",
     "drv.account.appVersion": "App version",
     "drv.account.logout": "Sign out",
@@ -714,7 +875,7 @@ export const driverDict = {
     "drv.account.help.q7": "How do I upload or update documents?",
     "drv.account.help.a7": "Open Account → Submit documents. Five documents are required: KTP, driving licence (SIM), vehicle registration (STNK), vehicle photo, and face photo. SKCK is optional — attach it if you have one.",
     "drv.account.help.q8": "How do I edit my profile or sign out?",
-    "drv.account.help.a8": "Open Account → Edit profile to change your name and vehicle details. To sign out, open Account → Settings → Sign out.",
+    "drv.account.help.a8": "Open Account → Edit profile to change your email, password, and phone number. Name and vehicle can only be changed by an admin. The profile photo is changed via CS. To sign out, open Account → Settings → Sign out.",
     "drv.account.help.q9": "The map doesn't show my location?",
     "drv.account.help.a9": "Tap the location button on the side of the map to return to your position. Make sure location permission for the browser is allowed and GPS on your phone is on.",
 

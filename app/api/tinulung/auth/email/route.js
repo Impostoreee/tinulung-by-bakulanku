@@ -21,6 +21,7 @@ import {
   publicUser,
   requestMeta,
 } from "../../../../lib/tinulung-auth.js";
+import { query } from "../../../../lib/tinulung-db.js";
 
 export async function POST(request) {
   const lang = await getServerLang();
@@ -49,10 +50,28 @@ export async function POST(request) {
     });
     if (result.error) return result.error;
     const meta = requestMeta(request);
+    // Driver yang masuk lewat jalur email: tautkan driver_id supaya
+    // sesi tidak rusak (sebelumnya driverId selalu null di jalur ini,
+    // sehingga getDriver() gagal). Pelanggan tetap driverId null.
+    let driverId = null;
+    if (result.user.role === "DRIVER") {
+      const byUser = await query(
+        "SELECT id FROM tinulung_drivers WHERE user_id = $1 LIMIT 1",
+        [result.user.id],
+      );
+      driverId = byUser.rows[0]?.id ?? null;
+      if (!driverId && result.user.phone) {
+        const byPhone = await query(
+          "SELECT id FROM tinulung_drivers WHERE phone = $1 LIMIT 1",
+          [result.user.phone],
+        );
+        driverId = byPhone.rows[0]?.id ?? null;
+      }
+    }
     const tokens = await createSession({
       userId: result.user.id,
       role: result.user.role,
-      driverId: null,
+      driverId,
       userAgent: meta.userAgent,
       ip: meta.ip,
     });

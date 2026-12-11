@@ -7,12 +7,21 @@ import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
 import OtpBoxes from "../../components/OtpBoxes";
 
-// Masuk driver Tinulung — OTP nomor HP lewat WhatsApp (migrasi 002).
+// Masuk driver Tinulung — dua cara (11 Des 2026):
+//   1. OTP nomor HP lewat WhatsApp (migrasi 002) — cara utama.
+//   2. Kata sandi: email ATAU nomor HP + kata sandi (POST
+//      /auth/driver-password). Login kata sandi aktif setelah driver
+//      masuk dengan OTP sekali (verifikasi nomor HP). Sesi yang
+//      diterbitkan sama dengan sesi login OTP.
 // Pendaftaran (POST /drivers) TIDAK membuat sesi; sesi driver dibuat di
 // sini setelah kode OTP 6 digit terverifikasi server. Bila nomor terdaftar
 // sebagai driver, sesi berperan DRIVER dan driver_id tersimpan di cache
 // tampilan (untuk parameter URL /drivers/[id]/...) — bukti login tetap
 // cookie httpOnly di server.
+// Lupa kata sandi memakai alur reset yang sudah ada
+// (/auth/password-reset/*): kode OTP ke nomor HP terdaftar, lalu kata
+// sandi baru. Token reset sekali pakai; semua sesi dicabut setelah kata
+// sandi diganti lewat alur ini.
 // Dua bahasa (10 Des 2026, i18n batch kedua): kamus drv.* di
 // app/lib/i18n/driver.js, dipakai lewat helper td() di bawah.
 export default function DriverMasuk() {
@@ -23,12 +32,29 @@ export default function DriverMasuk() {
     if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
     return s;
   };
+  const [mode, setMode] = useState("otp"); // "otp" | "password" | "forgot"
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
+  // Masuk kata sandi.
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
+  // Lupa kata sandi: langkah 1 identifier, 2 kode, 3 kata sandi baru.
+  const [resetStep, setResetStep] = useState(1);
+  const [resetCode, setResetCode] = useState("");
+  const [resetToken, setResetToken] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [newPasswordConfirm, setNewPasswordConfirm] = useState("");
+
+  function switchMode(next) {
+    setMode(next);
+    setError("");
+    setMsg("");
+    if (next === "forgot") setResetStep(1);
+  }
 
   async function requestCode(e) {
     e.preventDefault();
@@ -65,18 +91,101 @@ export default function DriverMasuk() {
     setTimeout(() => router.push("/dashboard"), 600);
   }
 
+  async function loginPassword(e) {
+    e.preventDefault();
+    setError("");
+    setMsg("");
+    if (!identifier.trim() || !password) { setError(td("drv.login.errPasswordEmpty")); return; }
+    setBusy(true);
+    const r = await apiFetch("/auth/driver-password", {
+      method: "POST",
+      body: { identifier: identifier.trim(), password },
+    });
+    setBusy(false);
+    if (!r.ok || !r.data?.user) { setError(r.error || td("drv.login.errCredentials")); return; }
+    const u = r.data.user;
+    if (u.role !== "DRIVER" || !u.driver_id) {
+      setError(td("drv.login.errNotDriver"));
+      return;
+    }
+    setDriverSession({ id: u.driver_id, name: u.name || "", phone: u.phone || "" });
+    setMsg(td("drv.login.ok"));
+    setTimeout(() => router.push("/dashboard"), 600);
+  }
+
+  async function requestReset(e) {
+    e.preventDefault();
+    setError("");
+    setMsg("");
+    if (!identifier.trim()) { setError(td("drv.login.errPasswordEmpty")); return; }
+    setBusy(true);
+    await apiFetch("/auth/password-reset/request", {
+      method: "POST",
+      body: { identifier: identifier.trim() },
+    });
+    setBusy(false);
+    // Respons selalu generik (anti-enumerasi) — tampilkan pesan yang sama.
+    setResetStep(2);
+    setMsg(td("drv.login.resetSent"));
+  }
+
+  async function verifyReset(e) {
+    e.preventDefault();
+    setError("");
+    setMsg("");
+    if (resetCode.replace(/\D/g, "").length !== 6) { setError(td("drv.login.errResetCode")); return; }
+    setBusy(true);
+    const r = await apiFetch("/auth/password-reset/verify", {
+      method: "POST",
+      body: { identifier: identifier.trim(), code: resetCode },
+    });
+    setBusy(false);
+    if (!r.ok || !r.data?.reset_token) { setError(r.error || td("drv.login.errWrong")); return; }
+    setResetToken(r.data.reset_token);
+    setResetStep(3);
+  }
+
+  async function confirmReset(e) {
+    e.preventDefault();
+    setError("");
+    setMsg("");
+    if (newPassword.length < 8 || newPassword !== newPasswordConfirm) {
+      setError(td("drv.login.errResetPassword"));
+      return;
+    }
+    setBusy(true);
+    const r = await apiFetch("/auth/password-reset/confirm", {
+      method: "POST",
+      body: { reset_token: resetToken, password: newPassword, password_confirm: newPasswordConfirm },
+    });
+    setBusy(false);
+    if (!r.ok) { setError(r.error || td("drv.login.errWrong")); return; }
+    setResetStep(4);
+    setMsg(td("drv.login.resetDone"));
+  }
+
   return (
     <>
-      <h1>{td("drv.login.title")}</h1>
-      <p className="lead">{td("drv.login.lead")}</p>
-      {!sent ? (
+      <h1>{mode === "forgot" ? td("drv.login.resetTitle") : td("drv.login.title")}</h1>
+      <p className="lead">{mode === "forgot" ? td("drv.login.resetLead") : td("drv.login.lead")}</p>
+      {mode !== "forgot" && (
+        <div className="chips" style={{ marginBottom: "1rem" }}>
+          <button type="button" className={"chip" + (mode === "otp" ? " active" : "")} onClick={() => switchMode("otp")}>
+            {td("drv.login.otpMode")}
+          </button>
+          <button type="button" className={"chip" + (mode === "password" ? " active" : "")} onClick={() => switchMode("password")}>
+            {td("drv.login.passwordMode")}
+          </button>
+        </div>
+      )}
+      {mode === "otp" && !sent ? (
         <form onSubmit={requestCode} className="card" style={{ maxWidth: 560 }}>
           <div className="field"><label>{td("drv.login.phone")}</label><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={td("drv.login.phonePh")} inputMode="tel" /></div>
           <button className="btn" type="submit" disabled={busy} style={{ width: "100%" }}>{busy ? td("drv.login.sending") : td("drv.login.sendCode")}</button>
           {error && <p>{error}</p>}
           {msg && <p>{msg}</p>}
         </form>
-      ) : (
+      ) : mode === "otp" ? (
         <form onSubmit={verify} className="card" style={{ maxWidth: 560 }}>
           <div className="field"><label htmlFor="drv-code-0">{td("drv.login.codeLabel", { phone })}</label><OtpBoxes idPrefix="drv-code" value={code} onChange={setCode} disabled={busy} autoFocus /></div>
           <button className="btn" type="submit" disabled={busy} style={{ width: "100%" }}>{busy ? td("drv.login.checking") : td("drv.login.submit")}</button>
@@ -84,6 +193,47 @@ export default function DriverMasuk() {
           {error && <p>{error}</p>}
           {msg && <p>{msg}</p>}
         </form>
+      ) : mode === "password" ? (
+        <form onSubmit={loginPassword} className="card" style={{ maxWidth: 560 }}>
+          <div className="field"><label>{td("drv.login.identifier")}</label><input value={identifier} onChange={(e) => setIdentifier(e.target.value)} placeholder={td("drv.login.identifierPh")} autoComplete="username" /></div>
+          <div className="field"><label>{td("drv.login.password")}</label><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></div>
+          <button className="btn" type="submit" disabled={busy} style={{ width: "100%" }}>{busy ? td("drv.login.checking") : td("drv.login.passwordSubmit")}</button>
+          <p style={{ fontSize: "0.85rem" }}>
+            <button type="button" className="btn btn-ghost" onClick={() => switchMode("forgot")}>{td("drv.login.forgot")}</button>
+          </p>
+          <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{td("drv.login.passwordHint")}</p>
+          {error && <p>{error}</p>}
+          {msg && <p>{msg}</p>}
+        </form>
+      ) : resetStep === 1 ? (
+        <form onSubmit={requestReset} className="card" style={{ maxWidth: 560 }}>
+          <div className="field"><label>{td("drv.login.identifier")}</label><input value={identifier} onChange={(e) => setIdentifier(e.target.value)} placeholder={td("drv.login.identifierPh")} autoComplete="username" /></div>
+          <button className="btn" type="submit" disabled={busy} style={{ width: "100%" }}>{busy ? td("drv.login.sending") : td("drv.login.sendCode")}</button>
+          <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={() => switchMode("password")}>{td("drv.login.backToLogin")}</button></p>
+          {error && <p>{error}</p>}
+          {msg && <p>{msg}</p>}
+        </form>
+      ) : resetStep === 2 ? (
+        <form onSubmit={verifyReset} className="card" style={{ maxWidth: 560 }}>
+          <div className="field"><label htmlFor="drv-reset-0">{td("drv.login.resetCodeLabel")}</label><OtpBoxes idPrefix="drv-reset" value={resetCode} onChange={setResetCode} disabled={busy} autoFocus /></div>
+          <button className="btn" type="submit" disabled={busy} style={{ width: "100%" }}>{busy ? td("drv.login.checking") : td("drv.login.submit")}</button>
+          <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={() => setResetStep(1)}>{td("drv.login.changeNumber")}</button></p>
+          {error && <p>{error}</p>}
+          {msg && <p>{msg}</p>}
+        </form>
+      ) : resetStep === 3 ? (
+        <form onSubmit={confirmReset} className="card" style={{ maxWidth: 560 }}>
+          <div className="field"><label>{td("drv.login.newPassword")}</label><input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" /></div>
+          <div className="field"><label>{td("drv.login.passwordConfirm")}</label><input type="password" value={newPasswordConfirm} onChange={(e) => setNewPasswordConfirm(e.target.value)} autoComplete="new-password" /></div>
+          <button className="btn" type="submit" disabled={busy} style={{ width: "100%" }}>{busy ? td("drv.login.sending") : td("drv.login.resetSubmit")}</button>
+          {error && <p>{error}</p>}
+          {msg && <p>{msg}</p>}
+        </form>
+      ) : (
+        <div className="card" style={{ maxWidth: 560 }}>
+          <p>{msg || td("drv.login.resetDone")}</p>
+          <button type="button" className="btn" style={{ width: "100%" }} onClick={() => switchMode("password")}>{td("drv.login.passwordMode")}</button>
+        </div>
       )}
       <p>{td("drv.login.notRegistered")} <Link href="/daftar">{td("drv.login.registerHere")}</Link></p>
       <p><Link href="/">{td("drv.login.back")}</Link></p>

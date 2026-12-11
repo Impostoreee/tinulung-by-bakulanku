@@ -270,6 +270,27 @@ export const serverErrorDict = {
     "srv.driver.location_invalid": "lat/lng wajib angka koordinat valid.",
     "srv.driver.payout_note":
       "Penarikan pendapatan belum tersedia — angka di atas adalah catatan ledger (hak driver yang tercatat), bukan uang yang sudah ditransfer.",
+    // ---- Edit Profil driver: email / nomor HP / kata sandi (11 Des 2026) ----
+    "srv.driver.email_unchanged": "Email itu sudah terdaftar di akun ini.",
+    "srv.driver.email_taken": "Email itu sudah dipakai akun lain.",
+    "srv.driver.no_phone":
+      "Akun ini belum punya nomor HP terdaftar untuk menerima kode verifikasi.",
+    "srv.driver.email_otp_unavailable":
+      "Verifikasi ganti email belum tersedia — coba lagi nanti.",
+    "srv.driver.password_too_short": "Kata sandi baru minimal 8 karakter.",
+    "srv.driver.password_too_long":
+      "Kata sandi baru terlalu panjang (maks 128 karakter).",
+    "srv.driver.password_mismatch": "Konfirmasi kata sandi tidak cocok.",
+    "srv.driver.password_same_as_old":
+      "Kata sandi baru tidak boleh sama dengan kata sandi lama.",
+    "srv.driver.password_saved": "Kata sandi tersimpan.",
+    "srv.driver.password_not_set_exists":
+      "Kata sandi belum diatur karena nomor ini sudah terdaftar — atur kata sandi setelah masuk dengan OTP.",
+    "srv.driver.verification_required":
+      "Verifikasi dulu dengan kata sandi lama atau kode OTP yang dikirim ke nomor HP kamu.",
+    "srv.driver.wrong_current_password": "Kata sandi lama salah.",
+    "srv.driver.edit_not_allowed":
+      "Edit profil hanya bisa mengubah email dan nomor telepon.",
     // ---- Admin ----
     "srv.admin.drivers_status_invalid": "status tidak valid.",
     "srv.admin.driver_suspended":
@@ -659,6 +680,27 @@ export const serverErrorDict = {
     "srv.driver.location_invalid": "lat/lng must be valid coordinates.",
     "srv.driver.payout_note":
       "Payouts are not available yet — the figures above are ledger records (the driver's recorded entitlement), not money already transferred.",
+    // ---- Driver profile editing: email / phone / password (11 Dec 2026) ----
+    "srv.driver.email_unchanged": "That email is already registered to this account.",
+    "srv.driver.email_taken": "That email is already used by another account.",
+    "srv.driver.no_phone":
+      "This account has no registered phone number to receive a verification code.",
+    "srv.driver.email_otp_unavailable":
+      "Email change verification is not available yet — try again later.",
+    "srv.driver.password_too_short": "New password must be at least 8 characters.",
+    "srv.driver.password_too_long":
+      "New password is too long (max 128 characters).",
+    "srv.driver.password_mismatch": "Password confirmation does not match.",
+    "srv.driver.password_same_as_old":
+      "New password must be different from the old password.",
+    "srv.driver.password_saved": "Password saved.",
+    "srv.driver.password_not_set_exists":
+      "Password was not set because this number is already registered — set a password after signing in with OTP.",
+    "srv.driver.verification_required":
+      "Verify first with your old password or the OTP code sent to your phone.",
+    "srv.driver.wrong_current_password": "Old password is wrong.",
+    "srv.driver.edit_not_allowed":
+      "Profile editing can only change email and phone number.",
     // ---- Admin ----
     "srv.admin.drivers_status_invalid": "status is not valid.",
     "srv.admin.driver_suspended":

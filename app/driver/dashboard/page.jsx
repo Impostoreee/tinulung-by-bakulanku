@@ -187,12 +187,26 @@ export default function DriverDashboard() {
   }, [accountView, qrValue]);
   // Bantuan Driver — FAQ akordeon (satu jawaban terbuka).
   const [helpOpen, setHelpOpen] = useState(-1);
-  const [editName, setEditName] = useState("");
-  const [editBrand, setEditBrand] = useState("");
-  const [editPlate, setEditPlate] = useState("");
-  const [editCategory, setEditCategory] = useState("standard");
-  const [editSaving, setEditSaving] = useState(false);
-  const [editMsg, setEditMsg] = useState("");
+  // Edit Profil baru (11 Des 2026): HANYA email, kata sandi, dan nomor
+  // HP yang bisa diubah (masing-masing wajib verifikasi OTP). Nama +
+  // kendaraan hanya-baca. Foto profil lewat CS (mailto).
+  const [editEmail, setEditEmail] = useState("");
+  const [editEmailCode, setEditEmailCode] = useState("");
+  const [editEmailSent, setEditEmailSent] = useState(false);
+  const [editEmailMsg, setEditEmailMsg] = useState("");
+  const [editEmailBusy, setEditEmailBusy] = useState(false);
+  const [editPhone, setEditPhone] = useState("");
+  const [editPhoneCode, setEditPhoneCode] = useState("");
+  const [editPhoneSent, setEditPhoneSent] = useState(false);
+  const [editPhoneMsg, setEditPhoneMsg] = useState("");
+  const [editPhoneBusy, setEditPhoneBusy] = useState(false);
+  const [editOldPw, setEditOldPw] = useState("");
+  const [editNewPw, setEditNewPw] = useState("");
+  const [editNewPwConfirm, setEditNewPwConfirm] = useState("");
+  const [editPwCode, setEditPwCode] = useState("");
+  const [editPwSent, setEditPwSent] = useState(false);
+  const [editPwMsg, setEditPwMsg] = useState("");
+  const [editPwBusy, setEditPwBusy] = useState(false);
   const [inviteMsg, setInviteMsg] = useState("");
   // Posisi driver untuk pin di peta (useMemo supaya objeknya stabil —
   // TomTomMap menggambar ulang marker tiap objek pickup berubah).
@@ -466,44 +480,163 @@ export default function DriverDashboard() {
     else setTab("beranda");
   }
   function startEdit() {
-    setEditName(profile?.name || "");
-    setEditBrand(profile?.vehicle_brand || "");
-    setEditPlate(profile?.vehicle_plate || "");
-    setEditCategory(profile?.vehicle_category || "standard");
-    setEditMsg("");
+    setEditEmail(profile?.email || "");
+    setEditEmailCode("");
+    setEditEmailSent(false);
+    setEditEmailMsg("");
+    setEditPhone("");
+    setEditPhoneCode("");
+    setEditPhoneSent(false);
+    setEditPhoneMsg("");
+    setEditOldPw("");
+    setEditNewPw("");
+    setEditNewPwConfirm("");
+    setEditPwCode("");
+    setEditPwSent(false);
+    setEditPwMsg("");
     setAccountView("edit");
   }
-  async function saveProfile(e) {
+  function editFail(error) {
+    return error === "unavailable"
+      ? td("drv.account.saveFail")
+      : td("drv.account.saveFailGeneric", { error });
+  }
+  async function requestEditEmailCode() {
+    if (!driver?.id || editEmailBusy) return;
+    setEditEmailBusy(true);
+    setEditEmailMsg("");
+    const r = await apiFetch("/drivers/me/email-otp", {
+      method: "POST",
+      headers: driverHeaders(),
+      body: { email: editEmail.trim() },
+    });
+    setEditEmailBusy(false);
+    if (r.ok) {
+      setEditEmailSent(true);
+      setEditEmailMsg(td("drv.account.codeSent"));
+    } else {
+      setEditEmailMsg(editFail(r.error));
+    }
+  }
+  async function saveEditEmail(e) {
     e.preventDefault();
-    if (!driver?.id || editSaving) return;
-    setEditSaving(true);
-    setEditMsg("");
+    if (!driver?.id || editEmailBusy) return;
+    setEditEmailBusy(true);
+    setEditEmailMsg("");
     const r = await apiFetch(`/drivers?id=${encodeURIComponent(driver.id)}`, {
       method: "PATCH",
       headers: driverHeaders(),
       body: {
-        name: editName.trim(),
-        vehicle_brand: editBrand.trim(),
-        vehicle_plate: editPlate.trim(),
-        vehicle_category: editCategory,
+        email: editEmail.trim(),
+        email_otp_code: editEmailCode.replace(/\D/g, ""),
       },
     });
-    setEditSaving(false);
+    setEditEmailBusy(false);
     if (r.ok) {
       const d = r.data?.driver || {};
-      setProfile((p) => ({
-        ...(p || {}),
-        name: d.name ?? editName.trim(),
-        vehicle_brand: d.vehicle_brand ?? editBrand.trim(),
-        vehicle_plate: d.vehicle_plate ?? editPlate.trim(),
-        vehicle_category: d.vehicle_category ?? editCategory,
-      }));
-      setEditMsg(td("drv.account.saved"));
+      setProfile((p) => ({ ...(p || {}), email: d.email ?? editEmail.trim() }));
+      setEditEmailMsg(td("drv.account.emailSaved"));
+      setEditEmailSent(false);
+      setEditEmailCode("");
     } else {
-      setEditMsg(r.error === "unavailable"
-        ? td("drv.account.saveFail")
-        : td("drv.account.saveFailGeneric", { error: r.error }));
+      setEditEmailMsg(editFail(r.error));
     }
+  }
+  async function requestEditPhoneCode() {
+    if (!driver?.id || editPhoneBusy) return;
+    setEditPhoneBusy(true);
+    setEditPhoneMsg("");
+    const r = await apiFetch("/drivers/me/phone-otp", {
+      method: "POST",
+      headers: driverHeaders(),
+      body: { phone: editPhone.trim() },
+    });
+    setEditPhoneBusy(false);
+    if (r.ok) {
+      setEditPhoneSent(true);
+      setEditPhoneMsg(td("drv.account.codeSent"));
+    } else {
+      setEditPhoneMsg(editFail(r.error));
+    }
+  }
+  async function saveEditPhone(e) {
+    e.preventDefault();
+    if (!driver?.id || editPhoneBusy) return;
+    setEditPhoneBusy(true);
+    setEditPhoneMsg("");
+    const r = await apiFetch(`/drivers?id=${encodeURIComponent(driver.id)}`, {
+      method: "PATCH",
+      headers: driverHeaders(),
+      body: {
+        phone: editPhone.trim(),
+        phone_otp_code: editPhoneCode.replace(/\D/g, ""),
+      },
+    });
+    setEditPhoneBusy(false);
+    if (r.ok) {
+      const d = r.data?.driver || {};
+      const newPhone = d.phone ?? editPhone.trim();
+      setProfile((p) => ({ ...(p || {}), phone: newPhone }));
+      const s = getDriverSession();
+      if (s) setDriverSession({ ...s, phone: newPhone });
+      setEditPhoneMsg(td("drv.account.phoneSaved"));
+      setEditPhoneSent(false);
+      setEditPhoneCode("");
+      setEditPhone("");
+    } else {
+      setEditPhoneMsg(editFail(r.error));
+    }
+  }
+  async function requestEditPasswordCode() {
+    if (!driver?.id || editPwBusy) return;
+    setEditPwBusy(true);
+    setEditPwMsg("");
+    const r = await apiFetch("/drivers/me/password-otp", {
+      method: "POST",
+      headers: driverHeaders(),
+    });
+    setEditPwBusy(false);
+    if (r.ok) {
+      setEditPwSent(true);
+      setEditPwMsg(td("drv.account.codeSent"));
+    } else {
+      setEditPwMsg(editFail(r.error));
+    }
+  }
+  async function saveEditPassword(e) {
+    e.preventDefault();
+    if (!driver?.id || editPwBusy) return;
+    setEditPwBusy(true);
+    setEditPwMsg("");
+    const r = await apiFetch("/drivers/me/password", {
+      method: "POST",
+      headers: driverHeaders(),
+      body: {
+        current_password: editOldPw || undefined,
+        otp_code: editPwCode.replace(/\D/g, "") || undefined,
+        password: editNewPw,
+        password_confirm: editNewPwConfirm,
+      },
+    });
+    setEditPwBusy(false);
+    if (r.ok) {
+      setEditPwMsg(td("drv.account.passwordSaved"));
+      setEditOldPw("");
+      setEditNewPw("");
+      setEditNewPwConfirm("");
+      setEditPwCode("");
+      setEditPwSent(false);
+    } else {
+      setEditPwMsg(editFail(r.error));
+    }
+  }
+  function photoRequestHref() {
+    const subject = td("drv.account.photoMailSubject");
+    const body = td("drv.account.photoMailBody", {
+      id: driver?.id || "—",
+      name: profile?.name || driver?.name || "—",
+    });
+    return `mailto:cs@tinulung.web.id?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   }
   async function logoutDriver() {
     if (typeof window !== "undefined" && !window.confirm(td("drv.account.logoutConfirm"))) return;
@@ -835,21 +968,56 @@ export default function DriverDashboard() {
               </div>
             </>
           ) : accountView === "edit" ? (
-            <form onSubmit={saveProfile} className="card" style={{ maxWidth: 480 }}>
-              <div className="field"><label>{td("drv.account.name")}</label><input value={editName} onChange={(e) => setEditName(e.target.value)} /></div>
-              <div className="field"><label>{td("drv.account.brand")}</label><input value={editBrand} onChange={(e) => setEditBrand(e.target.value)} /></div>
-              <div className="field"><label>{td("drv.account.plate")}</label><input value={editPlate} onChange={(e) => setEditPlate(e.target.value)} /></div>
-              {profile?.vehicle_type === "MOTOR" && (
-                <div className="field"><label>{td("drv.account.category")}</label>
-                  <select value={editCategory} onChange={(e) => setEditCategory(e.target.value)}>
-                    <option value="standard">{td("drv.account.standard")}</option>
-                    <option value="comfort">{td("drv.account.comfort")}</option>
-                  </select>
-                </div>
-              )}
-              <button className="btn" type="submit" disabled={editSaving}>{editSaving ? td("drv.account.saving") : td("drv.account.save")}</button>
-              {editMsg && <p style={{ margin: "0.5rem 0 0" }}>{editMsg}</p>}
-            </form>
+            <div style={{ maxWidth: 480 }}>
+              <p className="sheet-hint">{td("drv.account.editLead")}</p>
+              <div className="drv-account-row"><span>{td("drv.account.name")}</span><span>{profile?.name || driver?.name || "—"}</span></div>
+              <div className="drv-account-row"><span>{td("drv.account.vehicle")}</span><span>{[profile?.vehicle_brand, profile?.vehicle_plate].filter(Boolean).join(" · ") || "—"}</span></div>
+              <p className="drv-account-section">{td("drv.account.email")}</p>
+              <form onSubmit={saveEditEmail} className="card">
+                <div className="field"><label>{td("drv.account.emailCurrent")}</label><input value={profile?.email || ""} readOnly /></div>
+                <div className="field"><label>{td("drv.account.emailNew")}</label><input type="email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} placeholder="nama@email.com" /></div>
+                {editEmailSent && (
+                  <div className="field"><label>{td("drv.account.codeLabel")}</label><input value={editEmailCode} onChange={(e) => setEditEmailCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" placeholder="123456" /><small style={{ color: "#5b6b8c" }}>{td("drv.account.emailCodeHint")}</small></div>
+                )}
+                <p style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                  <button type="button" className="btn btn-ghost" onClick={requestEditEmailCode} disabled={editEmailBusy}>{editEmailBusy ? td("drv.account.sending") : td("drv.account.emailSendCode")}</button>
+                  <button className="btn" type="submit" disabled={editEmailBusy}>{editEmailBusy ? td("drv.account.saving") : td("drv.account.emailSave")}</button>
+                </p>
+                {editEmailMsg && <p style={{ margin: "0.5rem 0 0" }}>{editEmailMsg}</p>}
+              </form>
+              <p className="drv-account-section">{td("drv.account.phone")}</p>
+              <form onSubmit={saveEditPhone} className="card">
+                <div className="field"><label>{td("drv.account.phoneCurrent")}</label><input value={profile?.phone || driver?.phone || ""} readOnly /></div>
+                <div className="field"><label>{td("drv.account.phoneNew")}</label><input value={editPhone} onChange={(e) => setEditPhone(e.target.value)} placeholder="0812…" inputMode="tel" /><small style={{ color: "#5b6b8c" }}>{td("drv.account.phoneWarn")}</small></div>
+                {editPhoneSent && (
+                  <div className="field"><label>{td("drv.account.codeLabel")}</label><input value={editPhoneCode} onChange={(e) => setEditPhoneCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" placeholder="123456" /><small style={{ color: "#5b6b8c" }}>{td("drv.account.phoneCodeHint")}</small></div>
+                )}
+                <p style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                  <button type="button" className="btn btn-ghost" onClick={requestEditPhoneCode} disabled={editPhoneBusy}>{editPhoneBusy ? td("drv.account.sending") : td("drv.account.phoneSendCode")}</button>
+                  <button className="btn" type="submit" disabled={editPhoneBusy}>{editPhoneBusy ? td("drv.account.saving") : td("drv.account.phoneSave")}</button>
+                </p>
+                {editPhoneMsg && <p style={{ margin: "0.5rem 0 0" }}>{editPhoneMsg}</p>}
+              </form>
+              <p className="drv-account-section">{td("drv.account.password")}</p>
+              <form onSubmit={saveEditPassword} className="card">
+                <div className="field"><label>{td("drv.account.oldPassword")}</label><input type="password" value={editOldPw} onChange={(e) => setEditOldPw(e.target.value)} autoComplete="current-password" /></div>
+                <div className="field"><label>{td("drv.account.newPassword")}</label><input type="password" value={editNewPw} onChange={(e) => setEditNewPw(e.target.value)} autoComplete="new-password" /></div>
+                <div className="field"><label>{td("drv.account.passwordConfirm")}</label><input type="password" value={editNewPwConfirm} onChange={(e) => setEditNewPwConfirm(e.target.value)} autoComplete="new-password" /><small style={{ color: "#5b6b8c" }}>{td("drv.account.passwordHint")}</small></div>
+                {editPwSent && (
+                  <div className="field"><label>{td("drv.account.codeLabel")}</label><input value={editPwCode} onChange={(e) => setEditPwCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" placeholder="123456" /></div>
+                )}
+                <p style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                  <button type="button" className="btn btn-ghost" onClick={requestEditPasswordCode} disabled={editPwBusy}>{editPwBusy ? td("drv.account.sending") : td("drv.account.passwordSendCode")}</button>
+                  <button className="btn" type="submit" disabled={editPwBusy}>{editPwBusy ? td("drv.account.saving") : td("drv.account.passwordSave")}</button>
+                </p>
+                {editPwMsg && <p style={{ margin: "0.5rem 0 0" }}>{editPwMsg}</p>}
+              </form>
+              <p className="drv-account-section">{td("drv.account.photoTitle")}</p>
+              <div className="card">
+                <p style={{ marginTop: 0 }}>{td("drv.account.photoNote")}</p>
+                <p style={{ marginBottom: 0 }}><a className="btn" href={photoRequestHref()}>{td("drv.account.photoRequest")}</a></p>
+              </div>
+            </div>
           ) : accountView === "settings" ? (
             <>
               <div className="drv-account-row"><span>{td("drv.account.appVersion")}</span><span>v1.0</span></div>

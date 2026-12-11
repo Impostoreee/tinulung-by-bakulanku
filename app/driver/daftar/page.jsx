@@ -22,6 +22,7 @@ export default function DriverDaftar() {
     name: "", phone: "", email: "",
     vehicle_type: "MOTOR", vehicle_category: "standard",
     vehicle_brand: "", plate: "",
+    password: "", passwordConfirm: "",
   });
   const [sending, setSending] = useState(false);
   const [msg, setMsg] = useState("");
@@ -51,6 +52,10 @@ export default function DriverDaftar() {
       setError(td("drv.register.errEmail"));
       return;
     }
+    if (form.password.length < 8 || form.password !== form.passwordConfirm) {
+      setError(td("drv.register.errPassword"));
+      return;
+    }
     setSending(true);
     const digits = form.phone.replace(/[^0-9]/g, "");
     const phone = digits.startsWith("62") ? `+${digits}` : digits.startsWith("08") ? `+62${digits.slice(1)}` : `+${digits}`;
@@ -64,18 +69,21 @@ export default function DriverDaftar() {
         vehicle_category: form.vehicle_type === "MOTOR" ? form.vehicle_category : "standard",
         vehicle_brand: form.vehicle_brand.trim(),
         vehicle_plate: form.plate.trim().toUpperCase(),
+        password: form.password,
+        password_confirm: form.passwordConfirm,
       },
     });
     setSending(false);
     if (r.ok) {
       const d = r.data?.driver || r.data || {};
+      const note = r.data?.password_note;
       if (d.id) {
         setDriverSession({ id: d.id, name: form.name.trim(), phone });
-        setMsg(td("drv.register.okWithId"));
-        setTimeout(() => router.push("/dokumen"), 800);
+        setMsg(td("drv.register.okWithId") + (note ? ` ${note}` : ""));
+        setTimeout(() => router.push("/dokumen"), note ? 3000 : 800);
       } else {
-        setMsg(td("drv.register.okNoId"));
-        setTimeout(() => router.push("/dokumen"), 800);
+        setMsg(td("drv.register.okNoId") + (note ? ` ${note}` : ""));
+        setTimeout(() => router.push("/dokumen"), note ? 3000 : 800);
       }
     } else if (r.error === "unavailable") {
       setError(td("drv.register.errUnavailable"));
@@ -92,6 +100,8 @@ export default function DriverDaftar() {
         <div className="field"><label>{td("drv.register.name")}</label><input value={form.name} onChange={(e) => set("name", e.target.value)} placeholder={td("drv.register.namePh")} /></div>
         <div className="field"><label>{td("drv.register.phone")}</label><input value={form.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+62…" inputMode="tel" /><small style={{ color: "#5b6b8c" }}>{td("drv.register.phoneHint")}</small></div>
         <div className="field"><label>{td("drv.register.email")}</label><input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} placeholder="nama@email.com" /></div>
+        <div className="field"><label>{td("drv.register.password")}</label><input type="password" value={form.password} onChange={(e) => set("password", e.target.value)} autoComplete="new-password" /><small style={{ color: "#5b6b8c" }}>{td("drv.register.passwordHint")}</small></div>
+        <div className="field"><label>{td("drv.register.passwordConfirm")}</label><input type="password" value={form.passwordConfirm} onChange={(e) => set("passwordConfirm", e.target.value)} autoComplete="new-password" /></div>
         <div className="field">
           <label>{td("drv.register.vehicleType")}</label>
           <div className="chips">

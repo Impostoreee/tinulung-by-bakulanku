@@ -1,0 +1,79 @@
+// POST /api/tinulung/auth/driver-password — masuk driver dengan kata
+// sandi (11 Des 2026, pilihan TAMBAHAN — OTP WhatsApp tetap ada).
+// Body: { identifier, password } — identifier = email ATAU nomor HP.
+// Kata sandi disimpan sebagai hash scrypt di tinulung_users
+// (password_hash — TIDAK ada kolom kata sandi di tinulung_drivers).
+// Syarat: akun berperan DRIVER, punya password_hash, dan nomor HP sudah
+// terverifikasi (phone_verified = true — menjadi true saat login OTP
+// pertama; kata sandi yang diisi saat daftar belum bisa dipakai sebelum
+// itu). Sesi yang diterbitkan SAMA dengan sesi login OTP (cookie
+// httpOnly + driver_id). Gagal login selalu menjawab generik
+// INVALID_CREDENTIALS (anti-enumerasi), kecuali akun yang ditemukan
+// ternyata bukan driver (403 DRIVER_NOT_LINKED).
+import { ok, fail, readJson, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../lib/i18n/server";
+import { serverErr } from "../../../../lib/i18n/server-errors";
+import {
+  createSession,
+  attachSessionCookies,
+  publicUser,
+  requestMeta,
+  verifyPassword,
+} from "../../../../lib/tinulung-auth.js";
+import { findUserByIdentifier } from "../../../../lib/tinulung-password-reset.js";
+import { query } from "../../../../lib/tinulung-db.js";
+
+export async function POST(request) {
+  const lang = await getServerLang();
+  const body = await readJson(request);
+  const identifier = String(body.identifier ?? "").trim();
+  const password = String(body.password ?? "");
+  if (!identifier || !password) {
+    return fail(serverErr(lang, "srv.auth.invalid_credentials"), 401, "INVALID_CREDENTIALS");
+  }
+  try {
+    const user = await findUserByIdentifier(identifier);
+    // Jawaban generik untuk semua kegagalan kredensial (anti-enumerasi):
+    // akun tidak ada, bukan driver, belum punya kata sandi, nomor belum
+    // terverifikasi, atau kata sandi salah — semuanya 401 yang sama.
+    if (!user || user.role !== "DRIVER" || !user.password_hash || !user.phone_verified) {
+      return fail(serverErr(lang, "srv.auth.invalid_credentials"), 401, "INVALID_CREDENTIALS");
+    }
+    if (!verifyPassword(password, user.password_hash)) {
+      return fail(serverErr(lang, "srv.auth.invalid_credentials"), 401, "INVALID_CREDENTIALS");
+    }
+    let driver = null;
+    if (user.id) {
+      const byUser = await query(
+        "SELECT * FROM tinulung_drivers WHERE user_id = $1 LIMIT 1",
+        [user.id],
+      );
+      driver = byUser.rows[0] ?? null;
+    }
+    if (!driver && user.phone) {
+      const byPhone = await query(
+        "SELECT * FROM tinulung_drivers WHERE phone = $1 LIMIT 1",
+        [user.phone],
+      );
+      driver = byPhone.rows[0] ?? null;
+    }
+    if (!driver) {
+      return fail(serverErr(lang, "srv.auth.driver_not_linked"), 403, "DRIVER_NOT_LINKED");
+    }
+    const meta = requestMeta(request);
+    const tokens = await createSession({
+      userId: user.id,
+      role: "DRIVER",
+      driverId: driver.id,
+      userAgent: meta.userAgent,
+      ip: meta.ip,
+    });
+    const res = ok({
+      user: publicUser({ ...user, driver_id: driver.id }),
+      message: serverErr(lang, "srv.auth.signin_ok"),
+    });
+    return attachSessionCookies(res, tokens);
+  } catch (err) {
+    return dbErrorResponse(err, lang);
+  }
+}
