@@ -1101,6 +1101,23 @@ a.adm-btn-primary:hover { background: #4A6FE0; color: #fff; text-decoration: non
 .drv-order p, .drv-status p { margin: 0.35rem 0; }
 .drv-earn { flex: 1; overflow-y: auto; background: #fff; padding: 1rem; min-height: 0; }
 .drv-nav { display: flex; background: #fff; border-top: 1px solid var(--line); padding: 0.35rem 0 calc(0.35rem + env(safe-area-inset-bottom)); flex: none; }
-.drv-nav button, .drv-nav a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; background: none; border: 0; color: var(--muted); font-size: 0.75rem; font-weight: 600; cursor: pointer; text-decoration: none; padding: 0.25rem 0; }
+.drv-nav button, .drv-nav a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; background: none; border: 0; color: var(--muted); font-size: 0.75rem; font-weight: 600; cursor: pointer; text-decoration: none; padding: 0.25rem 0; position: relative; }
 .drv-nav .on { color: #274ba7; }
 .drv-nav svg { width: 22px; height: 22px; }
+.drv-nav-badge { position: absolute; top: 0; right: calc(50% - 24px); min-width: 18px; height: 18px; border-radius: 999px; background: #e11d48; color: #fff; font-size: 0.65rem; font-weight: 800; display: flex; align-items: center; justify-content: center; padding: 0 5px; }
+
+/* Lampiran chat (migrasi 020): thumbnail gambar + tautan dokumen di bubble. */
+.chat-attach-img { display: block; max-width: 100%; max-height: 220px; border-radius: 10px; margin-bottom: 0.35rem; }
+.chat-attach-file { display: block; color: inherit; font-weight: 700; text-decoration: underline; word-break: break-all; margin-bottom: 0.35rem; }
+.chat-mine .chat-attach-file { color: #fff; }
+.chat-attach-btn { display: inline-flex; align-items: center; justify-content: center; padding: 0.7rem 0.8rem; flex: none; }
+
+/* Daftar Pesan di home driver (GET /drivers/me/chats). */
+.drv-chat-item { display: flex; align-items: flex-start; gap: 0.75rem; width: 100%; text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 0.75rem; margin: 0 0 0.6rem; cursor: pointer; font: inherit; color: var(--ink); }
+.drv-chat-avatar { width: 42px; height: 42px; flex: none; border-radius: 50%; background: linear-gradient(135deg, #274ba7, #1b9bff); color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.drv-chat-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.drv-chat-top { display: flex; justify-content: space-between; gap: 0.5rem; align-items: baseline; }
+.drv-chat-time { font-size: 0.75rem; color: var(--muted); flex: none; }
+.drv-chat-sub { font-size: 0.85rem; color: var(--muted); }
+.drv-chat-preview { font-size: 0.9rem; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drv-chat-unread { flex: none; min-width: 20px; height: 20px; border-radius: 999px; background: #e11d48; color: #fff; font-size: 0.7rem; font-weight: 800; display: flex; align-items: center; justify-content: center; padding: 0 6px; margin-top: 2px; }

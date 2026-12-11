@@ -1,6 +1,17 @@
 // GET/POST /api/tinulung/orders/[id]/chat — chat pelanggan <-> driver.
-// Hanya customer pemilik & driver order itu, dan hanya saat order
-// ASSIGNED / ARRIVED / IN_TRIP. Di luar itu 403/409.
+// Hanya customer pemilik & driver order itu.
+// Kirim (POST) hanya saat order ASSIGNED / ARRIVED / IN_TRIP; di luar
+// itu 409. Baca (GET) tetap bisa untuk order yang sudah selesai /
+// dibatalkan — riwayat tampil baca-saja (respons membawa
+// chat_closed: true), karena daftar Pesan driver menautkan riwayat.
+// Pesan yang dibaca penerima ditandai is_read = true saat GET.
+//
+// LAMPIRAN (migrasi 020): POST menerima JSON (teks saja, seperti dulu)
+// atau multipart/form-data (teks + file, atau file saja). Jenis file:
+// gambar JPG/PNG/WebP + dokumen PDF, maks 5 MB (validator dokumen
+// driver yang sama; DOC/DOCX tidak didukung validator itu). Isi file
+// disimpan sebagai bytea (pola dokumen driver / foto bukti); GET
+// mengembalikan info lampiran + URL file lewat route /file.
 // REALTIME: pesan yang dikirim (POST) diterbitkan sebagai event
 // `chat:message` ke channel privat order (Pusher bila dikonfigurasi;
 // selalu dicatat ke outbox tinulung_realtime_events). Klien menerima
@@ -14,14 +25,23 @@ import {
   pagination,
   pageMeta,
   dbErrorResponse,
+  serializeChatMessage,
 } from "../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../lib/i18n/server";
-import { serverErr } from "../../../../../lib/i18n/server-errors";
+import { serverErr, serverErrForMessage } from "../../../../../lib/i18n/server-errors";
 import { requireCustomerOrDriver, getSessionUser } from "../../../../../lib/tinulung-auth.js";
-import { query } from "../../../../../lib/tinulung-db.js";
+import { query, withTransaction } from "../../../../../lib/tinulung-db.js";
 import { publishOrderEvent, realtimeEnabled } from "../../../../../lib/tinulung-realtime.js";
+import {
+  validateChatAttachmentFile,
+  saveChatAttachmentFile,
+} from "../../../../../lib/tinulung-doc-storage.js";
 
 const CHAT_ACTIVE_STATUSES = ["ASSIGNED", "ARRIVED", "IN_TRIP"];
+
+const CHAT_MESSAGE_COLUMNS = `id, order_id, sender_id, sender_role, message,
+  is_read, attachment_type, attachment_name, attachment_mime,
+  attachment_size_bytes, created_at`;
 
 async function authorize(request, orderId, lang) {
   const { rows } = await query("SELECT * FROM tinulung_orders WHERE id = $1 LIMIT 1", [orderId]);
@@ -53,10 +73,15 @@ export async function GET(request, context) {
   try {
     const authz = await authorize(request, id, lang);
     if (authz.error) return authz.error;
-    const { order } = authz;
-    if (!CHAT_ACTIVE_STATUSES.includes(order.status)) {
-      return fail(serverErr(lang, "srv.chat.closed", { statuses: CHAT_ACTIVE_STATUSES.join("/"), status: order.status }), 409, "CHAT_CLOSED");
-    }
+    const { order, sender } = authz;
+    const chatClosed = !CHAT_ACTIVE_STATUSES.includes(order.status);
+    // Pesan yang ditujukan ke pembaca ditandai sudah dibaca — supaya
+    // jumlah belum dibaca di daftar Pesan driver bisa berkurang.
+    await query(
+      `UPDATE tinulung_chat_messages SET is_read = true
+        WHERE order_id = $1 AND receiver_id = $2 AND is_read = false`,
+      [id, sender.id],
+    );
     const totalRes = await query(
       `SELECT COUNT(*)::int AS total FROM tinulung_chat_messages
         WHERE order_id = $1${since ? " AND created_at > $2" : ""}`,
@@ -64,7 +89,7 @@ export async function GET(request, context) {
     );
     const listParams = since ? [id, since, limit, offset] : [id, limit, offset];
     const { rows } = await query(
-      `SELECT id, order_id, sender_id, sender_role, message, is_read, created_at
+      `SELECT ${CHAT_MESSAGE_COLUMNS}
          FROM tinulung_chat_messages
         WHERE order_id = $1${since ? " AND created_at > $2" : ""}
         ORDER BY created_at ASC
@@ -73,11 +98,12 @@ export async function GET(request, context) {
     );
     return ok({
       order_id: id,
+      chat_closed: chatClosed,
       realtime: realtimeEnabled() ? "pusher" : "polling",
       realtime_note: realtimeEnabled()
         ? serverErr(lang, "srv.chat.realtime_on")
         : serverErr(lang, "srv.chat.realtime_off"),
-      messages: rows,
+      messages: rows.map((r) => serializeChatMessage(r, id)),
       pagination: pageMeta(page, limit, totalRes.rows[0]?.total ?? 0),
     });
   } catch (err) {
@@ -90,10 +116,44 @@ export async function POST(request, context) {
   const auth = await requireCustomerOrDriver(request);
   if (auth.error) return auth.error;
   const { id } = await context.params;
-  const body = await readJson(request);
-  const message = String(body.message ?? "").trim();
-  if (!message) return fail(serverErr(lang, "srv.chat.message_required"), 400, "INVALID_BODY");
+  const contentType = request.headers.get("content-type") || "";
+  const isMultipart = contentType.includes("multipart/form-data");
+  let message = "";
+  let file = null;
+  if (isMultipart) {
+    let form;
+    try {
+      form = await request.formData();
+    } catch {
+      return fail(serverErr(lang, "srv.chat.empty_message"), 400, "INVALID_BODY");
+    }
+    message = String(form.get("message") ?? "").trim();
+    const f = form.get("file");
+    if (f && typeof f !== "string" && typeof f.arrayBuffer === "function") file = f;
+  } else {
+    const body = await readJson(request);
+    message = String(body.message ?? "").trim();
+  }
   if (message.length > 2000) return fail(serverErr(lang, "srv.chat.message_too_long"), 400, "INVALID_BODY");
+  if (!message && !file) return fail(serverErr(lang, "srv.chat.empty_message"), 400, "INVALID_BODY");
+  // Validasi lampiran sebelum menyentuh DB (jenis + ukuran).
+  let attachmentMeta = null;
+  let buffer = null;
+  if (file) {
+    const check = validateChatAttachmentFile({
+      fileName: file.name,
+      mimeType: file.type,
+      sizeBytes: file.size,
+    });
+    if (!check.ok) return fail(serverErrForMessage(lang, check.error), 400, "INVALID_FILE");
+    attachmentMeta = {
+      type: String(file.type || "").startsWith("image/") ? "image" : "file",
+      name: file.name,
+      mime: file.type,
+      size: file.size,
+    };
+    buffer = Buffer.from(await file.arrayBuffer());
+  }
   try {
     const authz = await authorize(request, id, lang);
     if (authz.error) return authz.error;
@@ -102,21 +162,44 @@ export async function POST(request, context) {
       return fail(serverErr(lang, "srv.chat.closed", { statuses: CHAT_ACTIVE_STATUSES.join("/"), status: order.status }), 409, "CHAT_CLOSED");
     }
     const receiverId = sender.role === "CUSTOMER" ? order.driver_id : order.customer_id;
-    const { rows } = await query(
-      `INSERT INTO tinulung_chat_messages
-         (order_id, sender_id, sender_role, receiver_id, message, is_read)
-       VALUES ($1,$2,$3,$4,$5,false)
-       RETURNING id, order_id, sender_id, sender_role, message, is_read, created_at`,
-      [id, sender.id, sender.role, receiverId, message],
-    );
+    const saved = await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        `INSERT INTO tinulung_chat_messages
+           (order_id, sender_id, sender_role, receiver_id, message, is_read,
+            attachment_type, attachment_name, attachment_mime, attachment_size_bytes)
+         VALUES ($1,$2,$3,$4,$5,false,$6,$7,$8,$9)
+         RETURNING ${CHAT_MESSAGE_COLUMNS}`,
+        [
+          id,
+          sender.id,
+          sender.role,
+          receiverId,
+          message,
+          attachmentMeta?.type ?? null,
+          attachmentMeta?.name ?? null,
+          attachmentMeta?.mime ?? null,
+          attachmentMeta?.size ?? null,
+        ],
+      );
+      if (file && buffer) {
+        await saveChatAttachmentFile(client, {
+          messageId: rows[0].id,
+          fileName: file.name,
+          mimeType: file.type,
+          buffer,
+        });
+      }
+      return rows[0];
+    });
+    const serialized = serializeChatMessage(saved, id);
     // Teruskan ke lawan bicara lewat realtime (best-effort; pesan sudah
     // tersimpan — publish gagal tidak membuat kirim gagal).
     await publishOrderEvent({
       orderId: id,
       event: "chat:message",
-      payload: { message: rows[0] },
+      payload: { message: serialized },
     });
-    return ok({ message: rows[0] }, 201);
+    return ok({ message: serialized }, 201);
   } catch (err) {
     return dbErrorResponse(err, lang);
   }

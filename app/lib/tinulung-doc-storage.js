@@ -187,3 +187,39 @@ export async function getOrderPhotoFile(photoId) {
   );
   return rows[0] ?? null;
 }
+
+// ---------- Lampiran chat driver–penumpang (migrasi 020) ----------
+// Aturan file SAMA seperti dokumen driver: gambar JPG/PNG/WebP +
+// dokumen PDF, maks 5 MB (validator dokumen dipakai ulang —
+// DOC/DOCX tidak didukung validator itu, jadi tidak diterima).
+// Satu lampiran per pesan; pesan boleh hanya lampiran (tanpa teks).
+export const ALLOWED_CHAT_ATTACHMENT_MIME_TYPES = ALLOWED_DOCUMENT_MIME_TYPES;
+export const ALLOWED_CHAT_ATTACHMENT_EXTENSIONS = ALLOWED_DOCUMENT_EXTENSIONS;
+
+export function validateChatAttachmentFile({ fileName, mimeType, sizeBytes }) {
+  return validateDocumentFile({ fileName, mimeType, sizeBytes });
+}
+
+// Simpan isi lampiran chat (backend 'db'). client = klien transaksi pg.
+export async function saveChatAttachmentFile(client, { messageId, fileName, mimeType, buffer }) {
+  const q = (text, params) => client.query(text, params);
+  const { rows } = await q(
+    `INSERT INTO tinulung_chat_attachment_files
+       (message_id, file_name, mime_type, file_size_bytes, data)
+     VALUES ($1, $2, $3, $4, $5)
+     RETURNING message_id, file_name, mime_type, file_size_bytes, created_at`,
+    [messageId, safeFileName(fileName), mimeType, buffer.length, buffer],
+  );
+  return rows[0];
+}
+
+// Baca isi lampiran chat (backend 'db'). null = pesan tanpa lampiran.
+export async function getChatAttachmentFile(messageId) {
+  const { rows } = await query(
+    `SELECT message_id, file_name, mime_type, file_size_bytes, data, created_at
+       FROM tinulung_chat_attachment_files
+      WHERE message_id = $1 LIMIT 1`,
+    [messageId],
+  );
+  return rows[0] ?? null;
+}

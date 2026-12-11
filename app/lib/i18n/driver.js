@@ -211,6 +211,7 @@ export const driverDict = {
     // yang diambil — bukan warna hijau, logo, atau nama menu Grab.
     "drv.home.tabHome": "Beranda",
     "drv.home.tabEarnings": "Pendapatan",
+    "drv.home.tabMessages": "Pesan",
     "drv.home.tabDocs": "Dokumen",
     "drv.home.online": "ONLINE",
     "drv.home.offline": "OFFLINE",
@@ -220,6 +221,21 @@ export const driverDict = {
     "drv.home.mapLight": "Peta terang",
     "drv.home.recenter": "Ke lokasiku",
     "drv.home.noGpsMap": "Lokasi belum tersedia — peta menampilkan Madiun.",
+
+    // Tab Pesan di home driver (11 Des 2026): daftar percakapan
+    // driver–penumpang (GET /drivers/me/chats); ketuk satu percakapan
+    // membuka OrderChat untuk order itu. Order selesai/batal tampil
+    // sebagai riwayat baca-saja.
+    "drv.chat.title": "Pesan",
+    "drv.chat.loading": "Memuat percakapan…",
+    "drv.chat.empty": "Belum ada percakapan.",
+    "drv.chat.emptyHint": "Chat dengan penumpang muncul di sini setelah ada order yang masuk.",
+    "drv.chat.loadError": "Daftar percakapan belum bisa dimuat.",
+    "drv.chat.back": "← Kembali ke daftar pesan",
+    "drv.chat.photoPreview": "[Foto]",
+    "drv.chat.filePreview": "[Dokumen]",
+    "drv.chat.unknownPassenger": "Penumpang",
+    "drv.chat.closedHistory": "Order sudah selesai — riwayat chat hanya bisa dibaca.",
 
     // Dokumen driver (app/driver/dokumen/page.jsx).
     "drv.docs.title": "Dokumen driver",
@@ -459,6 +475,7 @@ export const driverDict = {
 
     "drv.home.tabHome": "Home",
     "drv.home.tabEarnings": "Earnings",
+    "drv.home.tabMessages": "Messages",
     "drv.home.tabDocs": "Documents",
     "drv.home.online": "ONLINE",
     "drv.home.offline": "OFFLINE",
@@ -468,6 +485,17 @@ export const driverDict = {
     "drv.home.mapLight": "Light map",
     "drv.home.recenter": "My location",
     "drv.home.noGpsMap": "Location unavailable — map shows Madiun.",
+
+    "drv.chat.title": "Messages",
+    "drv.chat.loading": "Loading conversations…",
+    "drv.chat.empty": "No conversations yet.",
+    "drv.chat.emptyHint": "Chats with passengers appear here once an order comes in.",
+    "drv.chat.loadError": "Conversations couldn't be loaded.",
+    "drv.chat.back": "← Back to message list",
+    "drv.chat.photoPreview": "[Photo]",
+    "drv.chat.filePreview": "[Document]",
+    "drv.chat.unknownPassenger": "Passenger",
+    "drv.chat.closedHistory": "Order is finished — chat history is read-only.",
 
     // Driver documents (app/driver/dokumen/page.jsx).
     "drv.docs.title": "Driver documents",

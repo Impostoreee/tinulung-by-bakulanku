@@ -258,6 +258,33 @@ export function serializeOrderPhoto(row, orderId) {
   };
 }
 
+// Satu pesan chat -> bentuk API. Lampiran (migrasi 020) disertakan
+// bila ada: image = gambar (tampil thumbnail), file = dokumen
+// (tautan unduh); URL file lewat route /file yang memeriksa sesi.
+export function serializeChatMessage(row, orderId) {
+  if (!row) return null;
+  const out = {
+    id: row.id,
+    order_id: row.order_id ?? orderId ?? null,
+    sender_id: row.sender_id ?? null,
+    sender_role: row.sender_role ?? null,
+    message: row.message ?? "",
+    is_read: Boolean(row.is_read),
+    created_at: row.created_at ?? null,
+    attachment: null,
+  };
+  if (row.attachment_type) {
+    out.attachment = {
+      type: row.attachment_type,
+      name: row.attachment_name ?? null,
+      mime: row.attachment_mime ?? null,
+      size_bytes: row.attachment_size_bytes ?? null,
+      url: `/api/tinulung/orders/${orderId}/chat/${row.id}/file`,
+    };
+  }
+  return out;
+}
+
 export function serializeOrder(row, { admin = false, driverLocation = null, photos = null } = {}) {
   if (!row) return null;
   const snap = parseSnapshot(row);

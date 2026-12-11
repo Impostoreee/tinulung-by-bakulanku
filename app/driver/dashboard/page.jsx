@@ -153,8 +153,16 @@ export default function DriverDashboard() {
   const [loading, setLoading] = useState(false);
   const [apiDown, setApiDown] = useState(false);
   const [msg, setMsg] = useState("");
-  const [tab, setTab] = useState("beranda"); // "beranda" (peta) | "pendapatan"
+  const [tab, setTab] = useState("beranda"); // "beranda" (peta) | "pendapatan" | "pesan"
   const [mapDark, setMapDark] = useState(false);
+  // Tab Pesan: daftar percakapan driver–penumpang (GET /drivers/me/chats)
+  // + percakapan yang sedang dibuka (OrderChat untuk order itu).
+  const [chats, setChats] = useState([]);
+  const [chatsLoading, setChatsLoading] = useState(false);
+  const [chatsError, setChatsError] = useState("");
+  const [openChatOrderId, setOpenChatOrderId] = useState(null);
+  const openChat = chats.find((c) => c.order_id === openChatOrderId) || null;
+  const totalUnread = chats.reduce((n, c) => n + (c.unread_count || 0), 0);
   // Posisi driver untuk pin di peta (useMemo supaya objeknya stabil —
   // TomTomMap menggambar ulang marker tiap objek pickup berubah).
   const driverPos = useMemo(
@@ -247,6 +255,26 @@ export default function DriverDashboard() {
   useEffect(() => {
     if (driver?.id) loadAll(driver.id);
   }, [driver, loadAll]);
+
+  const loadChats = useCallback(async () => {
+    if (!driver?.id) return;
+    setChatsLoading(true);
+    setChatsError("");
+    const r = await apiFetch("/drivers/me/chats", { headers: driverHeaders() });
+    setChatsLoading(false);
+    if (r.ok) {
+      const list = Array.isArray(r.data) ? r.data : r.data?.chats || [];
+      setChats(list);
+    } else {
+      setChatsError(r.error === "unavailable" ? td("drv.dash.apiDown") : td("drv.chat.loadError"));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [driver?.id]);
+
+  // Muat daftar Pesan sekali saat driver ada (untuk lencana belum dibaca
+  // di menu bawah), dan muat ulang tiap kali tab Pesan dibuka.
+  useEffect(() => { if (driver?.id) loadChats(); }, [driver, loadChats]);
+  useEffect(() => { if (tab === "pesan" && driver?.id) loadChats(); }, [tab, driver, loadChats]);
 
   // Kirim lokasi otomatis tiap 10 detik selama trip aktif — ini yang
   // menggerakkan pin live di halaman pelanggan: server meneruskan tiap
@@ -519,7 +547,7 @@ export default function DriverDashboard() {
             )}
           </div>
         </>
-      ) : (
+      ) : tab === "pendapatan" ? (
         <div className="drv-earn">
           <h2 style={{ marginTop: 0 }}>{td("drv.dash.earningsTitle")}</h2>
           {earnings ? (
@@ -562,6 +590,64 @@ export default function DriverDashboard() {
             </div>
           ))}
         </div>
+      ) : (
+        <div className="drv-earn">
+          {openChat ? (
+            <>
+              <p style={{ marginTop: 0 }}>
+                <button type="button" className="btn btn-ghost" onClick={() => { setOpenChatOrderId(null); loadChats(); }}>
+                  {td("drv.chat.back")}
+                </button>
+              </p>
+              <h2 style={{ marginTop: "0.5rem" }}>
+                {openChat.customer_name || td("drv.chat.unknownPassenger")}
+                {openChat.service_type ? ` · ${openChat.service_type}` : ""}
+              </h2>
+              {["COMPLETED", "CANCELLED"].includes(String(openChat.status || "").toUpperCase()) && (
+                <p className="sheet-hint">{td("drv.chat.closedHistory")}</p>
+              )}
+              <OrderChat orderId={openChat.order_id} role="driver" />
+            </>
+          ) : (
+            <>
+              <h2 style={{ marginTop: 0 }}>{td("drv.chat.title")}</h2>
+              {chatsLoading && <p>{td("drv.chat.loading")}</p>}
+              {chatsError && <p>{chatsError}</p>}
+              {!chatsLoading && !chatsError && chats.length === 0 && (
+                <>
+                  <p>{td("drv.chat.empty")}</p>
+                  <p className="sheet-hint">{td("drv.chat.emptyHint")}</p>
+                </>
+              )}
+              {chats.map((c) => (
+                <button key={c.order_id} type="button" className="drv-chat-item" onClick={() => setOpenChatOrderId(c.order_id)}>
+                  <span className="drv-chat-avatar" aria-hidden="true">
+                    {((c.customer_name || "P").trim().charAt(0) || "P").toUpperCase()}
+                  </span>
+                  <span className="drv-chat-body">
+                    <span className="drv-chat-top">
+                      <strong>{c.customer_name || td("drv.chat.unknownPassenger")}</strong>
+                      <span className="drv-chat-time">{formatDateTime(c.last_at, lang)}</span>
+                    </span>
+                    <span className="drv-chat-sub">
+                      {c.service_type || ""}{c.variant ? ` · ${c.variant}` : ""} — {statusLabel(c.status, lang)}
+                    </span>
+                    <span className="drv-chat-preview">
+                      {c.last_attachment_type === "image"
+                        ? td("drv.chat.photoPreview")
+                        : c.last_attachment_type === "file"
+                          ? `${td("drv.chat.filePreview")}${c.last_attachment_name ? ` ${c.last_attachment_name}` : ""}`
+                          : (c.last_message || "")}
+                    </span>
+                  </span>
+                  {c.unread_count > 0 && (
+                    <span className="drv-chat-unread">{c.unread_count > 99 ? "99+" : c.unread_count}</span>
+                  )}
+                </button>
+              ))}
+            </>
+          )}
+        </div>
       )}
       <nav className="drv-nav">
         <button type="button" className={tab === "beranda" ? "on" : ""} onClick={() => setTab("beranda")}>
@@ -578,6 +664,15 @@ export default function DriverDashboard() {
             <circle cx="17.5" cy="14.5" r="1.4" fill="currentColor" stroke="none" />
           </svg>
           <span>{td("drv.home.tabEarnings")}</span>
+        </button>
+        <button type="button" className={tab === "pesan" ? "on" : ""} onClick={() => setTab("pesan")}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+          </svg>
+          <span>{td("drv.home.tabMessages")}</span>
+          {totalUnread > 0 && (
+            <span className="drv-nav-badge">{totalUnread > 99 ? "99+" : totalUnread}</span>
+          )}
         </button>
         <Link href="/dokumen" className="">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
