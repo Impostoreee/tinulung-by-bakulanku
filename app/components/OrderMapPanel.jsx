@@ -4,6 +4,7 @@ import TomTomMap from "./TomTomMap";
 import ServiceIcon from "./ServiceIcon";
 import { reverseGeocode } from "../lib/tomtom";
 import { useLanguage } from "./LanguageProvider";
+import { useTheme } from "./ThemeProvider";
 
 // Panel peta ala dashboard Nujek: peta TomTom full-width di atas,
 // dengan tombol mode terang/gelap (ikon bulan saja, tanpa teks) di
@@ -42,7 +43,13 @@ export default function OrderMapPanel({
   fitPadding,
 }) {
   const { t } = useLanguage();
-  const [dark, setDark] = useState(false);
+  const { theme } = useTheme();
+  // Peta mengikuti tema global (terang/malam dari Pengaturan, 11 Des 2026);
+  // tombol "Gelap" tetap ada sebagai override khusus peta saja.
+  const [dark, setDark] = useState(() => theme === "dark");
+  useEffect(() => {
+    setDark(theme === "dark");
+  }, [theme]);
   // Ikon driver online di sekitar titik jemput (ala Gojek, Andrea 11 Des
   // 09:39 WIB) — dimuat dari endpoint publik anonim, diulang tiap 20
   // detik selama panel tampil. Tanpa titik jemput, tidak ada yang dimuat.

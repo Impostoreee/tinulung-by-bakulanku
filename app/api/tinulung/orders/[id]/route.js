@@ -47,8 +47,11 @@ async function loadOrder(id) {
             d.last_location_at AS driver_last_location_at,
             d.last_bearing AS driver_last_bearing,
             d.name AS driver_name,
+            d.vehicle_type AS driver_vehicle_type,
             d.vehicle_brand AS driver_vehicle_brand,
             d.vehicle_plate AS driver_vehicle_plate,
+            d.rating_avg AS driver_rating_avg,
+            d.rating_count AS driver_rating_count,
             (SELECT d2.id FROM tinulung_driver_documents d2
                WHERE d2.driver_id = o.driver_id
                  AND d2.doc_type = 'FOTO_WAJAH'
@@ -111,7 +114,7 @@ export async function GET(request, context) {
         });
       }
     }
-    return ok({ order: serializeOrder(order, { admin, driverLocation, photos: await loadOrderPhotos(id) }) });
+    return ok({ order: serializeOrder(order, { admin, driverLocation, photos: await loadOrderPhotos(id), driverPhoto: admin || user?.role === "CUSTOMER" }) });
   } catch (err) {
     return dbErrorResponse(err, lang);
   }

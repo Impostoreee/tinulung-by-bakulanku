@@ -30,11 +30,21 @@ import { useLanguage } from "../../components/LanguageProvider";
 // (GET /api/tinulung/rides/history), fallback data lokal lama seperti
 // halaman Pesanan sebelumnya. Detail trip (peta rute + chat + SOS saat
 // trip aktif; rating saat COMPLETED) dipertahankan dari halaman lama.
-// CATATAN API: detail order tidak menyertakan nama/nomor HP driver —
-// yang tampil hanya "Driver sudah ditugaskan". Nomor HP pelanggan di
-// respons server sudah termasker.
+// CATATAN API: riwayat + detail order menyertakan identitas driver
+// untuk pelanggan (nama, jenis/merk kendaraan, plat, rating, foto wajah
+// yang sudah APPROVED) — tampil di kartu driver detail trip (Andrea
+// 11 Des 09:53 WIB). Nomor HP driver TIDAK disertakan; nomor HP pelanggan
+// di respons server sudah termasker.
 // Batalkan: POST /api/tinulung/orders/[id]/cancel (refund Saldo penuh
 // bila sudah dibayar Saldo; untuk pesanan lokal tetap logika lokal lama).
+// Alamat pendek untuk kartu alamat di atas peta trip (bagian pertama
+// sebelum koma) — supaya muat satu baris seperti contoh Gojek.
+function shortAddress(addr) {
+  if (!addr) return null;
+  const first = String(addr).split(",")[0].trim();
+  return first || null;
+}
+
 function normalizeOrder(o, source) {
   return {
     id: o.id,
@@ -61,8 +71,12 @@ function normalizeOrder(o, source) {
     scheduledAt: o.scheduled_at ?? null,
     driverAssigned: Boolean(o.driver_id),
     driverName: o.driver_name || null,
+    driverVehicleType: o.driver_vehicle_type || null,
     driverVehicleBrand: o.driver_vehicle_brand || null,
     driverVehiclePlate: o.driver_vehicle_plate || null,
+    driverRatingAvg: o.driver_rating_avg != null ? Number(o.driver_rating_avg) : null,
+    driverRatingCount: o.driver_rating_count != null ? Number(o.driver_rating_count) : null,
+    driverPhotoUrl: o.driver_photo_url || null,
     version: o.version ?? null,
   };
 }
@@ -76,6 +90,188 @@ const SERVICE_ICON = {
   "T-Shop": "tag",
   "T-Food": "food",
 };
+
+// Kartu driver yang ditugaskan (Andrea 11 Des 09:53 + 09:59 WIB, pola
+// layar trip Gojek — identitas tetap biru Tinulung, bukan hijau Gojek):
+// foto wajah + nama + rating + jenis/merk kendaraan + plat, supaya
+// pelanggan bisa mengenali driver di titik jemput. Foto hanya tampil
+// bila dokumen FOTO_WAJAH sudah APPROVED (URL dibatasi sesi di server);
+// bila belum ada, tampil avatar inisial. Rating tampil apa adanya —
+// belum ada ulasan = "Belum ada rating", bukan angka karangan.
+// asSheet: tata letak lembar bawah seperti contoh (plat besar di atas,
+// foto kotak kanan, nama + rating di bawah garis) — dipakai saat trip
+// aktif, tepat di bawah peta + banner ETA. Tanpa asSheet: kartu biasa
+// (foto kiri) untuk riwayat / trip selesai.
+const VEHICLE_TYPE_LABEL = {
+  MOTOR: "motor",
+  MOBIL: "car",
+  PICKUP: "truck",
+  VAN: "truck",
+  BOX: "truck",
+  ENGKEL: "truck",
+  CDD: "truck",
+  FUSO: "truck",
+};
+
+function DriverCard({ o, t, asSheet = false, onChat = null }) {
+  const name = o.driverName || t("dash.act.detail.driverName");
+  const typeKey = (o.driverVehicleType || "").toUpperCase();
+  const typeLabel =
+    typeKey === "MOTOR"
+      ? t("dash.act.detail.vehicleMotor")
+      : typeKey === "MOBIL"
+        ? t("dash.act.detail.vehicleCar")
+        : typeKey || "";
+  const pillLabel = o.variant === "bike_comfort" ? "Comfort" : typeLabel;
+  const vehicleLine = [typeLabel, o.driverVehicleBrand].filter(Boolean).join(" · ");
+  const ratingText =
+    o.driverRatingAvg != null
+      ? `${String(o.driverRatingAvg).replace(".", ",")} ★${o.driverRatingCount > 0 ? ` · ${t("dash.act.detail.reviews").replace("{count}", String(o.driverRatingCount))}` : ""}`
+      : t("dash.act.detail.noRating");
+  const photoSize = 56;
+  const photo = o.driverPhotoUrl ? (
+    <Image
+      src={o.driverPhotoUrl}
+      alt={name}
+      width={photoSize}
+      height={photoSize}
+      style={{ width: photoSize, height: photoSize, borderRadius: asSheet ? 12 : "50%", objectFit: "cover", flexShrink: 0 }}
+      unoptimized
+    />
+  ) : (
+    <span
+      aria-hidden="true"
+      style={{
+        width: photoSize,
+        height: photoSize,
+        borderRadius: asSheet ? 12 : "50%",
+        background: "linear-gradient(135deg, #274ba7, #1b9bff)",
+        color: "#fff",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        fontSize: "1.4rem",
+        fontWeight: 700,
+        flexShrink: 0,
+      }}
+    >
+      {name.trim().charAt(0).toUpperCase() || "D"}
+    </span>
+  );
+  if (asSheet) {
+    return (
+      <div
+        style={{
+          marginTop: "0.75rem",
+          padding: "0.5rem 0.9rem 0.75rem",
+          border: "1px solid var(--line)",
+          borderRadius: "16px",
+          background: "var(--surface, #fff)",
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: "0.5rem" }}>
+          <span aria-hidden="true" style={{ width: 40, height: 4, borderRadius: 2, background: "var(--line, #e2e8f0)" }} />
+        </div>
+        <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            {o.driverVehiclePlate && (
+              <div style={{ fontWeight: 800, fontSize: "0.95rem", letterSpacing: "0.02em" }}>
+                {o.driverVehiclePlate}
+              </div>
+            )}
+            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginTop: "0.2rem", fontSize: "0.9rem" }}>
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{vehicleLine || typeLabel}</span>
+              {pillLabel && (
+                <span
+                  style={{
+                    fontSize: "0.75rem",
+                    fontWeight: 700,
+                    padding: "0.1rem 0.5rem",
+                    borderRadius: 999,
+                    background: "#e8f0fe",
+                    color: "#274ba7",
+                    flexShrink: 0,
+                  }}
+                >
+                  {pillLabel}
+                </span>
+              )}
+            </div>
+          </div>
+          {photo}
+        </div>
+        <div style={{ height: 1, background: "var(--line, #e2e8f0)", margin: "0.6rem 0" }} />
+        <div style={{ fontSize: "0.9rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {name}
+            <span style={{ color: "var(--muted, #64748b)", marginLeft: "0.5rem" }}>
+              ★ {ratingText}
+            </span>
+          </span>
+          {onChat && (
+            <button
+              type="button"
+              onClick={onChat}
+              aria-label={t("dash.act.detail.chatDriver")}
+              title={t("dash.act.detail.chatDriver")}
+              style={{ marginLeft: "auto", width: 40, height: 40, borderRadius: "50%", border: "none", background: "#274ba7", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div
+      style={{
+        display: "flex",
+        gap: "0.75rem",
+        alignItems: "center",
+        marginTop: "0.75rem",
+        padding: "0.75rem",
+        border: "1px solid var(--line)",
+        borderRadius: "16px",
+        background: "var(--surface, #fff)",
+      }}
+    >
+      {photo}
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div style={{ fontWeight: 700, fontSize: "0.95rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {name}
+        </div>
+        <div style={{ fontSize: "0.85rem", color: "var(--muted, #64748b)", marginTop: "0.15rem" }}>
+          {ratingText}
+        </div>
+        {vehicleLine && (
+          <div style={{ fontSize: "0.85rem", marginTop: "0.15rem", display: "flex", alignItems: "center", gap: "0.35rem" }}>
+            <ServiceIcon name={VEHICLE_TYPE_LABEL[typeKey] || "motor"} size={16} />
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{vehicleLine}</span>
+          </div>
+        )}
+        {o.driverVehiclePlate && (
+          <div style={{ marginTop: "0.35rem" }}>
+            <span
+              style={{
+                display: "inline-block",
+                fontSize: "0.8rem",
+                fontWeight: 700,
+                letterSpacing: "0.04em",
+                padding: "0.2rem 0.5rem",
+                borderRadius: "8px",
+                border: "1px solid var(--line)",
+                background: "var(--surface-muted, #f1f5f9)",
+              }}
+            >
+              {o.driverVehiclePlate}
+            </span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 // Pemetaan status order ke tab (pola Gojek).
 const TAB_STATUSES = {
@@ -454,21 +650,33 @@ export default function DashboardAktivitas() {
                 )}
                 {o.catatan && <p>{t("dash.act.detail.note")}{o.catatan}</p>}
                 {o.status === "SEARCHING" && <SearchingCountdown createdAt={o.at} />}
-                {o.driverAssigned && (
-                  <p>
-                    {t("dash.act.detail.driver")}
-                    {o.driverName || o.driverVehiclePlate
-                      ? `${o.driverName || t("dash.act.detail.driverName")}${o.driverVehicleBrand ? ` · ${o.driverVehicleBrand}` : ""}${o.driverVehiclePlate ? ` · ${t("dash.act.detail.plate").replace("{plate}", o.driverVehiclePlate)}` : ""}`
-                      : t("dash.act.detail.driverAssigned")}
-                  </p>
+                {o.driverAssigned && !active && (
+                  <DriverCard o={o} t={t} />
                 )}
                 {active && (
                   <>
-                    <DriverTracker orderId={o.source === "api" ? o.id : null} pickup={pickup} dest={dest} />
-                    <div style={{ marginTop: "1rem" }}>
+                    <DriverTracker
+                      orderId={o.source === "api" ? o.id : null}
+                      pickup={pickup}
+                      dest={dest}
+                      pickupLabel={shortAddress(o.jemput)}
+                      destLabel={shortAddress(o.tujuan)}
+                      orderStatus={o.rawStatus}
+                      onBack={() => setOpenId(null)}
+                      onSos={() => document.getElementById(`sos-${o.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}
+                    />
+                    {o.driverAssigned && (
+                      <DriverCard
+                        o={o}
+                        t={t}
+                        asSheet
+                        onChat={() => document.getElementById(`chat-${o.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}
+                      />
+                    )}
+                    <div id={`chat-${o.id}`} style={{ marginTop: "1rem" }}>
                       <OrderChat orderId={o.source === "api" ? o.id : null} role="customer" />
                     </div>
-                    <div style={{ marginTop: "1rem" }}>
+                    <div id={`sos-${o.id}`} style={{ marginTop: "1rem" }}>
                       <SosButton orderId={o.source === "api" ? o.id : null} role="customer" />
                     </div>
                   </>

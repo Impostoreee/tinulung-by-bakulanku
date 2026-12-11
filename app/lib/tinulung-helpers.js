@@ -285,7 +285,7 @@ export function serializeChatMessage(row, orderId) {
   return out;
 }
 
-export function serializeOrder(row, { admin = false, driverLocation = null, photos = null } = {}) {
+export function serializeOrder(row, { admin = false, driverLocation = null, photos = null, driverPhoto = false } = {}) {
   if (!row) return null;
   const snap = parseSnapshot(row);
   return {
@@ -326,17 +326,25 @@ export function serializeOrder(row, { admin = false, driverLocation = null, phot
     status: row.status ?? null,
     driver_id: row.driver_id ?? null,
     // Identitas driver untuk penumpang (identifikasi di titik jemput):
-    // nama + merk + plat kendaraan. Bukan info pendapatan / pembagian hasil.
+    // nama + jenis/merk kendaraan + plat + rating. Bukan info pendapatan
+    // / pembagian hasil. Rating tampil apa adanya (null = belum ada ulasan).
     driver_name: row.driver_name ?? null,
+    driver_vehicle_type: row.driver_vehicle_type ?? null,
     driver_vehicle_brand: row.driver_vehicle_brand ?? null,
     driver_vehicle_plate: row.driver_vehicle_plate ?? null,
+    driver_rating_avg: row.driver_rating_avg != null ? Number(row.driver_rating_avg) : null,
+    driver_rating_count: row.driver_rating_count != null ? Number(row.driver_rating_count) : null,
     // Foto wajah driver (dokumen FOTO_WAJAH yang sudah APPROVED, terbaru)
-    // — dipakai admin di halaman order live sebagai foto profil. Hanya
-    // untuk admin: URL file dokumen hanya bisa dibuka sesi admin/pemilik
-    // dokumen (route /file menolak pelanggan), jadi pelanggan tidak
-    // mendapat URL ini. null bila belum ada foto wajah yang disetujui.
+    // — dipakai admin di halaman order live sebagai foto profil, dan
+    // pelanggan di kartu driver (identifikasi di titik jemput). URL file
+    // dokumen hanya bisa dibuka sesi admin / pemilik dokumen / pelanggan
+    // pemilik order yang ditugaskan ke driver itu (route /file memeriksa
+    // itu), jadi pelanggan lain tidak bisa membukanya walau URL-nya bocor.
+    // null bila belum ada foto wajah yang disetujui. Opsi driverPhoto
+    // diisi pemanggil (detail order + riwayat) bila pihak ini boleh
+    // melihat foto driver; admin selalu boleh.
     driver_photo_url:
-      admin && row.driver_id && row.driver_photo_document_id
+      (admin || driverPhoto) && row.driver_id && row.driver_photo_document_id
         ? `/api/tinulung/drivers/${row.driver_id}/documents/${row.driver_photo_document_id}/file`
         : null,
     // Posisi driver terakhir (diisi pemanggil via opsi driverLocation;

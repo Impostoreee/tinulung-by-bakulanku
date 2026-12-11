@@ -5,6 +5,7 @@ import { apiFetch, TRACK_POLL_MS, customerHeaders } from "../lib/tinulung-api";
 import { useTinulungRealtime } from "../lib/tinulung-realtime-client";
 import FreshnessBadge from "./FreshnessBadge";
 import { useLanguage } from "./LanguageProvider";
+import { useTheme } from "./ThemeProvider";
 
 // Live tracking driver di halaman detail trip aktif: peta TomTom
 // (MapLibre + tile TomTom, pola yang sama seperti TomTomMap) + rute
@@ -51,10 +52,25 @@ function driverInnerHtml(bearing, label) {
   return `<span title="${label || "Posisi driver"}" style="display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#16a34a;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.45)">${arrow}</span>`;
 }
 
+// Jarak lurus (haversine) untuk perkiraan waktu sampai driver —
+// 30 km/jam = 500 m/menit, konstanta yang sama dengan dispatch.
+function haversineM(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
 // Posisi driver diambil dari detail order:
 // d.driver_location = { lat, lng, updated_at, freshness, gps_age_seconds }.
-export default function DriverTracker({ orderId, pickup = null, dest = null, route = null, height = 300 }) {
+export default function DriverTracker({ orderId, pickup = null, dest = null, route = null, height = 300, pickupLabel = null, destLabel = null, orderStatus = null, onBack = null, onSos = null }) {
   const { t } = useLanguage();
+  const { theme } = useTheme();
+  const dark = theme === "dark";
   const elRef = useRef(null);
   const mapRef = useRef(null);
   const markersRef = useRef([]);
@@ -103,7 +119,8 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
           zoom: MADIUN_ZOOM,
           cooperativeGestures: true,
         });
-        map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+        // Tanpa kontrol zoom bawaan MapLibre (Andrea 11 Des 10:29 WIB):
+        // tampilan atas peta harus bersih, hanya kartu alamat.
         map.on("load", () => {
           if (cancelled) return;
           setStatus("ready");
@@ -127,6 +144,16 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Peta mengikuti tema global (terang/malam dari Pengaturan, 11 Des 2026):
+  // ganti visibility layer tile TomTom siang/malam. Tanpa tombol di peta
+  // (Andrea 11 Des 10:29 WIB minta tombol mode gelap dihapus dari layar trip).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    if (map.getLayer("tt-day")) map.setLayoutProperty("tt-day", "visibility", dark ? "none" : "visible");
+    if (map.getLayer("tt-night")) map.setLayoutProperty("tt-night", "visibility", dark ? "visible" : "none");
+  }, [dark, mapReady]);
 
   // Posisi awal + status penugasan: sekali dari detail order (update
   // berikutnya datang lewat hook realtime di atas).
@@ -245,6 +272,75 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
     return () => { if (animRef.current) cancelAnimationFrame(animRef.current); };
   }, [driverPos, mapReady]);
 
+  // Perkiraan waktu sampai driver (menit, dibulatkan ke atas, min 1):
+  // menuju jemput saat ASSIGNED, menuju tujuan saat IN_TRIP.
+  // Kecepatan asumsi 500 m/menit (30 km/jam, sama seperti dispatch).
+  const etaTarget =
+    orderStatus === "IN_TRIP" ? dest : orderStatus === "ASSIGNED" ? pickup : null;
+  const etaMinutes =
+    driverPos && etaTarget && Number.isFinite(etaTarget.lat) && Number.isFinite(etaTarget.lon)
+      ? Math.max(1, Math.ceil(haversineM(driverPos.lat, driverPos.lon, etaTarget.lat, etaTarget.lon) / 500))
+      : null;
+  // Teks banner ETA (dipulihkan 11 Des 10:14 WIB atas perintah Andrea:
+  // lingkaran bulat dihapus, banner biru yang sudah dibuat sebelumnya
+  // yang dipakai — estimasi tetap tampil saat menuju jemput DAN saat
+  // sudah bersama driver menuju tujuan).
+  const etaText =
+    orderStatus === "ARRIVED"
+      ? t("dash.tracker.arrived")
+      : orderStatus === "IN_TRIP"
+        ? etaMinutes != null
+          ? t("dash.tracker.etaDest").replace("{n}", String(etaMinutes))
+          : t("dash.tracker.onTrip")
+        : orderStatus === "ASSIGNED"
+          ? etaMinutes != null
+            ? t("dash.tracker.etaPickup").replace("{n}", String(etaMinutes))
+            : t("dash.tracker.waitingLocShort")
+          : null;
+
+  // Judul keadaan trip di bawah peta (pola contoh Gojek/Grab 11 Des 10:07 WIB).
+  const headline =
+    orderStatus === "ARRIVED"
+      ? t("dash.tracker.headlineArrived")
+      : orderStatus === "IN_TRIP"
+        ? t("dash.tracker.headlineTrip")
+        : driverPos
+          ? t("dash.tracker.headlinePickup")
+          : t("dash.tracker.headlineWaiting");
+  const subline =
+    orderStatus === "ARRIVED"
+      ? t("dash.tracker.subArrived")
+      : orderStatus === "IN_TRIP"
+        ? t("dash.tracker.subTrip")
+        : driverPos
+          ? t("dash.tracker.subPickup")
+          : t("dash.tracker.subWaiting");
+
+  // Pusatkan peta ke posisi driver (bila ada), kalau tidak ke rute.
+  function locate() {
+    const map = mapRef.current;
+    if (!map) return;
+    if (driverPos) {
+      map.panTo([driverPos.lon, driverPos.lat]);
+      map.setZoom(Math.max(map.getZoom(), 15));
+      return;
+    }
+    const pts = [];
+    if (pickup) pts.push([pickup.lon, pickup.lat]);
+    if (dest) pts.push([dest.lon, dest.lat]);
+    if (pts.length >= 2) {
+      const lons = pts.map((p) => p[0]);
+      const lats = pts.map((p) => p[1]);
+      map.fitBounds(
+        [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+        { padding: 40 }
+      );
+    } else if (pts.length === 1) {
+      map.setCenter(pts[0]);
+      map.setZoom(14);
+    }
+  }
+
   return (
     <div className="tracker-box">
       <div className="tracker-head">
@@ -262,7 +358,7 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
           <span className="badge" style={{ background: "#eef2f9", color: "#5b6b8c" }}>{t("dash.tracker.waiting")}</span>
         )}
       </div>
-      <div className="tt-map-wrap" style={{ height, marginTop: "0.75rem" }}>
+      <div className="tt-map-wrap" style={{ height, marginTop: "0.75rem", position: "relative" }}>
         <div ref={elRef} className="tt-map" style={{ height: "100%" }} />
         {status === "loading" && (
           <div className="tt-loading"><span className="tt-spinner" aria-hidden="true" />{t("dash.tracker.loadingMap")}</div>
@@ -278,19 +374,114 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
             <p>{t("dash.tracker.notConfigured")}</p>
           </div>
         )}
+        {/* Kartu alamat di atas peta (pola Gojek, Andrea 11 Des 09:59 WIB):
+            jemput + tujuan, tanpa tombol Edit — alamat tidak bisa diubah
+            saat trip sudah berjalan. Ikon panah hijau (jemput) + titik
+            oranye (tujuan) mengikuti pola fungsional kartu alamat Gojek;
+            identitas tetap biru Tinulung. */}
+        {status === "ready" && (pickupLabel || destLabel) && (
+          <div
+            style={{
+              position: "absolute", top: "0.6rem", left: "0.6rem", right: "0.6rem",
+              background: "var(--surface)", borderRadius: "16px", padding: "0.5rem 0.75rem",
+              boxShadow: "0 2px 10px rgba(0,0,0,.18)", zIndex: 5,
+            }}
+          >
+            {pickupLabel && (
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.85rem", fontWeight: 600 }}>
+                <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: "50%", background: "#16a34a", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5" /><path d="m5 12 7-7 7 7" /></svg>
+                </span>
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{pickupLabel}</span>
+              </div>
+            )}
+            {pickupLabel && destLabel && <div style={{ height: 1, background: "var(--line, #e2e8f0)", margin: "0.35rem 0 0.35rem 1.7rem" }} />}
+            {destLabel && (
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.85rem", fontWeight: 600 }}>
+                <span aria-hidden="true" style={{ width: 20, height: 20, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#f97316", border: "2px solid #fff", boxShadow: "0 0 0 2px #fed7aa" }} />
+                </span>
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{destLabel}</span>
+              </div>
+            )}
+          </div>
+        )}
+        {/* Tombol kanan peta (Andrea 11 Des 10:29 WIB): ke lokasi driver
+            + SOS (gulir ke tombol SOS) — mepet di atas banner ETA,
+            sejajar tombol kembali. Ikon mode gelap DIHAPUS supaya
+            tampilan atas bersih, hanya kartu alamat. */}
+        {status === "ready" && (
+          <div style={{ position: "absolute", bottom: etaText ? "4.2rem" : "0.6rem", right: "0.6rem", display: "flex", flexDirection: "column", gap: "0.5rem", zIndex: 5 }}>
+            <button
+              type="button"
+              onClick={locate}
+              aria-label={t("dash.tracker.locate")}
+              title={t("dash.tracker.locate")}
+              style={{ width: 44, height: 44, borderRadius: "50%", border: "none", background: "var(--surface)", boxShadow: "0 2px 8px rgba(0,0,0,.2)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#274ba7" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="8" /></svg>
+            </button>
+            {onSos && (
+              <button
+                type="button"
+                onClick={onSos}
+                aria-label={t("dash.sos.btn")}
+                title={t("dash.sos.btn")}
+                style={{ width: 44, height: 44, borderRadius: "50%", border: "none", background: "#dc2626", color: "#fff", fontSize: "0.8rem", fontWeight: 800, letterSpacing: "0.02em", boxShadow: "0 2px 8px rgba(0,0,0,.2)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
+              >
+                SOS
+              </button>
+            )}
+          </div>
+        )}
+        {/* Tombol kembali (tutup detail trip) — mepet di atas banner ETA,
+            pojok kiri bawah peta (Andrea 11 Des 10:29 WIB). */}
+        {status === "ready" && onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label={t("dash.common.back")}
+            title={t("dash.common.back")}
+            style={{ position: "absolute", left: "0.6rem", bottom: etaText ? "4.2rem" : "0.6rem", width: 44, height: 44, borderRadius: "50%", border: "none", background: "var(--surface)", boxShadow: "0 2px 8px rgba(0,0,0,.2)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", zIndex: 5 }}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1e293b" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5" /><path d="m12 19-7-7 7-7" /></svg>
+          </button>
+        )}
+        {/* Banner ETA biru Tinulung (pola Gojek, hijau diganti biru):
+            perkiraan waktu sampai driver — dihitung dari lokasi live
+            driver, bukan angka tetap. Tampil saat driver menuju jemput
+            (ASSIGNED) dan saat sudah bersama driver menuju tujuan
+            (IN_TRIP). */}
+        {status === "ready" && etaText && (
+          <div
+            style={{
+              position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 5,
+              background: "linear-gradient(135deg, #274ba7, #1b9bff)", color: "#fff",
+              display: "flex", alignItems: "center", gap: "0.6rem",
+              padding: "0.8rem 1rem", fontSize: "0.95rem", fontWeight: 600,
+            }}
+          >
+            <span aria-hidden="true" style={{ width: 30, height: 30, borderRadius: "50%", background: "rgba(255,255,255,.25)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m13 17 5-5-5-5" /><path d="m6 17 5-5-5-5" /></svg>
+            </span>
+            <span>{etaText}</span>
+          </div>
+        )}
       </div>
+      {/* Judul keadaan trip di bawah peta (pola contoh Gojek/Grab
+          11 Des 10:07 WIB) — lingkaran bulat estimasi DIHAPUS atas
+          perintah Andrea 11 Des 10:14 WIB, banner di atas yang dipakai. */}
+      {status === "ready" && orderStatus && orderStatus !== "SEARCHING" && (
+        <div style={{ textAlign: "center", marginTop: "0.75rem" }}>
+          <div style={{ fontWeight: 800, fontSize: "1.1rem" }}>{headline}</div>
+          <div style={{ fontSize: "0.9rem", color: "var(--muted, #64748b)", marginTop: "0.15rem" }}>{subline}</div>
+        </div>
+      )}
       {!driverPos && !apiDown && !driverAssigned && (
         <p className="sheet-hint" style={{ marginTop: "0.75rem" }}>{t("dash.tracker.noDriver")}</p>
       )}
       {!driverPos && !apiDown && driverAssigned && (
         <p className="sheet-hint" style={{ marginTop: "0.75rem" }}>{t("dash.tracker.waitingLoc")}</p>
-      )}
-      {driverPos && !apiDown && (
-        <p className="sheet-hint" style={{ marginTop: "0.75rem" }}>
-          {connected
-            ? t("dash.tracker.liveNote")
-            : t("dash.tracker.pollNote")}
-        </p>
       )}
       {apiDown && (
         <p className="sheet-hint" style={{ marginTop: "0.75rem" }}>{t("dash.tracker.apiDown")}</p>

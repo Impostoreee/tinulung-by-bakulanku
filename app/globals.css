@@ -6,9 +6,46 @@
   --muted: #5b6b8c;
   --bg: #f4f7fd;
   --card: #ffffff;
+  --surface: #ffffff;
+  --surface-muted: #f1f5f9;
   --line: #dfe7f5;
   --green: #16a34a;
+  color-scheme: light;
 }
+/* Tema malam (Andrea 11 Des 2026, opsi di Pengaturan Profil):
+   --surface/--surface-muted dipakai komponen lewat
+   var(--surface, #fff) sehingga mengikuti tema; permukaan lain
+   yang masih memakai #fff langsung ditimpa di blok bawah. */
+html[data-theme="dark"] {
+  --blue1: #6f9bff;
+  --blue2: #4db2ff;
+  --ink: #e8eefb;
+  --muted: #93a4c4;
+  --bg: #0a111c;
+  --card: #121e2e;
+  --surface: #121e2e;
+  --surface-muted: #1a2942;
+  --line: #22314d;
+  color-scheme: dark;
+}
+html[data-theme="dark"] .topbar,
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .sheet,
+html[data-theme="dark"] .qo-dialog,
+html[data-theme="dark"] .addr-suggest,
+html[data-theme="dark"] .addr-suggest button,
+html[data-theme="dark"] .how-steps .step,
+html[data-theme="dark"] .field input,
+html[data-theme="dark"] .field select,
+html[data-theme="dark"] .field textarea {
+  background: var(--card);
+  color: var(--ink);
+}
+html[data-theme="dark"] .btn { background: var(--surface-muted); }
+html[data-theme="dark"] .sheet-hint { background: var(--surface-muted); }
+html[data-theme="dark"] a.pf-row:hover,
+html[data-theme="dark"] button.pf-row:hover { background: var(--surface-muted); }
+html[data-theme="dark"] .pf-row-icon { color: var(--muted); }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; overscroll-behavior: none; }
 body {

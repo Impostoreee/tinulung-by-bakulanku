@@ -8,6 +8,8 @@ import ServiceIcon from "../../components/ServiceIcon";
 import { useLogout } from "../../components/AuthMenu";
 import { useLanguage } from "../../components/LanguageProvider";
 import { LanguageSheet } from "../../components/LanguageSheet";
+import { useTheme } from "../../components/ThemeProvider";
+import { ThemeSheet } from "../../components/ThemeSheet";
 import OtpBoxes from "../../components/OtpBoxes";
 
 // Halaman Profil pelanggan — pola tampilan Profil Gojek, identitas
@@ -57,7 +59,7 @@ function Row({ icon, label, href, onClick, soon, expanded, value }) {
       </span>
       <span className="pf-row-label">{label}</span>
       {value ? (
-        <span style={{ marginLeft: "auto", color: "#5b6b8c", fontSize: "0.9rem" }}>{value}</span>
+        <span style={{ marginLeft: "auto", color: "var(--muted)", fontSize: "0.9rem" }}>{value}</span>
       ) : null}
       {soon ? (
         <span className="badge-soon">{t("dash.common.soon")}</span>
@@ -98,9 +100,11 @@ function Section({ title, children }) {
 
 export default function DashboardProfil() {
   const { lang, t } = useLanguage();
+  const { theme } = useTheme();
   const router = useRouter();
   const logout = useLogout();
   const [langOpen, setLangOpen] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
   const [session, setSession] = useState(null);
   const [user, setUser] = useState(null);
   const [points, setPoints] = useState(null);
@@ -518,6 +522,12 @@ export default function DashboardProfil() {
           value={lang === "en" ? t("dash.common.english") : t("dash.common.indonesian")}
           onClick={() => setLangOpen(true)}
         />
+        <Row
+          icon="moon"
+          label={t("dash.profile.theme")}
+          value={theme === "dark" ? t("dash.theme.dark") : t("dash.theme.light")}
+          onClick={() => setThemeOpen(true)}
+        />
       </Section>
 
       <Section title={t("dash.profile.section.activity")}>
@@ -559,6 +569,7 @@ export default function DashboardProfil() {
         )}
       </Section>
       <LanguageSheet open={langOpen} onClose={() => setLangOpen(false)} />
+      <ThemeSheet open={themeOpen} onClose={() => setThemeOpen(false)} />
     </div>
   );
 }

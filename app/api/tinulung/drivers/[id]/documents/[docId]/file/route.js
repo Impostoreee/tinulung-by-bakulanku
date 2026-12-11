@@ -9,7 +9,7 @@
 import { fail, dbErrorResponse } from "../../../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../../../lib/i18n/server-errors";
-import { getDriver, isAdmin } from "../../../../../../../lib/tinulung-auth.js";
+import { getDriver, getSessionUser, isAdmin } from "../../../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../../../lib/tinulung-db.js";
 import { getDocumentFile, safeFileName } from "../../../../../../../lib/tinulung-doc-storage.js";
 
@@ -17,18 +17,39 @@ export async function GET(request, context) {
   const lang = await getServerLang();
   const { id, docId } = await context.params;
   const driver = await getDriver(request);
-  if (!await isAdmin(request) && (!driver || driver.id !== id)) {
-    return fail(serverErr(lang, "srv.driver.docs_forbidden_download"), 403, "FORBIDDEN");
+  const admin = await isAdmin(request);
+  // Pelanggan pemilik order yang ditugaskan ke driver ini boleh mengunduh
+  // foto wajah driver (identifikasi di titik jemput, Andrea 11 Des 09:53
+  // WIB) — HANYA dokumen FOTO_WAJAH yang APPROVED, dan hanya selama ada
+  // order miliknya (belum batal) dengan driver itu. Pemeriksaan jenis +
+  // status dokumen dilakukan setelah baris dokumen dibaca di bawah.
+  let customerAllowed = false;
+  if (!admin && (!driver || driver.id !== id)) {
+    const user = await getSessionUser(request);
+    if (user?.role === "CUSTOMER") {
+      const { rows } = await query(
+        `SELECT 1 FROM tinulung_orders
+          WHERE driver_id = $1 AND customer_id = $2 AND status <> 'CANCELLED' LIMIT 1`,
+        [id, user.id]
+      );
+      customerAllowed = rows.length > 0;
+    }
+    if (!customerAllowed) {
+      return fail(serverErr(lang, "srv.driver.docs_forbidden_download"), 403, "FORBIDDEN");
+    }
   }
   try {
     const { rows } = await query(
-      `SELECT id, driver_id, file_url, storage_backend, file_name, mime_type
+      `SELECT id, driver_id, doc_type, status, file_url, storage_backend, file_name, mime_type
          FROM tinulung_driver_documents
         WHERE id = $1 AND driver_id = $2 LIMIT 1`,
       [docId, id],
     );
     const doc = rows[0];
     if (!doc) return fail(serverErr(lang, "srv.driver.doc_not_found"), 404, "NOT_FOUND");
+    if (customerAllowed && (doc.doc_type !== "FOTO_WAJAH" || doc.status !== "APPROVED")) {
+      return fail(serverErr(lang, "srv.driver.docs_forbidden_download"), 403, "FORBIDDEN");
+    }
 
     if (doc.storage_backend === "db") {
       const stored = await getDocumentFile(docId);

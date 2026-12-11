@@ -9,3 +9,12 @@ export async function getServerLang() {
   const lang = store.get("tinulung-lang")?.value;
   return lang === "en" || lang === "id" ? lang : "id";
 }
+
+// Tema sisi server (11 Des 2026). Baca cookie 'tinulung-theme';
+// fallback 'light'. Dipakai layout untuk atribut data-theme di <html>
+// supaya render pertama sudah memakai tema yang dipilih pengguna.
+export async function getServerTheme() {
+  const store = await cookies();
+  const theme = store.get("tinulung-theme")?.value;
+  return theme === "dark" || theme === "light" ? theme : "light";
+}

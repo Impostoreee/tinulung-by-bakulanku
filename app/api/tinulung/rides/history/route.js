@@ -27,38 +27,51 @@ export async function GET(request) {
     const dId = params.get("driver_id");
     if (cId) {
       values.push(cId);
-      where.push(`customer_id = $${values.length}`);
+      where.push(`o.customer_id = $${values.length}`);
     }
     if (dId) {
       values.push(dId);
-      where.push(`driver_id = $${values.length}`);
+      where.push(`o.driver_id = $${values.length}`);
     }
   } else if (customer) {
     values.push(customer.id);
-    where.push(`customer_id = $${values.length}`);
+    where.push(`o.customer_id = $${values.length}`);
   } else if (driver) {
     values.push(driver.id);
-    where.push(`driver_id = $${values.length}`);
+    where.push(`o.driver_id = $${values.length}`);
   }
   if (status) {
     values.push(status.toUpperCase());
-    where.push(`status = $${values.length}`);
+    where.push(`o.status = $${values.length}`);
   }
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
   try {
     const totalRes = await query(
-      `SELECT COUNT(*)::int AS total FROM tinulung_orders ${whereSql}`,
+      `SELECT COUNT(*)::int AS total FROM tinulung_orders o ${whereSql}`,
       values,
     );
     const { rows } = await query(
-      `SELECT * FROM tinulung_orders
+      `SELECT o.*,
+              d.name AS driver_name,
+              d.vehicle_type AS driver_vehicle_type,
+              d.vehicle_brand AS driver_vehicle_brand,
+              d.vehicle_plate AS driver_vehicle_plate,
+              d.rating_avg AS driver_rating_avg,
+              d.rating_count AS driver_rating_count,
+              (SELECT d2.id FROM tinulung_driver_documents d2
+                WHERE d2.driver_id = o.driver_id
+                  AND d2.doc_type = 'FOTO_WAJAH'
+                  AND d2.status = 'APPROVED'
+                ORDER BY d2.updated_at DESC, d2.created_at DESC LIMIT 1) AS driver_photo_document_id
+         FROM tinulung_orders o
+         LEFT JOIN tinulung_drivers d ON d.id = o.driver_id
         ${whereSql}
-        ORDER BY created_at DESC
+        ORDER BY o.created_at DESC
         LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
       [...values, limit, offset],
     );
     return ok({
-      rides: rows.map((r) => serializeOrder(r, { admin })),
+      rides: rows.map((r) => serializeOrder(r, { admin, driverPhoto: true })),
       pagination: pageMeta(page, limit, totalRes.rows[0]?.total ?? 0),
     });
   } catch (err) {

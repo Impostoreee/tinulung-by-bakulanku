@@ -1187,3 +1187,14 @@ html.drv-locked body, html.drv-scroll body { position: fixed; inset: 0; width: 1
 html.drv-scroll main.content { height: 100%; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 html.drv-locked .drv-landing { height: 100dvh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 html.drv-locked .drv-sheet, html.drv-locked .drv-earn, html.drv-locked .chat-list { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+
+/* Tema malam (Andrea 11 Des 2026, opsi di Pengaturan Profil):
+   permukaan wizard & driver yang masih memakai #fff langsung. */
+html[data-theme="dark"] .qo-addr-card,
+html[data-theme="dark"] .qo-book-footer,
+html[data-theme="dark"] .qo-back-chip,
+html[data-theme="dark"] .qo-addr-add,
+html[data-theme="dark"] .qo-stop-x {
+  background: var(--card);
+  color: var(--ink);
+}

@@ -9,6 +9,7 @@ import BrandLogo from "./BrandLogo";
 import BottomNav from "./BottomNav";
 import AuthMenu from "./AuthMenu";
 import { LanguageProvider, useLanguage } from "./LanguageProvider";
+import { ThemeProvider } from "./ThemeProvider";
 
 // Kerangka aplikasi — dipindah dari app/layout.jsx (10 Des 2026)
 // supaya /masuk & /daftar bisa tampil TANPA chrome aplikasi
@@ -100,13 +101,16 @@ function AppShellInner({ nav, driverHost, children }) {
   );
 }
 
-// LanguageProvider membungkus SELURUH isi — termasuk cabang
-// BARE_ROUTES /masuk & /daftar — supaya useLanguage() tersedia
-// di semua rute (i18n Tinulung, 10 Des 2026).
-export default function AppShell({ nav, driverHost, children }) {
+// LanguageProvider + ThemeProvider membungkus SELURUH isi — termasuk
+// cabang BARE_ROUTES /masuk & /daftar — supaya useLanguage() dan
+// useTheme() tersedia di semua rute (i18n Tinulung, 10 Des 2026;
+// tema terang/malam, 11 Des 2026).
+export default function AppShell({ nav, driverHost, serverTheme = "light", children }) {
   return (
     <LanguageProvider>
-      <AppShellInner nav={nav} driverHost={driverHost}>{children}</AppShellInner>
+      <ThemeProvider serverTheme={serverTheme}>
+        <AppShellInner nav={nav} driverHost={driverHost}>{children}</AppShellInner>
+      </ThemeProvider>
     </LanguageProvider>
   );
 }
