@@ -6,6 +6,7 @@ import { apiFetch } from "../../lib/tinulung-api";
 import { useLanguage } from "../../components/LanguageProvider";
 import { merchantDict } from "../../lib/i18n/merchant";
 import OtpBoxes from "../../components/OtpBoxes";
+import { MerchantTopBar } from "../merchant-shared";
 
 // Masuk merchant Tinulung — dua cara (Batch A T Merchant,
 // 11 Des 2026), pola app/driver/masuk/page.jsx:
@@ -97,7 +98,7 @@ export default function MerchantMasuk() {
 
   return (
     <>
-      <h1>{tm("mrc.login.title")}</h1>
+      <MerchantTopBar tm={tm} title={tm("mrc.login.title")} backHref="/merchant" />
       <p className="lead">{tm("mrc.login.lead")}</p>
       <div className="drv-seg" role="tablist" aria-label={tm("mrc.login.title")}>
         <button type="button" role="tab" aria-selected={mode === "otp"} className={"drv-seg-opt" + (mode === "otp" ? " active" : "")} onClick={() => switchMode("otp")}>
@@ -132,7 +133,6 @@ export default function MerchantMasuk() {
         </form>
       )}
       <p>{tm("mrc.login.notRegistered")} <Link href="/merchant/daftar">{tm("mrc.login.registerHere")}</Link></p>
-      <p><Link href="/merchant">{tm("mrc.login.back")}</Link></p>
     </>
   );
 }

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { apiFetch } from "../../lib/tinulung-api";
 import { useLanguage } from "../../components/LanguageProvider";
 import { merchantDict } from "../../lib/i18n/merchant";
+import { MerchantTopBar } from "../merchant-shared";
 
 // Formulir pendaftaran merchant (Batch A T Merchant, 11 Des 2026).
 // POST /api/tinulung/merchants/register sebagai multipart/form-data
@@ -176,7 +177,7 @@ export default function MerchantDaftar() {
 
   return (
     <>
-      <h1>{tm("mrc.register.title")}</h1>
+      <MerchantTopBar tm={tm} title={tm("mrc.register.title")} backHref="/merchant" />
       <p className="lead">{tm("mrc.register.lead")}</p>
       <form onSubmit={submit} className="card" style={{ maxWidth: 560 }}>
         <h2 style={{ ...sectionTitle, marginTop: 0 }}>{tm("mrc.register.ownerTitle")}</h2>
@@ -229,7 +230,6 @@ export default function MerchantDaftar() {
         {error && <p>{error}</p>}
       </form>
       <p>{tm("mrc.register.alreadyRegistered")} <Link href="/merchant/masuk">{tm("mrc.register.loginHere")}</Link></p>
-      <p><Link href="/merchant">{tm("mrc.register.back")}</Link></p>
     </>
   );
 }
