@@ -4,11 +4,15 @@
 // rentang maks 90 hari, lebih -> 400).
 //   totals: { orders, completed, cancelled, revenue_platform,
 //             driver_share, app_fees }
-//   daily: [{ date, orders, completed, cancelled, revenue }]
+//   daily: [{ date, orders, completed, cancelled, revenue,
+//             app_fees, driver_share }]
 // Definisi:
 //   revenue_platform = PLATFORM net (SUM credit-debit akun PLATFORM),
 //     sama seperti overview.
-//   driver_share = SUM credit akun DRIVER_PAYABLE:* ref_type PAYMENT.
+//   driver_share = SUM credit akun DRIVER_PAYABLE:* ref_type PAYMENT
+//     (rumus yang sama dipakai totals maupun per hari, supaya konsisten
+//     dengan ubin BAGIAN DRIVER; pembalikan refund memakai ref_type
+//     REFUND sehingga tidak masuk ke angka ini).
 //   app_fees = biaya jasa aplikasi NET pada rentang (SUM credit-debit
 //     akun PLATFORM ref_type APP_FEE, dikurangi pembalikan refund
 //     idempotency refund:<id>:appfee). Sejak 11 Des 2026 pembayaran
@@ -107,7 +111,8 @@ export async function GET(request) {
                 COALESCE(o.completed, 0)::int AS completed,
                 COALESCE(o.cancelled, 0)::int AS cancelled,
                 COALESCE(p.revenue, 0)::bigint AS revenue,
-                COALESCE(f.app_fees, 0)::bigint AS app_fees
+                COALESCE(f.app_fees, 0)::bigint AS app_fees,
+                COALESCE(sh.driver_share, 0)::bigint AS driver_share
            FROM generate_series($1::date, $2::date, interval '1 day') AS gs(d)
            LEFT JOIN (
              SELECT ${DAY_KEY} AS d, COUNT(*)::int AS orders,
@@ -131,6 +136,13 @@ export async function GET(request) {
                 AND ${DAY_KEY} BETWEEN $1 AND $2
               GROUP BY d
            ) f ON f.d = gs.d::date
+           LEFT JOIN (
+             SELECT ${DAY_KEY} AS d, SUM(credit)::bigint AS driver_share
+               FROM tinulung_ledger_entries
+              WHERE account LIKE 'DRIVER_PAYABLE:%' AND ref_type = 'PAYMENT'
+                AND ${DAY_KEY} BETWEEN $1 AND $2
+              GROUP BY d
+           ) sh ON sh.d = gs.d::date
           ORDER BY gs.d`,
         [from, to],
       ),
@@ -157,6 +169,7 @@ export async function GET(request) {
         cancelled: Number(r.cancelled) || 0,
         revenue: Number(r.revenue) || 0,
         app_fees: Number(r.app_fees) || 0,
+        driver_share: Number(r.driver_share) || 0,
       })),
     });
   } catch (err) {

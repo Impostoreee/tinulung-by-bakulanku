@@ -115,6 +115,14 @@ function ReportsBody({ pin }) {
   const daily = Array.isArray(data?.daily) ? data.daily : [];
   const exportHref = `/api/tinulung/admin/reports/export?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`;
 
+  // Tanggal baris tabel mengikuti locale halaman (id: DD/MM/YYYY,
+  // en: MM/DD/YYYY) supaya konsisten dengan input tanggal di atas —
+  // beda dengan CSV yang tetap ISO supaya gampang diolah.
+  const formatDayDate = (iso) => {
+    const [y, m, d] = String(iso).split("-");
+    return lang === "en" ? `${m}/${d}/${y}` : `${d}/${m}/${y}`;
+  };
+
   return (
     <div>
       <div className="adm-page-head">
@@ -197,17 +205,19 @@ function ReportsBody({ pin }) {
                   <th>{t("adm.rep.cancelled")}</th>
                   <th>{t("adm.rep.revenue")}</th>
                   <th>{t("adm.rep.appFees")}</th>
+                  <th>{t("adm.rep.driverShare")}</th>
                 </tr>
               </thead>
               <tbody>
                 {daily.map((d) => (
                   <tr key={d.date}>
-                    <td>{d.date}</td>
+                    <td>{formatDayDate(d.date)}</td>
                     <td>{d.orders}</td>
                     <td>{d.completed}</td>
                     <td>{d.cancelled}</td>
                     <td>{rupiah(d.revenue)}</td>
                     <td>{rupiah(d.app_fees)}</td>
+                    <td>{rupiah(d.driver_share)}</td>
                   </tr>
                 ))}
               </tbody>

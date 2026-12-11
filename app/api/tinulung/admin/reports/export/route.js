@@ -2,9 +2,11 @@
 // Unduh rekap harian sebagai CSV (text/csv, attachment).
 // ?from=YYYY-MM-DD&to=YYYY-MM-DD — aturan rentang sama seperti
 // /reports/summary (default 30 hari terakhir, maks 90 hari).
-// Baris per hari (tanggal, order, selesai, batal, pendapatan,
-// biaya jasa) + baris TOTAL di akhir. Biaya jasa = entri APP_FEE
-// NET (lihat summary).
+// Baris per hari (tanggal ISO, order, selesai, batal, pendapatan,
+// biaya jasa, bagian driver) + baris TOTAL di akhir. Biaya jasa =
+// entri APP_FEE NET (lihat summary); bagian driver = SUM credit
+// DRIVER_PAYABLE ref_type PAYMENT (rumus yang sama dengan ubin).
+// Tanggal di CSV tetap ISO supaya gampang diolah (spreadsheet).
 import { fail, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
@@ -64,7 +66,8 @@ export async function GET(request) {
               COALESCE(o.completed, 0)::int AS completed,
               COALESCE(o.cancelled, 0)::int AS cancelled,
               COALESCE(p.revenue, 0)::bigint AS revenue,
-              COALESCE(f.app_fees, 0)::bigint AS app_fees
+              COALESCE(f.app_fees, 0)::bigint AS app_fees,
+              COALESCE(sh.driver_share, 0)::bigint AS driver_share
          FROM generate_series($1::date, $2::date, interval '1 day') AS gs(d)
          LEFT JOIN (
            SELECT ${DAY_KEY} AS d, COUNT(*)::int AS orders,
@@ -88,15 +91,23 @@ export async function GET(request) {
               AND ${DAY_KEY} BETWEEN $1 AND $2
             GROUP BY d
          ) f ON f.d = gs.d::date
+         LEFT JOIN (
+           SELECT ${DAY_KEY} AS d, SUM(credit)::bigint AS driver_share
+             FROM tinulung_ledger_entries
+            WHERE account LIKE 'DRIVER_PAYABLE:%' AND ref_type = 'PAYMENT'
+              AND ${DAY_KEY} BETWEEN $1 AND $2
+            GROUP BY d
+         ) sh ON sh.d = gs.d::date
         ORDER BY gs.d`,
       [from, to],
     );
-    const lines = ["Tanggal,Order,Selesai,Batal,Pendapatan (Rp),Biaya jasa (Rp)"];
+    const lines = ["Tanggal,Order,Selesai,Batal,Pendapatan (Rp),Biaya jasa (Rp),Bagian driver (Rp)"];
     let tOrders = 0;
     let tCompleted = 0;
     let tCancelled = 0;
     let tRevenue = 0;
     let tAppFees = 0;
+    let tDriverShare = 0;
     for (const r of rows) {
       const date =
         r.date instanceof Date
@@ -107,14 +118,16 @@ export async function GET(request) {
       const cancelled = Number(r.cancelled) || 0;
       const revenue = Number(r.revenue) || 0;
       const appFees = Number(r.app_fees) || 0;
+      const driverShare = Number(r.driver_share) || 0;
       tOrders += orders;
       tCompleted += completed;
       tCancelled += cancelled;
       tRevenue += revenue;
       tAppFees += appFees;
-      lines.push(`${date},${orders},${completed},${cancelled},${revenue},${appFees}`);
+      tDriverShare += driverShare;
+      lines.push(`${date},${orders},${completed},${cancelled},${revenue},${appFees},${driverShare}`);
     }
-    lines.push(`TOTAL,${tOrders},${tCompleted},${tCancelled},${tRevenue},${tAppFees}`);
+    lines.push(`TOTAL,${tOrders},${tCompleted},${tCancelled},${tRevenue},${tAppFees},${tDriverShare}`);
     const csv = lines.join("\n") + "\n";
     return new Response(csv, {
       status: 200,

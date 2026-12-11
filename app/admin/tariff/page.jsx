@@ -117,6 +117,7 @@ function TariffBody({ pin }) {
               </div>
             </div>
             <p>{t("adm.tar.surge")} <strong>{t("adm.tar.surgeValue")}</strong> · {t("adm.tar.commission")} <strong>{s.commission ?? 5}%</strong></p>
+            <p style={{ fontSize: "0.9rem", color: "#5b6b8c" }}>{t("adm.tar.commissionNote")}</p>
             <p style={{ fontSize: "0.9rem" }}>{t("adm.tar.example")} {rupiah(Math.max(base + perKm * 5, minimum))}</p>
             <button type="button" className="btn" disabled={saving === s.id || apiDown} onClick={() => save(s.id)}>
               {saving === s.id ? t("adm.common.saving") : t("adm.tar.saveBtn")}

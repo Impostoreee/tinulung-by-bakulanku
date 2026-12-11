@@ -7,7 +7,8 @@ import { orderNeedsPhotos } from "../../lib/fares";
 import { tAdmin } from "../../lib/i18n/admin";
 
 // Admin — order live + detail + filter riwayat (COMPLETED /
-// CANCELLED / ALL). GET /api/tinulung/admin/orders (default hanya
+// CANCELLED / ALL) + pencarian server-side (nama pelanggan, HP,
+// ID order). GET /api/tinulung/admin/orders (default hanya
 // order live: SEARCHING / ASSIGNED / ARRIVED / IN_TRIP).
 // Detail: GET /api/tinulung/orders/[id] (admin melihat fare snapshot
 // lengkap; halaman ini hanya menampilkan total + jarak, tanpa rincian
@@ -66,21 +67,42 @@ function OrdersBody({ pin }) {
   const [openId, setOpenId] = useState(null);
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [search, setSearch] = useState("");
+  const [queryText, setQueryText] = useState("");
 
   const isHistory = statusFilter !== "LIVE";
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    const q = statusFilter === "LIVE" ? "" : `?status=${encodeURIComponent(statusFilter)}`;
-    const r = await apiFetch(`/admin/orders${q}`, { pin });
-    setLoading(false);
+  // Muat daftar; indikator loading penuh HANYA saat muat pertama
+  // kali / ganti filter — saat mengetik/mencari, daftar lama tetap
+  // tampil supaya tidak berkedip (pola yang sama dengan Pelanggan).
+  const load = useCallback(async (q, initial = false) => {
+    if (initial) setLoading(true);
+    const params = new URLSearchParams();
+    if (statusFilter !== "LIVE") params.set("status", statusFilter);
+    if (q) params.set("search", q);
+    const qs = params.toString();
+    const r = await apiFetch(`/admin/orders${qs ? `?${qs}` : ""}`, { pin });
+    if (initial) setLoading(false);
     if (r.ok) {
       setOrders(Array.isArray(r.data) ? r.data : r.data?.orders || []);
       setApiDown(false);
     } else setApiDown(true);
   }, [pin, statusFilter]);
 
-  useEffect(() => { load(); }, [load]);
+  // Muat pertama + saat filter status berubah (pencarian yang sedang
+  // aktif ikut dibawa).
+  useEffect(() => { load(search, true); }, [load]);
+
+  // Pencarian jalan setelah pengguna berhenti mengetik 400 ms.
+  useEffect(() => {
+    const h = setTimeout(() => {
+      if (queryText !== search) {
+        setSearch(queryText);
+        load(queryText.trim());
+      }
+    }, 400);
+    return () => clearTimeout(h);
+  }, [queryText, search, load]);
 
   async function toggleDetail(o) {
     if (openId === o.id) { setOpenId(null); setDetail(null); return; }
@@ -105,9 +127,18 @@ function OrdersBody({ pin }) {
           <option value="ALL">{t("adm.ord.filter.all")}</option>
         </select>
       </div>
+      <div className="field" style={{ maxWidth: 360 }}>
+        <label>{t("adm.ord.searchLabel")}</label>
+        <input
+          type="search"
+          value={queryText}
+          onChange={(e) => setQueryText(e.target.value)}
+          placeholder={t("adm.ord.searchPh")}
+        />
+      </div>
       {loading && <p>{isHistory ? t("adm.ord.loadingHistory") : t("adm.ord.loading")}</p>}
       {apiDown && <p className="sheet-hint">{t("adm.ord.apiDown")}</p>}
-      {!loading && !apiDown && orders.length === 0 && <p>{isHistory ? t("adm.ord.emptyHistory") : t("adm.ord.empty")}</p>}
+      {!loading && !apiDown && orders.length === 0 && <p>{search ? t("adm.ord.noMatch") : isHistory ? t("adm.ord.emptyHistory") : t("adm.ord.empty")}</p>}
       {orders.map((o) => (
         <div className="card" key={o.id} style={{ marginBottom: "1rem" }}>
           <p><strong>{o.id}</strong> — {statusLabel(o.status, lang)}</p>

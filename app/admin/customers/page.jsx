@@ -105,7 +105,7 @@ function CustomersBody({ pin }) {
               <div>
                 <strong>{c.name || c.email || c.id}</strong>
                 <div className="sheet-hint">
-                  {c.phone || "—"}
+                  {c.phone || t("adm.cus.noPhone")}
                   {c.email ? ` · ${c.email}` : ""}
                 </div>
                 <div className="sheet-hint">

@@ -219,7 +219,7 @@ function OverviewBody({ pin }) {
               <p className={`adm-trend${trend.up === false ? " adm-trend--down" : ""}`}>
                 {trend.up === true ? "↗" : trend.up === false ? "↘" : ""} {trend.text}
                 {trend.note ? (
-                  <span style={{ fontSize: "0.85rem", color: "var(--muted)" }}> · {trend.note}</span>
+                  <span style={{ fontSize: "0.85rem", color: "var(--muted)" }}>{" · "}{trend.note}</span>
                 ) : null}
               </p>
             )}

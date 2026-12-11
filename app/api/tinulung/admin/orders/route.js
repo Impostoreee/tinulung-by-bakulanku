@@ -1,8 +1,11 @@
 // GET /api/tinulung/admin/orders — admin only.
 // Default: order live (SCHEDULED / SEARCHING / ASSIGNED / ARRIVED /
 // IN_TRIP). Riwayat: ?status=COMPLETED | CANCELLED (satu status
-// riwayat), atau ?status=ALL (semua order). Paginasi: ?page=&limit=
-// (default 20/halaman, terbaru dulu). Admin melihat fare_snapshot lengkap.
+// riwayat), atau ?status=ALL (semua order). Pencarian server-side:
+// ?search= cocok sebagian (ILIKE) pada nama pelanggan, nomor HP
+// pelanggan, atau ID order — jalan bersama filter status.
+// Paginasi: ?page=&limit= (default 20/halaman, terbaru dulu). Admin
+// melihat fare_snapshot lengkap.
 import { ok, fail, pagination, pageMeta, serializeOrder, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../lib/i18n/server";
 import { serverErr } from "../../../../lib/i18n/server-errors";
@@ -22,6 +25,7 @@ export async function GET(request) {
     return fail(serverErr(lang, "srv.admin.orders_status_invalid", { statuses: VALID_STATUSES.join(", ") }), 400, "INVALID_STATUS");
   }
   const { page, limit, offset } = pagination(params);
+  const search = (params.get("search") || "").trim();
   const values = [];
   // JOIN driver supaya daftar juga membawa nama + kendaraan driver
   // (serializeOrder meneruskannya bila ada di baris). `status` harus
@@ -35,6 +39,14 @@ export async function GET(request) {
   } else {
     values.push(ACTIVE_ORDER_STATUSES);
     where = `o.status = ANY ($1::text[])`;
+  }
+  // Pencarian server-side (nama pelanggan / HP pelanggan / ID order)
+  // — jalan bersama filter status; kolom customer_name + customer_phone
+  // tersimpan di tinulung_orders (denormalisasi saat order dibuat).
+  if (search) {
+    values.push(`%${search}%`);
+    const n = values.length;
+    where = `(${where}) AND (o.customer_name ILIKE $${n} OR o.customer_phone ILIKE $${n} OR o.id::text ILIKE $${n})`;
   }
   const join = `tinulung_orders o LEFT JOIN tinulung_drivers d ON d.id = o.driver_id`;
   try {
