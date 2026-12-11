@@ -356,7 +356,9 @@ export default function TDelivereDetail({
 
   // Satu sheet terbuka pada satu waktu; autoOpenSheet hanya saat
   // mount. Menutup = unmount total (overlay tidak pernah tertinggal).
-  const [openSheet, setOpenSheet] = useState(() => (autoOpenSheet ? "service" : null));
+  const [openSheet, setOpenSheet] = useState(() =>
+    autoOpenSheet && validPoint(pickup) && validPoint(destination) ? "service" : null,
+  );
   const closeSheet = useCallback(() => setOpenSheet(null), []);
 
   useEffect(() => {
@@ -402,10 +404,12 @@ export default function TDelivereDetail({
   }, [evaluated]);
   const selected = evaluated.find((v) => v.id === selectedService) || null;
 
+  const quotesPending =
+    quotesState === "loading" || quotesState === "idle" || routeState === "loading";
   const continueState = (() => {
     if (!size) return { disabled: true, label: tt("tdvdetail.continueChooseSize") };
     if (!selected) return { disabled: true, label: tt("tdvdetail.continueChooseService") };
-    if (quotesState === "loading") return { disabled: true, label: tt("tdvdetail.continueLoading") };
+    if (quotesPending) return { disabled: true, label: tt("tdvdetail.continueLoading") };
     if (quotesState === "error") return { disabled: true, label: tt("tdvdetail.continueQuoteError") };
     if (!selected.eligible || selected.total === null) {
       return { disabled: true, label: tt("tdvdetail.continueUnavailable") };
@@ -641,7 +645,11 @@ export default function TDelivereDetail({
           <button
             type="button"
             className="tdvd-selected-service"
-            onClick={() => setOpenSheet("service")}
+            onClick={() => {
+              if (!validPoint(pickup)) onEditPickup?.();
+              else if (!validPoint(destination)) onEditDestination?.();
+              else setOpenSheet("service");
+            }}
             aria-label={tt("tdvdetail.changeService")}
           >
             <span className="tdvd-selected-icon">
@@ -651,7 +659,7 @@ export default function TDelivereDetail({
               <small>{tt("tdvdetail.selectedService")}</small>
               <strong>{selected ? tt(selected.nameKey) : tt("tdvdetail.noService")}</strong>
               <span className="tdvd-selected-price">
-                {quotesState === "loading" ? (
+                {quotesPending ? (
                   <span className="tdvd-skeleton tdvd-skeleton--price" aria-label={tt("tdvdetail.quotesLoading")} />
                 ) : selected && selected.total !== null && quotesState === "ok" ? (
                   rupiah(selected.total)
@@ -683,6 +691,7 @@ export default function TDelivereDetail({
           selectedService={selectedService}
           onSelectService={onSelectService}
           quotesState={quotesState}
+          quotesPending={quotesPending}
           onRetryQuotes={onRetryQuotes}
           durationMin={durationMin}
           distanceKm={distanceKm}
@@ -784,6 +793,7 @@ function ServiceSheet({
   selectedService,
   onSelectService,
   quotesState,
+  quotesPending = false,
   onRetryQuotes,
   durationMin,
   distanceKm,
@@ -902,7 +912,7 @@ function ServiceSheet({
                 ) : null}
               </span>
               <span className="tdvd-service-price">
-                {quotesState === "loading" ? (
+                {quotesPending ? (
                   <span className="tdvd-skeleton tdvd-skeleton--price" aria-label={tt("tdvdetail.quotesLoading")} />
                 ) : v.total !== null && quotesState === "ok" ? (
                   rupiah(v.total)

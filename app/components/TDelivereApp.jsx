@@ -145,6 +145,13 @@ export default function TDelivereApp() {
     return () => { cancelled = true; };
   }, [authed]);
 
+  // Simpan draf otomatis (mekanisme localStorage yang sama) supaya
+  // reload/deploy tidak mengosongkan alamat jemput/tujuan.
+  useEffect(() => {
+    if (!pickup && !destination) return;
+    saveDraft({ pickup, destination, stops, size, recipient, codeEnabled, selectedService });
+  }, [pickup, destination, stops, size, recipient, codeEnabled, selectedService]);
+
   const pointsKey = useMemo(() => {
     if (!pickup || !destination) return "";
     return [pickup, ...stops, destination].map((p) => `${p.lat},${p.lng}`).join(":");
@@ -156,6 +163,8 @@ export default function TDelivereApp() {
     const seq = ++routeSeq.current;
     setRouteState("loading");
     setQuotesState("loading");
+    setQuotes({});
+    setFares({});
     const points = [pickup, ...stops, destination].map((p) => ({ lat: p.lat, lon: p.lng }));
     const r = await routeVia(points).catch(() => null);
     if (routeSeq.current !== seq) return;
@@ -180,7 +189,16 @@ export default function TDelivereApp() {
   }, [pickup, destination, stops]);
 
   useEffect(() => {
-    if (pointsKey) loadRouteAndQuotes();
+    if (pointsKey) {
+      loadRouteAndQuotes();
+    } else {
+      routeSeq.current += 1;
+      setRoute(null);
+      setRouteState("idle");
+      setQuotes({});
+      setFares({});
+      setQuotesState("idle");
+    }
   }, [pointsKey, loadRouteAndQuotes]);
 
   const distanceKm = route?.distanceKm ?? null;
@@ -229,14 +247,17 @@ export default function TDelivereApp() {
     if (!p) return;
     if (screen === "pickup") {
       setPickup(p);
-      if (destination) goDetail(false);
+      if (destination) goDetail(true);
       else setScreen("destination");
     } else if (screen === "stop") {
       setStops((prev) => [...prev, p].slice(0, MAX_STOPS));
       goDetail(false);
     } else {
       setDestination(p);
-      goDetail(true); // sheet layanan langsung terbuka (pratinjau)
+      // Sheet layanan langsung terbuka (pratinjau) hanya bila titik
+      // jemput sudah ada; tanpa jemput rute/harga tidak bisa dihitung.
+      if (pickup) goDetail(true);
+      else setScreen("pickup");
     }
   }
 
@@ -244,7 +265,8 @@ export default function TDelivereApp() {
     const p = placeOf(place);
     if (!p) return;
     setDestination(p);
-    goDetail(true);
+    if (pickup) goDetail(true);
+    else setScreen("pickup");
   }
 
   async function openVoucher() {
