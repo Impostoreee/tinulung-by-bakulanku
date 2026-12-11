@@ -9,7 +9,7 @@ import { driverDict } from "../../lib/i18n/driver";
 // Pendapatan dashboard driver. Driver mengisi jumlah + rekening
 // bank; permintaan diproses admin (transfer bank manual di luar
 // aplikasi, lalu admin menandai dibayar — saldo terpotong saat itu).
-// Aturan: min Rp50.000, maks = saldo saat ini, hanya satu
+// Aturan: min Rp25.000, maks = saldo saat ini, hanya satu
 // permintaan aktif (REQUESTED) dalam satu waktu.
 // API: GET/POST /drivers/me/payouts
 export default function PayoutSection() {
@@ -46,7 +46,7 @@ export default function PayoutSection() {
   }, [load]);
 
   const balance = Number(data?.balance_payable) || 0;
-  const min = Number(data?.payout_min) || 50000;
+  const min = Number(data?.payout_min) || 25000;
   const hasActive = Boolean(data?.has_active_request);
   const payouts = Array.isArray(data?.payouts) ? data.payouts : [];
 

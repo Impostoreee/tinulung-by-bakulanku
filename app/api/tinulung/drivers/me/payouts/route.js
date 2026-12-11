@@ -2,7 +2,7 @@
 //   sendiri, terbaru dulu (paginasi). POST yang sama — minta penarikan.
 // Auth: sesi DRIVER (driver_id dari sesi — anti-IDOR).
 // Aturan:
-//   - amount integer, min Rp50.000, maks = saldo DRIVER_PAYABLE saat itu
+//   - amount integer, min Rp25.000, maks = saldo DRIVER_PAYABLE saat itu
 //     (bila kurang -> 409 INSUFFICIENT).
 //   - Hanya boleh ada SATU permintaan REQUESTED aktif per driver
 //     (bila ada -> 409 HAS_ACTIVE_REQUEST).
@@ -22,7 +22,7 @@ import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { requireDriver } from "../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../lib/tinulung-db.js";
 
-export const PAYOUT_MIN = 50000;
+export const PAYOUT_MIN = 25000;
 
 function serializePayout(row) {
   if (!row) return null;
