@@ -12,6 +12,7 @@ import { requireDriver } from "../../../../../lib/tinulung-auth.js";
 import { withTransaction } from "../../../../../lib/tinulung-db.js";
 import { publishOrderEvent } from "../../../../../lib/tinulung-realtime.js";
 import { offerNextCandidate, expireStaleAttempts } from "../../../../../lib/tinulung-dispatch.js";
+import { notifyNewOffer } from "../../../../../lib/tinulung-push.js";
 
 export async function POST(request, context) {
   const lang = await getServerLang();
@@ -128,6 +129,16 @@ export async function POST(request, context) {
           version: acceptedOrder.version ?? null,
           updated_at: acceptedOrder.updated_at ?? null,
         },
+      });
+    }
+    // Tawaran diteruskan ke kandidat berikut (REJECT / TIMEOUT):
+    // kirim notifikasi push ke driver berikutnya (best-effort).
+    const nextOffer = result.data?.next_offer;
+    if (nextOffer?.driver?.id && result.data?.order) {
+      await notifyNewOffer({
+        driverId: nextOffer.driver.id,
+        order: result.data.order,
+        attempt: nextOffer.attempt,
       });
     }
     return ok(result.data);

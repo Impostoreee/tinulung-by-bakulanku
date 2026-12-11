@@ -216,6 +216,12 @@ export const serverErrorDict = {
     "srv.dispatch.order_taken": "Order sudah diambil driver lain.",
     "srv.dispatch.no_more_candidates":
       "Tidak ada kandidat lain. Order tetap SEARCHING.",
+    // ---- Push (notifikasi tawaran order, 11 Des 2026) ----
+    "srv.push.not_configured":
+      "Notifikasi push belum dikonfigurasi di server (kunci VAPID belum diisi).",
+    "srv.push.subscription_invalid":
+      "Data langganan push tidak valid (endpoint + kunci p256dh/auth wajib).",
+    "srv.push.endpoint_required": "endpoint langganan push wajib diisi.",
     // ---- Driver ----
     "srv.driver.name_required": "name wajib diisi.",
     "srv.driver.phone_invalid":
@@ -699,6 +705,12 @@ export const serverErrorDict = {
       "Order has already been taken by another driver.",
     "srv.dispatch.no_more_candidates":
       "No other candidates. Order stays SEARCHING.",
+    // ---- Push (order-offer notifications, 11 Dec 2026) ----
+    "srv.push.not_configured":
+      "Push notifications are not configured on the server (VAPID keys not set).",
+    "srv.push.subscription_invalid":
+      "Push subscription data is invalid (endpoint + p256dh/auth keys are required).",
+    "srv.push.endpoint_required": "Push subscription endpoint is required.",
     // ---- Driver ----
     "srv.driver.name_required": "name is required.",
     "srv.driver.phone_invalid":

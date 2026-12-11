@@ -10,6 +10,7 @@ import { serverErr } from "../../../lib/i18n/server-errors";
 import { requireCustomerOrDriver, getCustomer, isAdmin } from "../../../lib/tinulung-auth.js";
 import { query, withTransaction } from "../../../lib/tinulung-db.js";
 import { offerNextCandidate, OFFER_TIMEOUT_SECONDS } from "../../../lib/tinulung-dispatch.js";
+import { notifyNewOffer } from "../../../lib/tinulung-push.js";
 
 export async function POST(request) {
   const lang = await getServerLang();
@@ -19,6 +20,9 @@ export async function POST(request) {
   const orderId = body.order_id;
   if (!orderId) return fail(serverErr(lang, "srv.order.id_required"), 400, "INVALID_BODY");
   try {
+    // Baris order disimpan di luar transaksi supaya push tawaran bisa
+    // dikirim SETELAH commit (pengiriman tidak boleh menahan transaksi).
+    let offeredOrder = null;
     const result = await withTransaction(async (client) => {
       const { rows } = await client.query(
         "SELECT * FROM tinulung_orders WHERE id = $1 FOR UPDATE",
@@ -26,6 +30,7 @@ export async function POST(request) {
       );
       const order = rows[0];
       if (!order) return { error: fail(serverErr(lang, "srv.order.not_found"), 404, "NOT_FOUND") };
+      offeredOrder = order;
       const customer = await getCustomer(request);
       if (customer && order.customer_id !== customer.id && !await isAdmin(request)) {
         return { error: fail(serverErr(lang, "srv.dispatch.only_owner"), 403, "FORBIDDEN") };
@@ -63,6 +68,15 @@ export async function POST(request) {
       };
     });
     if (result.error) return result.error;
+    // Tawaran baru dibuat: kirim notifikasi push ke driver terpilih
+    // (best-effort — gagal/kunci belum diisi = diam, respons tetap ok).
+    if (result.data?.matched && result.data?.driver?.id && offeredOrder) {
+      await notifyNewOffer({
+        driverId: result.data.driver.id,
+        order: offeredOrder,
+        attempt: { id: result.data.attempt_id },
+      });
+    }
     return ok(result.data);
   } catch (err) {
     return dbErrorResponse(err, lang);
