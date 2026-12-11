@@ -115,15 +115,56 @@ function shortLabel(label) {
 // bila ada; tanpa nama jalan jatuh ke kelurahan/kecamatan lalu kota.
 // Null bila TomTom tidak memberi apa pun — pemanggil jujur memakai
 // label cadangan, tidak mengarang nama jalan.
-function streetLabel(addr) {
+// Segmen pertama freeformAddress yang masuk akal sebagai nama
+// jalan/tempat: lewati segmen yang hanya angka/kode pos atau nama
+// negara. Di Indonesia freeform biasanya "Jalan Anggrek 70,
+// Ponorogo, Jawa Timur" atau "70 Jalan Anggrek, ..." — segmen
+// pertamanya nama jalan yang dicari Andrea.
+function freeformFirstSegment(addr) {
+  const freeform = String((addr && addr.freeformAddress) || "").trim();
+  if (!freeform) return null;
+  const country = String((addr && addr.country) || "").trim().toLowerCase();
+  const segments = freeform
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .filter((s) => !/^\d[\d\s-]*$/.test(s))
+    .filter((s) => s.toLowerCase() !== country);
+  return segments[0] || null;
+}
+
+export function streetLabelFromAddress(addr) {
   if (!addr) return null;
-  const street = String(addr.streetName || "").trim();
+  const street = String(addr.streetName || addr.street || "").trim();
   if (street) {
-    const num = String(addr.streetNumber || "").trim();
+    const num = String(addr.streetNumber || addr.buildingNumber || "").trim();
+    // streetNameAndNumber dari TomTom bisa berformat "70 Jalan
+    // Anggrek" (nomor di depan); format Andrea "Jl. Anggrek
+    // No. 70" — nama jalan dulu, nomor sesudah "No.".
     return num ? `${street} No. ${num}` : street;
   }
-  const area = String(addr.municipalitySubdivision || addr.municipality || "").trim();
+  const andNumber = String(addr.streetNameAndNumber || "").trim();
+  if (andNumber) return andNumber;
+  // Tanpa field nama jalan terstruktur, JANGAN buang respons:
+  // segmen pertama freeformAddress biasanya tetap nama jalan/
+  // tempatnya. Ini rantai yang sebelumnya hilang — respons berisi
+  // freeform tetapi streetName kosong membuat label jatuh ke
+  // cadangan "Lokasi saya".
+  const first = freeformFirstSegment(addr);
+  if (first) return first;
+  const area = String(
+    addr.neighbourhood ||
+      addr.municipalitySubdivision ||
+      addr.municipality ||
+      addr.countrySubdivisionName ||
+      addr.countrySubdivision ||
+      ""
+  ).trim();
   return area || null;
+}
+
+function streetLabel(addr) {
+  return streetLabelFromAddress(addr);
 }
 
 // Jarak meter dua koordinat (haversine) — ambang perpindahan
@@ -147,6 +188,25 @@ async function fetchJson(url, timeoutMs = 12000) {
     return await res.json();
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Seperti fetchJson, tetapi status HTTP ikut dikembalikan supaya
+// kegagalan reverse geocode bisa dibedakan di konsol (403 kunci/
+// produk belum aktif, 429 kuota, 400 parameter, 0 jaringan/timeout)
+// tanpa menampilkan error teknis ke pelanggan dan tanpa mencatat
+// koordinat presisi atau API key.
+async function fetchJsonStatus(url, timeoutMs = 12000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal });
+    if (!res.ok) return { data: null, status: res.status };
+    return { data: await res.json(), status: res.status };
+  } catch {
+    return { data: null, status: 0 };
   } finally {
     clearTimeout(timer);
   }
@@ -412,24 +472,133 @@ export async function routeVia(points) {
   };
 }
 
+// Parsing respons Reverse Geocode v2 sesuai dokumentasi resmi
+// TomTom: addresses[0].address { streetName, streetNumber,
+// streetNameAndNumber, freeformAddress, municipalitySubdivision,
+// municipality, countrySubdivision, ... } dan addresses[0].position
+// berupa STRING "lat,lon" (bukan objek {lat, lon} seperti Fuzzy
+// Search — parsing lama membaca position.lat sehingga lat/lon
+// hasil reverse selalu NaN). Diekspor supaya bisa diuji dengan
+// contoh respons dokumentasi tanpa kunci TomTom.
+export function parseReverseGeocodeResponse(data, fallbackLat, fallbackLon) {
+  const entry = data && Array.isArray(data.addresses) ? data.addresses[0] : null;
+  const addr = entry && entry.address;
+  if (!addr) return null;
+  const street = streetLabel(addr);
+  const freeform = String(addr.freeformAddress || "").trim();
+  const label = freeform || street;
+  if (!label) return null;
+  let lat = Number(fallbackLat);
+  let lon = Number(fallbackLon);
+  if (typeof entry.position === "string") {
+    const [pLat, pLon] = entry.position.split(",").map(Number);
+    if (Number.isFinite(pLat) && Number.isFinite(pLon)) {
+      lat = pLat;
+      lon = pLon;
+    }
+  } else if (entry.position && typeof entry.position === "object") {
+    const pLat = Number(entry.position.lat);
+    const pLon = Number(entry.position.lon);
+    if (Number.isFinite(pLat) && Number.isFinite(pLon)) {
+      lat = pLat;
+      lon = pLon;
+    }
+  }
+  return {
+    label,
+    short: shortLabel(label),
+    street,
+    geocoded: true,
+    lat,
+    lon,
+  };
+}
+
+// Cadangan terakhir bila Reverse Geocode gagal/kosong (mis. produk
+// geocoding kunci belum aktif padahal Search jalan — saran alamat
+// wizard memakai Fuzzy Search dengan kunci yang sama): Nearby
+// Search (Search API v2) mencari tempat terdekat dari titik GPS,
+// labelnya diambil dari alamat tempat itu. Nama jalan tetap dari
+// data TomTom, tidak dikarang; jarak tempatnya dibatasi radius
+// 1 km supaya tidak menamai lokasi dengan jalan yang jauh.
+async function nearbyStreetLabel(lat, lon) {
+  const params = new URLSearchParams({
+    key: tomtomApiKey(),
+    language: "id-ID",
+    lat: String(lat),
+    lon: String(lon),
+    radius: "1000",
+    limit: "5",
+  });
+  const { data, status } = await fetchJsonStatus(
+    `https://api.tomtom.com/search/2/nearbySearch/.json?${params}`
+  );
+  const results = data && Array.isArray(data.results) ? data.results : [];
+  const sorted = results
+    .filter((r) => r && r.address)
+    .sort((a, b) => (Number(a.dist) || Infinity) - (Number(b.dist) || Infinity));
+  for (const r of sorted) {
+    const street = streetLabel(r.address);
+    const freeform = String(r.address.freeformAddress || "").trim();
+    if (street || freeform) {
+      const label = freeform || street;
+      return {
+        place: {
+          label,
+          short: shortLabel(label),
+          street,
+          geocoded: true,
+          lat: Number(lat),
+          lon: Number(lon),
+        },
+        status,
+      };
+    }
+  }
+  return { place: null, status };
+}
+
 // Balik geocoding: alamat terdekat dari satu titik peta (untuk
-// "Pilih dari peta"). Mengembalikan { label, short, lat, lon } atau null.
+// "Pilih dari peta") dan nama jalan lokasi perangkat (header
+// Beranda). Mengembalikan { label, short, street, geocoded, lat,
+// lon } atau null.
+//
+// Debug 11 Des 2026 19:33 WIB (label Beranda selalu jatuh ke
+// "Lokasi saya" padahal GPS dapat titik): endpoint, urutan lat,lon,
+// dan language=id-ID semuanya sah menurut dokumentasi resmi
+// (radius bawaan 10 km, entityType tidak dipasang), jadi kegagalan
+// ada di respons/parsing, bukan format permintaan. Perbaikan:
+// (1) parsing position string + rantai fallback label di atas;
+// (2) coba ulang sekali tanpa language (bawaan NGT) + radius
+// 500 m bila panggilan pertama gagal/kosong; (3) cadangan Nearby
+// Search; (4) status HTTP kegagalan dicatat di konsol (tanpa
+// koordinat/key) supaya penyebab berikutnya bisa dibedakan —
+// 403 = kunci/produk, 429 = kuota, 400 = parameter, 0 = jaringan.
 export async function reverseGeocode(lat, lon) {
   if (!isTomTomConfigured()) return null;
-  const params = new URLSearchParams({ key: tomtomApiKey(), language: "id-ID" });
-  const data = await fetchJson(
-    `https://api.tomtom.com/search/2/reverseGeocode/${lat},${lon}.json?${params}`
-  );
-  const addr = data && data.addresses && data.addresses[0];
-  const freeform = addr && addr.address && addr.address.freeformAddress;
-  if (!freeform) return null;
-  return {
-    label: freeform,
-    short: shortLabel(freeform),
-    street: streetLabel(addr.address),
-    lat: Number(addr.position.lat),
-    lon: Number(addr.position.lon),
-  };
+  const attempts = [
+    new URLSearchParams({ key: tomtomApiKey(), language: "id-ID" }),
+    new URLSearchParams({ key: tomtomApiKey(), radius: "500" }),
+  ];
+  let lastStatus = 0;
+  for (const params of attempts) {
+    const { data, status } = await fetchJsonStatus(
+      `https://api.tomtom.com/search/2/reverseGeocode/${lat},${lon}.json?${params}`
+    );
+    lastStatus = status;
+    const place = parseReverseGeocodeResponse(data, lat, lon);
+    if (place) return place;
+    // Respons 200 tetapi kosong: percobaan kedua (radius lebih
+    // kecil, tanpa language) masih layak dicoba sekali.
+  }
+  const nearby = await nearbyStreetLabel(lat, lon).catch(() => ({ place: null, status: 0 }));
+  if (nearby.place) return nearby.place;
+  if (typeof console !== "undefined" && console.warn) {
+    console.warn(
+      `[tinulung] reverseGeocode gagal (HTTP ${lastStatus || "jaringan"}), nearbySearch HTTP ${nearby.status || "jaringan"} — label memakai cadangan`
+    );
+  }
+  return null;
 }
 
 // Lokasi perangkat (bila diizinkan pengguna): geolokasi + balik geocoding
@@ -452,6 +621,7 @@ export async function locateMe() {
     label: "Lokasi saya",
     short: "Lokasi saya",
     street: null,
+    geocoded: false,
     lat: latitude,
     lon: longitude,
   };
@@ -490,6 +660,7 @@ export async function locatePrecise(fallbackLabel = "Lokasi saya") {
       label: place ? place.label : fallbackLabel,
       short: place ? place.short : fallbackLabel,
       street: place ? place.street : null,
+      geocoded: Boolean(place),
       lat: latitude,
       lon: longitude,
     },

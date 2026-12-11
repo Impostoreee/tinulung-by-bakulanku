@@ -109,7 +109,7 @@ export default function BerandaHome() {
   const hasLabelRef = useRef(false);
 
   function applyPlace(place, accuracy) {
-    const label = place.street || (place.short !== "Lokasi saya" ? place.short : "");
+    const label = place.street || (place.geocoded ? place.short : "");
     savePrecisePickup(place, accuracy);
     setLocAccuracy(accuracy);
     if (label) {
@@ -140,7 +140,7 @@ export default function BerandaHome() {
         applyPlace(
           place
             ? { ...place, lat: pos.lat, lon: pos.lon }
-            : { label: "Lokasi saya", short: "Lokasi saya", street: null, lat: pos.lat, lon: pos.lon },
+            : { label: "Lokasi saya", short: "Lokasi saya", street: null, geocoded: false, lat: pos.lat, lon: pos.lon },
           pos.accuracy
         );
       },

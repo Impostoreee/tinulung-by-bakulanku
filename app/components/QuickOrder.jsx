@@ -709,7 +709,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     locateMe()
       .then((p) => {
         if (!cancelled && p) {
-          setPickup(p.short);
+          setPickup(p.street || p.short);
           setPickupPlace(p);
         }
       })
@@ -746,7 +746,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
       );
       return false;
     }
-    setPickup(res.place.short);
+    setPickup(res.place.street || res.place.short);
     setPickupPlace(res.place);
     setGpsInfo({ lat: res.place.lat, lon: res.place.lon, accuracy: res.accuracy });
     // Di langkah 4 peta menggeser/zoom ke titik jemput presisi;
