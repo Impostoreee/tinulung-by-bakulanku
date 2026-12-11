@@ -999,3 +999,91 @@ html[data-theme="dark"] .wz-step4 .qo-book-footer {
   border-top-color: var(--ui-hairline); background: var(--card);
 }
 html[data-theme="dark"] .wz-map-picker { background: var(--card); }
+
+/* ---------- Perbaikan layar Pesan langkah 4 (Andrea 11 Des 2026
+   18:42 WIB, screenshot rute Ponorogo -> Madiun): kartu alamat
+   terpotong di tepi atas, ruang kosong putih besar di bawah
+   footer Pesan, pill Pesan meluber ke tepi kanan, kepala sheet
+   berdesakan.
+   Penyebab 1+2 (regresi perubahan menu bawah 18:37 WIB): aturan
+   .content { padding-bottom: 6.75rem } di ui-trip.css (di-import
+   SETELAH file ini, spesifisitas sama) menimpa padding: 0 milik
+   .content-booking, sehingga halaman wizard yang tanpa menu
+   bawah ikut mendapat ruang bawah 108px: dokumen lebih tinggi
+   dari layar, bisa digulir, kartu alamat naik terpotong status
+   bar dan muncul pita putih di bawah footer. Spesifisitas di
+   bawah sengaja lebih tinggi agar menang atas ui-trip.css;
+   halaman admin (.content-admin) tidak disentuh.
+   Penyebab 3: kelas .wz-book-btn dipakai dua tempat — tombol
+   Pesan kecil di daftar Layanan (flex: none, di atas) dan pill
+   Pesan di footer wizard; flex: none itu menimpa flex: 1 milik
+   .qo-book-btn sehingga pill selebar isi teksnya dan meluber.
+   Murni tampilan: alur, tarif, voucher, poin tidak berubah. */
+main.content.content-booking:not(.content-admin) { padding: 0; }
+
+/* Stage langkah 4 tepat satu layar: peta mengisi tengah, sheet
+   + footer menempel batas bawah, tanpa ruang kosong. */
+.wz-step4 { height: 100dvh; width: 100%; overflow: hidden; }
+
+/* Kartu alamat utuh di bawah status bar: jarak atas aman
+   safe-area + 16px, margin samping 16px; banyak pemberhentian
+   tetap tidak menelan layar (gulir di dalam kartu). */
+.wz-step4 .qo-addr-card {
+  top: calc(1rem + env(safe-area-inset-top, 0px));
+  left: 1rem; right: 1rem;
+  max-height: 42dvh; overflow-y: auto; overscroll-behavior: contain;
+}
+/* Kontrol peta sejajar tepi kanan kartu alamat (16px): tombol
+   tema di bawah kartu, zoom +/- pill 44px di kanan tengah. */
+.wz-step4 .qo-map .map-tools {
+  top: calc(1rem + env(safe-area-inset-top, 0px) + var(--qo-addr-h, 5.5rem) + .6rem);
+  right: 1rem;
+}
+.wz-step4 .qo-map .maplibregl-ctrl-top-right { right: 1rem; }
+
+/* Kepala sheet rapi ala pratinjau: drag handle di tengah atas,
+   petunjuk geser di bawahnya rata tengah dengan ruang samping
+   selebar chip kembali (48px + margin) supaya tidak bertabrakan
+   dan tidak terpotong chip; chip kembali sejajar kepala sheet. */
+.wz-step4 .qo-sheet--float { padding-top: .5rem; }
+.wz-step4 .qo-sheet-back { top: .65rem; left: 1rem; }
+.wz-step4 .qo-sheet-drag {
+  min-height: 48px; padding: .4rem 4.25rem .55rem;
+  display: flex; flex-direction: column; align-items: center;
+}
+.wz-step4 .qo-sheet-handle { margin: 0 auto; }
+.wz-step4 .qo-sheet-drag-label { text-align: center; margin-top: .35rem; }
+/* Daftar layanan ringkas: baris terakhir tidak terpotong aneh
+   di tepi bawah area gulir (napas bawah + tinggi pas 2-3 baris). */
+.wz-step4 .qo-sheet--collapsed .qo-rides {
+  max-height: 15.5rem; padding-bottom: .35rem;
+}
+
+/* Footer Pesan menempel batas bawah dalam margin 16px: chip
+   kalender + penumpang 52px sejajar, pill Pesan menyusut
+   mengisi sisa lebar (tidak meluber), label boleh membungkus,
+   panah lingkaran tetap utuh di dalam pill. */
+.wz-step4 .qo-book-footer {
+  left: 0; right: 0; bottom: 0; width: auto;
+  padding: .75rem 1rem calc(.75rem + env(safe-area-inset-bottom, 0px));
+}
+.wz-step4 .qo-book-cal { flex: none; }
+.wz-step4 .qo-book-btn.wz-book-btn {
+  flex: 1 1 0; min-width: 0; max-width: 100%;
+}
+.wz-step4 .wz-book-label { overflow-wrap: break-word; }
+.wz-step4 .qo-book-arrow { flex: none; }
+
+/* Langkah 1 + 3 (halaman penuh tanpa menu bawah): jarak aman
+   atas/bawah safe-area, margin samping 16px — pola sama agar
+   judul/tombol tidak menabrak status bar atau tepi bawah. */
+main.content.content-booking:not(.content-admin) .qo-plan,
+main.content.content-booking:not(.content-admin) .qo-schedule {
+  padding: calc(1rem + env(safe-area-inset-top, 0px)) 1rem
+    calc(1.5rem + env(safe-area-inset-bottom, 0px));
+}
+/* Pemilih titik di peta (langkah 1): bar atas tidak menabrak
+   status bar, petunjuk bawah aman dari tepi bawah layar. */
+.wz-map-picker .qo-map-picker-bar {
+  padding: calc(.6rem + env(safe-area-inset-top, 0px)) 1rem .6rem;
+}
