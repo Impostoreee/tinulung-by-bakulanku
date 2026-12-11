@@ -913,6 +913,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
       return t("order.valDistance").replace("{max}", String(svc.maxDistanceKm));
     }
     if (svcId === "dhemat") {
+      const w = Number(weightKg);
       if (!weightKg || !Number.isFinite(w) || w <= 0) return t("order.valDhematWeight");
       if (w > 5) return t("order.valDhematWeightMax");
     }

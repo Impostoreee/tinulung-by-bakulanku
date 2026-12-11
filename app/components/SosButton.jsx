@@ -8,7 +8,8 @@ import { useLanguage } from "./LanguageProvider";
 export const EMERGENCY_NUMBERS = [
   { number: "112", label: "dash.sos.num.emergency" },
   { number: "110", label: "dash.sos.num.police" },
-  { number: "118 / 119", label: "dash.sos.num.ambulance" },
+  { number: "118", label: "dash.sos.num.ambulance" },
+  { number: "119", label: "dash.sos.num.ambulance" },
 ];
 
 // Tombol darurat (SOS) di halaman trip aktif. Minta konfirmasi dulu,

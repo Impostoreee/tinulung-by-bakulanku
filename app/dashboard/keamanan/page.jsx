@@ -534,7 +534,7 @@ export default function DashboardKeamanan() {
                         <label htmlFor="kb-reset-code-0">{t("dash.security.pw.codeLabel")}</label>
                         <OtpBoxes idPrefix="kb-reset-code" value={pwCode} onChange={setPwCode} disabled={pwBusy} autoFocus />
                       </div>
-                      <button type="button" className="btn" disabled={pwBusy}>
+                      <button type="submit" className="btn" disabled={pwBusy}>
                         {t("dash.security.pw.checkCode")}
                       </button>
                     </form>
@@ -562,7 +562,7 @@ export default function DashboardKeamanan() {
                         />
                       </div>
                       <p className="pf-note">{t("dash.security.pw.rule")}</p>
-                      <button type="button" className="btn" disabled={pwBusy}>
+                      <button type="submit" className="btn" disabled={pwBusy}>
                         {t("dash.security.pw.change")}
                       </button>
                     </form>

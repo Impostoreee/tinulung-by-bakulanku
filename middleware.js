@@ -54,6 +54,7 @@ const PUBLIC_EXACT = [
   "/dashboard/masuk",
   "/dashboard/daftar",
   "/ketentuan-layanan",
+  "/kebijakan-privasi",
   "/admin",
   "/driver",
   "/driver/masuk",

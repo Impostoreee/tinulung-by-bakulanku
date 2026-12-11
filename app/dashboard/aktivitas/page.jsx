@@ -581,6 +581,27 @@ export default function DashboardAktivitas() {
     return () => { cancelled = true; };
   }, [router]);
 
+  // Status order diperbarui live (perbaikan inspeksi 11 Des 2026):
+  // selama ada order aktif/terjadwal, riwayat dimuat ulang berkala
+  // supaya banner ETA, headline, dan tab kartu mengikuti status
+  // sebenarnya (driver ditemukan / tiba / trip selesai) tanpa reload
+  // manual. Berhenti sendiri bila tidak ada order aktif.
+  const hasActiveOrder = orders.some((o) =>
+    ["SEARCHING", "ASSIGNED", "ARRIVED", "IN_TRIP", "SCHEDULED"].includes(o.status),
+  );
+  useEffect(() => {
+    if (!hasActiveOrder || !fromApi) return undefined;
+    let cancelled = false;
+    const timer = setInterval(() => {
+      apiFetch("/rides/history", { headers: customerHeaders() }).then((r) => {
+        if (cancelled || !r.ok) return;
+        const list = Array.isArray(r.data) ? r.data : r.data?.rides || r.data?.orders || [];
+        setOrders(list.map((o) => normalizeOrder(o, "api")));
+      });
+    }, 10000);
+    return () => { cancelled = true; clearInterval(timer); };
+  }, [hasActiveOrder, fromApi]);
+
   // Ganti tab: filter status kembali ke "Semua status".
   function changeTab(id) {
     setTab(id);
