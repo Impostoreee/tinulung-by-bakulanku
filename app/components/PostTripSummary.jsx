@@ -191,9 +191,9 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
       if (appFee > 0) lines.push(`${t("dash.posttrip.appFeeRow")}: ${rupiah(appFee)}`);
       if (shownTip > 0) lines.push(`${t("dash.posttrip.tipRow")}: ${rupiah(shownTip)}`);
       lines.push(`${t("dash.posttrip.totalRow")}: ${total > 0 ? rupiah(total) : "—"}`);
-      lines.push(
-        `${t("dash.posttrip.paid").replace("{method}", payMethodLabel(o.pay, t))}: ${total > 0 ? rupiah(total) : "—"}`,
-      );
+      // Baris metode bayar di struk: hanya label + metode (total sudah
+      // ada di baris Total di atas) — supaya tidak dobel titik dua.
+      lines.push(t("dash.posttrip.paid").replace("{method}", payMethodLabel(o.pay, t)));
       if (fare > 0) lines.push(`${t("dash.posttrip.pointsTitle")}: ${points} ${t("dash.posttrip.pointsUnit")}`);
       const blob = new Blob([lines.filter((l) => l !== "").join("\n") + "\n"], { type: "text/plain;charset=utf-8" });
       const url = URL.createObjectURL(blob);
