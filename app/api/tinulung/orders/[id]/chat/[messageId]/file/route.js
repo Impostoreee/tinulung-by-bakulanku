@@ -5,6 +5,9 @@
 // langsung dengan Content-Type aslinya. Gambar dikirim inline (tampil
 // sebagai thumbnail di bubble chat); dokumen dikirim sebagai attachment
 // (unduh).
+// RETENSI 24 JAM (Andrea 11 Des 2026): lampiran ikut terhapus permanen
+// 24 jam setelah order COMPLETED — lewat batas, jalur ini memicu
+// penghapusan malas dan menjawab 404 seperti file tidak ada.
 import { fail, dbErrorResponse } from "../../../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../../../lib/i18n/server-errors";
@@ -14,13 +17,18 @@ import {
   getChatAttachmentFile,
   safeFileName,
 } from "../../../../../../../lib/tinulung-doc-storage.js";
+import {
+  chatRetentionState,
+  resolveCompletedAt,
+  purgeOrderChat,
+} from "../../../../../../../lib/tinulung-chat-retention.js";
 
 export async function GET(request, context) {
   const lang = await getServerLang();
   const { id, messageId } = await context.params;
   try {
     const { rows: orderRows } = await query(
-      "SELECT id, customer_id, driver_id FROM tinulung_orders WHERE id = $1 LIMIT 1",
+      "SELECT id, customer_id, driver_id, status, updated_at FROM tinulung_orders WHERE id = $1 LIMIT 1",
       [id],
     );
     const order = orderRows[0];
@@ -33,6 +41,16 @@ export async function GET(request, context) {
         (user.role === "DRIVER" && user.driver_id && order.driver_id === user.driver_id));
     if (!allowed) {
       return fail(serverErr(lang, "srv.order.forbidden_view"), 403, "FORBIDDEN");
+    }
+    if (order.status === "COMPLETED") {
+      const completedAt = await resolveCompletedAt(query, id, order.updated_at);
+      const retention = chatRetentionState({ status: order.status, completedAt });
+      if (retention.chat_deleted) {
+        await purgeOrderChat(query, id).catch((err) =>
+          console.error("[tinulung] gagal menghapus chat kedaluwarsa order", id, err.message),
+        );
+        return fail(serverErr(lang, "srv.order.not_found"), 404, "FILE_NOT_FOUND");
+      }
     }
     const { rows } = await query(
       `SELECT id, order_id, attachment_type, attachment_name, attachment_mime

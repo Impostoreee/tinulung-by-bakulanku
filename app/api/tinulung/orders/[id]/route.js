@@ -31,12 +31,25 @@
 // dengan POST /orders/[id]/cancel, jadi refund Saldo + voucher
 // kembali berlaku juga di sini (komentar lama yang bilang tidak
 // me-refund sudah tidak sesuai kode).
+//
+// CHAT OTOMATIS DRIVER SAMPAI (Andrea 11 Des 2026): transisi
+// ASSIGNED -> ARRIVED mengirim pesan chat dari driver ke customer
+// "Saya sudah sampai di titik jemput." SEKALI per order (idempoten:
+// pesan DRIVER berteks persis itu yang sudah ada = tidak kirim lagi,
+// jadi retry/transisi ulang tidak menggandakan). Best-effort di dalam
+// transaksi yang sama lewat SAVEPOINT — gagal kirim chat tidak
+// menggagalkan transisi ARRIVED. Pesan diterbitkan sebagai event
+// realtime chat:message setelah commit, sama seperti chat manual.
+// Push ke customer TIDAK dibangun di sini: langganan push customer
+// belum ada (tinulung_push_subscriptions hanya driver + pemilik
+// merchant; tidak ada route subscribe customer) — pekerjaan terpisah.
 import {
   ok,
   fail,
   readJson,
   serializeOrder,
   serializeOrderPhoto,
+  serializeChatMessage,
   orderNeedsPhotos,
   writeStateLog,
   cancelOrderInTx,
@@ -56,6 +69,11 @@ import {
   isMerchantPendingExpired,
 } from "../../../../lib/tinulung-merchant-orders.js";
 import { checkRoleTransition } from "../../../../lib/tinulung-order-guard.js";
+import {
+  ARRIVED_AUTO_MESSAGE,
+  shouldSendArrivedAutoMessage,
+} from "../../../../lib/tinulung-chat-retention.js";
+import { moderateChatMessage } from "../../../../lib/tinulung-chat-moderation.js";
 
 async function loadOrder(id) {
   const { rows } = await query(
@@ -336,7 +354,54 @@ export async function PATCH(request, context) {
         actor_id: actor.id,
         actor_role: actor.role,
       });
-      return { data: { order: serializeOrder(updated.rows[0], { admin: await isAdmin(request) }) } };
+      // Chat otomatis driver sampai (lihat header): sekali per order,
+      // best-effort via SAVEPOINT supaya kegagalannya tidak
+      // menggagalkan transisi ARRIVED yang sudah sah.
+      let arrivedChatMessage = null;
+      const updatedOrder = updated.rows[0];
+      if (
+        order.status === "ASSIGNED" &&
+        toStatus === "ARRIVED" &&
+        updatedOrder.driver_id &&
+        updatedOrder.customer_id &&
+        moderateChatMessage(ARRIVED_AUTO_MESSAGE).ok
+      ) {
+        await client.query("SAVEPOINT arrived_auto_chat");
+        try {
+          const existing = await client.query(
+            `SELECT COUNT(*)::int AS total FROM tinulung_chat_messages
+              WHERE order_id = $1 AND sender_role = 'DRIVER' AND message = $2`,
+            [id, ARRIVED_AUTO_MESSAGE],
+          );
+          if (
+            shouldSendArrivedAutoMessage({
+              fromStatus: order.status,
+              toStatus,
+              existingAutoCount: existing.rows[0]?.total ?? 0,
+            })
+          ) {
+            const inserted = await client.query(
+              `INSERT INTO tinulung_chat_messages
+                 (order_id, sender_id, sender_role, receiver_id, message, is_read)
+               VALUES ($1, $2, 'DRIVER', $3, $4, false)
+               RETURNING id, order_id, sender_id, sender_role, message,
+                         is_read, attachment_type, attachment_name,
+                         attachment_mime, attachment_size_bytes, created_at`,
+              [id, updatedOrder.driver_id, updatedOrder.customer_id, ARRIVED_AUTO_MESSAGE],
+            );
+            arrivedChatMessage = serializeChatMessage(inserted.rows[0], id);
+          }
+          await client.query("RELEASE SAVEPOINT arrived_auto_chat");
+        } catch (err) {
+          await client.query("ROLLBACK TO SAVEPOINT arrived_auto_chat").catch(() => {});
+          await client.query("RELEASE SAVEPOINT arrived_auto_chat").catch(() => {});
+          console.error("[tinulung] gagal kirim chat otomatis sampai order", id, err.message);
+        }
+      }
+      return {
+        data: { order: serializeOrder(updated.rows[0], { admin: await isAdmin(request) }) },
+        arrivedChatMessage,
+      };
     });
     if (result.error) return result.error;
     // Transisi berhasil dicatat -> beri tahu kedua pihak lewat realtime
@@ -351,6 +416,16 @@ export async function PATCH(request, context) {
           version: changed.version ?? null,
           updated_at: changed.updated_at ?? null,
         },
+      });
+    }
+    // Pesan otomatis "sudah sampai" diteruskan ke customer lewat
+    // realtime yang sama seperti chat manual (best-effort; pesan
+    // sudah tersimpan dan terbaca lewat GET chat / polling /events).
+    if (result.arrivedChatMessage) {
+      await publishOrderEvent({
+        orderId: id,
+        event: "chat:message",
+        payload: { message: result.arrivedChatMessage },
       });
     }
     return ok(result.data);

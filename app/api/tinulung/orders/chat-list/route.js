@@ -12,6 +12,14 @@
 // klien tahu habis saat page >= total_pages. Tiebreaker o.id DESC
 // supaya urutan stabil antar halaman (tidak ada duplikat walau waktu
 // pesan terakhir sama persis).
+//
+// RETENSI 24 JAM (Andrea 11 Des 2026): percakapan order COMPLETED
+// yang sudah lewat 24 jam sejak selesai hilang dari daftar ini (nama
+// driver tidak terlihat lagi) dan baris pesannya dihapus permanen
+// secara malas saat daftar dibaca — sama seperti sisi driver, karena
+// baris yang terhapus hilang untuk kedua pihak. Sebelum terhapus,
+// item order COMPLETED membawa completed_at + chat_delete_at (ISO);
+// order aktif/batal: keduanya null.
 import {
   ok,
   pagination,
@@ -21,6 +29,12 @@ import {
 import { getServerLang } from "../../../../lib/i18n/server";
 import { requireCustomer } from "../../../../lib/tinulung-auth.js";
 import { query } from "../../../../lib/tinulung-db.js";
+import {
+  chatRetentionState,
+  purgeExpiredChats,
+  ORDER_COMPLETED_AT_SQL,
+  ORDER_CHAT_EXPIRED_SQL,
+} from "../../../../lib/tinulung-chat-retention.js";
 
 export async function GET(request) {
   const lang = await getServerLang();
@@ -30,16 +44,22 @@ export async function GET(request) {
   const params = new URL(request.url).searchParams;
   const { page, limit, offset } = pagination(params);
   try {
+    await purgeExpiredChats(query, { customerId: customer.id }).catch((err) =>
+      console.error("[tinulung] purge chat kedaluwarsa (customer) gagal", err.message),
+    );
     const totalRes = await query(
       `SELECT COUNT(DISTINCT o.id)::int AS total
          FROM tinulung_orders o
          JOIN tinulung_chat_messages m ON m.order_id = o.id
-        WHERE o.customer_id = $1`,
+        WHERE o.customer_id = $1
+          AND NOT ${ORDER_CHAT_EXPIRED_SQL}`,
       [customer.id],
     );
     const { rows } = await query(
       `SELECT o.id AS order_id, o.service_type, o.variant, o.status,
               d.name AS driver_name,
+              CASE WHEN o.status = 'COMPLETED'
+                   THEN ${ORDER_COMPLETED_AT_SQL} END AS completed_at,
               m.message AS last_message, m.created_at AS last_message_at,
               m.sender_role AS last_sender_role,
               m.attachment_type AS last_attachment_type,
@@ -56,23 +76,34 @@ export async function GET(request) {
             LIMIT 1
          ) m ON true
         WHERE o.customer_id = $1
+          AND NOT ${ORDER_CHAT_EXPIRED_SQL}
         ORDER BY m.created_at DESC, o.id DESC
         LIMIT $2 OFFSET $3`,
       [customer.id, limit, offset],
     );
+    const now = new Date();
     return ok({
-      conversations: rows.map((r) => ({
-        order_id: r.order_id,
-        service_type: r.service_type,
-        variant: r.variant,
-        status: r.status,
-        driver_name: r.driver_name,
-        last_message: r.last_message ?? "",
-        last_message_at: r.last_message_at,
-        last_sender_role: r.last_sender_role,
-        last_attachment_type: r.last_attachment_type,
-        unread_count: r.unread_count ?? 0,
-      })),
+      conversations: rows.map((r) => {
+        const retention = chatRetentionState({
+          status: r.status,
+          completedAt: r.completed_at,
+          now,
+        });
+        return {
+          order_id: r.order_id,
+          service_type: r.service_type,
+          variant: r.variant,
+          status: r.status,
+          driver_name: r.driver_name,
+          completed_at: retention.completed_at,
+          chat_delete_at: retention.chat_delete_at,
+          last_message: r.last_message ?? "",
+          last_message_at: r.last_message_at,
+          last_sender_role: r.last_sender_role,
+          last_attachment_type: r.last_attachment_type,
+          unread_count: r.unread_count ?? 0,
+        };
+      }),
       pagination: pageMeta(page, limit, totalRes.rows[0]?.total ?? 0),
     });
   } catch (err) {

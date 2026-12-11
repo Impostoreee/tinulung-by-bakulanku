@@ -6,6 +6,14 @@
 // chat_closed: true), karena daftar Pesan driver menautkan riwayat.
 // Pesan yang dibaca penerima ditandai is_read = true saat GET.
 //
+// RETENSI 24 JAM (Andrea 11 Des 2026): 24 jam setelah order COMPLETED
+// seluruh pesan + lampiran order itu dihapus permanen. GET yang
+// melewati batas memicu penghapusan malas itu lalu mengembalikan
+// riwayat kosong + chat_deleted: true (berlaku driver & customer).
+// Sebelum terhapus, respons order COMPLETED membawa completed_at +
+// chat_delete_at (ISO) untuk penanda sisa waktu di UI; order
+// aktif/batal: keduanya null, chat_deleted false.
+//
 // LAMPIRAN (migrasi 020): POST menerima JSON (teks saja, seperti dulu)
 // atau multipart/form-data (teks + file, atau file saja). Jenis file:
 // gambar JPG/PNG/WebP + dokumen PDF, maks 5 MB (validator dokumen
@@ -37,6 +45,11 @@ import {
   saveChatAttachmentFile,
 } from "../../../../../lib/tinulung-doc-storage.js";
 import { moderateChatMessage } from "../../../../../lib/tinulung-chat-moderation.js";
+import {
+  chatRetentionState,
+  resolveCompletedAt,
+  purgeOrderChat,
+} from "../../../../../lib/tinulung-chat-retention.js";
 
 const CHAT_ACTIVE_STATUSES = ["ASSIGNED", "ARRIVED", "IN_TRIP"];
 
@@ -76,6 +89,33 @@ export async function GET(request, context) {
     if (authz.error) return authz.error;
     const { order, sender } = authz;
     const chatClosed = !CHAT_ACTIVE_STATUSES.includes(order.status);
+    // Retensi 24 jam: hanya order COMPLETED. Lewat batas -> hapus
+    // permanen sekarang (pesan + lampiran + event chat) dan kembalikan
+    // riwayat kosong; respons kosong tetap dikembalikan walau
+    // penghapusan fisik gagal (privasi tidak menunggu DB).
+    let retention = chatRetentionState({ status: order.status });
+    if (order.status === "COMPLETED") {
+      const completedAt = await resolveCompletedAt(query, id, order.updated_at);
+      retention = chatRetentionState({ status: order.status, completedAt });
+      if (retention.chat_deleted) {
+        await purgeOrderChat(query, id).catch((err) =>
+          console.error("[tinulung] gagal menghapus chat kedaluwarsa order", id, err.message),
+        );
+        return ok({
+          order_id: id,
+          chat_closed: true,
+          chat_deleted: true,
+          completed_at: retention.completed_at,
+          chat_delete_at: retention.chat_delete_at,
+          realtime: realtimeEnabled() ? "pusher" : "polling",
+          realtime_note: realtimeEnabled()
+            ? serverErr(lang, "srv.chat.realtime_on")
+            : serverErr(lang, "srv.chat.realtime_off"),
+          messages: [],
+          pagination: pageMeta(page, limit, 0),
+        });
+      }
+    }
     // Pesan yang ditujukan ke pembaca ditandai sudah dibaca — supaya
     // jumlah belum dibaca di daftar Pesan driver bisa berkurang.
     await query(
@@ -100,6 +140,9 @@ export async function GET(request, context) {
     return ok({
       order_id: id,
       chat_closed: chatClosed,
+      chat_deleted: false,
+      completed_at: retention.completed_at,
+      chat_delete_at: retention.chat_delete_at,
       realtime: realtimeEnabled() ? "pusher" : "polling",
       realtime_note: realtimeEnabled()
         ? serverErr(lang, "srv.chat.realtime_on")

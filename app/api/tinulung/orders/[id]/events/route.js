@@ -13,6 +13,12 @@
 // dari snapshot — endpoint tetap berguna.
 // driver_location untuk pelanggan hanya saat trip aktif
 // (ASSIGNED/ARRIVED/IN_TRIP); driver/admin selalu (bila ada).
+//
+// RETENSI 24 JAM (Andrea 11 Des 2026): payload event chat:message di
+// outbox memuat isi pesan, jadi jalur ini ikut menegakkan batas 24 jam
+// setelah COMPLETED — lewat batas, chat order dihapus permanen
+// (termasuk event chat-nya) dan event chat:message tidak pernah
+// dikembalikan lagi. Respons membawa chat_deleted + chat_delete_at.
 import {
   ok,
   fail,
@@ -26,6 +32,11 @@ import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { requireCustomerOrDriver, getSessionUser } from "../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../lib/tinulung-db.js";
 import { realtimeEnabled } from "../../../../../lib/tinulung-realtime.js";
+import {
+  chatRetentionState,
+  resolveCompletedAt,
+  purgeOrderChat,
+} from "../../../../../lib/tinulung-chat-retention.js";
 
 function parsePayload(raw) {
   if (raw == null) return {};
@@ -64,6 +75,18 @@ export async function GET(request, context) {
     const party = authorizeOrderParty(user, order);
     if (!party.allowed) {
       return fail(serverErr(lang, "srv.order.forbidden_view"), 403, "FORBIDDEN");
+    }
+
+    // Retensi chat 24 jam setelah COMPLETED (lihat header).
+    let retention = chatRetentionState({ status: order.status });
+    if (order.status === "COMPLETED") {
+      const completedAt = await resolveCompletedAt(query, id, order.updated_at);
+      retention = chatRetentionState({ status: order.status, completedAt });
+      if (retention.chat_deleted) {
+        await purgeOrderChat(query, id).catch((err) =>
+          console.error("[tinulung] gagal menghapus chat kedaluwarsa order", id, err.message),
+        );
+      }
     }
 
     const isAdmin = user?.role === "ADMIN";
@@ -134,9 +157,18 @@ export async function GET(request, context) {
       }));
     }
 
+    // Saringan pertahanan: walau penghapusan fisik gagal, isi chat
+    // yang sudah lewat batas tidak pernah keluar lewat jalur ini.
+    if (retention.chat_deleted) {
+      events = events.filter((ev) => ev.event !== "chat:message");
+    }
+
     return ok({
       order_id: id,
       status: order.status,
+      chat_deleted: retention.chat_deleted,
+      completed_at: retention.completed_at,
+      chat_delete_at: retention.chat_delete_at,
       version: order.version ?? null,
       updated_at: order.updated_at ?? null,
       driver_location: driverLocation,
