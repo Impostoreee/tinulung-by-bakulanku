@@ -37,9 +37,15 @@ async function findEligibleDrivers(client, orderId, serviceKey) {
   // Jenis kendaraan per layanan (Andrea 11 Des 2026): T-Delivere besar
   // hanya ke driver dengan kendaraan sejenis (Pickup/Box/Van/Engkel/
   // CDD/Fuso); Delivere Motor/Mobil/Hemat ke MOTOR/MOBIL sejenis.
-  // Layanan penumpang tanpa filter kendaraan (aturan lama). null =
-  // tanpa filter.
+  // T-Car: Mobil Hemat ke semua driver MOBIL (Biasa + XL), Mobil XL
+  // HANYA ke driver MOBIL + vehicle_category 'xl' (kelas mobil, 11 Des
+  // 2026 — pola sama seperti T-Bike Comfort di atas). T-Bike biasa ke
+  // semua driver MOTOR. null = tanpa filter.
   const SERVICE_VEHICLE_TYPES = {
+    motor: ["MOTOR"],
+    bike_comfort: ["MOTOR"],
+    hemat: ["MOBIL"],
+    xl: ["MOBIL"],
     dmotor: ["MOTOR"],
     dmobil: ["MOBIL"],
     dhemt: ["MOTOR"],
@@ -51,6 +57,7 @@ async function findEligibleDrivers(client, orderId, serviceKey) {
     dfuso: ["FUSO"],
   };
   const comfortOnly = serviceKey === "bike_comfort";
+  const xlOnly = serviceKey === "xl";
   const vehicleTypes = SERVICE_VEHICLE_TYPES[serviceKey] ?? null;
   const { rows } = await client.query(
     `SELECT d.id, d.name, d.vehicle_type, d.vehicle_brand, d.vehicle_plate,
@@ -62,6 +69,7 @@ async function findEligibleDrivers(client, orderId, serviceKey) {
         AND d.last_lat IS NOT NULL AND d.last_lng IS NOT NULL
         AND d.last_location_at >= now() - interval '${GPS_FRESH_SECONDS} seconds'
         AND ($2::boolean IS FALSE OR (d.vehicle_type = 'MOTOR' AND d.vehicle_category = 'comfort'))
+        AND ($6::boolean IS FALSE OR (d.vehicle_type = 'MOBIL' AND d.vehicle_category = 'xl'))
         AND ($5::text[] IS NULL OR d.vehicle_type = ANY ($5::text[]))
         AND NOT EXISTS (
           SELECT 1 FROM tinulung_orders o
@@ -83,7 +91,7 @@ async function findEligibleDrivers(client, orderId, serviceKey) {
             AND latest.status = 'APPROVED'
             AND (latest.expires_at IS NULL OR latest.expires_at > now())
         ) = $4`,
-    [orderId, comfortOnly, REQUIRED_DOCS, REQUIRED_DOCS.length, vehicleTypes],
+    [orderId, comfortOnly, REQUIRED_DOCS, REQUIRED_DOCS.length, vehicleTypes, xlOnly],
   );
   return rows;
 }

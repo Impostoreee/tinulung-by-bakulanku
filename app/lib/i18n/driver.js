@@ -87,6 +87,12 @@ export const driverDict = {
     "drv.register.comfort": "Motor besar (Comfort)",
     "drv.register.comfortHint":
       "Motor besar: NMAX, PCX, Aerox, ADV, Vario 160, dan sekelasnya. Driver Comfort bisa mengambil order T-Bike Comfort.",
+    // Kelas mobil Biasa/XL (11 Des 2026, Andrea): hanya bila kendaraan Mobil.
+    "drv.register.carClass": "Kelas mobil",
+    "drv.register.carStandard": "Mobil Biasa",
+    "drv.register.carXl": "Mobil XL",
+    "drv.register.carClassHint":
+      "Mobil XL: kabin lebih lega, maks. 6 penumpang. Driver XL bisa mengambil order Mobil Hemat dan Mobil XL; Mobil Biasa hanya order Mobil Hemat.",
     "drv.register.brand": "Merk & tipe kendaraan",
     "drv.register.brandPh": "cth. Honda Vario 160",
     "drv.register.plate": "Plat nomor",
@@ -187,6 +193,7 @@ export const driverDict = {
     "drv.dash.vehicle": "Kendaraan",
     "drv.dash.plate": "Plat",
     "drv.dash.comfortTag": "Motor besar (Comfort)",
+    "drv.dash.xlTag": "Mobil XL",
     "drv.dash.loading": "Memuat dashboard…",
     "drv.dash.apiDown":
       "Dashboard belum tersambung — layanan driver belum aktif. Data di bawah ini akan muncul begitu layanan berjalan.",
@@ -570,6 +577,12 @@ export const driverDict = {
     "drv.register.comfort": "Big motorbike (Comfort)",
     "drv.register.comfortHint":
       "Big motorbikes: NMAX, PCX, Aerox, ADV, Vario 160, and similar. Comfort drivers can take T-Bike Comfort orders.",
+    // Car class Standard/XL (11 Dec 2026): only when the vehicle is a car.
+    "drv.register.carClass": "Car class",
+    "drv.register.carStandard": "Standard car",
+    "drv.register.carXl": "XL car",
+    "drv.register.carClassHint":
+      "XL car: roomier cabin, up to 6 passengers. XL drivers can take both Mobil Hemat and Mobil XL orders; standard cars only take Mobil Hemat orders.",
     "drv.register.brand": "Vehicle brand & model",
     "drv.register.brandPh": "e.g. Honda Vario 160",
     "drv.register.plate": "Plate number",
@@ -671,6 +684,7 @@ export const driverDict = {
     "drv.dash.vehicle": "Vehicle",
     "drv.dash.plate": "Plate",
     "drv.dash.comfortTag": "Big motorbike (Comfort)",
+    "drv.dash.xlTag": "XL car",
     "drv.dash.loading": "Loading dashboard…",
     "drv.dash.apiDown":
       "Dashboard isn't connected yet — the driver service isn't active. The data below will appear once the service is running.",

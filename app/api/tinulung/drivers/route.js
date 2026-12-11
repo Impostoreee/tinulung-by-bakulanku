@@ -21,10 +21,12 @@ import { hasRecentVerifiedOtp, consumeVerifiedOtp } from "../../../lib/tinulung-
 import { query } from "../../../lib/tinulung-db.js";
 
 const VEHICLE_TYPES = ["MOTOR", "MOBIL", "PICKUP", "VAN", "BOX", "ENGKEL", "CDD", "FUSO"];
-// Kategori kendaraan: 'standard' (semua kendaraan) atau 'comfort'
-// (motor besar: NMAX, PCX, Aerox, ADV, Vario 160, dsb.). Comfort hanya
-// untuk MOTOR — T-Bike Comfort hanya didispatch ke driver MOTOR + comfort.
-const VEHICLE_CATEGORIES = ["standard", "comfort"];
+// Kategori kendaraan: 'standard' (semua kendaraan), 'comfort' (motor
+// besar: NMAX, PCX, Aerox, ADV, Vario 160, dsb. — hanya MOTOR),
+// 'xl' (Mobil XL, maks. 6 penumpang — hanya MOBIL, 11 Des 2026).
+// T-Bike Comfort hanya didispatch ke driver MOTOR + comfort; T-Car
+// Mobil XL hanya ke driver MOBIL + xl; Mobil Hemat ke semua MOBIL.
+const VEHICLE_CATEGORIES = ["standard", "comfort", "xl"];
 
 export async function POST(request) {
   const lang = await getServerLang();
@@ -49,6 +51,9 @@ export async function POST(request) {
   }
   if (vehicleCategory === "comfort" && vehicleType !== "MOTOR") {
     return fail(serverErr(lang, "srv.driver.comfort_motor_only"), 400, "INVALID_VEHICLE");
+  }
+  if (vehicleCategory === "xl" && vehicleType !== "MOBIL") {
+    return fail(serverErr(lang, "srv.driver.xl_car_only"), 400, "INVALID_VEHICLE");
   }
   if (!vehicleBrand || !vehiclePlate) {
     return fail(serverErr(lang, "srv.driver.vehicle_required"), 400, "INVALID_VEHICLE");

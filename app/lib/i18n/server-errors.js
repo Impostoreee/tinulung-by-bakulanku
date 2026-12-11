@@ -223,9 +223,11 @@ export const serverErrorDict = {
     "srv.driver.email_invalid": "email tidak valid.",
     "srv.driver.vehicle_type": "vehicle_type harus MOTOR, MOBIL, PICKUP, VAN, BOX, ENGKEL, CDD, atau FUSO.",
     "srv.driver.vehicle_category":
-      "vehicle_category harus standard atau comfort.",
+      "vehicle_category harus standard, comfort, atau xl.",
     "srv.driver.comfort_motor_only":
       "Kategori comfort hanya untuk motor besar (vehicle_type MOTOR).",
+    "srv.driver.xl_car_only":
+      "Kategori XL hanya untuk mobil (vehicle_type MOBIL).",
     "srv.driver.vehicle_required":
       "vehicle_brand dan vehicle_plate wajib diisi.",
     "srv.driver.phone_duplicate":
@@ -673,9 +675,11 @@ export const serverErrorDict = {
     "srv.driver.email_invalid": "email is not valid.",
     "srv.driver.vehicle_type": "vehicle_type must be MOTOR, MOBIL, PICKUP, VAN, BOX, ENGKEL, CDD, or FUSO.",
     "srv.driver.vehicle_category":
-      "vehicle_category must be standard or comfort.",
+      "vehicle_category must be standard, comfort, or xl.",
     "srv.driver.comfort_motor_only":
       "The comfort category is only for big bikes (vehicle_type MOTOR).",
+    "srv.driver.xl_car_only":
+      "The XL category is only for cars (vehicle_type MOBIL).",
     "srv.driver.vehicle_required":
       "vehicle_brand and vehicle_plate are required.",
     "srv.driver.phone_duplicate":

@@ -849,6 +849,7 @@ export default function DriverDashboard() {
                     {td("drv.dash.vehicle")}: {profile.vehicle_brand || "—"}
                     {profile.vehicle_plate ? ` · ${td("drv.dash.plate")} ${profile.vehicle_plate}` : ""}
                     {profile.vehicle_category === "comfort" ? ` · ${td("drv.dash.comfortTag")}` : ""}
+                    {profile.vehicle_category === "xl" ? ` · ${td("drv.dash.xlTag")}` : ""}
                   </p>
                 )}
                 {earnings && (

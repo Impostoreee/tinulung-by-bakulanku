@@ -88,6 +88,13 @@ export default function DriverDaftar() {
 
   function set(k, v) { setForm((f) => ({ ...f, [k]: v })); }
 
+  // Ganti jenis kendaraan: reset kategori ke 'standard' supaya nilai
+  // lama (mis. 'comfort' dari MOTOR) tidak terbawa ke MOBIL, atau
+  // sebaliknya — server menolak kategori yang tidak cocok (400).
+  function setVehicleType(t) {
+    setForm((f) => ({ ...f, vehicle_type: t, vehicle_category: "standard" }));
+  }
+
   function validPhone(p) {
     // +62 / 62 / 08… → normalisasi ke +62…
     const d = p.replace(/[^0-9]/g, "");
@@ -128,7 +135,9 @@ export default function DriverDaftar() {
         phone,
         email: form.email.trim() || null,
         vehicle_type: form.vehicle_type,
-        vehicle_category: form.vehicle_type === "MOTOR" ? form.vehicle_category : "standard",
+        // Kategori dipakai ulang per jenis: MOTOR → standard/comfort,
+        // MOBIL → standard (Biasa)/xl (XL); lainnya selalu standard.
+        vehicle_category: form.vehicle_type === "MOTOR" || form.vehicle_type === "MOBIL" ? form.vehicle_category : "standard",
         vehicle_brand: form.vehicle_brand.trim(),
         vehicle_plate: form.plate.trim().toUpperCase(),
         password: form.password,
@@ -185,16 +194,32 @@ export default function DriverDaftar() {
         <div className="field"><label>{td("drv.register.email")}</label><input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} placeholder="nama@email.com" /></div>
         <div className="field"><label>{td("drv.register.password")}</label><input type="password" value={form.password} onChange={(e) => set("password", e.target.value)} autoComplete="new-password" /><small style={{ color: "#5b6b8c" }}>{td("drv.register.passwordHint")}</small></div>
         <div className="field"><label>{td("drv.register.passwordConfirm")}</label><input type="password" value={form.passwordConfirm} onChange={(e) => set("passwordConfirm", e.target.value)} autoComplete="new-password" /></div>
+        {/* Jenis kendaraan — dropdown (11 Des 2026, Andrea: "biar rapi"),
+            menggantikan chip-chip Motor/Mobil/Pickup/Van/Box/Engkel/CDD/Fuso. */}
         <div className="field">
           <label>{td("drv.register.vehicleType")}</label>
-          <div className="chips">
+          <select value={form.vehicle_type} onChange={(e) => setVehicleType(e.target.value)}>
             {["MOTOR", "MOBIL", "PICKUP", "VAN", "BOX", "ENGKEL", "CDD", "FUSO"].map((t) => (
-              <button key={t} type="button" className={"chip" + (form.vehicle_type === t ? " active" : "")} onClick={() => set("vehicle_type", t)}>
+              <option key={t} value={t}>
                 {td(`drv.register.${{ MOTOR: "motor", MOBIL: "car", PICKUP: "pickup", VAN: "van", BOX: "box", ENGKEL: "engkel", CDD: "cdd", FUSO: "fuso" }[t]}`)}
-              </button>
+              </option>
             ))}
-          </div>
+          </select>
         </div>
+        {/* Kelas mobil Biasa/XL — hanya bila kendaraan Mobil (11 Des 2026,
+            Andrea). Mobil XL (maks. 6 penumpang) bisa mengambil order
+            Mobil Hemat DAN Mobil XL; Mobil Biasa hanya Mobil Hemat.
+            Dispatch menyaring otomatis (tinulung-dispatch.js). */}
+        {form.vehicle_type === "MOBIL" && (
+          <div className="field">
+            <label>{td("drv.register.carClass")}</label>
+            <select value={form.vehicle_category} onChange={(e) => set("vehicle_category", e.target.value)}>
+              <option value="standard">{td("drv.register.carStandard")}</option>
+              <option value="xl">{td("drv.register.carXl")}</option>
+            </select>
+            <small style={{ color: "#5b6b8c" }}>{td("drv.register.carClassHint")}</small>
+          </div>
+        )}
         {/* Kategori motor besar (Comfort): hanya untuk MOTOR. Driver
             Comfort bisa mengambil order T-Bike Comfort (tarif 1,05x). */}
         {form.vehicle_type === "MOTOR" && (
