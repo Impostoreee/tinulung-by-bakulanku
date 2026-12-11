@@ -11,14 +11,14 @@
 // dari tarif penuh — 95% layanan biasa, 90% enam layanan T-Delivere
 // besar (Pickup/Box/Van/Engkel/CDD/Fuso) — sedangkan bagian Tinulung
 // = total bayar - bagian driver, dan BISA NEGATIF bila diskon voucher
-// lebih besar dari bagiannya (subsidi). Implementasi: wallet/pay dan
-// refund pembatalan memakai splitDriverShare() dari
+// lebih besar dari bagiannya (subsidi). Implementasi: settleOrderPayment
+// memakai splitDriverShare() dari
 // app/lib/tinulung-fare.js dengan dasar orderFullFare(order)
 // (fare_snapshot.total / promo.total_before_discount).
 //
 // Dampak lain total_fare yang didiskon (otomatis, tanpa perubahan
 // kode tambahan): bayar Saldo menagih total setelah diskon
-// (wallet/pay memakai total_fare); poin order = floor(total_fare /
+// (chargeOrderAtBooking memakai total_fare); poin order = floor(total_fare /
 // 1000) sehingga poin dihitung dari total bayar setelah diskon;
 // tawaran ke driver menampilkan total_fare (total bayar).
 import { findPromo, promoAppliesToService, calculateDiscount } from "./promos.js";

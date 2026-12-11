@@ -42,8 +42,8 @@
 // TARIF PENUH sebelum diskon voucher (bukan dari total bayar setelah
 // diskon). Tinulung menanggung 100% potongan voucher (sementara).
 // Biaya jasa aplikasi Rp2.000 tetap 100% milik Tinulung dan tidak
-// masuk hitungan driver. splitDriverShare() dipakai wallet/pay dan
-// refund pembatalan supaya rumusnya selalu sama di kedua tempat.
+// masuk hitungan driver. splitDriverShare() dipakai settleOrderPayment
+// dan refund pembatalan supaya rumusnya selalu sama di kedua tempat.
 // JANGAN tampilkan base_fare / per_km_rate ke pelanggan — hanya total.
 // T-Food ("Segera") belum punya tarif: calculateFare mengembalikan null.
 import { query } from "./tinulung-db.js";
@@ -60,16 +60,16 @@ export const DRIVER_SHARE_PERCENT = 95;
 
 // Komisi platform (%) untuk satu layanan, dari tarifnya (DB bila ada
 // barisnya, fallback bila tidak). Dipakai pembagian hasil di
-// wallet/pay dan refund pembatalan — jangan hardcode 0.95 lagi.
+// settleOrderPayment — jangan hardcode 0.95 lagi.
 export async function getCommissionPercent(serviceKey) {
   const t = await getTariff(serviceKey);
   const pct = Number(t?.platform_commission_percent ?? COMMISSION_PERCENT);
   return Number.isFinite(pct) && pct >= 0 && pct <= 100 ? pct : COMMISSION_PERCENT;
 }
 
-// Bagi hasil driver dari SATU order (dipakai wallet/pay saat bayar dan
-// cancelOrderInTx saat refund pembatalan — rumus yang sama persis di
-// kedua tempat, supaya refund membalik angka yang sama dengan bayar).
+// Bagi hasil driver dari SATU order (dipakai settleOrderPayment saat
+// COMPLETED dan chargeOrderAtBooking saat pesan — rumus yang sama persis,
+// supaya refund membalik angka yang sama dengan bayar).
 //   fullFare  = tarif perjalanan PENUH sebelum diskon voucher
 //               (order.fare_snapshot.total / promo.total_before_discount)
 //   totalFare = yang dibayar pelanggan (order.total_fare, sudah termasuk

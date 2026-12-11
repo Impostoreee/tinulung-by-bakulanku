@@ -30,6 +30,7 @@ import {
   writeStateLog,
   cancelOrderInTx,
   awardOrderPoints,
+  settleOrderPayment,
   driverLocationPayload,
   CHAT_ACTIVE_STATUSES,
   ORDER_TRANSITIONS,
@@ -222,6 +223,14 @@ export async function PATCH(request, context) {
         } catch (err) {
           console.error("[tinulung] gagal memberi poin order", id, err.message);
         }
+      }
+      // Order SELESAI + bayar Saldo di awal (Andrea 11 Des 2026): pelanggan
+      // sudah dipotong saat pesan; di sini sistem otomatis membagi tarif
+      // ke driver + Tinulung. Gagal settle = transisi gagal (order tetap
+      // IN_TRIP, driver bisa coba lagi) — lebih aman daripada trip selesai
+      // tanpa driver dibayar.
+      if (toStatus === "COMPLETED") {
+        await settleOrderPayment(client, updated.rows[0]);
       }
       await writeStateLog(client, {
         order_id: id,

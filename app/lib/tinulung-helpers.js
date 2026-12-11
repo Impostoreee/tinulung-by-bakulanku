@@ -285,7 +285,7 @@ export function serializeChatMessage(row, orderId) {
   return out;
 }
 
-// Biaya jasa aplikasi satu order (Rp) — dipakai wallet/pay saat bayar
+// Biaya jasa aplikasi satu order (Rp) — dipakai settleOrderPayment
 // dan cancelOrderInTx saat refund, supaya keduanya memakai angka yang
 // sama persis: snapshot.app_fee bila ada, fallback APP_FEE bila total
 // ada, dibatasi 0..total. (serializeOrder memakai rumus yang sama
@@ -519,7 +519,8 @@ export async function writeStateLog(clientOrQueryFn, { order_id, from_status, to
 }
 
 // ---------- ledger ----------
-// Akun ledger: CUSTOMER_WALLET:<customer_id>, DRIVER_PAYABLE:<driver_id>, PLATFORM.
+// Akun ledger: CUSTOMER_WALLET:<customer_id>, DRIVER_PAYABLE:<driver_id>, PLATFORM,
+// PLATFORM_HOLD (uang pelanggan Saldo yang ditahan sejak pesan sampai trip selesai).
 // Idempotency: idempotency_key unik; ON CONFLICT DO NOTHING = replay aman.
 // entry_type: jenis entri (PAYMENT/REFUND/TOPUP/...). WAJIB diisi —
 // kolomnya NOT NULL tanpa default di migrasi 001 (dan migrasi 004
@@ -549,14 +550,126 @@ export async function ledgerBalance(clientOrQueryFn, account) {
   return Number(rows[0]?.balance ?? 0);
 }
 
+// ---------- bayar di awal (Andrea 11 Des 2026) ----------
+// Order Saldo dipotong saat dibuat (bukan setelah trip selesai).
+//   - debit  CUSTOMER_WALLET:<customer_id> sebesar total_fare
+//     (idempotency pay:<order_id>)
+//   - credit PLATFORM_HOLD sebesar total_fare — uang pelanggan yang
+//     ditahan sampai trip selesai (idempotency pay:<order_id>:hold).
+// Saldo dicek dulu; tidak cukup -> throw INSUFFICIENT_BALANCE (dengan
+// balance + total di error, supaya route bisa menjawab 402 yang ramah).
+// Dipanggil dalam transaksi yang sama dengan insert order, jadi order +
+// potongan terjadi bersamaan atau tidak sama sekali. Bagi hasil ke
+// driver dicatat saat COMPLETED oleh settleOrderPayment.
+export async function chargeOrderAtBooking(client, order, customerId, total) {
+  const balance = await ledgerBalance(client, `CUSTOMER_WALLET:${customerId}`);
+  if (balance < total) {
+    const err = new Error("INSUFFICIENT_BALANCE");
+    err.code = "INSUFFICIENT_BALANCE";
+    err.balance = balance;
+    err.total = total;
+    throw err;
+  }
+  await insertLedger(client, {
+    account: `CUSTOMER_WALLET:${customerId}`,
+    ref_type: "PAYMENT",
+    ref_id: order.id,
+    debit: total,
+    idempotency_key: `pay:${order.id}`,
+    description: `Bayar order ${order.id} dari Saldo (di awal)`,
+  });
+  await insertLedger(client, {
+    account: "PLATFORM_HOLD",
+    ref_type: "PAYMENT",
+    ref_id: order.id,
+    credit: total,
+    idempotency_key: `pay:${order.id}:hold`,
+    description: `Tahan bayar order ${order.id} sampai trip selesai`,
+  });
+}
+
+// ---------- bagi hasil saat trip selesai (Andrea 11 Des 2026) ----------
+// Pelanggan Saldo sudah dipotong saat pesan (chargeOrderAtBooking) dan
+// uangnya ditahan di PLATFORM_HOLD. Saat order COMPLETED, sistem otomatis
+// membagi: driver (100-komisi)% tarif penuh sebelum diskon voucher,
+// Tinulung menanggung 100% potongan voucher (sementara) — rumus yang sama
+// dengan splitDriverShare. Entri:
+//   - debit  PLATFORM_HOLD total (lepas tahan, settle:<order_id>:hold)
+//   - credit DRIVER_PAYABLE:<driver_id> driverShare (settle:<order_id>:driver)
+//   - credit PLATFORM komisi (settle:<order_id>:platform; negatif -> debit)
+//   - credit PLATFORM biaya jasa (settle:<order_id>:appfee, ref_type APP_FEE)
+// Idempotent (settle:<order_id>:hold): replay tidak membagi dua kali.
+// Bila tidak ada tahan (bukan Saldo / order lama) atau belum ada driver,
+// tidak ada yang dicatat. Throw bila gagal — pemanggil (transisi
+// COMPLETED) membatalkan transisi supaya trip tidak selesai tanpa bayar.
+export async function settleOrderPayment(client, order) {
+  if (order.payment_method !== "Saldo" || !order.driver_id) {
+    return { settled: false, reason: "NOT_APPLICABLE" };
+  }
+  const hold = await client.query(
+    "SELECT 1 FROM tinulung_ledger_entries WHERE idempotency_key = $1 LIMIT 1",
+    [`pay:${order.id}:hold`],
+  );
+  if (hold.rows.length === 0) return { settled: false, reason: "NO_HOLD" };
+  const total = Number(order.total_fare) || 0;
+  if (total <= 0) return { settled: false, reason: "INVALID_FARE" };
+  const commissionPct = await getCommissionPercent(resolveServiceKey(order.service_type, order.variant));
+  const { driverShare, platformShare } = splitDriverShare({
+    fullFare: orderFullFare(order),
+    totalFare: total,
+    commissionPct,
+  });
+  const appFee = orderAppFee(order);
+  const commissionPart = platformShare - appFee;
+  const holdOut = await insertLedger(client, {
+    account: "PLATFORM_HOLD",
+    ref_type: "PAYMENT",
+    ref_id: order.id,
+    debit: total,
+    idempotency_key: `settle:${order.id}:hold`,
+    description: `Lepas tahan bayar order ${order.id}`,
+  });
+  if (!holdOut) return { settled: false, reason: "ALREADY_SETTLED" };
+  await insertLedger(client, {
+    account: `DRIVER_PAYABLE:${order.driver_id}`,
+    ref_type: "PAYMENT",
+    ref_id: order.id,
+    credit: driverShare,
+    idempotency_key: `settle:${order.id}:driver`,
+    description: `Bagi hasil order ${order.id}`,
+  });
+  await insertLedger(client, {
+    account: "PLATFORM",
+    ref_type: "PAYMENT",
+    ref_id: order.id,
+    ...(commissionPart >= 0 ? { credit: commissionPart } : { debit: -commissionPart }),
+    idempotency_key: `settle:${order.id}:platform`,
+    description: `Komisi platform order ${order.id}`,
+  });
+  if (appFee > 0) {
+    await insertLedger(client, {
+      account: "PLATFORM",
+      ref_type: "APP_FEE",
+      ref_id: order.id,
+      credit: appFee,
+      idempotency_key: `settle:${order.id}:appfee`,
+      description: `Biaya jasa aplikasi order ${order.id}`,
+    });
+  }
+  return { settled: true, driverShare, platformShare };
+}
+
 // ---------- batal order (dipakai PATCH status + POST /cancel) ----------
 // Hanya dari SCHEDULED/SEARCHING/ASSIGNED/ARRIVED. SCHEDULED bisa dibatalkan
 // sebelum diaktifkan (belum ada driver, belum ada pembayaran Saldo yang
 // tercatat — refund di bawah tetap aman karena memeriksa ledger dulu).
-// Bila order sudah dibayar Saldo
-// (ada entri ledger pay:<order_id>), refund penuh ke dompet pelanggan
-// dengan idempotency key refund:<order_id>. Tunai/QRIS tidak di-refund
-// lewat jalur ini (tunai belum dibayar; QRIS belum live).
+// Bayar di awal (Andrea 11 Des 2026): order Saldo sudah dipotong saat
+// dibuat dan uangnya ditahan di PLATFORM_HOLD; bagi hasil baru dicatat
+// saat COMPLETED, jadi saat batal yang dibalik hanya potongan + tahan.
+// Bila order sudah dibayar Saldo (ada entri ledger pay:<order_id>),
+// refund penuh ke dompet pelanggan dengan idempotency key
+// refund:<order_id>. Tunai/QRIS tidak di-refund lewat jalur ini
+// (tunai belum dibayar; QRIS belum live).
 export async function cancelOrderInTx(client, order, actor) {
   if (!["SCHEDULED", "SEARCHING", "ASSIGNED", "ARRIVED"].includes(order.status)) {
     const err = new Error(`Order berstatus ${order.status} tidak bisa dibatalkan.`);
@@ -586,23 +699,7 @@ export async function cancelOrderInTx(client, order, actor) {
     );
     if (paid.rows.length > 0) {
       const total = Number(order.total_fare) || 0;
-      // Balikkan bagi hasil yang SAMA seperti saat pembayaran
-      // (splitDriverShare — rumus yang sama persis dengan wallet/pay):
-      // driver (100-komisi)% dari TARIF PENUH sebelum diskon voucher;
-      // Tinulung menanggung 100% potongan voucher (sementara), jadi
-      // bagiannya bisa negatif (subsidi) — bila begitu, pembalikannya
-      // dicatat sebagai kredit PLATFORM. Refund ke pelanggan tetap
-      // penuh total_fare (termasuk biaya jasa).
-      const commissionPct = await getCommissionPercent(resolveServiceKey(order.service_type, order.variant));
-      const { driverShare, platformShare } = splitDriverShare({
-        fullFare: orderFullFare(order),
-        totalFare: total,
-        commissionPct,
-      });
-      // Pembayaran mencatat bagian Tinulung dalam DUA entri (komisi +
-      // biaya jasa, Temuan 2, 11 Des 2026) — refund membalikkan
-      // keduanya supaya saldo platform kembali benar. Jumlah
-      // keduanya = platformShare, sama seperti sebelum pemisahan.
+      // Refund penuh total_fare (termasuk biaya jasa) + lepas tahan.
       const credit = await insertLedger(client, {
         account: `CUSTOMER_WALLET:${order.customer_id}`,
         ref_type: "REFUND",
@@ -612,40 +709,14 @@ export async function cancelOrderInTx(client, order, actor) {
         description: `Refund pembatalan order ${order.id}`,
       });
       if (credit) {
-        // Balikkan sisi driver/platform hanya bila bagi hasil sudah dicatat.
-        if (order.driver_id) {
-          await insertLedger(client, {
-            account: `DRIVER_PAYABLE:${order.driver_id}`,
-            ref_type: "REFUND",
-            ref_id: order.id,
-            debit: driverShare,
-            idempotency_key: `refund:${order.id}:driver`,
-            description: `Refund pembatalan order ${order.id}`,
-          });
-        }
-        const appFee = orderAppFee(order);
-        const commissionPart = platformShare - appFee;
         await insertLedger(client, {
-          account: "PLATFORM",
+          account: "PLATFORM_HOLD",
           ref_type: "REFUND",
           ref_id: order.id,
-          // Cerminan pembayaran: bila saat bayar bagian komisi
-          // negatif (subsidi voucher, dicatat sebagai debit), refund
-          // membaliknya sebagai kredit sebesar nilai mutlaknya.
-          ...(commissionPart >= 0 ? { debit: commissionPart } : { credit: -commissionPart }),
-          idempotency_key: `refund:${order.id}:platform`,
-          description: `Refund pembatalan order ${order.id}`,
+          debit: total,
+          idempotency_key: `refund:${order.id}:hold`,
+          description: `Lepas tahan bayar order ${order.id} (batal)`,
         });
-        if (appFee > 0) {
-          await insertLedger(client, {
-            account: "PLATFORM",
-            ref_type: "REFUND",
-            ref_id: order.id,
-            debit: appFee,
-            idempotency_key: `refund:${order.id}:appfee`,
-            description: `Refund biaya jasa aplikasi order ${order.id}`,
-          });
-        }
         refunded = true;
       } else {
         refunded = true; // refund sudah pernah dicatat (replay)

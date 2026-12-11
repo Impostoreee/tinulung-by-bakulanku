@@ -9,6 +9,7 @@ import {
   pageMeta,
   serializeOrder,
   writeStateLog,
+  chargeOrderAtBooking,
   dbErrorResponse,
   isValidLatLng,
 } from "../../../lib/tinulung-helpers.js";
@@ -176,9 +177,11 @@ export async function POST(request) {
   // Bagi hasil driver 95% / Bakulanku 5% dihitung dari TARIF PENUH
   // sebelum diskon voucher (Andrea 11 Des 2026 11:33 WIB) — Tinulung
   // menanggung 100% potongan voucher (sementara). Biaya jasa 100%
-  // milik Tinulung, driver tidak mendapat bagian dari biaya ini
-  // (wallet/pay + pembatalan memakai rumus yang sama via
-  // splitDriverShare di app/lib/tinulung-fare.js) — lihat
+  // milik Tinulung, driver tidak mendapat bagian dari biaya ini.
+  // Bayar di awal (Andrea 11 Des 2026 12:52 WIB): order Saldo dipotong
+  // saat dibuat (chargeOrderAtBooking) dan dibagi otomatis saat
+  // COMPLETED (settleOrderPayment) — rumus yang sama via
+  // splitDriverShare di app/lib/tinulung-fare.js; lihat
   // app/lib/tinulung-promos.js.
   const promoId = body.promo_id != null ? String(body.promo_id).trim() : "";
   const promo = promoId ? findPromo(promoId) : null;
@@ -267,10 +270,12 @@ export async function POST(request) {
 
   try {
     let order;
+    const needsCharge = paymentMethod === "Saldo";
     if (promoApplied) {
       // Jalur voucher: kunci baris user, cek ulang kelayakan, sisip
       // order + catat pemakaian dalam SATU transaksi. Gagal di mana
       // pun -> rollback, order tidak dibuat dan pemakaian tidak tercatat.
+      // Saldo: potong di awal dalam transaksi yang sama (chargeOrderAtBooking).
       order = await withTransaction(async (client) => {
         await client.query("SELECT id FROM tinulung_users WHERE id = $1 FOR UPDATE", [customer.id]);
         const recheck = await validatePromoForUser(
@@ -295,6 +300,17 @@ export async function POST(request) {
           orderId: inserted.id,
           discountAmount: finalDiscount.discount,
         });
+        if (needsCharge) await chargeOrderAtBooking(client, inserted, customer.id, totalFare);
+        return inserted;
+      });
+    } else if (needsCharge) {
+      // Jalur Saldo tanpa voucher: kunci baris user + sisip order +
+      // potong di awal dalam SATU transaksi (saldo tidak cukup ->
+      // rollback, order tidak dibuat).
+      order = await withTransaction(async (client) => {
+        await client.query("SELECT id FROM tinulung_users WHERE id = $1 FOR UPDATE", [customer.id]);
+        const inserted = await insertOrder((text, params) => client.query(text, params));
+        await chargeOrderAtBooking(client, inserted, customer.id, totalFare);
         return inserted;
       });
     } else {
@@ -315,6 +331,16 @@ export async function POST(request) {
     // Respons TANPA info driver/pendapatan (driver belum ditugaskan).
     return ok({ order: serializeOrder(order) }, 201);
   } catch (err) {
+    if (err && err.code === "INSUFFICIENT_BALANCE") {
+      return fail(
+        serverErr(lang, "srv.wallet.pay_insufficient", {
+          balance: (Number(err.balance) || 0).toLocaleString("id-ID"),
+          total: (Number(err.total) || 0).toLocaleString("id-ID"),
+        }),
+        402,
+        "INSUFFICIENT_BALANCE",
+      );
+    }
     if (
       err &&
       (err.code === "PROMO_NOT_ELIGIBLE" ||
