@@ -187,10 +187,11 @@ function RouteMini({ pickup, dest, km, minutes, loading, t }) {
 // Props: showOrderOptions (filter kategori + jarak perkiraan, hanya bila
 // tanpa initialService), initialService (id layanan dari ubin Beranda),
 // initialSvc (id varian persis, mis. "bike_comfort" dari "Pesan lagi"),
-// dan initialRoute (jemput + tujuan terisi otomatis dari "Pesan lagi",
+// initialRoute (jemput + tujuan terisi otomatis dari "Pesan lagi",
 // atau tujuan saja dari kolom pencarian Beranda — lihat
-// pesan-cepat/page.jsx).
-export default function QuickOrder({ showOrderOptions = true, initialService = null, initialSvc = null, initialRoute = null, initialPromo = null }) {
+// pesan-cepat/page.jsx), dan initialStops (daftar stop lama dari
+// "Pesan lagi": [{ label, lat, lon }], maks 5).
+export default function QuickOrder({ showOrderOptions = true, initialService = null, initialSvc = null, initialRoute = null, initialStops = null, initialPromo = null }) {
   const { lang, t } = useLanguage();
   const locale = lang === "en" ? "en-GB" : "id-ID";
   // Nama bulan/hari kalender dari locale aktif (4 Jan 2026 = Minggu).
@@ -351,11 +352,20 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // Pemberhentian / multi-stop (Andrea 11 Des 03:38 WIB): maks 5,
   // tiap stop { text, place } seperti jemput/tujuan (place =
   // { label, short, lat, lon } atau null bila belum dipilih).
+  // initialStops (dari "Pesan lagi") sudah terisi sejak awal.
   // HARUS di atas efek ukur kartu alamat: efek itu memakai
   // stops.length di array dependensi, dan membaca `stops` sebelum
   // baris ini dieksekusi melempar ReferenceError (TDZ) di setiap
   // render — itu yang mematikan /pesan-cepat di ea84f2c.
-  const [stops, setStops] = useState([]);
+  const [stops, setStops] = useState(() =>
+    (Array.isArray(initialStops) ? initialStops : [])
+      .filter((s) => s && s.label && Number.isFinite(s.lat) && Number.isFinite(s.lon))
+      .slice(0, 5)
+      .map((s) => ({
+        text: s.label,
+        place: { label: s.label, short: s.label, lat: s.lat, lon: s.lon },
+      })),
+  );
 
   // Ukur tinggi kartu alamat (berubah bila ada pemberhentian) ->
   // --qo-addr-h di stage; tombol Gelap di peta memakai var ini.

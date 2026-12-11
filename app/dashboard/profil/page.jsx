@@ -543,7 +543,7 @@ export default function DashboardProfil() {
       <Section title={t("dash.profile.section.other")}>
         <Row icon="help" label={t("dash.profile.row.help")} href="/tanya-jawab" />
         <Row icon="receipt" label={t("dash.profile.row.terms")} href="/ketentuan-layanan" />
-        <Row icon="shield" label={t("dash.profile.row.privacy")} href="/tanya-jawab" />
+        <Row icon="shield" label={t("dash.profile.row.privacy")} href="/kebijakan-privasi" />
         <Row
           icon="trash"
           label={t("dash.profile.row.manage")}

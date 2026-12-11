@@ -9,7 +9,7 @@ import { useLanguage } from "./LanguageProvider";
 // Layar selesai-trip (Andrea 11 Des 2026, pola screenshot Gojek —
 // identitas tetap biru Tinulung, bukan hijau): bintang + ulasan driver,
 // kartu tip, kartu Poin, rincian perjalanan, rincian biaya, tombol
-// Bantuan + Download bukti (cetak bukti sebagai PDF).
+// Bantuan + Download bukti (unduh struk sebagai file teks .txt).
 // Dipakai di detail Aktivitas untuk order COMPLETED. Satu rating per
 // order; tip dicatat di tinulung_ratings (tip_method BALANCE/QRIS;
 // Tunai DIHAPUS 11 Des 2026). Tip QRIS: invoice Duitku, 100% ke driver
@@ -49,6 +49,13 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
   // rideFare/appFee dari API; fallback untuk order lama tanpa field itu.
   const appFee = o.appFee != null ? Number(o.appFee) : fare > 0 ? APP_FEE : 0;
   const rideFare = o.rideFare != null ? Number(o.rideFare) : Math.max(0, fare - appFee);
+  // Diskon voucher: rideFare di atas adalah tarif SETELAH diskon; bila
+  // ada diskon, Biaya Perjalanan menampilkan tarif SEBELUM diskon dan
+  // baris "Diskon voucher" menampilkan potongannya — angka tetap
+  // konsisten: sebelum diskon − diskon + biaya jasa + tip = Total.
+  const discount = Math.max(0, Number(o.discount) || 0);
+  const fareBeforeDiscount = o.fareBeforeDiscount != null ? Number(o.fareBeforeDiscount) : null;
+  const displayRideFare = discount > 0 && fareBeforeDiscount != null ? fareBeforeDiscount : rideFare;
   const points = Math.floor(fare / 1000);
   const pickedTip =
     tipPreset === "custom"
@@ -160,11 +167,45 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
     </div>
   ) : null;
 
-  function printReceipt() {
+  // Unduh bukti perjalanan sebagai file teks (.txt) — rincian yang sama
+  // dengan yang tampil di layar (tanggal, rute, Biaya Perjalanan,
+  // diskon bila ada, biaya jasa, tip, total, metode bayar, poin).
+  function downloadReceipt() {
     try {
-      window.print();
+      const lines = [
+        "Tinulung",
+        t("dash.posttrip.receiptTitle"),
+        "",
+        `${t("dash.posttrip.receiptOrder")} ${o.id}`,
+        o.at ? new Date(o.at).toLocaleString("id-ID") : "",
+        o.driverName
+          ? [o.driverName, o.driverVehiclePlate, o.driverVehicleBrand].filter(Boolean).join(" · ")
+          : "",
+        "",
+        `${t("dash.posttrip.pickup")}: ${o.jemput || "—"}`,
+        `${t("dash.posttrip.dest")}: ${o.tujuan || "—"}${o.km != null ? ` (${String(o.km).replace(".", ",")} km)` : ""}`,
+        "",
+        `${t("dash.posttrip.fareRow")}: ${displayRideFare > 0 ? rupiah(displayRideFare) : "—"}`,
+      ];
+      if (discount > 0) lines.push(`${t("dash.posttrip.discountRow")}: -${rupiah(discount)}`);
+      if (appFee > 0) lines.push(`${t("dash.posttrip.appFeeRow")}: ${rupiah(appFee)}`);
+      if (shownTip > 0) lines.push(`${t("dash.posttrip.tipRow")}: ${rupiah(shownTip)}`);
+      lines.push(`${t("dash.posttrip.totalRow")}: ${total > 0 ? rupiah(total) : "—"}`);
+      lines.push(
+        `${t("dash.posttrip.paid").replace("{method}", payMethodLabel(o.pay, t))}: ${total > 0 ? rupiah(total) : "—"}`,
+      );
+      if (fare > 0) lines.push(`${t("dash.posttrip.pointsTitle")}: ${points} ${t("dash.posttrip.pointsUnit")}`);
+      const blob = new Blob([lines.filter((l) => l !== "").join("\n") + "\n"], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `tinulung-bukti-${o.id}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
-      // Cetak tidak tersedia — tombol diam saja.
+      // Unduhan tidak tersedia — tombol diam saja.
     }
   }
 
@@ -340,14 +381,21 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
         </div>
       </div>
 
-      {/* Detail pembayaran: Biaya Perjalanan + Biaya jasa aplikasi
-          (Rp2.000 flat, keputusan Andrea 11 Des 2026) + Tip + Total. */}
+      {/* Detail pembayaran: Biaya Perjalanan + Diskon voucher (bila ada)
+          + Biaya jasa aplikasi (Rp2.000 flat, keputusan Andrea 11 Des
+          2026) + Tip + Total. */}
       <div className="card" style={{ marginTop: "0.75rem" }}>
         <p style={{ margin: "0 0 0.6rem", color: "var(--muted)", fontSize: "0.9rem" }}>{t("dash.posttrip.payTitle")}</p>
         <div style={{ display: "flex", justifyContent: "space-between", gap: "1rem" }}>
           <span>{t("dash.posttrip.fareRow")}</span>
-          <span style={{ fontWeight: 600 }}>{rideFare > 0 ? rupiah(rideFare) : "—"}</span>
+          <span style={{ fontWeight: 600 }}>{displayRideFare > 0 ? rupiah(displayRideFare) : "—"}</span>
         </div>
+        {discount > 0 && (
+          <div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", marginTop: "0.4rem" }}>
+            <span>{t("dash.posttrip.discountRow")}</span>
+            <span style={{ fontWeight: 600 }}>−{rupiah(discount)}</span>
+          </div>
+        )}
         {appFee > 0 && (
           <div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", marginTop: "0.4rem" }}>
             <span>{t("dash.posttrip.appFeeRow")}</span>
@@ -375,57 +423,9 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
         <Link href="/tanya-jawab" className="btn btn-ghost" style={{ flex: 1, textAlign: "center", textDecoration: "none", display: "flex", alignItems: "center", justifyContent: "center" }}>
           {t("dash.posttrip.helpBtn")}
         </Link>
-        <button type="button" className="btn" onClick={printReceipt} style={{ flex: 2 }}>
+        <button type="button" className="btn" onClick={downloadReceipt} style={{ flex: 2 }}>
           {t("dash.posttrip.receiptBtn")}
         </button>
-      </div>
-
-      {/* Bukti perjalanan — hanya tampil saat mencetak (simpan sebagai PDF). */}
-      <div className="receipt-print" aria-hidden="true">
-        <h2 style={{ margin: "0 0 0.25rem" }}>Tinulung</h2>
-        <p style={{ margin: "0 0 1rem" }}>{t("dash.posttrip.receiptTitle")}</p>
-        <p>
-          {t("dash.posttrip.receiptOrder")} {o.id}
-          <br />
-          {o.at ? new Date(o.at).toLocaleString("id-ID") : ""}
-        </p>
-        {o.driverName && (
-          <p>
-            {o.driverName}
-            {o.driverVehiclePlate ? ` · ${o.driverVehiclePlate}` : ""}
-            {o.driverVehicleBrand ? ` · ${o.driverVehicleBrand}` : ""}
-          </p>
-        )}
-        <p>
-          {t("dash.posttrip.pickup")}: {o.jemput || "—"}
-          <br />
-          {t("dash.posttrip.dest")}: {o.tujuan || "—"}
-          {o.km != null ? ` (${String(o.km).replace(".", ",")} km)` : ""}
-        </p>
-        <p>
-          {t("dash.posttrip.fareRow")}: {rideFare > 0 ? rupiah(rideFare) : "—"}
-          {appFee > 0 && (
-            <>
-              <br />
-              {t("dash.posttrip.appFeeRow")}: {rupiah(appFee)}
-            </>
-          )}
-          {shownTip > 0 && (
-            <>
-              <br />
-              {t("dash.posttrip.tipRow")}: {rupiah(shownTip)}
-            </>
-          )}
-          <br />
-          {t("dash.posttrip.totalRow")}: {total > 0 ? rupiah(total) : "—"}
-          <br />
-          {t("dash.posttrip.paid").replace("{method}", payMethodLabel(o.pay, t))}: {total > 0 ? rupiah(total) : "—"}
-        </p>
-        {fare > 0 && (
-          <p>
-            {t("dash.posttrip.pointsTitle")}: {points} {t("dash.posttrip.pointsUnit")}
-          </p>
-        )}
       </div>
     </div>
   );

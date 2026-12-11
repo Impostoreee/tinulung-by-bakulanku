@@ -49,6 +49,23 @@ function parseRoute(sp) {
   };
 }
 
+// Prefill pemberhentian "Pesan lagi" (?stop_0=&stop_0_lat=&stop_0_lng=,
+// sampai stop_4): maks 5, hanya yang label + koordinatnya valid.
+// Stop tidak lengkap dilewati diam-diam (wizard tetap dibuka dengan
+// rute + stop yang valid saja).
+function parseStops(sp) {
+  const out = [];
+  for (let i = 0; i < 5; i++) {
+    const label = typeof sp?.[`stop_${i}`] === "string" ? sp[`stop_${i}`].trim() : "";
+    const lat = parseCoord(sp?.[`stop_${i}_lat`]);
+    const lng = parseCoord(sp?.[`stop_${i}_lng`]);
+    if (!label || lat == null || lng == null) continue;
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) continue;
+    out.push({ label, lat, lon: lng });
+  }
+  return out;
+}
+
 export default async function PesanCepat({ searchParams }) {
   const sp = await searchParams;
   const service = sp?.service;
@@ -64,5 +81,6 @@ export default async function PesanCepat({ searchParams }) {
   const promo = sp?.promo;
   const initialPromo = typeof promo === "string" && findPromo(promo) ? promo : null;
   const initialRoute = parseRoute(sp);
-  return <QuickOrder initialService={initialService} initialSvc={initialSvc} initialRoute={initialRoute} initialPromo={initialPromo} />;
+  const initialStops = parseStops(sp);
+  return <QuickOrder initialService={initialService} initialSvc={initialSvc} initialRoute={initialRoute} initialStops={initialStops} initialPromo={initialPromo} />;
 }

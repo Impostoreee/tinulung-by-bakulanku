@@ -66,6 +66,9 @@ function normalizeOrder(o, source) {
     // selesai-trip; total_fare sudah termasuk biaya jasa).
     appFee: o.app_fee ?? null,
     rideFare: o.ride_fare ?? null,
+    // Diskon voucher (0 bila tanpa voucher) + tarif sebelum diskon.
+    discount: o.discount_amount ?? o.fare?.promo?.discount_amount ?? 0,
+    fareBeforeDiscount: o.fare_before_discount ?? o.fare?.promo?.total_before_discount ?? null,
     pay: o.payment_method || o.pay || "",
     catatan: o.note || o.catatan || "",
     at: o.created_at || o.at || null,
@@ -366,10 +369,12 @@ const GROUP_OF_KEY = {
   tshop: "tshop",
 };
 
-// "Pesan lagi": /pesan-cepat dengan layanan + rute yang SAMA terisi
-// otomatis (prefill lewat query param — lihat pesan-cepat/page.jsx).
-// Hanya bila layanan bisa dipetakan DAN kedua titik punya koordinat;
-// bila tidak, tombol tidak tampil (bukan tautan rusak).
+// "Pesan lagi": /pesan-cepat dengan layanan + rute + STOP yang SAMA
+// terisi otomatis (prefill lewat query param — lihat
+// pesan-cepat/page.jsx). Hanya bila layanan bisa dipetakan DAN kedua
+// titik punya koordinat; bila tidak, tombol tidak tampil (bukan tautan
+// rusak). Stop lama ikut sebagai ?stop_0=&stop_0_lat=&stop_0_lng= ...
+// (maks 5, hanya yang alamat + koordinatnya lengkap).
 function reorderHref(o) {
   const key = resolveServiceKeyClient(o.name, o.variant);
   if (!key) return null;
@@ -385,6 +390,19 @@ function reorderHref(o) {
     dest_lat: String(o.tujuanLat),
     dest_lng: String(o.tujuanLon),
   });
+  const stops = Array.isArray(o.stops) ? o.stops : [];
+  let n = 0;
+  for (const st of stops) {
+    if (n >= 5) break;
+    const label = typeof st?.address === "string" ? st.address.trim() : "";
+    const lat = Number(st?.lat);
+    const lng = Number(st?.lng);
+    if (!label || !Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    q.set(`stop_${n}`, label);
+    q.set(`stop_${n}_lat`, String(lat));
+    q.set(`stop_${n}_lng`, String(lng));
+    n += 1;
+  }
   return `/pesan-cepat?${q.toString()}`;
 }
 
@@ -407,6 +425,70 @@ export default function DashboardAktivitas() {
   // Detail rating yang sudah dikirim pelanggan (bintang + tip) — dipakai
   // layar selesai-trip untuk menampilkan rincian biaya beserta tip.
   const [ratedDetails, setRatedDetails] = useState({});
+  // Sekali jalan: setelah kembali dari bayar tip QRIS (?tip=TIP-...),
+  // buka otomatis detail order yang tip-nya baru dibayar (11 Des 2026).
+  const [tipAutoOpened, setTipAutoOpened] = useState(false);
+
+  useEffect(() => {
+    if (tipAutoOpened || orders.length === 0) return;
+    let tipParam = "";
+    try {
+      tipParam = new URLSearchParams(window.location.search).get("tip") || "";
+    } catch {
+      tipParam = "";
+    }
+    if (!tipParam.startsWith("TIP-")) return;
+    setTipAutoOpened(true);
+    (async () => {
+      let targetId = null;
+      // 1) Cocokkan langsung lewat invoice tip (milik pemanggil).
+      try {
+        const r = await apiFetch(
+          `/gateway-tips/by-merchant?merchant_order_id=${encodeURIComponent(tipParam)}`,
+          { headers: customerHeaders() },
+        );
+        if (r.ok && r.data?.order_id) targetId = r.data.order_id;
+      } catch {
+        // Lanjut ke fallback di bawah.
+      }
+      // 2) Fallback: order COMPLETED terbaru yang punya tip QRIS pending
+      // (maks 5 dicek, dari yang terbaru) — bila invoice tidak bisa
+      // dicocokkan dengan andal.
+      if (!targetId) {
+        const completed = orders
+          .filter((o) => o.source === "api" && o.status === "COMPLETED")
+          .slice(0, 5);
+        for (const o of completed) {
+          try {
+            const r = await apiFetch(`/ratings?order_id=${encodeURIComponent(o.id)}`, {
+              headers: customerHeaders(),
+            });
+            const mine = (r.ok ? r.data?.ratings || [] : []).find(
+              (x) => (x.reviewer_role || "").toUpperCase() === "CUSTOMER",
+            );
+            if (mine && mine.tip_method === "QRIS" && mine.tip_paid === false) {
+              targetId = o.id;
+              break;
+            }
+          } catch {
+            // Coba order berikutnya.
+          }
+        }
+      }
+      const target = orders.find((o) => o.id === targetId);
+      if (target) {
+        setOpenId(target.id);
+        checkRated(target);
+      }
+      // Bersihkan ?tip= supaya refresh tidak membuka ulang.
+      try {
+        router.replace("/dashboard/aktivitas");
+      } catch {
+        // Abaikan.
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orders, tipAutoOpened, router]);
   const [tab, setTab] = useState("history");
   const [serviceFilter, setServiceFilter] = useState("Semua");
   const [statusFilter, setStatusFilter] = useState("all");

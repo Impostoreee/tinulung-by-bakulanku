@@ -127,6 +127,21 @@ export const authDict = {
       "Masukkan email atau nomor HP akunmu. Kode reset dikirim lewat WhatsApp ke nomor HP yang terdaftar di akun itu.",
     "auth.reset.identifierLabel": "Email atau nomor HP",
     "auth.reset.identifierPlaceholder": "email@contoh.id atau 0812xxxx",
+    // Jalur reset via email (11 Des 2026) — hanya untuk akun CUSTOMER
+    // yang punya alamat email + kata sandi (akun Google-only tidak
+    // punya kata sandi untuk di-reset).
+    "auth.reset.methodLabel": "Kirim kode lewat",
+    "auth.reset.methodWhatsapp": "WhatsApp",
+    "auth.reset.methodEmail": "Email",
+    "auth.reset.step1TextEmail":
+      "Masukkan alamat email akunmu. Kode 6 digit dikirim ke email itu dan berlaku 15 menit.",
+    "auth.reset.emailLabel": "Alamat email",
+    "auth.reset.emailPlaceholder": "email@contoh.id",
+    "auth.reset.step2TextEmail":
+      "Masukkan kode 6 digit yang dikirim ke emailmu — berlaku 15 menit.",
+    "auth.status.fillEmail": "Isi alamat email akunmu dulu.",
+    "auth.status.resetSentFallbackEmail":
+      "Kode reset dikirim ke email bila akun itu ada dan punya kata sandi. Berlaku 15 menit.",
     "auth.reset.sendButton": "Kirim kode reset",
     "auth.reset.step2Text":
       "Kode reset 6 digit dikirim lewat WhatsApp — berlaku 5 menit. Bila akun itu tidak punya nomor HP terdaftar, kode tidak akan sampai; hubungi dukungan Tinulung.",
@@ -272,6 +287,21 @@ export const authDict = {
       "Enter your account email or phone number. The reset code is sent via WhatsApp to the phone number registered on that account.",
     "auth.reset.identifierLabel": "Email or phone number",
     "auth.reset.identifierPlaceholder": "email@example.id or 0812xxxx",
+    // Email reset path (11 Dec 2026) — only for CUSTOMER accounts
+    // with an email address + password (Google-only accounts have
+    // no password to reset).
+    "auth.reset.methodLabel": "Send the code via",
+    "auth.reset.methodWhatsapp": "WhatsApp",
+    "auth.reset.methodEmail": "Email",
+    "auth.reset.step1TextEmail":
+      "Enter your account email address. A 6-digit code is sent to that email and is valid for 15 minutes.",
+    "auth.reset.emailLabel": "Email address",
+    "auth.reset.emailPlaceholder": "email@example.id",
+    "auth.reset.step2TextEmail":
+      "Enter the 6-digit code sent to your email — valid for 15 minutes.",
+    "auth.status.fillEmail": "Enter your account email address first.",
+    "auth.status.resetSentFallbackEmail":
+      "A reset code will be sent to the email if that account exists and has a password. Valid for 15 minutes.",
     "auth.reset.sendButton": "Send reset code",
     "auth.reset.step2Text":
       "A 6-digit reset code was sent via WhatsApp — valid for 5 minutes. If that account has no registered phone number, the code won't arrive; contact Tinulung support.",

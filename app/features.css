@@ -228,6 +228,16 @@ a.hl-row { border-bottom: 1px solid var(--line); }
 .hl-report-empty { text-align: center; padding: 2rem 1rem; }
 .hl-report-empty .hl-empty-title { font-size: 1.125rem; font-weight: 700; margin: 0 0 0.5rem; }
 .hl-report-empty .hl-empty-sub { color: var(--muted); font-size: 0.875rem; margin: 0 0 1.25rem; }
+/* Form + daftar laporan pelanggan (11 Des 2026). */
+.hl-report-form { margin-bottom: 1.5rem; }
+.hl-report-form .btn { width: 100%; }
+.hl-report-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.hl-report-item { border: 1px solid var(--line); border-radius: 0.75rem; padding: 0.75rem 1rem; }
+.hl-report-head { display: flex; justify-content: space-between; gap: 0.5rem; align-items: baseline; }
+.hl-report-status { flex: none; font-size: 0.75rem; font-weight: 700; color: var(--blue1); background: #eef4ff; border-radius: 999px; padding: 0.15rem 0.6rem; }
+.hl-report-msg { margin: 0.5rem 0 0; white-space: pre-wrap; }
+.hl-report-note { margin: 0.5rem 0 0; font-size: 0.875rem; color: var(--muted); }
+.hl-report-date { margin: 0.5rem 0 0; font-size: 0.75rem; color: var(--muted); }
 
 /* ---- Voucher di checkout (10 Des 2026, migrasi 016) ----
    Baris/pill voucher + sheet voucher di langkah 4 wizard Pesan
@@ -1206,15 +1216,3 @@ html[data-theme="dark"] .qo-stop-x {
   color: var(--ink);
 }
 
-/* Bukti perjalanan — hanya tampil saat mencetak (Download bukti,
-   11 Des 2026): saat print, semua elemen lain disembunyikan dan hanya
-   blok .receipt-print yang tercetak (simpan sebagai PDF). */
-.receipt-print { display: none; }
-@media print {
-  body * { visibility: hidden; }
-  .receipt-print, .receipt-print * { visibility: visible; }
-  .receipt-print {
-    display: block; position: absolute; left: 0; top: 0; width: 100%;
-    background: #fff; color: #000; padding: 1rem;
-  }
-}

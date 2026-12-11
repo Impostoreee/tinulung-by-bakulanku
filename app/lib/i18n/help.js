@@ -32,6 +32,30 @@ export const helpDict = {
     "help.reports.emptyTitle": "Belum ada laporan.",
     "help.reports.emptySub":
       "Laporan yang kamu buat akan tampil di sini, beserta status penanganannya.",
+    // Form laporan (11 Des 2026) — tersimpan ke tinulung_customer_reports.
+    "help.reports.formTitle": "Buat laporan",
+    "help.reports.categoryLabel": "Kategori",
+    "help.reports.catDriver": "Driver / layanan",
+    "help.reports.catPayment": "Pembayaran / saldo",
+    "help.reports.catApp": "Aplikasi / error",
+    "help.reports.catOther": "Lainnya",
+    "help.reports.orderLabel": "Order terkait (boleh kosong)",
+    "help.reports.orderNone": "Tidak ada order terkait",
+    "help.reports.messageLabel": "Ceritakan masalahnya",
+    "help.reports.messagePlaceholder":
+      "Tuliskan apa yang terjadi, kapan, dan order mana bila ada. Minimal 10 karakter.",
+    "help.reports.submit": "Kirim laporan",
+    "help.reports.sending": "Mengirim…",
+    "help.reports.success": "Laporan terkirim. Kami akan menindaklanjutinya dan statusnya tampil di bawah.",
+    "help.reports.failed": "Laporan gagal terkirim. Coba lagi.",
+    "help.reports.needLogin": "Masuk dulu untuk membuat laporan.",
+    "help.reports.needLoginBtn": "Masuk",
+    "help.reports.listTitle": "Laporan saya",
+    "help.reports.statusOpen": "Baru",
+    "help.reports.statusProgress": "Diproses",
+    "help.reports.statusResolved": "Selesai",
+    "help.reports.adminNote": "Balasan admin",
+    "help.reports.loading": "Memuat…",
     // ---- Ketentuan Layanan: kepala + ringkasan ----
     "help.terms.title": "Ketentuan Layanan",
     "help.terms.back": "Kembali ke Bantuan",
@@ -256,6 +280,52 @@ export const helpDict = {
     "help.terms.s20.p1b": "di Website atau melalui email ke",
     "help.terms.s20.p1c":
       "Semua korespondensi Anda akan direkam dan disimpan untuk arsip Kami.",
+    // ---- Kebijakan Privasi (11 Des 2026) ----
+    // Ditulis dari praktik nyata Tinulung saja: data yang memang
+    // dikumpulkan, pihak yang memang menerima data, dan pengamanan
+    // yang memang dipakai. Tidak ada nama badan usaha / alamat kantor
+    // (belum ada PT) dan tidak ada klaim praktik yang belum ada.
+    "help.meta.privacy": "Kebijakan Privasi — Tinulung",
+    "help.privacy.title": "Kebijakan Privasi",
+    "help.privacy.back": "Kembali ke Bantuan",
+    "help.privacy.effective": "Mulai dari Desember 2026",
+    "help.privacy.intro":
+      "Kebijakan ini menjelaskan data apa yang Tinulung kumpulkan saat Anda memakai layanan, untuk apa data itu dipakai, kepada siapa data dibagikan, dan hak Anda atas data tersebut.",
+    "help.privacy.s1.title": "1. Data yang kami kumpulkan",
+    "help.privacy.s1.p1":
+      "Saat Anda mendaftar dan memesan, kami mengumpulkan nama, nomor HP, dan alamat email bila Anda mendaftar atau masuk lewat email atau akun Google (nama dan email dari akun Google Anda).",
+    "help.privacy.s1.p2":
+      "Saat memesan, kami mengumpulkan alamat jemput, alamat tujuan, dan pemberhentian bila ada, alamat yang Anda simpan, serta lokasi GPS: lokasi Anda saat memesan dan lokasi driver selama perjalanan, supaya Anda bisa melihat posisi driver di peta.",
+    "help.privacy.s1.p3":
+      "Kami juga menyimpan isi chat per order, rating dan ulasan yang Anda berikan, foto bukti layanan antar yang diambil driver, riwayat order, serta saldo dan poin Anda.",
+    "help.privacy.s2.title": "2. Cara data dipakai",
+    "help.privacy.s2.p1":
+      "Data dipakai untuk mencarikan driver terdekat, menampilkan posisi driver saat perjalanan, memproses pembayaran, mengirim kode OTP untuk masuk dan verifikasi, serta memberi dukungan pelanggan bila Anda menghubungi kami.",
+    "help.privacy.s2.p2":
+      "Data juga dipakai untuk menjaga keamanan akun, misalnya memastikan hanya Anda yang bisa mengganti kata sandi atau nomor HP Anda.",
+    "help.privacy.s3.title": "3. Data yang dibagikan ke pihak lain",
+    "help.privacy.s3.p1":
+      "Driver yang ditugaskan menerima nama Anda serta titik jemput dan tujuan order — hanya itu yang ia perlukan untuk menjemput Anda.",
+    "help.privacy.s3.p2":
+      "Pembayaran diproses oleh penyedia pembayaran (Duitku dan DANA). Tinulung tidak menyimpan nomor kartu atau nomor rekening Anda; data pembayaran ditangani langsung oleh penyedia tersebut.",
+    "help.privacy.s3.p3":
+      "Kode OTP dikirim lewat WhatsApp oleh penyedia pesan kami (MessageCentral), peta dan rute memakai TomTom, dan kode verifikasi email dikirim lewat Resend. Data Anda tidak dijual kepada siapa pun.",
+    "help.privacy.s4.title": "4. Penyimpanan dan keamanan",
+    "help.privacy.s4.p1":
+      "Kata sandi Anda disimpan sebagai hash yang tidak bisa dibaca kembali. Kode OTP dan kode verifikasi email juga disimpan sebagai hash dan hanya berlaku sebentar; token sekali pakai kedaluwarsa setelah dipakai atau lewat waktunya.",
+    "help.privacy.s4.p2":
+      "Bila Anda mengganti kata sandi, semua sesi masuk Anda di perangkat lain dicabut sehingga Anda harus masuk ulang.",
+    "help.privacy.s5.title": "5. Cookie dan data di perangkat",
+    "help.privacy.s5.p1":
+      "Pilihan bahasa, tema terang atau malam, dan sesi masuk Anda disimpan di perangkat Anda supaya Anda tidak perlu mengaturnya ulang setiap kali berkunjung.",
+    "help.privacy.s6.title": "6. Hak Anda",
+    "help.privacy.s6.p1":
+      "Anda bisa melihat dan mengubah profil Anda, mengganti nomor HP dengan verifikasi OTP, menghapus alamat yang tersimpan, dan menukar poin Anda menjadi saldo.",
+    "help.privacy.s6.p2":
+      "Bila Anda ingin akun Anda dihapus, hubungi kami lewat email di bawah — kami akan menghapus data akun Anda setelah memastikan permintaan itu benar dari Anda.",
+    "help.privacy.s7.title": "7. Perubahan dan kontak",
+    "help.privacy.s7.p1":
+      "Bila kebijakan ini berubah, versi terbaru diumumkan di halaman ini. Pertanyaan soal data Anda bisa dikirim lewat email di bawah ini.",
   },
   en: {
     // ---- Help (HelpCenter) ----
@@ -282,6 +352,30 @@ export const helpDict = {
     "help.reports.emptyTitle": "No reports yet.",
     "help.reports.emptySub":
       "Reports you create will appear here, along with their handling status.",
+    // Report form (11 Dec 2026) — saved to tinulung_customer_reports.
+    "help.reports.formTitle": "Create a report",
+    "help.reports.categoryLabel": "Category",
+    "help.reports.catDriver": "Driver / service",
+    "help.reports.catPayment": "Payment / balance",
+    "help.reports.catApp": "App / error",
+    "help.reports.catOther": "Other",
+    "help.reports.orderLabel": "Related order (optional)",
+    "help.reports.orderNone": "No related order",
+    "help.reports.messageLabel": "Tell us what happened",
+    "help.reports.messagePlaceholder":
+      "Describe what happened, when, and which order if any. At least 10 characters.",
+    "help.reports.submit": "Send report",
+    "help.reports.sending": "Sending…",
+    "help.reports.success": "Report sent. We will follow up on it and its status will show below.",
+    "help.reports.failed": "Report failed to send. Please try again.",
+    "help.reports.needLogin": "Sign in first to create a report.",
+    "help.reports.needLoginBtn": "Sign in",
+    "help.reports.listTitle": "My reports",
+    "help.reports.statusOpen": "New",
+    "help.reports.statusProgress": "In progress",
+    "help.reports.statusResolved": "Resolved",
+    "help.reports.adminNote": "Admin reply",
+    "help.reports.loading": "Loading…",
     // ---- Terms of Service: header + summary ----
     "help.terms.title": "Terms of Service",
     "help.terms.back": "Back to Help",
@@ -504,5 +598,47 @@ export const helpDict = {
     "help.terms.s20.p1b": "page on the Website or by email to",
     "help.terms.s20.p1c":
       "All of Your correspondence will be recorded and kept for Our records.",
+    // ---- Privacy Policy (11 Dec 2026) ----
+    "help.meta.privacy": "Privacy Policy — Tinulung",
+    "help.privacy.title": "Privacy Policy",
+    "help.privacy.back": "Back to Help",
+    "help.privacy.effective": "Effective December 2026",
+    "help.privacy.intro":
+      "This policy explains what data Tinulung collects when you use the service, what it is used for, who it is shared with, and your rights over that data.",
+    "help.privacy.s1.title": "1. Data we collect",
+    "help.privacy.s1.p1":
+      "When you sign up and order, we collect your name, phone number, and email address if you sign up or sign in with email or a Google account (name and email from your Google account).",
+    "help.privacy.s1.p2":
+      "When you order, we collect your pickup address, destination address, and stops if any, addresses you have saved, and GPS location: your location when ordering and the driver's location during the trip, so you can see the driver's position on the map.",
+    "help.privacy.s1.p3":
+      "We also store your per-order chat messages, ratings and reviews you leave, delivery proof photos taken by the driver, your order history, and your balance and points.",
+    "help.privacy.s2.title": "2. How data is used",
+    "help.privacy.s2.p1":
+      "Data is used to find the nearest driver, show the driver's position during the trip, process payments, send OTP codes for sign-in and verification, and provide customer support when you contact us.",
+    "help.privacy.s2.p2":
+      "Data is also used to keep your account secure, for example making sure only you can change your password or phone number.",
+    "help.privacy.s3.title": "3. Data shared with other parties",
+    "help.privacy.s3.p1":
+      "The assigned driver receives your name and the order's pickup point and destination — only what they need to pick you up.",
+    "help.privacy.s3.p2":
+      "Payments are processed by payment providers (Duitku and DANA). Tinulung does not store your card number or bank account number; payment data is handled directly by those providers.",
+    "help.privacy.s3.p3":
+      "OTP codes are sent via WhatsApp by our messaging provider (MessageCentral), maps and routes use TomTom, and email verification codes are sent via Resend. Your data is never sold to anyone.",
+    "help.privacy.s4.title": "4. Storage and security",
+    "help.privacy.s4.p1":
+      "Your password is stored as a hash that cannot be read back. OTP codes and email verification codes are also stored as hashes and are only valid briefly; one-time tokens expire after use or after their time runs out.",
+    "help.privacy.s4.p2":
+      "If you change your password, all of your sign-in sessions on other devices are revoked, so you must sign in again.",
+    "help.privacy.s5.title": "5. Cookies and on-device data",
+    "help.privacy.s5.p1":
+      "Your language choice, light or dark theme, and sign-in session are stored on your device so you do not have to set them again on every visit.",
+    "help.privacy.s6.title": "6. Your rights",
+    "help.privacy.s6.p1":
+      "You can view and edit your profile, change your phone number with OTP verification, delete saved addresses, and redeem your points for balance.",
+    "help.privacy.s6.p2":
+      "If you want your account deleted, contact us at the email below — we will delete your account data after confirming the request really comes from you.",
+    "help.privacy.s7.title": "7. Changes and contact",
+    "help.privacy.s7.p1":
+      "If this policy changes, the latest version is announced on this page. Questions about your data can be sent to the email below.",
   },
 };

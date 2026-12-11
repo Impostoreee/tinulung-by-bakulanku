@@ -30,10 +30,13 @@ import {
 // lewat OTP HP (nama + nomor HP -> kode -> akun dibuat, tanpa endpoint
 // baru: POST /auth/otp/verify sudah menerima `name` opsional).
 // Reset kata sandi: tautan "Lupa kata sandi?" membuka panel 3 langkah
-// (minta kode OTP WhatsApp -> verifikasi -> kata sandi baru, migrasi 007)
-// — lihat app/lib/tinulung-password-reset.js. Akun Google-only (tanpa
-// kata sandi) bisa reset lewat jalur ini juga, asal punya nomor HP
-// terdaftar.
+// (minta kode -> verifikasi -> kata sandi baru, migrasi 007). Dua jalur
+// kode di langkah 1 (11 Des 2026): WhatsApp (OTP ke nomor HP terdaftar,
+// lihat app/lib/tinulung-password-reset.js) atau Email (kode 6 digit ke
+// alamat email akun, migrasi 030, lihat
+// app/lib/tinulung-customer-email-reset.js). Akun Google-only (tanpa
+// kata sandi) bisa reset lewat jalur WhatsApp, asal punya nomor HP
+// terdaftar; jalur Email hanya untuk akun yang punya kata sandi.
 // CATATAN: akun lokal lama (hanya di localStorage, belum pernah terdaftar
 // di server) harus daftar ulang — kata sandi lama tidak tersimpan di
 // server, jadi tidak ada yang bisa diverifikasi.
@@ -404,6 +407,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
   // dan hanya hidup selama panel ini terbuka.
   const [showReset, setShowReset] = useState(false);
   const [resetStep, setResetStep] = useState(1);
+  const [resetMethod, setResetMethod] = useState("whatsapp"); // "whatsapp" | "email" (11 Des 2026)
   const [resetIdentifier, setResetIdentifier] = useState("");
   const [resetCode, setResetCode] = useState("");
   const [resetToken, setResetToken] = useState("");
@@ -869,30 +873,44 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
     saveSession(u.name || regName.trim(), u.email || "", u.phone || "", "otp");
   }
 
-  // --- Reset kata sandi (migrasi 007) ---
-  // Langkah 1: minta kode reset ke email/nomor HP akun. Respons server
-  // SELALU generik (akun ada/tidak ada sama saja) — tampilkan apa adanya.
-  // `e` opsional supaya bisa dipanggil ulang dari "Minta kode baru"
-  // di langkah 2 (tanpa submit form langkah 1).
+  // --- Reset kata sandi (migrasi 007 + jalur email 030) ---
+  // Langkah 1: minta kode reset. WhatsApp: ke email/nomor HP akun
+  // (server yang mencari nomor HP-nya). Email: kode 6 digit ke alamat
+  // email akun (hanya akun CUSTOMER dengan password_hash). Respons
+  // server SELALU generik (akun ada/tidak ada sama saja) — tampilkan
+  // apa adanya. `e` opsional supaya bisa dipanggil ulang dari
+  // "Minta kode baru" di langkah 2 (tanpa submit form langkah 1).
   async function requestResetCode(e) {
     if (e) e.preventDefault();
-    if (!resetIdentifier.trim()) { say(t("auth.status.fillIdentifier"), true); return; }
+    if (!resetIdentifier.trim()) { say(t(resetMethod === "email" ? "auth.status.fillEmail" : "auth.status.fillIdentifier"), true); return; }
+    if (resetMethod === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resetIdentifier.trim())) {
+      say(t("auth.status.fillEmail"), true);
+      return;
+    }
     setResetBusy(true);
     say(t("auth.status.requestingReset"));
-    const r = await postAuth("/auth/password-reset/request", { identifier: resetIdentifier.trim() });
+    const r =
+      resetMethod === "email"
+        ? await postAuth("/auth/password-reset/email/request", { email: resetIdentifier.trim() })
+        : await postAuth("/auth/password-reset/request", { identifier: resetIdentifier.trim() });
     setResetBusy(false);
     if (!r.ok) { say(friendlyServerError(r, t), true); return; }
     setResetStep(2);
-    say(r.data?.message || t("auth.status.resetSentFallback"));
+    say(r.data?.message || t(resetMethod === "email" ? "auth.status.resetSentFallbackEmail" : "auth.status.resetSentFallback"));
   }
 
-  // Langkah 2: verifikasi OTP reset -> terima token reset sekali pakai.
+  // Langkah 2: verifikasi kode reset -> terima token reset sekali pakai.
+  // Kedua jalur menerbitkan reset_token yang SAMA, jadi langkah 3
+  // (confirm) tidak perlu tahu lewat jalur mana kode diminta.
   async function verifyResetCode(e) {
     e.preventDefault();
     if (resetCode.replace(/\D/g, "").length !== 6) { say(t("auth.status.reset6"), true); return; }
     setResetBusy(true);
     say(t("auth.status.checkingReset"));
-    const r = await postAuth("/auth/password-reset/verify", { identifier: resetIdentifier.trim(), code: resetCode });
+    const r =
+      resetMethod === "email"
+        ? await postAuth("/auth/password-reset/email/verify", { email: resetIdentifier.trim(), code: resetCode })
+        : await postAuth("/auth/password-reset/verify", { identifier: resetIdentifier.trim(), code: resetCode });
     setResetBusy(false);
     if (!r.ok || !r.data?.reset_token) { say(friendlyServerError(r, t), true); return; }
     setResetToken(r.data.reset_token);
@@ -1136,7 +1154,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
           <p className="ao-consent">
             {t("auth.welcome.consentBefore")}{" "}
             <Link href="/ketentuan-layanan">{t("auth.welcome.terms")}</Link> &amp;{" "}
-            <Link href="/tanya-jawab">{t("auth.welcome.privacy")}</Link>.
+            <Link href="/kebijakan-privasi">{t("auth.welcome.privacy")}</Link>.
           </p>
           <button type="button" className="ao-account" onClick={onAccountPill}>
             {lastAccount?.hp ? (
@@ -1422,13 +1440,20 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
                   </>
                 ) : resetStep === 1 ? (
                   <form onSubmit={requestResetCode}>
-                    <p style={{ fontSize: "0.9rem" }}>{t("auth.reset.step1Text")}</p>
-                    <div className="field"><label>{t("auth.reset.identifierLabel")}</label><input ref={resetIdRef} value={resetIdentifier} onChange={(e) => setResetIdentifier(e.target.value)} placeholder={t("auth.reset.identifierPlaceholder")} inputMode="email" /></div>
+                    <p style={{ fontSize: "0.9rem" }}>{t(resetMethod === "email" ? "auth.reset.step1TextEmail" : "auth.reset.step1Text")}</p>
+                    <div className="field">
+                      <label htmlFor="reset-method">{t("auth.reset.methodLabel")}</label>
+                      <select id="reset-method" value={resetMethod} onChange={(e) => setResetMethod(e.target.value)}>
+                        <option value="whatsapp">{t("auth.reset.methodWhatsapp")}</option>
+                        <option value="email">{t("auth.reset.methodEmail")}</option>
+                      </select>
+                    </div>
+                    <div className="field"><label>{t(resetMethod === "email" ? "auth.reset.emailLabel" : "auth.reset.identifierLabel")}</label><input ref={resetIdRef} value={resetIdentifier} onChange={(e) => setResetIdentifier(e.target.value)} placeholder={t(resetMethod === "email" ? "auth.reset.emailPlaceholder" : "auth.reset.identifierPlaceholder")} inputMode="email" /></div>
                     <button className="btn" type="submit" style={{ width: "100%" }} disabled={resetBusy}>{resetBusy ? t("auth.common.sending") : t("auth.reset.sendButton")}</button>
                   </form>
                 ) : resetStep === 2 ? (
                   <form onSubmit={verifyResetCode}>
-                    <p style={{ fontSize: "0.9rem" }}>{t("auth.reset.step2Text")}</p>
+                    <p style={{ fontSize: "0.9rem" }}>{t(resetMethod === "email" ? "auth.reset.step2TextEmail" : "auth.reset.step2Text")}</p>
                     <div className="field"><label htmlFor="reset-code-0">{t("auth.reset.codeLabel")}</label><OtpBoxes idPrefix="reset-code" value={resetCode} onChange={setResetCode} disabled={resetBusy} autoFocus /></div>
                     <button className="btn" type="submit" style={{ width: "100%" }} disabled={resetBusy}>{resetBusy ? t("auth.common.checking") : t("auth.reset.verifyButton")}</button>
                     <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={resendResetCode} disabled={resetBusy}>{t("auth.common.newCode")}</button></p>
