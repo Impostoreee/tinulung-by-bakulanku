@@ -80,8 +80,7 @@ export default function WalletSection({ earnings = null, onNotify = null, onChan
   }
 
   return (
-    <section className="drv2-wallet" aria-label={td("drv.bal.title")}>
-      <h3 className="drv2-earn-h3 drv2-earn-recent-title">{td("drv.bal.title")}</h3>
+    <section className="drv2-wallet" aria-label={td("drv.bal.wallet")}>
       <div className="drv2-pockets">
         <div className="drv2-pocket">
           <span className="drv2-pocket-head">
@@ -102,7 +101,6 @@ export default function WalletSection({ earnings = null, onNotify = null, onChan
           </span>
         </div>
       </div>
-      <p className="drv2-pay-note">{td("drv.bal.requirement")}</p>
       {promo?.received && Number(promo.amount) > 0 && (
         <p className="drv2-pay-note">
           {td("drv.bal.promoReceived", { amount: rupiah(promo.amount) })}

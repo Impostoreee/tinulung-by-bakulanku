@@ -331,13 +331,10 @@ export const driverDict = {
     // Dua kantong saldo driver (koreksi Andrea 11 Des 2026): Saldo
     // (top up + penghasilan, bisa ditarik) dan Saldo bonus (tidak
     // bisa ditarik, hanya untuk potongan order).
-    "drv.bal.title": "Saldo kamu",
     "drv.bal.wallet": "Saldo",
     "drv.bal.walletBadge": "Bisa ditarik",
     "drv.bal.bonus": "Saldo bonus",
     "drv.bal.bonusBadge": "Tidak bisa ditarik",
-    "drv.bal.requirement":
-      "Untuk menerima order, Saldo + Saldo bonus harus cukup untuk potongan Tinulung.",
     "drv.bal.promoReceived": "Bonus promo {amount} sudah masuk ke Saldo bonus.",
     "drv.topup.title": "Top up Saldo",
     "drv.topup.lead": "Top up dari saldo akun Tinulung/Bakulanku — langsung masuk ke Saldo kamu.",
@@ -1040,13 +1037,10 @@ export const driverDict = {
     // Two driver balance pockets (Andrea's correction, 11 Dec 2026):
     // Balance (top-ups + earnings, withdrawable) and Bonus balance
     // (not withdrawable, only for order deductions).
-    "drv.bal.title": "Your balance",
     "drv.bal.wallet": "Balance",
     "drv.bal.walletBadge": "Withdrawable",
     "drv.bal.bonus": "Bonus balance",
     "drv.bal.bonusBadge": "Not withdrawable",
-    "drv.bal.requirement":
-      "To accept an order, your Balance + Bonus balance must cover the Tinulung deduction.",
     "drv.bal.promoReceived": "Your {amount} promo bonus is in your Bonus balance.",
     "drv.topup.title": "Top up Balance",
     "drv.topup.lead": "Top up from your Tinulung/Bakulanku account — it goes straight to your Balance.",
