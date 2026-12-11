@@ -1,24 +1,42 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch, formatDateTime } from "../../lib/tinulung-api";
 import {
   useTm, useMerchant, MerchantNav, MerchantGate, formatRupiah, isSuspended,
 } from "../merchant-shared";
 
-// Saldo merchant (Batch D T Merchant, 11 Des 2026): kartu saldo saat
-// ini + masuk hari ini + riwayat mutasi dari GET
-// /merchants/me/balance?merchant_id=<warung aktif>. Baris riwayat:
-// SALDO_CREDIT = bersih order Saldo/QRIS masuk saldo; order Tunai
-// selesai tampil sebagai info "Dibayar tunai oleh driver" (amount 0,
-// tidak masuk saldo). Komisi tampil di sini karena ini portal
-// merchant. Pencairan H+1 menyusul (Batch E) — TANPA tombol tarik.
+// Saldo merchant (Batch D+E T Merchant, 11 Des 2026): kartu saldo
+// saat ini + masuk hari ini + riwayat mutasi dari GET
+// /merchants/me/balance?merchant_id=<warung aktif>, lalu pencairan
+// H+1 dari GET /merchants/me/payouts?merchant_id=&date=YYYY-MM-DD:
+// kartu pencairan (terjadwal PENDING, tersedia belum terjadwal,
+// siap cair, tertahan di bawah minimum Rp10.000, rekening TERSAMAR,
+// peringatan rekening belum lengkap), riwayat pencairan
+// PENDING/PAID/FAILED, dan statement penjualan per tanggal
+// (order Tunai terpisah dari yang terkredit ke saldo). Pencairan
+// otomatis H+1 — TANPA tombol tarik. Warung SUSPENDED tetap bisa
+// melihat semua ini. Komisi tampil di sini karena ini portal
+// merchant. Nomor rekening PENUH tidak pernah tampil di sini.
 function paymentLabel(tm, method) {
   const v = String(method || "").trim().toLowerCase();
   if (v === "tunai" || v === "cash") return tm("mrc.order.payCash");
   if (v === "qris") return tm("mrc.order.payQris");
   if (v.startsWith("saldo")) return tm("mrc.order.payBalance");
   return method || "—";
+}
+
+// Tanggal periode "YYYY-MM-DD" -> tanggal lokal terbaca (tanpa jam,
+// tanpa geser zona waktu). Nilai lain diteruskan apa adanya.
+function formatDateOnly(value, lang) {
+  if (!value) return "—";
+  const m = String(value).slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return String(value);
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString(
+    lang === "en" ? "en-US" : "id-ID",
+    { day: "numeric", month: "short", year: "numeric" },
+  );
 }
 
 export default function MerchantBalance() {
@@ -31,6 +49,11 @@ export default function MerchantBalance() {
   const [data, setData] = useState(null); // { balance, today_in, entries }
   const [loadError, setLoadError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  // Pencairan H+1 (Batch E): respons GET /merchants/me/payouts.
+  const [payout, setPayout] = useState(null);
+  const [payoutError, setPayoutError] = useState("");
+  const [stmtDate, setStmtDate] = useState("");
+  const [stmtLoading, setStmtLoading] = useState(false);
 
   const load = useCallback(async () => {
     if (!merchantId) return;
@@ -53,13 +76,45 @@ export default function MerchantBalance() {
     setLoadError("");
   }, [merchantId, router]);
 
+  // Tanpa date: statement tanggal bawaan dari API (mengisi input
+  // tanggal). Dengan date: statement tanggal pilihan merchant.
+  const loadPayouts = useCallback(
+    async (date) => {
+      if (!merchantId) return;
+      const qs = new URLSearchParams({ merchant_id: merchantId });
+      if (date) qs.set("date", date);
+      const r = await apiFetch(`/merchants/me/payouts?${qs.toString()}`);
+      if (r.status === 401) {
+        router.replace("/merchant/masuk");
+        return;
+      }
+      if (!r.ok) {
+        setPayoutError(r.error || `HTTP ${r.status}`);
+        return;
+      }
+      setPayout(r.data || {});
+      setPayoutError("");
+      const apiDate = r.data?.statement?.date;
+      if (apiDate) setStmtDate((prev) => prev || String(apiDate).slice(0, 10));
+    },
+    [merchantId, router],
+  );
+
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { loadPayouts(); }, [loadPayouts]);
 
   async function manualRefresh() {
     if (refreshing) return;
     setRefreshing(true);
-    await load();
+    await Promise.all([load(), loadPayouts(stmtDate || undefined)]);
     setRefreshing(false);
+  }
+
+  async function showStatement() {
+    if (!stmtDate || stmtLoading) return;
+    setStmtLoading(true);
+    await loadPayouts(stmtDate);
+    setStmtLoading(false);
   }
 
   const row = (label, value, strong = false) =>
@@ -69,6 +124,24 @@ export default function MerchantBalance() {
         <span style={{ fontWeight: strong ? 800 : 600, textAlign: "right" }}>{value}</span>
       </div>
     ) : null;
+
+  const payoutStatusLabel = (code) => {
+    const label = tm(`mrc.payout.status.${String(code || "").toUpperCase()}`);
+    return label.startsWith("mrc.") ? code || "—" : label;
+  };
+  const payoutBadgeStyle = (code) =>
+    code === "PAID"
+      ? { background: "#eaf7ee", color: "#146c2e" }
+      : code === "FAILED"
+        ? { background: "#fdeeee", color: "#9b1c1c" }
+        : { background: "#fff7e6", color: "#8a5a00" };
+
+  // Rekening hanya dari field tersamar API — nomor rekening penuh
+  // tidak pernah dibaca/ditampilkan di frontend merchant.
+  const maskedBank = (src) =>
+    [src?.bank_name, src?.account_number_masked, src?.account_holder]
+      .filter(Boolean)
+      .join(" · ");
 
   function entryCard(entry) {
     const isCash = entry.kind === "CASH_PAID_BY_DRIVER";
@@ -111,6 +184,80 @@ export default function MerchantBalance() {
       </div>
     );
   }
+
+  function payoutCard(p) {
+    return (
+      <div key={p.id} className="card" style={{ margin: "0 0 0.75rem" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", flexWrap: "wrap" }}>
+          <span className="mrc-badge mrc-badge-soft" style={payoutBadgeStyle(p.status)}>
+            {payoutStatusLabel(p.status)}
+          </span>
+          <span style={{ fontWeight: 800 }}>{formatRupiah(p.amount)}</span>
+        </div>
+        <p style={{ margin: "0.45rem 0 0.25rem", color: "#5b6b8c", fontSize: "0.88rem" }}>
+          {tm("mrc.payout.period", {
+            start: formatDateOnly(p.period_start_date, lang),
+            end: formatDateOnly(p.period_end_date, lang),
+          })}
+        </p>
+        {row(tm("mrc.payout.bankAccount"), maskedBank(p) || null)}
+        {row(tm("mrc.payout.createdAt"), p.created_at ? formatDateTime(p.created_at, lang) : null)}
+        {row(tm("mrc.payout.paidAt"), p.paid_at ? formatDateTime(p.paid_at, lang) : null)}
+        {p.status === "FAILED" && p.failure_reason && (
+          <p className="mrc-msg mrc-msg-err" style={{ margin: "0.6rem 0 0" }}>
+            {tm("mrc.payout.failureReason", { reason: p.failure_reason })}
+          </p>
+        )}
+        {p.admin_note && (
+          <p style={{ margin: "0.45rem 0 0", color: "#5b6b8c", fontSize: "0.9rem" }}>
+            {tm("mrc.payout.adminNote", { note: p.admin_note })}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  function statementOrderCard(o) {
+    const isCash = o.is_cash === true;
+    return (
+      <div key={o.order_id} className="card" style={{ margin: "0 0 0.75rem" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", flexWrap: "wrap" }}>
+          <span
+            className="mrc-badge mrc-badge-soft"
+            style={isCash ? { background: "#fff7e6", color: "#8a5a00" } : undefined}
+          >
+            {isCash ? tm("mrc.saldo.kindCash") : tm("mrc.payout.credited")}
+          </span>
+          <span style={{ fontWeight: 800 }}>{formatRupiah(o.net_amount)}</span>
+        </div>
+        <p style={{ margin: "0.45rem 0 0.25rem", color: "#5b6b8c", fontSize: "0.88rem", wordBreak: "break-all" }}>
+          {tm("mrc.payout.orderLabel", { id: o.order_id })}
+          {o.completed_at ? ` · ${formatDateTime(o.completed_at, lang)}` : ""}
+        </p>
+        {row(tm("mrc.order.foodTotal"), o.food_total != null ? formatRupiah(o.food_total) : null)}
+        {row(
+          tm("mrc.saldo.commission", { percent: o.commission_percent ?? 10 }),
+          o.commission_amount != null ? `−${formatRupiah(o.commission_amount)}` : null,
+        )}
+        {row(tm("mrc.saldo.net"), o.net_amount != null ? formatRupiah(o.net_amount) : null, true)}
+        {isCash
+          ? row(tm("mrc.payout.cashNet"), formatRupiah(o.net_amount))
+          : row(
+              tm("mrc.payout.credited"),
+              o.credited_amount != null ? formatRupiah(o.credited_amount) : null,
+            )}
+        <p style={{ margin: "0.45rem 0 0", color: "#5b6b8c", fontSize: "0.9rem", fontWeight: 600 }}>
+          {tm("mrc.order.payment", { method: paymentLabel(tm, o.payment_method) })}
+        </p>
+      </div>
+    );
+  }
+
+  const statement = payout?.statement || null;
+  const stmtOrders = Array.isArray(statement?.orders) ? statement.orders : [];
+  const stmtTotals = statement?.totals || {};
+  const payoutHistory = Array.isArray(payout?.payouts) ? payout.payouts : [];
+  const nextPayout = payout?.next_payout || null;
 
   return (
     <>
@@ -157,6 +304,149 @@ export default function MerchantBalance() {
                 <p style={{ margin: "0 0 1rem", color: "#5b6b8c" }}>
                   {tm("mrc.saldo.payoutNote")}
                 </p>
+              </>
+            )}
+
+            {/* Pencairan H+1 (Batch E) — tampil terpisah dari mutasi
+                supaya tetap terlihat walau salah satu API gagal. */}
+            {!payout && !payoutError && <p>{tm("mrc.common.loading")}</p>}
+            {!payout && payoutError && (
+              <div className="card" style={{ margin: "0 0 1rem" }}>
+                <p style={{ marginTop: 0 }}>{tm("mrc.payout.loadError", { error: payoutError })}</p>
+                <button type="button" className="btn" onClick={manualRefresh}>
+                  {tm("mrc.dash.retry")}
+                </button>
+              </div>
+            )}
+            {payout && (
+              <>
+                {payoutError && (
+                  <p className="mrc-msg mrc-msg-err" role="alert">
+                    {tm("mrc.payout.loadError", { error: payoutError })}
+                  </p>
+                )}
+                <h2 style={{ fontSize: "1.15rem", fontWeight: 800, margin: "0.5rem 0 0.75rem" }}>
+                  {tm("mrc.payout.title")}
+                </h2>
+                <div className="card" style={{ margin: "0 0 1rem" }}>
+                  {row(tm("mrc.payout.scheduled"), formatRupiah(payout.pending_total), true)}
+                  {row(tm("mrc.payout.available"), formatRupiah(payout.available_balance))}
+                  {row(tm("mrc.payout.eligible"), formatRupiah(payout.eligible_amount))}
+                  {row(
+                    tm("mrc.payout.heldBelowMin", {
+                      minimum: formatRupiah(payout.payout_minimum ?? 10000),
+                    }),
+                    formatRupiah(payout.held_below_minimum),
+                  )}
+                  {nextPayout &&
+                    row(
+                      tm("mrc.payout.nextTitle"),
+                      `${tm("mrc.payout.nextPeriod", { date: formatDateOnly(nextPayout.period_end, lang) })} · ${formatRupiah(nextPayout.eligible_amount)} · ${nextPayout.ready ? tm("mrc.payout.nextReady") : tm("mrc.payout.nextNotReady")}`,
+                    )}
+                  {row(tm("mrc.payout.bankAccount"), maskedBank(payout) || null)}
+                  {nextPayout?.reason && (
+                    <p style={{ margin: "0.45rem 0 0", color: "#5b6b8c", fontSize: "0.9rem" }}>
+                      {nextPayout.reason}
+                    </p>
+                  )}
+                  {payout.bank_complete === false && (
+                    <>
+                      <p className="mrc-msg mrc-msg-err" style={{ margin: "0.75rem 0" }}>
+                        {tm("mrc.payout.bankIncomplete")}
+                      </p>
+                      <Link
+                        className="btn"
+                        href={`/merchant/profil?m=${encodeURIComponent(m.id)}`}
+                      >
+                        {tm("mrc.payout.completeBank")}
+                      </Link>
+                    </>
+                  )}
+                </div>
+
+                <h2 style={{ fontSize: "1.15rem", fontWeight: 800, margin: "0.5rem 0 0.75rem" }}>
+                  {tm("mrc.payout.historyTitle")}
+                </h2>
+                {payoutHistory.length === 0 ? (
+                  <div className="card" style={{ margin: "0 0 1rem" }}>
+                    <p style={{ margin: 0, color: "#5b6b8c" }}>{tm("mrc.payout.historyEmpty")}</p>
+                  </div>
+                ) : (
+                  payoutHistory.map(payoutCard)
+                )}
+
+                <h2 style={{ fontSize: "1.15rem", fontWeight: 800, margin: "1rem 0 0.75rem" }}>
+                  {tm("mrc.payout.statementTitle")}
+                </h2>
+                <div style={{ display: "flex", gap: "0.5rem", alignItems: "flex-end", flexWrap: "wrap", margin: "0 0 1rem" }}>
+                  <label style={{ display: "flex", flexDirection: "column", gap: "0.3rem", fontWeight: 600, color: "#5b6b8c", fontSize: "0.9rem" }}>
+                    {tm("mrc.payout.statementDate")}
+                    <input
+                      type="date"
+                      value={stmtDate}
+                      onChange={(e) => setStmtDate(e.target.value)}
+                      style={{
+                        padding: "0.6rem 0.75rem", border: "1px solid #cbd5e1",
+                        borderRadius: 10, font: "inherit", color: "inherit",
+                        background: "#fff", minHeight: 44,
+                      }}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={!stmtDate || stmtLoading}
+                    style={{ minHeight: 44 }}
+                    onClick={showStatement}
+                  >
+                    {stmtLoading ? tm("mrc.payout.statementShowing") : tm("mrc.payout.statementShow")}
+                  </button>
+                </div>
+                {statement && (
+                  <>
+                    {(statement.period_start_date || statement.period_end_date) && (
+                      <p style={{ margin: "0 0 0.75rem", color: "#5b6b8c", fontWeight: 600 }}>
+                        {tm("mrc.payout.period", {
+                          start: formatDateOnly(statement.period_start_date, lang),
+                          end: formatDateOnly(statement.period_end_date, lang),
+                        })}
+                      </p>
+                    )}
+                    {stmtOrders.length === 0 ? (
+                      <div className="card" style={{ margin: "0 0 1rem" }}>
+                        <p style={{ margin: 0, color: "#5b6b8c" }}>{tm("mrc.payout.statementEmpty")}</p>
+                      </div>
+                    ) : (
+                      stmtOrders.map(statementOrderCard)
+                    )}
+                    <div className="card" style={{ margin: "0 0 1rem" }}>
+                      {row(tm("mrc.payout.totalOrders"), String(stmtTotals.orders ?? stmtOrders.length))}
+                      {row(tm("mrc.payout.totalFood"), formatRupiah(stmtTotals.food_total))}
+                      {row(tm("mrc.payout.totalCommission"), `−${formatRupiah(stmtTotals.commission_amount)}`)}
+                      {row(tm("mrc.payout.totalNet"), formatRupiah(stmtTotals.net_total), true)}
+                      {row(tm("mrc.payout.totalCredited"), formatRupiah(stmtTotals.credited_net))}
+                      {row(tm("mrc.payout.totalCash"), formatRupiah(stmtTotals.cash_net))}
+                      {row(tm("mrc.payout.totalPayout"), formatRupiah(stmtTotals.payout_amount), true)}
+                      {row(tm("mrc.payout.totalHeld"), formatRupiah(stmtTotals.held_amount))}
+                      {statement.payout && (
+                        <p style={{ margin: "0.6rem 0 0", fontWeight: 700 }}>
+                          {tm("mrc.payout.statementPayout", {
+                            amount: formatRupiah(statement.payout.amount),
+                            status: payoutStatusLabel(statement.payout.status),
+                          })}
+                          {maskedBank(statement.payout)
+                            ? ` · ${maskedBank(statement.payout)}`
+                            : ""}
+                        </p>
+                      )}
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+
+            {data && (
+              <>
                 {loadError && (
                   <p className="mrc-msg mrc-msg-err" role="alert">
                     {tm("mrc.saldo.loadError", { error: loadError })}

@@ -27,6 +27,7 @@ const NAV = [
   // Verifikasi merchant T Merchant: label lokal id/en, pola sama.
   { href: "/admin/merchants", icon: "briefcase", label: { id: "Verifikasi Merchant", en: "Merchant Verification" } },
   { href: "/admin/merchant-balances", icon: "wallet", key: "adm.nav.merchantBalances" },
+  { href: "/admin/merchant-payouts", icon: "history", key: "adm.nav.merchantPayouts" },
   { href: "/admin/customers", icon: "user", key: "adm.nav.customers" },
   { href: "/admin/reports", icon: "activity", key: "adm.nav.reports" },
   { href: "/admin/tariff", icon: "tag", key: "adm.nav.tariff" },
