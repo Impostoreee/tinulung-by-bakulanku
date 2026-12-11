@@ -7,7 +7,7 @@ import {
   getSession, getBalance, setBalance, getMutations, addMutation,
   TOPUP_MIN, TOPUP_MAX,
 } from "../../lib/dashboard";
-import { apiFetch, customerHeaders } from "../../lib/tinulung-api";
+import { apiFetch, customerHeaders, formatDateTime } from "../../lib/tinulung-api";
 import { useLanguage } from "../../components/LanguageProvider";
 
 // Tab Dompet dashboard: saldo dibaca dari GET /api/tinulung/wallet
@@ -42,6 +42,17 @@ export default function DashboardDompet() {
   const [redeemBusy, setRedeemBusy] = useState(false);
   const [redeemMsg, setRedeemMsg] = useState("");
   const [redeemMsgErr, setRedeemMsgErr] = useState(false);
+  // Tarik saldo (GET/POST /wallet/payouts): null = belum dimuat/gagal.
+  const [payoutData, setPayoutData] = useState(null);
+  const [payoutLoading, setPayoutLoading] = useState(true);
+  const [payoutDown, setPayoutDown] = useState(false);
+  const [payoutAmount, setPayoutAmount] = useState("");
+  const [payoutBank, setPayoutBank] = useState("");
+  const [payoutAccount, setPayoutAccount] = useState("");
+  const [payoutHolder, setPayoutHolder] = useState("");
+  const [payoutBusy, setPayoutBusy] = useState(false);
+  const [payoutMsg, setPayoutMsg] = useState("");
+  const [payoutMsgErr, setPayoutMsgErr] = useState(false);
 
   useEffect(() => {
     if (!getSession()) { router.replace("/dashboard/masuk"); return; }
@@ -81,8 +92,27 @@ export default function DashboardDompet() {
         setPointsError(true);
       }
     });
+    // Penarikan saldo (GET /wallet/payouts). Gagal -> bagian tetap
+    // tampil dengan catatan jujur, form disembunyikan.
+    apiFetch("/wallet/payouts", { headers: customerHeaders() }).then((r) => {
+      if (cancelled) return;
+      setPayoutLoading(false);
+      if (r.ok) {
+        setPayoutData(r.data);
+        setPayoutDown(false);
+      } else setPayoutDown(true);
+    });
     return () => { cancelled = true; };
   }, [router]);
+
+  function loadPayouts() {
+    return apiFetch("/wallet/payouts", { headers: customerHeaders() }).then((r) => {
+      if (r.ok) {
+        setPayoutData(r.data);
+        setPayoutDown(false);
+      } else setPayoutDown(true);
+    });
+  }
 
   // Muat ulang saldo uang + riwayat + poin setelah penukaran berhasil.
   function refreshAfterRedeem() {
@@ -162,6 +192,80 @@ export default function DashboardDompet() {
         .replace("{rupiah}", rupiah(rp)) +
         (typeof left === "number" ? t("dash.wallet.redeem.left").replace("{points}", left.toLocaleString(numLocale)) : ""),
     );
+  }
+
+  // Tarik saldo: min dari server (Rp25.000), maks = saldo server,
+  // satu permintaan PENDING, tanpa biaya penarikan.
+  const payoutMin = Number(payoutData?.payout_min) || 25000;
+  const payoutBalance =
+    typeof payoutData?.balance === "number" ? payoutData.balance : balance;
+  const payoutHasActive = Boolean(payoutData?.has_active_request);
+  const payoutList = Array.isArray(payoutData?.payouts) ? payoutData.payouts : [];
+  const payoutStatusLabel = (code) =>
+    code === "PAID"
+      ? t("dash.wallet.payout.statusPaid")
+      : code === "REJECTED"
+        ? t("dash.wallet.payout.statusRejected")
+        : t("dash.wallet.payout.statusPending");
+  // Nomor rekening di riwayat ditampilkan tersensor (4 digit terakhir).
+  const maskAccount = (num) => {
+    const s = String(num || "");
+    return s.length > 4 ? `••••${s.slice(-4)}` : s;
+  };
+
+  async function submitPayout(e) {
+    e.preventDefault();
+    if (payoutBusy) return;
+    const value = Number(String(payoutAmount).replace(/[^0-9]/g, ""));
+    if (!Number.isInteger(value) || value < payoutMin || value > payoutBalance) {
+      setPayoutMsg(t("dash.wallet.payout.amountInvalid").replace("{min}", rupiah(payoutMin)));
+      setPayoutMsgErr(true);
+      return;
+    }
+    if (!payoutBank.trim() || !payoutAccount.trim() || !payoutHolder.trim()) {
+      setPayoutMsg(t("dash.wallet.payout.bankRequired"));
+      setPayoutMsgErr(true);
+      return;
+    }
+    if (
+      !confirm(
+        t("dash.wallet.payout.confirm")
+          .replace("{amount}", rupiah(value))
+          .replace("{bank}", payoutBank.trim())
+          .replace("{account}", payoutAccount.trim())
+          .replace("{holder}", payoutHolder.trim()),
+      )
+    )
+      return;
+    setPayoutBusy(true);
+    setPayoutMsg("");
+    setPayoutMsgErr(false);
+    const r = await apiFetch("/wallet/payouts", {
+      method: "POST",
+      headers: customerHeaders(),
+      body: {
+        amount: value,
+        bank_name: payoutBank.trim(),
+        account_number: payoutAccount.trim(),
+        account_holder: payoutHolder.trim(),
+      },
+    });
+    setPayoutBusy(false);
+    if (r.ok) {
+      setPayoutMsg(t("dash.wallet.payout.success").replace("{amount}", rupiah(value)));
+      setPayoutAmount("");
+      setPayoutBank("");
+      setPayoutAccount("");
+      setPayoutHolder("");
+      await loadPayouts();
+    } else {
+      const friendly =
+        r.error === "unavailable" || r.error === "not-configured"
+          ? t("dash.wallet.payout.unavailable")
+          : r.error;
+      setPayoutMsg(`${t("dash.wallet.payout.failed")}: ${friendly || ""}`);
+      setPayoutMsgErr(true);
+    }
   }
 
   function topup(e) {
@@ -295,6 +399,104 @@ export default function DashboardDompet() {
           <p role="alert" className={`auth-msg ${redeemMsgErr ? "auth-msg-error" : "auth-msg-info"}`}>
             {redeemMsg}
           </p>
+        )}
+      </div>
+      {/* Tarik Saldo — min Rp25.000, tanpa biaya, satu permintaan
+          PENDING; diproses admin (transfer manual), saldo terpotong
+          saat admin menandai dibayar. API: /wallet/payouts. */}
+      <div className="card" id="tarik-saldo">
+        <h2 style={{ marginTop: 0 }}>{t("dash.wallet.payout.title")}</h2>
+        {payoutLoading ? (
+          <p>{t("dash.wallet.payout.loading")}</p>
+        ) : payoutDown ? (
+          <p>{t("dash.wallet.payout.unavailable")}</p>
+        ) : (
+          <>
+            <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>
+              {t("dash.wallet.payout.lead").replace("{min}", rupiah(payoutMin))}
+            </p>
+            {payoutHasActive ? (
+              <p>{t("dash.wallet.payout.hasActive")}</p>
+            ) : (
+              <form onSubmit={submitPayout}>
+                <div className="field">
+                  <label htmlFor="payout-amount">{t("dash.wallet.payout.amount")}</label>
+                  <input
+                    id="payout-amount"
+                    type="number"
+                    inputMode="numeric"
+                    min={payoutMin}
+                    max={payoutBalance}
+                    value={payoutAmount}
+                    onChange={(e) => setPayoutAmount(e.target.value)}
+                    placeholder={String(payoutMin)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="payout-bank">{t("dash.wallet.payout.bankName")}</label>
+                  <input
+                    id="payout-bank"
+                    type="text"
+                    maxLength={100}
+                    value={payoutBank}
+                    onChange={(e) => setPayoutBank(e.target.value)}
+                    placeholder={t("dash.wallet.payout.bankNamePh")}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="payout-account">{t("dash.wallet.payout.accountNumber")}</label>
+                  <input
+                    id="payout-account"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={50}
+                    value={payoutAccount}
+                    onChange={(e) => setPayoutAccount(e.target.value)}
+                    placeholder={t("dash.wallet.payout.accountNumberPh")}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="payout-holder">{t("dash.wallet.payout.accountHolder")}</label>
+                  <input
+                    id="payout-holder"
+                    type="text"
+                    maxLength={100}
+                    value={payoutHolder}
+                    onChange={(e) => setPayoutHolder(e.target.value)}
+                    placeholder={t("dash.wallet.payout.accountHolderPh")}
+                  />
+                </div>
+                <button
+                  className="btn"
+                  type="submit"
+                  style={{ width: "100%", minHeight: 44 }}
+                  disabled={payoutBusy || payoutBalance < payoutMin}
+                >
+                  {payoutBusy ? t("dash.wallet.payout.sending") : t("dash.wallet.payout.submit")}
+                </button>
+                {payoutBalance < payoutMin && (
+                  <p style={{ fontSize: "0.85rem" }}>
+                    {t("dash.wallet.payout.belowMin").replace("{min}", rupiah(payoutMin))}
+                  </p>
+                )}
+              </form>
+            )}
+            {payoutMsg && (
+              <p role="alert" className={`auth-msg ${payoutMsgErr ? "auth-msg-error" : "auth-msg-info"}`}>
+                {payoutMsg}
+              </p>
+            )}
+            <h3 style={{ marginBottom: "0.25rem" }}>{t("dash.wallet.payout.historyTitle")}</h3>
+            {payoutList.length === 0 && <p>{t("dash.wallet.payout.noPayouts")}</p>}
+            {payoutList.map((p) => (
+              <p key={p.id} style={{ fontSize: "0.9rem", margin: "0.25rem 0" }}>
+                {formatDateTime(p.created_at, lang)} ·{" "}
+                <strong>{rupiah(p.amount)}</strong> · {p.bank_name}{" "}
+                {maskAccount(p.account_number)} · {payoutStatusLabel(p.status)}
+                {p.admin_note ? ` · ${p.admin_note}` : ""}
+              </p>
+            ))}
+          </>
         )}
       </div>
       <h2 id="riwayat">{t("dash.wallet.tx.title")}</h2>

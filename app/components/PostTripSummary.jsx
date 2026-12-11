@@ -15,7 +15,9 @@ import { useLanguage } from "./LanguageProvider";
 // Tunai DIHAPUS 11 Des 2026). Tip QRIS: invoice Duitku, 100% ke driver
 // setelah callback lunas (tip_paid=false sampai lunas).
 // Poin: 1 Poin per Rp1.000 tarif (POINTS_EARN_PER_RUPIAH) — sama seperti
-// yang diberikan sistem saat order selesai.
+// yang diberikan sistem saat order selesai. Order T-Food: dasar poin
+// TIDAK termasuk total harga makanan (ITEM 13, 11 Des 2026), sama
+// seperti awardOrderPoints di server.
 const RATING_TAGS = [
   { id: "RAMAH", label: "dash.rating.tag.friendly" },
   { id: "TEPAT_WAKTU", label: "dash.rating.tag.ontime" },
@@ -56,7 +58,17 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
   const discount = Math.max(0, Number(o.discount) || 0);
   const fareBeforeDiscount = o.fareBeforeDiscount != null ? Number(o.fareBeforeDiscount) : null;
   const displayRideFare = discount > 0 && fareBeforeDiscount != null ? fareBeforeDiscount : rideFare;
-  const points = Math.floor(fare / 1000);
+  // Total harga makanan T-Food (ITEM 13, 11 Des 2026): dari API
+  // (food_total) bila diteruskan pemanggil; bila tidak, diturunkan dari
+  // total − rideFare − biaya jasa (ride_fare dari API sudah tidak
+  // memuat harga makanan). Order non-food / data lokal lama -> 0.
+  const foodTotal =
+    o.foodTotal != null || o.food_total != null
+      ? Math.max(0, Number(o.foodTotal ?? o.food_total) || 0)
+      : Math.max(0, fare - rideFare - appFee);
+  // Dasar poin sama dengan server (awardOrderPoints): total_fare tanpa
+  // harga makanan, biaya jasa tetap termasuk.
+  const points = Math.floor(Math.max(0, fare - foodTotal) / 1000);
   const pickedTip =
     tipPreset === "custom"
       ? Math.max(0, Math.round(Number(tipCustom) || 0))
@@ -188,6 +200,7 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
         `${t("dash.posttrip.fareRow")}: ${displayRideFare > 0 ? rupiah(displayRideFare) : "—"}`,
       ];
       if (discount > 0) lines.push(`${t("dash.posttrip.discountRow")}: -${rupiah(discount)}`);
+      if (foodTotal > 0) lines.push(`${t("order.foodSubtotal")}: ${rupiah(foodTotal)}`);
       if (appFee > 0) lines.push(`${t("dash.posttrip.appFeeRow")}: ${rupiah(appFee)}`);
       if (shownTip > 0) lines.push(`${t("dash.posttrip.tipRow")}: ${rupiah(shownTip)}`);
       lines.push(`${t("dash.posttrip.totalRow")}: ${total > 0 ? rupiah(total) : "—"}`);
@@ -394,6 +407,12 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
           <div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", marginTop: "0.4rem" }}>
             <span>{t("dash.posttrip.discountRow")}</span>
             <span style={{ fontWeight: 600 }}>−{rupiah(discount)}</span>
+          </div>
+        )}
+        {foodTotal > 0 && (
+          <div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", marginTop: "0.4rem" }}>
+            <span>{t("order.foodSubtotal")}</span>
+            <span style={{ fontWeight: 600 }}>{rupiah(foodTotal)}</span>
           </div>
         )}
         {appFee > 0 && (

@@ -16,6 +16,7 @@ import { rupiah, SERVICES } from "../lib/fares";
 // T-Bike (motor) Rp5.000, T-Car Hemat Rp11.000.
 const BIKE_BASE = SERVICES.find((s) => s.id === "motor")?.base ?? 5000;
 const CAR_BASE = SERVICES.find((s) => s.id === "hemat")?.base ?? 11000;
+const FOOD_BASE = SERVICES.find((s) => s.id === "tfood")?.base ?? 3000;
 
 // Bagian interaktif Beranda (10 Des 2026, hero banner gaya
 // screenshot Gojek Andrea 17:45 WIB — yang ditiru hanya KOMPOSISI
@@ -31,7 +32,8 @@ const CAR_BASE = SERVICES.find((s) => s.id === "hemat")?.base ?? 11000;
 //      terisi, dest-only, lihat parseRoute di
 //      app/pesan-cepat/page.jsx) + 3 kartu layanan menumpuk di
 //      bawah (T-Bike "Mulai Rp5.000", T-Car "Mulai Rp11.000",
-//      T-Food "Segera", tidak bisa diklik);
+//      T-Food "Mulai Rp3.000" — T-Food live sejak 11 Des 2026,
+//      kartu aktif membuka wizard T-Food);
 //   2. kartu baris kedua: 5 ikon bundar — T-Delivere, T-Mart,
 //      T-Shop, Cek tarif, Lainnya (bottom sheet, pola .qo-overlay /
 //      .qo-dialog yang sama seperti dialog penumpang QuickOrder);
@@ -178,11 +180,11 @@ export default function BerandaHome() {
             <span className="hb-card-badge">{t("home.from")} {rupiah(CAR_BASE)}</span>
             <span className="hb-card-name">T-Car</span>
           </Link>
-          <div className="hb-card disabled" aria-disabled="true">
-            <span className="hb-card-icon hb-card-icon-soon"><ServiceIcon name="food" size={34} /></span>
-            <span className="hb-card-badge hb-card-badge-soon">{t("home.soon")}</span>
+          <Link className="hb-card" href="/pesan-cepat?service=tfood" aria-label={t("home.bookFood")}>
+            <span className="hb-card-icon"><ServiceIcon name="food" size={34} /></span>
+            <span className="hb-card-badge">{t("home.from")} {rupiah(FOOD_BASE)}</span>
             <span className="hb-card-name">T-Food</span>
-          </div>
+          </Link>
         </div>
       </section>
 

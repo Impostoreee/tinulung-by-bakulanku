@@ -21,6 +21,9 @@ const NAV = [
   { href: "/admin/drivers", icon: "users", key: "adm.nav.drivers" },
   { href: "/admin/driver-balances", icon: "wallet", key: "adm.nav.driverBalances" },
   { href: "/admin/payouts", icon: "history", key: "adm.nav.payouts" },
+  // Penarikan pelanggan (11 Des 2026): label lokal id/en di sini,
+  // bukan kunci baru di app/lib/i18n/admin.js.
+  { href: "/admin/customer-payouts", icon: "wallet", label: { id: "Penarikan Pelanggan", en: "Customer Payouts" } },
   { href: "/admin/customers", icon: "user", key: "adm.nav.customers" },
   { href: "/admin/reports", icon: "activity", key: "adm.nav.reports" },
   { href: "/admin/tariff", icon: "tag", key: "adm.nav.tariff" },
@@ -61,7 +64,7 @@ function ShellBody({ pin, logout, children }) {
           <div className="adm-nav-label">{t("adm.nav.menuLabel")}</div>
           {NAV.map((item) => (
             <Link key={item.href} href={item.href} className={isActive(item.href) ? "active" : ""} onClick={() => setSideOpen(false)}>
-              <ServiceIcon name={item.icon} size={20} />{t(item.key)}
+              <ServiceIcon name={item.icon} size={20} />{item.label ? (item.label[lang] || item.label.id) : t(item.key)}
             </Link>
           ))}
         </nav>

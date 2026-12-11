@@ -4,10 +4,11 @@ import { findPromo } from "../lib/promos";
 export const metadata = { title: "Pesan Cepat — Tinulung" };
 
 // Id layanan yang boleh diterima dari ?service= — sesuai pemetaan ubin
-// Beranda (SERVICE_TILES). Nilai lain (mis. "tfood", string kosong,
+// Beranda (SERVICE_TILES) dan kelompok ubin QuickOrder (TILE_GROUPS,
+// termasuk "tfood" sejak T-Food live). Nilai lain (mis. string kosong
 // atau param tidak dikenal) jatuh ke null: QuickOrder menampilkan semua
 // layanan seperti biasa, default Hemat.
-const VALID_SERVICES = new Set(["motor", "hemat", "dmotor", "tmart", "tshop"]);
+const VALID_SERVICES = new Set(["motor", "hemat", "dmotor", "tmart", "tshop", "tfood"]);
 // Id varian persis dari ?svc= (mis. "bike_comfort" dari "Pesan lagi" di
 // Aktivitas) — harus ada di SERVICES dan tidak comingSoon; bila tidak
 // valid, QuickOrder memakai varian pertama kelompok (atau Hemat).

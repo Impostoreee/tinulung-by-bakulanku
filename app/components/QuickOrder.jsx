@@ -60,6 +60,7 @@ const TILE_GROUPS = {
   dmotor: ["dmotor", "dmobil", "dhemat", "dpickup", "dbox", "dvan", "dcde", "dcdd", "dfuso"],
   tmart: ["tmart"],
   tshop: ["tshop"],
+  tfood: ["tfood"],
 };
 
 
@@ -1805,6 +1806,12 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                 ))}
               </div>
             )}
+            {/* Pengungkapan Saldo: saldo dipotong saat order dibuat,
+                termasuk order terjadwal (dipotong sekarang, bukan
+                saat berangkat — keputusan Andrea 11 Des 2026). */}
+            {pay === "Saldo Bakulanku" && (
+              <p className="sheet-hint" role="note">{t("order.payBalanceNote")}</p>
+            )}
           </div>
 
           {(needsLogin || sessionKnown === false) && (
@@ -2007,7 +2014,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                         {promoField(item.promo, "serviceLabel")} · {promoField(item.promo, "validity")}
                       </p>
                       <p className="pv-card-price">
-                        {rupiah(total)} {t("order.voucherStruck")} <strong>{rupiah(item.totalAfter)}</strong>
+                        {rupiah(total + APP_FEE)} {t("order.voucherStruck")} <strong>{rupiah(item.totalAfter + APP_FEE)}</strong>
                         {item.discount > 0 && ` · ${t("order.voucherSave")} ${rupiah(item.discount)}`}
                       </p>
                     </div>

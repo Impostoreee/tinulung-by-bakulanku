@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { SERVICES, totalFare, rupiah, APP_FEE } from "../lib/fares";
 import { routeBetween, locateMe } from "../lib/tomtom";
 import OrderMapPanel from "./OrderMapPanel";
@@ -51,14 +51,21 @@ function kmText(km) {
 // dari rute TomTom dan peta berpindah ke rute. Bayar Saldo/Tunai/QRIS,
 // total tampil langsung, tanpa harga /km. T-Food belum bisa dipesan
 // (comingSoon). Saldo dipotong dari dompet dashboard lokal.
-export default function DashboardOrderForm() {
+function DashboardOrderFormInner() {
   const router = useRouter();
+  // Layanan dari ubin /dashboard (?service=<id>, id yang sama dengan
+  // SERVICES di fares.js). Key tidak dikenal / tidak ada -> "motor".
+  const searchParams = useSearchParams();
+  const requestedService = searchParams.get("service");
+  const preselectedService = SERVICES.some((s) => s.id === requestedService)
+    ? requestedService
+    : "motor";
   const { lang, t } = useLanguage();
   const locale = lang === "en" ? "en-GB" : "id-ID";
   // Label cara bayar yang tampil (nilai state tetap kanonis Indonesia).
   const payLabel = (m) => (m === "Saldo" ? t("order.payBalanceShort") : m === "Tunai" ? t("order.payCash") : m);
   const catLabel = (c) => (c.id === "all" ? t("order.catAll") : c.id === "penumpang" ? t("order.catPassenger") : c.id === "delivery" ? t("order.catDelivery") : c.id === "belanja" ? t("order.catShopping") : t("order.catFood"));
-  const [serviceId, setServiceId] = useState("motor");
+  const [serviceId, setServiceId] = useState(preselectedService);
   const [category, setCategory] = useState("all");
   const [km, setKm] = useState(5);
   const [jemput, setJemput] = useState("");
@@ -84,6 +91,14 @@ export default function DashboardOrderForm() {
   // jangan sampai pelanggan pergi / menekan kembali tanpa sadar saat
   // pemesanan berjalan dan order terkirim dua kali).
   useLeaveGuard(sending, t("order.dashLeaveGuard"));
+
+  // Bila ?service= berubah selagi form terpasang (navigasi klien ke
+  // /dashboard/pesan?service=... yang lain), ikuti layanan yang
+  // diminta. Pilihan manual pengguna tidak ditimpa: efek ini hanya
+  // jalan saat nilai param berubah.
+  useEffect(() => {
+    setServiceId(preselectedService);
+  }, [preselectedService]);
 
   const cat = CATEGORIES.find((c) => c.id === category) || CATEGORIES[0];
   const visibleServices = cat.kinds
@@ -339,5 +354,16 @@ export default function DashboardOrderForm() {
         {msg && <p>{msg}</p>}
       </form>
     </div>
+  );
+}
+
+// useSearchParams di komponen dalam butuh Suspense boundary (Next.js
+// App Router) — boundary ditaruh di sini supaya semua pemakai form
+// (/dashboard dan /dashboard/pesan) aman tanpa mengubah halaman lain.
+export default function DashboardOrderForm() {
+  return (
+    <Suspense fallback={null}>
+      <DashboardOrderFormInner />
+    </Suspense>
   );
 }

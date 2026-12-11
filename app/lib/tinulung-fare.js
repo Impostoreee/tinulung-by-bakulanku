@@ -445,8 +445,8 @@ export async function getTariff(serviceKey) {
   } catch {
     // DB/tabel/kolom baru belum ada -> fallback konstanta (bukan error).
   }
-  // Fallback juga menghormati is_active: layanan nonaktif (T-Food)
-  // tetap tanpa tarif walaupun nilai ongkirnya sudah terdefinisi.
+  // Fallback juga menghormati is_active: layanan nonaktif tetap
+  // tanpa tarif walaupun nilai ongkirnya sudah terdefinisi.
   const fallback = FALLBACK_TARIFFS[serviceKey];
   return fallback && fallback.is_active !== false ? fallback : null;
 }
@@ -481,7 +481,7 @@ export function tieredTotal(tariff, distanceKm) {
   return base + Math.round(firstLeg * perKm) + Math.round(restLeg * perKmAfter);
 }
 
-// Hitung tarif. Mengembalikan null bila layanan belum punya tarif (T-Food).
+// Hitung tarif. Mengembalikan null bila layanan belum punya tarif aktif.
 export async function calculateFare(serviceKey, distanceKm) {
   const tariff = await getTariff(serviceKey);
   if (!tariff) return null;

@@ -300,6 +300,18 @@ export function orderAppFee(order) {
   return Math.max(0, Math.min(fee, total));
 }
 
+// Total harga makanan satu order T-Food (Rp) dari
+// fare_snapshot.food_order.total (ditulis orders route saat order
+// dibuat: { merchant_id, merchant_nama, items, total }). Order
+// non-food / snapshot tanpa food_order -> 0. Dipakai serializeOrder
+// (ride_fare + food_total) dan awardOrderPoints (dasar poin tanpa
+// harga makanan, ITEM 13) supaya keduanya memakai angka yang sama.
+export function orderFoodTotal(order) {
+  const snap = parseSnapshot(order);
+  const total = snap?.food_order?.total != null ? Number(snap.food_order.total) : 0;
+  return Number.isFinite(total) ? Math.max(0, total) : 0;
+}
+
 export function serializeOrder(row, { admin = false, driverLocation = null, photos = null, driverPhoto = false } = {}) {
   if (!row) return null;
   const snap = parseSnapshot(row);
@@ -308,7 +320,18 @@ export function serializeOrder(row, { admin = false, driverLocation = null, phot
   // snapshot; order lama tanpa app_fee memakai fallback APP_FEE bila
   // total_fare ada.
   const appFee = snap?.app_fee != null ? Number(snap.app_fee) : row.total_fare != null ? APP_FEE : null;
-  const rideFare = appFee != null && row.total_fare != null ? Math.max(0, Number(row.total_fare) - appFee) : null;
+  // Total harga makanan T-Food (ITEM 13, 11 Des 2026): total_fare order
+  // T-Food = tarif (setelah diskon) + biaya jasa + total makanan
+  // (fare_snapshot.food_order.total, ditulis orders route). ride_fare
+  // adalah tarif perjalanan SAJA — harga makanan dikeluarkan supaya
+  // rincian biaya layar selesai-trip dan dasar poin tidak ikut
+  // membengkak oleh harga makanan; total makanan dikirim terpisah di
+  // food_total (0 untuk order non-food).
+  const foodTotal = orderFoodTotal(row);
+  const rideFare =
+    appFee != null && row.total_fare != null
+      ? Math.max(0, Number(row.total_fare) - appFee - foodTotal)
+      : null;
   // Diskon voucher (rincian biaya layar selesai-trip, 11 Des 2026):
   // fare_snapshot.promo sudah menyimpan discount_amount +
   // total_before_discount sejak awal; rideFare di atas adalah tarif
@@ -375,6 +398,10 @@ export function serializeOrder(row, { admin = false, driverLocation = null, phot
     // ditampilkan ke pelanggan di rincian biaya (layar selesai-trip).
     app_fee: appFee,
     ride_fare: rideFare,
+    // Total harga makanan T-Food (0 bila bukan order makanan) — baris
+    // tersendiri di rincian biaya; BUKAN bagian ride_fare dan bukan
+    // dasar poin (ITEM 13, 11 Des 2026).
+    food_total: foodTotal,
     // Diskon voucher (0 bila tanpa voucher) + tarif sebelum diskon —
     // dipakai baris "Diskon voucher" di rincian selesai-trip.
     discount_amount: discountAmount,
@@ -781,6 +808,13 @@ export async function settleOrderPayment(client, order) {
 // refund penuh ke dompet pelanggan dengan idempotency key
 // refund:<order_id>. Tunai/QRIS tidak di-refund lewat jalur ini
 // (tunai belum dibayar; QRIS belum live).
+// Voucher (ITEM 12, 11 Des 2026): pemakaian voucher dicatat saat order
+// dibuat (tinulung_promo_redemptions, migrasi 016); order batal =
+// baris redemption order itu DIHAPUS dalam transaksi yang sama, jadi
+// hak pakai voucher kembali (batas 1x/hari diskon Rp5.000 dan
+// 1x-seumur-hidup diskon 50% pengguna baru di tinulung-promos.js
+// murni dihitung dari keberadaan baris redemption). Berlaku semua
+// metode bayar, bukan hanya Saldo.
 export async function cancelOrderInTx(client, order, actor) {
   if (!["SCHEDULED", "SEARCHING", "ASSIGNED", "ARRIVED"].includes(order.status)) {
     const err = new Error(`Order berstatus ${order.status} tidak bisa dibatalkan.`);
@@ -865,6 +899,28 @@ export async function cancelOrderInTx(client, order, actor) {
     }
   }
 
+  // Kembalikan hak pakai voucher (ITEM 12, 11 Des 2026): hapus baris
+  // redemption order ini dalam transaksi pembatalan yang sama (klien
+  // yang sama dengan jalur refund di atas) — batal + voucher kembali
+  // terjadi bersamaan atau tidak sama sekali. Idempoten: order tanpa
+  // voucher = 0 baris terhapus, bukan error; batal ganda tidak sampai
+  // ke sini (status CANCELLED ditolak di atas). Dijaga to_regclass
+  // seperti promoTableExists di tinulung-promos.js: bila migrasi 016
+  // belum diterapkan, tabel belum ada dan pembatalan order biasa
+  // TIDAK boleh ikut gagal karenanya. fare_snapshot.promo di order
+  // sengaja dibiarkan (catatan historis diskon yang sempat dipakai).
+  let promoReleased = false;
+  const promoTbl = await client.query(
+    "SELECT to_regclass('public.tinulung_promo_redemptions') AS tbl",
+  );
+  if (promoTbl.rows[0]?.tbl) {
+    const del = await client.query(
+      "DELETE FROM tinulung_promo_redemptions WHERE order_id = $1",
+      [order.id],
+    );
+    promoReleased = del.rowCount > 0;
+  }
+
   await writeStateLog(client, {
     order_id: order.id,
     from_status: order.status,
@@ -873,13 +929,14 @@ export async function cancelOrderInTx(client, order, actor) {
     actor_role: actor?.role ?? null,
     note: refunded ? "Dibatalkan; saldo dikembalikan penuh." : "Dibatalkan.",
   });
-  return { order: updated, refunded };
+  return { order: updated, refunded, promo_released: promoReleased };
 }
 
 // ---------- poin pelanggan ----------
 // Aturan poin (ditiru dari toko Bakulanku, diputuskan 10 Des 2026):
 //   * Daftar akun baru          : +100 poin (SIGNUP, sekali per akun).
-//   * Belanja (order COMPLETED) : +1 poin per Rp1.000 total tarif.
+//   * Belanja (order COMPLETED) : +1 poin per Rp1.000 total tarif
+//                                 (T-Food: tanpa total harga makanan).
 //   * Tukar poin ke Saldo       : 100 poin = Rp1.000 (min. 100,
 //                                 kelipatan 100).
 // Pola sama seperti ledger uang: saldo otoritatif = SUM(points),
@@ -948,12 +1005,19 @@ export async function awardPoints(client, { userId, points, entryType, refType, 
   return updated.rows[0] ?? entry;
 }
 
-// Poin order SELESAI: floor(total_fare / 1000). Total di bawah Rp1.000
-// -> 0 poin, tanpa entri. Key idempotency per order: order yang sama
-// tidak memberi poin dua kali.
+// Poin order SELESAI: floor(dasar / 1000), dasar = total_fare dikurangi
+// total harga makanan T-Food (fare_snapshot.food_order.total, ITEM 13
+// 11 Des 2026) — poin hanya dari ongkir + biaya jasa seperti layanan
+// lain, bukan dari harga makanan (makanan Rp50.000 + ongkir Rp10.000 +
+// biaya jasa Rp2.000 -> dasar Rp12.000 -> 12 poin, bukan 62). Biaya
+// jasa Rp2.000 TETAP termasuk dasar (belum diputuskan Andrea untuk
+// dikeluarkan). Order non-food: food_order kosong -> dasar = total_fare
+// seperti sebelumnya. Dasar di bawah Rp1.000 -> 0 poin, tanpa entri.
+// Key idempotency per order: order yang sama tidak memberi poin dua kali.
 export async function awardOrderPoints(client, order) {
   const total = Number(order?.total_fare) || 0;
-  const points = Math.floor(total / POINTS_EARN_PER_RUPIAH);
+  const base = Math.max(0, total - orderFoodTotal(order));
+  const points = Math.floor(base / POINTS_EARN_PER_RUPIAH);
   if (points <= 0) return null;
   return awardPoints(client, {
     userId: order.customer_id,

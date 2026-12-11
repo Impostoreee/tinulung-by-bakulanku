@@ -10,9 +10,9 @@
 //
 // ASUMSI yang perlu dikoreksi Andrea bila salah:
 // - Voucher 1 berlaku satu kali per pelanggan per hari.
-// - Voucher 2 berlaku untuk semua layanan yang bisa dipesan
-//   (T-Bike, T-Car, T-Delivere, T-Mart, T-Shop; T-Food tidak,
-//   masih "Segera").
+// - Voucher 2 berlaku untuk layanan di daftar services-nya
+//   (T-Bike, T-Car, T-Delivere, T-Mart, T-Shop). T-Food sudah
+//   live (11 Des 2026) tetapi belum termasuk daftar itu.
 // - "Pengguna baru" = pelanggan yang belum pernah menyelesaikan
 //   satu pun order.
 // - Minimal order (Andrea, 10 Des 2026 19:16 & 19:17 WIB):

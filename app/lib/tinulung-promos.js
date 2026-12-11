@@ -18,8 +18,9 @@
 //
 // Dampak lain total_fare yang didiskon (otomatis, tanpa perubahan
 // kode tambahan): bayar Saldo menagih total setelah diskon
-// (chargeOrderAtBooking memakai total_fare); poin order = floor(total_fare /
-// 1000) sehingga poin dihitung dari total bayar setelah diskon;
+// (chargeOrderAtBooking memakai total_fare); poin order = floor((total_fare −
+// total harga makanan T-Food) / 1000) sehingga poin dihitung dari total
+// bayar setelah diskon tanpa harga makanan;
 // tawaran ke driver menampilkan total_fare (total bayar).
 import { findPromo, promoAppliesToService, calculateDiscount } from "./promos.js";
 import { isMissingTableError } from "./tinulung-gateway.js";

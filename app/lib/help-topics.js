@@ -39,9 +39,9 @@ export const HELP_TOPICS = [
       {
         q: "Berapa tarif T-Bike?",
         q_en: "What is the T-Bike fare?",
-        a: "Total tarif T-Bike dihitung dari jarak: dasar Rp5.000 + Rp2.250/km untuk 10 km pertama, lalu Rp2.100/km. Contoh total: 5 km Rp16.250, 10 km Rp27.500. Total untuk jarakmu tampil langsung saat memesan — tidak ada biaya per km yang ditagih terpisah.",
+        a: "Total tarif T-Bike dihitung dari jarak perjalananmu. Contoh total: 5 km Rp16.250, 10 km Rp27.500. Total untuk jarakmu tampil langsung saat memesan, sebelum order dikirim.",
         a_en:
-          "The total T-Bike fare is calculated from distance: a base fare of Rp5.000 + Rp2.250/km for the first 10 km, then Rp2.100/km. Example totals: 5 km Rp16.250, 10 km Rp27.500. The total for your distance is shown directly when you book — no per-km charge is billed separately.",
+          "The total T-Bike fare is calculated from your trip distance. Example totals: 5 km Rp16.250, 10 km Rp27.500. The total for your distance is shown directly when you book, before the order is sent.",
       },
       {
         q: "Apa itu T-Bike Comfort?",
@@ -68,9 +68,9 @@ export const HELP_TOPICS = [
       {
         q: "Berapa tarif T-Car?",
         q_en: "What is the T-Car fare?",
-        a: "T-Car Hemat: dasar Rp11.000 + Rp3.900/km untuk 10 km pertama, lalu Rp3.600/km. Contoh total: 5 km Rp30.500, 10 km Rp50.000.",
+        a: "Contoh total tarif T-Car Hemat: 5 km Rp30.500, 10 km Rp50.000. Total untuk jarakmu tampil langsung saat memesan, sebelum order dikirim.",
         a_en:
-          "T-Car Hemat: a base fare of Rp11.000 + Rp3.900/km for the first 10 km, then Rp3.600/km. Example totals: 5 km Rp30.500, 10 km Rp50.000.",
+          "Example T-Car Hemat total fares: 5 km Rp30.500, 10 km Rp50.000. The total for your distance is shown directly when you book, before the order is sent.",
       },
       {
         q: "Apa bedanya varian T-Car Hemat dan XL?",
@@ -166,14 +166,13 @@ export const HELP_TOPICS = [
     label: "T-Food",
     label_en: "T-Food",
     icon: "food",
-    soon: true,
     faqs: [
       {
         q: "Apa itu T-Food?",
         q_en: "What is T-Food?",
-        a: "T-Food adalah layanan pemesanan makanan Tinulung — pesan dari warung, resto, dan kafe di Karesidenan Madiun, diantar ke alamatmu. Layanan ini segera hadir, tarifnya menyusul.",
+        a: "T-Food adalah layanan pemesanan makanan Tinulung yang sudah bisa dipesan: buka menu Pesan Cepat, pilih warung yang tersedia, pilih menunya, lalu ongkir dan total bayar tampil di menu pemesanan sebelum order dikirim. Warung yang tampil mengikuti warung yang sudah terdaftar di Tinulung.",
         a_en:
-          "T-Food is Tinulung's food ordering service — order from food stalls, restaurants, and cafés in the Madiun Residency, delivered to your address. This service is coming soon; fares will follow.",
+          "T-Food is Tinulung's food ordering service and is ready to book: open the Quick Order menu, pick an available food stall, choose from its menu, and the delivery fee and total to pay are shown in the booking menu before the order is sent. The stalls shown are those registered with Tinulung.",
       },
     ],
   },
@@ -405,9 +404,9 @@ export const HELP_TOPICS = [
       {
         q: "Apa itu Tinulung?",
         q_en: "What is Tinulung?",
-        a: "Tinulung by Bakulanku adalah layanan ojek online di Karesidenan Madiun: T-Bike (motor), T-Car (mobil), T-Delivere (antar paket), T-Mart (belanja), T-Shop (personal shopper), dan T-Food (segera hadir).",
+        a: "Tinulung by Bakulanku adalah layanan ojek online di Karesidenan Madiun: T-Bike (motor), T-Car (mobil), T-Delivere (antar paket), T-Mart (belanja), T-Shop (personal shopper), dan T-Food (pemesanan makanan).",
         a_en:
-          "Tinulung by Bakulanku is an online ride-hailing service in the Madiun Residency: T-Bike (motorbike), T-Car (car), T-Delivere (package delivery), T-Mart (shopping), T-Shop (personal shopper), and T-Food (coming soon).",
+          "Tinulung by Bakulanku is an online ride-hailing service in the Madiun Residency: T-Bike (motorbike), T-Car (car), T-Delivere (package delivery), T-Mart (shopping), T-Shop (personal shopper), and T-Food (food ordering).",
       },
       {
         q: "Di wilayah mana saja Tinulung beroperasi?",

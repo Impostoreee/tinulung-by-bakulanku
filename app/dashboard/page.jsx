@@ -57,7 +57,7 @@ export default function DashboardHome() {
       <h2>{t("order.dashServices")}</h2>
       <div className="svc-list">
         {SERVICES.map((s) => (
-          <Link className="svc-row" key={s.id} href="/dashboard/pesan">
+          <Link className="svc-row" key={s.id} href={`/dashboard/pesan?service=${s.id}`}>
             <span className="svc-row-icon tint-blue"><ServiceIcon name={SERVICE_ICON[s.id]} size={26} /></span>
             <span className="svc-row-body">
               <span className="svc-row-name">{s.name}</span>

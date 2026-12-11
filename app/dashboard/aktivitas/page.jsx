@@ -19,7 +19,7 @@ import { useLeaveGuard } from "../../lib/leave-guard";
 import { useLanguage } from "../../components/LanguageProvider";
 
 // Halaman Aktivitas (pola "Aktivitas" Gojek, biru Tinulung — 10 Des 2026):
-// tab Riwayat / Dalam proses / Terjadwal / Draf, chip filter layanan +
+// tab Riwayat / Dalam proses / Terjadwal, chip filter layanan +
 // dropdown status (satu baris gulir; sembunyi bila tab aktif kosong),
 // kartu aktivitas per order dengan tombol "Pesan lagi". Baris Transaksi
 // Saldo dihapus 10 Des 2026 (tetap ada di /dashboard/dompet).
@@ -66,6 +66,9 @@ function normalizeOrder(o, source) {
     // selesai-trip; total_fare sudah termasuk biaya jasa).
     appFee: o.app_fee ?? null,
     rideFare: o.ride_fare ?? null,
+    // Total harga makanan T-Food (0/null untuk non-food) — dasar poin
+    // dan rincian biaya selesai-trip (ITEM 13, 11 Des 2026).
+    foodTotal: o.food_total ?? null,
     // Diskon voucher (0 bila tanpa voucher) + tarif sebelum diskon.
     discount: o.discount_amount ?? o.fare?.promo?.discount_amount ?? 0,
     fareBeforeDiscount: o.fare_before_discount ?? o.fare?.promo?.total_before_discount ?? null,
@@ -307,20 +310,17 @@ const TAB_STATUSES = {
   history: ["COMPLETED", "CANCELLED"],
   active: ["SEARCHING", "ASSIGNED", "ARRIVED", "IN_TRIP"],
   scheduled: ["SCHEDULED"],
-  draft: [],
 };
 const TABS = [
   { id: "history", label: "dash.act.tab.history" },
   { id: "active", label: "dash.act.tab.active" },
   { id: "scheduled", label: "dash.act.tab.scheduled" },
-  { id: "draft", label: "dash.act.tab.draft" },
 ];
 // Pilihan dropdown Status per tab (label dari statusLabel API).
 const TAB_STATUS_OPTIONS = {
   history: ["COMPLETED", "CANCELLED"],
   active: ["SEARCHING", "ASSIGNED", "ARRIVED", "IN_TRIP"],
   scheduled: ["SCHEDULED"],
-  draft: [],
 };
 const SERVICE_FILTERS = ["Semua", "T-Bike", "T-Car", "T-Delivere", "T-Mart", "T-Shop"]; // "Semua" diterjemahkan di komponen via t("dash.act.filter.all")
 
@@ -432,7 +432,6 @@ const EMPTY_TEXT = {
   history: "dash.act.empty.history",
   active: "dash.act.empty.active",
   scheduled: "dash.act.empty.scheduled",
-  draft: "dash.act.empty.draft",
 };
 
 export default function DashboardAktivitas() {
@@ -867,9 +866,7 @@ export default function DashboardAktivitas() {
       ) : !loading && visibleOrders.length === 0 ? (
         <>
           <p className="act-empty">{t(EMPTY_TEXT[tab])}</p>
-          {tab !== "draft" && (
-            <Link className="btn" href="/pesan-cepat">{t("dash.act.orderNow")}</Link>
-          )}
+          <Link className="btn" href="/pesan-cepat">{t("dash.act.orderNow")}</Link>
         </>
       ) : null}
       {!loading && orders.length > 0 && !fromApi && (

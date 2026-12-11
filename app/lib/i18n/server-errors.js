@@ -288,9 +288,9 @@ export const serverErrorDict = {
       "Hanya driver itu sendiri atau admin yang boleh melihat lokasi.",
     "srv.driver.location_invalid": "lat/lng wajib angka koordinat valid.",
     "srv.driver.payout_note":
-      "Tarik saldomu lewat bagian Tarik saldo di bawah — minimal Rp50.000, satu permintaan aktif dalam satu waktu, diproses admin (transfer bank manual).",
+      "Tarik saldomu lewat bagian Tarik saldo di bawah — minimal Rp25.000, satu permintaan aktif dalam satu waktu, diproses admin (transfer bank manual).",
     "srv.driver.payout_amount_invalid":
-      "Jumlah penarikan minimal Rp50.000 dan tidak boleh melebihi saldomu.",
+      "Jumlah penarikan minimal Rp25.000 dan tidak boleh melebihi saldomu.",
     "srv.driver.payout_bank_required":
       "Nama bank, nomor rekening, dan nama pemilik rekening wajib diisi.",
     "srv.driver.payout_insufficient":
@@ -388,6 +388,21 @@ export const serverErrorDict = {
       "Saldo driver tidak mencukupi jumlah penarikan ini.",
     "srv.admin.payout_duplicate":
       "Penarikan ini sudah ditandai dibayar sebelumnya.",
+    // ---- Penarikan saldo pelanggan, sisi admin (11 Des 2026) ----
+    "srv.admin.customer_payouts_status_invalid":
+      "status harus PENDING, PAID, REJECTED, atau ALL.",
+    "srv.admin.customer_payout_action_invalid":
+      "action harus PAID atau REJECTED.",
+    "srv.admin.customer_payout_reject_reason":
+      "Alasan penolakan wajib diisi (min. 3 karakter) supaya pelanggan tahu kenapa ditolak.",
+    "srv.admin.customer_payout_not_found":
+      "Permintaan penarikan pelanggan tidak ditemukan.",
+    "srv.admin.customer_payout_not_pending":
+      "Permintaan penarikan pelanggan ini sudah diproses sebelumnya.",
+    "srv.admin.customer_payout_insufficient":
+      "Saldo pelanggan tidak mencukupi jumlah penarikan ini — status tidak diubah.",
+    "srv.admin.customer_payout_duplicate":
+      "Penarikan pelanggan ini sudah ditandai dibayar sebelumnya.",
     "srv.admin.report_date_invalid":
       "Tanggal harus format YYYY-MM-DD dan tanggal awal tidak boleh lewat tanggal akhir.",
     "srv.admin.report_range_too_long":
@@ -450,6 +465,15 @@ export const serverErrorDict = {
     "srv.wallet.tx_forbidden":
       "Hanya boleh melihat mutasi dompet sendiri.",
     "srv.wallet.tx_ref_type": "ref_type harus salah satu: {types}.",
+    // ---- Penarikan saldo pelanggan (11 Des 2026) ----
+    "srv.wallet.payout_amount_invalid":
+      "Jumlah penarikan minimal Rp25.000 dan tidak boleh melebihi saldomu.",
+    "srv.wallet.payout_bank_required":
+      "Nama bank, nomor rekening, dan nama pemilik rekening wajib diisi.",
+    "srv.wallet.payout_insufficient":
+      "Saldo tidak mencukupi untuk jumlah penarikan ini.",
+    "srv.wallet.payout_has_active":
+      "Kamu masih punya satu permintaan penarikan yang menunggu diproses — tunggu sampai selesai dulu.",
     // ---- Poin ----
     "srv.points.forbidden": "Hanya boleh melihat poin sendiri.",
     "srv.points.unavailable": "Sistem poin belum tersedia.",
@@ -804,9 +828,9 @@ export const serverErrorDict = {
       "Only that driver or an admin may view the location.",
     "srv.driver.location_invalid": "lat/lng must be valid coordinates.",
     "srv.driver.payout_note":
-      "Withdraw your balance in the Withdraw balance section below — min Rp50,000, one active request at a time, processed by the admin (manual bank transfer).",
+      "Withdraw your balance in the Withdraw balance section below — min Rp25,000, one active request at a time, processed by the admin (manual bank transfer).",
     "srv.driver.payout_amount_invalid":
-      "Withdrawal amount must be at least Rp50,000 and no more than your balance.",
+      "Withdrawal amount must be at least Rp25,000 and no more than your balance.",
     "srv.driver.payout_bank_required":
       "Bank name, account number, and account holder name are required.",
     "srv.driver.payout_insufficient":
@@ -904,6 +928,21 @@ export const serverErrorDict = {
       "The driver's balance is not enough for this payout amount.",
     "srv.admin.payout_duplicate":
       "This payout was already marked as paid.",
+    // ---- Customer balance payout, admin side (11 Dec 2026) ----
+    "srv.admin.customer_payouts_status_invalid":
+      "status must be PENDING, PAID, REJECTED, or ALL.",
+    "srv.admin.customer_payout_action_invalid":
+      "action must be PAID or REJECTED.",
+    "srv.admin.customer_payout_reject_reason":
+      "A rejection reason is required (min. 3 characters) so the customer knows why it was rejected.",
+    "srv.admin.customer_payout_not_found":
+      "Customer payout request not found.",
+    "srv.admin.customer_payout_not_pending":
+      "This customer payout request was already processed.",
+    "srv.admin.customer_payout_insufficient":
+      "The customer's balance is not enough for this payout amount — status unchanged.",
+    "srv.admin.customer_payout_duplicate":
+      "This customer payout was already marked as paid.",
     "srv.admin.report_date_invalid":
       "Dates must be YYYY-MM-DD and the start date must not be after the end date.",
     "srv.admin.report_range_too_long":
@@ -966,6 +1005,15 @@ export const serverErrorDict = {
     "srv.wallet.tx_forbidden":
       "You can only view your own wallet transactions.",
     "srv.wallet.tx_ref_type": "ref_type must be one of: {types}.",
+    // ---- Customer balance payout (11 Dec 2026) ----
+    "srv.wallet.payout_amount_invalid":
+      "Payout amount must be at least Rp25,000 and must not exceed your balance.",
+    "srv.wallet.payout_bank_required":
+      "Bank name, account number, and account holder name are required.",
+    "srv.wallet.payout_insufficient":
+      "Your balance is not enough for this payout amount.",
+    "srv.wallet.payout_has_active":
+      "You still have one payout request waiting to be processed — wait until it is done first.",
     // ---- Points ----
     "srv.points.forbidden": "You can only view your own points.",
     "srv.points.unavailable": "Points system is not available yet.",
