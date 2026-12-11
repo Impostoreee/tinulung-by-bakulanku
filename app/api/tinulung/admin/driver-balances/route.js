@@ -1,0 +1,162 @@
+// GET /api/tinulung/admin/driver-balances — admin only.
+// Saldo tiap driver dari ledger DRIVER_PAYABLE:<driver_id>:
+//   balance_payable = SUM(credit - debit) — hak driver yang tercatat
+//     (bagi hasil 95% per trip yang dibayar Saldo + tip Saldo 100% +
+//     top-up manual admin). BUKAN janji pembayaran — fitur penarikan
+//     driver BELUM ada.
+//   total_earned = SUM(credit) ref_type PAYMENT (trip saja; top-up
+//     manual ref_type TOPUP tidak ikut di sini).
+//   trips_paid, last_earning_at.
+// POST /api/tinulung/admin/driver-balances — top-up manual saldo driver.
+//   Body { driver_id, amount, note? } — amount Rp1.000–Rp10.000.000,
+//   driver harus APPROVED. Dicatat sebagai credit ref_type TOPUP
+//   dengan idempotency key unik per top-up (aman dari klik ganda).
+import { randomUUID } from "crypto";
+import {
+  ok,
+  fail,
+  serializeDriver,
+  insertLedger,
+  ledgerBalance,
+  dbErrorResponse,
+} from "../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../lib/i18n/server";
+import { serverErr } from "../../../../lib/i18n/server-errors";
+import { requireAdmin } from "../../../../lib/tinulung-auth.js";
+import { query, withTransaction } from "../../../../lib/tinulung-db.js";
+
+const TOPUP_MIN = 1000;
+const TOPUP_MAX = 10000000;
+
+export async function GET(request) {
+  const lang = await getServerLang();
+  const auth = await requireAdmin(request);
+  if (auth.error) return auth.error;
+  try {
+    const { rows } = await query(
+      `SELECT d.*,
+              COALESCE(SUM(le.credit - le.debit), 0)::bigint AS balance_payable,
+              COALESCE(SUM(le.credit) FILTER (WHERE le.ref_type = 'PAYMENT'), 0)::bigint AS total_earned,
+              COUNT(DISTINCT le.ref_id) FILTER (WHERE le.ref_type = 'PAYMENT' AND le.credit > 0)::int AS trips_paid,
+              MAX(le.created_at) FILTER (WHERE le.ref_type = 'PAYMENT' AND le.credit > 0) AS last_earning_at
+         FROM tinulung_drivers d
+         LEFT JOIN tinulung_ledger_entries le
+           ON le.account = 'DRIVER_PAYABLE:' || d.id
+        GROUP BY d.id
+        ORDER BY balance_payable DESC, d.created_at ASC`,
+    );
+    const drivers = rows.map((r) => ({
+      ...serializeDriver(r, { selfOrAdmin: true }),
+      balance_payable: Number(r.balance_payable) || 0,
+      total_earned: Number(r.total_earned) || 0,
+      trips_paid: Number(r.trips_paid) || 0,
+      last_earning_at: r.last_earning_at ?? null,
+    }));
+    return ok({
+      drivers,
+      summary: {
+        drivers_total: drivers.length,
+        drivers_with_balance: drivers.filter((d) => d.balance_payable > 0).length,
+        total_payable: drivers.reduce((s, d) => s + d.balance_payable, 0),
+        total_earned: drivers.reduce((s, d) => s + d.total_earned, 0),
+      },
+    });
+  } catch (err) {
+    return dbErrorResponse(err, lang);
+  }
+}
+
+export async function POST(request) {
+  const lang = await getServerLang();
+  const auth = await requireAdmin(request);
+  if (auth.error) return auth.error;
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    body = {};
+  }
+  const driverId =
+    typeof body?.driver_id === "string" ? body.driver_id.trim() : "";
+  const amount = Number(body?.amount);
+  const note =
+    typeof body?.note === "string" ? body.note.trim().slice(0, 200) : "";
+  if (!driverId) {
+    return fail(
+      serverErr(lang, "srv.admin.topup_driver_required"),
+      400,
+      "DRIVER_REQUIRED",
+    );
+  }
+  if (!Number.isInteger(amount) || amount < TOPUP_MIN || amount > TOPUP_MAX) {
+    return fail(
+      serverErr(lang, "srv.admin.topup_amount_invalid"),
+      400,
+      "INVALID_AMOUNT",
+    );
+  }
+  try {
+    const result = await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        "SELECT id, name, status FROM tinulung_drivers WHERE id = $1 FOR UPDATE",
+        [driverId],
+      );
+      const driver = rows[0];
+      if (!driver) {
+        const e = new Error("DRIVER_NOT_FOUND");
+        e.code = "DRIVER_NOT_FOUND";
+        throw e;
+      }
+      if (driver.status !== "APPROVED") {
+        const e = new Error("DRIVER_NOT_APPROVED");
+        e.code = "DRIVER_NOT_APPROVED";
+        throw e;
+      }
+      const account = `DRIVER_PAYABLE:${driverId}`;
+      const entry = await insertLedger(client, {
+        account,
+        ref_type: "TOPUP",
+        ref_id: driverId,
+        credit: amount,
+        idempotency_key: `admintopup:${driverId}:${randomUUID()}`,
+        description: `Top-up manual admin${note ? `: ${note}` : ""}`,
+      });
+      if (!entry) {
+        const e = new Error("TOPUP_DUPLICATE");
+        e.code = "TOPUP_DUPLICATE";
+        throw e;
+      }
+      const balance = await ledgerBalance(client, account);
+      return { driver, balance };
+    });
+    return ok({
+      driver_id: driverId,
+      driver_name: result.driver.name,
+      amount,
+      balance: result.balance,
+    });
+  } catch (err) {
+    if (err.code === "DRIVER_NOT_FOUND") {
+      return fail(
+        serverErr(lang, "srv.admin.topup_driver_not_found"),
+        404,
+        "DRIVER_NOT_FOUND",
+      );
+    }
+    if (err.code === "DRIVER_NOT_APPROVED") {
+      return fail(
+        serverErr(lang, "srv.admin.topup_driver_not_approved"),
+        400,
+        "DRIVER_NOT_APPROVED",
+      );
+    }
+    if (err.code === "TOPUP_DUPLICATE") {
+      return fail(
+        serverErr(lang, "srv.admin.topup_duplicate"),
+        409,
+        "TOPUP_DUPLICATE",
+      );
+    }
+    return dbErrorResponse(err, lang);
+  }
+}

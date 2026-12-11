@@ -334,6 +334,14 @@ export const serverErrorDict = {
       "Ada dokumen wajib ditolak — status driver menjadi REJECTED sampai driver mengunggah ulang dokumen itu.",
     "srv.admin.doc_review_pending":
       "Status driver menjadi PENDING (masih ada dokumen wajib yang belum disetujui).",
+    "srv.admin.topup_driver_required": "driver_id wajib diisi.",
+    "srv.admin.topup_amount_invalid":
+      "Jumlah top-up harus Rp1.000–Rp10.000.000.",
+    "srv.admin.topup_driver_not_found": "Driver tidak ditemukan.",
+    "srv.admin.topup_driver_not_approved":
+      "Top-up hanya untuk driver yang sudah APPROVED.",
+    "srv.admin.topup_duplicate":
+      "Top-up ini sudah tercatat — coba lagi bila saldo belum berubah.",
     "srv.admin.sos_status_invalid":
       "status harus OPEN, RESOLVED, atau ALL.",
     "srv.admin.sos_not_found": "SOS tidak ditemukan.",
@@ -409,6 +417,12 @@ export const serverErrorDict = {
     // ---- Rating ----
     "srv.rating.stars_invalid": "stars harus bilangan bulat 1–5.",
     "srv.rating.tip_invalid": "tip harus angka >= 0.",
+    "srv.rating.tip_gateway_not_configured":
+      "Pembayaran QRIS belum tersedia (gateway Duitku belum terkonfigurasi). Tip belum dicatat — silakan pilih Saldo atau coba lagi nanti.",
+    "srv.rating.tip_gateway_invoice_failed":
+      "Gagal membuat halaman pembayaran QRIS. Tip belum dicatat — coba lagi sebentar lagi.",
+    "srv.rating.tip_table_missing":
+      "Tabel pembayaran tip belum dibuat (migrasi 023 belum dijalankan). Tip belum dicatat.",
     "srv.rating.only_completed": "Rating hanya untuk order COMPLETED.",
     "srv.rating.only_owner": "Hanya pemilik order yang boleh menilai.",
     "srv.rating.only_driver":
@@ -768,6 +782,14 @@ export const serverErrorDict = {
       "A required document was rejected — the driver is now REJECTED until they re-upload that document.",
     "srv.admin.doc_review_pending":
       "Driver status is now PENDING (some required documents are still not approved).",
+    "srv.admin.topup_driver_required": "driver_id is required.",
+    "srv.admin.topup_amount_invalid":
+      "Top-up amount must be Rp1,000–Rp10,000,000.",
+    "srv.admin.topup_driver_not_found": "Driver not found.",
+    "srv.admin.topup_driver_not_approved":
+      "Top-ups are only for APPROVED drivers.",
+    "srv.admin.topup_duplicate":
+      "This top-up was already recorded — try again if the balance has not changed.",
     "srv.admin.sos_status_invalid":
       "status must be OPEN, RESOLVED, or ALL.",
     "srv.admin.sos_not_found": "SOS not found.",

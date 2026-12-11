@@ -19,6 +19,7 @@ const NAV = [
   { href: "/admin", icon: "grid", key: "adm.nav.summary" },
   { href: "/admin/orders", icon: "receipt", key: "adm.nav.orders" },
   { href: "/admin/drivers", icon: "users", key: "adm.nav.drivers" },
+  { href: "/admin/driver-balances", icon: "wallet", key: "adm.nav.driverBalances" },
   { href: "/admin/tariff", icon: "tag", key: "adm.nav.tariff" },
   { href: "/admin/sos", icon: "shield", key: "adm.nav.sos" },
 ];
