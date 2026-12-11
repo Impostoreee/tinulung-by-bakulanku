@@ -115,12 +115,14 @@ function ReportsBody({ pin }) {
   const daily = Array.isArray(data?.daily) ? data.daily : [];
   const exportHref = `/api/tinulung/admin/reports/export?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`;
 
-  // Tanggal baris tabel mengikuti locale halaman (id: DD/MM/YYYY,
-  // en: MM/DD/YYYY) supaya konsisten dengan input tanggal di atas —
-  // beda dengan CSV yang tetap ISO supaya gampang diolah.
+  // Tanggal baris tabel SELALU DD/MM/YYYY di kedua bahasa — sama
+  // seperti input tanggal di atas (yang juga selalu DD/MM/YYYY).
+  // Bila tabel mengikuti locale (en: MM/DD/YYYY), string yang sama
+  // ('11/12/2026') berarti dua tanggal berbeda di satu halaman.
+  // CSV tetap ISO supaya gampang diolah.
   const formatDayDate = (iso) => {
     const [y, m, d] = String(iso).split("-");
-    return lang === "en" ? `${m}/${d}/${y}` : `${d}/${m}/${y}`;
+    return `${d}/${m}/${y}`;
   };
 
   return (

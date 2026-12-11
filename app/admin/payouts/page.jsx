@@ -157,9 +157,9 @@ function PayoutsBody({ pin }) {
                   {p.account_holder}
                 </div>
                 <div className="sheet-hint">
-                  {t("adm.pay.requestedAt")}: {formatDateTime(p.requested_at)}
+                  {t("adm.pay.requestedAt")}: {formatDateTime(p.requested_at, lang)}
                   {p.reviewed_at
-                    ? ` · ${t("adm.pay.reviewedAt")}: ${formatDateTime(p.reviewed_at)}`
+                    ? ` · ${t("adm.pay.reviewedAt")}: ${formatDateTime(p.reviewed_at, lang)}`
                     : ""}
                 </div>
                 {p.admin_note && (

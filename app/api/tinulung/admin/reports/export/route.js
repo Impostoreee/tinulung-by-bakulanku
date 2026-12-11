@@ -101,7 +101,7 @@ export async function GET(request) {
         ORDER BY gs.d`,
       [from, to],
     );
-    const lines = ["Tanggal,Order,Selesai,Batal,Pendapatan (Rp),Biaya jasa (Rp),Bagian driver (Rp)"];
+    const lines = ["Tanggal,Order,Selesai,Batal,Pendapatan platform (Rp),Biaya jasa aplikasi (Rp),Bagian driver (Rp)"];
     let tOrders = 0;
     let tCompleted = 0;
     let tCancelled = 0;

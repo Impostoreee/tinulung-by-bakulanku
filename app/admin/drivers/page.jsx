@@ -253,6 +253,12 @@ function DriversBody({ pin }) {
     <>
       <h1>{t("adm.drv.title")}</h1>
       <p className="lead">{t("adm.drv.lead")}</p>
+      <p className="lead">
+        {t("adm.drv.registerNote")}{" "}
+        <a href="https://driver.tinulung.web.id/daftar" target="_blank" rel="noreferrer">
+          {t("adm.drv.registerLink")}
+        </a>
+      </p>
       <div className="field" style={{ maxWidth: 320 }}>
         <label>{t("adm.drv.filterLabel")}</label>
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>

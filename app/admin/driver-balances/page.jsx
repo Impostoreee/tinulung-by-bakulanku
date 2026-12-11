@@ -186,6 +186,7 @@ function BalancesBody({ pin }) {
         <h1>{t("adm.bal.title")}</h1>
       </div>
       <p className="lead">{t("adm.bal.lead")}</p>
+      <p className="lead">{t("adm.bal.rules")}</p>
       {apiDown && <p className="sheet-hint">{t("adm.bal.apiDown")}</p>}
       {msg && <p className="sheet-hint">{msg}</p>}
       {loading ? (
@@ -272,7 +273,7 @@ function BalancesBody({ pin }) {
                     {t("adm.bal.trips")}: {d.trips_paid} ·{" "}
                     {t("adm.bal.lastEarning")}:{" "}
                     {d.last_earning_at
-                      ? formatDateTime(d.last_earning_at)
+                      ? formatDateTime(d.last_earning_at, lang)
                       : t("adm.bal.never")}
                   </div>
                   {d.status === "APPROVED" ? (
@@ -407,7 +408,7 @@ function BalancesBody({ pin }) {
                           <tbody>
                             {entriesByDriver[d.id].map((e) => (
                               <tr key={e.id}>
-                                <td>{formatDateTime(e.created_at)}</td>
+                                <td>{formatDateTime(e.created_at, lang)}</td>
                                 <td>{entryTypeLabel(e.ref_type)}</td>
                                 <td>{e.description || "—"}</td>
                                 <td

@@ -72,6 +72,14 @@ function OrdersBody({ pin }) {
 
   const isHistory = statusFilter !== "LIVE";
 
+  // Ekspor CSV menghormati filter + pencarian yang sedang aktif
+  // (pakai nilai pencarian yang sudah diterapkan, bukan ketikan).
+  const exportParams = new URLSearchParams();
+  if (statusFilter !== "LIVE") exportParams.set("status", statusFilter);
+  if (search) exportParams.set("search", search);
+  const exportQs = exportParams.toString();
+  const exportHref = `/api/tinulung/admin/orders/export${exportQs ? `?${exportQs}` : ""}`;
+
   // Muat daftar; indikator loading penuh HANYA saat muat pertama
   // kali / ganti filter — saat mengetik/mencari, daftar lama tetap
   // tampil supaya tidak berkedip (pola yang sama dengan Pelanggan).
@@ -135,6 +143,11 @@ function OrdersBody({ pin }) {
           onChange={(e) => setQueryText(e.target.value)}
           placeholder={t("adm.ord.searchPh")}
         />
+      </div>
+      <div style={{ marginBottom: "1rem" }}>
+        <a className="btn" href={exportHref} download>
+          {t("adm.ord.downloadCsv")}
+        </a>
       </div>
       {loading && <p>{isHistory ? t("adm.ord.loadingHistory") : t("adm.ord.loading")}</p>}
       {apiDown && <p className="sheet-hint">{t("adm.ord.apiDown")}</p>}

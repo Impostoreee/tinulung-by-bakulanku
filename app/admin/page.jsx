@@ -183,7 +183,7 @@ function OverviewBody({ pin }) {
                 <span className="adm-dot" style={{ background: "#49BEFF" }} /> {t("adm.ov.revOrders7").replace("{days}", String(days))}
                 <strong>{orders7}</strong>
               </p>
-              <Link href="/admin/orders" className="adm-btn-primary">{t("adm.ov.revFull")}</Link>
+              <Link href="/admin/reports" className="adm-btn-primary">{t("adm.ov.revFull")}</Link>
             </div>
           </div>
         </div>

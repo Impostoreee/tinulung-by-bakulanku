@@ -85,6 +85,15 @@ function CustomersBody({ pin }) {
           placeholder={t("adm.cus.searchPh")}
         />
       </div>
+      <div style={{ marginBottom: "1rem" }}>
+        <a
+          className="btn"
+          href={`/api/tinulung/admin/customers/export?search=${encodeURIComponent(search)}`}
+          download
+        >
+          {t("adm.cus.downloadCsv")}
+        </a>
+      </div>
       {loading ? (
         <p className="lead">{t("adm.ov.loading")}</p>
       ) : customers.length === 0 ? (
@@ -109,9 +118,9 @@ function CustomersBody({ pin }) {
                   {c.email ? ` · ${c.email}` : ""}
                 </div>
                 <div className="sheet-hint">
-                  {t("adm.cus.joined")}: {formatDateTime(c.created_at)}
+                  {t("adm.cus.joined")}: {formatDateTime(c.created_at, lang)}
                   {c.last_order_at
-                    ? ` · ${t("adm.cus.lastOrder")}: ${formatDateTime(c.last_order_at)}`
+                    ? ` · ${t("adm.cus.lastOrder")}: ${formatDateTime(c.last_order_at, lang)}`
                     : ` · ${t("adm.cus.neverOrdered")}`}
                 </div>
               </div>

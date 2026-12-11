@@ -1,6 +1,7 @@
 "use client";
 
 import { useLanguage } from "./LanguageProvider";
+import { t } from "../lib/i18n";
 
 // Bottom sheet pilih bahasa — mengikuti pola sheet yang sudah ada
 // (.qo-overlay/.qo-dialog di app/globals.css; gaya .lg-* di
@@ -29,7 +30,7 @@ export function LanguageSheet({ open, onClose }) {
         aria-label="Bahasa / Language"
         onClick={(e) => e.stopPropagation()}
       >
-        <button type="button" className="qo-dialog-x" onClick={onClose} aria-label="Tutup">
+        <button type="button" className="qo-dialog-x" onClick={onClose} aria-label={t(lang, "common.close")}>
           ✕
         </button>
         <h2 className="lg-title">Bahasa / Language</h2>

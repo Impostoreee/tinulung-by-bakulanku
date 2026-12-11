@@ -37,6 +37,8 @@ export const adminDict = {
     "adm.bal.title": "Saldo driver",
     "adm.bal.lead":
       "Saldo hak tiap driver: bagi hasil trip yang dibayar Saldo + tip Saldo + top-up manual admin. Penarikan saldo lewat menu Penarikan.",
+    "adm.bal.rules":
+      "Aturan: top-up manual Rp1.000–Rp10.000.000, hanya untuk driver yang sudah disetujui. Kurangi saldo (koreksi) wajib disertai alasan dan saldo tidak bisa minus.",
     "adm.bal.deduct": "Kurangi saldo",
     "adm.bal.deductWarning":
       "Perhatian: saldo driver akan BERKURANG sebesar jumlah di bawah. Tulis alasan yang jelas — driver bisa melihatnya di mutasi.",
@@ -63,7 +65,7 @@ export const adminDict = {
     // Penarikan saldo driver (/admin/payouts).
     "adm.pay.title": "Penarikan saldo driver",
     "adm.pay.lead":
-      "Permintaan penarikan dari driver. Transfer bank dilakukan manual di luar aplikasi — setelah transfer, tandai dibayar di sini supaya saldo driver terpotong.",
+      "Permintaan penarikan dari driver. Transfer bank dilakukan manual di luar aplikasi — setelah transfer, tandai dibayar di sini supaya saldo driver terpotong. Driver bisa meminta penarikan minimal Rp25.000.",
     "adm.pay.apiDown": "Penarikan belum bisa dimuat — layanan admin belum aktif.",
     "adm.pay.empty": "Tidak ada permintaan penarikan dengan status ini.",
     "adm.pay.filterLabel": "Filter status penarikan",
@@ -89,7 +91,7 @@ export const adminDict = {
       "Alasan penolakan wajib diisi (min. 3 karakter).",
     // Pelanggan (/admin/customers).
     "adm.cus.title": "Pelanggan",
-    "adm.cus.lead": "Pelanggan yang terdaftar di Tinulung.",
+    "adm.cus.lead": "Pelanggan yang terdaftar di Tinulung",
     "adm.cus.apiDown": "Pelanggan belum bisa dimuat — layanan admin belum aktif.",
     "adm.cus.empty": "Belum ada pelanggan.",
     "adm.cus.noMatch": "Tidak ada pelanggan yang cocok dengan pencarian.",
@@ -102,6 +104,7 @@ export const adminDict = {
     "adm.cus.wallet": "Saldo dompet",
     "adm.cus.orders": "Order",
     "adm.cus.totalSpent": "Total belanja",
+    "adm.cus.downloadCsv": "Unduh CSV",
     // Laporan (/admin/reports).
     "adm.rep.title": "Laporan",
     "adm.rep.lead":
@@ -236,6 +239,9 @@ export const adminDict = {
     "adm.drv.title": "Verifikasi driver",
     "adm.drv.lead":
       "Ketuk kartu driver yang menunggu verifikasi untuk melihat dokumennya, lalu setujui atau tolak tiap dokumen. Kelima dokumen wajib — KTP, SIM, STNK, foto kendaraan, dan foto wajah — semuanya harus disetujui agar driver berstatus Disetujui; ada yang ditolak, driver berstatus Ditolak sampai mengunggah ulang. Setelah disetujui atau ditolak, driver pindah ke filter sesuai statusnya. Driver yang sudah disetujui tampil sebagai kartu online beserta terakhir online.",
+    "adm.drv.registerNote":
+      "Driver mendaftar sendiri lewat portal driver, lalu muncul di halaman ini untuk diverifikasi.",
+    "adm.drv.registerLink": "Buka portal pendaftaran driver",
     "adm.drv.filterLabel": "Filter status driver",
     "adm.drv.filter.pending": "Menunggu verifikasi",
     "adm.drv.filter.approved": "Disetujui",
@@ -336,6 +342,7 @@ export const adminDict = {
     "adm.ord.photoDelivery": "Foto pesanan diterima",
     "adm.ord.photoMissing": "belum diunggah",
     "adm.ord.photoNotRequired": "Layanan ini tidak wajib foto bukti.",
+    "adm.ord.downloadCsv": "Unduh CSV",
     // SOS (/admin/sos).
     "adm.sos.title": "Sinyal darurat (SOS)",
     "adm.sos.lead": "Sinyal darurat dari penumpang/driver. Tangani yang terbuka dulu, lalu tandai selesai.",
@@ -412,6 +419,8 @@ export const adminDict = {
     "adm.bal.title": "Driver balances",
     "adm.bal.lead":
       "Each driver's recorded balance: trip revenue share paid by Balance + Balance tips + manual admin top-ups. Withdrawals are handled in the Payouts menu.",
+    "adm.bal.rules":
+      "Rules: manual top-ups Rp1,000–Rp10,000,000, only for approved drivers. Deducting balance (correction) requires a reason and the balance cannot go below zero.",
     "adm.bal.deduct": "Deduct balance",
     "adm.bal.deductWarning":
       "Warning: the driver's balance will be REDUCED by the amount below. Write a clear reason — the driver can see it in their transactions.",
@@ -438,7 +447,7 @@ export const adminDict = {
     // Driver payouts (/admin/payouts).
     "adm.pay.title": "Driver payouts",
     "adm.pay.lead":
-      "Payout requests from drivers. Bank transfers are done manually outside the app — after transferring, mark it paid here so the driver's balance is deducted.",
+      "Payout requests from drivers. Bank transfers are done manually outside the app — after transferring, mark it paid here so the driver's balance is deducted. Drivers can request a payout of at least Rp25,000.",
     "adm.pay.apiDown": "Payouts could not be loaded — the admin service is not active.",
     "adm.pay.empty": "No payout requests with this status.",
     "adm.pay.filterLabel": "Filter by payout status",
@@ -464,7 +473,7 @@ export const adminDict = {
       "A rejection reason is required (min. 3 characters).",
     // Customers (/admin/customers).
     "adm.cus.title": "Customers",
-    "adm.cus.lead": "Customers registered on Tinulung.",
+    "adm.cus.lead": "Customers registered on Tinulung",
     "adm.cus.apiDown": "Customers could not be loaded — the admin service is not active.",
     "adm.cus.empty": "No customers yet.",
     "adm.cus.noMatch": "No customers match this search.",
@@ -477,6 +486,7 @@ export const adminDict = {
     "adm.cus.wallet": "Wallet balance",
     "adm.cus.orders": "Orders",
     "adm.cus.totalSpent": "Total spent",
+    "adm.cus.downloadCsv": "Download CSV",
     // Reports (/admin/reports).
     "adm.rep.title": "Reports",
     "adm.rep.lead":
@@ -609,6 +619,9 @@ export const adminDict = {
     "adm.drv.title": "Driver verification",
     "adm.drv.lead":
       "Tap a driver card awaiting verification to view their documents, then approve or reject each one. All five required documents — KTP, SIM, STNK, vehicle photo, and face photo — must be approved for the driver to become Approved; if any is rejected, the driver is Rejected until they re-upload. Once approved or rejected, the driver moves to the filter matching their status. Approved drivers show as online cards with their last online time.",
+    "adm.drv.registerNote":
+      "Drivers register themselves through the driver portal, then appear on this page for verification.",
+    "adm.drv.registerLink": "Open the driver registration portal",
     "adm.drv.filterLabel": "Filter by driver status",
     "adm.drv.filter.pending": "Awaiting verification",
     "adm.drv.filter.approved": "Approved",
@@ -708,6 +721,7 @@ export const adminDict = {
     "adm.ord.photoDelivery": "Delivery photo",
     "adm.ord.photoMissing": "not uploaded yet",
     "adm.ord.photoNotRequired": "This service does not require proof photos.",
+    "adm.ord.downloadCsv": "Download CSV",
     "adm.sos.title": "Emergency signals (SOS)",
     "adm.sos.lead": "Emergency signals from passengers/drivers. Handle the open ones first, then mark them resolved.",
     "adm.sos.filterLabel": "Filter by SOS status",
