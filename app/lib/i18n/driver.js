@@ -297,6 +297,32 @@ export const driverDict = {
       "Pendapatan dihitung dari catatan ledger, bukan dari saldo yang bisa diubah manual.",
     "drv.dash.tripsTitle": "Riwayat trip",
     "drv.dash.noTrips": "Belum ada trip selesai.",
+    // Tab Pendapatan gaya pratinjau (Paket B, 11 Des 2026): hero
+    // periode bulan berjalan, statistik, grafik series, order
+    // terakhir, tarik saldo. Kartu statistik kedua = rating (jam
+    // online tidak punya sumber data jujur).
+    "drv.earn.back": "Kembali ke Beranda",
+    "drv.earn.periodSub": "Total penghasilan periode ini",
+    "drv.earn.statCompleted": "Order selesai",
+    "drv.earn.statRating": "Rating",
+    "drv.earn.ratingNone": "Belum ada",
+    "drv.earn.chartTitle": "Penghasilan",
+    "drv.earn.segDay": "Hari",
+    "drv.earn.segWeek": "Minggu",
+    "drv.earn.segMonth": "Bulan",
+    "drv.earn.chartNoteDay": "7 hari terakhir",
+    "drv.earn.chartNoteWeek": "4 minggu terakhir",
+    "drv.earn.chartNoteMonth": "6 bulan terakhir",
+    "drv.earn.chartTotal": "Total {amount}",
+    "drv.earn.recentTitle": "Order terakhir",
+    "drv.earn.yesterday": "Kemarin",
+    "drv.earn.noOrders": "Belum ada order selesai.",
+    "drv.earn.tripsToday": "Perjalanan hari ini",
+    "drv.earn.loading": "Memuat pendapatan…",
+    "drv.pay.balanceLabel": "Saldo dapat ditarik",
+    "drv.pay.note":
+      "Penarikan dapat diajukan kapan saja dengan minimal {min}. Dana ditransfer manual setelah disetujui admin.",
+    "drv.pay.cancel": "Batal",
 
     // Batch D T Merchant: uang order T-Food Tunai di kartu order
     // aktif driver — talangan bersih ke warung + tunai yang diterima
@@ -901,6 +927,32 @@ export const driverDict = {
       "Earnings are calculated from ledger records, not from a balance that can be changed manually.",
     "drv.dash.tripsTitle": "Trip history",
     "drv.dash.noTrips": "No completed trips yet.",
+    // Preview-style Earnings tab (Package B, 11 Dec 2026): current
+    // month hero, stats, series chart, recent orders, payout. The
+    // second stat card is the rating (online hours have no honest
+    // data source).
+    "drv.earn.back": "Back to Home",
+    "drv.earn.periodSub": "Total earnings this period",
+    "drv.earn.statCompleted": "Completed orders",
+    "drv.earn.statRating": "Rating",
+    "drv.earn.ratingNone": "None yet",
+    "drv.earn.chartTitle": "Earnings",
+    "drv.earn.segDay": "Day",
+    "drv.earn.segWeek": "Week",
+    "drv.earn.segMonth": "Month",
+    "drv.earn.chartNoteDay": "Last 7 days",
+    "drv.earn.chartNoteWeek": "Last 4 weeks",
+    "drv.earn.chartNoteMonth": "Last 6 months",
+    "drv.earn.chartTotal": "Total {amount}",
+    "drv.earn.recentTitle": "Recent orders",
+    "drv.earn.yesterday": "Yesterday",
+    "drv.earn.noOrders": "No completed orders yet.",
+    "drv.earn.tripsToday": "Trips today",
+    "drv.earn.loading": "Loading earnings…",
+    "drv.pay.balanceLabel": "Withdrawable balance",
+    "drv.pay.note":
+      "You can request a payout anytime, minimum {min}. Funds are transferred manually once approved by the admin.",
+    "drv.pay.cancel": "Cancel",
 
     // T Merchant Batch D: cash T-Food order money on the driver's
     // active order card — net advance to the eatery + cash to

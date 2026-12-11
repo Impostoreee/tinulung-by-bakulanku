@@ -124,6 +124,265 @@ function OrderPhotoBox({ order, onUploaded, td }) {
   );
 }
 
+// ===== Tab Pendapatan gaya pratinjau (Paket B, 11 Des 2026) =====
+// Hero gradasi biru (periode bulan berjalan WIB + total bulan ini),
+// dua kartu statistik tumpang tindih (order selesai + rating —
+// pengganti jam online yang tidak punya sumber data jujur), grafik
+// batang series day/week/month dari GET /drivers/me/earnings,
+// order terakhir berkelompok per tanggal WIB, lalu Tarik saldo
+// (PayoutSection) dan riwayat trip lama. Semua angka dari API;
+// keadaan kosong/nol ditampilkan apa adanya, tidak dikarang.
+const WIB_TZ = "Asia/Jakarta";
+
+function wibDateKey(value) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: WIB_TZ, year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date(value));
+  const get = (t) => parts.find((p) => p.type === t)?.value || "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
+function wibTimeLabel(value) {
+  if (!value) return "—";
+  const t = new Intl.DateTimeFormat("id-ID", {
+    timeZone: WIB_TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).format(new Date(value));
+  return `${t.replace(".", ":")} WIB`;
+}
+
+// Label sumbu grafik diturunkan dari period_start (YYYY-MM-DD WIB)
+// supaya bahasa mengikuti UI; isinya sama dengan label server untuk
+// Bahasa Indonesia (Sen/Sel/…, "8 Des", "Des 26").
+function seriesBarLabel(bar, mode, lang) {
+  const [y, m, d] = String(bar?.period_start || "").split("-").map(Number);
+  if (!y || !m || !d) return bar?.label || "";
+  const date = new Date(Date.UTC(y, m - 1, d));
+  const locale = lang === "en" ? "en-US" : "id-ID";
+  if (mode === "day")
+    return new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }).format(date);
+  const month = new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" }).format(date);
+  return mode === "week" ? `${d} ${month}` : `${month} ${String(y).slice(2)}`;
+}
+
+function ratingText(value, lang) {
+  const s = Number(value).toFixed(1);
+  return lang === "en" ? s : s.replace(".", ",");
+}
+
+function EarningsPanel({ earnings, earningsError, trips, td, lang, onBack, onNotify }) {
+  const [mode, setMode] = useState("week"); // "day" | "week" | "month"
+  const locale = lang === "en" ? "en-US" : "id-ID";
+  const periodLabel = new Intl.DateTimeFormat(locale, {
+    timeZone: WIB_TZ, month: "long", year: "numeric",
+  }).format(new Date());
+  const bars = Array.isArray(earnings?.series?.[mode]) ? earnings.series[mode] : [];
+  const barsMax = bars.reduce((mx, b) => Math.max(mx, Number(b.total) || 0), 0);
+  const barsTotal = bars.reduce((sum, b) => sum + (Number(b.total) || 0), 0);
+  const ratingAvg = earnings?.rating_avg != null ? Number(earnings.rating_avg) : null;
+
+  // Order terakhir berkelompok per tanggal WIB (urutan API: terbaru dulu).
+  const todayKey = wibDateKey(new Date());
+  const yesterdayKey = wibDateKey(Date.now() - 24 * 60 * 60 * 1000);
+  const recentGroups = [];
+  for (const o of Array.isArray(earnings?.recent_orders) ? earnings.recent_orders : []) {
+    const key = o.completed_at ? wibDateKey(o.completed_at) : "";
+    let group = recentGroups.find((g) => g.key === key);
+    if (!group) {
+      const dateLabel = o.completed_at
+        ? new Intl.DateTimeFormat(locale, {
+            timeZone: WIB_TZ, day: "numeric", month: "short", year: "numeric",
+          }).format(new Date(o.completed_at))
+        : "—";
+      group = {
+        key,
+        head:
+          key === todayKey
+            ? `${td("drv.dash.today")} · ${dateLabel}`
+            : key === yesterdayKey
+              ? `${td("drv.earn.yesterday")} · ${dateLabel}`
+              : dateLabel,
+        orders: [],
+      };
+      recentGroups.push(group);
+    }
+    group.orders.push(o);
+  }
+
+  const segments = [
+    ["day", td("drv.earn.segDay"), td("drv.earn.chartNoteDay")],
+    ["week", td("drv.earn.segWeek"), td("drv.earn.chartNoteWeek")],
+    ["month", td("drv.earn.segMonth"), td("drv.earn.chartNoteMonth")],
+  ];
+
+  return (
+    <div className="drv-earn drv2-earn-panel">
+      <header className="drv2-earn-hero">
+        <div className="drv2-earn-hero-top">
+          <button type="button" className="drv2-earn-back" onClick={onBack} aria-label={td("drv.earn.back")}>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
+          </button>
+          <h2 className="drv2-earn-hero-title">{td("drv.home.tabEarnings")}</h2>
+        </div>
+        <span className="drv2-earn-period">{periodLabel}</span>
+        <p className="drv2-earn-hero-total">
+          {earnings ? rupiah(earnings.earned_this_month ?? 0) : "—"}
+        </p>
+        <p className="drv2-earn-hero-sub">{td("drv.earn.periodSub")}</p>
+      </header>
+
+      <div className="drv2-earn-body">
+        {earnings ? (
+          <>
+            <div className="drv2-earn-stats">
+              <div className="drv2-earn-stat">
+                <span className="drv2-earn-stat-label">{td("drv.earn.statCompleted")}</span>
+                <span className="drv2-earn-stat-value">{earnings.stats?.completed_count ?? 0}</span>
+              </div>
+              <div className="drv2-earn-stat">
+                <span className="drv2-earn-stat-label">{td("drv.earn.statRating")}</span>
+                {ratingAvg != null ? (
+                  <span className="drv2-earn-stat-value">
+                    {ratingText(ratingAvg, lang)}{" "}
+                    <span className="drv2-earn-star" aria-hidden="true">★</span>
+                  </span>
+                ) : (
+                  <span className="drv2-earn-stat-value drv2-earn-stat-none">{td("drv.earn.ratingNone")}</span>
+                )}
+              </div>
+            </div>
+            {(earnings.refunded ?? 0) > 0 && (
+              <p className="drv2-earn-note">{td("drv.dash.refunded", { amount: rupiah(earnings.refunded) })}</p>
+            )}
+
+            <section className="drv2-earn-chart-card" aria-label={td("drv.earn.chartTitle")}>
+              <h3 className="drv2-earn-h3">{td("drv.earn.chartTitle")}</h3>
+              <div className="drv2-earn-seg" role="tablist" aria-label={td("drv.earn.chartTitle")}>
+                {segments.map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === key}
+                    className={"drv2-earn-seg-btn" + (mode === key ? " on" : "")}
+                    onClick={() => setMode(key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="drv2-earn-bars">
+                {bars.map((b, i) => {
+                  const total = Number(b.total) || 0;
+                  const pct = barsMax > 0 ? (total / barsMax) * 100 : 0;
+                  return (
+                    <div className="drv2-earn-bar-col" key={i} title={rupiah(total)}>
+                      <div
+                        className={"drv2-earn-bar" + (total > 0 && total === barsMax ? " top" : "")}
+                        style={{ height: `max(4px, ${pct}%)` }}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="drv2-earn-axis">
+                {bars.map((b, i) => (
+                  <span className="drv2-earn-axis-label" key={i}>{seriesBarLabel(b, mode, lang)}</span>
+                ))}
+              </div>
+              <p className="drv2-earn-chart-total">
+                <span>{segments.find(([key]) => key === mode)?.[2]}</span>
+                <strong>{td("drv.earn.chartTotal", { amount: rupiah(barsTotal) })}</strong>
+              </p>
+            </section>
+
+            <h3 className="drv2-earn-h3 drv2-earn-recent-title">{td("drv.earn.recentTitle")}</h3>
+            {recentGroups.length === 0 && <p className="drv2-earn-empty">{td("drv.earn.noOrders")}</p>}
+            {recentGroups.map((g) => (
+              <div key={g.key || g.head}>
+                <span className="drv2-earn-day-pill">{g.head}</span>
+                {g.orders.map((o) => {
+                  const service = [o.service_type, o.variant].filter(Boolean).join(" · ");
+                  const route =
+                    o.pickup_address && o.destination_address
+                      ? `${o.pickup_address} → ${o.destination_address}`
+                      : "";
+                  return (
+                    <div className="drv2-earn-order" key={o.order_id}>
+                      <span className="drv2-earn-order-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <circle cx="6" cy="19" r="2.4" />
+                          <circle cx="18" cy="5" r="2.4" />
+                          <path d="M6 16.6V9a3 3 0 0 1 3-3h6.6" strokeDasharray="3 3" />
+                        </svg>
+                      </span>
+                      <span className="drv2-earn-order-main">
+                        <span className="drv2-earn-order-title" title={route || service}>
+                          {route || service || "—"}
+                        </span>
+                        <span className="drv2-earn-order-sub">
+                          {wibTimeLabel(o.completed_at)}
+                          {route && service ? ` · ${service}` : ""}
+                        </span>
+                      </span>
+                      <span className="drv2-earn-order-amount">+{rupiah(o.driver_share ?? 0)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </>
+        ) : (
+          <p className="drv2-earn-empty drv2-earn-error">
+            {!earningsError
+              ? td("drv.earn.loading")
+              : earningsError !== "unavailable"
+                ? td("drv.dash.earningsErr", { error: earningsError })
+                : td("drv.dash.earningsDown")}
+          </p>
+        )}
+
+        {/* Tarik saldo (PayoutSection) sengaja di luar blok earnings di
+            atas: ia memuat saldonya sendiri lewat GET /drivers/me/payouts,
+            jadi driver tetap bisa meminta penarikan walau ringkasan
+            ledger earnings gagal dimuat. Grid ringkasannya memakai
+            earnings bila ada. */}
+        <PayoutSection earnings={earnings} onNotify={onNotify} />
+
+        <h3 className="drv2-earn-h3 drv2-earn-recent-title">{td("drv.dash.tripsTitle")}</h3>
+        {trips.length === 0 && <p className="drv2-earn-empty">{td("drv.dash.noTrips")}</p>}
+        {trips.slice(0, 20).map((t) => {
+          const route =
+            t.pickup_address && t.destination_address
+              ? `${t.pickup_address} → ${t.destination_address}`
+              : [t.service_type, t.variant].filter(Boolean).join(" · ");
+          return (
+            <div className="drv2-earn-order" key={t.id}>
+              <span className="drv2-earn-order-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="6" cy="19" r="2.4" />
+                  <circle cx="18" cy="5" r="2.4" />
+                  <path d="M6 16.6V9a3 3 0 0 1 3-3h6.6" strokeDasharray="3 3" />
+                </svg>
+              </span>
+              <span className="drv2-earn-order-main">
+                <span className="drv2-earn-order-title" title={route}>{route || "—"}</span>
+                <span className="drv2-earn-order-sub">
+                  {formatDateTime(t.updated_at || t.created_at, lang)} · {statusLabel(t.status, lang)}
+                </span>
+              </span>
+              {t.total_fare != null && (
+                <span className="drv2-earn-order-amount drv2-earn-order-fare">{rupiah(t.total_fare)}</span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // Dashboard driver: toggle ONLINE/OFFLINE (POST /drivers/[id]/location
 // dengan GPS segar + is_online), lokasi GPS terakhir + kesegaran
 // (GET /drivers/[id]/location — freshness dihitung server), order aktif
@@ -1189,53 +1448,15 @@ export default function DriverDashboard() {
           )}
         </div>
       ) : tab === "pendapatan" ? (
-        <div className="drv-earn">
-          <h2 style={{ marginTop: 0 }}>{td("drv.dash.earningsTitle")}</h2>
-          {earnings ? (
-            <>
-              <p style={{ fontSize: "1.6rem", fontWeight: 800, margin: "0.25rem 0" }}>{rupiah(earnings.balance_payable ?? 0)}</p>
-              <p>{td("drv.dash.balanceNote")}</p>
-              <p>{td("drv.dash.today")}: <strong>{rupiah(earnings.earned_today ?? 0)}</strong> · {(earnings.trips_today ?? 0) === 1 ? td("drv.dash.tripOne", { n: earnings.trips_today ?? 0 }) : td("drv.dash.tripMany", { n: earnings.trips_today ?? 0 })} · {td("drv.dash.thisMonth")}: <strong>{rupiah(earnings.earned_this_month ?? 0)}</strong> · {td("drv.dash.total")}: <strong>{rupiah(earnings.total_earned ?? 0)}</strong> ({(earnings.trips_paid ?? 0) === 1 ? td("drv.dash.paidOne", { n: earnings.trips_paid ?? 0 }) : td("drv.dash.paidMany", { n: earnings.trips_paid ?? 0 })})</p>
-              {(earnings.refunded ?? 0) > 0 && <p>{td("drv.dash.refunded", { amount: rupiah(earnings.refunded) })}</p>}
-              <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{earnings.payout_note || td("drv.dash.payoutDefault")}</p>
-              {Array.isArray(earnings.entries) && earnings.entries.length > 0 && (
-                <>
-                  <h3 style={{ marginBottom: "0.25rem" }}>{td("drv.dash.recentTitle")}</h3>
-                  {earnings.entries.slice(0, 5).map((e) => (
-                    <p key={e.id} style={{ fontSize: "0.9rem", margin: "0.25rem 0" }}>
-                      {formatDateTime(e.created_at, lang)} · {e.description || e.ref_type || ""} ·{" "}
-                      <span style={{ color: e.amount >= 0 ? "#0a7d3b" : "#c0392b" }}>
-                        {e.amount >= 0 ? "+" : "−"}{rupiah(Math.abs(e.amount))}
-                      </span>
-                    </p>
-                  ))}
-                </>
-              )}
-              {(!earnings.entries || earnings.entries.length === 0) && (
-                <p>{td("drv.dash.noEarnings")}</p>
-              )}
-            </>
-          ) : (
-            <>
-              <p>{earningsError && earningsError !== "unavailable" ? td("drv.dash.earningsErr", { error: earningsError }) : td("drv.dash.earningsDown")}</p>
-              <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{td("drv.dash.earningsNote")}</p>
-            </>
-          )}
-          {/* Tarik saldo (PayoutSection) sengaja di luar blok earnings di
-              atas: ia memuat saldonya sendiri lewat GET /drivers/me/payouts,
-              jadi driver tetap bisa meminta penarikan walau ringkasan
-              ledger earnings gagal dimuat. */}
-          <PayoutSection />
-          <h2>{td("drv.dash.tripsTitle")}</h2>
-          {trips.length === 0 && <p>{td("drv.dash.noTrips")}</p>}
-          {trips.slice(0, 20).map((t) => (
-            <div className="card" key={t.id}>
-              <p><strong>{t.service_type || ""} · {t.variant || ""}</strong> — {statusLabel(t.status, lang)}</p>
-              <p>{t.pickup_address || ""} → {t.destination_address || ""}</p>
-              <p>{formatDateTime(t.updated_at || t.created_at, lang)} · {t.total_fare != null ? rupiah(t.total_fare) : ""}</p>
-            </div>
-          ))}
-        </div>
+        <EarningsPanel
+          earnings={earnings}
+          earningsError={earningsError}
+          trips={trips}
+          td={td}
+          lang={lang}
+          onBack={() => setTab("beranda")}
+          onNotify={showBubble}
+        />
       ) : tab === "akun" ? (
         <div className="drv-earn">
           <div className="drv-account-head">

@@ -28,6 +28,8 @@
 //     dengan bagian driver dari ledger (SUM kredit PAYMENT per ref
 //     order; order Tunai tanpa kredit Saldo = 0 apa adanya).
 //     completed_at dari tinulung_order_state_logs (fallback updated_at).
+//     pickup_address/destination_address ikut (Paket B) untuk judul
+//     rute di tab Pendapatan — order milik driver ini sendiri.
 //   - stats { completed_count, cancelled_count, completion_pct,
 //     cancellation_pct }: persen dari order yang sudah berakhir;
 //     null bila belum ada order selesai+batal (tidak dikarang).
@@ -104,6 +106,7 @@ export async function GET(request) {
         ),
         query(
           `SELECT o.id AS order_id, o.service_type, o.variant,
+                  o.pickup_address, o.destination_address,
                   ${ORDER_COMPLETED_AT_SQL} AS completed_at,
                   COALESCE((
                     SELECT SUM(le.credit) FROM tinulung_ledger_entries le
@@ -160,6 +163,8 @@ export async function GET(request) {
         order_id: r.order_id,
         service_type: r.service_type ?? null,
         variant: r.variant ?? null,
+        pickup_address: r.pickup_address ?? null,
+        destination_address: r.destination_address ?? null,
         completed_at:
           r.completed_at instanceof Date
             ? r.completed_at.toISOString()
