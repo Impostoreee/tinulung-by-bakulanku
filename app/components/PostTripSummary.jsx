@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { apiFetch, customerHeaders } from "../lib/tinulung-api";
 import { rupiah, APP_FEE } from "../lib/fares";
@@ -14,6 +14,9 @@ import { useLanguage } from "./LanguageProvider";
 // order; tip dicatat di tinulung_ratings (tip_method BALANCE/QRIS;
 // Tunai DIHAPUS 11 Des 2026). Tip QRIS: invoice Duitku, 100% ke driver
 // setelah callback lunas (tip_paid=false sampai lunas).
+// Tombol "Bayar dari Saldo" (11 Des 2026) memanggil wallet/pay untuk
+// order Saldo — sebelum ini tidak ada klien yang memanggil endpoint
+// itu, jadi bagi hasil driver tidak pernah tercatat.
 // Poin: 1 Poin per Rp1.000 tarif (POINTS_EARN_PER_RUPIAH) — sama seperti
 // yang diberikan sistem saat order selesai.
 const RATING_TAGS = [
@@ -42,6 +45,60 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
   const [tipMethod, setTipMethod] = useState("BALANCE"); // BALANCE = Saldo, QRIS = QRIS (Tunai dihapus 11 Des 2026)
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+
+  // Bayar tarif dari Saldo (Andrea 11 Des 2026): endpoint wallet/pay
+  // sudah ada sejak awal tapi tidak pernah dipanggil klien mana pun —
+  // tombol ini yang memanggilnya, khusus order Saldo yang COMPLETED.
+  // paid: null = belum dicek, true = sudah dibayar, false = belum.
+  const isSaldo = o.pay === "Saldo";
+  const [paid, setPaid] = useState(null);
+  const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState("");
+  const [payInsufficient, setPayInsufficient] = useState(false);
+
+  // Pra-cek lunas: cari entri PAYMENT order ini di riwayat dompet
+  // (best-effort, limit 100 — bila terlewat, respons duplicate dari
+  // wallet/pay yang menjadi penentu dan tetap menampilkan lunas).
+  useEffect(() => {
+    if (!isSaldo) return;
+    let alive = true;
+    apiFetch("/wallet/transactions?ref_type=PAYMENT&limit=100", {
+      headers: customerHeaders(),
+    })
+      .then((r) => {
+        if (!alive) return;
+        const list = r.ok && Array.isArray(r.data?.transactions) ? r.data.transactions : [];
+        setPaid(list.some((tx) => tx.ref_id === o.id));
+      })
+      .catch(() => {
+        if (alive) setPaid(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [isSaldo, o.id]);
+
+  async function payFromBalance() {
+    if (paying || paid) return;
+    setPaying(true);
+    setPayError("");
+    setPayInsufficient(false);
+    const r = await apiFetch("/wallet/pay", {
+      method: "POST",
+      headers: customerHeaders(),
+      body: { order_id: o.id },
+    });
+    setPaying(false);
+    if (r.ok) {
+      // Sukses maupun duplicate (sudah pernah dibayar) -> lunas.
+      setPaid(true);
+    } else if (r.data?.code === "INSUFFICIENT_BALANCE") {
+      setPayError(t("dash.posttrip.payInsufficient"));
+      setPayInsufficient(true);
+    } else {
+      setPayError(t("dash.posttrip.payFailed"));
+    }
+  }
 
   const fare = Number(o.total) || 0; // total_fare — SUDAH termasuk biaya jasa
   // Rincian biaya (keputusan Andrea 11 Des 2026): Biaya Perjalanan =
@@ -191,9 +248,12 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
       if (appFee > 0) lines.push(`${t("dash.posttrip.appFeeRow")}: ${rupiah(appFee)}`);
       if (shownTip > 0) lines.push(`${t("dash.posttrip.tipRow")}: ${rupiah(shownTip)}`);
       lines.push(`${t("dash.posttrip.totalRow")}: ${total > 0 ? rupiah(total) : "—"}`);
-      lines.push(
-        `${t("dash.posttrip.paid").replace("{method}", payMethodLabel(o.pay, t))}: ${total > 0 ? rupiah(total) : "—"}`,
-      );
+      // Bila Saldo dan belum dibayar, struk jujur menulis belum dibayar.
+      const receiptPaidLabel =
+        isSaldo && paid === false
+          ? t("dash.posttrip.unpaid")
+          : t("dash.posttrip.paid").replace("{method}", payMethodLabel(o.pay, t));
+      lines.push(`${receiptPaidLabel}: ${total > 0 ? rupiah(total) : "—"}`);
       if (fare > 0) lines.push(`${t("dash.posttrip.pointsTitle")}: ${points} ${t("dash.posttrip.pointsUnit")}`);
       const blob = new Blob([lines.filter((l) => l !== "").join("\n") + "\n"], { type: "text/plain;charset=utf-8" });
       const url = URL.createObjectURL(blob);
@@ -412,10 +472,31 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
           <span>{t("dash.posttrip.totalRow")}</span>
           <span>{total > 0 ? rupiah(total) : "—"}</span>
         </div>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", marginTop: "0.6rem" }}>
-          <span>{t("dash.posttrip.paid").replace("{method}", payMethodLabel(o.pay, t))}</span>
-          <span style={{ fontWeight: 600 }}>{total > 0 ? rupiah(total) : "—"}</span>
-        </div>
+        {isSaldo && paid === false ? (
+          <div style={{ marginTop: "0.6rem" }}>
+            <button type="button" className="btn" onClick={payFromBalance} disabled={paying} style={{ width: "100%" }}>
+              {paying ? t("dash.posttrip.paying") : t("dash.posttrip.payBalanceBtn").replace("{amount}", rupiah(fare))}
+            </button>
+            {payError && (
+              <p style={{ color: "#dc2626", margin: "0.5rem 0 0", fontSize: "0.9rem" }}>
+                {payError}{" "}
+                {payInsufficient && <Link href="/dashboard/dompet">{t("dash.posttrip.payTopup")}</Link>}
+              </p>
+            )}
+          </div>
+        ) : (
+          <>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", marginTop: "0.6rem" }}>
+              <span>{t("dash.posttrip.paid").replace("{method}", payMethodLabel(o.pay, t))}</span>
+              <span style={{ fontWeight: 600 }}>{total > 0 ? rupiah(total) : "—"}</span>
+            </div>
+            {isSaldo && paid === true && (
+              <p style={{ margin: "0.5rem 0 0", color: "#15803d", fontSize: "0.9rem", fontWeight: 600 }}>
+                ✓ {t("dash.posttrip.paidBalance")}
+              </p>
+            )}
+          </>
+        )}
       </div>
 
       {/* Bantuan + Download bukti */}
