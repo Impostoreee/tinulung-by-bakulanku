@@ -220,19 +220,17 @@ export default function DriverDaftar() {
             <small style={{ color: "#5b6b8c" }}>{td("drv.register.carClassHint")}</small>
           </div>
         )}
-        {/* Kategori motor besar (Comfort): hanya untuk MOTOR. Driver
-            Comfort bisa mengambil order T-Bike Comfort (tarif 1,05x). */}
+        {/* Kategori motor — dropdown (11 Des 2026, Andrea: "buat kategori
+            motor juga jadi dropdown"), menggantikan chip Motor standar /
+            Motor besar (Comfort). Hanya untuk MOTOR. Driver Comfort bisa
+            mengambil order T-Bike Comfort (tarif 1,05x). */}
         {form.vehicle_type === "MOTOR" && (
           <div className="field">
             <label>{td("drv.register.motorCategory")}</label>
-            <div className="chips">
-              <button type="button" className={"chip" + (form.vehicle_category === "standard" ? " active" : "")} onClick={() => set("vehicle_category", "standard")}>
-                {td("drv.register.standard")}
-              </button>
-              <button type="button" className={"chip" + (form.vehicle_category === "comfort" ? " active" : "")} onClick={() => set("vehicle_category", "comfort")}>
-                {td("drv.register.comfort")}
-              </button>
-            </div>
+            <select value={form.vehicle_category} onChange={(e) => set("vehicle_category", e.target.value)}>
+              <option value="standard">{td("drv.register.standard")}</option>
+              <option value="comfort">{td("drv.register.comfort")}</option>
+            </select>
             <small style={{ color: "#5b6b8c" }}>{td("drv.register.comfortHint")}</small>
           </div>
         )}
