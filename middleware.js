@@ -59,7 +59,7 @@ const PUBLIC_EXACT = [
   "/driver/masuk",
   "/driver/daftar",
 ];
-const PUBLIC_PREFIX = ["/tanya-jawab"];
+const PUBLIC_PREFIX = ["/tanya-jawab", "/lacak"];
 
 // Subdomain khusus portal driver.
 const DRIVER_HOST = "driver.tinulung.web.id";
