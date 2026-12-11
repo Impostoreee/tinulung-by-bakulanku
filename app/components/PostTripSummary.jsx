@@ -37,7 +37,7 @@ function payMethodLabel(pay, t) {
   return pay || "—";
 }
 
-export default function PostTripSummary({ order: o, rating, onRated }) {
+export default function PostTripSummary({ order: o, rating, onRated, merchantReview, onMerchantReviewed }) {
   const { t } = useLanguage();
   const [stars, setStars] = useState(5);
   const [tags, setTags] = useState([]);
@@ -53,6 +53,40 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
   const [tipAction, setTipAction] = useState(null);
   const [tipCancelConfirm, setTipCancelConfirm] = useState(false);
   const [tipError, setTipError] = useState("");
+  // Ulasan warung T-Food (Batch F Fase 3): terpisah dari rating
+  // driver, satu per order, tidak bisa diubah sesudah terkirim.
+  const [merchantStars, setMerchantStars] = useState(5);
+  const [merchantComment, setMerchantComment] = useState("");
+  const [merchantSending, setMerchantSending] = useState(false);
+  const [merchantError, setMerchantError] = useState("");
+  const merchantName = o.merchantName || o.foodOrder?.merchant_nama || null;
+  const isFoodOrder = Boolean(o.merchantId || merchantName);
+
+  async function submitMerchantReview(e) {
+    e.preventDefault();
+    if (merchantSending) return;
+    setMerchantSending(true);
+    setMerchantError("");
+    const r = await apiFetch("/food/reviews", {
+      method: "POST",
+      headers: customerHeaders(),
+      body: {
+        order_id: o.id,
+        stars: merchantStars,
+        comment: merchantComment.trim() || null,
+      },
+    });
+    setMerchantSending(false);
+    if (r.ok) {
+      if (onMerchantReviewed) onMerchantReviewed(r.data?.review || null);
+    } else {
+      setMerchantError(
+        r.error === "unavailable"
+          ? t("dash.rating.unavailable")
+          : r.error || t("dash.merchantReview.failed"),
+      );
+    }
+  }
 
   const fare = Number(o.total) || 0; // total_fare — SUDAH termasuk biaya jasa
   // Rincian biaya (keputusan Andrea 11 Des 2026): Biaya Perjalanan =
@@ -77,6 +111,19 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
       : Math.max(0, fare - rideFare - appFee);
   // Dasar poin sama dengan server (awardOrderPoints): total_fare tanpa
   // harga makanan, biaya jasa tetap termasuk.
+  // Diskon promo warung (Batch F Fase 2): foodTotal adalah sesudah
+  // diskon; baris makanan menampilkan total SEBELUM diskon dan
+  // baris "Diskon warung" potongannya, jadi rincian tetap menjumlah
+  // ke Total. Tanpa promo: sama seperti sebelumnya.
+  const merchantDiscount = Math.max(
+    0,
+    Number(o.merchantDiscount ?? o.merchant_discount_amount) || 0,
+  );
+  const foodTotalBeforeDiscount =
+    o.foodTotalBeforeDiscount != null || o.food_total_before_discount != null
+      ? Math.max(0, Number(o.foodTotalBeforeDiscount ?? o.food_total_before_discount) || 0)
+      : foodTotal + merchantDiscount;
+  const displayFoodTotal = merchantDiscount > 0 ? foodTotalBeforeDiscount : foodTotal;
   const points = Math.floor(Math.max(0, fare - foodTotal) / 1000);
   const pickedTip =
     tipPreset === "custom"
@@ -427,6 +474,67 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
         </>
       )}
 
+      {/* Ulasan warung T-Food (Batch F Fase 3) — hanya order makanan,
+          terpisah dari rating driver di atas. */}
+      {isFoodOrder && (!merchantReview ? (
+        <form onSubmit={submitMerchantReview} className="ui-card rating-box">
+          <h3 className="ui-screen-title trip-rate-title">{t("dash.merchantReview.title")}</h3>
+          <p className="ui-meta trip-rate-sub">
+            {t("dash.merchantReview.sub").replace("{merchant}", merchantName || "T-Food")}
+          </p>
+          <div className="stars" role="radiogroup" aria-label={t("dash.rating.starsLabel")}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button
+                key={n}
+                type="button"
+                className={"star" + (n <= merchantStars ? " on" : "")}
+                onClick={() => setMerchantStars(n)}
+                aria-label={t("dash.rating.starAria").replace("{n}", String(n))}
+                aria-checked={n === merchantStars}
+                role="radio"
+              >
+                ★
+              </button>
+            ))}
+          </div>
+          <div className="field">
+            <label>{t("dash.merchantReview.commentLabel")}</label>
+            <textarea className="ui-field ui-field--area" rows={2} value={merchantComment} onChange={(e) => setMerchantComment(e.target.value)} maxLength={1000} placeholder={t("dash.merchantReview.commentPlaceholder")} />
+          </div>
+          <button className="ui-cta" type="submit" disabled={merchantSending}>
+            <span className="ui-cta-main">
+              <span className="ui-cta-label">{merchantSending ? t("dash.rating.sending") : t("dash.merchantReview.submit")}</span>
+            </span>
+            <span className="ui-cta-arrow" aria-hidden="true"><ServiceIcon name="chevron" size={20} /></span>
+          </button>
+          {merchantError && <p className="trip-form-error">{merchantError}</p>}
+        </form>
+      ) : (
+        <div className="ui-card rating-box trip-done">
+          <p className="trip-done-text">
+            <strong>{t("dash.merchantReview.done")}</strong> {t("dash.merchantReview.doneSub")}
+          </p>
+          {merchantReview.stars != null && (
+            <div className="stars" aria-label={t("dash.rating.starsLabel")}>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <span key={n} className={"star" + (n <= Number(merchantReview.stars) ? " on" : "")} style={{ cursor: "default" }}>
+                  ★
+                </span>
+              ))}
+            </div>
+          )}
+          {merchantReview.comment && <p className="trip-done-comment">“{merchantReview.comment}”</p>}
+          {merchantReview.reply && (
+            <div className="mrc-review-reply">
+              <p style={{ margin: 0, fontWeight: 800, color: "#274BA7" }}>
+                {t("dash.merchantReview.reply")}
+              </p>
+              <p style={{ margin: "0.25rem 0 0" }}>{merchantReview.reply}</p>
+            </div>
+          )}
+        </div>
+      ))}
+
       {/* Kartu Poin */}
       <div className="ui-card trip-card trip-points-card">
         <div className="trip-points-main">
@@ -488,7 +596,13 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
           {foodTotal > 0 && (
             <div className="ui-row ui-row--no-tile">
               <span className="ui-row-main"><span className="ui-row-title">{t("order.foodSubtotal")}</span></span>
-              <span className="ui-row-right"><span className="ui-row-value">{rupiah(foodTotal)}</span></span>
+              <span className="ui-row-right"><span className="ui-row-value">{rupiah(displayFoodTotal)}</span></span>
+            </div>
+          )}
+          {merchantDiscount > 0 && (
+            <div className="ui-row ui-row--no-tile">
+              <span className="ui-row-main"><span className="ui-row-title">{t("dash.posttrip.merchantDiscountRow")}</span></span>
+              <span className="ui-row-right"><span className="ui-row-value">−{rupiah(merchantDiscount)}</span></span>
             </div>
           )}
           {appFee > 0 && (

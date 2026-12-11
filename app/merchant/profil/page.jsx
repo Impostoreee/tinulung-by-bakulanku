@@ -2,8 +2,8 @@
 import { useEffect, useState } from "react";
 import TomTomMap from "../../components/TomTomMap";
 import {
-  useTm, useMerchant, patchMerchant, MerchantNav, MerchantGate, Msg,
-  isSuspended, uploadPhoto,
+  useTm, useMerchant, patchMerchant, MerchantNav, MerchantGate, OutletPicker, Msg,
+  isSuspended, uploadPhoto, roleAtLeast, accessRole,
 } from "../merchant-shared";
 
 // Profil warung (Batch B T Merchant, 11 Des 2026): nama/alamat/
@@ -14,12 +14,16 @@ import {
 // dikosongkan, hanya dikirim bila diisi untuk mengganti).
 // Simpan: PATCH /merchants/me. Foto outlet: PUT FormData
 // (merchant_id + foto) ke /merchants/me/photo (Batch B).
-// SUSPENDED hanya lihat.
+// SUSPENDED hanya lihat. Batch F: profil MANAGER+; bagian rekening
+// hanya OWNER (MANAGER tidak mengirim field rekening sama sekali,
+// API menolaknya 403); STAFF melihat catatan peran.
 export default function MerchantProfil() {
   const { tm } = useTm();
   const state = useMerchant();
   const m = state.merchant;
   const suspended = isSuspended(m);
+  const isOwner = m ? accessRole(m) === "OWNER" : false;
+  const canManage = m ? roleAtLeast(m, "MANAGER") : false;
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
@@ -102,16 +106,19 @@ export default function MerchantProfil() {
       nama: form.nama.trim(),
       alamat: form.alamat.trim(),
       telepon: form.telepon.trim() || null,
-      bank_name: form.bank_name.trim() || null,
-      account_holder: form.account_holder.trim() || null,
     };
+    // Rekening hanya dikirim OWNER (MANAGER ditolak API bila ikut).
+    if (isOwner) {
+      fields.bank_name = form.bank_name.trim() || null;
+      fields.account_holder = form.account_holder.trim() || null;
+    }
     if (!latEmpty) {
       fields.latitude = lat;
       fields.longitude = lon;
     }
     // Nomor rekening hanya dikirim bila diisi (mengganti); kosong =
     // tetap nomor lama yang tersamar di server.
-    if (form.account_number.trim()) fields.account_number = form.account_number.trim();
+    if (isOwner && form.account_number.trim()) fields.account_number = form.account_number.trim();
     setBusy("save"); setMsg(""); setError("");
     const r = await patchMerchant(m.id, fields);
     setBusy("");
@@ -134,8 +141,10 @@ export default function MerchantProfil() {
       <MerchantGate tm={tm} state={state}>
         {m && form && (
           <div style={{ maxWidth: 560 }}>
-            <MerchantNav tm={tm} merchantId={m.id} active="profil" />
+            <OutletPicker tm={tm} merchants={state.merchants} merchant={m} />
+            <MerchantNav tm={tm} merchantId={m.id} merchant={m} active="profil" />
             {suspended && <p className="mrc-msg mrc-msg-err">{tm("mrc.common.suspendedNote")}</p>}
+            {!canManage && <p className="mrc-msg mrc-msg-err">{tm("mrc.role.forbidden")}</p>}
             <Msg msg={msg} error={error} />
 
             <div className="card" style={{ marginBottom: "1rem" }}>
@@ -156,7 +165,7 @@ export default function MerchantProfil() {
                 <small style={{ color: "#5b6b8c" }}>{tm("mrc.profile.photoHint")}</small>
                 {foto && <small>{tm("mrc.register.shopPhotoChosen", { name: foto.name, kb: Math.max(1, Math.round(foto.size / 1024)) })}</small>}
               </div>
-              <button type="button" className="btn" disabled={suspended || !foto || busy === "foto"} onClick={uploadFoto}>
+              <button type="button" className="btn" disabled={suspended || !canManage || !foto || busy === "foto"} onClick={uploadFoto}>
                 {busy === "foto" ? tm("mrc.common.saving") : tm("mrc.profile.photoUpload")}
               </button>
             </div>
@@ -196,6 +205,7 @@ export default function MerchantProfil() {
               </div>
               <small style={{ color: "#5b6b8c" }}>{tm("mrc.profile.coordsHint")}</small>
 
+              {isOwner && (<>
               <h2 style={sectionTitle}>{tm("mrc.profile.bankTitle")}</h2>
               <div className="field"><label>{tm("mrc.register.bankName")}</label>
                 <input value={form.bank_name} disabled={suspended} onChange={(e) => set("bank_name", e.target.value)} placeholder={tm("mrc.register.bankNamePh")} /></div>
@@ -206,8 +216,9 @@ export default function MerchantProfil() {
               <div className="field"><label>{tm("mrc.register.accountHolder")}</label>
                 <input value={form.account_holder} disabled={suspended} onChange={(e) => set("account_holder", e.target.value)} placeholder={tm("mrc.register.accountHolderPh")} />
                 <small style={{ color: "#5b6b8c" }}>{tm("mrc.register.bankHint")}</small></div>
+              </>)}
 
-              <button type="submit" className="btn" disabled={suspended || busy === "save"} style={{ width: "100%" }}>
+              <button type="submit" className="btn" disabled={suspended || !canManage || busy === "save"} style={{ width: "100%" }}>
                 {busy === "save" ? tm("mrc.common.saving") : tm("mrc.common.save")}
               </button>
             </form>

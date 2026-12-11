@@ -508,6 +508,63 @@ export const serverErrorDict = {
       "Waktu tutup sementara tidak valid.",
     "srv.merchant.is_open_invalid": "is_open harus true atau false.",
     "srv.merchant.no_changes": "Tidak ada perubahan yang dikirim.",
+    // ---- Cabang + peran staf (Batch F Fase 1) ----
+    "srv.merchant.role_forbidden":
+      "Peranmu di warung ini tidak punya akses untuk itu. Hubungi pemilik warung bila perlu akses tambahan.",
+    "srv.merchant.branch_parent_not_approved":
+      "Cabang hanya bisa ditambah dari warung yang sudah disetujui admin.",
+    "srv.merchant.branch_created":
+      "Cabang terkirim dan menunggu verifikasi admin sebelum tampil ke pelanggan.",
+    "srv.merchant.staff_role_invalid":
+      "Peran staf harus MANAGER atau STAFF.",
+    "srv.merchant.staff_name_required":
+      "Nama staf wajib diisi untuk nomor yang belum punya akun.",
+    "srv.merchant.staff_phone_taken_role":
+      "Nomor ini sudah terdaftar sebagai pelanggan/driver, jadi tidak bisa jadi staf warung. Pakai nomor lain yang belum terdaftar atau sudah akun merchant.",
+    "srv.merchant.staff_is_owner":
+      "Nomor ini adalah pemilik warung, jadi sudah punya akses penuh.",
+    "srv.merchant.staff_not_found": "Staf tidak ditemukan.",
+    "srv.merchant.staff_invited":
+      "Staf ditambahkan. Ia masuk portal merchant dengan kode OTP WhatsApp ke nomornya.",
+    // ---- Promo mandiri merchant (Batch F Fase 2) ----
+    "srv.merchant.promo_not_found": "Promo tidak ditemukan.",
+    "srv.merchant.promo_name_required": "Nama promo wajib diisi.",
+    "srv.merchant.promo_name_too_long": "Nama promo maks. 120 karakter.",
+    "srv.merchant.promo_percent_invalid":
+      "Persen diskon harus bilangan bulat 1-90.",
+    "srv.merchant.promo_min_invalid":
+      "Minimal belanja harus bilangan bulat Rp0-Rp100.000.000.",
+    "srv.merchant.promo_max_invalid":
+      "Maksimal diskon harus bilangan bulat di atas Rp0 (atau kosongkan untuk tanpa batas).",
+    "srv.merchant.promo_period_invalid":
+      "Periode promo tidak valid. Waktu selesai harus sesudah waktu mulai.",
+    "srv.merchant.promo_period_too_long":
+      "Periode promo maks. 1 tahun.",
+    "srv.merchant.promo_quota_invalid":
+      "Kuota harus bilangan bulat di atas 0 (atau kosongkan untuk tanpa kuota).",
+    "srv.merchant.promo_quota_below_used":
+      "Kuota baru tidak boleh di bawah kuota yang sudah terpakai.",
+    "srv.merchant.promo_active_invalid": "aktif harus true atau false.",
+    // ---- Ulasan warung + laporan (Batch F Fase 3) ----
+    "srv.merchant.review_stars_invalid": "Bintang harus bilangan bulat 1–5.",
+    "srv.merchant.review_comment_too_long": "Komentar ulasan maks. 1000 karakter.",
+    "srv.merchant.review_only_owner": "Hanya pemilik order yang boleh mengulas warung.",
+    "srv.merchant.review_only_completed": "Ulasan warung hanya untuk order yang sudah selesai.",
+    "srv.merchant.review_not_food": "Order ini bukan order T-Food, jadi tidak ada warung yang diulas.",
+    "srv.merchant.review_duplicate": "Warung untuk order ini sudah kamu ulas. Ulasan tidak bisa diubah.",
+    "srv.merchant.review_not_found": "Ulasan tidak ditemukan.",
+    "srv.merchant.review_reply_required": "Balasan warung wajib diisi.",
+    "srv.merchant.review_reply_too_long": "Balasan warung maks. 1000 karakter.",
+    "srv.merchant.review_reply_duplicate": "Ulasan ini sudah dibalas. Balasan hanya bisa satu kali dan tidak bisa diubah.",
+    "srv.merchant.review_hidden": "Ulasan ini disembunyikan admin dan tidak bisa dibalas.",
+    "srv.merchant.review_no_reply": "Ulasan ini belum punya balasan warung.",
+    "srv.merchant.review_moderation_invalid": "target harus review atau reply, dan action harus hide atau show.",
+    "srv.merchant.review_moderation_reason_required": "Alasan menyembunyikan wajib diisi.",
+    "srv.merchant.review_moderation_reason_too_long": "Alasan moderasi maks. 500 karakter.",
+    "srv.merchant.review_table_missing": "Ulasan warung belum tersedia. Coba lagi nanti.",
+    "srv.merchant.report_range_invalid": "Rentang laporan harus today, 7d, atau 30d.",
+    "srv.food.merchant_promo_unavailable":
+      "Promo warung itu sudah tidak berlaku atau diskonnya berubah. Periksa lagi totalnya, lalu pesan ulang.",
     // ---- Order masuk merchant (Batch C) ----
     "srv.merchant.order_action_invalid":
       "action harus accept, preparing, ready, atau reject.",
@@ -1149,6 +1206,63 @@ export const serverErrorDict = {
       "Temporary closure time is not valid.",
     "srv.merchant.is_open_invalid": "is_open must be true or false.",
     "srv.merchant.no_changes": "No changes were sent.",
+    // ---- Branches + staff roles (Batch F Phase 1) ----
+    "srv.merchant.role_forbidden":
+      "Your role at this outlet does not have access to that. Ask the outlet owner if you need more access.",
+    "srv.merchant.branch_parent_not_approved":
+      "A branch can only be added from an outlet that an admin has approved.",
+    "srv.merchant.branch_created":
+      "Branch submitted and waiting for admin verification before it appears to customers.",
+    "srv.merchant.staff_role_invalid":
+      "Staff role must be MANAGER or STAFF.",
+    "srv.merchant.staff_name_required":
+      "Staff name is required for a number that does not have an account yet.",
+    "srv.merchant.staff_phone_taken_role":
+      "This number is already registered as a customer/driver, so it cannot become outlet staff. Use another number that is unregistered or already a merchant account.",
+    "srv.merchant.staff_is_owner":
+      "This number belongs to the outlet owner, so it already has full access.",
+    "srv.merchant.staff_not_found": "Staff member not found.",
+    "srv.merchant.staff_invited":
+      "Staff member added. They sign in to the merchant portal with a WhatsApp OTP code sent to their number.",
+    // ---- Merchant self-service promos (Batch F Phase 2) ----
+    "srv.merchant.promo_not_found": "Promo not found.",
+    "srv.merchant.promo_name_required": "Promo name is required.",
+    "srv.merchant.promo_name_too_long": "Promo name is at most 120 characters.",
+    "srv.merchant.promo_percent_invalid":
+      "Discount percent must be a whole number from 1 to 90.",
+    "srv.merchant.promo_min_invalid":
+      "Minimum spend must be a whole number from Rp0 to Rp100,000,000.",
+    "srv.merchant.promo_max_invalid":
+      "Maximum discount must be a whole number above Rp0 (or leave it empty for no cap).",
+    "srv.merchant.promo_period_invalid":
+      "Promo period is not valid. The end time must be after the start time.",
+    "srv.merchant.promo_period_too_long":
+      "Promo period is at most 1 year.",
+    "srv.merchant.promo_quota_invalid":
+      "Quota must be a whole number above 0 (or leave it empty for no quota).",
+    "srv.merchant.promo_quota_below_used":
+      "The new quota can't be below the quota already used.",
+    "srv.merchant.promo_active_invalid": "aktif must be true or false.",
+    // ---- Eatery reviews + reports (Batch F Phase 3) ----
+    "srv.merchant.review_stars_invalid": "Stars must be a whole number from 1 to 5.",
+    "srv.merchant.review_comment_too_long": "Review comments can be at most 1000 characters.",
+    "srv.merchant.review_only_owner": "Only the order owner can review the eatery.",
+    "srv.merchant.review_only_completed": "Eatery reviews are only for completed orders.",
+    "srv.merchant.review_not_food": "This is not a T-Food order, so there is no eatery to review.",
+    "srv.merchant.review_duplicate": "You already reviewed the eatery for this order. Reviews can't be changed.",
+    "srv.merchant.review_not_found": "Review not found.",
+    "srv.merchant.review_reply_required": "The eatery reply is required.",
+    "srv.merchant.review_reply_too_long": "Eatery replies can be at most 1000 characters.",
+    "srv.merchant.review_reply_duplicate": "This review has already been replied to. Replies are one-time and can't be changed.",
+    "srv.merchant.review_hidden": "This review was hidden by an admin and can't be replied to.",
+    "srv.merchant.review_no_reply": "This review has no eatery reply yet.",
+    "srv.merchant.review_moderation_invalid": "target must be review or reply, and action must be hide or show.",
+    "srv.merchant.review_moderation_reason_required": "A reason is required to hide content.",
+    "srv.merchant.review_moderation_reason_too_long": "Moderation reasons can be at most 500 characters.",
+    "srv.merchant.review_table_missing": "Eatery reviews aren't available yet. Try again later.",
+    "srv.merchant.report_range_invalid": "Report range must be today, 7d, or 30d.",
+    "srv.food.merchant_promo_unavailable":
+      "That eatery promo is no longer available or its discount changed. Check the total again, then book again.",
     // ---- Incoming merchant orders (Batch C) ----
     "srv.merchant.order_action_invalid":
       "action must be accept, preparing, ready, or reject.",

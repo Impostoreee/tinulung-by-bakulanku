@@ -6,8 +6,10 @@
 //                  (wajib untuk reject) }
 //
 // Aturan:
-// - Anti-IDOR: order bukan milik outlet sesi -> 404. Outlet
-//   SUSPENDED -> 403 (hanya boleh melihat antrean).
+// - Anti-IDOR: order bukan outlet yang bisa diakses sesi -> 404
+//   (Batch F: OWNER/MANAGER/STAFF outlet itu boleh beraksi; akses
+//   dicek ke tabel staf di dalam transaksi, cabut = langsung
+//   ditolak). Outlet SUSPENDED -> 403 (hanya boleh melihat).
 // - accept: PENDING -> ACCEPTED + prep_minutes; hanya dalam jendela
 //   respons (terjadwal: mulai 30 menit sebelum scheduled_at;
 //   deadline lewat = order di-expire + 409).
@@ -51,6 +53,7 @@ import {
   canMerchantRespond,
   isMerchantPendingExpired,
 } from "../../../../../../../lib/tinulung-merchant-orders.js";
+import { resolveMerchantAccess } from "../../../../../../../lib/tinulung-merchant-access.js";
 
 export async function POST(request, context) {
   const lang = await getServerLang();
@@ -101,7 +104,12 @@ export async function POST(request, context) {
         [id],
       );
       const order = rows[0];
-      if (!order || order.merchant_owner_user_id !== auth.user.id) {
+      const access = order
+        ? await resolveMerchantAccess(auth.user, order.merchant_id, {
+            queryFn: client.query.bind(client),
+          })
+        : null;
+      if (!order || !access) {
         return {
           error: fail(serverErr(lang, "srv.merchant.order_not_found"), 404, "NOT_FOUND"),
         };

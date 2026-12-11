@@ -6,6 +6,7 @@ import { query, withTransaction, isDbNotConfigured } from "./tinulung-db.js";
 import { serverErr } from "./i18n/server-errors.js";
 import { getCommissionPercent, resolveServiceKey, APP_FEE, splitDriverShare, orderFullFare } from "./tinulung-fare.js";
 import { splitFoodOrderMoney, orderMerchantMoney } from "./tinulung-merchant-money.js";
+import { releaseMerchantPromoQuotaForOrder } from "./tinulung-merchant-promo.js";
 
 // ---------- respons ----------
 export function ok(data, status = 200) {
@@ -339,6 +340,23 @@ export function serializeOrder(row, { admin = false, driverLocation = null, phot
   // SETELAH diskon, jadi baris diskon butuh angka sebelum diskon.
   const promo = snap?.promo ?? null;
   const discountAmount = promo?.discount_amount != null ? Math.max(0, Number(promo.discount_amount)) : 0;
+  // Diskon promo warung (Batch F Fase 2): foodTotal di atas adalah
+  // total makanan DIBAYAR sesudah diskon warung; rincian pelanggan
+  // menampilkan total sebelum diskon + baris "Diskon warung -RpX".
+  // Kolom snapshot 040 didahulukan, fare_snapshot jadi cadangan.
+  const merchantPromoSnap = snap?.food_order?.merchant_promo ?? null;
+  const merchantDiscountAmount =
+    row.merchant_discount_amount != null
+      ? Math.max(0, Number(row.merchant_discount_amount) || 0)
+      : merchantPromoSnap?.discount_amount != null
+        ? Math.max(0, Number(merchantPromoSnap.discount_amount) || 0)
+        : 0;
+  const foodTotalBeforeDiscount =
+    row.merchant_food_total_before_discount != null
+      ? Math.max(0, Number(row.merchant_food_total_before_discount) || 0)
+      : snap?.food_order?.total_before_discount != null
+        ? Math.max(0, Number(snap.food_order.total_before_discount) || 0)
+        : foodTotal + merchantDiscountAmount;
   const fareBeforeDiscount =
     promo?.total_before_discount != null ? Math.max(0, Number(promo.total_before_discount)) : null;
   return {
@@ -403,6 +421,11 @@ export function serializeOrder(row, { admin = false, driverLocation = null, phot
     // tersendiri di rincian biaya; BUKAN bagian ride_fare dan bukan
     // dasar poin (ITEM 13, 11 Des 2026).
     food_total: foodTotal,
+    // Promo warung (Batch F Fase 2): total makanan sebelum diskon
+    // warung + diskonnya (0 bila tanpa promo). food_total tetap
+    // sesudah diskon, jadi sebelum - diskon = food_total.
+    food_total_before_discount: foodTotalBeforeDiscount,
+    merchant_discount_amount: merchantDiscountAmount,
     // Diskon voucher (0 bila tanpa voucher) + tarif sebelum diskon —
     // dipakai baris "Diskon voucher" di rincian selesai-trip.
     discount_amount: discountAmount,
@@ -456,6 +479,20 @@ export function serializeOrder(row, { admin = false, driverLocation = null, phot
               }))
             : [],
           total: snap.food_order.total != null ? Number(snap.food_order.total) : null,
+          // Promo warung yang dipakai (yang memang dilihat pelanggan
+          // di wizard): nama + persen + diskon. Tanpa komisi/bersih.
+          total_before_discount: foodTotalBeforeDiscount,
+          merchant_promo: merchantPromoSnap
+            ? {
+                id: merchantPromoSnap.id ?? null,
+                nama: merchantPromoSnap.nama ?? null,
+                persen_diskon:
+                  merchantPromoSnap.persen_diskon != null
+                    ? Number(merchantPromoSnap.persen_diskon)
+                    : null,
+                discount_amount: merchantDiscountAmount,
+              }
+            : null,
           note: snap.food_order.note ?? null,
         }
       : null,
@@ -1167,6 +1204,17 @@ export async function cancelOrderInTx(client, order, actor) {
   // belum diterapkan, tabel belum ada dan pembatalan order biasa
   // TIDAK boleh ikut gagal karenanya. fare_snapshot.promo di order
   // sengaja dibiarkan (catatan historis diskon yang sempat dipakai).
+  // Kembalikan kuota promo warung (Batch F Fase 2): order batal
+  // sebelum selesai (tolak warung/timeout/pelanggan/admin — semua
+  // jalur lewat fungsi ini) mengembalikan satu kuota promo yang
+  // diklaim saat order dibuat, tepat sekali (penanda
+  // merchant_promo_quota_released_at). Order tanpa promo dilewati
+  // tanpa query tambahan.
+  const merchantPromoReleased = await releaseMerchantPromoQuotaForOrder(
+    (text, params) => client.query(text, params),
+    order,
+  );
+
   let promoReleased = false;
   const promoTbl = await client.query(
     "SELECT to_regclass('public.tinulung_promo_redemptions') AS tbl",
@@ -1187,7 +1235,12 @@ export async function cancelOrderInTx(client, order, actor) {
     actor_role: actor?.role ?? null,
     note: refunded ? "Dibatalkan; saldo dikembalikan penuh." : "Dibatalkan.",
   });
-  return { order: updated, refunded, promo_released: promoReleased };
+  return {
+    order: updated,
+    refunded,
+    promo_released: promoReleased,
+    merchant_promo_released: merchantPromoReleased,
+  };
 }
 
 // ---------- poin pelanggan ----------

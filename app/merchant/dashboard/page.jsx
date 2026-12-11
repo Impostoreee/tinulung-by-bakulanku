@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { apiFetch, formatDateTime } from "../../lib/tinulung-api";
 import {
   useTm, useMerchant, patchMerchant, MerchantNav, Switch, Msg, isSuspended,
-  MerchantPushSettings, formatRupiah,
+  MerchantPushSettings, formatRupiah, OutletPicker, accessRole, roleAtLeast,
 } from "../merchant-shared";
 
 // Dashboard merchant (Batch A status verifikasi + Batch B kelola
@@ -20,8 +20,11 @@ import {
 // menu/profil/jam; SUSPENDED hanya lihat (kontrol nonaktif — server
 // juga menolak PATCH dengan 403). Batch C: kartu Order masuk.
 // Batch D: kartu Saldo warung (saldo + masuk hari ini dari
-// GET /merchants/me/balance) menaut ke /merchant/saldo. Promo
-// (Batch F) BELUM ditampilkan, jangan buat tautan mati.
+// GET /merchants/me/balance) menaut ke /merchant/saldo.
+// Batch F Fase 1: dashboard menampilkan outlet terpilih saja
+// (pemilih outlet untuk multi-outlet/cabang + staf); kartu saldo
+// khusus OWNER, tutup sementara MANAGER+, saklar buka/tutup semua
+// peran. Promo BELUM ditampilkan, jangan buat tautan mati.
 const STATUS_STYLE = {
   PENDING: { bg: "#fff7e6", border: "#f5d9a8", color: "#8a5a00" },
   APPROVED: { bg: "#eaf7ee", border: "#b7e3c4", color: "#146c2e" },
@@ -49,8 +52,9 @@ export default function MerchantDashboard() {
   // null = belum berhasil dimuat (angka disembunyikan, tautan tetap).
   const [balanceInfo, setBalanceInfo] = useState(null);
   const activeMerchantId = state.merchant?.id || null;
+  const isOwner = state.merchant ? accessRole(state.merchant) === "OWNER" : false;
   useEffect(() => {
-    if (!activeMerchantId) return;
+    if (!activeMerchantId || !isOwner) return;
     let cancelled = false;
     (async () => {
       const r = await apiFetch(
@@ -64,12 +68,15 @@ export default function MerchantDashboard() {
       }
     })();
     return () => { cancelled = true; };
-  }, [activeMerchantId]);
+  }, [activeMerchantId, isOwner]);
 
   const loadPendingCount = useCallback(async () => {
-    const r = await apiFetch("/merchants/me/orders");
+    if (!activeMerchantId) return;
+    const r = await apiFetch(
+      `/merchants/me/orders?merchant_id=${encodeURIComponent(activeMerchantId)}`,
+    );
     if (r.ok && Array.isArray(r.data?.pending)) setPendingCount(r.data.pending.length);
-  }, []);
+  }, [activeMerchantId]);
   useEffect(() => {
     loadPendingCount();
     const t = setInterval(loadPendingCount, 20000);
@@ -142,7 +149,15 @@ export default function MerchantDashboard() {
       )}
 
       {!state.loading && !state.error && state.merchant && (
-        <MerchantNav tm={tm} merchantId={state.merchant.id} active="dashboard" />
+        <>
+          <OutletPicker tm={tm} merchants={state.merchants} merchant={state.merchant} />
+          <MerchantNav tm={tm} merchantId={state.merchant.id} merchant={state.merchant} active="dashboard" />
+          <p style={{ maxWidth: 560, margin: "0 0 1rem" }}>
+            <span className="mrc-role-badge">
+              {tm("mrc.role.yours", { role: tm(`mrc.role.${accessRole(state.merchant)}`) })}
+            </span>
+          </p>
+        </>
       )}
       <div style={{ maxWidth: 560 }}><Msg msg={msg} error={error} /></div>
 
@@ -165,6 +180,7 @@ export default function MerchantDashboard() {
               {tm("mrc.dash.ordersOpen")}
             </Link>
           </div>
+          {isOwner && (
           <div className="card" style={{ margin: 0 }}>
             <h2 style={{ fontSize: "1.05rem", fontWeight: 800, margin: "0 0 0.5rem" }}>
               {tm("mrc.dash.balanceTitle")}
@@ -184,11 +200,12 @@ export default function MerchantDashboard() {
               {tm("mrc.dash.balanceOpen")}
             </Link>
           </div>
+          )}
           <MerchantPushSettings tm={tm} />
         </div>
       )}
 
-      {!state.loading && !state.error && state.merchants.map((m) => {
+      {!state.loading && !state.error && state.merchant && [state.merchant].map((m) => {
         const status = String(m.status || "").toUpperCase();
         const style = STATUS_STYLE[status] || { bg: "#f2f6fd", border: "#dbe6f7", color: "#274BA7" };
         const statusLabel =
@@ -213,15 +230,16 @@ export default function MerchantDashboard() {
         const tempUntilDate = m.tutup_sementara_sampai ? new Date(m.tutup_sementara_sampai) : null;
         const tempActive = tempUntilDate && !Number.isNaN(tempUntilDate.getTime()) && tempUntilDate > new Date();
         const checklist = m.checklist || null;
+        const canManageShop = roleAtLeast(m, "MANAGER");
         const checkItems = checklist
           ? [
-              ["foto_outlet", tm("mrc.dash.check.photo"), `/merchant/profil?m=${m.id}`],
-              ["jam_operasional", tm("mrc.dash.check.hours"), `/merchant/jam?m=${m.id}`],
+              ["foto_outlet", tm("mrc.dash.check.photo"), canManageShop ? `/merchant/profil?m=${m.id}` : null],
+              ["jam_operasional", tm("mrc.dash.check.hours"), canManageShop ? `/merchant/jam?m=${m.id}` : null],
               ["menu_berfoto", tm("mrc.dash.check.menuPhoto"), `/merchant/menu?m=${m.id}`],
             ]
           : [];
-        const commission = Number(m.commission_percent);
-        const commissionText = tm("mrc.dash.commissionValue", {
+        const commission = m.commission_percent == null ? null : Number(m.commission_percent);
+        const commissionText = commission == null ? "" : tm("mrc.dash.commissionValue", {
           percent: Number.isFinite(commission) ? String(commission) : "10",
         });
         const bankText = [m.bank_name, m.account_number_masked || m.account_number, m.account_holder]
@@ -271,6 +289,7 @@ export default function MerchantDashboard() {
               </div>
             </div>
 
+            {canManageShop && (
             <div className="card" style={{ margin: 0 }}>
               <h2 style={{ fontSize: "1.05rem", fontWeight: 800, margin: "0 0 0.5rem" }}>{tm("mrc.dash.tempTitle")}</h2>
               {tempActive ? (
@@ -332,6 +351,7 @@ export default function MerchantDashboard() {
                 </>
               )}
             </div>
+            )}
 
             {checklist && (
               <div className="card" style={{ margin: 0 }}>
@@ -346,8 +366,10 @@ export default function MerchantDashboard() {
                         <span>{checklist[key] ? "✓" : "○"} {label}</span>
                         {checklist[key] ? (
                           <span style={{ color: "#146c2e", fontWeight: 700 }}>{tm("mrc.dash.check.done")}</span>
-                        ) : (
+                        ) : href ? (
                           <Link href={href} style={{ fontWeight: 700 }}>{tm("mrc.dash.check.todo")} →</Link>
+                        ) : (
+                          <span style={{ color: "#5b6b8c", fontWeight: 700 }}>{tm("mrc.dash.check.todo")}</span>
                         )}
                       </div>
                     ))}

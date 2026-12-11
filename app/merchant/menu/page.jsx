@@ -2,8 +2,8 @@
 import { useMemo, useState } from "react";
 import { apiFetch } from "../../lib/tinulung-api";
 import {
-  useTm, useMerchant, MerchantNav, MerchantGate, Switch, Msg,
-  formatRupiah, isSuspended, uploadPhoto,
+  useTm, useMerchant, MerchantNav, MerchantGate, OutletPicker, Switch, Msg,
+  formatRupiah, isSuspended, uploadPhoto, roleAtLeast,
 } from "../merchant-shared";
 
 // Menu warung (Batch B T Merchant, 11 Des 2026): daftar menu dari
@@ -12,7 +12,8 @@ import {
 // tambah/ubah (POST/PATCH menus), hapus dengan konfirmasi inline
 // (DELETE), foto menu maks 5 MB diunggah setelah simpan ke
 // PUT /food/menus/[id]/photo (FormData field "foto", pola unggah
-// foto outlet daftar Batch A). SUSPENDED hanya lihat.
+// foto outlet daftar Batch A). SUSPENDED hanya lihat. Batch F:
+// STAFF hanya saklar tersedia/habis; tambah/ubah/hapus MANAGER+.
 const EMPTY_FORM = { nama: "", harga: "", kategori: "", deskripsi: "", tersedia: true, aktif: true, urutan: "0" };
 
 export default function MerchantMenu() {
@@ -20,6 +21,7 @@ export default function MerchantMenu() {
   const state = useMerchant();
   const m = state.merchant;
   const suspended = isSuspended(m);
+  const canManage = m ? roleAtLeast(m, "MANAGER") : false;
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
@@ -154,11 +156,12 @@ export default function MerchantMenu() {
       <MerchantGate tm={tm} state={state}>
         {m && (
           <div style={{ maxWidth: 560 }}>
-            <MerchantNav tm={tm} merchantId={m.id} active="menu" />
+            <OutletPicker tm={tm} merchants={state.merchants} merchant={m} />
+            <MerchantNav tm={tm} merchantId={m.id} merchant={m} active="menu" />
             {suspended && <p className="mrc-msg mrc-msg-err">{tm("mrc.common.suspendedNote")}</p>}
             <Msg msg={msg} error={error} />
 
-            {!editing && (
+            {!editing && canManage && (
               <p>
                 <button type="button" className="btn" disabled={suspended} onClick={() => openForm(null)}>
                   {tm("mrc.menu.add")}
@@ -166,7 +169,7 @@ export default function MerchantMenu() {
               </p>
             )}
 
-            {editing && (
+            {editing && canManage && (
               <form onSubmit={submit} className="card" style={{ marginBottom: "1rem" }}>
                 <h2 style={{ fontSize: "1.05rem", fontWeight: 800, margin: "0 0 0.75rem" }}>
                   {editing === "new" ? tm("mrc.menu.formAdd") : tm("mrc.menu.formEdit")}
@@ -245,6 +248,7 @@ export default function MerchantMenu() {
                       </p>
                       {item.deskripsi && <p style={{ margin: "0.2rem 0 0", color: "#5b6b8c", fontSize: "0.9rem" }}>{item.deskripsi}</p>}
                       <p style={{ margin: "0.2rem 0 0", fontWeight: 800, color: "#274BA7" }}>{formatRupiah(item.harga)}</p>
+                      {canManage && (
                       <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.5rem", flexWrap: "wrap" }}>
                         <button type="button" className="btn btn-ghost" disabled={suspended || !!busy}
                           style={{ padding: "0.4rem 0.9rem" }} onClick={() => openForm(item)}>
@@ -255,6 +259,7 @@ export default function MerchantMenu() {
                           {tm("mrc.menu.delete")}
                         </button>
                       </div>
+                      )}
                       {confirmDelete?.id === item.id && (
                         <div style={{ marginTop: "0.6rem", background: "#fdeeee", borderRadius: 12, padding: "0.65rem 0.85rem" }}>
                           <p style={{ margin: "0 0 0.5rem" }}>{tm("mrc.menu.deleteConfirm", { name: item.nama })}</p>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch, formatDateTime } from "../../lib/tinulung-api";
 import {
-  useTm, useMerchant, MerchantNav, MerchantGate, formatRupiah, isSuspended,
+  useTm, useMerchant, MerchantNav, MerchantGate, OutletPicker, formatRupiah, isSuspended, accessRole,
 } from "../merchant-shared";
 
 // Saldo merchant (Batch D+E T Merchant, 11 Des 2026): kartu saldo
@@ -17,7 +17,8 @@ import {
 // PENDING/PAID/FAILED, dan statement penjualan per tanggal
 // (order Tunai terpisah dari yang terkredit ke saldo). Pencairan
 // otomatis H+1 — TANPA tombol tarik. Warung SUSPENDED tetap bisa
-// melihat semua ini. Komisi tampil di sini karena ini portal
+// melihat semua ini. Batch F: halaman ini khusus OWNER (API
+// balance/payouts menolak MANAGER/STAFF 403). Komisi tampil di sini karena ini portal
 // merchant. Nomor rekening PENUH tidak pernah tampil di sini.
 function paymentLabel(tm, method) {
   const v = String(method || "").trim().toLowerCase();
@@ -55,8 +56,9 @@ export default function MerchantBalance() {
   const [stmtDate, setStmtDate] = useState("");
   const [stmtLoading, setStmtLoading] = useState(false);
 
+  const isOwner = m ? accessRole(m) === "OWNER" : false;
   const load = useCallback(async () => {
-    if (!merchantId) return;
+    if (!merchantId || !isOwner) return;
     const r = await apiFetch(
       `/merchants/me/balance?merchant_id=${encodeURIComponent(merchantId)}`,
     );
@@ -74,13 +76,13 @@ export default function MerchantBalance() {
       entries: Array.isArray(r.data?.entries) ? r.data.entries : [],
     });
     setLoadError("");
-  }, [merchantId, router]);
+  }, [merchantId, router, isOwner]);
 
   // Tanpa date: statement tanggal bawaan dari API (mengisi input
   // tanggal). Dengan date: statement tanggal pilihan merchant.
   const loadPayouts = useCallback(
     async (date) => {
-      if (!merchantId) return;
+      if (!merchantId || !isOwner) return;
       const qs = new URLSearchParams({ merchant_id: merchantId });
       if (date) qs.set("date", date);
       const r = await apiFetch(`/merchants/me/payouts?${qs.toString()}`);
@@ -97,7 +99,7 @@ export default function MerchantBalance() {
       const apiDate = r.data?.statement?.date;
       if (apiDate) setStmtDate((prev) => prev || String(apiDate).slice(0, 10));
     },
-    [merchantId, router],
+    [merchantId, router, isOwner],
   );
 
   useEffect(() => { load(); }, [load]);
@@ -234,6 +236,15 @@ export default function MerchantBalance() {
           {tm("mrc.payout.orderLabel", { id: o.order_id })}
           {o.completed_at ? ` · ${formatDateTime(o.completed_at, lang)}` : ""}
         </p>
+        {Number(o.discount_amount) > 0 &&
+          row(
+            tm("mrc.payout.foodBeforeDiscount"),
+            o.food_total_before_discount != null
+              ? formatRupiah(o.food_total_before_discount)
+              : null,
+          )}
+        {Number(o.discount_amount) > 0 &&
+          row(tm("mrc.payout.discount"), `−${formatRupiah(o.discount_amount)}`)}
         {row(tm("mrc.order.foodTotal"), o.food_total != null ? formatRupiah(o.food_total) : null)}
         {row(
           tm("mrc.saldo.commission", { percent: o.commission_percent ?? 10 }),
@@ -266,12 +277,14 @@ export default function MerchantBalance() {
       <MerchantGate tm={tm} state={state}>
         {m && (
           <div style={{ maxWidth: 560 }}>
-            <MerchantNav tm={tm} merchantId={m.id} active="saldo" />
+            <OutletPicker tm={tm} merchants={state.merchants} merchant={m} />
+            <MerchantNav tm={tm} merchantId={m.id} merchant={m} active="saldo" />
             {isSuspended(m) && (
               <p className="mrc-msg mrc-msg-err">{tm("mrc.common.suspendedNote")}</p>
             )}
+            {!isOwner && <p className="mrc-msg mrc-msg-err">{tm("mrc.role.forbidden")}</p>}
 
-            {!data && !loadError && <p>{tm("mrc.common.loading")}</p>}
+            {isOwner && !data && !loadError && <p>{tm("mrc.common.loading")}</p>}
             {!data && loadError && (
               <div className="card" style={{ marginTop: "1rem" }}>
                 <p style={{ marginTop: 0 }}>{tm("mrc.saldo.loadError", { error: loadError })}</p>
@@ -421,6 +434,16 @@ export default function MerchantBalance() {
                     )}
                     <div className="card" style={{ margin: "0 0 1rem" }}>
                       {row(tm("mrc.payout.totalOrders"), String(stmtTotals.orders ?? stmtOrders.length))}
+                      {Number(stmtTotals.discount_amount) > 0 &&
+                        row(
+                          tm("mrc.payout.totalBeforeDiscount"),
+                          formatRupiah(stmtTotals.food_total_before_discount),
+                        )}
+                      {Number(stmtTotals.discount_amount) > 0 &&
+                        row(
+                          tm("mrc.payout.totalDiscount"),
+                          `−${formatRupiah(stmtTotals.discount_amount)}`,
+                        )}
                       {row(tm("mrc.payout.totalFood"), formatRupiah(stmtTotals.food_total))}
                       {row(tm("mrc.payout.totalCommission"), `−${formatRupiah(stmtTotals.commission_amount)}`)}
                       {row(tm("mrc.payout.totalNet"), formatRupiah(stmtTotals.net_total), true)}

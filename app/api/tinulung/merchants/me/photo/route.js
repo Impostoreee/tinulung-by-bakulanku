@@ -1,10 +1,9 @@
-// PUT/POST /api/tinulung/merchants/me/photo — pemilik mengganti
-// foto outletnya (Batch B; Batch A hanya punya unggah saat
-// pendaftaran + GET publik/pemilik di
-// /api/tinulung/food/merchants/[id]/photo).
-// multipart/form-data: merchant_id, foto (JPG/PNG/WebP maks 5 MB,
-// pola validator foto outlet Batch A). Anti-IDOR: outlet bukan
-// milik sesi -> 404. SUSPENDED ditolak 403.
+// PUT/POST /api/tinulung/merchants/me/photo — ganti foto outlet
+// (Batch B; Batch F: MANAGER+ sebagai bagian profil warung).
+// multipart/form-data: merchant_id?, foto (JPG/PNG/WebP maks 5 MB,
+// pola validator foto outlet Batch A). merchant_id kosong = outlet
+// pertama yang bisa diakses. Anti-IDOR: outlet tanpa akses -> 404,
+// peran kurang -> 403. SUSPENDED ditolak 403.
 // Respons { merchant } bentuk sama seperti item GET /me.
 import { ok, fail, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../lib/i18n/server";
@@ -14,9 +13,9 @@ import { withTransaction } from "../../../../../lib/tinulung-db.js";
 import {
   serializeMerchantWithShop,
   merchantPhotoUrl,
-  getOwnedMerchant,
   listMenusForMerchant,
 } from "../../../../../lib/tinulung-merchant.js";
+import { requireMerchantPermission } from "../../../../../lib/tinulung-merchant-access.js";
 import {
   validateMerchantPhotoFile,
   saveMerchantPhotoFile,
@@ -33,9 +32,6 @@ async function handleUpload(request) {
     return fail(serverErr(lang, "srv.merchant.photo_invalid"), 400, "INVALID_FILE");
   }
   const merchantId = String(form.get("merchant_id") ?? "").trim();
-  if (!merchantId) {
-    return fail(serverErr(lang, "srv.food.merchant_required"), 400, "INVALID_BODY");
-  }
   const foto = form.get("foto") ?? form.get("file");
   if (!foto || typeof foto === "string" || foto.size === 0) {
     return fail(serverErr(lang, "srv.merchant.photo_invalid"), 400, "INVALID_FILE");
@@ -58,10 +54,11 @@ async function handleUpload(request) {
     );
   }
   try {
-    const owned = await getOwnedMerchant(merchantId, auth.user.id);
-    if (!owned) {
-      return fail(serverErr(lang, "srv.merchant.not_found"), 404, "NOT_FOUND");
-    }
+    const access = await requireMerchantPermission(
+      auth.user, merchantId || null, "profile.manage", { lang },
+    );
+    if (access.error) return access.error;
+    const owned = access.merchant;
     if (owned.status === "SUSPENDED") {
       return fail(serverErr(lang, "srv.merchant.suspended_locked"), 403, "SUSPENDED");
     }
@@ -75,8 +72,8 @@ async function handleUpload(request) {
       });
       const { rows } = await client.query(
         `UPDATE tinulung_food_merchants SET foto_url = $1
-          WHERE id = $2 AND owner_user_id = $3 RETURNING *`,
-        [merchantPhotoUrl(owned.id), owned.id, auth.user.id],
+          WHERE id = $2 RETURNING *`,
+        [merchantPhotoUrl(owned.id), owned.id],
       );
       return rows[0];
     });
@@ -90,6 +87,7 @@ async function handleUpload(request) {
           owner_phone: owned.owner_phone,
         },
         menus,
+        { accessRole: access.role },
       ),
     });
   } catch (err) {

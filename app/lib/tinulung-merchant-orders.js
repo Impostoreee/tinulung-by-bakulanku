@@ -231,6 +231,24 @@ export function serializeMerchantOrder(order, { now = new Date() } = {}) {
     merchant_commission_percent: money?.commissionPercent ?? null,
     merchant_commission_amount: money?.commissionAmount ?? null,
     merchant_net_amount: money?.netAmount ?? null,
+    // Promo warung (Batch F Fase 2): total sebelum diskon + diskon
+    // yang ditanggung warung + promo yang dipakai (snapshot).
+    // merchant_food_total di atas tetap sesudah diskon (dasar
+    // komisi), jadi sebelum - diskon = merchant_food_total.
+    merchant_food_total_before_discount: money?.foodTotalBeforeDiscount ?? null,
+    merchant_discount_amount: money?.discountAmount ?? 0,
+    merchant_promo_id: money?.promoId ?? null,
+    merchant_promo: food?.merchant_promo
+      ? {
+          id: food.merchant_promo.id ?? null,
+          nama: food.merchant_promo.nama ?? null,
+          persen_diskon:
+            food.merchant_promo.persen_diskon != null
+              ? Number(food.merchant_promo.persen_diskon)
+              : null,
+          discount_amount: money?.discountAmount ?? 0,
+        }
+      : null,
     payment_method: order.payment_method ?? null,
     version: order.version ?? null,
     created_at: order.created_at ?? null,

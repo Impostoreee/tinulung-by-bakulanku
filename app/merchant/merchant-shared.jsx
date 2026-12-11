@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { apiFetch } from "../lib/tinulung-api";
 import { useLanguage } from "../components/LanguageProvider";
 import { merchantDict } from "../lib/i18n/merchant";
@@ -15,6 +15,11 @@ import {
 // multipart. Halaman: dashboard, menu, profil, jam — semua khusus HP,
 // biru Tinulung. Warung aktif dipilih lewat ?m=<id> (dashboard menaut
 // dengan id itu); tanpa parameter dipakai warung pertama.
+// Batch F Fase 1: outlet aktif juga diingat di localStorage
+// (tinulung-merchant-outlet) supaya pilihan cabang bertahan antar
+// halaman, pemilih outlet untuk multi-outlet, dan navigasi/kontrol
+// menyesuaikan access_role (OWNER/MANAGER/STAFF dari server —
+// penyembunyian di sini hanya tampilan, hak ditegakkan API).
 
 export function useTm() {
   const { lang } = useLanguage();
@@ -36,6 +41,19 @@ export function formatRupiah(n) {
 export function isSuspended(m) {
   return String(m?.status || "").toUpperCase() === "SUSPENDED";
 }
+
+// Peran sesi di outlet terpilih (dari server, access_role).
+// Akun lama sebelum Batch F tidak membawa access_role di respons
+// tersimpan — perlakukan sebagai OWNER (outletnya sendiri).
+export function accessRole(m) {
+  const role = String(m?.access_role || "OWNER").toUpperCase();
+  return ["OWNER", "MANAGER", "STAFF"].includes(role) ? role : "STAFF";
+}
+const ROLE_RANK = { STAFF: 1, MANAGER: 2, OWNER: 3 };
+export function roleAtLeast(m, minRole) {
+  return ROLE_RANK[accessRole(m)] >= (ROLE_RANK[minRole] || 99);
+}
+export const OUTLET_STORAGE_KEY = "tinulung-merchant-outlet";
 
 // Uang merchant satu order (Batch D): total makanan, komisi, bersih
 // untuk warung. Kolom snapshot merchant_* (migrasi 037, diteruskan
@@ -94,8 +112,22 @@ export function useMerchant() {
   useEffect(() => { load(); }, [load]);
   const wantedId =
     typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("m") : null;
+  const storedId =
+    typeof window !== "undefined"
+      ? (() => { try { return window.localStorage.getItem(OUTLET_STORAGE_KEY); } catch { return null; } })()
+      : null;
   const merchant =
-    state.merchants.find((m) => String(m.id) === String(wantedId)) || state.merchants[0] || null;
+    state.merchants.find((m) => String(m.id) === String(wantedId)) ||
+    state.merchants.find((m) => String(m.id) === String(storedId)) ||
+    state.merchants[0] ||
+    null;
+  // Ingat outlet aktif (?m= menang) supaya halaman berikutnya tanpa
+  // parameter tetap di cabang yang sama.
+  const activeId = merchant?.id || null;
+  useEffect(() => {
+    if (!activeId) return;
+    try { window.localStorage.setItem(OUTLET_STORAGE_KEY, String(activeId)); } catch { /* abaikan */ }
+  }, [activeId]);
   return { ...state, merchant, load, reload: () => load(true) };
 }
 
@@ -128,16 +160,75 @@ export async function uploadPhoto(path, file, method = "PUT", extraFields = null
   return { ok: false, error: raw?.error || raw?.message || `HTTP ${res.status}`, status: res.status };
 }
 
-export function MerchantNav({ tm, merchantId, active }) {
+// POST multipart umum (tambah cabang Batch F): fields teks + file
+// opsional { key, file }. Envelope dibaca seperti uploadPhoto.
+export async function postMultipart(path, fields, fileField = null) {
+  const body = new FormData();
+  for (const [k, v] of Object.entries(fields || {})) {
+    if (v != null && v !== "") body.append(k, String(v));
+  }
+  if (fileField?.file) body.append(fileField.key || "foto", fileField.file);
+  let res;
+  try {
+    res = await fetch(`/api/tinulung${path}`, { method: "POST", credentials: "include", body });
+  } catch {
+    return { ok: false, error: "unavailable", status: 0 };
+  }
+  let raw = null;
+  try { raw = await res.json(); } catch { raw = null; }
+  if (res.ok && raw?.ok !== false) return { ok: true, error: null, status: res.status, data: raw?.data ?? raw };
+  return { ok: false, error: raw?.error || raw?.message || `HTTP ${res.status}`, status: res.status };
+}
+
+// Pemilih outlet aktif (hanya tampil bila >1 outlet bisa diakses).
+// Pindah outlet = ganti ?m= di halaman yang sama + ingat di
+// localStorage (useMerchant membaca keduanya).
+export function OutletPicker({ tm, merchants, merchant }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  if (!Array.isArray(merchants) || merchants.length < 2 || !merchant) return null;
+  return (
+    <div className="mrc-outlet-picker">
+      <label htmlFor="mrc-outlet">{tm("mrc.outlet.label")}</label>
+      <select
+        id="mrc-outlet"
+        value={merchant.id}
+        onChange={(e) => {
+          const id = e.target.value;
+          try { window.localStorage.setItem(OUTLET_STORAGE_KEY, id); } catch { /* abaikan */ }
+          router.replace(`${pathname}?m=${encodeURIComponent(id)}`);
+        }}
+      >
+        {merchants.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.nama || m.id} · {tm(`mrc.role.${accessRole(m)}`)}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+export function MerchantNav({ tm, merchantId, active, merchant = null }) {
   const q = merchantId ? `?m=${encodeURIComponent(merchantId)}` : "";
+  // Navigasi menyesuaikan peran (Batch F): saldo/cabang/staf khusus
+  // OWNER, profil/jam MANAGER+. Tanpa merchant (pemanggil lama)
+  // semua tampil seperti sebelumnya.
+  const role = merchant ? accessRole(merchant) : "OWNER";
   const items = [
-    ["dashboard", `/merchant/dashboard${q}`, tm("mrc.nav.dashboard")],
-    ["order", `/merchant/order${q}`, tm("mrc.nav.orders")],
-    ["saldo", `/merchant/saldo${q}`, tm("mrc.nav.balance")],
-    ["menu", `/merchant/menu${q}`, tm("mrc.nav.menu")],
-    ["profil", `/merchant/profil${q}`, tm("mrc.nav.profile")],
-    ["jam", `/merchant/jam${q}`, tm("mrc.nav.hours")],
-  ];
+    ["dashboard", `/merchant/dashboard${q}`, tm("mrc.nav.dashboard"), true],
+    ["order", `/merchant/order${q}`, tm("mrc.nav.orders"), true],
+    ["saldo", `/merchant/saldo${q}`, tm("mrc.nav.balance"), role === "OWNER"],
+    ["menu", `/merchant/menu${q}`, tm("mrc.nav.menu"), true],
+    ["promo", `/merchant/promo${q}`, tm("mrc.nav.promo"), role !== "STAFF"],
+    // Ulasan: STAFF lihat, MANAGER+ balas. Laporan: MANAGER+.
+    ["ulasan", `/merchant/ulasan${q}`, tm("mrc.nav.reviews"), true],
+    ["laporan", `/merchant/laporan${q}`, tm("mrc.nav.reports"), role !== "STAFF"],
+    ["profil", `/merchant/profil${q}`, tm("mrc.nav.profile"), role !== "STAFF"],
+    ["jam", `/merchant/jam${q}`, tm("mrc.nav.hours"), role !== "STAFF"],
+    ["cabang", `/merchant/cabang${q}`, tm("mrc.nav.branches"), role === "OWNER"],
+    ["staf", `/merchant/staf${q}`, tm("mrc.nav.staff"), role === "OWNER"],
+  ].filter(([, , , show]) => show);
   return (
     <nav className="mrc-nav" aria-label={tm("mrc.nav.label")}>
       {items.map(([key, href, label]) => (

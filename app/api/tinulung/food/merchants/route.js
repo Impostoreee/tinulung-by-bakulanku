@@ -30,11 +30,16 @@ import {
   tampilKePelanggan,
 } from "../../../../lib/tinulung-merchant-hours.js";
 import { query } from "../../../../lib/tinulung-db.js";
+import {
+  listLiveMerchantPromosByMerchantIds,
+  serializePublicMerchantPromo,
+} from "../../../../lib/tinulung-merchant-promo.js";
+import { merchantReviewSummariesByMerchantIds } from "../../../../lib/tinulung-merchant-reviews.js";
 
 // Serialisasi PUBLIK (pelanggan): tanpa komisi, tanpa rekening,
 // tanpa data pemilik. Hanya merchant yang sedang buka yang sampai
 // ke sini, jadi buka selalu true + status_efektif BUKA.
-function serializePublicMerchant(row, menus) {
+function serializePublicMerchant(row, menus, promos = [], reviewSummary = null) {
   return {
     id: row.id,
     nama: row.nama,
@@ -54,6 +59,16 @@ function serializePublicMerchant(row, menus) {
     menus: menus
       .filter((m) => m.aktif === true && m.tersedia !== false)
       .map(serializeMenu),
+    // Promo mandiri warung yang sedang berlaku (Batch F Fase 2):
+    // badge persen + syarat min/maks untuk wizard; promo terbaik
+    // yang memenuhi min diterapkan otomatis di wizard dan
+    // divalidasi ulang server saat order dibuat. Tanpa kuota.
+    promos: promos.map(serializePublicMerchantPromo),
+    // Ulasan warung (Batch F Fase 3): rata-rata bintang + jumlah
+    // dari ulasan asli tidak tersembunyi. Tanpa ulasan =
+    // rating_avg null + rating_count 0 (tanpa bintang karangan).
+    rating_avg: reviewSummary?.rating_avg ?? null,
+    rating_count: reviewSummary?.rating_count ?? 0,
   };
 }
 
@@ -82,14 +97,36 @@ export async function GET(request) {
       merchants.map((m) => m.id),
     );
     const now = new Date();
+    const promosByMerchant = await listLiveMerchantPromosByMerchantIds(
+      query,
+      merchants.map((m) => m.id),
+      now,
+    );
+    // Agregat ulasan warung (Fase 3). Tabel ulasan belum ada
+    // (migrasi 041 belum diterapkan) tidak boleh menjatuhkan
+    // daftar warung — warung tampil tanpa bintang.
+    let reviewsByMerchant = new Map();
+    try {
+      reviewsByMerchant = await merchantReviewSummariesByMerchantIds(
+        query,
+        merchants.map((m) => m.id),
+      );
+    } catch {
+      reviewsByMerchant = new Map();
+    }
     if (isAdmin) {
       return ok({
-        merchants: merchants.map((row) =>
-          serializeMerchantWithShop(row, menusByMerchant.get(row.id) || [], {
+        merchants: merchants.map((row) => ({
+          ...serializeMerchantWithShop(row, menusByMerchant.get(row.id) || [], {
             admin: true,
             now,
           }),
-        ),
+          promos: (promosByMerchant.get(row.id) || []).map(
+            serializePublicMerchantPromo,
+          ),
+          rating_avg: reviewsByMerchant.get(String(row.id))?.rating_avg ?? null,
+          rating_count: reviewsByMerchant.get(String(row.id))?.rating_count ?? 0,
+        })),
       });
     }
     return ok({
@@ -98,7 +135,12 @@ export async function GET(request) {
           tampilKePelanggan(row, menusByMerchant.get(row.id) || [], now),
         )
         .map((row) =>
-          serializePublicMerchant(row, menusByMerchant.get(row.id) || []),
+          serializePublicMerchant(
+            row,
+            menusByMerchant.get(row.id) || [],
+            promosByMerchant.get(row.id) || [],
+            reviewsByMerchant.get(String(row.id)) || null,
+          ),
         ),
     });
   } catch (err) {

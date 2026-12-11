@@ -6,7 +6,13 @@
 // Keputusan Andrea: komisi merchant 10% dari total harga makanan
 // (tinulung_food_merchants.commission_percent per merchant, bawaan 10,
 // migrasi 034). Voucher ongkir ditanggung Tinulung dan TIDAK mengubah
-// dasar komisi merchant — komisi selalu dari total makanan penuh.
+// dasar komisi merchant. Promo mandiri warung (Batch F Fase 2,
+// migrasi 040) ditanggung WARUNG: merchant_food_total adalah total
+// DIBAYAR pelanggan SETELAH diskon warung, dan komisi dihitung dari
+// angka sesudah diskon itu (patokan: 50.000 - diskon 8.000 = 42.000;
+// komisi 4.200; bersih 37.800). Total sebelum diskon + diskonnya
+// disimpan terpisah (merchant_food_total_before_discount +
+// merchant_discount_amount) untuk statement.
 // Komisi TIDAK PERNAH ditampilkan ke pelanggan (serializeOrder hanya
 // mengirim merchant_nama/items/total/note di food_order publik).
 //
@@ -119,7 +125,12 @@ export function splitFoodOrderMoney({
 }
 
 // Snapshot uang merchant sebuah order untuk settle: kolom orders
-// merchant_* (migrasi 037, ditulis orders route) adalah sumber utama.
+// merchant_* (migrasi 037 + promo 040, ditulis orders route) adalah
+// sumber utama. foodTotal di sini SELALU total dibayar sesudah
+// diskon warung; foodTotalBeforeDiscount + discountAmount +
+// promoId menyertainya untuk statement/laporan (order lama tanpa
+// kolom 040: sebelum = foodTotal, diskon 0, promoId null; snapshot
+// fare_snapshot.food_order.merchant_promo jadi cadangan).
 // Order T-Food LAMA (dibuat sebelum Batch D, kolom kosong) diturunkan
 // dari fare_snapshot.food_order: total makanan + commission_percent
 // snapshot bila ada, selain itu persen bawaan 10 — komisi/bersih
@@ -154,9 +165,26 @@ export function orderMerchantMoney(order) {
       order.merchant_net_amount != null
         ? Math.round(Number(order.merchant_net_amount) || 0)
         : foodTotal - commissionAmount;
+    const discountAmount =
+      order.merchant_discount_amount != null
+        ? Math.max(0, Math.round(Number(order.merchant_discount_amount) || 0))
+        : Math.max(
+            0,
+            Math.round(Number(foodOrder?.merchant_promo?.discount_amount) || 0),
+          );
+    const foodTotalBeforeDiscount =
+      order.merchant_food_total_before_discount != null
+        ? Math.max(
+            0,
+            Math.round(Number(order.merchant_food_total_before_discount) || 0),
+          )
+        : foodTotal + discountAmount;
     return {
       merchantId,
       foodTotal,
+      foodTotalBeforeDiscount,
+      discountAmount,
+      promoId: order.merchant_promo_id ?? foodOrder?.merchant_promo?.id ?? null,
       commissionPercent: pctValid(order.merchant_commission_percent),
       commissionAmount,
       netAmount,
@@ -166,5 +194,18 @@ export function orderMerchantMoney(order) {
     foodTotal: foodOrder?.total,
     commissionPercent: foodOrder?.commission_percent,
   });
-  return { merchantId, ...derived };
+  const discountAmount = Math.max(
+    0,
+    Math.round(Number(foodOrder?.merchant_promo?.discount_amount) || 0),
+  );
+  return {
+    merchantId,
+    ...derived,
+    foodTotalBeforeDiscount:
+      foodOrder?.total_before_discount != null
+        ? Math.max(0, Math.round(Number(foodOrder.total_before_discount) || 0))
+        : derived.foodTotal + discountAmount,
+    discountAmount,
+    promoId: foodOrder?.merchant_promo?.id ?? null,
+  };
 }

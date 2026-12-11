@@ -2,12 +2,14 @@
 // (bytea di tinulung_food_merchant_photo_files, migrasi 034).
 // Publik HANYA bila merchant APPROVED + aktif (tampil di wizard
 // T-Food). Status lain (PENDING/REJECTED/SUSPENDED) atau tidak aktif:
-// hanya pemilik (sesi MERCHANT dengan owner_user_id sama) atau admin.
+// hanya yang punya akses outlet itu (pemilik/staf aktif, Batch F)
+// atau admin.
 import { fail, dbErrorResponse } from "../../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../../lib/i18n/server-errors";
 import { getSessionUser } from "../../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../../lib/tinulung-db.js";
+import { resolveMerchantAccess } from "../../../../../../lib/tinulung-merchant-access.js";
 import {
   getMerchantPhotoFile,
   safeFileName,
@@ -38,7 +40,8 @@ export async function GET(request, context) {
       const allowed =
         user &&
         (user.role === "ADMIN" ||
-          (user.role === "MERCHANT" && merchant.owner_user_id === user.id));
+          (user.role === "MERCHANT" &&
+            (await resolveMerchantAccess(user, merchant.id).catch(() => null))));
       if (!allowed) {
         return fail(
           serverErr(lang, "srv.merchant.photo_forbidden"),

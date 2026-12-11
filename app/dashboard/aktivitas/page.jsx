@@ -70,6 +70,10 @@ function normalizeOrder(o, source) {
     // Total harga makanan T-Food (0/null untuk non-food) — dasar poin
     // dan rincian biaya selesai-trip (ITEM 13, 11 Des 2026).
     foodTotal: o.food_total ?? null,
+    // Promo warung (Batch F Fase 2): total sebelum diskon + diskon
+    // warung untuk baris "Diskon warung" di rincian selesai-trip.
+    foodTotalBeforeDiscount: o.food_total_before_discount ?? null,
+    merchantDiscount: o.merchant_discount_amount ?? 0,
     // Diskon voucher (0 bila tanpa voucher) + tarif sebelum diskon.
     discount: o.discount_amount ?? o.fare?.promo?.discount_amount ?? 0,
     fareBeforeDiscount: o.fare_before_discount ?? o.fare?.promo?.total_before_discount ?? null,
@@ -104,6 +108,9 @@ function normalizeOrder(o, source) {
     merchantRespondDeadline: o.merchant_respond_deadline ?? null,
     merchantRejectReason: o.merchant_reject_reason ?? null,
     foodOrder: o.food_order ?? null,
+    // Ulasan warung (Batch F Fase 3): id + nama warung order T-Food.
+    merchantId: o.merchant_id ?? null,
+    merchantName: o.food_order?.merchant_nama ?? null,
   };
 }
 
@@ -518,6 +525,8 @@ export default function DashboardAktivitas() {
   // Detail rating yang sudah dikirim pelanggan (bintang + tip) — dipakai
   // layar selesai-trip untuk menampilkan rincian biaya beserta tip.
   const [ratedDetails, setRatedDetails] = useState({});
+  // Ulasan warung per order T-Food (Batch F Fase 3): orderId -> ulasan.
+  const [merchantReviews, setMerchantReviews] = useState({});
   // Sekali jalan: setelah kembali dari bayar tip QRIS (?tip=TIP-...),
   // buka otomatis detail order yang tip-nya baru dibayar (11 Des 2026).
   const [tipAutoOpened, setTipAutoOpened] = useState(false);
@@ -791,14 +800,23 @@ export default function DashboardAktivitas() {
   // Saat detail order COMPLETED dibuka, cek apakah sudah dirating
   // (GET /ratings?order_id=) supaya form tidak muncul dua kali.
   async function checkRated(o) {
-    if (o.source !== "api" || o.status !== "COMPLETED" || ratedIds.has(o.id)) return;
-    const r = await apiFetch(`/ratings?order_id=${encodeURIComponent(o.id)}`, { headers: customerHeaders() });
-    if (r.ok) {
-      const list = r.data?.ratings || [];
-      const mine = list.find((x) => (x.reviewer_role || "").toUpperCase() === "CUSTOMER");
-      if (mine) {
-        setRatedIds((s) => new Set(s).add(o.id));
-        setRatedDetails((s) => ({ ...s, [o.id]: mine }));
+    if (o.source !== "api" || o.status !== "COMPLETED") return;
+    if (!ratedIds.has(o.id)) {
+      const r = await apiFetch(`/ratings?order_id=${encodeURIComponent(o.id)}`, { headers: customerHeaders() });
+      if (r.ok) {
+        const list = r.data?.ratings || [];
+        const mine = list.find((x) => (x.reviewer_role || "").toUpperCase() === "CUSTOMER");
+        if (mine) {
+          setRatedIds((s) => new Set(s).add(o.id));
+          setRatedDetails((s) => ({ ...s, [o.id]: mine }));
+        }
+      }
+    }
+    // Ulasan warung T-Food (Fase 3) dicek terpisah dari rating driver.
+    if ((o.merchantId || o.merchantName) && !merchantReviews[o.id]) {
+      const r = await apiFetch(`/food/reviews?order_id=${encodeURIComponent(o.id)}`, { headers: customerHeaders() });
+      if (r.ok && r.data?.review) {
+        setMerchantReviews((s) => ({ ...s, [o.id]: r.data.review }));
       }
     }
   }
@@ -1344,7 +1362,15 @@ export default function DashboardAktivitas() {
                   <p className="sheet-hint">{t("dash.act.detail.waitingLocal")}</p>
                 )}
                 {completed && (
-                  <PostTripSummary order={o} rating={ratedDetails[o.id] || null} onRated={(r) => markRated(o.id, r)} />
+                  <PostTripSummary
+                    order={o}
+                    rating={ratedDetails[o.id] || null}
+                    onRated={(r) => markRated(o.id, r)}
+                    merchantReview={merchantReviews[o.id] || null}
+                    onMerchantReviewed={(r) => {
+                      if (r) setMerchantReviews((s) => ({ ...s, [o.id]: r }));
+                    }}
+                  />
                 )}
               </div>
             )}

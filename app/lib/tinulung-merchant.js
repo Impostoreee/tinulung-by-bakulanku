@@ -53,11 +53,18 @@ function numberOrNull(value) {
 // account_number penuh HANYA bila admin=true (kuncinya tidak ada sama
 // sekali untuk pemilik, bukan null — supaya tidak ada yang mengira
 // datanya kosong).
-export function serializeMerchant(row, { admin = false } = {}) {
+// Batch F: accessRole = peran sesi di outlet ini (OWNER/MANAGER/
+// STAFF dari tinulung-merchant-access.js). Selain OWNER, rekening
+// (bank/nomor tersamar/pemilik) + kontak pemilik disembunyikan;
+// STAFF juga tidak melihat komisi. Tanpa accessRole (admin/login
+// lama) perilaku tidak berubah.
+export function serializeMerchant(row, { admin = false, accessRole = null } = {}) {
   if (!row) return null;
   const out = {
     id: row.id,
     owner_user_id: row.owner_user_id ?? null,
+    parent_merchant_id: row.parent_merchant_id ?? null,
+    access_role: accessRole ?? row.access_role ?? null,
     nama: row.nama ?? null,
     alamat: row.alamat ?? "",
     telepon: row.telepon ?? null,
@@ -88,6 +95,14 @@ export function serializeMerchant(row, { admin = false } = {}) {
     owner_phone: row.owner_phone ?? null,
   };
   if (admin) out.account_number = row.account_number ?? null;
+  if (!admin && out.access_role && out.access_role !== "OWNER") {
+    out.bank_name = null;
+    out.account_holder = null;
+    out.account_number_masked = null;
+    out.owner_email = null;
+    out.owner_phone = null;
+    if (out.access_role === "STAFF") out.commission_percent = null;
+  }
   return out;
 }
 
@@ -260,9 +275,9 @@ export function serializeMenu(row) {
 // Serialisasi merchant untuk pemilik/admin + status buka efektif +
 // checklist syarat tampil + menu lengkapnya (Batch B). `menus` =
 // baris menu mentah merchant ini (semua, termasuk nonaktif/habis).
-export function serializeMerchantWithShop(row, menus = [], { admin = false, now = new Date() } = {}) {
+export function serializeMerchantWithShop(row, menus = [], { admin = false, now = new Date(), accessRole = null } = {}) {
   return {
-    ...serializeMerchant(row, { admin }),
+    ...serializeMerchant(row, { admin, accessRole }),
     status_efektif: statusEfektif(row, now, menus),
     checklist: syaratAktivasi(row, menus),
     menus: (menus || []).map(serializeMenu),

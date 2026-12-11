@@ -1,10 +1,10 @@
 // GET /api/tinulung/merchants/me/balance — saldo + riwayat uang
-// warung milik akun merchant yang sedang masuk (sesi MERCHANT,
-// Batch D). Query opsional: ?merchant_id= untuk satu outlet; tanpa
-// itu semua outlet milik sesi digabung. Anti-IDOR: merchant_id bukan
-// milik sesi -> 404; akun ledger yang dibaca hanya
-// MERCHANT_PAYABLE:<merchant_id milik sesi>. SUSPENDED tetap boleh
-// melihat saldonya (hanya aksi yang dikunci di tempat lain).
+// warung (sesi MERCHANT, Batch D). KHUSUS OWNER (Batch F): MANAGER/
+// STAFF outlet itu ditolak 403, outlet tanpa akses 404. Query
+// opsional: ?merchant_id= untuk satu outlet; tanpa itu semua outlet
+// MILIK sesi digabung (outlet staf tidak ikut). Akun ledger yang
+// dibaca hanya MERCHANT_PAYABLE:<merchant_id milik sesi>.
+// SUSPENDED tetap boleh melihat saldonya.
 //
 // Respons: { merchant_id, balance, today_in, entries: [...] }
 //   balance  = SUM(credit - debit) ledger MERCHANT_PAYABLE miliknya
@@ -34,7 +34,7 @@ import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { requireMerchant } from "../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../lib/tinulung-db.js";
-import { listMerchantsForOwner } from "../../../../../lib/tinulung-merchant.js";
+import { listAccessibleMerchants } from "../../../../../lib/tinulung-merchant-access.js";
 import { parseFoodOrder } from "../../../../../lib/tinulung-merchant-orders.js";
 
 const ENTRY_LIMIT = 50;
@@ -78,12 +78,19 @@ export async function GET(request) {
   if (auth.error) return auth.error;
   const merchantIdParam = new URL(request.url).searchParams.get("merchant_id");
   try {
-    const owned = await listMerchantsForOwner(auth.user.id);
+    const accessible = await listAccessibleMerchants(auth.user);
+    const owned = accessible.filter((m) => m.access_role === "OWNER");
     const selected = merchantIdParam
       ? owned.filter((m) => m.id === merchantIdParam)
       : owned;
     if (merchantIdParam && selected.length === 0) {
-      return fail(serverErr(lang, "srv.merchant.not_found"), 404, "NOT_FOUND");
+      const asStaff = accessible.some((m) => m.id === merchantIdParam);
+      return asStaff
+        ? fail(serverErr(lang, "srv.merchant.role_forbidden"), 403, "MERCHANT_ROLE_FORBIDDEN")
+        : fail(serverErr(lang, "srv.merchant.not_found"), 404, "NOT_FOUND");
+    }
+    if (!merchantIdParam && owned.length === 0 && accessible.length > 0) {
+      return fail(serverErr(lang, "srv.merchant.role_forbidden"), 403, "MERCHANT_ROLE_FORBIDDEN");
     }
     const merchantIds = selected.map((m) => m.id);
     if (merchantIds.length === 0) {

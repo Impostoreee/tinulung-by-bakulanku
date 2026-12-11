@@ -3,8 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch, formatDateTime } from "../../lib/tinulung-api";
 import {
-  useTm, useMerchant, MerchantNav, MerchantGate, Switch, Msg,
-  formatRupiah, isSuspended, merchantOrderMoney, isCashPayment,
+  useTm, useMerchant, MerchantNav, MerchantGate, OutletPicker, Switch, Msg,
+  formatRupiah, isSuspended, merchantOrderMoney, isCashPayment, accessRole,
 } from "../merchant-shared";
 
 // Order masuk merchant (Batch C T Merchant, 11 Des 2026).
@@ -138,8 +138,12 @@ export default function MerchantOrders() {
   }
 
   // --- muat + polling ----------------------------------------------
+  const merchantId = m?.id || null;
   const load = useCallback(async () => {
-    const r = await apiFetch("/merchants/me/orders");
+    if (!merchantId) return;
+    const r = await apiFetch(
+      `/merchants/me/orders?merchant_id=${encodeURIComponent(merchantId)}`,
+    );
     if (r.status === 401) {
       router.replace("/merchant/masuk");
       return;
@@ -169,7 +173,7 @@ export default function MerchantOrders() {
     setLoadError("");
     setPollError("");
     setUpdatedAt(new Date());
-  }, [router, beep]);
+  }, [router, beep, merchantId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -383,7 +387,10 @@ export default function MerchantOrders() {
           </span>
         </div>
 
-        {money && !orderDead && (
+        {/* Batch F: STAFF hanya melihat talangan tunai driver (uang
+            yang ia terima di warung); rincian komisi/bersih masuk
+            saldo khusus MANAGER+. */}
+        {money && !orderDead && (cash || accessRole(m) !== "STAFF") && (
           <div
             style={{
               marginTop: "0.65rem", borderRadius: 12, padding: "0.6rem 0.85rem",
@@ -401,6 +408,17 @@ export default function MerchantOrders() {
                       amount: formatRupiah(money.net),
                     })}
             </p>
+            {accessRole(m) !== "STAFF" && Number(order.merchant_discount_amount) > 0 && (
+            <p style={{ margin: "0.25rem 0 0", color: "#274BA7", fontSize: "0.88rem", fontWeight: 700 }}>
+              {tm("mrc.order.promoBreakdown", {
+                name: order.merchant_promo?.nama || "",
+                before: formatRupiah(order.merchant_food_total_before_discount),
+                discount: formatRupiah(order.merchant_discount_amount),
+                food: formatRupiah(money.foodTotal),
+              })}
+            </p>
+            )}
+            {accessRole(m) !== "STAFF" && (
             <p style={{ margin: "0.25rem 0 0", color: "#5b6b8c", fontSize: "0.88rem" }}>
               {tm("mrc.order.moneyBreakdown", {
                 food: formatRupiah(money.foodTotal),
@@ -409,6 +427,7 @@ export default function MerchantOrders() {
                 net: formatRupiah(money.net),
               })}
             </p>
+            )}
           </div>
         )}
 
@@ -578,7 +597,8 @@ export default function MerchantOrders() {
       <MerchantGate tm={tm} state={state}>
         {m && (
           <div style={{ maxWidth: 560 }}>
-            <MerchantNav tm={tm} merchantId={m.id} active="order" />
+            <OutletPicker tm={tm} merchants={state.merchants} merchant={m} />
+            <MerchantNav tm={tm} merchantId={m.id} merchant={m} active="order" />
             {suspended && <p className="mrc-msg mrc-msg-err">{tm("mrc.common.suspendedNote")}</p>}
             <Msg msg={msg} error={error} />
 

@@ -284,9 +284,9 @@ async function notifyNewOfferInner({ driverId, order, attempt }) {
 // walau jendela respons baru dibuka 30 menit sebelum scheduled_at.
 // `order` = baris tinulung_orders (fare_snapshot.food_order untuk
 // ringkasan item/total; tanpa data pelanggan selain itu).
-export async function notifyMerchantNewOrder({ ownerUserId, order }) {
+export async function notifyMerchantNewOrder({ ownerUserId, merchantId = null, order }) {
   try {
-    if (!ownerUserId || !order) return { sent: 0, skipped: true };
+    if (!order || (!ownerUserId && !merchantId)) return { sent: 0, skipped: true };
     let snap = order.fare_snapshot;
     if (typeof snap === "string") {
       try {
@@ -320,15 +320,33 @@ export async function notifyMerchantNewOrder({ ownerUserId, order }) {
     ]
       .filter(Boolean)
       .join(" · ");
-    return await sendPushToUser(ownerUserId, {
+    const payload = {
       title: scheduledLabel
         ? "Order terjadwal masuk — T-Food"
         : "Order masuk baru — T-Food",
       body: body || "Ada order masuk baru. Buka portal merchant.",
-      url: "/merchant/order",
+      url: merchantId ? `/merchant/order?m=${merchantId}` : "/merchant/order",
       order_id: order.id ?? null,
       type: "merchant-new-order",
-    });
+    };
+    // Penerima: pemilik + staf aktif outlet itu (Batch F) — staf di
+    // warung yang menerima order, bukan hanya pemilik. Gagal baca
+    // daftar staf tidak menggagalkan push ke pemilik.
+    const recipients = new Set(ownerUserId ? [ownerUserId] : []);
+    if (merchantId) {
+      const { rows } = await query(
+        `SELECT user_id FROM tinulung_merchant_staff
+          WHERE merchant_id = $1 AND status = 'ACTIVE'`,
+        [merchantId],
+      ).catch(() => ({ rows: [] }));
+      for (const row of rows) if (row.user_id) recipients.add(row.user_id);
+    }
+    let sent = 0;
+    for (const userId of recipients) {
+      const r = await sendPushToUser(userId, payload).catch(() => null);
+      sent += Number(r?.sent) || 0;
+    }
+    return { sent, recipients: recipients.size };
   } catch {
     return { sent: 0, skipped: true };
   }

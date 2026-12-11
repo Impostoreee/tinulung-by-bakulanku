@@ -1,0 +1,45 @@
+/* Portal merchant Batch F Fase 1 (cabang + peran staf, 11 Des 2026).
+   File terpisah supaya app/features.css tidak membesar. Kelas mrc-*
+   lama tetap di features.css; di sini hanya pemilih outlet, lencana
+   peran, dan baris staf/cabang. Biru Tinulung, khusus HP. */
+.mrc-outlet-picker{display:flex;align-items:center;gap:.6rem;max-width:560px;margin:.75rem 0 0}
+.mrc-outlet-picker label{font-weight:700;color:#274BA7;font-size:.92rem;flex:none}
+.mrc-outlet-picker select{flex:1;min-width:0;padding:.55rem .7rem;border:1.5px solid #c9d9f5;border-radius:12px;background:#fff;color:#16233f;font-weight:700;font-size:.95rem}
+.mrc-role-badge{display:inline-block;padding:.15rem .6rem;border-radius:999px;background:#e8f1ff;color:#274BA7;font-weight:800;font-size:.8rem;vertical-align:middle}
+.mrc-staff-row{display:flex;align-items:center;gap:.6rem;padding:.6rem 0;border-bottom:1px solid #eef2f9;flex-wrap:wrap}
+.mrc-staff-row:last-child{border-bottom:0}
+.mrc-staff-row select{padding:.45rem .6rem;border:1.5px solid #c9d9f5;border-radius:10px;background:#fff;color:#16233f;font-weight:700}
+.mrc-check-row{display:flex;align-items:center;gap:.55rem;font-weight:600;padding:.35rem 0}
+.mrc-check-row input{width:1.1rem;height:1.1rem;accent-color:#274BA7;flex:none}
+/* Promo mandiri warung (Batch F Fase 2): badge persen di wizard
+   pelanggan + baris daftar promo portal. Biru Tinulung. */
+.mrc-promo-badges{display:flex;flex-wrap:wrap;gap:.4rem;margin:.5rem 0}
+.mrc-promo-badge{display:inline-block;padding:.2rem .6rem;border-radius:999px;background:#e8f1ff;color:#274BA7;font-weight:800;font-size:.82rem}
+.mrc-promo-badge small{font-weight:600;color:#41619e}
+.mrc-promo-row{padding:.7rem 0;border-bottom:1px solid #eef2f9}
+.mrc-promo-row:last-child{border-bottom:0}
+.mrc-promo-status{display:inline-block;padding:.12rem .55rem;border-radius:999px;background:#e8f1ff;color:#274BA7;font-weight:800;font-size:.78rem}
+.mrc-promo-status-off{background:#eef2f9;color:#5b6b8c}
+/* Ulasan warung + laporan penjualan (Batch F Fase 3). Biru Tinulung,
+   khusus HP; grafik batang laporan murni CSS tanpa lib. */
+.mrc-review-row{padding:.75rem 0;border-bottom:1px solid #eef2f9}
+.mrc-review-row:last-child{border-bottom:0}
+.mrc-review-stars{letter-spacing:.1rem}
+.mrc-star-on{color:#f59e0b}
+.mrc-star-off{color:#cbd5e1}
+.mrc-review-reply{margin-top:.6rem;background:#e8f1ff;border-radius:12px;padding:.6rem .8rem}
+.mrc-report-ranges{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin:.75rem 0}
+.mrc-report-range{padding:.45rem .95rem;border-radius:999px;border:1.5px solid #c9d9f5;background:#fff;color:#274BA7;font-weight:800;cursor:pointer}
+.mrc-report-range-on{background:#274BA7;color:#fff;border-color:#274BA7}
+.mrc-report-csv{margin-left:auto;padding:.45rem .95rem}
+.mrc-report-row{display:flex;justify-content:space-between;gap:1rem;padding:.4rem 0;border-bottom:1px solid #eef2f9}
+.mrc-report-row:last-child{border-bottom:0}
+.mrc-report-chart{display:flex;align-items:flex-end;gap:.35rem;height:120px;margin-bottom:.75rem;overflow-x:auto;padding-top:.25rem}
+.mrc-report-bar-col{flex:1 0 26px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:26px}
+.mrc-report-bar{width:100%;max-width:34px;background:linear-gradient(180deg,#1B9BFF,#274BA7);border-radius:6px 6px 0 0;min-height:2px}
+.mrc-report-bar-label{font-size:.68rem;color:#5b6b8c;font-weight:700;margin-top:.3rem;white-space:nowrap}
+/* Ulasan warung di wizard pelanggan + kartu post-trip. */
+.mrc-wizard-rating{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin:.5rem 0;font-weight:700;color:#274BA7}
+.mrc-wizard-reviews{margin:.5rem 0}
+.mrc-wizard-review{padding:.55rem 0;border-bottom:1px solid #eef2f9}
+.mrc-wizard-review:last-child{border-bottom:0}

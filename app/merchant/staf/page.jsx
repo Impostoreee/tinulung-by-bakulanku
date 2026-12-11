@@ -1,0 +1,197 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { apiFetch } from "../../lib/tinulung-api";
+import {
+  useTm, useMerchant, MerchantNav, MerchantGate, OutletPicker, Msg, accessRole,
+} from "../merchant-shared";
+
+// Staf warung (Batch F Fase 1): pemilik mengundang MANAGER/STAFF per
+// outlet lewat nomor HP (staf masuk dengan OTP WhatsApp, tanpa kata
+// sandi awal), mengubah peran, dan mencabut akses (berlaku
+// seketika). Khusus OWNER outlet terpilih — MANAGER/STAFF melihat
+// catatan peran (API juga menolak 403).
+export default function MerchantStaf() {
+  const { tm } = useTm();
+  const state = useMerchant();
+  const m = state.merchant;
+  const isOwner = m ? accessRole(m) === "OWNER" : false;
+  const merchantId = m?.id || null;
+  const [staff, setStaff] = useState(null);
+  const [busy, setBusy] = useState("");
+  const [msg, setMsg] = useState("");
+  const [error, setError] = useState("");
+  const [form, setForm] = useState({ name: "", phone: "", role: "STAFF" });
+  const [confirmRevoke, setConfirmRevoke] = useState(null);
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+
+  const load = useCallback(async () => {
+    if (!merchantId || !isOwner) {
+      setStaff([]);
+      return;
+    }
+    const r = await apiFetch(
+      `/merchants/me/staff?merchant_id=${encodeURIComponent(merchantId)}`,
+    );
+    if (r.ok) setStaff(Array.isArray(r.data?.staff) ? r.data.staff : []);
+    else {
+      setStaff([]);
+      setError(tm("mrc.common.saveFailed", { error: r.error || `HTTP ${r.status}` }));
+    }
+  }, [merchantId, isOwner, tm]);
+  useEffect(() => { load(); }, [load]);
+
+  async function invite(e) {
+    e.preventDefault();
+    if (busy || !merchantId) return;
+    if (!form.name.trim() || !form.phone.trim()) {
+      setError(tm("mrc.staff.errRequired"));
+      return;
+    }
+    setBusy("invite"); setMsg(""); setError("");
+    const r = await apiFetch("/merchants/me/staff", {
+      method: "POST",
+      body: {
+        merchant_id: merchantId,
+        name: form.name.trim(),
+        phone: form.phone.trim(),
+        role: form.role,
+      },
+    });
+    setBusy("");
+    if (r.ok) {
+      setMsg(r.data?.message || tm("mrc.staff.invited"));
+      setForm({ name: "", phone: "", role: "STAFF" });
+      await load();
+    } else {
+      setError(r.error || `HTTP ${r.status}`);
+    }
+  }
+
+  async function changeRole(person, role) {
+    if (busy || role === person.role) return;
+    setBusy(`role-${person.id}`); setMsg(""); setError("");
+    const r = await apiFetch(`/merchants/me/staff/${person.id}`, {
+      method: "PATCH",
+      body: { role },
+    });
+    setBusy("");
+    if (r.ok) {
+      setMsg(tm("mrc.staff.roleSaved"));
+      await load();
+    } else {
+      setError(r.error || `HTTP ${r.status}`);
+      await load();
+    }
+  }
+
+  async function revoke(person) {
+    if (busy) return;
+    setBusy(`revoke-${person.id}`); setMsg(""); setError("");
+    const r = await apiFetch(`/merchants/me/staff/${person.id}`, { method: "DELETE" });
+    setBusy("");
+    setConfirmRevoke(null);
+    if (r.ok) {
+      setMsg(tm("mrc.staff.revoked"));
+      await load();
+    } else {
+      setError(r.error || `HTTP ${r.status}`);
+    }
+  }
+
+  return (
+    <>
+      <h1>{tm("mrc.staff.title")}</h1>
+      <p className="lead">{tm("mrc.staff.lead")}</p>
+      <MerchantGate tm={tm} state={state}>
+        {m && (
+          <div style={{ maxWidth: 560 }}>
+            <OutletPicker tm={tm} merchants={state.merchants} merchant={m} />
+            <MerchantNav tm={tm} merchantId={m.id} merchant={m} active="staf" />
+            <Msg msg={msg} error={error} />
+            {!isOwner && <p className="mrc-msg mrc-msg-err">{tm("mrc.role.forbidden")}</p>}
+
+            {isOwner && (
+              <>
+                <form onSubmit={invite} className="card" style={{ marginBottom: "1rem" }}>
+                  <h2 style={{ fontSize: "1.05rem", fontWeight: 800, margin: "0 0 0.75rem" }}>
+                    {tm("mrc.staff.inviteTitle")}{m.nama ? ` · ${m.nama}` : ""}
+                  </h2>
+                  <div className="field"><label>{tm("mrc.staff.name")}</label>
+                    <input value={form.name} onChange={(e) => set("name", e.target.value)} placeholder={tm("mrc.staff.namePh")} /></div>
+                  <div className="field"><label>{tm("mrc.staff.phone")}</label>
+                    <input value={form.phone} inputMode="tel" onChange={(e) => set("phone", e.target.value)} placeholder="08…" />
+                    <small style={{ color: "#5b6b8c" }}>{tm("mrc.staff.phoneHint")}</small></div>
+                  <div className="field"><label>{tm("mrc.staff.role")}</label>
+                    <select
+                      value={form.role}
+                      onChange={(e) => set("role", e.target.value)}
+                      style={{ width: "100%", padding: "0.55rem 0.7rem", border: "1.5px solid #c9d9f5", borderRadius: 12, background: "#fff", fontWeight: 700 }}
+                    >
+                      <option value="STAFF">{tm("mrc.role.STAFF")}</option>
+                      <option value="MANAGER">{tm("mrc.role.MANAGER")}</option>
+                    </select></div>
+                  <button type="submit" className="btn" disabled={busy === "invite"} style={{ width: "100%" }}>
+                    {busy === "invite" ? tm("mrc.common.saving") : tm("mrc.staff.invite")}
+                  </button>
+                </form>
+
+                <div className="card">
+                  <h2 style={{ fontSize: "1.05rem", fontWeight: 800, margin: "0 0 0.5rem" }}>
+                    {tm("mrc.staff.listTitle")}
+                  </h2>
+                  {staff === null && <p style={{ margin: 0 }}>{tm("mrc.common.loading")}</p>}
+                  {staff !== null && staff.length === 0 && (
+                    <p style={{ margin: 0, color: "#5b6b8c" }}>{tm("mrc.staff.empty")}</p>
+                  )}
+                  {(staff || []).map((person) => (
+                    <div key={person.id} className="mrc-staff-row">
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <p style={{ margin: 0, fontWeight: 700 }}>{person.name || "—"}</p>
+                        <p style={{ margin: "0.15rem 0 0", color: "#5b6b8c", fontSize: "0.88rem" }}>
+                          {person.phone || ""}
+                        </p>
+                      </div>
+                      <select
+                        aria-label={tm("mrc.staff.role")}
+                        value={person.role}
+                        disabled={!!busy}
+                        onChange={(e) => changeRole(person, e.target.value)}
+                      >
+                        <option value="STAFF">{tm("mrc.role.STAFF")}</option>
+                        <option value="MANAGER">{tm("mrc.role.MANAGER")}</option>
+                      </select>
+                      <button
+                        type="button" className="btn btn-ghost" disabled={!!busy}
+                        style={{ padding: "0.4rem 0.9rem" }}
+                        onClick={() => setConfirmRevoke(person)}
+                      >
+                        {tm("mrc.staff.revoke")}
+                      </button>
+                      {confirmRevoke?.id === person.id && (
+                        <div style={{ flexBasis: "100%", background: "#fdeeee", borderRadius: 12, padding: "0.65rem 0.85rem" }}>
+                          <p style={{ margin: "0 0 0.5rem" }}>
+                            {tm("mrc.staff.revokeConfirm", { name: person.name || person.phone || "" })}
+                          </p>
+                          <div style={{ display: "flex", gap: "0.5rem" }}>
+                            <button type="button" className="btn" disabled={!!busy}
+                              style={{ padding: "0.45rem 1rem" }} onClick={() => revoke(person)}>
+                              {busy === `revoke-${person.id}` ? tm("mrc.common.saving") : tm("mrc.staff.revokeYes")}
+                            </button>
+                            <button type="button" className="btn btn-ghost" disabled={!!busy}
+                              style={{ padding: "0.45rem 1rem" }} onClick={() => setConfirmRevoke(null)}>
+                              {tm("mrc.common.cancel")}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </MerchantGate>
+    </>
+  );
+}

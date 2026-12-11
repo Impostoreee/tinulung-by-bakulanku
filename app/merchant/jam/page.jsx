@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import {
-  useTm, useMerchant, patchMerchant, MerchantNav, MerchantGate, Msg, isSuspended,
+  useTm, useMerchant, patchMerchant, MerchantNav, MerchantGate, OutletPicker, Msg, isSuspended, roleAtLeast,
 } from "../merchant-shared";
 
 // Jam operasional warung (Batch B T Merchant, 11 Des 2026): per hari
@@ -9,7 +9,8 @@ import {
 // Kontrak jam_operasional: {"1":{"buka":"08:00","tutup":"21:00"},…,
 // "7":null} — null = libur, tutup <= buka = lewat tengah malam
 // (ditandai di UI). Simpan: PATCH /merchants/me {jam_operasional}.
-// SUSPENDED hanya lihat.
+// SUSPENDED hanya lihat. Batch F: MANAGER+; STAFF ditolak API dan
+// halaman ini menampilkan catatan peran.
 const DAYS = ["1", "2", "3", "4", "5", "6", "7"];
 const DEFAULT_DAY = { buka: "08:00", tutup: "21:00" };
 
@@ -68,8 +69,12 @@ export default function MerchantJam() {
       <MerchantGate tm={tm} state={state}>
         {m && days && (
           <div style={{ maxWidth: 560 }}>
-            <MerchantNav tm={tm} merchantId={m.id} active="jam" />
+            <OutletPicker tm={tm} merchants={state.merchants} merchant={m} />
+            <MerchantNav tm={tm} merchantId={m.id} merchant={m} active="jam" />
             {suspended && <p className="mrc-msg mrc-msg-err">{tm("mrc.common.suspendedNote")}</p>}
+            {!roleAtLeast(m, "MANAGER") && (
+              <p className="mrc-msg mrc-msg-err">{tm("mrc.role.forbidden")}</p>
+            )}
             <Msg msg={msg} error={error} />
             <form onSubmit={submit} className="card">
               {DAYS.map((d) => {
@@ -123,7 +128,7 @@ export default function MerchantJam() {
                   {tm("mrc.hours.copyMonday")}
                 </button>
               </p>
-              <button type="submit" className="btn" disabled={suspended || busy} style={{ width: "100%" }}>
+              <button type="submit" className="btn" disabled={suspended || busy || !roleAtLeast(m, "MANAGER")} style={{ width: "100%" }}>
                 {busy ? tm("mrc.common.saving") : tm("mrc.common.save")}
               </button>
             </form>

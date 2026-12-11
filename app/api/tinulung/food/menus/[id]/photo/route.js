@@ -1,13 +1,14 @@
 // GET     /api/tinulung/food/menus/[id]/photo — foto menu (bytea di
 //         tinulung_food_menu_photo_files, migrasi 035). Publik HANYA
 //         bila merchant-nya tampil ke pelanggan (APPROVED + aktif +
-//         checklist lengkap + buka efektif); selain itu hanya
-//         pemilik (sesi MERCHANT) atau admin.
+//         checklist lengkap + buka efektif); selain itu hanya yang
+//         punya akses outlet itu (pemilik/staf aktif, Batch F) atau
+//         admin.
 // PUT/POST (multipart: foto, JPG/PNG/WebP maks 5 MB — validator
 //         foto outlet Batch A dipakai ulang) — unggah/ganti foto
-//         menu, hanya pemilik outlet atau admin. Pemilik outlet
-//         SUSPENDED ditolak 403 (admin tetap boleh). foto_url menu
-//         diisi path route ini. Respons { menu }.
+//         menu, MANAGER+ outlet itu atau admin. Outlet SUSPENDED
+//         ditolak 403 untuk sesi merchant (admin tetap boleh).
+//         foto_url menu diisi path route ini. Respons { menu }.
 import { ok, fail, dbErrorResponse } from "../../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../../lib/i18n/server-errors";
@@ -23,16 +24,22 @@ import {
 } from "../../../../../../lib/tinulung-merchant.js";
 import { tampilKePelanggan } from "../../../../../../lib/tinulung-merchant-hours.js";
 import {
+  resolveMerchantAccess,
+  merchantRoleAtLeast,
+} from "../../../../../../lib/tinulung-merchant-access.js";
+import {
   validateMerchantPhotoFile,
   safeFileName,
 } from "../../../../../../lib/tinulung-doc-storage.js";
 
-function isOwnerOrAdmin(user, merchant) {
-  return Boolean(
-    user &&
-      (user.role === "ADMIN" ||
-        (user.role === "MERCHANT" && merchant.owner_user_id === user.id)),
-  );
+// Peran sesi di outlet menu ini: "ADMIN", access_role merchant
+// (OWNER/MANAGER/STAFF), atau null bila tidak punya akses.
+async function outletRole(user, merchant) {
+  if (!user) return null;
+  if (user.role === "ADMIN") return "ADMIN";
+  if (user.role !== "MERCHANT") return null;
+  const access = await resolveMerchantAccess(user, merchant.id).catch(() => null);
+  return access?.access_role ?? null;
 }
 
 export async function GET(request, context) {
@@ -47,7 +54,7 @@ export async function GET(request, context) {
     const isPublic = tampilKePelanggan(found.merchant, menus);
     if (!isPublic) {
       const user = await getSessionUser(request).catch(() => null);
-      if (!isOwnerOrAdmin(user, found.merchant)) {
+      if (!(await outletRole(user, found.merchant))) {
         return fail(
           serverErr(lang, "srv.food.menu_photo_forbidden"),
           403,
@@ -113,9 +120,13 @@ async function handleUpload(request, context) {
   }
   try {
     const found = await getMenuWithMerchant(id);
-    if (!found || !isOwnerOrAdmin(user, found.merchant)) {
-      // Menu orang lain = 404 (anti-IDOR, keberadaannya tidak bocor).
+    const role = found ? await outletRole(user, found.merchant) : null;
+    if (!found || !role) {
+      // Menu outlet tanpa akses = 404 (anti-IDOR, tidak bocor).
       return fail(serverErr(lang, "srv.food.menu_not_found"), 404, "NOT_FOUND");
+    }
+    if (role !== "ADMIN" && !merchantRoleAtLeast(role, "MANAGER")) {
+      return fail(serverErr(lang, "srv.merchant.role_forbidden"), 403, "MERCHANT_ROLE_FORBIDDEN");
     }
     if (user.role === "MERCHANT" && found.merchant.status === "SUSPENDED") {
       return fail(serverErr(lang, "srv.merchant.suspended_locked"), 403, "SUSPENDED");

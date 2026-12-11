@@ -28,6 +28,7 @@ const DICT = {
     filterAll: "Semua",
     empty: "Tidak ada merchant pada status ini.",
     owner: "Pemilik",
+    branch: "Cabang dari outlet induk",
     address: "Alamat",
     warungPhone: "Telepon warung",
     bank: "Rekening",
@@ -67,6 +68,7 @@ const DICT = {
     filterAll: "All",
     empty: "No merchants with this status.",
     owner: "Owner",
+    branch: "Branch of a parent outlet",
     address: "Address",
     warungPhone: "Outlet phone",
     bank: "Bank account",
@@ -246,6 +248,9 @@ function MerchantsBody({ pin }) {
                 <div style={{ flex: 1, minWidth: 240 }}>
                   <strong>{merchantName(m)}</strong>{" "}
                   <span className={`doc-badge ${statusClass(m.status)}`}>{statusLabel(m.status)}</span>
+                  {m.parent_merchant_id && (
+                    <span className="doc-badge"> {t("branch")}</span>
+                  )}
                   {m.status === "APPROVED" && (
                     <span className="sheet-hint"> · {m.is_open ? t("openNow") : t("closedNow")}</span>
                   )}

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { SERVICES, totalFare, rupiah, APP_FEE } from "../lib/fares";
 import { PROMOS, findPromo, promoAppliesToService, promoMeetsMinOrder, calculateDiscount, SERVICE_KEY_TO_LABEL } from "../lib/promos";
+import { pickBestMerchantPromo } from "../lib/tinulung-merchant-promo";
 import { routeVia, locateMe } from "../lib/tomtom";
 import { apiFetch, fetchMySession, formatDateTime } from "../lib/tinulung-api";
 import { getSession } from "../lib/dashboard";
@@ -105,6 +106,7 @@ const FRIENDLY_ERROR_KEYS = {
   PROMO_NOT_ELIGIBLE: "order.err.promoNotEligible",
   PROMO_NOT_AVAILABLE: "order.err.promoNotAvailable",
   INVALID_PROMO: "order.err.invalidPromo",
+  PROMO_UNAVAILABLE: "order.err.merchantPromoUnavailable",
 };
 function friendlyError(result, t) {
   const code = result?.data?.code || result?.data?.error || null;
@@ -492,6 +494,11 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // Catatan untuk warung (Batch C, opsional maks 200 karakter) —
   // dikirim sebagai food_order.note; server memvalidasi ulang.
   const [foodNote, setFoodNote] = useState("");
+  // Ulasan warung terpilih (Batch F Fase 3): daftar dimuat saat
+  // pelanggan membuka "Lihat ulasan"; rata-rata + jumlah sudah ikut
+  // daftar warung (rating_avg/rating_count, null/0 = belum ada).
+  const [foodReviewsOpen, setFoodReviewsOpen] = useState(false);
+  const [foodReviews, setFoodReviews] = useState(null); // null = belum dimuat
   // Status pengiriman order.
   const [err, setErr] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -559,6 +566,26 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     .filter((m) => (foodCart[m.id] || 0) > 0 && !foodMenuHabis(m))
     .map((m) => ({ menu_id: m.id, nama: m.nama, harga: m.harga, qty: foodCart[m.id] }));
   const foodSubtotal = foodCartItems.reduce((s, it) => s + it.harga * it.qty, 0);
+  // Promo mandiri warung (Batch F Fase 2): daftar publik hanya promo
+  // yang sedang berlaku; promo TERBAIK yang memenuhi min belanja
+  // diterapkan otomatis (pelanggan tidak memilih) dengan rumus yang
+  // sama persis dengan server (tinulung-merchant-promo.js murni).
+  // Pratinjau ini dikirim sebagai merchant_promo_id + diskon yang
+  // dilihat pelanggan; server menghitung ulang dan menolak 409
+  // PROMO_UNAVAILABLE bila promo/diskonnya berubah — harga tidak
+  // berubah diam-diam.
+  const foodPromos = Array.isArray(foodMerchant?.promos) ? foodMerchant.promos : [];
+  const foodPromoBest = isFood && foodSubtotal > 0
+    ? pickBestMerchantPromo(foodPromos, foodSubtotal)
+    : null;
+  const foodPromoDiscount = foodPromoBest?.discount || 0;
+  // Petunjuk min belanja terdekat bila belum ada promo yang berlaku
+  // untuk keranjang ini (syaratnya tetap terlihat di badge).
+  const foodPromoMinHint = !foodPromoBest && foodSubtotal > 0
+    ? foodPromos
+        .filter((pr) => Number(pr.min_belanja) > foodSubtotal)
+        .sort((a, b) => Number(a.min_belanja) - Number(b.min_belanja))[0] || null
+    : null;
   // Muat daftar merchant yang sedang buka sekali saat T-Food dipilih
   // (API publik menyaringnya; daftar kosong = belum ada warung buka).
   // Gagal ->
@@ -609,7 +636,9 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // voucher (minimal order + diskon) dan JANGAN diubah.
   // T-Food: total pelanggan = ongkir (+ diskon voucher bila ada) +
   // biaya jasa aplikasi + total harga makanan.
-  const foodExtra = isFood ? foodSubtotal : 0;
+  // Total tombol Pesan memakai makanan SESUDAH diskon warung;
+  // voucher ongkir tetap dinilai dari ongkir saja dan bisa digabung.
+  const foodExtra = isFood ? foodSubtotal - foodPromoDiscount : 0;
   const displayTotal = total == null ? null : total + APP_FEE + foodExtra;
   const displayDiscountedTotal = discountedTotal + APP_FEE + foodExtra;
   // Jumlah voucher yang berlaku untuk layanan terpilih DAN memenuhi
@@ -1062,6 +1091,11 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             merchant_id: foodMerchantId,
             items: foodCartItems,
             note: foodNote.trim() ? foodNote.trim().slice(0, 200) : null,
+            // Promo warung yang diterapkan otomatis + diskon yang
+            // dilihat pelanggan (server memvalidasi ulang; berubah
+            // -> 409 PROMO_UNAVAILABLE, order tidak dibuat).
+            merchant_promo_id: foodPromoBest?.promo?.id || null,
+            merchant_promo_discount: foodPromoBest ? foodPromoDiscount : null,
           }
         : null,
       // Voucher yang dipakai (null = tanpa voucher). Server menghitung
@@ -1079,6 +1113,13 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
         setSessionKnown(false);
         setErr(t("order.sessionExpired"));
         return;
+      }
+      // Promo warung berubah sejak pratinjau: muat ulang daftar
+      // warung/promo supaya badge + total yang terlihat segar,
+      // keranjang tetap dipertahankan.
+      if (res.data?.code === "PROMO_UNAVAILABLE") {
+        setFoodMerchants(null);
+        setFoodLoadFailed(false);
       }
       setErr(friendlyError(res, t));
       return;
@@ -1788,11 +1829,29 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                 ) : foodMerchants.length === 0 ? (
                   <p className="sheet-hint">{foodLoadFailed ? t("order.foodLoadFailed") : t("order.foodNoMerchant")}</p>
                 ) : (
-                  <select id="qo-food-merchant" value={foodMerchantId} onChange={(e) => { setFoodMerchantId(e.target.value); setFoodCart({}); }}>
+                  <select id="qo-food-merchant" value={foodMerchantId} onChange={(e) => { setFoodMerchantId(e.target.value); setFoodCart({}); setFoodReviewsOpen(false); setFoodReviews(null); }}>
                     <option value="">{t("order.foodMerchantPlaceholder")}</option>
-                    {foodMerchants.map((m) => (
-                      <option key={m.id} value={m.id}>{m.nama}</option>
-                    ))}
+                    {foodMerchants.map((m) => {
+                      const bestPercent = Array.isArray(m.promos) && m.promos.length > 0
+                        ? Math.max(...m.promos.map((pr) => Number(pr.persen_diskon) || 0))
+                        : 0;
+                      // Bintang hanya dari ulasan asli (rating_count
+                      // > 0); tanpa ulasan tidak ada bintang karangan.
+                      const hasRating = Number(m.rating_count) > 0 && m.rating_avg != null;
+                      const base = hasRating
+                        ? t("order.foodMerchantRatingOption")
+                            .replace("{name}", m.nama)
+                            .replace("{avg}", Number(m.rating_avg).toFixed(1))
+                            .replace("{count}", String(m.rating_count))
+                        : m.nama;
+                      return (
+                        <option key={m.id} value={m.id}>
+                          {bestPercent > 0
+                            ? `${base} · ${t("order.foodPromoBadge").replace("{percent}", String(bestPercent))}`
+                            : base}
+                        </option>
+                      );
+                    })}
                   </select>
                 )}
                 {foodMerchant && (foodMerchant.foto_url || foodMerchant.alamat || foodMerchant.jam_buka) && (
@@ -1814,6 +1873,85 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                   </div>
                 )}
               </div>
+              {foodMerchant && Number(foodMerchant.rating_count) > 0 && foodMerchant.rating_avg != null && (
+                <>
+                  <div className="mrc-wizard-rating">
+                    <span>
+                      {t("order.foodReviewAverage")
+                        .replace("{avg}", Number(foodMerchant.rating_avg).toFixed(1))
+                        .replace("{count}", String(foodMerchant.rating_count))}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      style={{ padding: "0.3rem 0.8rem" }}
+                      aria-expanded={foodReviewsOpen}
+                      onClick={async () => {
+                        const next = !foodReviewsOpen;
+                        setFoodReviewsOpen(next);
+                        if (next && foodReviews === null) {
+                          const r = await apiFetch(
+                            `/food/reviews?merchant_id=${encodeURIComponent(foodMerchant.id)}&limit=20`,
+                          );
+                          setFoodReviews(
+                            r.ok && Array.isArray(r.data?.reviews) ? r.data.reviews : [],
+                          );
+                        }
+                      }}
+                    >
+                      {t(foodReviewsOpen ? "order.foodReviewHide" : "order.foodReviewShow")}
+                    </button>
+                  </div>
+                  {foodReviewsOpen && (
+                    <div className="mrc-wizard-reviews">
+                      {foodReviews === null ? (
+                        <p className="sheet-hint">{t("order.foodLoading")}</p>
+                      ) : foodReviews.length === 0 ? (
+                        <p className="sheet-hint">{t("order.foodReviewEmpty")}</p>
+                      ) : (
+                        foodReviews.map((review) => (
+                          <div key={review.id} className="mrc-wizard-review">
+                            <p style={{ margin: 0, fontWeight: 800 }}>
+                              {review.customer_name || t("order.foodReviewCustomer")}{" "}
+                              <span className="mrc-star-on" aria-hidden="true">★</span>{" "}
+                              {Number(review.stars).toFixed(1)}
+                            </p>
+                            {review.comment && (
+                              <p style={{ margin: "0.25rem 0 0" }}>{review.comment}</p>
+                            )}
+                            {review.reply && (
+                              <div className="mrc-review-reply">
+                                <p style={{ margin: 0, fontWeight: 800, color: "#274BA7" }}>
+                                  {t("order.foodReviewReply")}
+                                </p>
+                                <p style={{ margin: "0.25rem 0 0" }}>{review.reply}</p>
+                              </div>
+                            )}
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+              {foodMerchant && foodPromos.length > 0 && (
+                <div className="mrc-promo-badges" aria-label={t("order.foodPromoDiscountRow")}>
+                  {foodPromos.map((pr) => (
+                    <span key={pr.id} className="mrc-promo-badge">
+                      {t("order.foodPromoBadge").replace("{percent}", String(pr.persen_diskon))}
+                      {" · "}{pr.nama}
+                      <small>
+                        {Number(pr.min_belanja) > 0
+                          ? ` · ${t("order.foodPromoTermsMin").replace("{amount}", rupiah(pr.min_belanja))}`
+                          : ""}
+                        {pr.maks_diskon != null
+                          ? ` · ${t("order.foodPromoTermsMax").replace("{amount}", rupiah(pr.maks_diskon))}`
+                          : ""}
+                      </small>
+                    </span>
+                  ))}
+                </div>
+              )}
               {foodMerchant && (
                 foodMenus.length === 0 ? (
                   <p className="sheet-hint">{t("order.foodMenuEmpty")}</p>
@@ -1859,7 +1997,27 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                 )
               )}
               {foodCartItems.length > 0 && (
-                <p className="wz-food-subtotal">{t("order.foodSubtotal")}: {rupiah(foodSubtotal)}</p>
+                <>
+                  <p className="wz-food-subtotal">{t("order.foodSubtotal")}: {rupiah(foodSubtotal)}</p>
+                  {foodPromoBest && (
+                    <>
+                      <p className="wz-food-subtotal">
+                        {t("order.foodPromoDiscountRow")}: −{rupiah(foodPromoDiscount)}
+                        {" · "}{rupiah(foodSubtotal - foodPromoDiscount)}
+                      </p>
+                      <p className="sheet-hint">
+                        {t("order.foodPromoApplied").replace("{name}", foodPromoBest.promo.nama)}
+                      </p>
+                    </>
+                  )}
+                  {foodPromoMinHint && (
+                    <p className="sheet-hint">
+                      {t("order.foodPromoMinHint")
+                        .replace("{amount}", rupiah(Number(foodPromoMinHint.min_belanja) - foodSubtotal))
+                        .replace("{name}", foodPromoMinHint.nama)}
+                    </p>
+                  )}
+                </>
               )}
               <div className="field">
                 <label htmlFor="qo-food-note">{t("dash.foodNote.label")}</label>

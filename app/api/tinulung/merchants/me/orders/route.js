@@ -1,8 +1,9 @@
-// GET /api/tinulung/merchants/me/orders — antrean order masuk warung
-// milik akun merchant yang sedang masuk (sesi MERCHANT, Batch C).
-// Query opsional: ?merchant_id= untuk satu outlet; tanpa itu semua
-// outlet milik sesi digabung (tiap order membawa merchant_id-nya).
-// Anti-IDOR: merchant_id bukan milik sesi -> 404. SUSPENDED tetap
+// GET /api/tinulung/merchants/me/orders — antrean order masuk outlet
+// yang bisa diakses akun merchant yang sedang masuk (sesi MERCHANT,
+// Batch C; Batch F: OWNER/MANAGER/STAFF outlet itu). Query opsional:
+// ?merchant_id= untuk satu outlet; tanpa itu semua outlet yang bisa
+// diakses sesi digabung (tiap order membawa merchant_id-nya).
+// Anti-IDOR: merchant_id tanpa akses sesi -> 404. SUSPENDED tetap
 // boleh melihat (hanya aksi yang dikunci).
 //
 // Sebelum membaca, order PENDING milik warung ini yang deadline
@@ -27,7 +28,7 @@ import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { requireMerchant } from "../../../../../lib/tinulung-auth.js";
 import { query, withTransaction } from "../../../../../lib/tinulung-db.js";
-import { listMerchantsForOwner } from "../../../../../lib/tinulung-merchant.js";
+import { listAccessibleMerchants } from "../../../../../lib/tinulung-merchant-access.js";
 import {
   serializeMerchantOrder,
   expireMerchantPending,
@@ -39,7 +40,7 @@ export async function GET(request) {
   if (auth.error) return auth.error;
   const merchantIdParam = new URL(request.url).searchParams.get("merchant_id");
   try {
-    const owned = await listMerchantsForOwner(auth.user.id);
+    const owned = await listAccessibleMerchants(auth.user);
     const selected = merchantIdParam
       ? owned.filter((m) => m.id === merchantIdParam)
       : owned;
@@ -108,6 +109,7 @@ export async function GET(request) {
         id: m.id,
         nama: m.nama ?? null,
         status: m.status ?? null,
+        access_role: m.access_role ?? null,
       })),
       pending,
       active,

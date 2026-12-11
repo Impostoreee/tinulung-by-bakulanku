@@ -9,6 +9,7 @@ import "./ui-profil.css";
 import "./ui-wizard.css";
 import "./ui-auth.css";
 import "./ui-trip.css";
+import "./ui-merchant.css"; // Pemilih outlet + peran staf portal merchant (Batch F) — terpisah supaya features.css tidak membesar.
 import { headers } from "next/headers";
 import AppShell from "./components/AppShell";
 import { getServerLang, getServerTheme } from "./lib/i18n/server";

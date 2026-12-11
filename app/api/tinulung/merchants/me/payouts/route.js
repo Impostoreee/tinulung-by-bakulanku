@@ -4,8 +4,10 @@
 //   ?merchant_id= satu outlet (tanpa itu outlet pertama/utama sesi)
 //   ?date=YYYY-MM-DD tanggal statement (bawaan kemarin Asia/Jakarta;
 //     tidak boleh masa depan)
-// Anti-IDOR: merchant_id bukan milik sesi -> 404. SUSPENDED tetap
-// boleh melihat (pencairannya tetap jalan). Nomor rekening hanya
+// KHUSUS OWNER (Batch F): MANAGER/STAFF outlet itu ditolak 403,
+// outlet tanpa akses 404. Tanpa merchant_id dipakai outlet pertama
+// MILIK sesi. SUSPENDED tetap boleh melihat (pencairannya tetap
+// jalan). Nomor rekening hanya
 // tampil tersamar (account_number_masked), tidak pernah penuh.
 //
 // Respons (getMerchantPayoutSummary):
@@ -24,7 +26,7 @@ import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { requireMerchant } from "../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../lib/tinulung-db.js";
-import { listMerchantsForOwner } from "../../../../../lib/tinulung-merchant.js";
+import { listAccessibleMerchants } from "../../../../../lib/tinulung-merchant-access.js";
 import {
   getMerchantPayoutSummary,
   isValidDateStr,
@@ -50,10 +52,16 @@ export async function GET(request) {
     );
   }
   try {
-    const owned = await listMerchantsForOwner(auth.user.id);
+    const accessible = await listAccessibleMerchants(auth.user);
+    const owned = accessible.filter((m) => m.access_role === "OWNER");
     const merchant = merchantIdParam
       ? owned.find((m) => m.id === merchantIdParam)
       : owned[0];
+    if (!merchant && accessible.length > 0 && (merchantIdParam
+      ? accessible.some((m) => m.id === merchantIdParam)
+      : owned.length === 0)) {
+      return fail(serverErr(lang, "srv.merchant.role_forbidden"), 403, "MERCHANT_ROLE_FORBIDDEN");
+    }
     if (merchantIdParam && !merchant) {
       return fail(serverErr(lang, "srv.merchant.not_found"), 404, "NOT_FOUND");
     }

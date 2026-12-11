@@ -591,6 +591,8 @@ export async function buildMerchantStatement(
     `/*mp:statement-orders*/ SELECT o.id, o.payment_method,
             o.merchant_food_total, o.merchant_commission_percent,
             o.merchant_commission_amount, o.merchant_net_amount,
+            o.merchant_promo_id, o.merchant_discount_amount,
+            o.merchant_food_total_before_discount,
             o.fare_snapshot, o.created_at, o.updated_at,
             COALESCE(led.credited_amount, 0)::bigint AS credited_amount,
             led.credited_at,
@@ -624,7 +626,12 @@ export async function buildMerchantStatement(
     const cash = isCashMethod(row.payment_method);
     return {
       order_id: row.id,
+      // food_total = dibayar pelanggan sesudah diskon warung (dasar
+      // komisi); sebelum diskon + diskonnya untuk statement fase 3.
       food_total: money ? money.foodTotal : 0,
+      food_total_before_discount: money ? money.foodTotalBeforeDiscount : 0,
+      discount_amount: money ? money.discountAmount : 0,
+      merchant_promo_id: money ? money.promoId : null,
       commission_percent: money ? money.commissionPercent : null,
       commission_amount: money ? money.commissionAmount : 0,
       net_amount: money ? money.netAmount : 0,
@@ -637,6 +644,10 @@ export async function buildMerchantStatement(
   const totals = {
     orders: orders.length,
     food_total: orders.reduce((s, o) => s + o.food_total, 0),
+    food_total_before_discount: orders.reduce(
+      (s, o) => s + o.food_total_before_discount, 0,
+    ),
+    discount_amount: orders.reduce((s, o) => s + o.discount_amount, 0),
     commission_amount: orders.reduce((s, o) => s + o.commission_amount, 0),
     net_total: orders.reduce((s, o) => s + o.net_amount, 0),
     cash_net: orders

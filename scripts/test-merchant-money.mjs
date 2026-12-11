@@ -189,8 +189,10 @@ cek("persen kosong -> bawaan 10", merchantMoneySnapshot({ foodTotal: 50000 }).co
     merchant_commission_amount: null, merchant_net_amount: null,
   });
   lama.fare_snapshot = { total: 12000, app_fee: 2000, food_order: { merchant_id: MERCHANT, merchant_nama: "Warung Uji", items: [], total: 50000, note: null }, promo: null };
+  // Batch F Fase 2: field promo aditif (sebelum diskon/diskon/promo
+  // id); order lama tanpa promo -> sebelum = total, diskon 0.
   cek("order lama turunan snapshot", orderMerchantMoney(lama),
-    { merchantId: MERCHANT, foodTotal: 50000, commissionPercent: 10, commissionAmount: 5000, netAmount: 45000 });
+    { merchantId: MERCHANT, foodTotal: 50000, commissionPercent: 10, commissionAmount: 5000, netAmount: 45000, foodTotalBeforeDiscount: 50000, discountAmount: 0, promoId: null });
   const client = fakeClient();
   seedHold(client, lama);
   await settleOrderPayment(client, lama);
@@ -256,8 +258,10 @@ cek("persen kosong -> bawaan 10", merchantMoneySnapshot({ foodTotal: 50000 }).co
   const teks = JSON.stringify(pub);
   cek("publik tanpa commission", teks.includes("commission"), false);
   cek("publik tanpa net_amount", teks.includes("net_amount"), false);
+  // Batch F Fase 2: total_before_discount + merchant_promo (yang
+  // dilihat pelanggan) ikut publik; komisi/bersih tetap tidak.
   cek("publik food_order kunci", Object.keys(pub.food_order).sort(),
-    ["items", "merchant_nama", "note", "total"]);
+    ["items", "merchant_nama", "merchant_promo", "note", "total", "total_before_discount"]);
 }
 
 console.log(gagal === 0 ? "\nSEMUA UJI LULUS" : `\n${gagal} UJI GAGAL`);

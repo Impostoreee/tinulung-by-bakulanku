@@ -1,7 +1,9 @@
-// POST /api/tinulung/merchants/me/menus — pemilik menambah menu ke
-// outletnya sendiri (Batch B). Body { merchant_id, nama, harga,
-// kategori?, deskripsi?, tersedia?, urutan? } -> 201 { menu }.
-// Anti-IDOR: merchant_id bukan milik sesi -> 404. Outlet SUSPENDED
+// POST /api/tinulung/merchants/me/menus — tambah menu ke outlet
+// (Batch B; Batch F: MANAGER+ — STAFF hanya tersedia/habis lewat
+// PATCH menus/[id]). Body { merchant_id?, nama, harga, kategori?,
+// deskripsi?, tersedia?, urutan? } -> 201 { menu }. merchant_id
+// kosong = outlet pertama yang bisa diakses. Anti-IDOR: outlet
+// tanpa akses -> 404, peran kurang -> 403. Outlet SUSPENDED
 // ditolak 403. Foto menu diunggah terpisah lewat
 // PUT /api/tinulung/food/menus/[id]/photo.
 import { ok, fail, readJson, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
@@ -11,9 +13,9 @@ import { requireMerchant } from "../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../lib/tinulung-db.js";
 import {
   serializeMenu,
-  getOwnedMerchant,
   validateMenuInput,
 } from "../../../../../lib/tinulung-merchant.js";
+import { requireMerchantPermission } from "../../../../../lib/tinulung-merchant-access.js";
 
 export async function POST(request) {
   const lang = await getServerLang();
@@ -21,18 +23,16 @@ export async function POST(request) {
   if (auth.error) return auth.error;
   const body = await readJson(request);
   const merchantId = String(body.merchant_id ?? "").trim();
-  if (!merchantId) {
-    return fail(serverErr(lang, "srv.food.merchant_required"), 400, "INVALID_BODY");
-  }
   const check = validateMenuInput(body);
   if (check.error) {
     return fail(serverErr(lang, check.error.key), check.error.status, check.error.code);
   }
   try {
-    const owned = await getOwnedMerchant(merchantId, auth.user.id);
-    if (!owned) {
-      return fail(serverErr(lang, "srv.merchant.not_found"), 404, "NOT_FOUND");
-    }
+    const access = await requireMerchantPermission(
+      auth.user, merchantId || null, "menu.manage", { lang },
+    );
+    if (access.error) return access.error;
+    const owned = access.merchant;
     if (owned.status === "SUSPENDED") {
       return fail(serverErr(lang, "srv.merchant.suspended_locked"), 403, "SUSPENDED");
     }

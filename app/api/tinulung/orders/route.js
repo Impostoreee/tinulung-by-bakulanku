@@ -24,6 +24,13 @@ import { validatePromoForUser, recordPromoRedemption } from "../../../lib/tinulu
 import { tampilKePelanggan } from "../../../lib/tinulung-merchant-hours.js";
 import { merchantRespondDeadline } from "../../../lib/tinulung-merchant-orders.js";
 import { merchantMoneySnapshot } from "../../../lib/tinulung-merchant-money.js";
+import {
+  getMerchantPromoById,
+  isMerchantPromoLive,
+  merchantPromoDiscount,
+  merchantPromoSnapshot,
+  claimMerchantPromoQuota,
+} from "../../../lib/tinulung-merchant-promo.js";
 import { notifyMerchantNewOrder } from "../../../lib/tinulung-push.js";
 
 const PAYMENT_METHODS = ["Tunai", "QRIS", "Saldo"];
@@ -180,7 +187,37 @@ export async function POST(request) {
         return fail(serverErr(lang, "srv.food.note_too_long"), 400, "INVALID_BODY");
       }
     }
-    foodOrder = { merchant_id: merchantId, items, note: foodNote };
+    // Promo warung yang dilihat pelanggan di wizard (Batch F Fase
+    // 2): wizard menerapkan otomatis promo terbaik yang memenuhi
+    // min dan mengirim id + diskon pratinjaunya. Keduanya TIDAK
+    // dipercaya sebagai angka — server menghitung ulang dari DB
+    // dan menolak 409 PROMO_UNAVAILABLE bila promo sudah tidak
+    // berlaku atau diskonnya berubah (harga tidak berubah
+    // diam-diam). Tanpa merchant_promo_id = tanpa promo warung.
+    const merchantPromoId =
+      rawFoodOrder.merchant_promo_id != null &&
+      String(rawFoodOrder.merchant_promo_id).trim() !== ""
+        ? String(rawFoodOrder.merchant_promo_id).trim()
+        : null;
+    const merchantPromoDiscountExpected =
+      rawFoodOrder.merchant_promo_discount != null &&
+      rawFoodOrder.merchant_promo_discount !== ""
+        ? Math.round(Number(rawFoodOrder.merchant_promo_discount))
+        : null;
+    if (
+      merchantPromoDiscountExpected != null &&
+      (!Number.isFinite(merchantPromoDiscountExpected) ||
+        merchantPromoDiscountExpected < 0)
+    ) {
+      return fail(serverErr(lang, "srv.food.merchant_promo_unavailable"), 409, "PROMO_UNAVAILABLE");
+    }
+    foodOrder = {
+      merchant_id: merchantId,
+      items,
+      note: foodNote,
+      merchant_promo_id: merchantPromoId,
+      merchant_promo_discount: merchantPromoDiscountExpected,
+    };
   }
   const durationMin = body.duration_min != null ? Math.max(1, Math.round(Number(body.duration_min))) : null;
 
@@ -228,7 +265,13 @@ export async function POST(request) {
   // NO_TARIFF tetap didahulukan bila tarif belum aktif. Order
   // terjadwal dinilai pada jam terjadwalnya (warung yang sekarang
   // tutup tapi buka pada jam itu boleh dipesan terjadwal).
+  // foodTotal = total makanan DIBAYAR pelanggan SESUDAH diskon
+  // warung (dasar komisi + bagian total_fare). Sebelum diskon +
+  // diskonnya disimpan terpisah di snapshot (migrasi 040).
   let foodTotal = 0;
+  let foodTotalBeforeDiscount = 0;
+  let merchantDiscount = 0;
+  let merchantPromo = null;
   let merchantOwnerUserId = null;
   // Snapshot uang merchant (Batch D): persen komisi merchant saat order
   // dibuat + komisi/bersih dari total makanan. Null untuk non-food.
@@ -281,11 +324,48 @@ export async function POST(request) {
         subtotal: Number(menu.harga) * it.qty,
       });
     }
-    foodTotal = pricedItems.reduce((s, it) => s + it.subtotal, 0);
+    foodTotalBeforeDiscount = pricedItems.reduce((s, it) => s + it.subtotal, 0);
     merchantOwnerUserId = merchant.owner_user_id ?? null;
-    // Komisi merchant (Batch D): persen dari baris merchant SAAT INI
-    // (bawaan 10), komisi = round(total makanan x persen), bersih =
-    // total - komisi. Voucher ongkir tidak mengubah dasar ini.
+    // Promo warung (Batch F Fase 2): nilai promo yang diharapkan
+    // pelanggan terhadap DB SAAT INI. Harus milik warung ini, sedang
+    // berlaku (aktif + periode + kuota), memenuhi min belanja, dan
+    // diskon hitungan server sama dengan pratinjau wizard. Gagal
+    // salah satu -> 409 PROMO_UNAVAILABLE, order tidak dibuat
+    // (pelanggan memuat ulang + memesan lagi dengan harga terlihat).
+    // Klaim kuota atomiknya di dalam transaksi insert di bawah;
+    // pra-cek ini hanya pesan cepat + snapshot awal. Order
+    // terjadwal dinilai + kuotanya diklaim saat order DIBUAT (harga
+    // terkunci seperti tarif), bukan pada jam terjadwalnya.
+    if (foodOrder.merchant_promo_id) {
+      const promoRow = await getMerchantPromoById(
+        query,
+        foodOrder.merchant_promo_id,
+      );
+      const discount = promoRow
+        ? merchantPromoDiscount(promoRow, foodTotalBeforeDiscount)
+        : 0;
+      if (
+        !promoRow ||
+        String(promoRow.merchant_id) !== String(merchant.id) ||
+        !isMerchantPromoLive(promoRow) ||
+        discount <= 0 ||
+        (foodOrder.merchant_promo_discount != null &&
+          foodOrder.merchant_promo_discount !== discount)
+      ) {
+        return fail(
+          serverErr(lang, "srv.food.merchant_promo_unavailable"),
+          409,
+          "PROMO_UNAVAILABLE",
+        );
+      }
+      merchantPromo = promoRow;
+      merchantDiscount = discount;
+    }
+    foodTotal = foodTotalBeforeDiscount - merchantDiscount;
+    // Komisi merchant (Batch D + promo Fase 2): persen dari baris
+    // merchant SAAT INI (bawaan 10), komisi = round(total makanan
+    // SESUDAH diskon warung x persen), bersih = sesudah diskon -
+    // komisi. Voucher ongkir tidak mengubah dasar ini.
     // Disimpan di kolom orders merchant_* (migrasi 037) + di
     // fare_snapshot.food_order untuk audit; TIDAK ditampilkan ke
     // pelanggan (serializeOrder hanya mengirim nama/items/total/note).
@@ -297,7 +377,11 @@ export async function POST(request) {
       merchant_id: mRows[0].id,
       merchant_nama: mRows[0].nama,
       items: pricedItems,
+      // total = DIBAYAR pelanggan sesudah diskon warung (arti lama
+      // dipertahankan); sebelum diskon + promo snapshot di bawah.
       total: foodTotal,
+      total_before_discount: foodTotalBeforeDiscount,
+      merchant_promo: merchantPromoSnapshot(merchantPromo, merchantDiscount),
       note: foodOrder.note ?? null,
       commission_percent: merchantMoney.commissionPercent,
       commission_amount: merchantMoney.commissionAmount,
@@ -362,8 +446,10 @@ export async function POST(request) {
     // (commission_percent/commission_amount/net_amount) ikut di
     // food_order + kolom orders merchant_* (Batch D, migrasi 037);
     // potongannya diterapkan saat COMPLETED oleh settleOrderPayment.
-    // Total makanan tetap harga penuh yang dibayar pelanggan, dan
-    // komisi/bersih tidak pernah dikirim ke pelanggan.
+    // food_order.total = yang dibayar pelanggan untuk makanan
+    // SESUDAH diskon warung (promo Fase 2 di food_order.
+    // merchant_promo + total_before_discount); komisi/bersih tidak
+    // pernah dikirim ke pelanggan.
     food_order: foodOrder,
     promo: promoApplied
       ? {
@@ -390,8 +476,10 @@ export async function POST(request) {
           guest_name, guest_phone, scheduled_at, stops,
           merchant_id, merchant_status, merchant_respond_deadline,
           merchant_food_total, merchant_commission_percent,
-          merchant_commission_amount, merchant_net_amount)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,1,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32)
+          merchant_commission_amount, merchant_net_amount,
+          merchant_promo_id, merchant_discount_amount,
+          merchant_food_total_before_discount)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,1,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35)
        RETURNING *`,
       [
         customer.id,
@@ -433,6 +521,12 @@ export async function POST(request) {
         merchantMoney ? merchantMoney.commissionPercent : null,
         merchantMoney ? merchantMoney.commissionAmount : null,
         merchantMoney ? merchantMoney.netAmount : null,
+        // Batch F Fase 2 (migrasi 040): promo warung + diskon +
+        // total sebelum diskon. Order T-Food tanpa promo: promo
+        // NULL, diskon 0, sebelum = total dibayar. Non-food NULL.
+        merchantPromo ? merchantPromo.id : null,
+        isFood ? merchantDiscount : null,
+        isFood ? foodTotalBeforeDiscount : null,
       ],
     );
     return rows[0];
@@ -441,46 +535,68 @@ export async function POST(request) {
   try {
     let order;
     const needsCharge = paymentMethod === "Saldo";
-    if (promoApplied) {
-      // Jalur voucher: kunci baris user, cek ulang kelayakan, sisip
-      // order + catat pemakaian dalam SATU transaksi. Gagal di mana
-      // pun -> rollback, order tidak dibuat dan pemakaian tidak tercatat.
-      // Saldo: potong di awal dalam transaksi yang sama (chargeOrderAtBooking).
+    if (promoApplied || needsCharge || merchantPromo) {
+      // Satu transaksi untuk kombinasi apa pun dari: voucher ongkir
+      // (kunci baris user + cek ulang + catat pemakaian), Saldo
+      // (potong di awal), dan promo warung (klaim kuota atomik).
+      // Gagal di mana pun -> rollback: order tidak dibuat, kuota/
+      // voucher tidak terpakai, saldo tidak terpotong.
       order = await withTransaction(async (client) => {
-        await client.query("SELECT id FROM tinulung_users WHERE id = $1 FOR UPDATE", [customer.id]);
-        const recheck = await validatePromoForUser(
-          (text, params) => client.query(text, params),
-          { userId: customer.id, promoId, serviceKey, totalFare: fare.total },
-        );
-        if (!recheck.ok) {
-          const err = new Error(recheck.error);
-          err.code = recheck.code;
-          err.status = recheck.status;
-          throw err;
+        const q = (text, params) => client.query(text, params);
+        let finalVoucherDiscount = null;
+        if (promoApplied || needsCharge) {
+          await client.query("SELECT id FROM tinulung_users WHERE id = $1 FOR UPDATE", [customer.id]);
         }
-        // Cek ulang kelayakan (pemakaian/batas bisa berubah sejak
-        // pra-cek). Diskonnya deterministik dari (voucher, tarif),
-        // jadi sama dengan pra-cek — yang dicek ulang hanya
-        // kelayakannya, bukan angkanya.
-        const finalDiscount = calculateDiscount(recheck.promo, fare.total);
-        const inserted = await insertOrder((text, params) => client.query(text, params));
-        await recordPromoRedemption(client, {
-          userId: customer.id,
-          promoId,
-          orderId: inserted.id,
-          discountAmount: finalDiscount.discount,
-        });
+        if (promoApplied) {
+          const recheck = await validatePromoForUser(q, {
+            userId: customer.id,
+            promoId,
+            serviceKey,
+            totalFare: fare.total,
+          });
+          if (!recheck.ok) {
+            const err = new Error(recheck.error);
+            err.code = recheck.code;
+            err.status = recheck.status;
+            throw err;
+          }
+          // Diskon voucher deterministik dari (voucher, tarif) —
+          // yang dicek ulang hanya kelayakannya, bukan angkanya.
+          finalVoucherDiscount = calculateDiscount(recheck.promo, fare.total).discount;
+        }
+        if (merchantPromo) {
+          // Klaim kuota atomik + syarat final dari baris terbaru:
+          // promo dinonaktifkan/kedaluwarsa/kuota habis sejak
+          // pra-cek, atau syaratnya berubah sampai diskonnya beda
+          // dari pratinjau pelanggan -> 409, rollback (kuota yang
+          // sempat naik ikut batal).
+          const claimed = await claimMerchantPromoQuota(q, merchantPromo.id);
+          const claimedDiscount = claimed
+            ? merchantPromoDiscount(claimed, foodTotalBeforeDiscount)
+            : 0;
+          if (
+            !claimed ||
+            String(claimed.merchant_id) !== String(foodOrder.merchant_id) ||
+            claimedDiscount !== merchantDiscount
+          ) {
+            const err = new Error(
+              serverErr(lang, "srv.food.merchant_promo_unavailable"),
+            );
+            err.code = "PROMO_UNAVAILABLE";
+            err.status = 409;
+            throw err;
+          }
+        }
+        const inserted = await insertOrder(q);
+        if (promoApplied) {
+          await recordPromoRedemption(client, {
+            userId: customer.id,
+            promoId,
+            orderId: inserted.id,
+            discountAmount: finalVoucherDiscount,
+          });
+        }
         if (needsCharge) await chargeOrderAtBooking(client, inserted, customer.id, totalFare, goodsHold);
-        return inserted;
-      });
-    } else if (needsCharge) {
-      // Jalur Saldo tanpa voucher: kunci baris user + sisip order +
-      // potong di awal dalam SATU transaksi (saldo tidak cukup ->
-      // rollback, order tidak dibuat).
-      order = await withTransaction(async (client) => {
-        await client.query("SELECT id FROM tinulung_users WHERE id = $1 FOR UPDATE", [customer.id]);
-        const inserted = await insertOrder((text, params) => client.query(text, params));
-        await chargeOrderAtBooking(client, inserted, customer.id, totalFare, goodsHold);
         return inserted;
       });
     } else {
@@ -498,14 +614,16 @@ export async function POST(request) {
           ? `Order dibuat (voucher ${promoApplied.title}, diskon Rp${promoApplied.discount_amount.toLocaleString("id-ID")}).`
           : "Order dibuat.",
     }).catch(() => {});
-    // Batch C: kabari pemilik warung ada order masuk (best-effort,
-    // di luar transaksi — push gagal tidak menggagalkan order).
-    // Order terjadwal juga dikirim sekarang, isinya menyebut jadwal
-    // + kapan jendela respons dibuka. Merchant buatan admin tanpa
-    // akun portal (owner_user_id NULL) tidak punya penerima push.
-    if (isFood && merchantOwnerUserId) {
+    // Batch C+F: kabari pemilik + staf aktif warung ada order masuk
+    // (best-effort, di luar transaksi — push gagal tidak
+    // menggagalkan order). Order terjadwal juga dikirim sekarang,
+    // isinya menyebut jadwal + kapan jendela respons dibuka.
+    // Merchant buatan admin tanpa akun portal (owner_user_id NULL)
+    // tetap bisa punya staf penerima push.
+    if (isFood && (merchantOwnerUserId || order.merchant_id)) {
       await notifyMerchantNewOrder({
         ownerUserId: merchantOwnerUserId,
+        merchantId: order.merchant_id ?? null,
         order,
       }).catch(() => {});
     }
@@ -521,6 +639,9 @@ export async function POST(request) {
         402,
         "INSUFFICIENT_BALANCE",
       );
+    }
+    if (err && err.code === "PROMO_UNAVAILABLE") {
+      return fail(err.message, 409, "PROMO_UNAVAILABLE");
     }
     if (
       err &&

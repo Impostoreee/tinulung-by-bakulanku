@@ -3,7 +3,9 @@
 // { identifier, password } — identifier = email ATAU nomor HP.
 // Syarat: akun berperan MERCHANT, punya password_hash, nomor HP
 // sudah terverifikasi (phone_verified — true sejak pendaftaran
-// merchant yang mewajibkan OTP REGISTRATION), dan punya outlet.
+// merchant yang mewajibkan OTP REGISTRATION / masuk OTP pertama
+// staf), dan punya akses outlet (pemilik atau staf, Batch F).
+// Staf undangan pemilik tidak punya kata sandi awal — masuk OTP.
 // Gagal kredensial selalu generik (anti-enumerasi). Berhasil ->
 // sesi MERCHANT + { user, merchant } (outlet pertama).
 import { ok, fail, readJson, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
@@ -17,10 +19,8 @@ import {
   verifyPassword,
 } from "../../../../lib/tinulung-auth.js";
 import { findUserByIdentifier } from "../../../../lib/tinulung-password-reset.js";
-import {
-  serializeMerchant,
-  getFirstMerchantForOwner,
-} from "../../../../lib/tinulung-merchant.js";
+import { serializeMerchant } from "../../../../lib/tinulung-merchant.js";
+import { getFirstAccessibleMerchant } from "../../../../lib/tinulung-merchant-access.js";
 
 export async function POST(request) {
   const lang = await getServerLang();
@@ -41,7 +41,7 @@ export async function POST(request) {
     ) {
       return fail(serverErr(lang, "srv.merchant.signin_failed"), 401, "INVALID_CREDENTIALS");
     }
-    const merchant = await getFirstMerchantForOwner(user.id);
+    const merchant = await getFirstAccessibleMerchant(user);
     if (!merchant) {
       return fail(serverErr(lang, "srv.merchant.not_linked"), 403, "MERCHANT_NOT_LINKED");
     }
@@ -54,7 +54,7 @@ export async function POST(request) {
     });
     const res = ok({
       user: publicUser(user),
-      merchant: serializeMerchant(merchant),
+      merchant: serializeMerchant(merchant, { accessRole: merchant.access_role }),
       message: serverErr(lang, "srv.auth.signin_ok"),
     });
     return attachSessionCookies(res, tokens);

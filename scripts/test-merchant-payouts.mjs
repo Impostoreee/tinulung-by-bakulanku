@@ -472,8 +472,11 @@ cek("cutoff period_end 2026-12-10", cutoffForPeriodEnd("2026-12-10"), "2026-12-1
   const before = await buildMerchantStatement(c, {
     merchantId: m.id, periodEnd: "2026-12-10",
   });
+  // Batch F Fase 2: totals statement membawa sebelum diskon +
+  // diskon warung (0 untuk order tanpa promo).
   cek("statement sebelum generate: totals", before.totals, {
-    orders: 3, food_total: 100000, commission_amount: 10000,
+    orders: 3, food_total: 100000, food_total_before_discount: 100000,
+    discount_amount: 0, commission_amount: 10000,
     net_total: 90000, cash_net: 18000, credited_net: 45000,
     payout_amount: 0, held_amount: 45000,
   });
