@@ -305,6 +305,7 @@ export const driverDict = {
     "drv.home.mapDark": "Peta gelap",
     "drv.home.mapLight": "Peta terang",
     "drv.home.recenter": "Ke lokasiku",
+    "drv.home.sosBtn": "Darurat (SOS)",
     "drv.home.noGpsMap": "Lokasi belum tersedia — peta menampilkan Madiun.",
 
     // Tab Pesan di home driver (11 Des 2026): daftar percakapan
@@ -849,6 +850,7 @@ export const driverDict = {
     "drv.home.mapDark": "Dark map",
     "drv.home.mapLight": "Light map",
     "drv.home.recenter": "My location",
+    "drv.home.sosBtn": "Emergency (SOS)",
     "drv.home.noGpsMap": "Location unavailable — map shows Madiun.",
 
     "drv.chat.title": "Messages",

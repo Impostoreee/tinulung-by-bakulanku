@@ -10,6 +10,7 @@ import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
 import FreshnessBadge from "../../components/FreshnessBadge";
 import OrderChat from "../../components/OrderChat";
+import SosButton from "../../components/SosButton";
 import DriverOfferCard from "../../components/DriverOfferCard";
 import DriverPushSettings from "../../components/DriverPushSettings";
 import PayoutSection from "./PayoutSection";
@@ -815,6 +816,22 @@ export default function DriverDashboard() {
                   <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
                 </svg>
               </button>
+              {/* Tombol SOS driver (Paket 2, 11 Des 2026): cermin tombol SOS
+                  merah pelanggan di DriverTracker — bulat merah di peta,
+                  menggulir ke SosButton di sheet bawah. SosButton yang
+                  sama dipakai pelanggan: minta konfirmasi dulu, lalu
+                  kirim GPS + order_id ke POST /api/tinulung/sos;
+                  identitas DRIVER diambil server dari sesi. */}
+              <button
+                type="button"
+                className="drv-round"
+                onClick={() => document.getElementById("drv-sos")?.scrollIntoView({ behavior: "smooth", block: "center" })}
+                aria-label={td("drv.home.sosBtn")}
+                title={td("drv.home.sosBtn")}
+                style={{ background: "#dc2626", color: "#fff", fontSize: "0.8rem", fontWeight: 800, letterSpacing: "0.02em" }}
+              >
+                SOS
+              </button>
             </div>
             {!gps && <p className="drv-map-note">{td("drv.home.noGpsMap")}</p>}
           </div>
@@ -841,6 +858,12 @@ export default function DriverDashboard() {
                     <OrderChat orderId={activeOrder.id} role="driver" />
                   </div>
                 )}
+                {/* SOS driver saat trip (Paket 2): komponen yang sama
+                    seperti pelanggan — konfirmasi dulu, lalu kirim GPS
+                    driver + order_id ke POST /api/tinulung/sos. */}
+                <div id="drv-sos" style={{ marginTop: "1rem" }}>
+                  <SosButton orderId={activeOrder.id} role="driver" lat={gps?.lat ?? null} lon={gps?.lng ?? null} />
+                </div>
               </div>
             ) : (
               <div className="drv-status">
@@ -874,6 +897,12 @@ export default function DriverDashboard() {
                 {tripActive && (
                   <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{td("drv.dash.gpsAuto")}</p>
                 )}
+                {/* SOS driver tanpa trip (Paket 2): darurat bisa terjadi
+                    saat menunggu order — order_id null, GPS driver tetap
+                    terkirim ke POST /api/tinulung/sos. */}
+                <div id="drv-sos" style={{ marginTop: "1rem" }}>
+                  <SosButton orderId={null} role="driver" lat={gps?.lat ?? null} lon={gps?.lng ?? null} />
+                </div>
               </div>
             )}
           </div>
