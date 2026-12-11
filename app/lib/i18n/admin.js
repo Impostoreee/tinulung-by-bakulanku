@@ -273,6 +273,18 @@ export const adminDict = {
       "Tangguhkan (suspend) driver {name}? Driver tidak bisa menerima order sampai diaktifkan lagi.",
     "adm.drv.suspendBtn": "Tangguhkan driver",
     "adm.drv.suspended": "ditangguhkan.",
+    // Ubah kelas kendaraan driver (Paket 4, 11 Des 2026): admin saja.
+    // Opsi mengikuti jenis kendaraan driver (MOBIL: Biasa/XL;
+    // MOTOR: standar/Comfort; jenis lain hanya standar).
+    "adm.drv.categoryLabel": "Kelas kendaraan",
+    "adm.drv.catCarStandard": "Mobil Biasa",
+    "adm.drv.catCarXl": "Mobil XL",
+    "adm.drv.catMotorStandard": "Motor standar",
+    "adm.drv.catMotorComfort": "Motor besar (Comfort)",
+    "adm.drv.catStandard": "Standar",
+    "adm.drv.catSave": "Simpan kelas",
+    "adm.drv.catSaved": "Kelas kendaraan diperbarui — berlaku untuk dispatch berikutnya.",
+    "adm.drv.catUnchanged": "Kelas tidak berubah.",
     "adm.drv.notAllApproved":
       "Belum semua dokumen wajib APPROVED — driver belum bisa menerima order (dispatch mensyaratkan kelima dokumen wajib disetujui).",
     "adm.drv.oldVersions":
@@ -614,6 +626,18 @@ export const adminDict = {
       "Suspend driver {name}? The driver cannot accept orders until reactivated.",
     "adm.drv.suspendBtn": "Suspend driver",
     "adm.drv.suspended": "suspended.",
+    // Change a driver's vehicle class (Package 4, 11 Dec 2026): admin only.
+    // Options follow the driver's vehicle type (car: Standard/XL;
+    // motorbike: standard/Comfort; other types standard only).
+    "adm.drv.categoryLabel": "Vehicle class",
+    "adm.drv.catCarStandard": "Standard car",
+    "adm.drv.catCarXl": "XL car",
+    "adm.drv.catMotorStandard": "Standard motorbike",
+    "adm.drv.catMotorComfort": "Big motorbike (Comfort)",
+    "adm.drv.catStandard": "Standard",
+    "adm.drv.catSave": "Save class",
+    "adm.drv.catSaved": "Vehicle class updated — applies to the next dispatch.",
+    "adm.drv.catUnchanged": "Class unchanged.",
     "adm.drv.notAllApproved":
       "Not all required documents are APPROVED yet — the driver cannot accept orders yet (dispatch requires all five required documents to be approved).",
     "adm.drv.oldVersions":

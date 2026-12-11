@@ -26,6 +26,11 @@ import { tAdmin } from "../../lib/i18n/admin";
 //   POST /admin/drivers/[id]/suspend — tangguhkan driver (aksi
 //        per-driver yang masih berlaku; SUSPENDED tidak dibuka oleh
 //        turunan dokumen).
+//   POST /admin/drivers/[id]/category { vehicle_category } — ubah
+//        kelas kendaraan driver yang sudah terdaftar (Paket 4,
+//        11 Des 2026; admin saja — driver tidak bisa mengubah kelas
+//        sendiri dari Edit Profil). Validasi server: xl hanya MOBIL,
+//        comfort hanya MOTOR. Berlaku untuk dispatch berikutnya.
 // Aksi approve/reject PER DRIVER yang lama sudah deprecated di API
 // (approve menolak bila dokumen belum lengkap) dan tidak lagi dipakai
 // halaman ini.
@@ -51,6 +56,7 @@ function DriversBody({ pin }) {
   const [apiDown, setApiDown] = useState(false);
   const [busy, setBusy] = useState("");
   const [rejectReason, setRejectReason] = useState({});
+  const [catValue, setCatValue] = useState({});
   const [msg, setMsg] = useState("");
 
   // Label status dokumen/driver (PENDING/APPROVED/REJECTED/EXPIRED/
@@ -170,6 +176,79 @@ function DriversBody({ pin }) {
     else setMsg(`${t("adm.common.failed")}: ${r.error === "unavailable" ? t("adm.common.unavailable") : r.error}`);
   }
 
+  // Label kelas kendaraan driver (MOBIL: Biasa/XL; MOTOR: standar/
+  // Comfort; jenis lain hanya standar) + opsi ubahnya. Opsi hanya
+  // ada untuk MOBIL/MOTOR — jenis lain tidak punya kelas lain.
+  const categoryLabel = (d) => {
+    if (d.vehicle_type === "MOBIL") return d.vehicle_category === "xl" ? t("adm.drv.catCarXl") : t("adm.drv.catCarStandard");
+    if (d.vehicle_type === "MOTOR") return d.vehicle_category === "comfort" ? t("adm.drv.catMotorComfort") : t("adm.drv.catMotorStandard");
+    return t("adm.drv.catStandard");
+  };
+
+  const categoryOptions = (d) => {
+    if (d.vehicle_type === "MOBIL") return [
+      { value: "standard", label: t("adm.drv.catCarStandard") },
+      { value: "xl", label: t("adm.drv.catCarXl") },
+    ];
+    if (d.vehicle_type === "MOTOR") return [
+      { value: "standard", label: t("adm.drv.catMotorStandard") },
+      { value: "comfort", label: t("adm.drv.catMotorComfort") },
+    ];
+    return null;
+  };
+
+  async function saveCategory(driverId) {
+    const d = drivers.find((x) => x.id === driverId);
+    if (!d) return;
+    const current = d.vehicle_category ?? "standard";
+    const next = catValue[driverId] ?? current;
+    if (next === current) {
+      setMsg(t("adm.drv.catUnchanged"));
+      return;
+    }
+    setBusy(`${driverId}-category`);
+    setMsg("");
+    const r = await apiFetch(`/admin/drivers/${driverId}/category`, {
+      method: "POST", pin, body: { vehicle_category: next },
+    });
+    setBusy("");
+    if (r.ok) {
+      const updated = r.data?.driver;
+      if (updated) setDrivers((prev) => prev.map((x) => (x.id === driverId ? { ...x, vehicle_category: updated.vehicle_category } : x)));
+      setCatValue((m) => { const n = { ...m }; delete n[driverId]; return n; });
+      setMsg(`${d.name || driverId}: ${t("adm.drv.catSaved")}`);
+    } else {
+      setMsg(`${t("adm.common.failed")}: ${r.error === "unavailable" ? t("adm.common.unavailable") : r.error}`);
+    }
+  }
+
+  function renderCategoryControl(d) {
+    const options = categoryOptions(d);
+    if (!options) return null;
+    const current = d.vehicle_category ?? "standard";
+    const value = catValue[d.id] ?? current;
+    return (
+      <span style={{ display: "inline-flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
+        <label style={{ fontSize: "0.9rem" }}>{t("adm.drv.categoryLabel")}</label>
+        <select
+          value={value}
+          onChange={(e) => setCatValue((m) => ({ ...m, [d.id]: e.target.value }))}
+          style={{ maxWidth: 220 }}
+          disabled={busy === `${d.id}-category`}
+        >
+          {options.map((o) => (<option key={o.value} value={o.value}>{o.label}</option>))}
+        </select>
+        <button
+          type="button" className="btn"
+          disabled={busy === `${d.id}-category` || value === current}
+          onClick={() => saveCategory(d.id)}
+        >
+          {busy === `${d.id}-category` ? t("adm.common.saving") : t("adm.drv.catSave")}
+        </button>
+      </span>
+    );
+  }
+
   return (
     <>
       <h1>{t("adm.drv.title")}</h1>
@@ -200,13 +279,14 @@ function DriversBody({ pin }) {
         if (d.status === "APPROVED") {
           return (
             <div className="card" key={d.id} style={{ marginBottom: "1rem" }}>
-              <p style={{ margin: 0 }}><strong>{d.name || d.id}</strong> · {maskPhone(d.phone)} · {d.vehicle_brand || ""} {d.vehicle_plate ? `· ${d.vehicle_plate}` : ""} {d.is_online ? (
+              <p style={{ margin: 0 }}><strong>{d.name || d.id}</strong> · {maskPhone(d.phone)} · {d.vehicle_brand || ""} {d.vehicle_plate ? `· ${d.vehicle_plate}` : ""} · {categoryLabel(d)} {d.is_online ? (
                 <span style={{ background: "#DCFCE7", color: "#15803D", borderRadius: 6, padding: "2px 8px", fontSize: "0.75rem", fontWeight: 700, whiteSpace: "nowrap" }}>● {t("adm.drv.online")}</span>
               ) : (
                 <span style={{ background: "#EDF1F8", color: "#5B6B8C", borderRadius: 6, padding: "2px 8px", fontSize: "0.75rem", fontWeight: 700, whiteSpace: "nowrap" }}>○ {t("adm.drv.offline")}</span>
               )}</p>
               <p style={{ fontSize: "0.9rem", margin: "0.25rem 0 0" }}>{t("adm.drv.registered")}: {formatDateTime(d.created_at, lang)} · {t("adm.drv.status")}: {docStatusLabel(d.status || "PENDING")} · {t("adm.drv.rating")}: {d.rating_avg != null ? `${d.rating_avg} (${d.rating_count} ${t("adm.drv.reviews")})` : "—"} · {t("adm.drv.lastOnline")}: {d.last_location_at ? formatDateTime(d.last_location_at, lang) : "—"}</p>
-              <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginTop: "0.75rem" }}>
+              <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginTop: "0.75rem", alignItems: "center" }}>
+                {renderCategoryControl(d)}
                 <button type="button" className="btn btn-ghost" disabled={busy === `${d.id}-suspend`} onClick={() => suspend(d.id, d.name)}>
                   {busy === `${d.id}-suspend` ? t("adm.common.saving") : t("adm.drv.suspendBtn")}
                 </button>
@@ -224,7 +304,7 @@ function DriversBody({ pin }) {
               style={{ cursor: "pointer", display: "flex", gap: "0.5rem", alignItems: "flex-start" }}
             >
               <div style={{ flex: 1, minWidth: 0 }}>
-                <p style={{ margin: 0 }}><strong>{d.name || d.id}</strong> · {maskPhone(d.phone)} · {d.vehicle_brand || ""} {d.vehicle_plate ? `· ${d.vehicle_plate}` : ""}</p>
+                <p style={{ margin: 0 }}><strong>{d.name || d.id}</strong> · {maskPhone(d.phone)} · {d.vehicle_brand || ""} {d.vehicle_plate ? `· ${d.vehicle_plate}` : ""} · {categoryLabel(d)}</p>
                 <p style={{ fontSize: "0.9rem", margin: "0.25rem 0 0" }}>{t("adm.drv.registered")}: {formatDateTime(d.created_at, lang)} · {t("adm.drv.status")}: {docStatusLabel(d.status || "PENDING")} · {t("adm.drv.rating")}: {d.rating_avg != null ? `${d.rating_avg} (${d.rating_count} ${t("adm.drv.reviews")})` : "—"}</p>
               </div>
               <span aria-hidden="true" style={{ fontSize: "1.25rem", lineHeight: 1.2, color: "#5b6b8c", transform: isOpen ? "rotate(90deg)" : "none", transition: "transform 0.15s ease" }}>›</span>
@@ -299,7 +379,8 @@ function DriversBody({ pin }) {
             {docsData && !allRequiredApproved && (
               <p style={{ fontSize: "0.9rem", color: "#92400e" }}>{t("adm.drv.notAllApproved")}</p>
             )}
-            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginTop: "0.75rem" }}>
+            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginTop: "0.75rem", alignItems: "center" }}>
+              {renderCategoryControl(d)}
               <button type="button" className="btn btn-ghost" disabled={busy === `${d.id}-suspend`} onClick={() => suspend(d.id, d.name)}>
                 {busy === `${d.id}-suspend` ? t("adm.common.saving") : t("adm.drv.suspendBtn")}
               </button>

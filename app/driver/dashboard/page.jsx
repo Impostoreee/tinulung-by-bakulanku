@@ -11,6 +11,7 @@ import { driverDict } from "../../lib/i18n/driver";
 import FreshnessBadge from "../../components/FreshnessBadge";
 import OrderChat from "../../components/OrderChat";
 import DriverOfferCard from "../../components/DriverOfferCard";
+import DriverPushSettings from "../../components/DriverPushSettings";
 import PayoutSection from "./PayoutSection";
 import TomTomMap from "../../components/TomTomMap";
 import QRCode from "qrcode";
@@ -1043,6 +1044,14 @@ export default function DriverDashboard() {
               <p className="sheet-hint">{td("drv.account.editLead")}</p>
               <div className="drv-account-row"><span>{td("drv.account.name")}</span><span>{profile?.name || driver?.name || "—"}</span></div>
               <div className="drv-account-row"><span>{td("drv.account.vehicle")}</span><span>{[profile?.vehicle_brand, profile?.vehicle_plate].filter(Boolean).join(" · ") || "—"}</span></div>
+              {/* Kelas kendaraan — hanya-baca di sini (Paket 4, 11 Des 2026):
+                  driver tidak bisa mengubah kelas sendiri; perubahan
+                  kelas dilakukan admin dari /admin/drivers. */}
+              <div className="drv-account-row"><span>{td("drv.account.vehicleClass")}</span><span>{profile?.vehicle_type === "MOBIL"
+                ? (profile?.vehicle_category === "xl" ? td("drv.account.carXl") : td("drv.account.carStandard"))
+                : profile?.vehicle_type === "MOTOR"
+                  ? (profile?.vehicle_category === "comfort" ? td("drv.account.comfort") : td("drv.account.standard"))
+                  : td("drv.account.classStandard")}</span></div>
               <p className="drv-account-section">{td("drv.account.email")}</p>
               <form onSubmit={saveEditEmail} className="card">
                 <div className="field"><label>{td("drv.account.emailCurrent")}</label><input value={profile?.email || ""} readOnly /></div>
@@ -1108,6 +1117,8 @@ export default function DriverDashboard() {
           ) : accountView === "settings" ? (
             <>
               <div className="drv-account-row"><span>{td("drv.account.appVersion")}</span><span>v1.0</span></div>
+              <p className="drv-account-section">{td("drv.push.title")}</p>
+              <DriverPushSettings />
               <p style={{ marginTop: "1rem" }}>
                 <button type="button" className="btn btn-ghost drv-account-danger" onClick={logoutDriver}>{td("drv.account.logout")}</button>
               </p>
@@ -1117,6 +1128,11 @@ export default function DriverDashboard() {
               <div className="drv-account-row"><span>{td("drv.account.regStatus")}</span><span>{driverStatus || profile?.status || "—"}</span></div>
               <div className="drv-account-row"><span>{td("drv.account.rating")}</span><span>{profile?.rating_count > 0 && profile?.rating_avg != null ? `★ ${Number(profile.rating_avg).toFixed(1)} · ${td("drv.account.reviews", { n: profile.rating_count })}` : td("drv.account.noRating")}</span></div>
               <div className="drv-account-row"><span>{td("drv.account.vehicle")}</span><span>{[profile?.vehicle_brand, profile?.vehicle_plate].filter(Boolean).join(" · ") || "—"}</span></div>
+              <div className="drv-account-row"><span>{td("drv.account.vehicleClass")}</span><span>{profile?.vehicle_type === "MOBIL"
+                ? (profile?.vehicle_category === "xl" ? td("drv.account.carXl") : td("drv.account.carStandard"))
+                : profile?.vehicle_type === "MOTOR"
+                  ? (profile?.vehicle_category === "comfort" ? td("drv.account.comfort") : td("drv.account.standard"))
+                  : td("drv.account.classStandard")}</span></div>
               {(driverStatus || profile?.status) === "APPROVED" && <p className="sheet-hint">{td("drv.docs.regApproved")}</p>}
               {(driverStatus || profile?.status) === "REJECTED" && <p className="sheet-hint">{td("drv.docs.regRejected")}</p>}
               {(driverStatus || profile?.status) === "PENDING" && <p className="sheet-hint">{td("drv.docs.regPending")}</p>}
