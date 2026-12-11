@@ -508,6 +508,27 @@ export const serverErrorDict = {
       "Waktu tutup sementara tidak valid.",
     "srv.merchant.is_open_invalid": "is_open harus true atau false.",
     "srv.merchant.no_changes": "Tidak ada perubahan yang dikirim.",
+    // ---- Order masuk merchant (Batch C) ----
+    "srv.merchant.order_action_invalid":
+      "action harus accept, preparing, ready, atau reject.",
+    "srv.merchant.order_not_found": "Order tidak ditemukan.",
+    "srv.merchant.order_transition_invalid":
+      "Order berstatus merchant {status} tidak bisa melakukan aksi ini.",
+    "srv.merchant.order_window_not_open":
+      "Order terjadwal ini belum bisa direspons — jendela respons dibuka 30 menit sebelum jadwalnya.",
+    "srv.merchant.order_expired":
+      "Waktu respons order ini sudah habis — order dibatalkan otomatis.",
+    "srv.merchant.order_not_active":
+      "Order ini sudah tidak aktif (status {status}).",
+    "srv.merchant.prep_minutes_invalid":
+      "prep_minutes wajib bilangan bulat 5–120 (perkiraan waktu masak).",
+    "srv.merchant.reject_reason_invalid":
+      "Alasan penolakan wajib salah satu: MENU_HABIS, WARUNG_TUTUP, TERLALU_RAMAI, LAINNYA.",
+    "srv.dispatch.merchant_not_ready":
+      "Warung belum menyiapkan pesanan — driver dicarikan setelah pesanan siap.",
+    "srv.dispatch.merchant_timeout":
+      "Warung tidak merespons tepat waktu — order dibatalkan.",
+    "srv.food.note_too_long": "Catatan untuk warung maks. 200 karakter.",
     // ---- Dompet / Saldo ----
     "srv.wallet.forbidden_view": "Hanya boleh melihat saldo sendiri.",
     "srv.wallet.topup_forbidden": "Top-up hanya untuk akun sendiri.",
@@ -1128,6 +1149,27 @@ export const serverErrorDict = {
       "Temporary closure time is not valid.",
     "srv.merchant.is_open_invalid": "is_open must be true or false.",
     "srv.merchant.no_changes": "No changes were sent.",
+    // ---- Incoming merchant orders (Batch C) ----
+    "srv.merchant.order_action_invalid":
+      "action must be accept, preparing, ready, or reject.",
+    "srv.merchant.order_not_found": "Order not found.",
+    "srv.merchant.order_transition_invalid":
+      "An order with merchant status {status} cannot perform this action.",
+    "srv.merchant.order_window_not_open":
+      "This scheduled order cannot be responded to yet — the response window opens 30 minutes before its scheduled time.",
+    "srv.merchant.order_expired":
+      "The response time for this order has run out — the order was cancelled automatically.",
+    "srv.merchant.order_not_active":
+      "This order is no longer active (status {status}).",
+    "srv.merchant.prep_minutes_invalid":
+      "prep_minutes must be an integer between 5 and 120 (estimated cooking time).",
+    "srv.merchant.reject_reason_invalid":
+      "The rejection reason must be one of: MENU_HABIS, WARUNG_TUTUP, TERLALU_RAMAI, LAINNYA.",
+    "srv.dispatch.merchant_not_ready":
+      "The outlet has not finished preparing the order yet — a driver will be searched once it is ready.",
+    "srv.dispatch.merchant_timeout":
+      "The outlet did not respond in time — the order was cancelled.",
+    "srv.food.note_too_long": "The note for the outlet is max. 200 characters.",
     // ---- Wallet / Saldo ----
     "srv.wallet.forbidden_view": "You can only view your own balance.",
     "srv.wallet.topup_forbidden": "Top-up is only for your own account.",

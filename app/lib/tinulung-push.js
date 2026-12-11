@@ -1,4 +1,5 @@
-// Notifikasi push (Web Push) untuk tawaran order baru ke driver.
+// Notifikasi push (Web Push) untuk tawaran order baru ke driver dan
+// order masuk ke pemilik merchant (Batch C).
 //
 // KENAPA WEB PUSH, BUKAN PUSHER:
 //   Pusher (dan polling 5 detik) hanya hidup selama aplikasi terbuka —
@@ -160,7 +161,7 @@ export function encryptPushPayload(subscription, payload) {
 // ---------- Kirim satu push ke satu langganan ----------
 // Mengembalikan { ok } / { ok: false, gone } (gone = endpoint mati,
 // 404/410 — pemanggil menghapus barisnya). Tidak pernah melempar.
-async function sendToSubscription(subscription, payload) {
+async function sendToSubscription(subscription, payload, ttlSeconds = PUSH_TTL_SECONDS) {
   try {
     const jwt = vapidJwt(subscription.endpoint);
     const body = encryptPushPayload(subscription, payload);
@@ -170,7 +171,7 @@ async function sendToSubscription(subscription, payload) {
         "Content-Type": "application/octet-stream",
         "Content-Encoding": "aes128gcm",
         Authorization: `vapid t=${jwt}, k=${vapidConfig().publicKey}`,
-        TTL: String(PUSH_TTL_SECONDS),
+        TTL: String(ttlSeconds),
       },
       body,
       signal: AbortSignal.timeout(8000),
@@ -184,22 +185,24 @@ async function sendToSubscription(subscription, payload) {
   }
 }
 
-// ---------- Kirim push ke semua perangkat seorang driver ----------
-// Best-effort: gagal (mis. kunci belum diisi / tabel belum ada) = diam,
-// TIDAK PERNAH melempar — pemanggil (dispatch) tidak boleh gagal
+// ---------- Kirim push ke semua perangkat satu penerima ----------
+// Penerima = driver (driver_id, migrasi 029) atau akun pengguna
+// (user_id, migrasi 036 — pemilik merchant). Best-effort: gagal
+// (mis. kunci belum diisi / tabel belum ada) = diam, TIDAK PERNAH
+// melempar — pemanggil (dispatch / buat order) tidak boleh gagal
 // hanya karena push.
-export async function sendPushToDriver(driverId, payload) {
-  if (!driverId || !pushEnabled()) return { sent: 0, skipped: true };
+async function sendPushToSubscriptions(whereColumn, ownerId, payload, ttlSeconds) {
+  if (!ownerId || !pushEnabled()) return { sent: 0, skipped: true };
   let subs;
   try {
     const { rows } = await query(
       `SELECT id, endpoint, p256dh, auth FROM tinulung_push_subscriptions
-        WHERE driver_id = $1`,
-      [driverId],
+        WHERE ${whereColumn} = $1`,
+      [ownerId],
     );
     subs = rows;
   } catch {
-    return { sent: 0, skipped: true }; // tabel (migrasi 029) belum ada
+    return { sent: 0, skipped: true }; // tabel/kolom belum ada (migrasi belum jalan)
   }
   if (!subs.length) return { sent: 0, skipped: true };
   let sent = 0;
@@ -207,6 +210,7 @@ export async function sendPushToDriver(driverId, payload) {
     const result = await sendToSubscription(
       { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
       payload,
+      ttlSeconds,
     );
     if (result.ok) {
       sent += 1;
@@ -223,6 +227,18 @@ export async function sendPushToDriver(driverId, payload) {
     }
   }
   return { sent, skipped: false };
+}
+
+export async function sendPushToDriver(driverId, payload) {
+  return sendPushToSubscriptions("driver_id", driverId, payload, PUSH_TTL_SECONDS);
+}
+
+// Push ke semua perangkat satu akun pengguna (tinulung_users.id) —
+// dipakai pemilik merchant (Batch C). TTL lebih panjang dari tawaran
+// driver: warung punya 5 menit untuk merespons order masuk.
+const MERCHANT_PUSH_TTL_SECONDS = 300;
+export async function sendPushToUser(userId, payload) {
+  return sendPushToSubscriptions("user_id", userId, payload, MERCHANT_PUSH_TTL_SECONDS);
 }
 
 // ---------- Hook: tawaran order baru ----------
@@ -258,6 +274,64 @@ async function notifyNewOfferInner({ driverId, order, attempt }) {
     attempt_id: attempt?.id ?? null,
     type: "new-offer",
   });
+}
+
+
+// ---------- Hook: order masuk merchant (Batch C) ----------
+// Dipanggil orders route SETELAH order T-Food dibuat (di luar
+// transaksi, best-effort). Order terjadwal juga dikirim saat dibuat,
+// dengan isi yang menyebut jadwalnya — warung tahu ada order masuk
+// walau jendela respons baru dibuka 30 menit sebelum scheduled_at.
+// `order` = baris tinulung_orders (fare_snapshot.food_order untuk
+// ringkasan item/total; tanpa data pelanggan selain itu).
+export async function notifyMerchantNewOrder({ ownerUserId, order }) {
+  try {
+    if (!ownerUserId || !order) return { sent: 0, skipped: true };
+    let snap = order.fare_snapshot;
+    if (typeof snap === "string") {
+      try {
+        snap = JSON.parse(snap);
+      } catch {
+        snap = null;
+      }
+    }
+    const food = snap?.food_order ?? null;
+    const itemCount = Array.isArray(food?.items)
+      ? food.items.reduce((sum, it) => sum + (Number(it?.qty) || 0), 0)
+      : 0;
+    const total = food?.total != null ? rupiah(Number(food.total)) : null;
+    const scheduledAt = order.scheduled_at ? new Date(order.scheduled_at) : null;
+    const scheduledLabel =
+      scheduledAt && !Number.isNaN(scheduledAt.getTime())
+        ? scheduledAt.toLocaleString("id-ID", {
+            timeZone: "Asia/Jakarta",
+            day: "numeric",
+            month: "short",
+            hour: "2-digit",
+            minute: "2-digit",
+          })
+        : null;
+    const body = [
+      itemCount > 0 ? `${itemCount} item` : null,
+      total ? `Total makanan ${total}` : null,
+      scheduledLabel
+        ? `Terjadwal ${scheduledLabel} WIB — respons dibuka 30 menit sebelumnya`
+        : "Respons dalam 5 menit",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    return await sendPushToUser(ownerUserId, {
+      title: scheduledLabel
+        ? "Order terjadwal masuk — T-Food"
+        : "Order masuk baru — T-Food",
+      body: body || "Ada order masuk baru. Buka portal merchant.",
+      url: "/merchant/order",
+      order_id: order.id ?? null,
+      type: "merchant-new-order",
+    });
+  } catch {
+    return { sent: 0, skipped: true };
+  }
 }
 
 export { b64urlEncode, b64urlDecode };

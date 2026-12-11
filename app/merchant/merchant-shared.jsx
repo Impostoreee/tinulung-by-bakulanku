@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { apiFetch } from "../lib/tinulung-api";
 import { useLanguage } from "../components/LanguageProvider";
 import { merchantDict } from "../lib/i18n/merchant";
+import {
+  pushSupported, pushPermission, getPushStatus, enablePush, disablePush,
+} from "../lib/tinulung-push-client";
 
 // Komponen + hook bersama portal merchant (Batch B T Merchant,
 // 11 Des 2026): kamus tm(), muat GET /merchants/me, navigasi
@@ -98,6 +101,7 @@ export function MerchantNav({ tm, merchantId, active }) {
   const q = merchantId ? `?m=${encodeURIComponent(merchantId)}` : "";
   const items = [
     ["dashboard", `/merchant/dashboard${q}`, tm("mrc.nav.dashboard")],
+    ["order", `/merchant/order${q}`, tm("mrc.nav.orders")],
     ["menu", `/merchant/menu${q}`, tm("mrc.nav.menu")],
     ["profil", `/merchant/profil${q}`, tm("mrc.nav.profile")],
     ["jam", `/merchant/jam${q}`, tm("mrc.nav.hours")],
@@ -153,4 +157,96 @@ export function Msg({ msg, error }) {
   if (error) return <p className="mrc-msg mrc-msg-err" role="alert">{error}</p>;
   if (msg) return <p className="mrc-msg mrc-msg-ok" role="status">{msg}</p>;
   return null;
+}
+
+// Toggle notifikasi push order masuk (Batch C) — pola
+// DriverPushSettings, base endpoint merchant "/merchants/me/push".
+// Status: "loading" | "unsupported" | "not-configured" | "denied" |
+// "off" | "on". Keadaan belum dikonfigurasi server / ditolak browser
+// ditampilkan jujur, bukan tombol aktif palsu.
+const MERCHANT_PUSH_BASE = "/merchants/me/push";
+
+export function MerchantPushSettings({ tm }) {
+  const [state, setState] = useState("loading");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+
+  const refresh = useCallback(async () => {
+    if (!pushSupported()) {
+      setState("unsupported");
+      return;
+    }
+    try {
+      const status = await getPushStatus(MERCHANT_PUSH_BASE);
+      if (!status.configured) {
+        setState("not-configured");
+        return;
+      }
+      if (pushPermission() === "denied") {
+        setState("denied");
+        return;
+      }
+      setState(status.subscribed ? "on" : "off");
+    } catch {
+      // Endpoint belum bisa dihubungi — jujur sebagai belum bisa
+      // diaktifkan, jangan tampilkan tombol yang pasti gagal.
+      setState("not-configured");
+    }
+  }, []);
+
+  useEffect(() => { refresh(); }, [refresh]);
+
+  async function toggle() {
+    if (busy) return;
+    setBusy(true);
+    setMsg("");
+    try {
+      if (state === "on") {
+        await disablePush(MERCHANT_PUSH_BASE);
+        setState("off");
+        setMsg(tm("mrc.push.offMsg"));
+      } else {
+        await enablePush(MERCHANT_PUSH_BASE);
+        setState("on");
+        setMsg(tm("mrc.push.onMsg"));
+      }
+    } catch (err) {
+      const code = String(err?.message || "");
+      if (code === "unsupported") setState("unsupported");
+      else if (code === "not-configured") setState("not-configured");
+      else if (code === "denied") setState("denied");
+      else setMsg(tm("mrc.push.failed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card" style={{ margin: 0 }}>
+      <h2 style={{ fontSize: "1.05rem", fontWeight: 800, margin: "0 0 0.5rem" }}>{tm("mrc.push.title")}</h2>
+      <p style={{ margin: "0 0 0.75rem", color: "#5b6b8c" }}>{tm("mrc.push.text")}</p>
+      {state === "loading" && <p style={{ margin: 0 }}>{tm("mrc.push.loading")}</p>}
+      {state === "unsupported" && <p style={{ margin: 0 }}>{tm("mrc.push.unsupported")}</p>}
+      {state === "not-configured" && <p style={{ margin: 0 }}>{tm("mrc.push.notConfigured")}</p>}
+      {state === "denied" && (
+        <>
+          <p style={{ margin: "0 0 0.35rem", fontWeight: 700 }}>{tm("mrc.push.denied")}</p>
+          <p style={{ margin: 0, color: "#5b6b8c" }}>{tm("mrc.push.deniedHint")}</p>
+        </>
+      )}
+      {(state === "on" || state === "off") && (
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem" }}>
+          <span style={{ fontWeight: 700 }}>{state === "on" ? tm("mrc.push.on") : tm("mrc.push.off")}</span>
+          <Switch
+            checked={state === "on"}
+            disabled={busy}
+            label={tm("mrc.push.title")}
+            onChange={toggle}
+          />
+        </div>
+      )}
+      {busy && <p style={{ margin: "0.5rem 0 0", color: "#5b6b8c" }}>{tm("mrc.push.busy")}</p>}
+      {msg && <p style={{ margin: "0.5rem 0 0", fontWeight: 600 }}>{msg}</p>}
+    </div>
+  );
 }

@@ -493,6 +493,9 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   const [foodLoadFailed, setFoodLoadFailed] = useState(false);
   const [foodMerchantId, setFoodMerchantId] = useState("");
   const [foodCart, setFoodCart] = useState({});
+  // Catatan untuk warung (Batch C, opsional maks 200 karakter) —
+  // dikirim sebagai food_order.note; server memvalidasi ulang.
+  const [foodNote, setFoodNote] = useState("");
   // Status pengiriman order.
   const [err, setErr] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -1066,7 +1069,11 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
       // ulang total makanan — angka klien tidak pernah dipercaya.
       // (Butuh patch orders route — lihat laporan ITEM 3.)
       food_order: svcId === "tfood"
-        ? { merchant_id: foodMerchantId, items: foodCartItems }
+        ? {
+            merchant_id: foodMerchantId,
+            items: foodCartItems,
+            note: foodNote.trim() ? foodNote.trim().slice(0, 200) : null,
+          }
         : null,
       // Voucher yang dipakai (null = tanpa voucher). Server menghitung
       // ulang potongan + menegakkan S&K; bila tidak layak, order
@@ -1105,6 +1112,15 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
         serviceLabel: `${svc.name} — ${svc.variant}`,
         total: res.data?.order?.total_fare ?? (promoAppliesNow ? displayDiscountedTotal : displayTotal),
       });
+      return;
+    }
+    // T-Food langsung (Batch C): JANGAN panggil dispatch — order
+    // masuk tahap merchant dulu (PENDING), driver baru dicari setelah
+    // warung READY (backend juga menggerbang dispatch). Langsung ke
+    // Aktivitas seperti order biasa; tahap warung tampil di sana.
+    if (svcId === "tfood") {
+      setSubmitting(false);
+      window.location.href = "/dashboard/aktivitas";
       return;
     }
     // Order biasa: cari driver, lalu arahkan ke layar tunggu SEARCHING.
@@ -1854,6 +1870,18 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
               {foodCartItems.length > 0 && (
                 <p style={{ marginTop: "0.5rem" }}><strong>{t("order.foodSubtotal")}: {rupiah(foodSubtotal)}</strong></p>
               )}
+              <div className="field">
+                <label htmlFor="qo-food-note">{t("dash.foodNote.label")}</label>
+                <textarea
+                  id="qo-food-note"
+                  rows={2}
+                  maxLength={200}
+                  value={foodNote}
+                  onChange={(e) => setFoodNote(e.target.value.slice(0, 200))}
+                  placeholder={t("dash.foodNote.placeholder")}
+                />
+                <small style={{ color: "#5b6b8c" }}>{t("dash.foodNote.hint")} {foodNote.length}/200</small>
+              </div>
               <p className="sheet-hint">{t("order.foodDeliveryNote")}</p>
             </>
           )}

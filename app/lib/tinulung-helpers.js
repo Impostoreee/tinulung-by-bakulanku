@@ -408,6 +408,36 @@ export function serializeOrder(row, { admin = false, driverLocation = null, phot
     fare_before_discount: fareBeforeDiscount,
     payment_method: row.payment_method ?? null,
     status: row.status ?? null,
+    // Tahap merchant T-Food (Batch C, migrasi 036): pelanggan/driver/
+    // admin melihat warung sedang di tahap apa (menunggu diterima,
+    // dimasak, siap, ditolak + alasannya). NULL untuk order non-food.
+    // Tanpa komisi/ongkir tambahan — food_order ringkas publik di
+    // bawah hanya nama warung + item + total makanan + catatan.
+    merchant_id: row.merchant_id ?? null,
+    merchant_status: row.merchant_status ?? null,
+    merchant_prep_minutes:
+      row.merchant_prep_minutes != null ? Number(row.merchant_prep_minutes) : null,
+    merchant_respond_deadline: row.merchant_respond_deadline ?? null,
+    merchant_reject_reason: row.merchant_reject_reason ?? null,
+    merchant_accepted_at: row.merchant_accepted_at ?? null,
+    merchant_ready_at: row.merchant_ready_at ?? null,
+    food_order: snap?.food_order
+      ? {
+          merchant_nama: snap.food_order.merchant_nama ?? null,
+          items: Array.isArray(snap.food_order.items)
+            ? snap.food_order.items.map((it) => ({
+                menu_id: it?.menu_id ?? null,
+                nama: it?.nama ?? null,
+                kategori: it?.kategori ?? null,
+                harga: it?.harga != null ? Number(it.harga) : null,
+                qty: it?.qty != null ? Number(it.qty) : null,
+                subtotal: it?.subtotal != null ? Number(it.subtotal) : null,
+              }))
+            : [],
+          total: snap.food_order.total != null ? Number(snap.food_order.total) : null,
+          note: snap.food_order.note ?? null,
+        }
+      : null,
     driver_id: row.driver_id ?? null,
     // Identitas driver untuk penumpang (identifikasi di titik jemput):
     // nama + jenis/merk kendaraan + plat + rating. Bukan info pendapatan

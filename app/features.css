@@ -1557,3 +1557,7 @@ html[data-theme="dark"] .hb-merchant-img--empty{background:rgba(249,115,22,.2);c
 .hb-merchant-rating svg{color:#ca8a04}
 .hb-merchant-closed{font-size:.75rem;font-weight:800;color:#b91c1c}
 html[data-theme="dark"] .hb-merchant-closed{color:#f97066}
+/* Batch C merchant: badge order pending, label terjadwal, hitung mundur. */
+.mrc-badge{display:inline-flex;align-items:center;justify-content:center;min-width:1.55rem;height:1.55rem;padding:0 .45rem;margin-left:.55rem;border-radius:999px;background:#dc2626;color:#fff;font-size:.85rem;font-weight:800;vertical-align:middle}
+.mrc-badge-soft{background:linear-gradient(135deg,#274BA7,#1B9BFF);margin-left:0;font-size:.82rem}
+.mrc-countdown-urgent{color:#b91c1c}

@@ -33,6 +33,7 @@ export async function POST(request) {
        VALUES ($1, $2, $3, $4, $5)
        ON CONFLICT (endpoint) DO UPDATE
          SET driver_id = EXCLUDED.driver_id,
+             user_id = NULL,
              p256dh = EXCLUDED.p256dh,
              auth = EXCLUDED.auth,
              user_agent = EXCLUDED.user_agent,

@@ -2,7 +2,10 @@
 import { useCallback, useEffect, useState } from "react";
 import AdminShell from "../../components/AdminShell";
 import { useLanguage } from "../../components/LanguageProvider";
-import { apiFetch, statusLabel, formatDateTime, maskPhone } from "../../lib/tinulung-api";
+import {
+  apiFetch, statusLabel, formatDateTime, maskPhone,
+  merchantStageLabel, merchantStatusOf, merchantRejectReasonLabel,
+} from "../../lib/tinulung-api";
 import { orderNeedsPhotos } from "../../lib/fares";
 import { tAdmin } from "../../lib/i18n/admin";
 
@@ -54,6 +57,64 @@ function DriverBadge({ order }) {
         {vehicle ? <span className="adm-driver-vehicle"> · {vehicle}</span> : null}
       </span>
     </p>
+  );
+}
+
+// Status merchant T-Food (Batch C): label tahap + kode status mentah
+// supaya admin bisa membedakan PENDING/ACCEPTED/PREPARING/READY/
+// REJECTED/EXPIRED; alasan tolak tampil bila ada. Order non-food
+// (merchant_status null) tidak menampilkan apa pun.
+function MerchantLine({ order, detailed = false }) {
+  const { lang } = useLanguage();
+  const ms = merchantStatusOf(order);
+  if (!ms) return null;
+  const stage = merchantStageLabel(order, lang);
+  const reason = merchantRejectReasonLabel(order.merchant_reject_reason, lang);
+  const food = order.food_order || null;
+  const itemsText = (Array.isArray(food?.items) ? food.items : [])
+    .map((it) => {
+      const nama = it?.nama || it?.name || "";
+      if (!nama) return null;
+      const qty = Number(it?.qty ?? it?.quantity ?? 1);
+      return `${Number.isFinite(qty) && qty > 0 ? Math.round(qty) : 1}× ${nama}`;
+    })
+    .filter(Boolean)
+    .join(", ");
+  return (
+    <>
+      <p style={{ margin: "0.25rem 0" }}>
+        <span
+          style={{
+            display: "inline-block",
+            fontSize: "0.8rem",
+            fontWeight: 700,
+            padding: "0.15rem 0.55rem",
+            borderRadius: 999,
+            background: ms === "REJECTED" || ms === "EXPIRED" ? "#fee2e2" : ms === "READY" ? "#dcfce7" : "#fef3c7",
+            color: ms === "REJECTED" || ms === "EXPIRED" ? "#991b1b" : ms === "READY" ? "#166534" : "#92400e",
+          }}
+        >
+          Merchant: {stage} ({ms})
+        </span>
+        {food?.merchant_nama ? ` · ${food.merchant_nama}` : ""}
+      </p>
+      {detailed && (ms === "REJECTED" || ms === "EXPIRED") && (
+        <p style={{ margin: "0.25rem 0" }}>
+          Alasan tolak merchant: {reason || "—"}
+          {order.merchant_reject_reason ? ` (${order.merchant_reject_reason})` : ""}
+        </p>
+      )}
+      {detailed && order.merchant_prep_minutes != null && (
+        <p style={{ margin: "0.25rem 0" }}>Estimasi siapkan: ±{order.merchant_prep_minutes} menit</p>
+      )}
+      {detailed && itemsText && <p style={{ margin: "0.25rem 0" }}>Item makanan: {itemsText}</p>}
+      {detailed && food?.note && <p style={{ margin: "0.25rem 0" }}>Catatan untuk warung: {food.note}</p>}
+      {detailed && food?.total != null && (
+        <p style={{ margin: "0.25rem 0" }}>
+          Total makanan: Rp{Number(food.total).toLocaleString("id-ID")}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -157,6 +218,7 @@ function OrdersBody({ pin }) {
           <p><strong>{o.id}</strong> — {statusLabel(o.status, lang)}</p>
           <p>{o.service_type || ""} {o.variant ? `· ${o.variant}` : ""} · {o.pickup_address || ""} → {o.destination_address || ""}</p>
           <p>{formatDateTime(o.created_at, lang)} · {t("adm.ord.pay")} {o.payment_method || "—"}</p>
+          <MerchantLine order={o} />
           {o.driver_id && <DriverBadge order={o} />}
           <button type="button" className="btn btn-ghost" onClick={() => toggleDetail(o)}>
             {openId === o.id ? t("adm.ord.closeDetail") : t("adm.ord.viewDetail")}
@@ -171,6 +233,7 @@ function OrdersBody({ pin }) {
               <p>{t("adm.ord.distance")}: {detail.distance_km != null ? `${detail.distance_km} km` : "—"}{detail.duration_min != null ? ` · ±${detail.duration_min} ${t("adm.ord.minutes")}` : ""}</p>
               <p>{t("adm.ord.total")}: {detail.total_fare != null ? `Rp${Number(detail.total_fare).toLocaleString("id-ID")}` : "—"}</p>
               <p>{t("adm.ord.version")}: {detail.version ?? "—"} · {t("adm.ord.created")}: {formatDateTime(detail.created_at, lang)} · {t("adm.ord.updated")}: {formatDateTime(detail.updated_at, lang)}</p>
+              <MerchantLine order={detail} detailed />
               {orderNeedsPhotos(detail.service_type) && (
                 <div style={{ marginTop: "1rem", borderTop: "1px solid var(--line)", paddingTop: "1rem" }}>
                   <p style={{ fontWeight: 700, margin: "0 0 0.5rem" }}>{t("adm.ord.photoTitle")}</p>

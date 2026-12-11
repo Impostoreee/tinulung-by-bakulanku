@@ -22,6 +22,8 @@ import { SERVICES } from "../../../lib/fares.js";
 import { findPromo, calculateDiscount } from "../../../lib/promos.js";
 import { validatePromoForUser, recordPromoRedemption } from "../../../lib/tinulung-promos.js";
 import { tampilKePelanggan } from "../../../lib/tinulung-merchant-hours.js";
+import { merchantRespondDeadline } from "../../../lib/tinulung-merchant-orders.js";
+import { notifyMerchantNewOrder } from "../../../lib/tinulung-push.js";
 
 const PAYMENT_METHODS = ["Tunai", "QRIS", "Saldo"];
 
@@ -167,7 +169,17 @@ export async function POST(request) {
       }
       items.push({ menu_id: menuId, qty });
     }
-    foodOrder = { merchant_id: merchantId, items };
+    // Catatan untuk warung (opsional, Batch C): trim, maks 200
+    // karakter — lebih dari itu ditolak (bukan dipotong diam-diam,
+    // catatan alergi tidak boleh terpotong tanpa pelanggan tahu).
+    let foodNote = null;
+    if (rawFoodOrder.note != null && String(rawFoodOrder.note).trim() !== "") {
+      foodNote = String(rawFoodOrder.note).trim();
+      if (foodNote.length > 200) {
+        return fail(serverErr(lang, "srv.food.note_too_long"), 400, "INVALID_BODY");
+      }
+    }
+    foodOrder = { merchant_id: merchantId, items, note: foodNote };
   }
   const durationMin = body.duration_min != null ? Math.max(1, Math.round(Number(body.duration_min))) : null;
 
@@ -216,6 +228,7 @@ export async function POST(request) {
   // terjadwal dinilai pada jam terjadwalnya (warung yang sekarang
   // tutup tapi buka pada jam itu boleh dipesan terjadwal).
   let foodTotal = 0;
+  let merchantOwnerUserId = null;
   if (isFood) {
     if (
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
@@ -265,11 +278,13 @@ export async function POST(request) {
       });
     }
     foodTotal = pricedItems.reduce((s, it) => s + it.subtotal, 0);
+    merchantOwnerUserId = merchant.owner_user_id ?? null;
     foodOrder = {
       merchant_id: mRows[0].id,
       merchant_nama: mRows[0].nama,
       items: pricedItems,
       total: foodTotal,
+      note: foodOrder.note ?? null,
     };
   }
 
@@ -322,10 +337,13 @@ export async function POST(request) {
     // Biaya jasa aplikasi (Rp2.000 flat, keputusan Andrea 11 Des 2026)
     // — bagian dari total_fare, 100% milik Tinulung.
     app_fee: APP_FEE,
-    // T-Food: detail pesanan (merchant + menu + jumlah + harga resmi).
-    // Dipakai driver/admin/pelanggan melihat isi pesanan; TIDAK ada
-    // kolom items di tinulung_orders. KOMISI MERCHANT = 0 (belum
-    // diputuskan Andrea) — total makanan dibayar penuh ke merchant.
+    // T-Food: detail pesanan (merchant + menu + jumlah + harga resmi
+    // + catatan pelanggan). Dipakai driver/admin/pelanggan/merchant
+    // melihat isi pesanan; TIDAK ada kolom items di tinulung_orders.
+    // KOMISI MERCHANT = 10% dari harga makanan (keputusan Andrea
+    // 11 Des 2026, commission_percent per merchant) — penerapan
+    // potongannya Batch D, BELUM diterapkan di sini; total makanan
+    // di snapshot tetap harga penuh yang dibayar pelanggan.
     food_order: foodOrder,
     promo: promoApplied
       ? {
@@ -349,8 +367,9 @@ export async function POST(request) {
           distance_km, duration_min, fare_snapshot, total_fare,
           payment_method, status, version,
           store_name, shopping_list, goods_estimate, package_weight_kg,
-          guest_name, guest_phone, scheduled_at, stops)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,1,$18,$19,$20,$21,$22,$23,$24,$25)
+          guest_name, guest_phone, scheduled_at, stops,
+          merchant_id, merchant_status, merchant_respond_deadline)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,1,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)
        RETURNING *`,
       [
         customer.id,
@@ -378,6 +397,14 @@ export async function POST(request) {
         guestPhoneSet ? guestPhone : null,
         scheduledAt,
         JSON.stringify(stops),
+        // Batch C: order T-Food menunggu persetujuan warung dulu
+        // (PENDING, deadline langsung +5 mnt / terjadwal
+        // scheduled_at +5 mnt); non-food ketiganya NULL.
+        isFood ? foodOrder.merchant_id : null,
+        isFood ? "PENDING" : null,
+        isFood
+          ? merchantRespondDeadline({ scheduledAt }).toISOString()
+          : null,
       ],
     );
     return rows[0];
@@ -443,6 +470,17 @@ export async function POST(request) {
           ? `Order dibuat (voucher ${promoApplied.title}, diskon Rp${promoApplied.discount_amount.toLocaleString("id-ID")}).`
           : "Order dibuat.",
     }).catch(() => {});
+    // Batch C: kabari pemilik warung ada order masuk (best-effort,
+    // di luar transaksi — push gagal tidak menggagalkan order).
+    // Order terjadwal juga dikirim sekarang, isinya menyebut jadwal
+    // + kapan jendela respons dibuka. Merchant buatan admin tanpa
+    // akun portal (owner_user_id NULL) tidak punya penerima push.
+    if (isFood && merchantOwnerUserId) {
+      await notifyMerchantNewOrder({
+        ownerUserId: merchantOwnerUserId,
+        order,
+      }).catch(() => {});
+    }
     // Respons TANPA info driver/pendapatan (driver belum ditugaskan).
     return ok({ order: serializeOrder(order) }, 201);
   } catch (err) {

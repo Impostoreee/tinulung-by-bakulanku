@@ -1,5 +1,8 @@
-// Klien push (Web Push) untuk dashboard driver — dipakai komponen
-// DriverPushSettings. Semua langkah aman bila tidak didukung:
+// Klien push (Web Push) — awalnya untuk dashboard driver (komponen
+// DriverPushSettings), digeneralisasi Batch C T Merchant: semua fungsi
+// menerima parameter base path endpoint push, default
+// "/drivers/me/push" (perilaku driver tidak berubah); merchant memakai
+// "/merchants/me/push". Semua langkah aman bila tidak didukung:
 // browser lama / tanpa service worker / tanpa PushManager mengembalikan
 // status "unsupported" dan tombol tidak ditampilkan sebagai aktif.
 //
@@ -52,16 +55,16 @@ function arrayBufferToBase64url(buffer) {
     .replace(/=+$/, "");
 }
 
-export async function getPushStatus() {
-  const r = await apiFetch("/drivers/me/push/status");
+export async function getPushStatus(base = "/drivers/me/push") {
+  const r = await apiFetch(`${base}/status`);
   if (!r.ok) throw new Error(r.error || "Gagal memeriksa status notifikasi.");
   return r.data;
 }
 
-export async function enablePush() {
+export async function enablePush(base = "/drivers/me/push") {
   if (!pushSupported()) throw new Error("unsupported");
   if (Notification.permission === "denied") throw new Error("denied");
-  const status = await getPushStatus();
+  const status = await getPushStatus(base);
   if (!status.configured || !status.public_key) throw new Error("not-configured");
   if (status.subscribed) return { already: true };
   const permission = await Notification.requestPermission();
@@ -75,7 +78,7 @@ export async function enablePush() {
     });
   }
   const subJson = subscription.toJSON();
-  const r = await apiFetch("/drivers/me/push/subscribe", {
+  const r = await apiFetch(`${base}/subscribe`, {
     method: "POST",
     body: {
       endpoint: subJson.endpoint,
@@ -92,7 +95,7 @@ export async function enablePush() {
   return { already: false };
 }
 
-export async function disablePush() {
+export async function disablePush(base = "/drivers/me/push") {
   if (!pushSupported()) return { already: true };
   const registration = await navigator.serviceWorker.getRegistration("/sw.js");
   const subscription = registration
@@ -101,12 +104,12 @@ export async function disablePush() {
   if (subscription) {
     const endpoint = subscription.endpoint;
     await subscription.unsubscribe().catch(() => {});
-    await apiFetch("/drivers/me/push/unsubscribe", {
+    await apiFetch(`${base}/unsubscribe`, {
       method: "POST",
       body: { endpoint },
     }).catch(() => {});
   } else {
-    await apiFetch("/drivers/me/push/unsubscribe", {
+    await apiFetch(`${base}/unsubscribe`, {
       method: "POST",
       body: { endpoint: null },
     }).catch(() => {});

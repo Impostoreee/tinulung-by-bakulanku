@@ -11,6 +11,11 @@ import { useLanguage } from "./LanguageProvider";
 // Terima/Tolak -> POST /api/tinulung/dispatch/[attemptId]/respond.
 // Tarif tampil di sini karena ini info internal driver, bukan halaman
 // pelanggan. Nomor HP penumpang tidak ditampilkan (hanya nama).
+// Batch C: tawaran order makanan menampilkan nama warung + ringkasan
+// item dari food_order (serializeOrder) BILA payload offers
+// meneruskannya — tanpa data pelanggan tambahan. Payload offers saat
+// ini (GET /dispatch/offers) belum meneruskan food_order, jadi blok
+// ini tampil otomatis begitu backend menambahkannya.
 export default function DriverOfferCard({ onRespond }) {
   const { t } = useLanguage();
   const [offers, setOffers] = useState([]);
@@ -80,6 +85,35 @@ export default function DriverOfferCard({ onRespond }) {
             <p style={{ margin: "0.25rem 0" }}>
               {t("dash.offer.passenger")}<strong>{o.customer_name || t("dash.offer.passengerDefault")}</strong>
             </p>
+            {o.food_order && (() => {
+              const merchantName =
+                o.food_order.merchant_nama || o.food_order.merchant_name || o.food_order.nama || null;
+              const itemsText = (Array.isArray(o.food_order.items) ? o.food_order.items : [])
+                .map((it) => {
+                  const nama = it?.nama || it?.name || "";
+                  if (!nama) return null;
+                  const qty = Number(it?.qty ?? it?.quantity ?? 1);
+                  return `${Number.isFinite(qty) && qty > 0 ? Math.round(qty) : 1}× ${nama}`;
+                })
+                .filter(Boolean)
+                .join(", ");
+              if (!merchantName && !itemsText) return null;
+              return (
+                <div style={{ margin: "0.25rem 0", padding: "0.5rem 0.75rem", borderLeft: "3px solid #f97316", background: "#fff7ed", borderRadius: "0 8px 8px 0" }}>
+                  <p style={{ margin: 0, fontWeight: 700 }}>{t("dash.offer.foodTitle")}</p>
+                  {merchantName && (
+                    <p style={{ margin: "0.15rem 0 0" }}>
+                      {t("dash.offer.foodAt").replace("{merchant}", merchantName)}
+                    </p>
+                  )}
+                  {itemsText && (
+                    <p style={{ margin: "0.15rem 0 0" }}>
+                      {t("dash.offer.foodItems").replace("{items}", itemsText)}
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
             <p style={{ margin: "0.25rem 0" }}>
               {o.pickup_address || "—"} → {o.destination_address || "—"}
             </p>

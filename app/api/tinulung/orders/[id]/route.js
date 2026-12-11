@@ -41,6 +41,10 @@ import { serverErr } from "../../../../lib/i18n/server-errors";
 import { requireCustomerOrDriver, getSessionUser, isAdmin } from "../../../../lib/tinulung-auth.js";
 import { query, withTransaction } from "../../../../lib/tinulung-db.js";
 import { publishOrderEvent } from "../../../../lib/tinulung-realtime.js";
+import {
+  expireMerchantPending,
+  isMerchantPendingExpired,
+} from "../../../../lib/tinulung-merchant-orders.js";
 
 async function loadOrder(id) {
   const { rows } = await query(
@@ -91,10 +95,32 @@ export async function GET(request, context) {
   const lang = await getServerLang();
   const { id } = await context.params;
   try {
-    const order = await loadOrder(id);
+    let order = await loadOrder(id);
     if (!order) return fail(serverErr(lang, "srv.order.not_found"), 404, "NOT_FOUND");
     if (!(await canView(request, order))) {
       return fail(serverErr(lang, "srv.order.forbidden_view"), 403, "FORBIDDEN");
+    }
+    // Batch C expire lazy: order T-Food PENDING yang deadline
+    // respons warungnya lewat dibatalkan (+ refund) saat detail
+    // dibaca, supaya layar pelanggan tidak menunggu cron berikutnya
+    // untuk melihat order batal. Balapan aman (kunci baris di
+    // expireMerchantPending).
+    if (isMerchantPendingExpired(order)) {
+      const { expired } = await withTransaction((client) =>
+        expireMerchantPending(client, { orderId: id }),
+      );
+      if (expired.length > 0) {
+        await publishOrderEvent({
+          orderId: id,
+          event: "order:status",
+          payload: {
+            status: "CANCELLED",
+            merchant_status: "EXPIRED",
+            version: expired[0].order?.version ?? null,
+          },
+        }).catch(() => {});
+        order = (await loadOrder(id)) ?? order;
+      }
     }
     const user = await getSessionUser(request);
     const admin = user?.role === "ADMIN";

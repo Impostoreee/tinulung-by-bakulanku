@@ -14,11 +14,19 @@
 // penjadwal eksternal (mis. cron-job.org / UptimeRobot / cron VPS)
 // tiap 5 menit memanggil endpoint ini. Respons:
 // { activated: [id, ...], activated_count }.
-// Endpoint ini TIDAK memanggil dispatch — order yang sudah SEARCHING
-// masuk antrean dispatch normal seperti order langsung.
+// Order non-food yang teraktivasi masuk antrean dispatch normal.
+// Order T-Food terjadwal yang sudah READY langsung dicarikan driver
+// di sini (Batch C); yang belum READY dijaga gerbang dispatch.
+// Batch C: cron ini juga men-expire order merchant PENDING yang
+// deadline responsnya lewat (batal + refund + voucher kembali);
+// respons menambah merchant_expired: [id, ...] +
+// merchant_expired_count.
 import { ok, fail, writeStateLog, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
 import { withTransaction } from "../../../../lib/tinulung-db.js";
 import { publishOrderEvent } from "../../../../lib/tinulung-realtime.js";
+import { expireMerchantPending } from "../../../../lib/tinulung-merchant-orders.js";
+import { offerNextCandidate } from "../../../../lib/tinulung-dispatch.js";
+import { notifyNewOffer } from "../../../../lib/tinulung-push.js";
 
 function authorized(request) {
   const secret = (process.env.TINULUNG_CRON_SECRET || "").trim();
@@ -30,12 +38,30 @@ function authorized(request) {
 
 async function activateScheduled() {
   const result = await withTransaction(async (client) => {
+    // Expire merchant dulu: order terjadwal PENDING yang deadline-nya
+    // (scheduled_at + 5 mnt) sudah lewat tidak boleh ikut teraktivasi
+    // jadi SEARCHING — ia dibatalkan + refund di sini.
+    const merchantExpired = await expireMerchantPending(client, {
+      limit: 500,
+    });
     const { rows } = await client.query(
       `UPDATE tinulung_orders
           SET status = 'SEARCHING', version = version + 1, updated_at = now()
         WHERE status = 'SCHEDULED' AND scheduled_at <= now()
-        RETURNING id, version, updated_at`,
+        RETURNING *`,
     );
+    // Batch C: order T-Food terjadwal yang sudah READY sebelum
+    // jadwalnya langsung dicarikan driver di sini — tidak ada
+    // pemanggil dispatch lain untuk order terjadwal (pelanggan
+    // tidak memanggil ulang). Order food belum READY tetap
+    // dijaga gerbang dispatch.
+    const offers = [];
+    for (const row of rows) {
+      if (row.merchant_status === "READY") {
+        const offer = await offerNextCandidate(client, row).catch(() => null);
+        if (offer) offers.push({ order: row, offer });
+      }
+    }
     for (const row of rows) {
       await writeStateLog(client, {
         order_id: row.id,
@@ -46,8 +72,23 @@ async function activateScheduled() {
         note: "Order terjadwal diaktifkan cron (waktu tiba).",
       }).catch(() => {});
     }
-    return { activated: rows.map((r) => r.id), activated_count: rows.length, rows };
+    return {
+      activated: rows.map((r) => r.id),
+      activated_count: rows.length,
+      rows,
+      merchant_expired: merchantExpired.expired.map((e) => e.id),
+      merchant_expired_count: merchantExpired.count,
+      expiredRows: merchantExpired.expired,
+      offers,
+    };
   });
+  for (const { order, offer } of result.offers) {
+    await notifyNewOffer({
+      driverId: offer.driver.id,
+      order,
+      attempt: { id: offer.attempt.id },
+    }).catch(() => {});
+  }
   for (const row of result.rows) {
     await publishOrderEvent({
       orderId: row.id,
@@ -55,7 +96,23 @@ async function activateScheduled() {
       payload: { status: "SEARCHING", version: row.version ?? null, updated_at: row.updated_at ?? null },
     });
   }
-  return { activated: result.activated, activated_count: result.activated_count };
+  for (const expired of result.expiredRows) {
+    await publishOrderEvent({
+      orderId: expired.id,
+      event: "order:status",
+      payload: {
+        status: "CANCELLED",
+        merchant_status: "EXPIRED",
+        version: expired.order?.version ?? null,
+      },
+    });
+  }
+  return {
+    activated: result.activated,
+    activated_count: result.activated_count,
+    merchant_expired: result.merchant_expired,
+    merchant_expired_count: result.merchant_expired_count,
+  };
 }
 
 export async function GET(request) {

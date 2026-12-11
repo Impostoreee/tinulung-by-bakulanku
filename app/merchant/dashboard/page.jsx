@@ -1,10 +1,11 @@
 "use client";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { formatDateTime } from "../../lib/tinulung-api";
+import { apiFetch, formatDateTime } from "../../lib/tinulung-api";
 import {
   useTm, useMerchant, patchMerchant, MerchantNav, Switch, Msg, isSuspended,
+  MerchantPushSettings,
 } from "../merchant-shared";
 
 // Dashboard merchant (Batch A status verifikasi + Batch B kelola
@@ -39,6 +40,19 @@ export default function MerchantDashboard() {
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   const [tempChoice, setTempChoice] = useState("1h");
+  // Batch C: jumlah order pending untuk badge kartu Order masuk.
+  // null = belum berhasil dimuat (badge disembunyikan, tautan tetap).
+  const [pendingCount, setPendingCount] = useState(null);
+
+  const loadPendingCount = useCallback(async () => {
+    const r = await apiFetch("/merchants/me/orders");
+    if (r.ok && Array.isArray(r.data?.pending)) setPendingCount(r.data.pending.length);
+  }, []);
+  useEffect(() => {
+    loadPendingCount();
+    const t = setInterval(loadPendingCount, 20000);
+    return () => clearInterval(t);
+  }, [loadPendingCount]);
   const [tempReason, setTempReason] = useState("");
 
   async function mutate(key, merchantId, fields, okText) {
@@ -109,6 +123,29 @@ export default function MerchantDashboard() {
         <MerchantNav tm={tm} merchantId={state.merchant.id} active="dashboard" />
       )}
       <div style={{ maxWidth: 560 }}><Msg msg={msg} error={error} /></div>
+
+      {!state.loading && !state.error && state.merchant && (
+        <div style={{ maxWidth: 560, display: "flex", flexDirection: "column", gap: "1rem", marginBottom: "1rem" }}>
+          <div className="card" style={{ margin: 0 }}>
+            <h2 style={{ fontSize: "1.05rem", fontWeight: 800, margin: "0 0 0.5rem" }}>
+              {tm("mrc.dash.ordersTitle")}
+              {pendingCount > 0 && <span className="mrc-badge">{pendingCount}</span>}
+            </h2>
+            <p style={{ margin: "0 0 0.5rem", color: "#5b6b8c" }}>{tm("mrc.dash.ordersText")}</p>
+            {pendingCount !== null && (
+              <p style={{ margin: "0 0 0.75rem", fontWeight: 700, color: pendingCount > 0 ? "#9b1c1c" : "#146c2e" }}>
+                {pendingCount > 0
+                  ? tm("mrc.dash.ordersPending", { count: pendingCount })
+                  : tm("mrc.dash.ordersNone")}
+              </p>
+            )}
+            <Link href={`/merchant/order?m=${state.merchant.id}`} className="btn">
+              {tm("mrc.dash.ordersOpen")}
+            </Link>
+          </div>
+          <MerchantPushSettings tm={tm} />
+        </div>
+      )}
 
       {!state.loading && !state.error && state.merchants.map((m) => {
         const status = String(m.status || "").toUpperCase();

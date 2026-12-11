@@ -223,6 +223,81 @@ export function statusLabel(status, lang = "id") {
   return map[n] || status || "—";
 }
 
+// ---- Tahap merchant T-Food (Batch C) ----
+// Order T-Food tetap berstatus SEARCHING selama tahap merchant; driver
+// baru dicari setelah merchant_status READY. serializeOrder membawa
+// merchant_status (PENDING/ACCEPTED/PREPARING/READY/REJECTED/EXPIRED,
+// null untuk non-food), merchant_prep_minutes,
+// merchant_respond_deadline, merchant_reject_reason
+// (MENU_HABIS/WARUNG_TUTUP/TERLALU_RAMAI/LAINNYA/TIMEOUT), dan
+// food_order { merchant_nama, items, total, note }.
+// Helper ini menerima order bentuk API (snake_case) maupun hasil
+// normalizeOrder Aktivitas (camelCase) supaya dipakai bersama oleh
+// Aktivitas, kartu tawaran driver, dan admin.
+export const MERCHANT_REJECT_REASON_LABEL = {
+  MENU_HABIS: "menu habis",
+  WARUNG_TUTUP: "warung tutup",
+  TERLALU_RAMAI: "warung terlalu ramai",
+  LAINNYA: "warung tidak bisa menerima pesanan",
+  TIMEOUT: "warung tidak merespons",
+};
+export const MERCHANT_REJECT_REASON_LABEL_EN = {
+  MENU_HABIS: "the menu sold out",
+  WARUNG_TUTUP: "the eatery is closed",
+  TERLALU_RAMAI: "the eatery is too busy",
+  LAINNYA: "the eatery can't take the order",
+  TIMEOUT: "the eatery didn't respond",
+};
+
+export function merchantRejectReasonLabel(reason, lang = "id") {
+  const key = String(reason || "").toUpperCase();
+  const map = lang === "en" ? MERCHANT_REJECT_REASON_LABEL_EN : MERCHANT_REJECT_REASON_LABEL;
+  return map[key] || null;
+}
+
+// Status merchant ternormalisasi dari order (null = bukan order food /
+// backend belum mengirim field-nya).
+export function merchantStatusOf(order) {
+  const raw = order?.merchant_status ?? order?.merchantStatus ?? null;
+  return raw ? String(raw).toUpperCase() : null;
+}
+
+// Label tahap merchant untuk pelanggan/admin; null bila order tidak
+// punya tahap merchant (non-food) sehingga pemanggil memakai
+// statusLabel biasa. REJECTED/EXPIRED menghasilkan kalimat alasan
+// sopan (dipakai pada order CANCELLED).
+export function merchantStageLabel(order, lang = "id") {
+  const ms = merchantStatusOf(order);
+  if (!ms) return null;
+  const en = lang === "en";
+  const prepRaw = order?.merchant_prep_minutes ?? order?.merchantPrepMinutes ?? null;
+  const prep = prepRaw != null && Number.isFinite(Number(prepRaw)) && Number(prepRaw) > 0
+    ? Math.round(Number(prepRaw))
+    : null;
+  if (ms === "PENDING") return en ? "Waiting for the eatery to accept" : "Menunggu warung menerima";
+  if (ms === "ACCEPTED" || ms === "PREPARING") {
+    if (prep != null) return en ? `Eatery is preparing · ±${prep} min` : `Warung menyiapkan ±${prep} menit`;
+    return en ? "Eatery is preparing your order" : "Warung menyiapkan pesananmu";
+  }
+  if (ms === "READY") return en ? "Ready — finding a driver" : "Siap — mencari driver";
+  if (ms === "REJECTED" || ms === "EXPIRED") {
+    const reason = merchantRejectReasonLabel(
+      order?.merchant_reject_reason ?? order?.merchantRejectReason ?? (ms === "EXPIRED" ? "TIMEOUT" : null),
+      lang,
+    );
+    if (en) return reason ? `Order cancelled — ${reason}` : "Order cancelled by the eatery";
+    return reason ? `Pesanan dibatalkan — ${reason}` : "Pesanan dibatalkan warung";
+  }
+  return null;
+}
+
+// True selama order food masih di tahap merchant (driver BELUM dicari):
+// PENDING/ACCEPTED/PREPARING. READY = driver mulai dicari.
+export function isMerchantStage(order) {
+  const ms = merchantStatusOf(order);
+  return ms === "PENDING" || ms === "ACCEPTED" || ms === "PREPARING";
+}
+
 // Status saat chat / SOS / tracking aktif.
 export const CHAT_ACTIVE_STATUSES = ["ASSIGNED", "ARRIVED", "IN_TRIP"];
 export function isTripActive(status) {

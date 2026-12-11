@@ -7,6 +7,7 @@ import { rupiah } from "../../lib/fares";
 import { getSession, getOrders, writeJSON, getBalance, setBalance, addMutation } from "../../lib/dashboard";
 import {
   apiFetch, normalizeStatus, statusLabel, isTripActive,
+  merchantStageLabel, merchantStatusOf, isMerchantStage,
   formatDateTime, customerHeaders,
 } from "../../lib/tinulung-api";
 import DriverTracker from "../../components/DriverTracker";
@@ -94,6 +95,15 @@ function normalizeOrder(o, source) {
     driverRatingCount: o.driver_rating_count != null ? Number(o.driver_rating_count) : null,
     driverPhotoUrl: o.driver_photo_url || null,
     version: o.version ?? null,
+    // Tahap merchant T-Food (Batch C): order food tetap SEARCHING
+    // selama tahap merchant; driver baru dicari setelah READY.
+    // Polling riwayat di bawah mengganti order dengan salinan segar,
+    // jadi perubahan merchant_status ikut tertangkap tanpa reload.
+    merchantStatus: o.merchant_status ?? null,
+    merchantPrepMinutes: o.merchant_prep_minutes ?? null,
+    merchantRespondDeadline: o.merchant_respond_deadline ?? null,
+    merchantRejectReason: o.merchant_reject_reason ?? null,
+    foodOrder: o.food_order ?? null,
   };
 }
 
@@ -342,9 +352,42 @@ const SERVICE_FILTERS = ["Semua", "T-Bike", "T-Car", "T-Delivere", "T-Mart", "T-
 
 // Label status di kartu: COMPLETED memakai "Perjalanan selesai"
 // (pola Gojek), sisanya memakai label API (statusLabel).
-function activityStatusLabel(status, t, lang) {
+// Batch C: order food yang masih SEARCHING/SCHEDULED menampilkan
+// tahap merchant ("Menunggu warung menerima" / "Warung menyiapkan
+// ±X menit" / "Siap — mencari driver") menggantikan "Mencari
+// driver"; order CANCELLED karena ditolak/kedaluwarsa merchant
+// menampilkan alasan sopannya.
+function activityStatusLabel(o, t, lang) {
+  const status = typeof o === "string" ? o : o?.status;
   if (status === "COMPLETED") return t("dash.act.status.completed");
+  if (o && typeof o === "object") {
+    const ms = merchantStatusOf(o);
+    if (
+      ms &&
+      ((status === "SEARCHING" || status === "SCHEDULED") ||
+        (status === "CANCELLED" && (ms === "REJECTED" || ms === "EXPIRED")))
+    ) {
+      const label = merchantStageLabel(o, lang);
+      if (label) return label;
+    }
+  }
   return statusLabel(status, lang);
+}
+
+// Ringkasan item makanan "2× Nasi Ayam, 1× Es Teh" dari
+// food_order.items (bentuk item: { nama, qty } — nama/qty dibaca
+// defensif). Kosong bila tidak ada item yang bisa dibaca.
+function foodItemsSummary(foodOrder) {
+  const items = Array.isArray(foodOrder?.items) ? foodOrder.items : [];
+  return items
+    .map((it) => {
+      const nama = it?.nama || it?.name || "";
+      if (!nama) return null;
+      const qty = Number(it?.qty ?? it?.quantity ?? 1);
+      return `${Number.isFinite(qty) && qty > 0 ? Math.round(qty) : 1}× ${nama}`;
+    })
+    .filter(Boolean)
+    .join(", ");
 }
 
 // Tanggal kartu ala Gojek: "23 Sep, 13:43" (tanpa tahun).
@@ -1039,7 +1082,7 @@ export default function DashboardAktivitas() {
                   ) : (
                     <span className={`act-dot${o.status === "CANCELLED" ? " act-dot-grey" : ""}`} aria-hidden="true" />
                   )}
-                  {activityStatusLabel(o.status, t, lang)}
+                  {activityStatusLabel(o, t, lang)}
                 </p>
               </div>
               <div className="act-card-side">
@@ -1108,7 +1151,63 @@ export default function DashboardAktivitas() {
                   </div>
                 )}
                 {o.catatan && <p>{t("dash.act.detail.note")}{o.catatan}</p>}
-                {o.status === "SEARCHING" && <SearchingCountdown createdAt={o.at} />}
+                {/* Tahap merchant T-Food (Batch C): selama PENDING/
+                    ACCEPTED/PREPARING driver BELUM dicari, jadi
+                    SearchingCountdown diganti tahap warung; countdown
+                    baru tampil saat READY (atau order non-food).
+                    REJECTED/EXPIRED pada order CANCELLED: alasan
+                    sopan + catatan saldo/voucher kembali bila
+                    relevan — Tunai tidak dijanjikan refund. */}
+                {(() => {
+                  const ms = merchantStatusOf(o);
+                  if (!ms) return null;
+                  const inStage =
+                    (o.status === "SEARCHING" || o.status === "SCHEDULED") &&
+                    (isMerchantStage(o) || ms === "READY");
+                  const rejected =
+                    o.status === "CANCELLED" && (ms === "REJECTED" || ms === "EXPIRED");
+                  if (!inStage && !rejected) return null;
+                  const itemsText = foodItemsSummary(o.foodOrder);
+                  const hint = rejected
+                    ? null
+                    : ms === "PENDING"
+                      ? t("dash.act.merchant.pendingHint")
+                      : ms === "READY"
+                        ? t("dash.act.merchant.readyHint")
+                        : t("dash.act.merchant.preparingHint");
+                  return (
+                    <div style={{ marginTop: "0.75rem", padding: "0.75rem", border: "1px solid var(--line)", borderRadius: "12px" }}>
+                      <p style={{ margin: "0 0 0.25rem", fontWeight: 700 }}>
+                        {merchantStageLabel(o, lang)}
+                        {o.foodOrder?.merchant_nama
+                          ? ` ${t("dash.act.merchant.at").replace("{merchant}", o.foodOrder.merchant_nama)}`
+                          : ""}
+                      </p>
+                      {itemsText && (
+                        <p style={{ margin: "0 0 0.25rem" }}>
+                          {t("dash.act.merchant.items").replace("{items}", itemsText)}
+                        </p>
+                      )}
+                      {o.foodOrder?.note && (
+                        <p style={{ margin: "0 0 0.25rem" }}>
+                          {t("dash.act.merchant.note").replace("{note}", o.foodOrder.note)}
+                        </p>
+                      )}
+                      {hint && (
+                        <p style={{ margin: 0, color: "var(--muted, #64748b)", fontSize: "0.9rem" }}>{hint}</p>
+                      )}
+                      {rejected && o.pay === "Saldo" && (
+                        <p style={{ margin: "0.25rem 0 0", color: "#0a7d3b" }}>{t("dash.act.merchant.refundSaldo")}</p>
+                      )}
+                      {rejected && Number(o.discount) > 0 && (
+                        <p style={{ margin: "0.25rem 0 0", color: "#0a7d3b" }}>{t("dash.act.merchant.voucherBack")}</p>
+                      )}
+                    </div>
+                  );
+                })()}
+                {o.status === "SEARCHING" && !isMerchantStage(o) && (
+                  <SearchingCountdown createdAt={o.at} />
+                )}
                 {o.driverAssigned && !active && !completed && (
                   <DriverCard o={o} t={t} />
                 )}

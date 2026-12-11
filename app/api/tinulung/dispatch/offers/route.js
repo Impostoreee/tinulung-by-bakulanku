@@ -6,11 +6,16 @@
 // ditandai TIMEOUT di sini supaya tidak muncul lagi; tawaran yang sudah
 // dijawab tidak dikembalikan. Nomor HP penumpang TIDAK disertakan —
 // driver hanya melihat nama (chat dibuka setelah order diterima).
+// Order T-Food (Batch C): food_order ringkas { merchant_nama,
+// items: [{ nama, qty }], total, note } + merchant_status ikut
+// dikirim supaya kartu tawaran bisa menampilkan nama warung + isi
+// pesanan — tanpa data pelanggan tambahan.
 import { ok, fail, maskPhone, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../lib/i18n/server";
 import { requireDriver } from "../../../../lib/tinulung-auth.js";
 import { query } from "../../../../lib/tinulung-db.js";
 import { OFFER_TIMEOUT_SECONDS } from "../../../../lib/tinulung-dispatch.js";
+import { parseFoodOrder } from "../../../../lib/tinulung-merchant-orders.js";
 
 export async function GET(request) {
   const lang = await getServerLang();
@@ -32,6 +37,7 @@ export async function GET(request) {
               o.service_type, o.variant,
               o.pickup_address, o.destination_address,
               o.distance_km, o.total_fare, o.payment_method, o.stops,
+              o.fare_snapshot, o.merchant_status,
               o.created_at AS order_created_at
          FROM tinulung_dispatch_attempts a
          JOIN tinulung_orders o ON o.id = a.order_id
@@ -44,7 +50,9 @@ export async function GET(request) {
     );
     const now = Date.now();
     return ok({
-      offers: rows.map((r) => ({
+      offers: rows.map((r) => {
+        const food = parseFoodOrder(r);
+        return {
         attempt_id: r.attempt_id,
         order_id: r.order_id,
         customer_name: r.customer_name ?? "Penumpang",
@@ -64,7 +72,22 @@ export async function GET(request) {
           Math.ceil((new Date(r.expires_at).getTime() - now) / 1000),
         ),
         offer_timeout_seconds: OFFER_TIMEOUT_SECONDS,
-      })),
+        merchant_status: r.merchant_status ?? null,
+        food_order: food
+          ? {
+              merchant_nama: food.merchant_nama ?? null,
+              items: Array.isArray(food.items)
+                ? food.items.map((it) => ({
+                    nama: it?.nama ?? null,
+                    qty: it?.qty != null ? Number(it.qty) : null,
+                  }))
+                : [],
+              total: food.total != null ? Number(food.total) : null,
+              note: food.note ?? null,
+            }
+          : null,
+        };
+      }),
     });
   } catch (err) {
     return dbErrorResponse(err, lang);
