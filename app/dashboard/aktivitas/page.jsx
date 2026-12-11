@@ -14,7 +14,7 @@ import OrderChat from "../../components/OrderChat";
 import PostTripSummary from "../../components/PostTripSummary";
 import SosButton from "../../components/SosButton";
 import SearchingCountdown from "../../components/SearchingCountdown";
-import ServiceIcon from "../../components/ServiceIcon";
+import ServiceIcon, { PastelServiceIcon } from "../../components/ServiceIcon";
 import { useLeaveGuard } from "../../lib/leave-guard";
 import { useLanguage } from "../../components/LanguageProvider";
 
@@ -97,15 +97,31 @@ function normalizeOrder(o, source) {
   };
 }
 
-// Ikon layanan per order (cerminan SERVICE_ICON di QuickOrder).
-const SERVICE_ICON = {
-  "T-Bike": "motor",
-  "T-Car": "car",
-  "T-Delivere": "box",
-  "T-Mart": "home",
-  "T-Shop": "tag",
-  "T-Food": "food",
+// Ubin ikon pastel per order (penyelarasan Figma 11 Des 2026,
+// Kelompok D): ikon + tone yang sama persis dengan grid Beranda
+// (BerandaHome SERVICE_GRID) — T-Bike motor/blue, T-Car car/sky,
+// T-Delivere box/violet, T-Food food/peach, T-Mart store/teal,
+// T-Shop bag/pink. Varian truk T-Delivere (Pickup/Van/Engkel/CDD/
+// Fuso, nilai variant asli dari app/lib/fares.js) memakai ikon
+// truck seperti kartu layanan wizard; "Small Box" tetap box.
+// Layanan tidak dikenal: pin/gray (pola "Lainnya" Beranda).
+const SERVICE_TILE = {
+  "T-Bike": { name: "motor", tone: "blue" },
+  "T-Car": { name: "car", tone: "sky" },
+  "T-Delivere": { name: "box", tone: "violet" },
+  "T-Food": { name: "food", tone: "peach" },
+  "T-Mart": { name: "store", tone: "teal" },
+  "T-Shop": { name: "bag", tone: "pink" },
 };
+const TRUCK_VARIANTS = ["Pickup", "Van", "Engkel (CDE)", "CDD", "Fuso"];
+function serviceTile(o) {
+  const base = SERVICE_TILE[o.name];
+  if (!base) return { name: "pin", tone: "gray" };
+  if (o.name === "T-Delivere" && TRUCK_VARIANTS.includes(o.variant)) {
+    return { name: "truck", tone: "violet" };
+  }
+  return base;
+}
 
 // Kartu driver yang ditugaskan (Andrea 11 Des 09:53 + 09:59 WIB, pola
 // layar trip Gojek — identitas tetap biru Tinulung, bukan hijau Gojek):
@@ -204,8 +220,8 @@ function DriverCard({ o, t, asSheet = false, onChat = null, onRequestCall = null
                     fontWeight: 700,
                     padding: "0.1rem 0.5rem",
                     borderRadius: 999,
-                    background: "#e8f0fe",
-                    color: "#274ba7",
+                    background: "var(--surface-muted)",
+                    color: "var(--blue1)",
                     flexShrink: 0,
                   }}
                 >
@@ -1005,9 +1021,7 @@ export default function DashboardAktivitas() {
           <div className="card act-card" key={o.id}>
             <p className="act-card-date">{formatActivityDate(o.at, lang)}</p>
             <div className="act-card-main">
-              <span className="act-card-icon" aria-hidden="true">
-                <ServiceIcon name={SERVICE_ICON[o.name] || "pin"} size={28} />
-              </span>
+              <PastelServiceIcon {...serviceTile(o)} size={28} />
               <div className="act-card-body">
                 <p className="act-card-dest">{o.tujuan || o.name}</p>
                 {o.jemput && o.tujuan && (

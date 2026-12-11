@@ -348,14 +348,14 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
         {driverPos ? (
           <>
             <FreshnessBadge updatedAt={driverPos.updated_at} />
-            <span className="badge" style={{ background: "#eef2f9", color: "#5b6b8c" }}>
+            <span className="badge" style={{ background: "var(--surface-muted)", color: "var(--muted)" }}>
               {connected ? t("dash.tracker.live") : transport === "polling" ? t("dash.tracker.polling") : t("dash.tracker.connecting")}
             </span>
           </>
         ) : driverAssigned ? (
           <span className="badge" style={{ background: "#e8f7ee", color: "#0a7d3b" }}>{t("dash.tracker.assigned")}</span>
         ) : (
-          <span className="badge" style={{ background: "#eef2f9", color: "#5b6b8c" }}>{t("dash.tracker.waiting")}</span>
+          <span className="badge" style={{ background: "var(--surface-muted)", color: "var(--muted)" }}>{t("dash.tracker.waiting")}</span>
         )}
       </div>
       <div className="tt-map-wrap" style={{ height, marginTop: "0.75rem", position: "relative" }}>
@@ -417,9 +417,9 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
               onClick={locate}
               aria-label={t("dash.tracker.locate")}
               title={t("dash.tracker.locate")}
-              style={{ width: 44, height: 44, borderRadius: "50%", border: "none", background: "var(--surface)", boxShadow: "0 2px 8px rgba(0,0,0,.2)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
+              style={{ width: 44, height: 44, borderRadius: "50%", border: "none", background: "var(--surface)", color: "var(--blue1)", boxShadow: "0 2px 8px rgba(0,0,0,.2)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#274ba7" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="8" /></svg>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="8" /></svg>
             </button>
             {onSos && (
               <button
@@ -442,9 +442,9 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
             onClick={onBack}
             aria-label={t("dash.common.back")}
             title={t("dash.common.back")}
-            style={{ position: "absolute", left: "0.6rem", bottom: etaText ? "4.2rem" : "0.6rem", width: 44, height: 44, borderRadius: "50%", border: "none", background: "var(--surface)", boxShadow: "0 2px 8px rgba(0,0,0,.2)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", zIndex: 5 }}
+            style={{ position: "absolute", left: "0.6rem", bottom: etaText ? "4.2rem" : "0.6rem", width: 44, height: 44, borderRadius: "50%", border: "none", background: "var(--surface)", color: "var(--ink)", boxShadow: "0 2px 8px rgba(0,0,0,.2)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", zIndex: 5 }}
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1e293b" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5" /><path d="m12 19-7-7 7-7" /></svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5" /><path d="m12 19-7-7 7-7" /></svg>
           </button>
         )}
         {/* Banner ETA biru Tinulung (pola Gojek, hijau diganti biru):

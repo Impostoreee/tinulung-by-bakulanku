@@ -33,15 +33,15 @@ export default function SearchingCountdown({ createdAt = null }) {
     <div
       className="card"
       style={{
-        background: "#eef4ff",
-        border: "1px solid #c7dbff",
+        background: "var(--surface-muted)",
+        border: "1px solid var(--line)",
         marginBottom: "0.75rem",
       }}
     >
-      <p style={{ margin: 0, fontWeight: 700, color: "#274ba7" }}>
+      <p style={{ margin: 0, fontWeight: 700, color: "var(--blue1)" }}>
         {t("dash.searching.title").replace("{sec}", String(secondsLeft))}
       </p>
-      <p style={{ margin: "0.25rem 0 0", fontSize: "0.9rem", color: "#5b6b8c" }}>
+      <p style={{ margin: "0.25rem 0 0", fontSize: "0.9rem", color: "var(--muted)" }}>
         {cycles === 0
           ? t("dash.searching.first")
           : t("dash.searching.continued")}

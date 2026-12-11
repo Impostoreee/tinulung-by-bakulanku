@@ -11,10 +11,12 @@ import { useLanguage } from "./LanguageProvider";
 import OrderMapPanel from "./OrderMapPanel";
 import AddressInput from "./AddressInput";
 import ScheduleSheet from "./ScheduleSheet";
-import ServiceIcon from "./ServiceIcon";
+import ServiceIcon, { PastelServiceIcon } from "./ServiceIcon";
+import { useTheme } from "./ThemeProvider";
 
-// Ikon SVG per layanan (bukan emoji): motor, mobil, paket, makanan,
-// rumah (belanja harian), label (personal shopper).
+// Ikon SVG + tone ubin pastel Figma per layanan (Kelompok B,
+// fondasi A): T-Bike blue, T-Car sky, T-Delivere violet,
+// T-Food peach, T-Mart teal, T-Shop pink; varian ikut induknya.
 const SERVICE_ICON = {
   motor: "motor",
   bike_comfort: "motor",
@@ -29,9 +31,15 @@ const SERVICE_ICON = {
   dcde: "truck",
   dcdd: "truck",
   dfuso: "truck",
-  tmart: "home",
-  tshop: "tag",
+  tmart: "store",
+  tshop: "bag",
   tfood: "food",
+};
+const SERVICE_TONE = {
+  motor: "blue", bike_comfort: "blue", hemat: "sky", xl: "sky",
+  dmotor: "violet", dmobil: "violet", dhemat: "violet", dpickup: "violet",
+  dbox: "violet", dvan: "violet", dcde: "violet", dcdd: "violet",
+  dfuso: "violet", tmart: "teal", tshop: "pink", tfood: "peach",
 };
 
 // Kapasitas kartu layanan langkah 4 ada di kamus (order.capacity.*)
@@ -194,6 +202,11 @@ function RouteMini({ pickup, dest, km, minutes, loading, t }) {
 // "Pesan lagi": [{ label, lat, lon }], maks 5).
 export default function QuickOrder({ showOrderOptions = true, initialService = null, initialSvc = null, initialRoute = null, initialStops = null, initialPromo = null }) {
   const { lang, t } = useLanguage();
+  // Latar biru muda terpilih/banner: terang #EAF4FF (Figma), malam
+  // biru transparan — inline kondisional tema agar tetap terbaca.
+  const { theme } = useTheme();
+  const selectedBg = theme === "dark" ? "rgba(27, 155, 255, 0.16)" : "#EAF4FF";
+  const bannerBorder = theme === "dark" ? "rgba(77, 178, 255, 0.4)" : "#B9D9FF";
   const locale = lang === "en" ? "en-GB" : "id-ID";
   // Nama bulan/hari kalender dari locale aktif (4 Jan 2026 = Minggu).
   const MONTHS = useMemo(() => Array.from({ length: 12 }, (_, i) => new Date(2026, i, 1).toLocaleDateString(locale, { month: "long" })), [locale]);
@@ -206,6 +219,8 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   const promoTitle = (pr) => promoField(pr, "title");
   // Label cara bayar yang tampil (nilai state tetap kanonis Indonesia).
   const payLabel = (m) => (m === "Tunai" ? t("order.payCash") : m === "QRIS" ? t("order.payQris") : m === "Saldo Bakulanku" ? t("order.payBalance") : m);
+  // Label pendek untuk sel kiri baris bayar+voucher (Saldo/Tunai/QRIS).
+  const payShort = (m) => (m === "Saldo Bakulanku" ? t("order.payBalanceShort") : payLabel(m));
   const catLabel = (c) => (c.id === "all" ? t("order.catAll") : c.id === "penumpang" ? t("order.catPassenger") : c.id === "delivery" ? t("order.catDelivery") : c.id === "belanja" ? t("order.catShopping") : t("order.catFood"));
   // Alasan voucher tidak berlaku (klien saja; alasan dari server
   // diteruskan apa adanya di promoSheetItems).
@@ -600,9 +615,22 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   const displayDiscountedTotal = discountedTotal + APP_FEE + foodExtra;
   // Jumlah voucher yang berlaku untuk layanan terpilih DAN memenuhi
   // minimal order pada tarif saat ini (pill voucher).
-  const applicablePromoCount = PROMOS.filter(
+  const applicablePromos = PROMOS.filter(
     (p) => promoAppliesToService(p, svcId) && promoMeetsMinOrder(p, total),
-  ).length;
+  );
+  const applicablePromoCount = applicablePromos.length;
+  // Banner voucher: HANYA bila ada voucher layak menurut logika
+  // yang ada (layanan cocok + minimal order, gerbang pill lama);
+  // teks = voucher paling hemat yang layak, kelayakan akhir tetap
+  // server. Tidak layak -> banner tidak tampil.
+  const bestApplicablePromo = applicablePromos
+    .map((p) => ({ promo: p, discount: calculateDiscount(p, total).discount }))
+    .sort((a, b) => b.discount - a.discount)[0] || null;
+  // Total tombol Pesan persis yang ditagih (biaya jasa + diskon +
+  // makanan T-Food; perkiraan barang tidak termasuk, seperti
+  // sebelumnya). Poin tampil = floor(total/1000), 0 disembunyikan.
+  const bookTotal = promoAppliesNow ? displayDiscountedTotal : displayTotal;
+  const bookPoints = bookTotal == null ? 0 : Math.floor(bookTotal / 1000);
   // Voucher dilepas otomatis bila layanan diganti ke yang tidak
   // berlaku untuk voucher itu, ATAU bila tarif berubah di bawah
   // minimal order voucher itu (mis. ganti layanan ke yang lebih
@@ -1670,15 +1698,23 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                   aria-pressed={s.id === svcId}
                   disabled={unavailable}
                   onClick={() => setSvcId(s.id)}
+                  // Terpilih: #EAF4FF + border biru (malam: transparan).
+                  style={s.id === svcId && !unavailable
+                    ? { background: selectedBg, borderColor: "var(--blue2)", boxShadow: "0 0 0 1px var(--blue2)" }
+                    : undefined}
                 >
-                  <span className="qo-ride-icon"><ServiceIcon name={SERVICE_ICON[s.id]} size={30} /></span>
+                  <PastelServiceIcon name={SERVICE_ICON[s.id]} tone={SERVICE_TONE[s.id] || "gray"} size={28} />
                   <span className="qo-ride-body">
                     <span className="qo-ride-name">
                       {s.name}
                       <span className="qo-ride-cap"><ServiceIcon name="user" size={14} /> {t(`order.capacity.${s.id}`)}</span>
                     </span>
+                    {/* Pendukung dari data nyata saja: varian, kapasitas,
+                        durasi rute TomTom bila terhitung — bukan menit
+                        jemput karangan. Delivery Hemat tanpa menit rute
+                        (sampai hari yang sama 6–8 jam). */}
                     <span className="qo-ride-sub">
-                      {s.comingSoon ? t("order.soonFare") : overLimit ? t("order.overLimit").replace("{max}", String(s.maxDistanceKm)) : t(`home.variant.${s.id}`)}
+                      {s.comingSoon ? t("order.soonFare") : overLimit ? t("order.overLimit").replace("{max}", String(s.maxDistanceKm)) : `${t(`home.variant.${s.id}`)}${routeMinutes && s.id !== "dhemat" ? ` · ${t("order.tripMinutes").replace("{minutes}", String(routeMinutes))}` : ""}`}
                     </span>
                   </span>
                   <span className="qo-ride-price">
@@ -1821,22 +1857,47 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
               <p className="sheet-hint">{t("order.foodDeliveryNote")}</p>
             </>
           )}
+          {/* Baris bayar+voucher Figma: kiri metode terpilih, kanan
+              Voucher; ketuk membuka pilihan yang sudah ada. */}
           <div className="qo-pay">
-            <button
-              type="button"
-              className="qo-pay-row"
-              aria-expanded={payOpen}
-              onClick={() => setPayOpen((v) => !v)}
-            >
-              <span className="qo-pay-icon"><ServiceIcon name="wallet" size={20} /></span>
-              <span className="qo-pay-body">
-                <span className="qo-pay-label">{t("order.payLabel")}</span>
-                <span className="qo-pay-value">{payLabel(pay)}</span>
-              </span>
-              <span className="qo-pay-chev" aria-hidden="true"><ServiceIcon name="chevron" size={20} /></span>
-            </button>
+            <div style={{ display: "flex", gap: "0.75rem", alignItems: "stretch" }}>
+              <button
+                type="button"
+                className="qo-pay-row"
+                aria-expanded={payOpen}
+                onClick={() => setPayOpen((v) => !v)}
+                style={{ flex: 1, minWidth: 0, width: "auto", border: "1.5px solid var(--line)", borderRadius: "16px", padding: "0.65rem 0.75rem", background: "var(--card)" }}
+              >
+                <span className="qo-pay-icon"><ServiceIcon name="wallet" size={20} /></span>
+                <span className="qo-pay-body">
+                  <span className="qo-pay-label">{t("order.payLabel")}</span>
+                  <span className="qo-pay-value" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{payShort(pay)}</span>
+                </span>
+                <span className="qo-pay-chev" aria-hidden="true"><ServiceIcon name="chevron" size={20} /></span>
+              </button>
+              <button
+                type="button"
+                className="qo-pay-row"
+                aria-label={t("order.voucherTitle")}
+                onClick={openPromoSheet}
+                style={{ flex: 1, minWidth: 0, width: "auto", border: "1.5px solid var(--line)", borderRadius: "16px", padding: "0.65rem 0.75rem", background: "var(--card)" }}
+              >
+                <span className="qo-pay-icon"><ServiceIcon name="percent" size={20} /></span>
+                <span className="qo-pay-body">
+                  <span className="qo-pay-label">{t("order.voucherTitle")}</span>
+                  <span className="qo-pay-value" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    {promoAppliesNow
+                      ? promoTitle(appliedPromo)
+                      : applicablePromoCount > 0
+                        ? t("order.voucherPill").replace("{count}", String(applicablePromoCount))
+                        : t("order.voucherNoneShort")}
+                  </span>
+                </span>
+                <span className="qo-pay-chev" aria-hidden="true"><ServiceIcon name="chevron" size={20} /></span>
+              </button>
+            </div>
             {payOpen && (
-              <div className="qo-pay-options" role="group" aria-label={t("order.payLabel")}>
+              <div className="qo-pay-options" role="group" aria-label={t("order.payLabel")} style={{ marginTop: "0.5rem" }}>
                 {PAYMENTS.map((p) => (
                   <button key={p} type="button" className="qo-pay-option" aria-pressed={pay === p} onClick={() => { setPay(p); setPayOpen(false); }}>
                     {payLabel(p)}
@@ -1850,6 +1911,43 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             {pay === "Saldo Bakulanku" && (
               <p className="sheet-hint" role="note">{t("order.payBalanceNote")}</p>
             )}
+            {/* Banner biru muda hanya bila voucher layak + layanan
+                bisa dipesan; terpakai -> teks + lepas, belum ->
+                paling hemat yang layak (ketuk = sheet voucher). */}
+            {bestApplicablePromo && !selectedUnavailable && (
+              <div className="pv-row">
+                {promoAppliesNow ? (
+                  <div className="pv-applied" role="status" style={{ background: selectedBg, borderColor: bannerBorder, borderRadius: "16px" }}>
+                    <span className="pv-applied-icon" aria-hidden="true">
+                      <ServiceIcon name="percent" size={18} />
+                    </span>
+                    <span className="pv-applied-text">
+                      {t("order.voucherApplied").replace("{title}", promoTitle(appliedPromo)).replace("{amount}", rupiah(promoDiscount))}
+                    </span>
+                    <button
+                      type="button"
+                      className="pv-remove"
+                      aria-label={t("order.voucherRemove")}
+                      onClick={() => { setPromoId(null); setPromoNote(""); }}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ) : (
+                  <button type="button" className="pv-pill" onClick={openPromoSheet} style={{ background: selectedBg, borderColor: bannerBorder, borderRadius: "16px" }}>
+                    <span className="pv-pill-icon" aria-hidden="true">
+                      <ServiceIcon name="percent" size={18} />
+                    </span>
+                    <span className="pv-pill-text">
+                      {t("order.voucherBanner").replace("{title}", promoTitle(bestApplicablePromo.promo)).replace("{amount}", rupiah(bestApplicablePromo.discount))}
+                    </span>
+                    <span className="pv-pill-chev" aria-hidden="true">
+                      <ServiceIcon name="chevron" size={18} />
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {(needsLogin || sessionKnown === false) && (
@@ -1860,42 +1958,6 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                 <Link className="btn" href="/masuk">{t("order.signIn")}</Link>
                 <Link className="btn btn-ghost" href="/daftar">{t("order.signUp")}</Link>
               </div>
-            </div>
-          )}
-          {/* Baris voucher (di atas tombol Pesan): pill "N voucher
-              buatmu" membuka sheet voucher; bila voucher dipakai,
-              tampil chip + tombol lepas. Tombol Pesan menampilkan
-              total SETELAH diskon. */}
-          {applicablePromoCount > 0 && !selectedUnavailable && (
-            <div className="pv-row">
-              {promoAppliesNow ? (
-                <div className="pv-applied" role="status">
-                  <span className="pv-applied-icon" aria-hidden="true">
-                    <ServiceIcon name="percent" size={18} />
-                  </span>
-                  <span className="pv-applied-text">
-                    {t("order.voucherApplied").replace("{title}", promoTitle(appliedPromo)).replace("{amount}", rupiah(promoDiscount))}
-                  </span>
-                  <button
-                    type="button"
-                    className="pv-remove"
-                    aria-label={t("order.voucherRemove")}
-                    onClick={() => { setPromoId(null); setPromoNote(""); }}
-                  >
-                    ✕
-                  </button>
-                </div>
-              ) : (
-                <button type="button" className="pv-pill" onClick={openPromoSheet}>
-                  <span className="pv-pill-icon" aria-hidden="true">
-                    <ServiceIcon name="percent" size={18} />
-                  </span>
-                  <span className="pv-pill-text">{t("order.voucherPill").replace("{count}", String(applicablePromoCount))}</span>
-                  <span className="pv-pill-chev" aria-hidden="true">
-                    <ServiceIcon name="chevron" size={18} />
-                  </span>
-                </button>
-              )}
             </div>
           )}
           {promoNote && <p className="qo-error" role="alert">{promoNote}</p>}
@@ -1926,9 +1988,16 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
               {t("order.orderBtnUnavailable").replace("{name}", svc.name)}
             </button>
           ) : (
-            <button type="button" className="btn btn-order qo-book-btn" onClick={submitOrder} disabled={submitting}>
-              <span className="qo-book-label">{submitting ? t("order.submitting") : t("order.bookNow")}</span>
-              <span className="qo-book-total">{rupiah(promoAppliesNow ? displayDiscountedTotal : displayTotal)}</span>
+            <button type="button" className="btn btn-order qo-book-btn" onClick={submitOrder} disabled={submitting} style={{ paddingLeft: "1rem", paddingRight: "0.75rem" }}>
+              {/* Pesan <layanan> · +poin Poin · total; poin 0
+                  disembunyikan, label boleh membungkus di HP sempit. */}
+              <span className="qo-book-label" style={{ whiteSpace: "normal", minWidth: 0, flex: 1, textAlign: "center", lineHeight: 1.25, fontSize: "0.95rem" }}>
+                {submitting
+                  ? t("order.submitting")
+                  : bookPoints > 0
+                    ? t("order.orderBtnPoints").replace("{name}", svc.name).replace("{points}", bookPoints.toLocaleString(locale)).replace("{total}", rupiah(bookTotal))
+                    : t("order.orderBtn").replace("{name}", svc.name).replace("{total}", rupiah(bookTotal))}
+              </span>
               <span className="qo-book-arrow" aria-hidden="true"><ServiceIcon name="chevron" size={18} /></span>
             </button>
           )}

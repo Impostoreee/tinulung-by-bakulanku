@@ -87,12 +87,23 @@ function AppShellInner({ nav, driverHost, merchantHost, children }) {
   // Lebar konten admin lebih lega (1280px, ala Modernize).
   const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
   const hideChrome = pathname === "/pesan-cepat" || isAdmin;
+  // Beranda (penyelarasan Figma 11 Des 2026, Kelompok D): header
+  // gradasi BerandaHome (sapaan + lokasi + avatar + pill pencarian)
+  // adalah header halamannya sendiri, jadi topbar global (drawer +
+  // logo + nav + AuthMenu) di atasnya dobel dan menyimpang dari
+  // desain. Sembunyikan HANYA topbar khusus /beranda — sidebar
+  // (desktop; di HP memang sudah display:none), menu bawah, dan
+  // tema tidak berubah, halaman lain tidak terpengaruh. Akses yang
+  // pindah: avatar Beranda -> Profil/Masuk, kartu saldo -> Dompet;
+  // tautan info (Layanan/Tarif/Wilayah/FAQ) tetap ada di halaman
+  // lain + drawer/sidebar di sana.
+  const hideTopbar = pathname === "/beranda";
   return (
     <>
       <div className="shell">
         {!hideChrome && <Sidebar nav={nav} />}
         <div className="main">
-          {!hideChrome && (
+          {!hideChrome && !hideTopbar && (
           <header className="topbar">
             <MobileDrawer nav={nav} />
             <Link href="/beranda" className="brand-link" aria-label="Tinulung — Beranda">

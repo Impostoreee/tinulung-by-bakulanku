@@ -50,11 +50,15 @@ function initialsOf(name) {
 
 // Satu baris menu profil: ikon + label + chevron kanan (pola Gojek).
 // kind "soon" = fitur belum ada: badge "Segera", tidak bisa diketuk.
-function Row({ icon, label, href, onClick, soon, expanded, value }) {
+// Warna ikon = tone pastel Beranda (penyelarasan Figma 11 Des 2026,
+// Kelompok D): kelas .svc-pastel--<tone> hanya menyumbang variabel
+// --pc (termasuk varian tema malam di features.css); ubin 56px
+// TIDAK dipakai di sini supaya tinggi baris tidak berubah.
+function Row({ icon, tone = "gray", label, href, onClick, soon, expanded, value }) {
   const { t } = useLanguage();
   const inner = (
     <>
-      <span className="pf-row-icon" aria-hidden="true">
+      <span className={`pf-row-icon svc-pastel--${tone}`} style={{ color: "var(--pc)" }} aria-hidden="true">
         <ServiceIcon name={icon} size={22} />
       </span>
       <span className="pf-row-label">{label}</span>
@@ -383,7 +387,7 @@ export default function DashboardProfil() {
           className="pf-member"
           aria-label={t("dash.profile.pointsAria")}
         >
-          <span className="pf-member-icon" aria-hidden="true">
+          <span className="pf-member-icon svc-pastel--yellow" style={{ color: "var(--pc)" }} aria-hidden="true">
             <ServiceIcon name="star" size={22} />
           </span>
           <span className="pf-member-label">{t("dash.profile.pointsLabel")}</span>
@@ -513,17 +517,19 @@ export default function DashboardProfil() {
       )}
 
       <Section title={t("dash.profile.section.pref")}>
-        <Row icon="shield" label={t("dash.profile.row.security")} href="/dashboard/keamanan" />
-        <Row icon="wallet" label={t("dash.profile.row.payment")} href="/dashboard/dompet" />
-        <Row icon="pin" label={t("dash.profile.row.address")} href="/dashboard/alamat" />
+        <Row icon="shield" tone="blue" label={t("dash.profile.row.security")} href="/dashboard/keamanan" />
+        <Row icon="wallet" tone="sky" label={t("dash.profile.row.payment")} href="/dashboard/dompet" />
+        <Row icon="pin" tone="teal" label={t("dash.profile.row.address")} href="/dashboard/alamat" />
         <Row
           icon="languages"
+          tone="violet"
           label={t("dash.common.language")}
           value={lang === "en" ? t("dash.common.english") : t("dash.common.indonesian")}
           onClick={() => setLangOpen(true)}
         />
         <Row
           icon="moon"
+          tone="gray"
           label={t("dash.profile.theme")}
           value={theme === "dark" ? t("dash.theme.dark") : t("dash.theme.light")}
           onClick={() => setThemeOpen(true)}
@@ -531,21 +537,22 @@ export default function DashboardProfil() {
       </Section>
 
       <Section title={t("dash.profile.section.activity")}>
-        <Row icon="history" label={t("dash.profile.row.activity")} href="/dashboard/aktivitas" />
-        <Row icon="tag" label={t("dash.profile.row.promo")} href="/dashboard/promo" />
+        <Row icon="history" tone="blue" label={t("dash.profile.row.activity")} href="/dashboard/aktivitas" />
+        <Row icon="tag" tone="yellow" label={t("dash.profile.row.promo")} href="/dashboard/promo" />
       </Section>
 
       <Section title={t("dash.profile.section.more")}>
-        <Row icon="motor" label={t("dash.profile.row.driver")} href="https://driver.tinulung.web.id/" />
-        <Row icon="users" label={t("dash.profile.row.invite")} soon />
+        <Row icon="motor" tone="blue" label={t("dash.profile.row.driver")} href="https://driver.tinulung.web.id/" />
+        <Row icon="users" tone="pink" label={t("dash.profile.row.invite")} soon />
       </Section>
 
       <Section title={t("dash.profile.section.other")}>
-        <Row icon="help" label={t("dash.profile.row.help")} href="/tanya-jawab" />
-        <Row icon="receipt" label={t("dash.profile.row.terms")} href="/ketentuan-layanan" />
-        <Row icon="shield" label={t("dash.profile.row.privacy")} href="/kebijakan-privasi" />
+        <Row icon="help" tone="sky" label={t("dash.profile.row.help")} href="/tanya-jawab" />
+        <Row icon="receipt" tone="gray" label={t("dash.profile.row.terms")} href="/ketentuan-layanan" />
+        <Row icon="shield" tone="violet" label={t("dash.profile.row.privacy")} href="/kebijakan-privasi" />
         <Row
           icon="trash"
+          tone="pink"
           label={t("dash.profile.row.manage")}
           onClick={() => setManageOpen(!manageOpen)}
           expanded={manageOpen}

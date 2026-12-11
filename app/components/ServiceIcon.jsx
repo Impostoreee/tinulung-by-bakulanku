@@ -288,7 +288,57 @@ const PATHS = {
       <circle cx="12" cy="19" r="1" />
     </>
   ),
+  // Toko (lucide "store") untuk T-Mart; tas belanja (lucide
+  // "shopping-bag") untuk T-Shop; pindai QR (sudut-sudut bingkai)
+  // untuk aksi Bayar — penyelarasan Figma Beranda 11 Des 2026.
+  store: (
+    <>
+      <path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7" />
+      <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+      <path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4" />
+      <path d="M2 7h20" />
+      <path d="M22 7v3a2 2 0 0 1-2 2 2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7" />
+    </>
+  ),
+  bag: (
+    <>
+      <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+      <path d="M3 6h18" />
+      <path d="M16 10a4 4 0 0 1-8 0" />
+    </>
+  ),
+  scan: (
+    <>
+      <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+      <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+      <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+      <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+      <path d="M7 12h10" />
+    </>
+  ),
 };
+
+// Ubin ikon pastel (penyelarasan Figma 11 Des 2026, Kelompok A) —
+// dipakai bersama Beranda + kelompok B/C/D (layanan, aktivitas,
+// dompet/profil). Props:
+//   name  = nama ikon ServiceIcon (motor, car, box, food, store,
+//           bag, percent, grid, wallet, scan, plus, star, ...)
+//   tone  = "blue" | "sky" | "violet" | "peach" | "teal" | "pink"
+//           | "yellow" | "gray"  (tint pastel + ikon berwarna,
+//           gaya .svc-pastel di app/features.css, terbaca di tema
+//           terang + malam)
+//   size  = ukuran ikon SVG di dalam ubin (bawaan 28)
+//   className = kelas tambahan untuk ubin (opsional)
+// Pemetaan layanan Beranda: T-Bike blue, T-Car sky, T-Delivere
+// violet, T-Food peach, T-Mart teal, T-Shop pink, Promo yellow,
+// Lainnya gray.
+export function PastelServiceIcon({ name, tone = "blue", size = 28, className = "" }) {
+  return (
+    <span className={`svc-pastel svc-pastel--${tone}${className ? ` ${className}` : ""}`} aria-hidden="true">
+      <ServiceIcon name={name} size={size} />
+    </span>
+  );
+}
 
 export default function ServiceIcon({ name, size = 24, className }) {
   const paths = PATHS[name] || PATHS.pin;

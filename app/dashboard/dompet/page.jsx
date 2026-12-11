@@ -288,8 +288,11 @@ export default function DashboardDompet() {
     <>
       <h1>{t("dash.wallet.title")}</h1>
       <p className="lead">{t("dash.wallet.lead")}</p>
-      {/* Kartu saldo ala GoPay: navy gelap, saldo putih besar, aksi pill. */}
-      <div className="wallet-hero">
+      {/* Kartu saldo: gradasi identitas Tinulung #274BA7 -> #1B9BFF
+          (penyelarasan Figma 11 Des 2026, Kelompok D) — menimpa navy
+          lama .wallet-hero di globals.css tanpa mengubah susunan
+          kartu; saldo putih besar, aksi pill. */}
+      <div className="wallet-hero" style={{ background: "linear-gradient(135deg, var(--grad1), var(--grad2))" }}>
         <p className="wallet-hero-label">
           <ServiceIcon name="wallet" size={22} /> {t("dash.wallet.balanceLabel")}
         </p>
@@ -323,7 +326,7 @@ export default function DashboardDompet() {
             </div>
           </div>
           <button className="btn" type="submit" style={{ width: "100%" }}>{t("dash.wallet.topUpBtn")}</button>
-          <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{t("dash.wallet.topUpSim")}</p>
+          <p style={{ fontSize: "0.85rem", color: "var(--muted)" }}>{t("dash.wallet.topUpSim")}</p>
         </form>
         {msg && <p>{msg}</p>}
       </div>
@@ -376,7 +379,7 @@ export default function DashboardDompet() {
               ? t("dash.wallet.redeem.preview").replace("{points}", redeemPoints.toLocaleString(numLocale)).replace("{rupiah}", rupiah(redeemRupiah))
               : t("dash.wallet.redeem.enterAmount")}
           </p>
-          <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>
+          <p style={{ fontSize: "0.85rem", color: "var(--muted)" }}>
             {t("dash.wallet.redeem.rule")}
           </p>
           {!redeemValid && !pointsLoading && !pointsError && (
@@ -412,7 +415,7 @@ export default function DashboardDompet() {
           <p>{t("dash.wallet.payout.unavailable")}</p>
         ) : (
           <>
-            <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>
+            <p style={{ fontSize: "0.85rem", color: "var(--muted)" }}>
               {t("dash.wallet.payout.lead").replace("{min}", rupiah(payoutMin))}
             </p>
             {payoutHasActive ? (
