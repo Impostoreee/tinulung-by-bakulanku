@@ -43,6 +43,10 @@
 //   - withdrawable = wallet (bonus tidak pernah ikut ditarik).
 //   - promo { received, amount }: bonus 50 driver pertama.
 //   - bonus_entries: mutasi kantong bonus terbaru (maks 20).
+//   - account_balance: saldo CUSTOMER_WALLET akun yang sama
+//     (sumber top up Saldo; baca saja, untuk kartu sumber di
+//     panel Top up pratinjau — sesi DRIVER tidak bisa GET /wallet
+//     yang khusus CUSTOMER).
 // payout_available kini berarti withdrawable >= Rp25.000 (sama
 // angkanya dengan sebelumnya karena withdrawable = dompet).
 // Jam online TIDAK disertakan: durasi online tidak tercatat di mana
@@ -155,7 +159,8 @@ export async function GET(request) {
     );
     const statsRow = orderStats.rows[0] ?? {};
     const ratingRow = driverRow.rows[0] ?? {};
-    const [bonusRes, promoRes, bonusEntriesRes] = await Promise.all([
+    const userId = auth.driver.user_id ?? auth.user?.id ?? null;
+    const [bonusRes, promoRes, bonusEntriesRes, accountRes] = await Promise.all([
       query(
         "SELECT COALESCE(SUM(credit - debit), 0)::bigint AS balance FROM tinulung_ledger_entries WHERE account = $1",
         [driverBonusAccount(driverId)],
@@ -171,6 +176,12 @@ export async function GET(request) {
           LIMIT 20`,
         [driverBonusAccount(driverId)],
       ),
+      userId
+        ? query(
+            "SELECT COALESCE(SUM(credit - debit), 0)::bigint AS balance FROM tinulung_ledger_entries WHERE account = $1",
+            [`CUSTOMER_WALLET:${userId}`],
+          )
+        : Promise.resolve({ rows: [] }),
     ]);
     const bonus = Number(bonusRes.rows[0]?.balance ?? 0);
     const promoReceived = promoRes.rows.length > 0;
@@ -186,6 +197,9 @@ export async function GET(request) {
         amount: promoReceived ? Number(promoRes.rows[0].credit) || 0 : 0,
       },
       bonus_entries: bonusEntriesRes.rows.map(serializeLedgerEntry),
+      account_balance: userId
+        ? Number(accountRes.rows[0]?.balance ?? 0)
+        : null,
       total_earned: Number(s.total_earned ?? 0),
       refunded: Number(s.refunded ?? 0),
       earned_today: Number(s.earned_today ?? 0),

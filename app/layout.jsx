@@ -14,6 +14,9 @@ import "./ui-tfood.css"; // T-Food customer layar penuh pola pratinjau (Andrea 1
 import "./ui-tfood-shop.css";
 import "./ui-tfood-pages.css";
 import "./ui-fake-order.css"; // Anti fake-order: peringatan + laporan driver.
+import "./ui-tdelivere.css"; // T-Delivere customer layar penuh pola pratinjau (Andrea 11 Des 23:57 WIB).
+import "./ui-tdelivere-detail.css";
+import "./ui-tdelivere-summary.css";
 import { headers } from "next/headers";
 import AppShell from "./components/AppShell";
 import { getServerLang, getServerTheme } from "./lib/i18n/server";

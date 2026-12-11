@@ -16,7 +16,7 @@ import DriverGoodsPriceBox from "../../components/DriverGoodsPriceBox";
 import DriverPushSettings from "../../components/DriverPushSettings";
 import DriverOnlineHeartbeat from "../../components/DriverOnlineHeartbeat";
 import PayoutSection from "./PayoutSection";
-import WalletSection from "./WalletSection";
+import WalletSection, { TopUpPanel } from "./WalletSection";
 import TomTomMap from "../../components/TomTomMap";
 import QRCode from "qrcode";
 
@@ -172,15 +172,13 @@ function ratingText(value, lang) {
 }
 
 function EarningsPanel({ earnings, earningsError, trips, td, lang, onBack, onNotify, onRefresh, focusTopUp = 0 }) {
-  // Dari tombol Top up di kartu tawaran: gulir ke bagian top up.
+  // Sub-layar Pendapatan pola pratinjau final: "main" | "topup" |
+  // "payout" — Top up Saldo dan Tarik saldo panel tersendiri
+  // berpana kembali, bukan seksi inline.
+  const [subView, setSubView] = useState("main");
+  // Dari tombol Top up di kartu tawaran: langsung buka panel Top up.
   useEffect(() => {
-    if (!focusTopUp) return;
-    const t = setTimeout(() => {
-      document
-        .getElementById("drv-topup")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 80);
-    return () => clearTimeout(t);
+    if (focusTopUp) setSubView("topup");
   }, [focusTopUp]);
   const [mode, setMode] = useState("week"); // "day" | "week" | "month"
   const locale = lang === "en" ? "en-US" : "id-ID";
@@ -225,6 +223,28 @@ function EarningsPanel({ earnings, earningsError, trips, td, lang, onBack, onNot
     ["week", td("drv.earn.segWeek"), td("drv.earn.chartNoteWeek")],
     ["month", td("drv.earn.segMonth"), td("drv.earn.chartNoteMonth")],
   ];
+
+  if (subView === "topup")
+    return (
+      <div className="drv-earn drv2-earn-panel">
+        <TopUpPanel
+          earnings={earnings}
+          onBack={() => setSubView("main")}
+          onNotify={onNotify}
+          onChanged={onRefresh}
+        />
+      </div>
+    );
+  if (subView === "payout")
+    return (
+      <div className="drv-earn drv2-earn-panel">
+        <PayoutSection
+          earnings={earnings}
+          onBack={() => setSubView("main")}
+          onNotify={onNotify}
+        />
+      </div>
+    );
 
   return (
     <div className="drv-earn drv2-earn-panel">
@@ -309,6 +329,15 @@ function EarningsPanel({ earnings, earningsError, trips, td, lang, onBack, onNot
               </p>
             </section>
 
+            {/* Kartu dua kantong Saldo/Saldo bonus + tombol panel
+                Top up/Tarik — urutan pratinjau final: setelah
+                grafik, sebelum Order terakhir. */}
+            <WalletSection
+              earnings={earnings}
+              onTopUp={() => setSubView("topup")}
+              onPayout={() => setSubView("payout")}
+            />
+
             <h3 className="drv2-earn-h3 drv2-earn-recent-title">{td("drv.earn.recentTitle")}</h3>
             {recentGroups.length === 0 && <p className="drv2-earn-empty">{td("drv.earn.noOrders")}</p>}
             {recentGroups.map((g) => (
@@ -346,25 +375,24 @@ function EarningsPanel({ earnings, earningsError, trips, td, lang, onBack, onNot
             ))}
           </>
         ) : (
-          <p className="drv2-earn-empty drv2-earn-error">
-            {!earningsError
-              ? td("drv.earn.loading")
-              : earningsError !== "unavailable"
-                ? td("drv.dash.earningsErr", { error: earningsError })
-                : td("drv.dash.earningsDown")}
-          </p>
+          <>
+            <p className="drv2-earn-empty drv2-earn-error">
+              {!earningsError
+                ? td("drv.earn.loading")
+                : earningsError !== "unavailable"
+                  ? td("drv.dash.earningsErr", { error: earningsError })
+                  : td("drv.dash.earningsDown")}
+            </p>
+            {/* Kantong + panel Top up/Tarik tetap terjangkau walau
+                ringkasan earnings gagal dimuat (angka "—"; panel
+                Tarik memuat saldonya sendiri). */}
+            <WalletSection
+              earnings={earnings}
+              onTopUp={() => setSubView("topup")}
+              onPayout={() => setSubView("payout")}
+            />
+          </>
         )}
-
-        {/* Tarik saldo (PayoutSection) sengaja di luar blok earnings di
-            atas: ia memuat saldonya sendiri lewat GET /drivers/me/payouts,
-            jadi driver tetap bisa meminta penarikan walau ringkasan
-            ledger earnings gagal dimuat. Grid ringkasannya memakai
-            earnings bila ada. */}
-        {/* Dua kantong saldo + top up Saldo (11 Des 2026), di luar
-            blok earnings supaya top up tetap terjangkau walau
-            ringkasan earnings gagal dimuat (angka kantong "—"). */}
-        <WalletSection earnings={earnings} onNotify={onNotify} onChanged={onRefresh} />
-        <PayoutSection earnings={earnings} onNotify={onNotify} />
 
         <h3 className="drv2-earn-h3 drv2-earn-recent-title">{td("drv.dash.tripsTitle")}</h3>
         {trips.length === 0 && <p className="drv2-earn-empty">{td("drv.dash.noTrips")}</p>}

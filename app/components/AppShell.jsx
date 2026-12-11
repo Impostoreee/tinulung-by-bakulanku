@@ -91,7 +91,11 @@ function AppShellInner({ nav, driverHost, merchantHost, children }) {
   // tampil layar penuh seperti pratinjau — TANPA menu bawah,
   // header, dan sidebar. Kembali lewat tombol di header T-Food.
   const isTFood = pathname === "/t-food" || pathname.startsWith("/t-food/");
-  const hideChrome = pathname === "/pesan-cepat" || isAdmin || isTFood;
+  // T-Delivere (Andrea 11 Des 23:57 WIB): sama seperti T-Food,
+  // semua layar /t-delivere* layar penuh TANPA menu bawah/header/
+  // sidebar, 100% pratinjau. Kembali lewat tombol di layar sendiri.
+  const isTDelivere = pathname === "/t-delivere" || pathname.startsWith("/t-delivere/");
+  const hideChrome = pathname === "/pesan-cepat" || isAdmin || isTFood || isTDelivere;
   // Header dalam aplikasi DIHILANGKAN (Andrea 11 Des 17:50 + 17:55
   // WIB, Kelompok F): halaman sesudah login tampil seperti aplikasi,
   // bukan web — topbar lama (hamburger + logo + nav + nama/chip

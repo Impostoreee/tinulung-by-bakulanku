@@ -47,7 +47,7 @@ import ServiceIcon, { PastelServiceIcon } from "../../components/ServiceIcon";
 const MAIN_TILES = [
   { key: "bike", label: "T-Bike", icon: "motor", tone: "blue", href: "/pesan-cepat?service=motor" },
   { key: "car", label: "T-Car", icon: "car", tone: "sky", href: "/pesan-cepat?service=hemat" },
-  { key: "delivere", label: "T-Delivere", icon: "box", tone: "violet", href: "/pesan-cepat?service=dmotor" },
+  { key: "delivere", label: "T-Delivere", icon: "box", tone: "violet", href: "/t-delivere" },
   { key: "food", label: "T-Food", icon: "food", tone: "peach", href: "/pesan-cepat?service=tfood" },
   { key: "mart", label: "T-Mart", icon: "store", tone: "teal", href: "/pesan-cepat?service=tmart" },
   { key: "shop", label: "T-Shop", icon: "bag", tone: "pink", href: "/pesan-cepat?service=tshop" },
@@ -63,7 +63,7 @@ const OTHER_ROWS = [
     subKey: "dash.services.pickupSub",
     icon: "truck",
     tone: "violet",
-    href: "/pesan-cepat?service=dmotor&svc=dpickup",
+    href: "/t-delivere?svc=dpickup",
   },
   {
     key: "truck",
@@ -71,7 +71,7 @@ const OTHER_ROWS = [
     subKey: "dash.services.truckSub",
     icon: "truck",
     tone: "blue",
-    href: "/pesan-cepat?service=dmotor&svc=dcde",
+    href: "/t-delivere?svc=dcde",
   },
   {
     key: "calculator",
