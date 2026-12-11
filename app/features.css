@@ -1696,11 +1696,6 @@ html.drv-locked .drv2-sheet-body { overscroll-behavior: contain; -webkit-overflo
 .drv2-earn-empty { font-size: 13.5px; font-weight: 600; color: var(--drv2-ink-soft); margin: 0 2px 9px; }
 .drv2-earn-error { margin-top: 18px; }
 /* Tarik saldo (PayoutSection) */
-.drv2-pay-card { background: var(--drv2-grad); color: #fff; border-radius: 22px; padding: 20px; box-shadow: 0 10px 24px rgba(23, 48, 110, .16); }
-.drv2-pay-balance-label { font-size: 12.5px; font-weight: 700; opacity: .85; letter-spacing: .03em; text-transform: uppercase; }
-.drv2-pay-balance { font-size: 30px; font-weight: 800; letter-spacing: -.02em; margin: 4px 0 14px; font-variant-numeric: tabular-nums; }
-.drv2-pay-open { width: 100%; min-height: 44px; border: 0; border-radius: 999px; background: #fff; color: #274ba7; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; padding: 0 18px; box-sizing: border-box; }
-.drv2-pay-open:disabled { opacity: .55; cursor: not-allowed; }
 .drv2-pay-note { font-size: 12px; font-weight: 600; color: var(--drv2-ink-soft); margin: 10px 2px 0; line-height: 1.45; }
 .drv2-pay-msg { font-size: 13px; font-weight: 700; color: var(--drv2-ink); margin: 10px 2px 0; }
 .drv2-pay-form { background: var(--drv2-surface); border-radius: 20px; padding: 16px; margin-top: 14px; box-shadow: 0 6px 18px rgba(23, 48, 110, .07); }
@@ -1708,11 +1703,6 @@ html.drv-locked .drv2-sheet-body { overscroll-behavior: contain; -webkit-overflo
 .drv2-pay-field label { display: block; font-size: 12.5px; font-weight: 800; color: var(--drv2-ink-soft); margin-bottom: 6px; }
 .drv2-pay-field input { width: 100%; box-sizing: border-box; min-height: 48px; border: 1.5px solid var(--drv2-line); border-radius: 14px; background: var(--drv2-surface-soft); color: var(--drv2-ink); font: inherit; font-size: 16px; font-weight: 600; padding: 0 14px; outline: none; }
 .drv2-pay-field input:focus { border-color: var(--drv2-blue); background: #fff; }
-.drv2-pay-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
-.drv2-pay-cell { background: var(--drv2-surface-soft); border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.drv2-pay-cell-label { font-size: 11px; font-weight: 700; letter-spacing: .03em; color: var(--drv2-ink-soft); text-transform: uppercase; }
-.drv2-pay-cell-value { font-size: 18px; font-weight: 800; color: var(--drv2-ink); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.drv2-pay-cell-none { font-size: 15px; }
 .drv2-pay-history { display: flex; align-items: center; gap: 12px; background: var(--drv2-surface); border-radius: 16px; padding: 12px 14px; margin-bottom: 9px; box-shadow: 0 4px 14px rgba(23, 48, 110, .06); }
 .drv2-pay-history-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .drv2-pay-history-amount { font-size: 14.5px; font-weight: 800; color: var(--drv2-ink); font-variant-numeric: tabular-nums; }
@@ -1911,20 +1901,42 @@ html.drv-locked .drv2-sheet-body { overscroll-behavior: contain; -webkit-overflo
 .drv2-offer-topup { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: rgba(229, 72, 77, .08); }
 .drv2-offer-topup-btn { flex: 1; min-height: 44px; border: 0; border-radius: 999px; background: var(--drv2-grad); color: #fff; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; padding: 0 20px; }
 .drv2-commission-note { margin: 0 0 4px; font-weight: 700; }
-.drv2-pockets { display: flex; gap: 10px; }
-.drv2-pocket { flex: 1; min-width: 0; background: var(--drv2-surface); border-radius: 18px; padding: 14px; box-shadow: 0 6px 18px rgba(23, 48, 110, .07); display: flex; flex-direction: column; gap: 3px; }
-.drv2-pocket-head { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; }
-.drv2-pocket-name { font-size: 13px; font-weight: 800; color: var(--drv2-ink); }
-.drv2-pocket-badge { font-size: 10.5px; font-weight: 800; padding: 3px 8px; border-radius: 999px; }
+/* Kartu dua kantong pola pratinjau final: satu kartu putih, dua
+   baris (ikon + nama kiri, nominal + badge kanan), pemisah garis,
+   tanpa judul/keterangan/deskripsi. */
+.drv2-wallet { margin-top: 16px; }
+.drv2-pockets { background: var(--drv2-surface); border-radius: 20px; padding: 6px 16px; box-shadow: 0 6px 18px rgba(23, 48, 110, .07); }
+.drv2-pocket { display: flex; align-items: center; gap: 14px; padding: 14px 0; }
+.drv2-pocket + .drv2-pocket { border-top: 1.5px solid var(--drv2-line); }
+.drv2-pocket-icon { width: 52px; height: 52px; flex: none; border-radius: 16px; background: var(--drv2-surface-soft); display: flex; align-items: center; justify-content: center; }
+.drv2-pocket-icon.is-wallet { color: var(--drv2-blue); }
+.drv2-pocket-icon.is-bonus { color: #e8930c; }
+.drv2-pocket-name { flex: 1; min-width: 0; font-size: 17px; font-weight: 800; color: var(--drv2-ink); }
+.drv2-pocket-right { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+.drv2-pocket-amount { font-size: 21px; font-weight: 800; color: var(--drv2-ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.drv2-pocket-badge { font-size: 11.5px; font-weight: 800; padding: 4px 11px; border-radius: 999px; }
 .drv2-pocket-badge.ok { background: rgba(31, 170, 85, .14); color: #0c7a3e; }
 .drv2-pocket-badge.warn { background: rgba(232, 147, 12, .16); color: #9a6206; }
-.drv2-pocket-amount { font-size: 21px; font-weight: 800; color: var(--drv2-ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.drv2-topup { background: var(--drv2-surface); border-radius: 20px; padding: 16px; margin-top: 16px; box-shadow: 0 6px 18px rgba(23, 48, 110, .07); scroll-margin-top: 16px; }
-.drv2-topup .drv2-earn-h3 { margin-bottom: 4px; }
-.drv2-topup-lead { font-size: 13px; font-weight: 600; color: var(--drv2-ink-soft); margin: 0 0 12px; line-height: 1.5; }
-.drv2-topup-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 12px; }
-.drv2-topup-preset { min-height: 48px; border: 1.5px solid var(--drv2-line); border-radius: 14px; background: var(--drv2-surface-soft); color: var(--drv2-ink); font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; font-variant-numeric: tabular-nums; }
-.drv2-topup-preset.on { border-color: var(--drv2-blue); background: rgba(27, 155, 255, .12); color: var(--drv2-blue-dark); }
-.drv2-pay-breakdown { margin: 12px 2px 0; font-size: 13px; font-weight: 700; color: var(--drv2-ink); }
-.drv2-pay-breakdown p { margin: 2px 0; font-variant-numeric: tabular-nums; }
-.drv2-pay-breakdown-note { font-weight: 600; color: var(--drv2-ink-soft); }
+.drv2-wallet-actions { display: flex; gap: 10px; margin-top: 14px; }
+.drv2-wallet-actions .drv2-btn-primary, .drv2-wallet-actions .drv2-btn-ghost { flex: 1; }
+
+/* Panel tersendiri Top up Saldo / Tarik saldo pola pratinjau:
+   header putih panah kembali lingkaran + judul, tanpa chip ×. */
+.drv2-subscreen-head { display: flex; align-items: center; gap: 14px; background: var(--drv2-surface); padding: max(14px, env(safe-area-inset-top)) 18px 14px; border-bottom: 1.5px solid var(--drv2-line); }
+.drv2-subscreen-back { width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; background: var(--drv2-surface-soft); color: var(--drv2-ink); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+.drv2-subscreen-title { font-size: 21px; font-weight: 800; margin: 0; color: var(--drv2-ink); min-width: 0; }
+.drv2-subscreen-body { padding: 18px 18px 24px; }
+.drv2-topup-lead { font-size: 15px; font-weight: 600; color: var(--drv2-ink-soft); margin: 0 0 18px; line-height: 1.55; }
+.drv2-topup-source { display: flex; align-items: center; gap: 14px; background: var(--drv2-surface); border-radius: 20px; padding: 16px; box-shadow: 0 6px 18px rgba(23, 48, 110, .07); margin-bottom: 22px; }
+.drv2-topup-source-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.drv2-topup-source-name { font-size: 16px; font-weight: 800; color: var(--drv2-ink); line-height: 1.35; }
+.drv2-topup-source-sub { font-size: 13px; font-weight: 600; color: var(--drv2-ink-soft); }
+.drv2-topup-source-amount { flex: none; font-size: 20px; font-weight: 800; color: var(--drv2-ink); font-variant-numeric: tabular-nums; }
+.drv2-topup-field label { font-size: 13px; letter-spacing: .04em; color: var(--drv2-ink-soft); }
+.drv2-topup-field input { min-height: 56px; border-radius: 16px; background: var(--drv2-surface); font-size: 17px; }
+.drv2-topup-presets { display: flex; flex-wrap: wrap; gap: 9px; margin: 2px 0 16px; }
+.drv2-topup-preset { min-height: 44px; border: 0; border-radius: 999px; background: rgba(27, 155, 255, .12); color: var(--drv2-blue-dark); font: inherit; font-size: 14.5px; font-weight: 800; cursor: pointer; padding: 0 18px; font-variant-numeric: tabular-nums; }
+.drv2-topup-preset.on { background: var(--drv2-grad); color: #fff; }
+.drv2-topup-after { font-size: 14px; font-weight: 600; color: var(--drv2-ink-soft); margin: 0 0 8px; line-height: 1.55; }
+.drv2-topup-error { font-size: 14px; font-weight: 800; color: #c62f36; margin: 0 0 8px; }
+.drv2-topup-submit { margin-top: 14px; min-height: 56px; font-size: 16px; }

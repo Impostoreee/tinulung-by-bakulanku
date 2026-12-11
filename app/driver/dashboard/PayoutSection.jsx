@@ -4,25 +4,20 @@ import { rupiah } from "../../lib/fares";
 import { apiFetch, formatDateTime } from "../../lib/tinulung-api";
 import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
+import { PocketRows } from "./WalletSection";
 
-// Penarikan saldo driver (Andrea 11 Des 2026) — dipakai di tab
-// Pendapatan dashboard driver. Driver mengisi jumlah + rekening
-// bank; permintaan diproses admin (transfer bank manual di luar
-// aplikasi, lalu admin menandai dibayar — saldo terpotong saat itu).
-// Aturan: min Rp25.000, maks = Saldo saat ini (dua kantong saldo,
-// 11 Des 2026: penarikan hanya dari Saldo — Saldo bonus tidak ikut
-// terhitung), hanya satu permintaan aktif (REQUESTED) dalam satu
-// waktu. Bisa ditarik = earnings.withdrawable (= wallet); fallback
-// balance_payable dari GET payouts bila earnings belum termuat.
-// API: GET/POST /drivers/me/payouts
-//
-// Tampilan gaya pratinjau (Paket B, 11 Des 2026): kartu saldo
-// gradasi biru + tombol putih "Tarik saldo" yang membuka form
-// sebagai seksi mengembang di bawah kartu (logika form lama utuh),
-// grid ringkasan dari earnings (bila dimuat), riwayat penarikan
-// kartu + chip status. Umpan balik lewat bubble toast dashboard
-// (onNotify); tanpa onNotify jatuh ke teks inline.
-export default function PayoutSection({ earnings = null, onNotify = null }) {
+// Penarikan saldo driver — panel tersendiri pola pratinjau final
+// (Andrea 11 Des 2026): header panah kembali + judul "Tarik saldo"
+// tanpa chip ×, rincian dua kantong Saldo/Saldo bonus tanpa
+// deskripsi, form jumlah + rekening bank, riwayat penarikan.
+// Aturan tidak berubah: min Rp25.000, maks = Saldo saat ini
+// (Saldo bonus tidak ikut terhitung), hanya satu permintaan aktif
+// (REQUESTED); admin transfer manual lalu menandai dibayar —
+// saldo terpotong saat itu. Bisa ditarik = earnings.withdrawable
+// (= wallet); fallback balance_payable dari GET payouts.
+// API: GET/POST /drivers/me/payouts. Umpan balik bubble toast
+// dashboard (onNotify); tanpa onNotify teks inline.
+export default function PayoutSection({ earnings = null, onBack = null, onNotify = null }) {
   const { lang } = useLanguage();
   const td = (key, vars) => {
     let s = driverDict[lang]?.[key] ?? driverDict.id[key] ?? key;
@@ -35,7 +30,6 @@ export default function PayoutSection({ earnings = null, onNotify = null }) {
   const [loading, setLoading] = useState(true);
   const [down, setDown] = useState(false);
   const [msg, setMsg] = useState("");
-  const [formOpen, setFormOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [bankName, setBankName] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
@@ -70,16 +64,10 @@ export default function PayoutSection({ earnings = null, onNotify = null }) {
       : earnings?.wallet != null
         ? Number(earnings.wallet) || 0
         : Number(data?.balance_payable) || 0;
+  const bonus = earnings?.bonus != null ? Number(earnings.bonus) || 0 : null;
   const min = Number(data?.payout_min) || 25000;
   const hasActive = Boolean(data?.has_active_request);
   const payouts = Array.isArray(data?.payouts) ? data.payouts : [];
-  const ratingAvg = earnings?.rating_avg != null ? Number(earnings.rating_avg) : null;
-  const ratingText =
-    ratingAvg == null
-      ? null
-      : lang === "en"
-        ? ratingAvg.toFixed(1)
-        : ratingAvg.toFixed(1).replace(".", ",");
 
   const statusLabel = (code) =>
     code === "PAID"
@@ -127,7 +115,6 @@ export default function PayoutSection({ earnings = null, onNotify = null }) {
       setBankName("");
       setAccountNumber("");
       setAccountHolder("");
-      setFormOpen(false);
       await load();
     } else {
       notify(
@@ -137,143 +124,109 @@ export default function PayoutSection({ earnings = null, onNotify = null }) {
   }
 
   return (
-    <section className="drv2-pay" aria-label={td("drv.pay.title")}>
-      <h3 className="drv2-earn-h3 drv2-earn-recent-title">{td("drv.pay.title")}</h3>
-      {loading ? (
-        <p className="drv2-earn-empty">{td("drv.pay.loading")}</p>
-      ) : down ? (
-        <p className="drv2-earn-empty">{td("drv.pay.unavailable")}</p>
-      ) : (
-        <>
-          <div className="drv2-pay-card">
-            <span className="drv2-pay-balance-label">{td("drv.pay.balanceLabel")}</span>
-            <p className="drv2-pay-balance">{rupiah(balance)}</p>
-            <button
-              type="button"
-              className="drv2-pay-open"
-              disabled={hasActive}
-              aria-expanded={formOpen}
-              onClick={() => setFormOpen((v) => !v)}
-            >
-              {formOpen ? td("drv.pay.cancel") : td("drv.pay.title")}
-            </button>
-          </div>
-          <div className="drv2-pay-breakdown">
-            <p>
-              <span>{td("drv.pay.breakdownWallet", { amount: rupiah(balance) })}</span>
-            </p>
-            <p className="drv2-pay-breakdown-note">{td("drv.pay.bonusExcluded")}</p>
-          </div>
-          <p className="drv2-pay-note">{td("drv.pay.note", { min: rupiah(min) })}</p>
-          {msg && <p className="drv2-pay-msg">{msg}</p>}
-          {hasActive && <p className="drv2-pay-msg">{td("drv.pay.hasActive")}</p>}
-          {formOpen && !hasActive && (
-            <div className="drv2-pay-form">
-              <div className="drv2-pay-field">
-                <label htmlFor="drv2-pay-amount">{td("drv.pay.amount")}</label>
-                <input
-                  id="drv2-pay-amount"
-                  type="number"
-                  inputMode="numeric"
-                  min={min}
-                  max={balance}
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder={String(min)}
-                />
+    <div className="drv2-subscreen">
+      <header className="drv2-subscreen-head">
+        <button
+          type="button"
+          className="drv2-subscreen-back"
+          onClick={() => onBack && onBack()}
+          aria-label={td("drv.earn.back")}
+        >
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+        </button>
+        <h2 className="drv2-subscreen-title">{td("drv.pay.title")}</h2>
+      </header>
+      <div className="drv2-subscreen-body">
+        {loading ? (
+          <p className="drv2-earn-empty">{td("drv.pay.loading")}</p>
+        ) : down ? (
+          <p className="drv2-earn-empty">{td("drv.pay.unavailable")}</p>
+        ) : (
+          <>
+            <PocketRows wallet={balance} bonus={bonus} />
+            <p className="drv2-pay-note">{td("drv.pay.note", { min: rupiah(min) })}</p>
+            {msg && <p className="drv2-pay-msg">{msg}</p>}
+            {hasActive && <p className="drv2-pay-msg">{td("drv.pay.hasActive")}</p>}
+            {!hasActive && (
+              <div className="drv2-pay-form">
+                <div className="drv2-pay-field">
+                  <label htmlFor="drv2-pay-amount">{td("drv.pay.amount")}</label>
+                  <input
+                    id="drv2-pay-amount"
+                    type="number"
+                    inputMode="numeric"
+                    min={min}
+                    max={balance}
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    placeholder={String(min)}
+                  />
+                </div>
+                <div className="drv2-pay-field">
+                  <label htmlFor="drv2-pay-bank">{td("drv.pay.bankName")}</label>
+                  <input
+                    id="drv2-pay-bank"
+                    type="text"
+                    maxLength={100}
+                    value={bankName}
+                    onChange={(e) => setBankName(e.target.value)}
+                    placeholder={td("drv.pay.bankNamePh")}
+                  />
+                </div>
+                <div className="drv2-pay-field">
+                  <label htmlFor="drv2-pay-account">{td("drv.pay.accountNumber")}</label>
+                  <input
+                    id="drv2-pay-account"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={50}
+                    value={accountNumber}
+                    onChange={(e) => setAccountNumber(e.target.value)}
+                    placeholder={td("drv.pay.accountNumberPh")}
+                  />
+                </div>
+                <div className="drv2-pay-field">
+                  <label htmlFor="drv2-pay-holder">{td("drv.pay.accountHolder")}</label>
+                  <input
+                    id="drv2-pay-holder"
+                    type="text"
+                    maxLength={100}
+                    value={accountHolder}
+                    onChange={(e) => setAccountHolder(e.target.value)}
+                    placeholder={td("drv.pay.accountHolderPh")}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className="drv2-btn-primary drv2-btn-block"
+                  disabled={busy || balance < min}
+                  onClick={submit}
+                >
+                  {busy ? td("drv.pay.sending") : td("drv.pay.submit")}
+                </button>
+                {balance < min && <p className="drv2-pay-msg">{td("drv.pay.belowMin")}</p>}
               </div>
-              <div className="drv2-pay-field">
-                <label htmlFor="drv2-pay-bank">{td("drv.pay.bankName")}</label>
-                <input
-                  id="drv2-pay-bank"
-                  type="text"
-                  maxLength={100}
-                  value={bankName}
-                  onChange={(e) => setBankName(e.target.value)}
-                  placeholder={td("drv.pay.bankNamePh")}
-                />
-              </div>
-              <div className="drv2-pay-field">
-                <label htmlFor="drv2-pay-account">{td("drv.pay.accountNumber")}</label>
-                <input
-                  id="drv2-pay-account"
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={50}
-                  value={accountNumber}
-                  onChange={(e) => setAccountNumber(e.target.value)}
-                  placeholder={td("drv.pay.accountNumberPh")}
-                />
-              </div>
-              <div className="drv2-pay-field">
-                <label htmlFor="drv2-pay-holder">{td("drv.pay.accountHolder")}</label>
-                <input
-                  id="drv2-pay-holder"
-                  type="text"
-                  maxLength={100}
-                  value={accountHolder}
-                  onChange={(e) => setAccountHolder(e.target.value)}
-                  placeholder={td("drv.pay.accountHolderPh")}
-                />
-              </div>
-              <button
-                type="button"
-                className="drv2-btn-primary drv2-btn-block"
-                disabled={busy || balance < min}
-                onClick={submit}
-              >
-                {busy ? td("drv.pay.sending") : td("drv.pay.submit")}
-              </button>
-              {balance < min && <p className="drv2-pay-msg">{td("drv.pay.belowMin")}</p>}
-            </div>
-          )}
-          {earnings && (
-            <div className="drv2-pay-grid">
-              <div className="drv2-pay-cell">
-                <span className="drv2-pay-cell-label">{td("drv.dash.today")}</span>
-                <span className="drv2-pay-cell-value">{rupiah(earnings.earned_today ?? 0)}</span>
-              </div>
-              <div className="drv2-pay-cell">
-                <span className="drv2-pay-cell-label">{td("drv.dash.thisMonth")}</span>
-                <span className="drv2-pay-cell-value">{rupiah(earnings.earned_this_month ?? 0)}</span>
-              </div>
-              <div className="drv2-pay-cell">
-                <span className="drv2-pay-cell-label">{td("drv.earn.tripsToday")}</span>
-                <span className="drv2-pay-cell-value">
-                  {(earnings.trips_today ?? 0) === 1
-                    ? td("drv.dash.tripOne", { n: earnings.trips_today ?? 0 })
-                    : td("drv.dash.tripMany", { n: earnings.trips_today ?? 0 })}
-                </span>
-              </div>
-              <div className="drv2-pay-cell">
-                <span className="drv2-pay-cell-label">{td("drv.earn.statRating")}</span>
-                {ratingText != null ? (
-                  <span className="drv2-pay-cell-value">
-                    {ratingText} <span className="drv2-earn-star" aria-hidden="true">★</span>
+            )}
+            <h3 className="drv2-earn-h3 drv2-earn-recent-title">{td("drv.pay.historyTitle")}</h3>
+            {payouts.length === 0 && <p className="drv2-earn-empty">{td("drv.pay.noPayouts")}</p>}
+            {payouts.map((p) => (
+              <div className="drv2-pay-history" key={p.id}>
+                <span className="drv2-pay-history-main">
+                  <span className="drv2-pay-history-amount">{rupiah(p.amount)}</span>
+                  <span className="drv2-pay-history-sub">
+                    {formatDateTime(p.requested_at, lang)}
+                    {p.bank_name ? ` · ${p.bank_name}` : ""}
                   </span>
-                ) : (
-                  <span className="drv2-pay-cell-value drv2-pay-cell-none">{td("drv.earn.ratingNone")}</span>
-                )}
-              </div>
-            </div>
-          )}
-          <h3 className="drv2-earn-h3 drv2-earn-recent-title">{td("drv.pay.historyTitle")}</h3>
-          {payouts.length === 0 && <p className="drv2-earn-empty">{td("drv.pay.noPayouts")}</p>}
-          {payouts.map((p) => (
-            <div className="drv2-pay-history" key={p.id}>
-              <span className="drv2-pay-history-main">
-                <span className="drv2-pay-history-amount">{rupiah(p.amount)}</span>
-                <span className="drv2-pay-history-sub">
-                  {formatDateTime(p.requested_at, lang)}
-                  {p.bank_name ? ` · ${p.bank_name}` : ""}
+                  {p.admin_note && <span className="drv2-pay-history-note">{p.admin_note}</span>}
                 </span>
-                {p.admin_note && <span className="drv2-pay-history-note">{p.admin_note}</span>}
-              </span>
-              <span className={"drv2-pay-chip" + statusClass(p.status)}>{statusLabel(p.status)}</span>
-            </div>
-          ))}
-        </>
-      )}
-    </section>
+                <span className={"drv2-pay-chip" + statusClass(p.status)}>{statusLabel(p.status)}</span>
+              </div>
+            ))}
+          </>
+        )}
+      </div>
+    </div>
   );
 }

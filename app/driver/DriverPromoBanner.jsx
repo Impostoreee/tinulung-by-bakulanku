@@ -7,7 +7,8 @@ import { driverDict } from "../lib/i18n/driver";
 
 // Banner promo saldo bonus driver (konsep disetujui Andrea 11 Des
 // 2026): kartu kuning krem, chip kecil "•PROMO", judul saja TANPA
-// deskripsi. Dipakai bersama di landing, masuk, dan daftar driver.
+// deskripsi. HANYA tampil di halaman Daftar driver (koreksi
+// Andrea 11 Des 23:49 WIB — dihapus dari halaman awal dan Masuk).
 // Hanya tampil bila GET /drivers/promo-status (publik) menjawab
 // active dengan sisa kuota; fetch gagal / kuota habis = sembunyi
 // (tidak mengarang promo). Angka kuota + nominal dari respons API.

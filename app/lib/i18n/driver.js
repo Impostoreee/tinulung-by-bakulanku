@@ -324,10 +324,8 @@ export const driverDict = {
     "drv.earn.noOrders": "Belum ada order selesai.",
     "drv.earn.tripsToday": "Perjalanan hari ini",
     "drv.earn.loading": "Memuat pendapatan…",
-    "drv.pay.balanceLabel": "Saldo (bisa ditarik)",
     "drv.pay.note":
       "Penarikan dapat diajukan kapan saja dengan minimal {min}. Dana ditransfer manual setelah disetujui admin.",
-    "drv.pay.cancel": "Batal",
     // Dua kantong saldo driver (koreksi Andrea 11 Des 2026): Saldo
     // (top up + penghasilan, bisa ditarik) dan Saldo bonus (tidak
     // bisa ditarik, hanya untuk potongan order).
@@ -337,10 +335,17 @@ export const driverDict = {
     "drv.bal.bonusBadge": "Tidak bisa ditarik",
     "drv.bal.promoReceived": "Bonus promo {amount} sudah masuk ke Saldo bonus.",
     "drv.topup.title": "Top up Saldo",
-    "drv.topup.lead": "Top up dari saldo akun Tinulung/Bakulanku — langsung masuk ke Saldo kamu.",
-    "drv.topup.other": "Nominal lain",
-    "drv.topup.otherPh": "Mis. 30000",
-    "drv.topup.submit": "Top up sekarang",
+    "drv.topup.lead":
+      "Top up masuk ke Saldo — satu kantong untuk deposit dan penghasilanmu. Saldo dipakai membayar potongan Tinulung dan bisa ditarik lagi. Top up dari Saldo akun Tinulung/Bakulanku yang sama. Top up lewat QRIS menyusul.",
+    "drv.topup.sourceTitle": "Saldo akun Tinulung/Bakulanku",
+    "drv.topup.sourceSub": "Sumber top up",
+    "drv.topup.amountLabel": "NOMINAL TOP UP (RP)",
+    "drv.topup.amountPh": "cth. 25000",
+    "drv.topup.afterNote":
+      "Setelah top up, Saldo bertambah dan syarat ambil order terpenuhi lagi. Saldo bonus tetap terpisah dan tetap tidak bisa ditarik.",
+    "drv.topup.minNote": "Minimal top up {min}.",
+    "drv.topup.minError": "Minimal top up {min}",
+    "drv.topup.submit": "Top up dari Saldo",
     "drv.topup.sending": "Memproses…",
     "drv.topup.confirm": "Top up {amount} dari saldo akun ke Saldo kamu?",
     "drv.topup.success": "Top up {amount} berhasil — Saldo kamu bertambah.",
@@ -348,9 +353,6 @@ export const driverDict = {
     "drv.topup.insufficient": "Saldo akunmu kurang untuk top up {amount}.",
     "drv.topup.invalid": "Masukkan nominal top up yang benar dulu.",
     "drv.topup.unavailable": "Top up belum bisa diproses — layanan belum aktif.",
-    "drv.topup.qrisSoon": "Top up lewat QRIS menyusul.",
-    "drv.pay.breakdownWallet": "Dari Saldo: {amount}",
-    "drv.pay.bonusExcluded": "Saldo bonus tidak ikut terhitung untuk penarikan.",
 
     // Batch D T Merchant: uang order T-Food Tunai di kartu order
     // aktif driver — talangan bersih ke warung + tunai yang diterima
@@ -1030,10 +1032,8 @@ export const driverDict = {
     "drv.earn.noOrders": "No completed orders yet.",
     "drv.earn.tripsToday": "Trips today",
     "drv.earn.loading": "Loading earnings…",
-    "drv.pay.balanceLabel": "Balance (withdrawable)",
     "drv.pay.note":
       "You can request a payout anytime, minimum {min}. Funds are transferred manually once approved by the admin.",
-    "drv.pay.cancel": "Cancel",
     // Two driver balance pockets (Andrea's correction, 11 Dec 2026):
     // Balance (top-ups + earnings, withdrawable) and Bonus balance
     // (not withdrawable, only for order deductions).
@@ -1043,10 +1043,17 @@ export const driverDict = {
     "drv.bal.bonusBadge": "Not withdrawable",
     "drv.bal.promoReceived": "Your {amount} promo bonus is in your Bonus balance.",
     "drv.topup.title": "Top up Balance",
-    "drv.topup.lead": "Top up from your Tinulung/Bakulanku account — it goes straight to your Balance.",
-    "drv.topup.other": "Other amount",
-    "drv.topup.otherPh": "E.g. 30000",
-    "drv.topup.submit": "Top up now",
+    "drv.topup.lead":
+      "Top-ups go to your Balance — one pocket for your deposits and earnings. Balance pays the Tinulung deduction and can be withdrawn again. Top up from the same Tinulung/Bakulanku account balance. QRIS top-ups are coming soon.",
+    "drv.topup.sourceTitle": "Tinulung/Bakulanku account balance",
+    "drv.topup.sourceSub": "Top-up source",
+    "drv.topup.amountLabel": "TOP-UP AMOUNT (RP)",
+    "drv.topup.amountPh": "e.g. 25000",
+    "drv.topup.afterNote":
+      "After topping up, your Balance grows and you meet the order requirement again. Bonus balance stays separate and still cannot be withdrawn.",
+    "drv.topup.minNote": "Minimum top-up {min}.",
+    "drv.topup.minError": "Minimum top-up {min}",
+    "drv.topup.submit": "Top up from account balance",
     "drv.topup.sending": "Processing…",
     "drv.topup.confirm": "Top up {amount} from your account to your Balance?",
     "drv.topup.success": "Top up of {amount} succeeded — your Balance grew.",
@@ -1054,9 +1061,6 @@ export const driverDict = {
     "drv.topup.insufficient": "Your account Saldo is not enough for a {amount} top-up.",
     "drv.topup.invalid": "Enter a valid top-up amount first.",
     "drv.topup.unavailable": "Top-ups can't be processed yet — the service isn't active.",
-    "drv.topup.qrisSoon": "QRIS top-ups are coming soon.",
-    "drv.pay.breakdownWallet": "From Balance: {amount}",
-    "drv.pay.bonusExcluded": "Bonus balance does not count toward withdrawals.",
 
     // T Merchant Batch D: cash T-Food order money on the driver's
     // active order card — net advance to the eatery + cash to

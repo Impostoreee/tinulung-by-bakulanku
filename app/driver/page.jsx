@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { getServerLang } from "../lib/i18n/server";
 import { driverDict } from "../lib/i18n/driver";
-import DriverPromoBanner from "./DriverPromoBanner";
 
 // Layar sambutan portal driver — gaya GoPartner, identitas Tinulung.
 // (Andrea, 11 Des 2026): background PUTIH, logo di pojok kiri atas,
@@ -43,8 +42,6 @@ export default async function DriverLanding() {
           {d["drv.landing.welcome.title"]}
         </h1>
         <p style={{ color: "#5b6b80", fontWeight: 600, lineHeight: 1.55, margin: "0.5rem 0 0" }}>{d["drv.landing.welcome.text"]}</p>
-
-        <DriverPromoBanner lang={lang} style={{ marginTop: "1rem" }} />
 
         <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem", marginTop: "1.5rem" }}>
           <Link href="/masuk" className="btn" style={{ borderRadius: 999, padding: "0.9rem 1rem", background: "linear-gradient(120deg,#274ba7,#1b9bff)", fontWeight: 800 }}>
