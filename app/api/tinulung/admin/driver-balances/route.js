@@ -1,13 +1,15 @@
 // GET /api/tinulung/admin/driver-balances — admin only.
-// Saldo tiap driver dari ledger DRIVER_PAYABLE:<driver_id>:
-//   balance_payable = SUM(credit - debit) — hak driver yang tercatat
+// Saldo tiap driver dari ledger dua kantong (Andrea 11 Des 2026):
+//   balance_payable = wallet = dompet DRIVER_PAYABLE:<driver_id>
 //     (bagi hasil 95% per trip yang dibayar Saldo + tip Saldo 100% +
-//     top-up manual admin). BUKAN janji pembayaran — fitur penarikan
-//     driver BELUM ada.
+//     top up driver/admin - potongan Tunai - penarikan).
+//   bonus = DRIVER_BONUS:<driver_id> (promo; tidak bisa ditarik).
+//   withdrawable = wallet.
 //   total_earned = SUM(credit) ref_type PAYMENT (trip saja; top-up
 //     manual ref_type TOPUP tidak ikut di sini).
 //   trips_paid, last_earning_at.
-// POST /api/tinulung/admin/driver-balances — top-up / koreksi manual.
+// POST /api/tinulung/admin/driver-balances — top-up / koreksi manual
+// ke DOMPET driver (DRIVER_PAYABLE, perilaku existing tidak berubah).
 //   Body { driver_id, amount, note?, kind?: "topup"|"deduction" }
 //   kind "topup" (default): credit ref_type TOPUP, note opsional.
 //   kind "deduction": DEBIT ref_type DEDUCTION — note WAJIB min 3
@@ -21,6 +23,8 @@ import {
   serializeDriver,
   insertLedger,
   ledgerBalance,
+  lockDriverBalance,
+  driverBalanceSnapshot,
   dbErrorResponse,
 } from "../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../lib/i18n/server";
@@ -41,7 +45,9 @@ export async function GET(request) {
               COALESCE(SUM(le.credit - le.debit), 0)::bigint AS balance_payable,
               COALESCE(SUM(le.credit) FILTER (WHERE le.ref_type = 'PAYMENT'), 0)::bigint AS total_earned,
               COUNT(DISTINCT le.ref_id) FILTER (WHERE le.ref_type = 'PAYMENT' AND le.credit > 0)::int AS trips_paid,
-              MAX(le.created_at) FILTER (WHERE le.ref_type = 'PAYMENT' AND le.credit > 0) AS last_earning_at
+              MAX(le.created_at) FILTER (WHERE le.ref_type = 'PAYMENT' AND le.credit > 0) AS last_earning_at,
+              COALESCE((SELECT SUM(b.credit - b.debit) FROM tinulung_ledger_entries b
+                         WHERE b.account = 'DRIVER_BONUS:' || d.id), 0)::bigint AS bonus
          FROM tinulung_drivers d
          LEFT JOIN tinulung_ledger_entries le
            ON le.account = 'DRIVER_PAYABLE:' || d.id
@@ -51,6 +57,9 @@ export async function GET(request) {
     const drivers = rows.map((r) => ({
       ...serializeDriver(r, { selfOrAdmin: true }),
       balance_payable: Number(r.balance_payable) || 0,
+      wallet: Number(r.balance_payable) || 0,
+      bonus: Number(r.bonus) || 0,
+      withdrawable: Number(r.balance_payable) || 0,
       total_earned: Number(r.total_earned) || 0,
       trips_paid: Number(r.trips_paid) || 0,
       last_earning_at: r.last_earning_at ?? null,
@@ -62,6 +71,7 @@ export async function GET(request) {
         drivers_with_balance: drivers.filter((d) => d.balance_payable > 0).length,
         total_payable: drivers.reduce((s, d) => s + d.balance_payable, 0),
         total_earned: drivers.reduce((s, d) => s + d.total_earned, 0),
+        total_bonus: drivers.reduce((s, d) => s + d.bonus, 0),
       },
     });
   } catch (err) {
@@ -132,6 +142,7 @@ export async function POST(request) {
         e.code = "DRIVER_NOT_APPROVED";
         throw e;
       }
+      await lockDriverBalance(client, driverId);
       const account = `DRIVER_PAYABLE:${driverId}`;
       if (isDeduction) {
         const balanceBefore = await ledgerBalance(client, account);
@@ -168,8 +179,8 @@ export async function POST(request) {
           throw e;
         }
       }
-      const balance = await ledgerBalance(client, account);
-      return { driver, balance };
+      const snap = await driverBalanceSnapshot(client, driverId);
+      return { driver, balance: snap.wallet, snap };
     });
     return ok({
       driver_id: driverId,
@@ -177,6 +188,9 @@ export async function POST(request) {
       amount,
       kind: isDeduction ? "deduction" : "topup",
       balance: result.balance,
+      wallet: result.snap.wallet,
+      bonus: result.snap.bonus,
+      withdrawable: result.snap.withdrawable,
     });
   } catch (err) {
     if (err.code === "DRIVER_NOT_FOUND") {

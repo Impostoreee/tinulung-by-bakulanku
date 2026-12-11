@@ -10,7 +10,23 @@
 // items: [{ nama, qty }], total, note } + merchant_status ikut
 // dikirim supaya kartu tawaran bisa menampilkan nama warung + isi
 // pesanan — tanpa data pelanggan tambahan.
-import { ok, fail, maskPhone, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
+// Saldo driver (11 Des 2026): tiap tawaran menyertakan commission_due
+// (total potongan ke Tinulung order itu), driver_wallet, driver_bonus,
+// can_accept, shortfall — gerbang yang sama ditegakkan server saat
+// accept (402 INSUFFICIENT_DRIVER_BALANCE bila kurang).
+import {
+  ok,
+  fail,
+  maskPhone,
+  dbErrorResponse,
+  driverBalanceSnapshot,
+  orderAppFee,
+} from "../../../../lib/tinulung-helpers.js";
+import { getCommissionPercent, resolveServiceKey } from "../../../../lib/tinulung-fare.js";
+import {
+  commissionDueForOrder,
+  driverBalanceGate,
+} from "../../../../lib/tinulung-driver-balance.js";
 import { getServerLang } from "../../../../lib/i18n/server";
 import { requireDriver } from "../../../../lib/tinulung-auth.js";
 import { query } from "../../../../lib/tinulung-db.js";
@@ -38,6 +54,10 @@ export async function GET(request) {
               o.pickup_address, o.destination_address,
               o.distance_km, o.total_fare, o.payment_method, o.stops,
               o.fare_snapshot, o.merchant_status, o.merchant_net_amount,
+              o.merchant_id, o.merchant_food_total,
+              o.merchant_commission_percent, o.merchant_commission_amount,
+              o.merchant_discount_amount,
+              o.merchant_food_total_before_discount, o.merchant_promo_id,
               o.created_at AS order_created_at
          FROM tinulung_dispatch_attempts a
          JOIN tinulung_orders o ON o.id = a.order_id
@@ -49,10 +69,31 @@ export async function GET(request) {
       [driverId],
     );
     const now = Date.now();
-    return ok({
-      offers: rows.map((r) => {
-        const food = parseFoodOrder(r);
-        return {
+    // Saldo driver (dua kantong) + potongan tiap tawaran: driver tahu
+    // sebelum menerima apakah dompet+bonus cukup. Hanya sesi driver
+    // ini — pelanggan tidak pernah menerima info saldo driver.
+    const balances = await driverBalanceSnapshot(query, driverId);
+    const commissionPctByService = new Map();
+    const offers = [];
+    for (const r of rows) {
+      const food = parseFoodOrder(r);
+      const serviceKey = resolveServiceKey(r.service_type, r.variant);
+      if (!commissionPctByService.has(serviceKey)) {
+        commissionPctByService.set(serviceKey, await getCommissionPercent(serviceKey));
+      }
+      const due = commissionDueForOrder(
+        { ...r, id: r.order_id },
+        {
+          commissionPct: commissionPctByService.get(serviceKey),
+          appFee: orderAppFee({ ...r, id: r.order_id }),
+        },
+      );
+      const gate = driverBalanceGate({
+        wallet: balances.wallet,
+        bonus: balances.bonus,
+        required: due.amount,
+      });
+      offers.push({
         attempt_id: r.attempt_id,
         order_id: r.order_id,
         customer_name: r.customer_name ?? "Penumpang",
@@ -88,9 +129,14 @@ export async function GET(request) {
               note: food.note ?? null,
             }
           : null,
-        };
-      }),
-    });
+        commission_due: gate.required,
+        driver_wallet: balances.wallet,
+        driver_bonus: balances.bonus,
+        can_accept: gate.can_accept,
+        shortfall: gate.shortfall,
+      });
+    }
+    return ok({ offers });
   } catch (err) {
     return dbErrorResponse(err, lang);
   }

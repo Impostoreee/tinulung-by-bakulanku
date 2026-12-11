@@ -2,8 +2,9 @@
 //   sendiri, terbaru dulu (paginasi). POST yang sama — minta penarikan.
 // Auth: sesi DRIVER (driver_id dari sesi — anti-IDOR).
 // Aturan:
-//   - amount integer, min Rp25.000, maks = saldo DRIVER_PAYABLE saat itu
-//     (bila kurang -> 409 INSUFFICIENT).
+//   - amount integer, min Rp25.000, maks = withdrawable saat itu =
+//     dompet DRIVER_PAYABLE saja; saldo bonus TIDAK bisa ditarik
+//     (Andrea 11 Des 2026) (bila kurang -> 409 INSUFFICIENT).
 //   - Hanya boleh ada SATU permintaan REQUESTED aktif per driver
 //     (bila ada -> 409 HAS_ACTIVE_REQUEST).
 //   - Saldo TIDAK dipotong saat request — baru dipotong saat admin
@@ -21,6 +22,7 @@ import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { requireDriver } from "../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../lib/tinulung-db.js";
+import { driverBonusAccount } from "../../../../../lib/tinulung-driver-balance.js";
 
 export const PAYOUT_MIN = 25000;
 
@@ -48,7 +50,7 @@ export async function GET(request) {
   const params = new URL(request.url).searchParams;
   const { page, limit, offset } = pagination(params);
   try {
-    const [rowsRes, totalRes, balance] = await Promise.all([
+    const [rowsRes, totalRes, balance, bonus] = await Promise.all([
       query(
         `SELECT * FROM tinulung_driver_payouts
           WHERE driver_id = $1
@@ -61,6 +63,7 @@ export async function GET(request) {
         [driverId],
       ),
       ledgerBalance(query, `DRIVER_PAYABLE:${driverId}`),
+      ledgerBalance(query, driverBonusAccount(driverId)),
     ]);
     const activeRes = await query(
       `SELECT id FROM tinulung_driver_payouts
@@ -71,6 +74,9 @@ export async function GET(request) {
       payouts: rowsRes.rows.map(serializePayout),
       pagination: pageMeta(page, limit, totalRes.rows[0]?.total ?? 0),
       balance_payable: balance,
+      wallet: balance,
+      bonus,
+      withdrawable: balance,
       payout_min: PAYOUT_MIN,
       has_active_request: activeRes.rows.length > 0,
     });
@@ -146,7 +152,17 @@ export async function POST(request) {
        RETURNING *`,
       [driverId, amount, bankName, accountNumber, accountHolder],
     );
-    return ok({ payout: serializePayout(rows[0]), balance_payable: balance }, 201);
+    const bonus = await ledgerBalance(query, driverBonusAccount(driverId));
+    return ok(
+      {
+        payout: serializePayout(rows[0]),
+        balance_payable: balance,
+        wallet: balance,
+        bonus,
+        withdrawable: balance,
+      },
+      201,
+    );
   } catch (err) {
     return dbErrorResponse(err, lang);
   }

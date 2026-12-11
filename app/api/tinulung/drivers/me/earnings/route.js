@@ -36,6 +36,15 @@
 //   - rating_avg / rating_count dari tinulung_drivers (rating_avg
 //     null bila belum ada rating).
 //   - payout_min: ambang penarikan yang berlaku (Rp25.000).
+// PERLUASAN saldo dua kantong (Andrea 11 Des 2026), field lama utuh:
+//   - wallet = balance_payable (dompet: top up + penghasilan).
+//   - bonus: saldo DRIVER_BONUS (promo; tidak bisa ditarik, hanya
+//     potongan order Tunai).
+//   - withdrawable = wallet (bonus tidak pernah ikut ditarik).
+//   - promo { received, amount }: bonus 50 driver pertama.
+//   - bonus_entries: mutasi kantong bonus terbaru (maks 20).
+// payout_available kini berarti withdrawable >= Rp25.000 (sama
+// angkanya dengan sebelumnya karena withdrawable = dompet).
 // Jam online TIDAK disertakan: durasi online tidak tercatat di mana
 // pun (tinulung_drivers hanya is_online + last_location_at /
 // last_idle_at, tanpa online_since / tabel sesi online) — mengarang
@@ -50,6 +59,10 @@ import {
   completionStats,
 } from "../../../../../lib/tinulung-earnings-series.js";
 import { ORDER_COMPLETED_AT_SQL } from "../../../../../lib/tinulung-chat-retention.js";
+import {
+  driverBonusAccount,
+  driverPromoKey,
+} from "../../../../../lib/tinulung-driver-balance.js";
 
 // Ambang minimum penarikan — sama dengan PAYOUT_MIN di
 // POST /drivers/me/payouts (keputusan Andrea: Rp25.000).
@@ -142,10 +155,37 @@ export async function GET(request) {
     );
     const statsRow = orderStats.rows[0] ?? {};
     const ratingRow = driverRow.rows[0] ?? {};
+    const [bonusRes, promoRes, bonusEntriesRes] = await Promise.all([
+      query(
+        "SELECT COALESCE(SUM(credit - debit), 0)::bigint AS balance FROM tinulung_ledger_entries WHERE account = $1",
+        [driverBonusAccount(driverId)],
+      ),
+      query(
+        "SELECT credit FROM tinulung_ledger_entries WHERE idempotency_key = $1 LIMIT 1",
+        [driverPromoKey(driverId)],
+      ),
+      query(
+        `SELECT * FROM tinulung_ledger_entries
+          WHERE account = $1
+          ORDER BY created_at DESC
+          LIMIT 20`,
+        [driverBonusAccount(driverId)],
+      ),
+    ]);
+    const bonus = Number(bonusRes.rows[0]?.balance ?? 0);
+    const promoReceived = promoRes.rows.length > 0;
     return ok({
       driver_id: driverId,
       currency: "IDR",
       balance_payable: balancePayable,
+      wallet: balancePayable,
+      bonus,
+      withdrawable: balancePayable,
+      promo: {
+        received: promoReceived,
+        amount: promoReceived ? Number(promoRes.rows[0].credit) || 0 : 0,
+      },
+      bonus_entries: bonusEntriesRes.rows.map(serializeLedgerEntry),
       total_earned: Number(s.total_earned ?? 0),
       refunded: Number(s.refunded ?? 0),
       earned_today: Number(s.earned_today ?? 0),

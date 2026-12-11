@@ -58,6 +58,7 @@ import {
   cancelOrderInTx,
   awardOrderPoints,
   settleOrderPayment,
+  readCashCommission,
   driverLocationPayload,
   CHAT_ACTIVE_STATUSES,
   dbErrorResponse,
@@ -173,7 +174,12 @@ export async function GET(request, context) {
         });
       }
     }
-    return ok({ order: serializeOrder(order, { admin, driverLocation, photos: await loadOrderPhotos(id), driverPhoto: admin || user?.role === "CUSTOMER", driverMoney: user?.role === "DRIVER" && user.driver_id === order.driver_id }) });
+    const isAssignedDriver = user?.role === "DRIVER" && user.driver_id === order.driver_id;
+    // Sumber potongan Tunai hanya untuk driver yang ditugaskan/admin
+    // — pelanggan tidak pernah menerima info saldo/potongan driver.
+    const cashCommission =
+      admin || isAssignedDriver ? await readCashCommission(query, id) : null;
+    return ok({ order: serializeOrder(order, { admin, driverLocation, photos: await loadOrderPhotos(id), driverPhoto: admin || user?.role === "CUSTOMER", driverMoney: isAssignedDriver, cashCommission }) });
   } catch (err) {
     return dbErrorResponse(err, lang);
   }
@@ -355,8 +361,10 @@ export async function PATCH(request, context) {
       // ke driver + Tinulung. Gagal settle = transisi gagal (order tetap
       // IN_TRIP, driver bisa coba lagi) — lebih aman daripada trip selesai
       // tanpa driver dibayar.
+      let cashCommission = null;
       if (toStatus === "COMPLETED") {
-        await settleOrderPayment(client, updated.rows[0]);
+        const settled = await settleOrderPayment(client, updated.rows[0]);
+        cashCommission = settled?.cash_commission ?? null;
       }
       await writeStateLog(client, {
         order_id: id,
@@ -410,7 +418,16 @@ export async function PATCH(request, context) {
         }
       }
       return {
-        data: { order: serializeOrder(updated.rows[0], { admin: await isAdmin(request) }) },
+        data: {
+          order: serializeOrder(updated.rows[0], {
+            admin: await isAdmin(request),
+            driverMoney: actor.role === "DRIVER",
+            cashCommission,
+          }),
+          // Sumber potongan Tunai untuk ringkasan selesai-trip driver
+          // (null untuk Saldo/QRIS — tidak dipotong dari saldo).
+          cash_commission: cashCommission,
+        },
         arrivedChatMessage,
       };
     });

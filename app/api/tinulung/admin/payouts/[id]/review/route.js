@@ -2,9 +2,11 @@
 // Body { action: "PAID"|"REJECTED", note? }.
 //   PAID = transfer bank SUDAH dilakukan admin secara manual di luar
 //     aplikasi; di sini admin hanya menandai dibayar: dalam satu
-//     transaksi, pastikan status masih REQUESTED + saldo driver >=
-//     amount, lalu debit ledger DRIVER_PAYABLE (ref_type PAYOUT,
-//     idempotency `payout:<id>`) dan update status PAID + reviewed_at.
+//     transaksi, pastikan status masih REQUESTED + dompet driver
+//     (DRIVER_PAYABLE saja — saldo bonus tidak pernah didebit untuk
+//     penarikan, Andrea 11 Des 2026) >= amount, lalu debit dompet
+//     (ref_type PAYOUT, idempotency `payout:<id>`) dan update status
+//     PAID + reviewed_at.
 //   REJECTED = update status + admin_note, tanpa perubahan ledger.
 //     Alasan penolakan wajib (min. 3 karakter) supaya driver tahu
 //     kenapa ditolak.
@@ -13,6 +15,8 @@ import {
   fail,
   insertLedger,
   ledgerBalance,
+  lockDriverBalance,
+  driverBalanceSnapshot,
   dbErrorResponse,
 } from "../../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../../lib/i18n/server";
@@ -68,6 +72,7 @@ export async function POST(request, { params }) {
         throw e;
       }
       if (action === "PAID") {
+        await lockDriverBalance(client, payout.driver_id);
         const account = `DRIVER_PAYABLE:${payout.driver_id}`;
         const balance = await ledgerBalance(client, account);
         if (balance < Number(payout.amount)) {
@@ -94,8 +99,8 @@ export async function POST(request, { params }) {
             WHERE id = $1 RETURNING *`,
           [payout.id, note || null],
         );
-        const newBalance = await ledgerBalance(client, account);
-        return { payout: updated.rows[0], balance: newBalance };
+        const snap = await driverBalanceSnapshot(client, payout.driver_id);
+        return { payout: updated.rows[0], balance: snap.wallet, snap };
       }
       const updated = await client.query(
         `UPDATE tinulung_driver_payouts
@@ -103,7 +108,7 @@ export async function POST(request, { params }) {
           WHERE id = $1 RETURNING *`,
         [payout.id, note],
       );
-      return { payout: updated.rows[0], balance: null };
+      return { payout: updated.rows[0], balance: null, snap: null };
     });
     const full = await query(
       `SELECT p.*, d.name AS driver_name, d.phone AS driver_phone,
@@ -117,6 +122,9 @@ export async function POST(request, { params }) {
     return ok({
       payout: serializePayoutAdmin(full.rows[0]),
       balance: result.balance,
+      wallet: result.snap?.wallet ?? null,
+      bonus: result.snap?.bonus ?? null,
+      withdrawable: result.snap?.withdrawable ?? null,
     });
   } catch (err) {
     if (err.code === "PAYOUT_NOT_FOUND") {

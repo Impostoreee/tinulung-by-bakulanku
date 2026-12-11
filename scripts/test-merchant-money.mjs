@@ -35,6 +35,16 @@ function fakeClient() {
         .reduce((s, e) => s + e.credit - e.debit, 0);
     },
     async query(text, params = []) {
+      // Saldo driver dua kantong (11 Des 2026): kunci advisory +
+      // baca potongan Tunai tercatat + saldo per akun.
+      if (text.includes("pg_advisory_xact_lock")) return { rows: [{}], rowCount: 1 };
+      if (text.includes("idempotency_key IN")) {
+        const rows = params.map((k) => byKey.get(k)).filter(Boolean);
+        return { rows, rowCount: rows.length };
+      }
+      if (text.includes("SUM(credit - debit)")) {
+        return { rows: [{ balance: client.balance(params[0]) }], rowCount: 1 };
+      }
       if (text.includes("INSERT INTO tinulung_ledger_entries")) {
         const [account, entry_type, ref_type, ref_id, debit, credit, key, description] = params;
         if (key && byKey.has(key)) return { rows: [], rowCount: 0 }; // ON CONFLICT DO NOTHING
@@ -156,7 +166,7 @@ cek("persen kosong -> bawaan 10", merchantMoneySnapshot({ foodTotal: 50000 }).co
   const r1 = await settleOrderPayment(client, order);
   cek("settle Tunai settled", r1.settled, true);
   cek("settle Tunai merchant TIDAK dikredit", client.balance(`MERCHANT_PAYABLE:${MERCHANT}`), 0);
-  cek("settle Tunai debit driver (boleh minus)", client.balance("DRIVER_PAYABLE:driver-1"), -7600);
+  cek("settle Tunai debit dompet driver (bonus 0, boleh minus)", client.balance("DRIVER_PAYABLE:driver-1"), -7600);
   cek("settle Tunai PLATFORM (5000+600+2000)", client.balance("PLATFORM"), 7600);
   cek("settle Tunai bersih driver dari tunai", 64000 - 45000 + client.balance("DRIVER_PAYABLE:driver-1"), 11400);
   const sebelum = client.entries.length;

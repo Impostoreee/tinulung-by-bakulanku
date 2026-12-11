@@ -7,15 +7,30 @@ import { serverErr } from "./i18n/server-errors.js";
 import { getCommissionPercent, resolveServiceKey, APP_FEE, splitDriverShare, orderFullFare } from "./tinulung-fare.js";
 import { splitFoodOrderMoney, orderMerchantMoney } from "./tinulung-merchant-money.js";
 import { releaseMerchantPromoQuotaForOrder } from "./tinulung-merchant-promo.js";
+import {
+  driverWalletAccount,
+  driverBonusAccount,
+  driverPromoKey,
+  driverPromoDecision,
+  driverPromoStatus,
+  commissionDueForOrder,
+  planCashCommission,
+  cashCommissionKeys,
+  driverTopupKeys,
+  DRIVER_PROMO_AMOUNT,
+} from "./tinulung-driver-balance.js";
 
 // ---------- respons ----------
 export function ok(data, status = 200) {
   return Response.json({ ok: true, data }, { status });
 }
 
-export function fail(message, status = 400, code = null) {
+export function fail(message, status = 400, code = null, extra = null) {
   const body = { ok: false, error: message };
   if (code) body.code = code;
+  // Field tambahan terstruktur (mis. required/shortfall pada 402 saldo
+  // driver) — hanya angka/kode aman, tidak pernah data pihak lain.
+  if (extra && typeof extra === "object") Object.assign(body, extra);
   return Response.json(body, { status });
 }
 
@@ -314,7 +329,7 @@ export function orderFoodTotal(order) {
   return Number.isFinite(total) ? Math.max(0, total) : 0;
 }
 
-export function serializeOrder(row, { admin = false, driverLocation = null, photos = null, driverPhoto = false, driverMoney = false } = {}) {
+export function serializeOrder(row, { admin = false, driverLocation = null, photos = null, driverPhoto = false, driverMoney = false, cashCommission = null } = {}) {
   if (!row) return null;
   const snap = parseSnapshot(row);
   // Biaya jasa aplikasi + tarif perjalanan (rincian biaya pelanggan,
@@ -449,6 +464,12 @@ export function serializeOrder(row, { admin = false, driverLocation = null, phot
     // (Batch D): driver perlu tahu persis yang dibayar ke warung.
     // Pelanggan TIDAK pernah menerima field ini (driverMoney hanya
     // diset pemanggil untuk sesi driver/admin).
+    // Sumber potongan Tunai (saldo driver, 11 Des 2026): hanya bila
+    // pemanggil memuatnya untuk driver yang ditugaskan/admin —
+    // pelanggan TIDAK PERNAH menerima info saldo/potongan driver.
+    ...(cashCommission && (driverMoney || admin)
+      ? { cash_commission: cashCommission }
+      : {}),
     ...(driverMoney || admin
       ? {
           merchant_net_amount:
@@ -671,6 +692,171 @@ export async function ledgerBalance(clientOrQueryFn, account) {
   return Number(rows[0]?.balance ?? 0);
 }
 
+// ---------- saldo driver dua kantong (Andrea 11 Des 2026) ----------
+// Dompet = DRIVER_PAYABLE:<id> (top up + penghasilan, bisa ditarik),
+// bonus = DRIVER_BONUS:<id> (promo, tidak bisa ditarik, hanya
+// potongan). Logika murninya di tinulung-driver-balance.js; di sini
+// hanya baca/tulis ledger-nya. Ledger generik — tanpa migrasi.
+export async function driverBalanceSnapshot(clientOrQueryFn, driverId) {
+  const wallet = await ledgerBalance(clientOrQueryFn, driverWalletAccount(driverId));
+  const bonus = await ledgerBalance(clientOrQueryFn, driverBonusAccount(driverId));
+  return { wallet, bonus, withdrawable: wallet };
+}
+
+// Kunci advisory per driver di dalam transaksi: gerbang accept,
+// potongan Tunai, top up, dan payout PAID tidak balapan mengubah
+// saldo yang sama. Dilepas otomatis saat transaksi berakhir.
+export async function lockDriverBalance(client, driverId) {
+  await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+    `tinulung:driver-balance:${driverId}`,
+  ]);
+}
+
+async function promoRecipientCount(clientOrQueryFn) {
+  const q =
+    typeof clientOrQueryFn === "function"
+      ? clientOrQueryFn
+      : (text, params) => clientOrQueryFn.query(text, params);
+  const { rows } = await q(
+    `SELECT COUNT(*)::int AS total FROM tinulung_ledger_entries
+      WHERE idempotency_key LIKE $1 AND credit > 0`,
+    ["promo-first50:%"],
+  );
+  return Number(rows[0]?.total ?? 0);
+}
+
+// Status promo publik (tanpa data pribadi): sisa kuota 50 pertama.
+export async function getDriverPromoStatus(clientOrQueryFn) {
+  return driverPromoStatus(await promoRecipientCount(clientOrQueryFn));
+}
+
+// Kredit bonus Rp25.000 saat admin menyetujui driver, hanya untuk 50
+// penerima pertama. Idempoten (promo-first50:<driver_id>) dan aman
+// balapan: kunci advisory promo + hitung penerima + insert dalam
+// transaksi pemanggil yang sama. Driver yang sudah menerima tidak
+// pernah dikredit dua kali dan tidak memakan kuota baru.
+export async function grantDriverPromoIfEligible(client, driverId) {
+  await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+    "tinulung:promo-first50",
+  ]);
+  const existing = await client.query(
+    "SELECT credit FROM tinulung_ledger_entries WHERE idempotency_key = $1 LIMIT 1",
+    [driverPromoKey(driverId)],
+  );
+  const count = await promoRecipientCount(client);
+  const decision = driverPromoDecision({
+    alreadyReceived: existing.rows.length > 0,
+    recipientCount: count,
+  });
+  if (!decision.grant) return { ...decision, granted: false };
+  const entry = await insertLedger(client, {
+    account: driverBonusAccount(driverId),
+    ref_type: "PROMO",
+    ref_id: driverId,
+    credit: DRIVER_PROMO_AMOUNT,
+    idempotency_key: driverPromoKey(driverId),
+    description: "Saldo bonus promo 50 driver pertama",
+  });
+  return {
+    ...decision,
+    granted: Boolean(entry),
+    recipient_count: count + (entry ? 1 : 0),
+    remaining: Math.max(0, decision.remaining - (entry ? 1 : 0)),
+  };
+}
+
+// Top up dompet driver dari Saldo (CUSTOMER_WALLET) akun user yang
+// sama: debit dompet pelanggan + kredit DRIVER_PAYABLE, atomik dalam
+// transaksi pemanggil, idempoten per kunci klien. Replay kunci sama +
+// jumlah sama = hasil lama tanpa debit baru; kunci sama + jumlah
+// beda = IDEMPOTENCY_CONFLICT. Saldo pelanggan kurang ->
+// INSUFFICIENT_BALANCE (dengan required/balance/shortfall).
+export async function transferCustomerWalletToDriverWallet(
+  client,
+  { userId, driverId, amount, key },
+) {
+  await lockDriverBalance(client, driverId);
+  await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+    `tinulung:customer-wallet:${userId}`,
+  ]);
+  const keys = driverTopupKeys(driverId, key);
+  const existing = await client.query(
+    "SELECT credit FROM tinulung_ledger_entries WHERE idempotency_key = $1 LIMIT 1",
+    [keys.wallet],
+  );
+  if (existing.rows.length > 0) {
+    if (Number(existing.rows[0].credit) !== amount) {
+      const err = new Error("IDEMPOTENCY_CONFLICT");
+      err.code = "IDEMPOTENCY_CONFLICT";
+      throw err;
+    }
+    const snap = await driverBalanceSnapshot(client, driverId);
+    return {
+      replayed: true,
+      amount,
+      ...snap,
+      customer_wallet_balance: await ledgerBalance(client, `CUSTOMER_WALLET:${userId}`),
+    };
+  }
+  const customerBalance = await ledgerBalance(client, `CUSTOMER_WALLET:${userId}`);
+  if (customerBalance < amount) {
+    const err = new Error("INSUFFICIENT_BALANCE");
+    err.code = "INSUFFICIENT_BALANCE";
+    err.required = amount;
+    err.balance = customerBalance;
+    err.shortfall = amount - customerBalance;
+    throw err;
+  }
+  await insertLedger(client, {
+    account: `CUSTOMER_WALLET:${userId}`,
+    ref_type: "TOPUP",
+    ref_id: driverId,
+    debit: amount,
+    idempotency_key: keys.customer,
+    description: "Top up dompet driver dari Saldo",
+  });
+  await insertLedger(client, {
+    account: driverWalletAccount(driverId),
+    ref_type: "TOPUP",
+    ref_id: driverId,
+    credit: amount,
+    idempotency_key: keys.wallet,
+    description: "Top up dompet driver dari Saldo",
+  });
+  const snap = await driverBalanceSnapshot(client, driverId);
+  return {
+    replayed: false,
+    amount,
+    ...snap,
+    customer_wallet_balance: customerBalance - amount,
+  };
+}
+
+// Baca sumber potongan Tunai yang sudah tercatat untuk satu order
+// (respons complete / detail order driver-admin). null = belum ada
+// potongan tercatat (bukan Tunai / belum selesai / potongan 0).
+export async function readCashCommission(clientOrQueryFn, orderId) {
+  const q =
+    typeof clientOrQueryFn === "function"
+      ? clientOrQueryFn
+      : (text, params) => clientOrQueryFn.query(text, params);
+  const keys = cashCommissionKeys(orderId);
+  const { rows } = await q(
+    `SELECT account, debit, credit, idempotency_key
+       FROM tinulung_ledger_entries
+      WHERE idempotency_key IN ($1, $2, $3)`,
+    [keys.bonus, keys.wallet, keys.platform],
+  );
+  if (rows.length === 0) return null;
+  let fromBonus = 0;
+  let fromWallet = 0;
+  for (const row of rows) {
+    if (row.idempotency_key === keys.bonus) fromBonus = Number(row.debit) - Number(row.credit);
+    if (row.idempotency_key === keys.wallet) fromWallet = Number(row.debit) - Number(row.credit);
+  }
+  return { amount: fromBonus + fromWallet, from_bonus: fromBonus, from_wallet: fromWallet };
+}
+
 // ---------- bayar di awal (Andrea 11 Des 2026) ----------
 // Order Saldo dipotong saat dibuat (bukan setelah trip selesai).
 //   - debit  CUSTOMER_WALLET:<customer_id> sebesar total_fare
@@ -771,12 +957,13 @@ export async function chargeOrderAtBooking(client, order, customerId, total, goo
 //     kredit PLATFORM appFee (settle:<id>:appfee, ref_type APP_FEE).
 //     Jumlah kredit bersih = total_fare persis.
 //   Tunai — merchant TIDAK dikredit (driver menalangi merchantNet ke
-//     warung dan memegang tunai pelanggan): debit DRIVER_PAYABLE total
-//     potongan merchantCommission+rideCommission+appFee (gerbang
-//     settle:<id>:cash-deductions, insert pertama; negatif -> kredit),
-//     kredit PLATFORM komponen yang sama seperti Saldo. Saldo
-//     DRIVER_PAYABLE boleh minus sesudahnya (utang komisi driver —
-//     belum ada pola penagihan tunai lain, dicatat apa adanya).
+//     warung dan memegang tunai pelanggan). Potongan hak Tinulung
+//     diambil dari saldo driver (Andrea 11 Des 2026, dua kantong):
+//     bonus dulu baru dompet, kredit PLATFORM — lihat settleCashOrder
+//     di bawah. Ini MENGGANTIKAN debit DRIVER_PAYABLE Batch D untuk
+//     T-Food Tunai (tidak dobel) dan kini juga berlaku Tunai non-food
+//     (sebelumnya tidak dipotong). Saldo/QRIS tidak dipotong dari
+//     saldo driver.
 //   QRIS — TIDAK ada kredit merchant/driver: invoice QRIS belum live
 //     dan tidak ada tahan PLATFORM_HOLD, jadi tidak ada uang yang bisa
 //     dibagi; jangan karang entri sampai QRIS benar-benar live.
@@ -787,11 +974,11 @@ export async function chargeOrderAtBooking(client, order, customerId, total, goo
 // syarat metode bayar, jadi Tunai T-Food ikut ter-settle dari sini.
 export async function settleOrderPayment(client, order) {
   const merchantMoney = orderMerchantMoney(order);
-  if (order.payment_method === "Tunai" && merchantMoney) {
-    return settleFoodCashOrder(client, order, merchantMoney);
+  if (order.payment_method === "Tunai") {
+    return settleCashOrder(client, order);
   }
   if (order.payment_method !== "Saldo" || !order.driver_id) {
-    return { settled: false, reason: "NOT_APPLICABLE" };
+    return { settled: false, reason: "NOT_APPLICABLE", cash_commission: null };
   }
   const hold = await client.query(
     "SELECT 1 FROM tinulung_ledger_entries WHERE idempotency_key = $1 LIMIT 1",
@@ -985,100 +1172,110 @@ export async function settleOrderPayment(client, order) {
         }
       : null,
     goods: goodsSettled,
+    cash_commission: null,
   };
 }
 
-// Settle T-Food Tunai saat COMPLETED (Batch D): pelanggan membayar
-// tunai ke driver; driver sudah menalangi merchantNet ke warung, jadi
-// merchant TIDAK dikredit di ledger. Yang dicatat hanya potongan hak
-// Tinulung dari driver + kredit PLATFORM komponennya:
-//   - debit DRIVER_PAYABLE:<driver_id> cashDeductions =
-//     merchantCommission + rideCommission + appFee (gerbang
-//     idempotensi settle:<id>:cash-deductions, insert PERTAMA — replay
-//     berhenti di sini, tidak dobel; potongan negatif karena voucher
-//     besar -> kredit driver sebesar selisihnya)
-//   - kredit PLATFORM merchantCommission (settle:<id>:merchant-
-//     commission, ref_type MERCHANT_COMMISSION)
-//   - kredit/debit PLATFORM rideCommission (settle:<id>:platform)
-//   - kredit PLATFORM appFee (settle:<id>:appfee, ref_type APP_FEE)
-// Patokan: makanan 50.000 + ongkir 12.000 + jasa 2.000 = 64.000;
-// potongan 5.000 + 600 + 2.000 = 7.600; driver pegang tunai
-// 64.000 - 45.000 talangan = 19.000, bersih 11.400. Saldo
-// DRIVER_PAYABLE boleh minus (utang komisi — belum ada pola penagihan
-// tunai lain). Butuh driver_id: tanpa driver tidak ada yang didebit.
-async function settleFoodCashOrder(client, order, merchantMoney) {
-  if (!order.driver_id) return { settled: false, reason: "NO_DRIVER" };
+// Settle order Tunai saat COMPLETED (saldo driver dua kantong,
+// Andrea 11 Des 2026): pelanggan membayar tunai ke driver, jadi hak
+// Tinulung dipotong dari saldo driver — BONUS dulu, baru DOMPET —
+// dan dikredit ke PLATFORM. Jumlahnya commissionDueForOrder:
+//   - non-food: tarif penuh - bagian driver (T-Bike 16.250 -> 812);
+//     sebelumnya Tunai non-food tidak dipotong sama sekali.
+//   - T-Food: komisi merchant + komisi ongkir + biaya jasa (Batch D,
+//     patokan 7.600) — MENGGANTIKAN debit DRIVER_PAYABLE Batch D,
+//     tidak dobel; merchant tetap tidak dikredit (sudah ditalangi
+//     driver di warung).
+// Idempoten per kantong: cash-commission:<order_id>:bonus|wallet|
+// platform. Replay mengembalikan sumber potongan yang sudah tercatat
+// tanpa memotong lagi. Saldo berubah di tengah trip / kurang saat
+// selesai: potong bonus+dompet semampunya, sisa tetap mendebit
+// dompet sampai minus (utang) — penyelesaian order TIDAK gagal
+// karenanya. Potongan negatif (voucher T-Food besar) dikredit ke
+// dompet (subsidi Tinulung, perilaku Batch D lama). Order Saldo/QRIS
+// tidak pernah masuk sini.
+async function settleCashOrder(client, order) {
+  if (!order.driver_id) {
+    return { settled: false, reason: "NO_DRIVER", cash_commission: null };
+  }
   const total = Number(order.total_fare) || 0;
-  if (total <= 0) return { settled: false, reason: "INVALID_FARE" };
-  const commissionPct = await getCommissionPercent(resolveServiceKey(order.service_type, order.variant));
-  const appFee = orderAppFee(order);
-  let food = splitFoodOrderMoney({
-    foodTotal: merchantMoney.foodTotal,
-    commissionPct: merchantMoney.commissionPercent,
-    fullFare: orderFullFare(order),
-    totalFare: total,
-    appFee,
-    driverCommissionPct: commissionPct,
+  if (total <= 0) {
+    return { settled: false, reason: "INVALID_FARE", cash_commission: null };
+  }
+  await lockDriverBalance(client, order.driver_id);
+  const existing = await readCashCommission(client, order.id);
+  const commissionPct = await getCommissionPercent(
+    resolveServiceKey(order.service_type, order.variant),
+  );
+  const due = commissionDueForOrder(order, {
+    commissionPct,
+    appFee: orderAppFee(order),
   });
-  if (order.merchant_food_total != null) {
-    food = {
-      ...food,
-      merchantCommission: merchantMoney.commissionAmount,
-      merchantNet: merchantMoney.netAmount,
-      cashDeductions:
-        merchantMoney.commissionAmount + food.rideCommission + food.appFee,
+  const merchant = due.isFood
+    ? {
+        merchantId: due.merchantId,
+        merchantNet: due.merchantNet,
+        merchantCommission: due.merchantCommission,
+        rideCommission: due.rideCommission,
+        cashDeductions: due.amount,
+      }
+    : null;
+  if (existing) {
+    return {
+      settled: false,
+      reason: "ALREADY_SETTLED",
+      driverShare: due.driverShare,
+      platformShare: existing.amount,
+      merchant,
+      goods: null,
+      cash_commission: existing,
     };
   }
-  const deductions = food.cashDeductions;
-  const gate = await insertLedger(client, {
-    account: `DRIVER_PAYABLE:${order.driver_id}`,
-    ref_type: "PAYMENT",
-    ref_id: order.id,
-    ...(deductions >= 0 ? { debit: deductions } : { credit: -deductions }),
-    idempotency_key: `settle:${order.id}:cash-deductions`,
-    description: `Potongan komisi + jasa order Tunai ${order.id}`,
-  });
-  if (!gate) return { settled: false, reason: "ALREADY_SETTLED" };
-  await insertLedger(client, {
-    account: "PLATFORM",
-    ref_type: "MERCHANT_COMMISSION",
-    ref_id: order.id,
-    credit: food.merchantCommission,
-    idempotency_key: `settle:${order.id}:merchant-commission`,
-    description: `Komisi merchant order ${order.id}`,
-  });
-  await insertLedger(client, {
-    account: "PLATFORM",
-    ref_type: "PAYMENT",
-    ref_id: order.id,
-    ...(food.rideCommission >= 0
-      ? { credit: food.rideCommission }
-      : { debit: -food.rideCommission }),
-    idempotency_key: `settle:${order.id}:platform`,
-    description: `Komisi platform order ${order.id}`,
-  });
-  if (appFee > 0) {
+  const bonus = await ledgerBalance(client, driverBonusAccount(order.driver_id));
+  const plan = planCashCommission({ amount: due.amount, bonus });
+  const keys = cashCommissionKeys(order.id);
+  if (plan.from_bonus > 0) {
+    await insertLedger(client, {
+      account: driverBonusAccount(order.driver_id),
+      ref_type: "CASH_COMMISSION",
+      ref_id: order.id,
+      debit: plan.from_bonus,
+      idempotency_key: keys.bonus,
+      description: `Potongan order Tunai ${order.id} dari saldo bonus`,
+    });
+  }
+  if (plan.from_wallet !== 0) {
+    await insertLedger(client, {
+      account: driverWalletAccount(order.driver_id),
+      ref_type: "CASH_COMMISSION",
+      ref_id: order.id,
+      ...(plan.from_wallet > 0
+        ? { debit: plan.from_wallet }
+        : { credit: -plan.from_wallet }),
+      idempotency_key: keys.wallet,
+      description:
+        plan.from_wallet > 0
+          ? `Potongan order Tunai ${order.id} dari dompet driver`
+          : `Subsidi voucher order Tunai ${order.id} ke dompet driver`,
+    });
+  }
+  if (plan.amount !== 0) {
     await insertLedger(client, {
       account: "PLATFORM",
-      ref_type: "APP_FEE",
+      ref_type: "CASH_COMMISSION",
       ref_id: order.id,
-      credit: appFee,
-      idempotency_key: `settle:${order.id}:appfee`,
-      description: `Biaya jasa aplikasi order ${order.id}`,
+      ...(plan.amount > 0 ? { credit: plan.amount } : { debit: -plan.amount }),
+      idempotency_key: keys.platform,
+      description: `Potongan order Tunai ${order.id}`,
     });
   }
   return {
     settled: true,
-    driverShare: food.driverShare,
-    platformShare: food.merchantCommission + food.rideCommission + food.appFee,
-    merchant: {
-      merchantId: merchantMoney.merchantId,
-      merchantNet: food.merchantNet,
-      merchantCommission: food.merchantCommission,
-      rideCommission: food.rideCommission,
-      cashDeductions: deductions,
-    },
+    driverShare: due.driverShare,
+    platformShare: plan.amount,
+    merchant,
     goods: null,
+    cash_commission: plan,
   };
 }
 

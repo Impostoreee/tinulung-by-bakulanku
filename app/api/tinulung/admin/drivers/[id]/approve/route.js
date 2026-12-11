@@ -8,11 +8,17 @@
 // yang belum APPROVED, menjawab 409 + daftar yang kurang (pakai
 // review per-dokumen untuk menyetujuinya). Bila semua sudah APPROVED,
 // endpoint ini hanya menegaskan status (idempotent).
-import { ok, fail, serializeDriver, dbErrorResponse } from "../../../../../../lib/tinulung-helpers.js";
+import {
+  ok,
+  fail,
+  serializeDriver,
+  dbErrorResponse,
+  grantDriverPromoIfEligible,
+} from "../../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../../lib/i18n/server-errors";
 import { requireAdmin } from "../../../../../../lib/tinulung-auth.js";
-import { query } from "../../../../../../lib/tinulung-db.js";
+import { query, withTransaction } from "../../../../../../lib/tinulung-db.js";
 import { REQUIRED_DOC_TYPES } from "../../../../../../lib/tinulung-helpers.js";
 
 export async function POST(request, context) {
@@ -47,15 +53,23 @@ export async function POST(request, context) {
         "DOCS_NOT_APPROVED",
       );
     }
-    const updated = await query(
-      `UPDATE tinulung_drivers
-          SET status = 'APPROVED', updated_at = now()
-        WHERE id = $1
-        RETURNING *`,
-      [id],
-    );
+    // Promo 50 driver pertama (Andrea 11 Des 2026): bonus Rp25.000
+    // dikredit ke DRIVER_BONUS saat driver menjadi APPROVED —
+    // idempoten + aman balapan (grantDriverPromoIfEligible).
+    const { driver, promo } = await withTransaction(async (client) => {
+      const updated = await client.query(
+        `UPDATE tinulung_drivers
+            SET status = 'APPROVED', updated_at = now()
+          WHERE id = $1
+          RETURNING *`,
+        [id],
+      );
+      const promo = await grantDriverPromoIfEligible(client, id);
+      return { driver: updated.rows[0], promo };
+    });
     return ok({
-      driver: serializeDriver(updated.rows[0], { selfOrAdmin: true }),
+      driver: serializeDriver(driver, { selfOrAdmin: true }),
+      promo: { granted: promo.granted, amount: promo.amount, remaining: promo.remaining },
       note: serverErr(lang, "srv.admin.approve_deprecated_note"),
     });
   } catch (err) {

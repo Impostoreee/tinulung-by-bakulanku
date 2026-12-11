@@ -2,10 +2,28 @@
 // Body: { action: "ACCEPT" | "REJECT" } (juga menerima "ACCEPTED"/"REJECTED").
 // - ACCEPT: order SEARCHING -> ASSIGNED + driver_id, optimistic lock via
 //   status (double-accept ditolak 409). Tawaran OFFERED lain untuk order yang
-//   sama ditandai TIMEOUT.
+//   sama ditandai TIMEOUT. Gerbang saldo (Andrea 11 Des 2026, semua
+//   metode bayar): dompet + bonus harus >= total potongan ke Tinulung
+//   order itu, selain itu 402 INSUFFICIENT_DRIVER_BALANCE dengan
+//   { required, shortfall, wallet, bonus } dan tawaran TETAP OFFERED
+//   (driver bisa top up lalu menerima selama belum kedaluwarsa).
 // - REJECT / tawaran kedaluwarsa: tawaran ditandai REJECTED/TIMEOUT lalu
 //   otomatis tawarkan kandidat berikut; kandidat habis -> order TETAP SEARCHING.
-import { ok, fail, serializeOrder, writeStateLog, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
+import {
+  ok,
+  fail,
+  serializeOrder,
+  writeStateLog,
+  dbErrorResponse,
+  driverBalanceSnapshot,
+  lockDriverBalance,
+  orderAppFee,
+} from "../../../../../lib/tinulung-helpers.js";
+import { getCommissionPercent, resolveServiceKey } from "../../../../../lib/tinulung-fare.js";
+import {
+  commissionDueForOrder,
+  driverBalanceGate,
+} from "../../../../../lib/tinulung-driver-balance.js";
 import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { requireDriver } from "../../../../../lib/tinulung-auth.js";
@@ -65,6 +83,37 @@ export async function POST(request, context) {
         if (order.status !== "SEARCHING") {
           return {
             error: fail(serverErr(lang, "srv.dispatch.order_taken_status", { status: order.status }), 409, "ORDER_TAKEN"),
+          };
+        }
+        // Gerbang saldo driver: kunci saldo driver ini supaya dua
+        // accept bersamaan tidak sama-sama lolos dengan saldo yang
+        // sama, lalu bandingkan dompet+bonus dengan potongan order.
+        await lockDriverBalance(client, auth.driver.id);
+        const balances = await driverBalanceSnapshot(client, auth.driver.id);
+        const due = commissionDueForOrder(order, {
+          commissionPct: await getCommissionPercent(
+            resolveServiceKey(order.service_type, order.variant),
+          ),
+          appFee: orderAppFee(order),
+        });
+        const gate = driverBalanceGate({
+          wallet: balances.wallet,
+          bonus: balances.bonus,
+          required: due.amount,
+        });
+        if (!gate.can_accept) {
+          return {
+            error: fail(
+              serverErr(lang, "srv.driver.insufficient_balance"),
+              402,
+              "INSUFFICIENT_DRIVER_BALANCE",
+              {
+                required: gate.required,
+                shortfall: gate.shortfall,
+                wallet: gate.wallet,
+                bonus: gate.bonus,
+              },
+            ),
           };
         }
         const updated = await client.query(

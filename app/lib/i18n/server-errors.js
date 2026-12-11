@@ -310,6 +310,19 @@ export const serverErrorDict = {
       "Saldo tidak mencukupi untuk jumlah penarikan ini.",
     "srv.driver.payout_has_active":
       "Kamu masih punya satu permintaan penarikan yang menunggu diproses — tunggu sampai selesai dulu.",
+    // ---- Saldo driver dua kantong (11 Des 2026) ----
+    "srv.driver.insufficient_balance":
+      "Saldo dompet + bonusmu belum cukup untuk mengambil order ini. Top up dompet dulu, lalu coba lagi.",
+    "srv.driver.topup_amount_invalid":
+      "Jumlah top up dompet minimal Rp10.000 dan maksimal Rp10.000.000.",
+    "srv.driver.topup_key_required":
+      "Kunci idempotensi top up wajib dikirim. Coba lagi dari aplikasi.",
+    "srv.driver.topup_insufficient":
+      "Saldo akunmu tidak cukup untuk top up dompet sebesar itu.",
+    "srv.driver.topup_conflict":
+      "Top up dengan kunci yang sama sudah pernah tercatat dengan jumlah berbeda.",
+    "srv.driver.topup_user_missing":
+      "Akun driver ini belum terhubung ke akun Saldo. Hubungi admin Tinulung.",
     // ---- Edit Profil driver: email / nomor HP / kata sandi (11 Des 2026) ----
     "srv.driver.email_unchanged": "Email itu sudah terdaftar di akun ini.",
     "srv.driver.email_taken": "Email itu sudah dipakai akun lain.",
@@ -1033,6 +1046,19 @@ export const serverErrorDict = {
       "Your balance is not enough for this withdrawal amount.",
     "srv.driver.payout_has_active":
       "You still have one payout request waiting to be processed — wait until it is done first.",
+    // ---- Driver balance, two pockets (11 Dec 2026) ----
+    "srv.driver.insufficient_balance":
+      "Your wallet + bonus balance is not enough to take this order. Top up your wallet first, then try again.",
+    "srv.driver.topup_amount_invalid":
+      "Wallet top-up amount must be between Rp10,000 and Rp10,000,000.",
+    "srv.driver.topup_key_required":
+      "A top-up idempotency key is required. Please try again from the app.",
+    "srv.driver.topup_insufficient":
+      "Your account balance is not enough for that wallet top-up.",
+    "srv.driver.topup_conflict":
+      "A top-up with the same key was already recorded with a different amount.",
+    "srv.driver.topup_user_missing":
+      "This driver account is not linked to a balance account yet. Contact the Tinulung admin.",
     // ---- Driver profile editing: email / phone / password (11 Dec 2026) ----
     "srv.driver.email_unchanged": "That email is already registered to this account.",
     "srv.driver.email_taken": "That email is already used by another account.",
