@@ -2,6 +2,7 @@ import { REGIONS } from "../lib/fares";
 import ServiceIcon from "../components/ServiceIcon";
 import { getServerLang } from "../lib/i18n/server";
 import { t } from "../lib/i18n/index";
+import PublicPageHead from "../components/PublicPageHead";
 export const metadata = { title: "Wilayah Layanan — Tinulung" };
 
 // Tone ubin pastel bergilir per wilayah (dekoratif, pola referensi).
@@ -11,7 +12,7 @@ export default async function Wilayah() {
   const lang = await getServerLang();
   return (
     <div className="wz-page">
-      <h1>{t(lang, "home.regionTitle")}</h1>
+      <PublicPageHead title={t(lang, "home.regionTitle")} />
       <p className="lead">{t(lang, "home.regionLead")}</p>
       <div className="ui-card ui-card--flush wz-region-card">
         <div className="ui-list">

@@ -2,12 +2,13 @@ import { DASHBOARD_URL } from "../lib/fares";
 import ServiceIcon from "../components/ServiceIcon";
 import { getServerLang } from "../lib/i18n/server";
 import { t } from "../lib/i18n/index";
+import PublicPageHead from "../components/PublicPageHead";
 export const metadata = { title: "Cara Pesan | Tinulung" };
 export default async function CaraPesan() {
   const lang = await getServerLang();
   return (
     <div className="wz-page">
-      <h1>{t(lang, "home.how5Title")}</h1>
+      <PublicPageHead title={t(lang, "home.how5Title")} />
       <p className="lead">{t(lang, "home.how5Lead")}</p>
       {/* Daftar 5 langkah ala Gojek: buka aplikasi, ketik tujuan,
           konfirmasi jemput, pilih bayar, driver datang. Wording sama

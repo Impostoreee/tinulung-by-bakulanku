@@ -7,7 +7,7 @@ import Sidebar from "./Sidebar";
 import MobileDrawer from "./MobileDrawer";
 import BrandLogo from "./BrandLogo";
 import BottomNav from "./BottomNav";
-import AuthMenu from "./AuthMenu";
+import AuthMenu, { useTinulungSession } from "./AuthMenu";
 import { LanguageProvider, useLanguage } from "./LanguageProvider";
 import { ThemeProvider } from "./ThemeProvider";
 
@@ -30,6 +30,7 @@ const BARE_ROUTES = ["/masuk", "/daftar", "/dashboard/masuk", "/dashboard/daftar
 function AppShellInner({ nav, driverHost, merchantHost, children }) {
   const pathname = usePathname();
   const { t } = useLanguage();
+  const { session, ready: sessionReady } = useTinulungSession();
   const isDriver =
     driverHost || pathname === "/driver" || pathname.startsWith("/driver/");
   const isMerchant =
@@ -104,16 +105,26 @@ function AppShellInner({ nav, driverHost, merchantHost, children }) {
   // Layanan/Tarif/Wilayah/Cara Pesan/FAQ sebagai baris di /dashboard.
   // Sidebar desktop DIPERTAHANKAN (di HP display:none; menu bawah
   // hanya tampil <=900px, jadi desktop tetap butuh navigasi).
-  // Halaman publik (/, /layanan, /kalkulator-tarif, /wilayah-
+  // Halaman info publik (/, /layanan, /kalkulator-tarif, /wilayah-
   // layanan, /cara-pesan, /tanya-jawab*, /ketentuan-layanan,
-  // /kebijakan-privasi, /lacak/*) memakai header ramping gaya
-  // referensi (.topbar--ref di ui-trip.css): logo wordmark titik
-  // biru tetap, Masuk pill gradasi; judul halaman masing-masing
-  // tidak didobel.
+  // /kebijakan-privasi, /lacak/*): TAMU memakai header ramping gaya
+  // referensi (.topbar--ref di ui-trip.css) — logo wordmark titik
+  // biru tetap, Masuk pill gradasi — supaya tetap ada jalan
+  // masuk/daftar. Pelanggan yang SUDAH MASUK tidak lagi melihat
+  // header logo itu di halaman mana pun (Andrea 11 Des 19:15 WIB:
+  // halaman dari Profil > Layanan/Lainnya dibuka satu per satu
+  // masih berheader Tinulung): cukup judul halaman + chip kembali
+  // (PublicPageHead / hl-head / kl-head) + menu bawah, seperti
+  // aplikasi. Sesi dibaca dari localStorage (useTinulungSession,
+  // mekanisme yang sama dengan BottomNav); sebelum sesi terbaca
+  // topbar ditahan supaya pelanggan masuk tidak melihat header
+  // berkedip — tamu melihatnya muncul sesaat sesudah mount.
   const hideTopbar =
     pathname === "/beranda" ||
     pathname === "/dashboard" ||
-    pathname.startsWith("/dashboard/");
+    pathname.startsWith("/dashboard/") ||
+    !sessionReady ||
+    Boolean(session);
   return (
     <>
       <div className="shell">
