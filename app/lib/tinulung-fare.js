@@ -26,10 +26,10 @@
 //   pelanggan ke driver saat barang diterima (tunai, v1).
 // T-Food (ongkir antar makanan, DIPUTUSKAN 10 Des 2026 di bawah GoFood
 // Madiun Zona I: ~Rp2.300/km + layanan Rp2.500 + jasa aplikasi ~Rp3.000):
-// dasar Rp3.000 + Rp1.800/km, lalu Rp1.600/km setelah 10 km. Entri T-Food
-// ADA di FALLBACK_TARIFFS dan di DB, tapi is_active = false sehingga
-// getTariff() mengembalikannya sebagai null dan calculateFare() menolak
-// order T-Food (NO_TARIFF) — T-Food tetap "Segera", belum bisa dipesan.
+// dasar Rp3.000 + Rp1.800/km, lalu Rp1.600/km setelah 10 km. T-Food
+// LIVE sejak ITEM 3 (11 Des 2026, migrasi 031): is_active = true di
+// FALLBACK_TARIFFS dan di DB. KOMISI MERCHANT = 0 — BELUM DIPUTUSKAN
+// Andrea (merchant dibayar penuh harga menu).
 // Tarif utama dibaca dari tabel tinulung_tariff_configurations supaya admin
 // bisa ubah tanpa deploy; bila DB/tabel belum ada, fallback ke konstanta
 // di bawah (angka yang sama persis dengan app/lib/fares.js).
@@ -45,7 +45,7 @@
 // masuk hitungan driver. splitDriverShare() dipakai settleOrderPayment
 // dan refund pembatalan supaya rumusnya selalu sama di kedua tempat.
 // JANGAN tampilkan base_fare / per_km_rate ke pelanggan — hanya total.
-// T-Food ("Segera") belum punya tarif: calculateFare mengembalikan null.
+// (Komentar T-Food "Segera" dihapus — layanan sudah live.)
 import { query } from "./tinulung-db.js";
 import { APP_FEE } from "./fares.js";
 
@@ -349,9 +349,8 @@ export const FALLBACK_TARIFFS = {
     surge_multiplier: 1.0,
     is_active: true,
   },
-  // Ongkir T-Food terdefinisi tapi NONAKTIF: getTariff() mengembalikan
-  // null untuknya (lihat guard di bawah) sehingga order T-Food ditolak
-  // dengan NO_TARIFF sampai merchant dan layanan T-Food diluncurkan.
+  // Ongkir T-Food AKTIF sejak ITEM 3 (11 Des 2026, migrasi 031).
+  // KOMISI MERCHANT = 0 — BELUM DIPUTUSKAN Andrea.
   tfood: {
     service_key: "tfood",
     service_type: "T-Food",
@@ -365,7 +364,7 @@ export const FALLBACK_TARIFFS = {
     minimum_fare: 3000,
     platform_commission_percent: 5,
     surge_multiplier: 1.0,
-    is_active: false,
+    is_active: true,
   },
 };
 
@@ -396,6 +395,7 @@ export function resolveServiceKey(service_type, variant) {
     Fuso: "dfuso",
     "Belanja harian": "tmart",
     "Personal shopper": "tshop",
+    "Pemesanan makanan": "tfood",
   };
   if (byVariant[v]) return byVariant[v];
   if (st === "T-Bike") return v.toLowerCase().includes("comfort") ? "bike_comfort" : "motor";
@@ -413,7 +413,8 @@ export function resolveServiceKey(service_type, variant) {
   }
   if (st === "T-Mart") return "tmart";
   if (st === "T-Shop") return "tshop";
-  return null; // T-Food / tidak dikenal -> tanpa tarif
+  if (st === "T-Food") return "tfood";
+  return null; // tidak dikenal -> tanpa tarif
 }
 
 export async function getTariff(serviceKey) {

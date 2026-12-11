@@ -249,6 +249,13 @@ export const driverDict = {
     "drv.dash.refunded": "Dipotong karena refund pembatalan: {amount}.",
     "drv.dash.payoutDefault":
       "Tarik saldomu lewat bagian Tarik saldo di bawah — minimal Rp25.000, diproses admin.",
+    // Minta driver menelepon (ITEM 1, 11 Des 2026): nomor penumpang hanya
+    // tampil ke driver order ini selama trip aktif.
+    "drv.call.title": "Telepon penumpang",
+    "drv.call.passenger": "Penumpang",
+    "drv.call.btn": "Telepon",
+    "drv.call.requested": "Penumpang meminta Anda menelepon.",
+    "drv.call.hint": "Nomor ini hanya tampil selama trip aktif.",
     // Penarikan saldo (PayoutSection di tab Pendapatan).
     "drv.pay.title": "Tarik saldo",
     "drv.pay.lead":
@@ -797,6 +804,13 @@ export const driverDict = {
     "drv.dash.refunded": "Deducted for cancellation refunds: {amount}.",
     "drv.dash.payoutDefault":
       "Withdraw your balance in the Withdraw balance section below — min Rp25,000, processed by the admin.",
+    // Call request (ITEM 1, 11 Dec 2026): the passenger's number is only
+    // shown to the driver of this order while the trip is active.
+    "drv.call.title": "Call passenger",
+    "drv.call.passenger": "Passenger",
+    "drv.call.btn": "Call",
+    "drv.call.requested": "The passenger asked you to call.",
+    "drv.call.hint": "This number is only shown while the trip is active.",
     // Payouts (PayoutSection in the Earnings tab).
     "drv.pay.title": "Withdraw balance",
     "drv.pay.lead":

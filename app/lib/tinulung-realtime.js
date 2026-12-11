@@ -21,7 +21,8 @@
 //
 // Channel: `private-order-<orderId>` (satu channel per order; privat =
 //   langganan wajib otorisasi). Event (pola Kawai bagian F & J):
-//   `chat:message`, `order:status`, `location:update`.
+//   `chat:message`, `order:status`, `location:update`,
+//   `order:call_requested` (pelanggan minta driver menelepon, ITEM 1).
 //   Payload TIDAK PERNAH berisi base_fare/per_km_rate, pendapatan
 //   driver, atau pembagian hasil — hanya isi yang memang boleh dilihat
 //   pihak order itu (pesan chat, status + version, posisi driver).
@@ -35,7 +36,7 @@
 import crypto from "crypto";
 import { query } from "./tinulung-db.js";
 
-export const REALTIME_EVENTS = ["chat:message", "order:status", "location:update"];
+export const REALTIME_EVENTS = ["chat:message", "order:status", "location:update", "order:call_requested"];
 export const REALTIME_CHANNEL_PREFIX = "private-order-";
 
 export function channelForOrder(orderId) {

@@ -1,0 +1,76 @@
+// GET /api/tinulung/orders/chat-list — daftar percakapan chat pelanggan
+// (ITEM 2 chat inbox, 11 Des 2026): semua order milik pelanggan yang
+// login yang punya pesan chat, terbaru dulu (diurutkan waktu pesan
+// terakhir). Tiap item: order_id, nama driver (bila ada), layanan /
+// varian, cuplikan pesan terakhir, waktu pesan terakhir, dan jumlah
+// pesan belum dibaca dari driver (is_read = false, sender_role =
+// DRIVER). Anti-IDOR: customer_id diambil dari sesi, bukan parameter.
+// Tidak ada migrasi baru — kolom is_read sudah ada sejak migrasi 001
+// (kolom `message` sejak migrasi 003).
+import {
+  ok,
+  pagination,
+  pageMeta,
+  dbErrorResponse,
+} from "../../../../lib/tinulung-helpers.js";
+import { getServerLang } from "../../../../lib/i18n/server";
+import { requireCustomer } from "../../../../lib/tinulung-auth.js";
+import { query } from "../../../../lib/tinulung-db.js";
+
+export async function GET(request) {
+  const lang = await getServerLang();
+  const auth = await requireCustomer(request);
+  if (auth.error) return auth.error;
+  const { customer } = auth;
+  const params = new URL(request.url).searchParams;
+  const { page, limit, offset } = pagination(params);
+  try {
+    const totalRes = await query(
+      `SELECT COUNT(DISTINCT o.id)::int AS total
+         FROM tinulung_orders o
+         JOIN tinulung_chat_messages m ON m.order_id = o.id
+        WHERE o.customer_id = $1`,
+      [customer.id],
+    );
+    const { rows } = await query(
+      `SELECT o.id AS order_id, o.service_type, o.variant, o.status,
+              d.name AS driver_name,
+              m.message AS last_message, m.created_at AS last_message_at,
+              m.sender_role AS last_sender_role,
+              m.attachment_type AS last_attachment_type,
+              (SELECT COUNT(*)::int FROM tinulung_chat_messages cm
+                WHERE cm.order_id = o.id AND cm.sender_role = 'DRIVER'
+                  AND cm.is_read = false) AS unread_count
+         FROM tinulung_orders o
+         LEFT JOIN tinulung_drivers d ON d.id = o.driver_id
+         JOIN LATERAL (
+           SELECT message, created_at, sender_role, attachment_type
+             FROM tinulung_chat_messages
+            WHERE order_id = o.id
+            ORDER BY created_at DESC, id DESC
+            LIMIT 1
+         ) m ON true
+        WHERE o.customer_id = $1
+        ORDER BY m.created_at DESC
+        LIMIT $2 OFFSET $3`,
+      [customer.id, limit, offset],
+    );
+    return ok({
+      conversations: rows.map((r) => ({
+        order_id: r.order_id,
+        service_type: r.service_type,
+        variant: r.variant,
+        status: r.status,
+        driver_name: r.driver_name,
+        last_message: r.last_message ?? "",
+        last_message_at: r.last_message_at,
+        last_sender_role: r.last_sender_role,
+        last_attachment_type: r.last_attachment_type,
+        unread_count: r.unread_count ?? 0,
+      })),
+      pagination: pageMeta(page, limit, totalRes.rows[0]?.total ?? 0),
+    });
+  } catch (err) {
+    return dbErrorResponse(err, lang);
+  }
+}

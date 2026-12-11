@@ -190,6 +190,37 @@ export async function PATCH(request, context) {
           };
         }
       }
+      // Harga barang sebenarnya wajib diisi driver sebelum order
+      // selesai (ITEM 6, 11 Des 2026): bila ada tahan perkiraan barang
+      // (Saldo + T-Mart/T-Shop + perkiraan > 0), settle butuh
+      // fare_snapshot.goods_actual — tanpa itu trip tidak bisa selesai
+      // (settleOrderPayment juga melempar GOODS_PRICE_REQUIRED sebagai
+      // jaring pengaman). Order lama tanpa tahan barang lolos begitu
+      // saja (tidak ada yang di-settle).
+      if (toStatus === "COMPLETED") {
+        const shopping = order.service_type === "T-Mart" || order.service_type === "T-Shop";
+        if (shopping && order.payment_method === "Saldo" && (Number(order.goods_estimate) || 0) > 0) {
+          const goodsHold = await client.query(
+            "SELECT 1 FROM tinulung_ledger_entries WHERE idempotency_key = $1 LIMIT 1",
+            [`pay:${id}:goods:hold`],
+          );
+          if (goodsHold.rows.length > 0) {
+            let snap = order.fare_snapshot;
+            if (typeof snap === "string") {
+              try {
+                snap = JSON.parse(snap);
+              } catch {
+                snap = null;
+              }
+            }
+            if (snap?.goods_actual == null) {
+              return {
+                error: fail(serverErr(lang, "srv.order.goods_price_required"), 409, "GOODS_PRICE_REQUIRED"),
+              };
+            }
+          }
+        }
+      }
       if (order.version !== version) {
         return {
           error: fail(
@@ -258,6 +289,9 @@ export async function PATCH(request, context) {
     }
     return ok(result.data);
   } catch (err) {
+    if (err.code === "GOODS_PRICE_REQUIRED") {
+      return fail(serverErr(lang, "srv.order.goods_price_required"), 409, "GOODS_PRICE_REQUIRED");
+    }
     if (err.code === "INVALID_TRANSITION" || err.code === "VERSION_CONFLICT") {
       return fail(
         serverErr(

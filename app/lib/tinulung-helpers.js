@@ -354,6 +354,10 @@ export function serializeOrder(row, { admin = false, driverLocation = null, phot
     store_name: row.store_name ?? null,
     shopping_list: row.shopping_list ?? null,
     goods_estimate: row.goods_estimate ?? null,
+    // Harga barang sebenarnya (ITEM 6, 11 Des 2026): diisi driver saat
+    // belanja, disimpan di fare_snapshot.goods_actual — tanpa kolom
+    // baru. null bila driver belum mengisi / bukan order belanja.
+    goods_actual: snap?.goods_actual != null ? Number(snap.goods_actual) : null,
     package_weight_kg: row.package_weight_kg != null ? Number(row.package_weight_kg) : null,
     // Order untuk orang lain (guest): nama penumpang tampil apa adanya —
     // driver yang ditugaskan ke order ini perlu melihat nama guest (bukan
@@ -556,18 +560,29 @@ export async function ledgerBalance(clientOrQueryFn, account) {
 //     (idempotency pay:<order_id>)
 //   - credit PLATFORM_HOLD sebesar total_fare — uang pelanggan yang
 //     ditahan sampai trip selesai (idempotency pay:<order_id>:hold).
+// Harga barang T-Mart/T-Shop (ITEM 6, 11 Des 2026): bila goodsEstimate
+// > 0 (order Saldo + perkiraan diisi), perkiraan itu DITAHAN juga
+// dengan pola yang sama — entri terpisah supaya settle/refund bisa
+// membedakan ongkir vs barang:
+//   - debit  CUSTOMER_WALLET:<customer_id> sebesar goodsEstimate
+//     (idempotency pay:<order_id>:goods)
+//   - credit PLATFORM_HOLD sebesar goodsEstimate
+//     (idempotency pay:<order_id>:goods:hold).
 // Saldo dicek dulu; tidak cukup -> throw INSUFFICIENT_BALANCE (dengan
-// balance + total di error, supaya route bisa menjawab 402 yang ramah).
+// balance + total di error, supaya route bisa menjawab 402 yang ramah;
+// total di sini = ongkir + perkiraan barang).
 // Dipanggil dalam transaksi yang sama dengan insert order, jadi order +
 // potongan terjadi bersamaan atau tidak sama sekali. Bagi hasil ke
 // driver dicatat saat COMPLETED oleh settleOrderPayment.
-export async function chargeOrderAtBooking(client, order, customerId, total) {
+export async function chargeOrderAtBooking(client, order, customerId, total, goodsEstimate = 0) {
+  const goods = Math.max(0, Math.round(Number(goodsEstimate) || 0));
+  const grandTotal = total + goods;
   const balance = await ledgerBalance(client, `CUSTOMER_WALLET:${customerId}`);
-  if (balance < total) {
+  if (balance < grandTotal) {
     const err = new Error("INSUFFICIENT_BALANCE");
     err.code = "INSUFFICIENT_BALANCE";
     err.balance = balance;
-    err.total = total;
+    err.total = grandTotal;
     throw err;
   }
   await insertLedger(client, {
@@ -586,6 +601,24 @@ export async function chargeOrderAtBooking(client, order, customerId, total) {
     idempotency_key: `pay:${order.id}:hold`,
     description: `Tahan bayar order ${order.id} sampai trip selesai`,
   });
+  if (goods > 0) {
+    await insertLedger(client, {
+      account: `CUSTOMER_WALLET:${customerId}`,
+      ref_type: "PAYMENT",
+      ref_id: order.id,
+      debit: goods,
+      idempotency_key: `pay:${order.id}:goods`,
+      description: `Tahan perkiraan harga barang order ${order.id} dari Saldo`,
+    });
+    await insertLedger(client, {
+      account: "PLATFORM_HOLD",
+      ref_type: "PAYMENT",
+      ref_id: order.id,
+      credit: goods,
+      idempotency_key: `pay:${order.id}:goods:hold`,
+      description: `Tahan perkiraan harga barang order ${order.id} sampai trip selesai`,
+    });
+  }
 }
 
 // ---------- bagi hasil saat trip selesai (Andrea 11 Des 2026) ----------
@@ -598,6 +631,9 @@ export async function chargeOrderAtBooking(client, order, customerId, total) {
 //   - credit DRIVER_PAYABLE:<driver_id> driverShare (settle:<order_id>:driver)
 //   - credit PLATFORM komisi (settle:<order_id>:platform; negatif -> debit)
 //   - credit PLATFORM biaya jasa (settle:<order_id>:appfee, ref_type APP_FEE)
+// Harga barang (ITEM 6): bila ada tahan perkiraan barang, tahan itu
+// dilepas juga — selisih kembali ke pelanggan, harga sebenarnya (tanpa
+// komisi) ke driver; lihat blok goods di bawah.
 // Idempotent (settle:<order_id>:hold): replay tidak membagi dua kali.
 // Bila tidak ada tahan (bukan Saldo / order lama) atau belum ada driver,
 // tidak ada yang dicatat. Throw bila gagal — pemanggil (transisi
@@ -656,7 +692,82 @@ export async function settleOrderPayment(client, order) {
       description: `Biaya jasa aplikasi order ${order.id}`,
     });
   }
-  return { settled: true, driverShare, platformShare };
+  // Harga barang T-Mart/T-Shop yang ditahan di muka (ITEM 6, 11 Des
+  // 2026): perkiraan sudah ditahan di PLATFORM_HOLD
+  // (pay:<order_id>:goods:hold). Saat COMPLETED:
+  //   - debit  PLATFORM_HOLD perkiraan (lepas tahan,
+  //     settle:<order_id>:goods:hold)
+  //   - credit CUSTOMER_WALLET selisih bila harga sebenarnya LEBIH
+  //     MURAH dari perkiraan (settle:<order_id>:goods:refund)
+  //   - credit DRIVER_PAYABLE harga sebenarnya — PENUH, tanpa komisi
+  //     (harga barang bukan tarif; Tinulung tidak mengambil komisi
+  //     dari harga barang) — settle:<order_id>:goods:driver.
+  // Bila harga sebenarnya MELEBIHI perkiraan, driver hanya menerima
+  // perkiraan (yang ditahan); selisihnya TIDAK ditagihkan otomatis ke
+  // pelanggan — menunggu keputusan Andrea (terlihat dari
+  // goods_actual vs goods_estimate di order).
+  // Bila tahan barang ada tapi harga sebenarnya belum diisi driver,
+  // THROW — pemanggil membatalkan transisi COMPLETED (order tetap
+  // IN_TRIP, driver bisa mengisi dulu). Bila tidak ada tahan barang
+  // (bukan Saldo / tanpa perkiraan / order lama), lewati.
+  let goodsSettled = null;
+  const goodsHold = await client.query(
+    "SELECT 1 FROM tinulung_ledger_entries WHERE idempotency_key = $1 LIMIT 1",
+    [`pay:${order.id}:goods:hold`],
+  );
+  if (goodsHold.rows.length > 0) {
+    const estimate = Number(order.goods_estimate) || 0;
+    const snap = parseSnapshot(order);
+    const actualRaw = snap?.goods_actual;
+    const actual = actualRaw != null ? Number(actualRaw) : null;
+    if (actual == null || !Number.isFinite(actual) || actual < 0) {
+      const err = new Error("GOODS_PRICE_REQUIRED");
+      err.code = "GOODS_PRICE_REQUIRED";
+      throw err;
+    }
+    const goodsOut = await insertLedger(client, {
+      account: "PLATFORM_HOLD",
+      ref_type: "PAYMENT",
+      ref_id: order.id,
+      debit: estimate,
+      idempotency_key: `settle:${order.id}:goods:hold`,
+      description: `Lepas tahan harga barang order ${order.id}`,
+    });
+    if (goodsOut) {
+      const payActual = Math.min(actual, estimate);
+      if (actual < estimate) {
+        await insertLedger(client, {
+          account: `CUSTOMER_WALLET:${order.customer_id}`,
+          ref_type: "REFUND",
+          ref_id: order.id,
+          credit: estimate - actual,
+          idempotency_key: `settle:${order.id}:goods:refund`,
+          description: `Kembalian harga barang order ${order.id}`,
+        });
+      }
+      if (payActual > 0) {
+        await insertLedger(client, {
+          account: `DRIVER_PAYABLE:${order.driver_id}`,
+          ref_type: "PAYMENT",
+          ref_id: order.id,
+          credit: payActual,
+          idempotency_key: `settle:${order.id}:goods:driver`,
+          description: `Harga barang order ${order.id}`,
+        });
+      }
+      goodsSettled = {
+        estimate,
+        actual,
+        refunded: Math.max(0, estimate - actual),
+        driverGoods: payActual,
+        excess: Math.max(0, actual - estimate),
+      };
+    } else {
+      // Replay: tahan barang sudah pernah dilepas (settle sebelumnya).
+      goodsSettled = { estimate, actual, refunded: 0, driverGoods: 0, excess: Math.max(0, actual - estimate), replay: true };
+    }
+  }
+  return { settled: true, driverShare, platformShare, goods: goodsSettled };
 }
 
 // ---------- batal order (dipakai PATCH status + POST /cancel) ----------
@@ -721,6 +832,36 @@ export async function cancelOrderInTx(client, order, actor) {
       } else {
         refunded = true; // refund sudah pernah dicatat (replay)
       }
+    }
+    // Perkiraan harga barang yang ditahan di muka (ITEM 6, 11 Des
+    // 2026): kembali penuh ke Saldo pelanggan + lepas tahan — barang
+    // belum diterima, jadi tidak ada yang diteruskan ke driver
+    // (harga sebenarnya baru dipakai saat COMPLETED).
+    const goodsPaid = await client.query(
+      "SELECT 1 FROM tinulung_ledger_entries WHERE idempotency_key = $1 LIMIT 1",
+      [`pay:${order.id}:goods`],
+    );
+    if (goodsPaid.rows.length > 0) {
+      const estimate = Number(order.goods_estimate) || 0;
+      const goodsCredit = await insertLedger(client, {
+        account: `CUSTOMER_WALLET:${order.customer_id}`,
+        ref_type: "REFUND",
+        ref_id: order.id,
+        credit: estimate,
+        idempotency_key: `refund:${order.id}:goods`,
+        description: `Refund perkiraan harga barang order ${order.id} (batal)`,
+      });
+      if (goodsCredit) {
+        await insertLedger(client, {
+          account: "PLATFORM_HOLD",
+          ref_type: "REFUND",
+          ref_id: order.id,
+          debit: estimate,
+          idempotency_key: `refund:${order.id}:goods:hold`,
+          description: `Lepas tahan harga barang order ${order.id} (batal)`,
+        });
+      }
+      refunded = true;
     }
   }
 

@@ -472,6 +472,11 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   const [storeName, setStoreName] = useState("");
   const [shoppingList, setShoppingList] = useState("");
   const [goodsEstimate, setGoodsEstimate] = useState("");
+  // Langkah 4 — T-Food: merchant + keranjang menu (menu_id -> jumlah).
+  const [foodMerchants, setFoodMerchants] = useState(null); // null = belum dimuat
+  const [foodLoadFailed, setFoodLoadFailed] = useState(false);
+  const [foodMerchantId, setFoodMerchantId] = useState("");
+  const [foodCart, setFoodCart] = useState({});
   // Status pengiriman order.
   const [err, setErr] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -520,6 +525,31 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   }, [category]);
   const svc = SERVICES.find((s) => s.id === svcId) || SERVICES[1];
   const total = totalFare(svc, km);
+  // ---- T-Food: merchant + keranjang (turunan dari state di atas) ----
+  // foodSubtotal = total harga makanan saja (tanpa ongkir/biaya jasa).
+  // Voucher dinilai dari ongkir (total) saja, BUKAN dari harga makanan.
+  const isFood = svcId === "tfood";
+  const foodMerchant = isFood
+    ? (foodMerchants || []).find((m) => m.id === foodMerchantId) || null
+    : null;
+  const foodMenus = foodMerchant?.menus || [];
+  const foodCartItems = foodMenus
+    .filter((m) => (foodCart[m.id] || 0) > 0)
+    .map((m) => ({ menu_id: m.id, nama: m.nama, harga: m.harga, qty: foodCart[m.id] }));
+  const foodSubtotal = foodCartItems.reduce((s, it) => s + it.harga * it.qty, 0);
+  // Muat daftar merchant aktif sekali saat T-Food dipilih. Gagal ->
+  // foodMerchants = [] + foodLoadFailed, UI menampilkan pesannya.
+  useEffect(() => {
+    if (svcId !== "tfood" || foodMerchants !== null) return;
+    let cancelled = false;
+    apiFetch("/food/merchants").then((r) => {
+      if (cancelled) return;
+      if (r.ok && Array.isArray(r.data?.merchants)) setFoodMerchants(r.data.merchants);
+      else { setFoodMerchants([]); setFoodLoadFailed(true); }
+    });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [svcId]);
   // ---- Voucher (10 Des 2026): penerapan diskon di checkout ----
   // promoId = voucher yang dipilih pelanggan (dari sheet voucher di
   // langkah 4 atau ?promo= dari halaman Promo). Potongan dihitung
@@ -553,8 +583,11 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // (Rp2.000 flat, keputusan Andrea 11 Des 2026). total /
   // discountedTotal di atas tetap tarif perjalanan — dipakai hitung
   // voucher (minimal order + diskon) dan JANGAN diubah.
-  const displayTotal = total == null ? null : total + APP_FEE;
-  const displayDiscountedTotal = discountedTotal + APP_FEE;
+  // T-Food: total pelanggan = ongkir (+ diskon voucher bila ada) +
+  // biaya jasa aplikasi + total harga makanan.
+  const foodExtra = isFood ? foodSubtotal : 0;
+  const displayTotal = total == null ? null : total + APP_FEE + foodExtra;
+  const displayDiscountedTotal = discountedTotal + APP_FEE + foodExtra;
   // Jumlah voucher yang berlaku untuk layanan terpilih DAN memenuhi
   // minimal order pada tarif saat ini (pill voucher).
   const applicablePromoCount = PROMOS.filter(
@@ -886,6 +919,20 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     if (svc.shopping) {
       if (!storeName.trim()) return t("order.valStore");
       if (!shoppingList.trim()) return t("order.valList");
+      // Bayar barang di muka (ITEM 6, 11 Des 2026): T-Mart/T-Shop +
+      // Saldo wajib isi perkiraan harga barang (min. Rp1.000) — ditahan
+      // bersama ongkir. Tunai/QRIS tetap opsional (bayar tunai ke
+      // driver), jadi tidak divalidasi di sini; server menegakkan
+      // aturan Saldo sebagai jaring pengaman.
+      if (pay === "Saldo Bakulanku") {
+        const g = goodsEstimate === "" ? null : Math.round(Number(goodsEstimate));
+        if (g == null || !Number.isFinite(g)) return t("order.valGoodsRequired");
+        if (g < 1000) return t("order.valGoodsMin").replace("{min}", "1.000");
+      }
+    }
+    if (svcId === "tfood") {
+      if (!foodMerchantId) return t("order.valFoodMerchant");
+      if (foodCartItems.length === 0) return t("order.valFoodItems");
     }
     if (when === "scheduled" && !step3Ready) return t("order.valSchedule");
     if (who === "other" && !step2Ready) return t("order.valGuest");
@@ -975,6 +1022,13 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
       store_name: svc.shopping ? storeName.trim() : null,
       shopping_list: svc.shopping ? shoppingList.trim() : null,
       goods_estimate: svc.shopping && goodsEstimate !== "" ? Math.round(Number(goodsEstimate)) : null,
+      // T-Food: merchant + item yang dipesan. Server memvalidasi ulang
+      // ke DB (merchant aktif, menu aktif, harga cocok) dan menghitung
+      // ulang total makanan — angka klien tidak pernah dipercaya.
+      // (Butuh patch orders route — lihat laporan ITEM 3.)
+      food_order: svcId === "tfood"
+        ? { merchant_id: foodMerchantId, items: foodCartItems }
+        : null,
       // Voucher yang dipakai (null = tanpa voucher). Server menghitung
       // ulang potongan + menegakkan S&K; bila tidak layak, order
       // ditolak dan TIDAK dibuat (409/503 + pesan wajar).
@@ -1668,7 +1722,63 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             <>
               <div className="field"><label htmlFor="qo-store">{t("order.storeLabel")}</label><input id="qo-store" value={storeName} onChange={(e) => setStoreName(e.target.value)} placeholder={svcId === "tmart" ? t("order.storePlaceholderMart") : t("order.storePlaceholderShop")} /></div>
               <div className="field"><label htmlFor="qo-list">{t("order.listLabel")}</label><textarea id="qo-list" rows={3} value={shoppingList} onChange={(e) => setShoppingList(e.target.value)} placeholder={t("order.listPlaceholder")} /></div>
-              <div className="field"><label htmlFor="qo-goods">{t("order.goodsLabel")}</label><input id="qo-goods" type="number" min="0" value={goodsEstimate} onChange={(e) => setGoodsEstimate(e.target.value)} placeholder={t("order.goodsPlaceholder")} inputMode="numeric" /><small style={{ color: "#5b6b8c" }}>{t("order.goodsNote")}</small></div>
+              <div className="field"><label htmlFor="qo-goods">{pay === "Saldo Bakulanku" ? t("order.goodsLabelSaldo") : t("order.goodsLabel")}</label><input id="qo-goods" type="number" min={pay === "Saldo Bakulanku" ? "1000" : "0"} value={goodsEstimate} onChange={(e) => setGoodsEstimate(e.target.value)} placeholder={t("order.goodsPlaceholder")} inputMode="numeric" /><small style={{ color: "#5b6b8c" }}>{pay === "Saldo Bakulanku" ? t("order.goodsNoteSaldo") : t("order.goodsNote")}</small></div>
+            </>
+          )}
+          {svcId === "tfood" && (
+            <>
+              <div className="field">
+                <label htmlFor="qo-food-merchant">{t("order.foodMerchantLabel")}</label>
+                {foodMerchants === null ? (
+                  <p className="sheet-hint">{t("order.foodLoading")}</p>
+                ) : foodMerchants.length === 0 ? (
+                  <p className="sheet-hint">{foodLoadFailed ? t("order.foodLoadFailed") : t("order.foodNoMerchant")}</p>
+                ) : (
+                  <select id="qo-food-merchant" value={foodMerchantId} onChange={(e) => { setFoodMerchantId(e.target.value); setFoodCart({}); }}>
+                    <option value="">{t("order.foodMerchantPlaceholder")}</option>
+                    {foodMerchants.map((m) => (
+                      <option key={m.id} value={m.id}>{m.nama}</option>
+                    ))}
+                  </select>
+                )}
+                {foodMerchant && (foodMerchant.alamat || foodMerchant.jam_buka) && (
+                  <small style={{ color: "#5b6b8c" }}>
+                    {foodMerchant.alamat}
+                    {foodMerchant.alamat && foodMerchant.jam_buka ? " · " : ""}
+                    {foodMerchant.jam_buka
+                      ? t("order.foodHours").replace("{open}", foodMerchant.jam_buka).replace("{close}", foodMerchant.jam_tutup || "")
+                      : ""}
+                  </small>
+                )}
+              </div>
+              {foodMerchant && (
+                foodMenus.length === 0 ? (
+                  <p className="sheet-hint">{t("order.foodMenuEmpty")}</p>
+                ) : (
+                  <div>
+                    {foodMenus.map((m) => {
+                      const qty = foodCart[m.id] || 0;
+                      return (
+                        <div key={m.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.75rem", padding: "0.6rem 0", borderBottom: "1px solid var(--hatch-widget-border, #e5e8f0)" }}>
+                          <span style={{ minWidth: 0 }}>
+                            <span style={{ display: "block", fontWeight: 600 }}>{m.nama}</span>
+                            <span style={{ color: "#5b6b8c", fontSize: "0.9rem" }}>{m.kategori ? `${m.kategori} · ` : ""}{rupiah(m.harga)}</span>
+                          </span>
+                          <span style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexShrink: 0 }}>
+                            <button type="button" aria-label={t("order.foodQtyLess").replace("{name}", m.nama)} disabled={qty === 0} onClick={() => setFoodCart((c) => { const n = { ...c }; if ((n[m.id] || 0) <= 1) delete n[m.id]; else n[m.id] -= 1; return n; })} style={{ width: "2rem", height: "2rem", borderRadius: "999px", border: "1px solid #cbd5e1", background: "#fff", fontSize: "1.1rem", lineHeight: 1 }}>−</button>
+                            <span aria-live="polite" style={{ minWidth: "1.25rem", textAlign: "center", fontWeight: 600 }}>{qty}</span>
+                            <button type="button" aria-label={t("order.foodQtyMore").replace("{name}", m.nama)} onClick={() => setFoodCart((c) => ({ ...c, [m.id]: (c[m.id] || 0) + 1 }))} style={{ width: "2rem", height: "2rem", borderRadius: "999px", border: "1px solid #cbd5e1", background: "#fff", fontSize: "1.1rem", lineHeight: 1 }}>+</button>
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )
+              )}
+              {foodCartItems.length > 0 && (
+                <p style={{ marginTop: "0.5rem" }}><strong>{t("order.foodSubtotal")}: {rupiah(foodSubtotal)}</strong></p>
+              )}
+              <p className="sheet-hint">{t("order.foodDeliveryNote")}</p>
             </>
           )}
           <div className="qo-pay">

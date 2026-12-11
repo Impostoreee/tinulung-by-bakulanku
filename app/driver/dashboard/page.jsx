@@ -12,6 +12,7 @@ import FreshnessBadge from "../../components/FreshnessBadge";
 import OrderChat from "../../components/OrderChat";
 import SosButton from "../../components/SosButton";
 import DriverOfferCard from "../../components/DriverOfferCard";
+import DriverGoodsPriceBox from "../../components/DriverGoodsPriceBox";
 import DriverPushSettings from "../../components/DriverPushSettings";
 import DriverOnlineHeartbeat from "../../components/DriverOnlineHeartbeat";
 import PayoutSection from "./PayoutSection";
@@ -152,6 +153,12 @@ export default function DriverDashboard() {
   const [gps, setGps] = useState(null); // {lat, lng, bearing, updated_at, freshness}
   const [gpsError, setGpsError] = useState("");
   const [activeOrder, setActiveOrder] = useState(null);
+  // Minta driver menelepon (ITEM 1): info telepon penumpang untuk trip
+  // aktif — {customer_name, customer_phone, is_guest, call_requested,
+  // call_requested_at} | null. Nomor LENGKAP (bukan masker) karena
+  // endpoint /request-call hanya menjawab driver order itu selama trip
+  // aktif; respons order biasa tetap termasker.
+  const [callInfo, setCallInfo] = useState(null);
   const [trips, setTrips] = useState([]);
   const [earnings, setEarnings] = useState(null); // dari GET /drivers/me/earnings (ledger)
   const [earningsError, setEarningsError] = useState("");
@@ -333,6 +340,36 @@ export default function DriverDashboard() {
   useEffect(() => {
     if (driver?.id) loadAll(driver.id);
   }, [driver, loadAll]);
+
+  // Trip aktif untuk keperluan telepon: status saja (tanpa syarat
+  // ONLINE — driver bisa saja OFFLINE sesaat di tengah trip).
+  const callActive =
+    activeOrder &&
+    ["ASSIGNED", "ARRIVED", "IN_TRIP"].includes(
+      (activeOrder.status || "").toUpperCase(),
+    );
+  // Muat info telepon + penanda permintaan; di-poll tiap 30 detik selama
+  // trip aktif supaya penanda "diminta menelepon" muncul tanpa muat ulang.
+  const loadCallInfo = useCallback(async () => {
+    if (!activeOrder?.id || !callActive) return;
+    const r = await apiFetch(`/orders/${activeOrder.id}/request-call`, {
+      headers: driverHeaders(),
+    });
+    if (r.ok) setCallInfo(r.data || null);
+    // Gagal (mis. trip baru saja selesai) = biarkan tampilan terakhir;
+    // kotak hilang sendiri saat activeOrder berubah.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeOrder?.id, callActive]);
+
+  useEffect(() => {
+    if (!callActive || !activeOrder?.id) {
+      setCallInfo(null);
+      return;
+    }
+    loadCallInfo();
+    const timer = setInterval(loadCallInfo, 30000);
+    return () => clearInterval(timer);
+  }, [callActive, activeOrder?.id, loadCallInfo]);
 
   const loadChats = useCallback(async () => {
     if (!driver?.id) return;
@@ -850,6 +887,27 @@ export default function DriverDashboard() {
                 <p><strong>{activeOrder.service_type || ""} · {activeOrder.variant || ""}</strong> — {statusLabel(activeOrder.status, lang)}</p>
                 <p>{activeOrder.pickup_address || ""} → {activeOrder.destination_address || ""}</p>
                 <p>{td("drv.dash.fareTotal")} {activeOrder.total_fare != null ? rupiah(activeOrder.total_fare) : "—"} · {td("drv.dash.payBy")} {activeOrder.payment_method || "—"}</p>
+                {/* Telepon penumpang (ITEM 1): nomor HP penumpang +
+                    tombol tel: + penanda bila penumpang meminta
+                    ditelepon. Hanya tampil selama trip aktif; kunci
+                    drv.call.* ditambahkan ke driver.js setelah
+                    perubahan room Driver yang sedang berjalan di file
+                    itu selesai (lihat laporan). */}
+                {callActive && callInfo?.customer_phone && (
+                  <div style={{ margin: "0.5rem 0", padding: "0.75rem", border: "1px solid var(--line)", borderRadius: "12px", background: "var(--surface-muted, #f1f5f9)" }}>
+                    <p style={{ margin: "0 0 0.25rem", fontWeight: 700 }}>{td("drv.call.title")}</p>
+                    {callInfo.call_requested && (
+                      <p style={{ margin: "0 0 0.5rem", fontSize: "0.9rem", fontWeight: 700, color: "#274ba7" }}>{td("drv.call.requested")}</p>
+                    )}
+                    <p style={{ margin: "0 0 0.5rem", fontSize: "0.9rem" }}>
+                      {callInfo.customer_name || td("drv.chat.unknownPassenger")}
+                    </p>
+                    <a className="btn" href={`tel:${callInfo.customer_phone}`}>
+                      {td("drv.call.btn")} {callInfo.customer_phone}
+                    </a>
+                    <p style={{ margin: "0.5rem 0 0", fontSize: "0.8rem", color: "var(--muted, #64748b)" }}>{td("drv.call.hint")}</p>
+                  </div>
+                )}
                 <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", margin: "0.5rem 0" }}>
                   {activeOrder.status === "ASSIGNED" && <button className="btn" onClick={() => updateOrderStatus("ARRIVED")}>{td("drv.dash.arrived")}</button>}
                   {activeOrder.status === "ARRIVED" && <button className="btn" disabled={startLocked} style={startLocked ? { opacity: 0.5 } : undefined} onClick={() => updateOrderStatus("IN_TRIP")}>{orderIsPassenger(activeOrder.service_type) ? td("drv.dash.withPassenger") : td("drv.dash.startTrip")}</button>}
@@ -858,6 +916,7 @@ export default function DriverDashboard() {
                 {startLocked && <p style={{ margin: "0.5rem 0 0", fontSize: "0.9rem" }}>{td("drv.dash.photoNeedPickup")}</p>}
                 {completeLocked && <p style={{ margin: "0.5rem 0 0", fontSize: "0.9rem" }}>{td("drv.dash.photoNeedDelivery")}</p>}
                 {activeNeedsPhotos && <OrderPhotoBox order={activeOrder} onUploaded={() => loadAll(driver.id)} td={td} />}
+                {activeOrder && (activeOrder.service_type === "T-Mart" || activeOrder.service_type === "T-Shop") && <DriverGoodsPriceBox order={activeOrder} onSaved={() => loadAll(driver.id)} />}
                 {["ASSIGNED", "ARRIVED", "IN_TRIP"].includes((activeOrder.status || "").toUpperCase()) && (
                   <div style={{ marginTop: "1rem" }}>
                     <OrderChat orderId={activeOrder.id} role="driver" />

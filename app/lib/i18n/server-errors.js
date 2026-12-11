@@ -128,6 +128,17 @@ export const serverErrorDict = {
     "srv.order.invalid_distance":
       "distance_km wajib angka > 0 (dihitung TomTom di klien).",
     "srv.order.goods_estimate_invalid": "goods_estimate harus angka >= 0.",
+    "srv.order.goods_estimate_required":
+      "Perkiraan harga barang wajib diisi bila bayar pakai Saldo (ditahan di muka bersama ongkir).",
+    "srv.order.goods_estimate_min":
+      "Perkiraan harga barang minimal Rp{min} bila bayar pakai Saldo.",
+    "srv.order.goods_price_required":
+      "Harga barang sebenarnya belum diisi driver — isi dulu sebelum order diselesaikan.",
+    "srv.order.goods_price_invalid": "goods_actual harus angka >= 0.",
+    "srv.order.goods_price_status":
+      "Harga barang hanya bisa diisi saat order berstatus {statuses}.",
+    "srv.order.goods_price_not_shopping":
+      "Harga barang hanya untuk order T-Mart/T-Shop.",
     "srv.order.weight_invalid": "package_weight_kg harus angka > 0.",
     "srv.order.dhemat_distance":
       "Delivery Hemat (Same Day) hanya untuk jarak maks. 15 km. Untuk jarak lebih jauh, pilih Delivery Motor.",
@@ -391,6 +402,24 @@ export const serverErrorDict = {
       "service_key tidak dikenal. Pilihan: {choices}.",
     "srv.admin.tariff_invalid":
       "base_fare, per_km_rate, minimum_fare, tier_threshold_km, dan per_km_rate_after_tier harus angka >= 0.",
+    // ---- T-Food (merchant + menu) ----
+    "srv.food.merchant_name_required": "Nama merchant wajib diisi.",
+    "srv.food.merchant_name_too_long": "Nama merchant maks. 120 karakter.",
+    "srv.food.merchant_not_found": "Merchant tidak ditemukan.",
+    "srv.food.menu_name_required": "Nama menu wajib diisi.",
+    "srv.food.menu_price_invalid": "Harga menu harus angka >= 0.",
+    "srv.food.menu_not_found": "Menu tidak ditemukan.",
+    "srv.food.merchant_required": "merchant_id wajib diisi.",
+    "srv.food.order_merchant_required":
+      "Pilih merchant T-Food dulu.",
+    "srv.food.order_merchant_inactive":
+      "Merchant T-Food sudah tidak aktif.",
+    "srv.food.order_items_required":
+      "Pilih minimal satu menu T-Food.",
+    "srv.food.order_item_invalid":
+      "Ada menu T-Food yang tidak dikenal / sudah tidak aktif.",
+    "srv.food.order_price_mismatch":
+      "Harga menu T-Food berubah — ulangi pemesanan.",
     // ---- Dompet / Saldo ----
     "srv.wallet.forbidden_view": "Hanya boleh melihat saldo sendiri.",
     "srv.wallet.topup_forbidden": "Top-up hanya untuk akun sendiri.",
@@ -613,6 +642,17 @@ export const serverErrorDict = {
       "distance_km must be a number greater than 0 (calculated by TomTom on the client).",
     "srv.order.goods_estimate_invalid":
       "goods_estimate must be a number >= 0.",
+    "srv.order.goods_estimate_required":
+      "Estimated goods price is required when paying with Saldo (held in advance together with the delivery fee).",
+    "srv.order.goods_estimate_min":
+      "Estimated goods price must be at least Rp{min} when paying with Saldo.",
+    "srv.order.goods_price_required":
+      "The driver hasn't entered the actual goods price yet — enter it before completing the order.",
+    "srv.order.goods_price_invalid": "goods_actual must be a number >= 0.",
+    "srv.order.goods_price_status":
+      "The goods price can only be entered while the order is {statuses}.",
+    "srv.order.goods_price_not_shopping":
+      "Goods price is only for T-Mart/T-Shop orders.",
     "srv.order.weight_invalid":
       "package_weight_kg must be a number greater than 0.",
     "srv.order.dhemat_distance":
@@ -878,6 +918,24 @@ export const serverErrorDict = {
       "service_key is unknown. Options: {choices}.",
     "srv.admin.tariff_invalid":
       "base_fare, per_km_rate, minimum_fare, tier_threshold_km, and per_km_rate_after_tier must be numbers >= 0.",
+    // ---- T-Food (merchant + menu) ----
+    "srv.food.merchant_name_required": "Merchant name is required.",
+    "srv.food.merchant_name_too_long": "Merchant name max. 120 characters.",
+    "srv.food.merchant_not_found": "Merchant not found.",
+    "srv.food.menu_name_required": "Menu name is required.",
+    "srv.food.menu_price_invalid": "Menu price must be a number >= 0.",
+    "srv.food.menu_not_found": "Menu not found.",
+    "srv.food.merchant_required": "merchant_id is required.",
+    "srv.food.order_merchant_required":
+      "Choose a T-Food merchant first.",
+    "srv.food.order_merchant_inactive":
+      "The T-Food merchant is no longer active.",
+    "srv.food.order_items_required":
+      "Choose at least one T-Food menu item.",
+    "srv.food.order_item_invalid":
+      "A T-Food menu item is unknown / no longer active.",
+    "srv.food.order_price_mismatch":
+      "A T-Food menu price changed — please order again.",
     // ---- Wallet / Saldo ----
     "srv.wallet.forbidden_view": "You can only view your own balance.",
     "srv.wallet.topup_forbidden": "Top-up is only for your own account.",

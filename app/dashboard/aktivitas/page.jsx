@@ -70,6 +70,12 @@ function normalizeOrder(o, source) {
     discount: o.discount_amount ?? o.fare?.promo?.discount_amount ?? 0,
     fareBeforeDiscount: o.fare_before_discount ?? o.fare?.promo?.total_before_discount ?? null,
     pay: o.payment_method || o.pay || "",
+    // Belanja T-Mart/T-Shop (ITEM 6, 11 Des 2026): perkiraan harga
+    // barang (kolom) + harga sebenarnya (fare_snapshot via serializeOrder).
+    storeName: o.store_name ?? null,
+    shoppingList: o.shopping_list ?? null,
+    goodsEstimate: o.goods_estimate ?? null,
+    goodsActual: o.goods_actual ?? null,
     catatan: o.note || o.catatan || "",
     at: o.created_at || o.at || null,
     // Order guest + terjadwal (012): nama/HP penumpang + waktu jemput.
@@ -120,7 +126,7 @@ const VEHICLE_TYPE_LABEL = {
   FUSO: "truck",
 };
 
-function DriverCard({ o, t, asSheet = false, onChat = null }) {
+function DriverCard({ o, t, asSheet = false, onChat = null, onRequestCall = null, callState = "idle" }) {
   const name = o.driverName || t("dash.act.detail.driverName");
   const typeKey = (o.driverVehicleType || "").toUpperCase();
   const typeLabel =
@@ -215,13 +221,29 @@ function DriverCard({ o, t, asSheet = false, onChat = null }) {
               ★ {ratingText}
             </span>
           </span>
+          {/* Minta driver menelepon (ITEM 1): pelanggan TIDAK melihat
+              nomor driver — tombol ini hanya mengirim permintaan ke
+              driver; nomor pelangganlah yang dibuka ke driver. */}
+          {onRequestCall && (
+            <button
+              type="button"
+              onClick={onRequestCall}
+              disabled={callState === "sending" || callState === "sent"}
+              aria-label={t("dash.call.request")}
+              title={t("dash.call.request")}
+              className="btn"
+              style={{ marginLeft: "auto", flexShrink: 0, padding: "0.35rem 0.8rem", fontSize: "0.85rem", opacity: callState === "idle" ? undefined : 0.6 }}
+            >
+              {callState === "sending" ? t("dash.call.sending") : callState === "sent" ? t("dash.call.requested") : t("dash.call.btn")}
+            </button>
+          )}
           {onChat && (
             <button
               type="button"
               onClick={onChat}
               aria-label={t("dash.act.detail.chatDriver")}
               title={t("dash.act.detail.chatDriver")}
-              style={{ marginLeft: "auto", width: 40, height: 40, borderRadius: "50%", border: "none", background: "#274ba7", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}
+              style={{ marginLeft: onRequestCall ? 0 : "auto", width: 40, height: 40, borderRadius: "50%", border: "none", background: "#274ba7", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
             </button>
@@ -420,6 +442,12 @@ export default function DashboardAktivitas() {
   const [fromApi, setFromApi] = useState(false);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState("");
+  // Minta driver menelepon (ITEM 1): orderId -> "sending" | "sent".
+  const [callReq, setCallReq] = useState({});
+  // Bagi lokasi perjalanan (ITEM 7): orderId -> { shared, url, expires_at, busy, copied }.
+  // url hanya ada sesaat setelah tautan dibuat (token mentah tidak
+  // tersimpan di server, jadi GET status tidak bisa mengembalikannya).
+  const [shareMap, setShareMap] = useState({});
   const [openId, setOpenId] = useState(null);
   const [ratedIds, setRatedIds] = useState(new Set());
   // Detail rating yang sudah dikirim pelanggan (bintang + tip) — dipakai
@@ -428,6 +456,9 @@ export default function DashboardAktivitas() {
   // Sekali jalan: setelah kembali dari bayar tip QRIS (?tip=TIP-...),
   // buka otomatis detail order yang tip-nya baru dibayar (11 Des 2026).
   const [tipAutoOpened, setTipAutoOpened] = useState(false);
+  // Deep-link dari inbox Chat (?order=<id>, ITEM 2 chat inbox 11 Des
+  // 2026): buka otomatis detail order itu dan gulir ke chatnya.
+  const [orderAutoOpened, setOrderAutoOpened] = useState(false);
 
   useEffect(() => {
     if (tipAutoOpened || orders.length === 0) return;
@@ -489,6 +520,35 @@ export default function DashboardAktivitas() {
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orders, tipAutoOpened, router]);
+
+  // Deep-link dari inbox Chat (?order=<id>, ITEM 2 chat inbox 11 Des
+  // 2026 — pola yang sama dengan ?tip= di atas): buka detail order
+  // itu, lalu gulir ke chatnya (OrderChat; untuk order selesai/batal
+  // tampil sebagai riwayat baca-saja, lihat blok di bawah). Param
+  // dibersihkan supaya refresh tidak membuka ulang.
+  useEffect(() => {
+    if (orderAutoOpened || orders.length === 0) return;
+    let orderParam = "";
+    try {
+      orderParam = new URLSearchParams(window.location.search).get("order") || "";
+    } catch {
+      orderParam = "";
+    }
+    if (!orderParam) return;
+    const target = orders.find((o) => o.id === orderParam);
+    if (!target) return;
+    setOrderAutoOpened(true);
+    setOpenId(target.id);
+    setTimeout(() => {
+      document.getElementById(`chat-${target.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 150);
+    try {
+      router.replace("/dashboard/aktivitas");
+    } catch {
+      // Abaikan.
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orders, orderAutoOpened, router]);
   const [tab, setTab] = useState("history");
   const [serviceFilter, setServiceFilter] = useState("Semua");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -563,7 +623,97 @@ export default function DashboardAktivitas() {
   function toggleOpen(o) {
     const next = openId === o.id ? null : o.id;
     setOpenId(next);
-    if (next) checkRated(o);
+    if (next) {
+      checkRated(o);
+      loadShareStatus(o);
+    }
+  }
+
+  // Bagi lokasi perjalanan (ITEM 7): GET /orders/[id]/share — status
+  // berbagi order sendiri. Hanya trip aktif API; tautan mentah tidak
+  // bisa dipulihkan dari server (hanya hash yang tersimpan).
+  async function loadShareStatus(o) {
+    if (o.source !== "api" || !isTripActive(o.status) || shareMap[o.id]) return;
+    const r = await apiFetch(`/orders/${o.id}/share`, {
+      headers: customerHeaders(),
+    });
+    if (r.ok) {
+      setShareMap((m) => ({
+        ...m,
+        [o.id]: { shared: Boolean(r.data?.shared), url: null, expires_at: r.data?.expires_at ?? null, busy: false, copied: false },
+      }));
+    }
+  }
+
+  // Buat tautan /lacak/<token> — POST /orders/[id]/share. Token mentah
+  // hanya ada di respons ini: tampilkan sekali untuk disalin.
+  async function createShare(o) {
+    if (o.source !== "api" || shareMap[o.id]?.busy) return;
+    setShareMap((m) => ({ ...m, [o.id]: { ...(m[o.id] || { shared: false }), busy: true, copied: false } }));
+    const r = await apiFetch(`/orders/${o.id}/share`, {
+      method: "POST",
+      headers: customerHeaders(),
+      body: {},
+    });
+    if (r.ok && r.data?.url) {
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      setShareMap((m) => ({
+        ...m,
+        [o.id]: { shared: true, url: `${origin}${r.data.url}`, expires_at: r.data?.expires_at ?? null, busy: false, copied: false },
+      }));
+    } else {
+      setShareMap((m) => ({ ...m, [o.id]: { ...(m[o.id] || { shared: false }), busy: false, copied: false } }));
+      setMsg(r.error === "unavailable" ? t("dash.share.unavailable") : t("dash.share.failed"));
+    }
+  }
+
+  // Cabut tautan aktif — DELETE /orders/[id]/share (idempotent).
+  async function revokeShare(o) {
+    if (o.source !== "api" || shareMap[o.id]?.busy) return;
+    setShareMap((m) => ({ ...m, [o.id]: { ...(m[o.id] || { shared: false }), busy: true, copied: false } }));
+    const r = await apiFetch(`/orders/${o.id}/share`, {
+      method: "DELETE",
+      headers: customerHeaders(),
+    });
+    if (r.ok) {
+      setShareMap((m) => ({ ...m, [o.id]: { shared: false, url: null, expires_at: null, busy: false, copied: false } }));
+      setMsg(t("dash.share.stopped"));
+    } else {
+      setShareMap((m) => ({ ...m, [o.id]: { ...(m[o.id] || { shared: false }), busy: false, copied: false } }));
+      setMsg(r.error === "unavailable" ? t("dash.share.unavailable") : t("dash.share.stopFailed"));
+    }
+  }
+
+  async function copyShareLink(o) {
+    const url = shareMap[o.id]?.url;
+    if (!url) return;
+    let done = false;
+    try {
+      await navigator.clipboard.writeText(url);
+      done = true;
+    } catch {
+      done = false;
+    }
+    if (!done) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = url;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        done = document.execCommand("copy");
+        document.body.removeChild(ta);
+      } catch {
+        done = false;
+      }
+    }
+    if (done) {
+      setShareMap((m) => ({ ...m, [o.id]: { ...m[o.id], copied: true } }));
+      setMsg(t("dash.share.copied"));
+    } else {
+      setMsg(t("dash.share.copyFailed"));
+    }
   }
 
   async function cancel(o) {
@@ -595,6 +745,34 @@ export default function DashboardAktivitas() {
     writeJSON("tinulung-orders", next);
     setOrders(next.map((x) => normalizeOrder(x, "local")));
     setMsg(orig.pay === "Saldo" ? t("dash.act.cancel.refund").replace("{amount}", rupiah(orig.total)) : t("dash.act.cancel.ok"));
+  }
+
+  // Minta driver menelepon (ITEM 1): POST /orders/[id]/request-call.
+  // Hanya order API + trip aktif; nomor driver TIDAK PERNAH tampil di
+  // sini — server hanya meneruskan permintaan ke driver.
+  async function requestCall(o) {
+    if (o.source !== "api" || callReq[o.id]) return;
+    setCallReq((m) => ({ ...m, [o.id]: "sending" }));
+    const r = await apiFetch(`/orders/${o.id}/request-call`, {
+      method: "POST",
+      headers: customerHeaders(),
+      body: {},
+    });
+    if (r.ok) {
+      setCallReq((m) => ({ ...m, [o.id]: "sent" }));
+      setMsg(t("dash.call.sent"));
+    } else {
+      setCallReq((m) => {
+        const n = { ...m };
+        delete n[o.id];
+        return n;
+      });
+      setMsg(
+        r.error === "unavailable"
+          ? t("dash.call.unavailable")
+          : t("dash.call.failed"),
+      );
+    }
   }
 
   function markRated(id, rating) {
@@ -738,6 +916,44 @@ export default function DashboardAktivitas() {
                 {o.km != null && (
                   <p>{t("dash.act.detail.distance").replace("{km}", String(o.km).replace(".", ",")).replace("{pay}", o.pay || "—")}</p>
                 )}
+                {/* Tagihan barang T-Mart/T-Shop (ITEM 6, 11 Des 2026):
+                    perkiraan yang ditahan + harga sebenarnya dari driver
+                    + kembalian/selisih. Tampil untuk order belanja yang
+                    punya perkiraan/harga (bukan order batal — refund
+                    batal sudah dijelaskan di catatan pembatalan).
+                    Tunai/QRIS tetap tunai ke driver. */}
+                {(o.name === "T-Mart" || o.name === "T-Shop") && o.status !== "CANCELLED" && (o.goodsEstimate != null || o.goodsActual != null) && (
+                  <div style={{ marginTop: "0.75rem", padding: "0.75rem", border: "1px solid var(--line)", borderRadius: "12px" }}>
+                    <p style={{ margin: "0 0 0.5rem", fontWeight: 700 }}>{t("dash.goods.title")}</p>
+                    {o.goodsEstimate != null && (
+                      <p style={{ margin: "0 0 0.25rem" }}>
+                        {o.pay === "Saldo" ? t("dash.goods.estimate") : t("dash.goods.estimateCash")}: {rupiah(o.goodsEstimate)}
+                      </p>
+                    )}
+                    {o.goodsActual != null ? (
+                      <p style={{ margin: "0 0 0.25rem" }}>
+                        {t("dash.goods.actual")}: {rupiah(o.goodsActual)}
+                      </p>
+                    ) : (
+                      o.pay === "Saldo" && <p style={{ margin: "0 0 0.25rem", color: "var(--muted)" }}>{t("dash.goods.actualPending")}</p>
+                    )}
+                    {o.pay === "Saldo" && o.goodsActual != null && o.goodsEstimate != null && o.goodsActual < o.goodsEstimate && (
+                      <p style={{ margin: "0.25rem 0 0", color: "#0a7d3b" }}>
+                        {o.status === "COMPLETED"
+                          ? `${t("dash.goods.refund")}: ${rupiah(o.goodsEstimate - o.goodsActual)}`
+                          : t("dash.goods.refundPending").replace("{amount}", rupiah(o.goodsEstimate - o.goodsActual))}
+                      </p>
+                    )}
+                    {o.pay === "Saldo" && o.goodsActual != null && o.goodsEstimate != null && o.goodsActual > o.goodsEstimate && (
+                      <p style={{ margin: "0.25rem 0 0", color: "#92400e" }}>
+                        {t("dash.goods.excess").replace("{amount}", rupiah(o.goodsActual - o.goodsEstimate))}
+                      </p>
+                    )}
+                    {o.pay !== "Saldo" && (
+                      <p style={{ margin: "0.25rem 0 0", color: "var(--muted)", fontSize: "0.9rem" }}>{t("dash.goods.cashNote")}</p>
+                    )}
+                  </div>
+                )}
                 {o.catatan && <p>{t("dash.act.detail.note")}{o.catatan}</p>}
                 {o.status === "SEARCHING" && <SearchingCountdown createdAt={o.at} />}
                 {o.driverAssigned && !active && !completed && (
@@ -761,7 +977,85 @@ export default function DashboardAktivitas() {
                         t={t}
                         asSheet
                         onChat={() => document.getElementById(`chat-${o.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}
+                        onRequestCall={o.source === "api" ? () => requestCall(o) : null}
+                        callState={callReq[o.id] || "idle"}
                       />
+                    )}
+                    {/* Bagi lokasi perjalanan (ITEM 7): tautan publik
+                        /lacak/<token> — penerima melihat posisi driver
+                        + status trip tanpa login; tanpa nomor HP, tanpa
+                        chat, tanpa tombol telepon. */}
+                    {o.source === "api" && (
+                      <div
+                        style={{
+                          marginTop: "1rem",
+                          padding: "0.75rem",
+                          border: "1px solid var(--line, #e2e8f0)",
+                          borderRadius: 16,
+                          background: "var(--surface, #fff)",
+                        }}
+                      >
+                        <div style={{ fontWeight: 700, fontSize: "0.95rem" }}>{t("dash.share.title")}</div>
+                        <p style={{ fontSize: "0.85rem", color: "var(--muted, #64748b)", margin: "0.3rem 0 0.6rem" }}>
+                          {t("dash.share.hint")}
+                        </p>
+                        {!shareMap[o.id]?.shared && (
+                          <button
+                            type="button"
+                            className="btn"
+                            disabled={shareMap[o.id]?.busy}
+                            onClick={() => createShare(o)}
+                          >
+                            {shareMap[o.id]?.busy ? t("dash.share.creating") : t("dash.share.btn")}
+                          </button>
+                        )}
+                        {shareMap[o.id]?.shared && (
+                          <>
+                            <p style={{ fontSize: "0.9rem", margin: "0 0 0.5rem" }}>{t("dash.share.active")}</p>
+                            {shareMap[o.id]?.url ? (
+                              <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+                                <input
+                                  type="text"
+                                  readOnly
+                                  value={shareMap[o.id].url}
+                                  aria-label={t("dash.share.btn")}
+                                  onFocus={(e) => e.target.select()}
+                                  style={{
+                                    flex: 1,
+                                    minWidth: 0,
+                                    padding: "0.5rem 0.6rem",
+                                    borderRadius: 10,
+                                    border: "1px solid var(--line, #e2e8f0)",
+                                    background: "var(--surface-muted, #f1f5f9)",
+                                    fontSize: "0.85rem",
+                                  }}
+                                />
+                                <button type="button" className="btn" onClick={() => copyShareLink(o)}>
+                                  {shareMap[o.id]?.copied ? t("dash.share.copied") : t("dash.share.copy")}
+                                </button>
+                              </div>
+                            ) : (
+                              <p style={{ fontSize: "0.85rem", color: "var(--muted, #64748b)", margin: "0 0 0.5rem" }}>
+                                {t("dash.share.activeNoLink")}
+                              </p>
+                            )}
+                            {shareMap[o.id]?.expires_at && (
+                              <p style={{ fontSize: "0.85rem", color: "var(--muted, #64748b)", margin: "0.5rem 0 0" }}>
+                                {t("dash.share.expires").replace("{time}", formatDateTime(shareMap[o.id].expires_at, lang))}
+                              </p>
+                            )}
+                            <button
+                              type="button"
+                              className="btn btn-ghost"
+                              style={{ marginTop: "0.6rem" }}
+                              disabled={shareMap[o.id]?.busy}
+                              onClick={() => revokeShare(o)}
+                            >
+                              {shareMap[o.id]?.busy ? t("dash.share.stopping") : t("dash.share.stop")}
+                            </button>
+                          </>
+                        )}
+                      </div>
                     )}
                     <div id={`chat-${o.id}`} style={{ marginTop: "1rem" }}>
                       <OrderChat orderId={o.source === "api" ? o.id : null} role="customer" />
@@ -770,6 +1064,17 @@ export default function DashboardAktivitas() {
                       <SosButton orderId={o.source === "api" ? o.id : null} role="customer" />
                     </div>
                   </>
+                )}
+                {/* Riwayat chat baca-saja untuk order selesai / batal
+                    (ITEM 2 chat inbox, 11 Des 2026): GET chat order
+                    selesai/batal tetap mengembalikan pesan + chat_closed,
+                    jadi percakapan di inbox selalu bisa dibuka dari sini.
+                    OrderChat mengunci form saat chat_closed, dan GET-nya
+                    menandai pesan driver sebagai sudah dibaca. */}
+                {!active && (o.status === "COMPLETED" || o.status === "CANCELLED") && o.source === "api" && (
+                  <div id={`chat-${o.id}`} style={{ marginTop: "1rem" }}>
+                    <OrderChat orderId={o.id} role="customer" />
+                  </div>
                 )}
                 {!active && o.source === "local" && o.rawStatus === "Menunggu driver" && (
                   <p className="sheet-hint">{t("dash.act.detail.waitingLocal")}</p>

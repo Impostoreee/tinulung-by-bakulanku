@@ -78,8 +78,9 @@ export async function POST(request) {
   // - T-Delivere Hemat (Same Day): maks jarak 15 km, maks berat 5 kg.
   // - T-Mart / T-Shop: nama toko + daftar belanja wajib diisi bebas
   //   (tanpa katalog/merchant yang dikarang); perkiraan harga barang
-  //   opsional. Harga barang dibayar pelanggan ke driver saat barang
-  //   diterima (tunai, v1).
+  //   wajib bila bayar pakai Saldo (ITEM 6, 11 Des 2026 — ditahan di
+  //   muka), opsional bila Tunai/QRIS. Harga barang dibayar pelanggan
+  //   ke driver saat barang diterima (tunai, v1) untuk Tunai/QRIS.
   const storeName = body.store_name != null ? String(body.store_name).trim() : null;
   const shoppingList = body.shopping_list != null ? String(body.shopping_list).trim() : null;
   const goodsEstimate = body.goods_estimate != null && body.goods_estimate !== ""
@@ -123,6 +124,50 @@ export async function POST(request) {
       return fail(serverErr(lang, "srv.order.shopping_list_required"), 400, "INVALID_BODY");
     }
   }
+  // Bayar barang di muka (ITEM 6, 11 Des 2026): T-Mart/T-Shop + Saldo
+  // WAJIB mengisi perkiraan harga barang (min. Rp1.000) — perkiraan itu
+  // ditahan dari Saldo bersama ongkir saat order dibuat
+  // (chargeOrderAtBooking). Tunai/QRIS tidak bisa menahan dana, jadi
+  // perkiraan tetap opsional dan harga barang dibayar tunai ke driver
+  // seperti sebelumnya (v1).
+  const isShoppingService = serviceKey === "tmart" || serviceKey === "tshop";
+  const goodsHold = isShoppingService && paymentMethod === "Saldo" ? goodsEstimate ?? 0 : 0;
+  if (isShoppingService && paymentMethod === "Saldo") {
+    if (goodsEstimate == null) {
+      return fail(serverErr(lang, "srv.order.goods_estimate_required"), 400, "INVALID_BODY");
+    }
+    if (goodsEstimate < 1000) {
+      return fail(serverErr(lang, "srv.order.goods_estimate_min", { min: "1.000" }), 400, "INVALID_BODY");
+    }
+  }
+  // T-Food (MVP, ITEM 3): merchant + item wajib; harga TIDAK dipercaya
+  // dari klien — divalidasi ke DB di bawah (setelah calculateFare).
+  const rawFoodOrder = body.food_order ?? null;
+  const isFood = serviceKey === "tfood";
+  let foodOrder = null;
+  if (isFood) {
+    if (!rawFoodOrder || typeof rawFoodOrder !== "object") {
+      return fail(serverErr(lang, "srv.food.order_merchant_required"), 400, "INVALID_BODY");
+    }
+    const merchantId = String(rawFoodOrder.merchant_id ?? "").trim();
+    if (!merchantId) {
+      return fail(serverErr(lang, "srv.food.order_merchant_required"), 400, "INVALID_BODY");
+    }
+    const rawItems = rawFoodOrder.items;
+    if (!Array.isArray(rawItems) || rawItems.length === 0) {
+      return fail(serverErr(lang, "srv.food.order_items_required"), 400, "INVALID_BODY");
+    }
+    const items = [];
+    for (const it of rawItems) {
+      const menuId = String(it?.menu_id ?? "").trim();
+      const qty = Number(it?.qty);
+      if (!menuId || !Number.isInteger(qty) || qty <= 0 || qty > 99) {
+        return fail(serverErr(lang, "srv.food.order_item_invalid"), 400, "INVALID_BODY");
+      }
+      items.push({ menu_id: menuId, qty });
+    }
+    foodOrder = { merchant_id: merchantId, items };
+  }
   const durationMin = body.duration_min != null ? Math.max(1, Math.round(Number(body.duration_min))) : null;
 
   // Order untuk orang lain (guest) + order terjadwal (alur bertahap gaya
@@ -162,6 +207,48 @@ export async function POST(request) {
 
   const fare = await calculateFare(serviceKey, distanceKm);
   if (!fare) return fail(serverErr(lang, "srv.order.no_tariff"), 400, "NO_TARIFF");
+
+  // Validasi T-Food ke DB (merchant/menu aktif + harga resmi) + hitung
+  // total makanan. Dilakukan SETELAH calculateFare supaya NO_TARIFF
+  // tetap didahulukan bila tarif belum aktif.
+  let foodTotal = 0;
+  if (isFood) {
+    const { rows: mRows } = await query(
+      "SELECT id, nama FROM tinulung_food_merchants WHERE id = $1 AND aktif = true",
+      [foodOrder.merchant_id],
+    );
+    if (mRows.length === 0) {
+      return fail(serverErr(lang, "srv.food.order_merchant_inactive"), 400, "INVALID_BODY");
+    }
+    const { rows: menuRows } = await query(
+      `SELECT id, nama, harga, kategori FROM tinulung_food_menus
+        WHERE merchant_id = $1 AND aktif = true AND id = ANY($2::uuid[])`,
+      [foodOrder.merchant_id, foodOrder.items.map((i) => i.menu_id)],
+    );
+    const byId = new Map(menuRows.map((m) => [m.id, m]));
+    const pricedItems = [];
+    for (const it of foodOrder.items) {
+      const menu = byId.get(it.menu_id);
+      if (!menu) {
+        return fail(serverErr(lang, "srv.food.order_item_invalid"), 400, "INVALID_BODY");
+      }
+      pricedItems.push({
+        menu_id: menu.id,
+        nama: menu.nama,
+        kategori: menu.kategori,
+        harga: Number(menu.harga),
+        qty: it.qty,
+        subtotal: Number(menu.harga) * it.qty,
+      });
+    }
+    foodTotal = pricedItems.reduce((s, it) => s + it.subtotal, 0);
+    foodOrder = {
+      merchant_id: mRows[0].id,
+      merchant_nama: mRows[0].nama,
+      items: pricedItems,
+      total: foodTotal,
+    };
+  }
 
   // Voucher (opsional, promo_id dari wizard): server menghitung ulang
   // potongan dari tarif DB + menegakkan S&K (layanan berlaku,
@@ -212,6 +299,11 @@ export async function POST(request) {
     // Biaya jasa aplikasi (Rp2.000 flat, keputusan Andrea 11 Des 2026)
     // — bagian dari total_fare, 100% milik Tinulung.
     app_fee: APP_FEE,
+    // T-Food: detail pesanan (merchant + menu + jumlah + harga resmi).
+    // Dipakai driver/admin/pelanggan melihat isi pesanan; TIDAK ada
+    // kolom items di tinulung_orders. KOMISI MERCHANT = 0 (belum
+    // diputuskan Andrea) — total makanan dibayar penuh ke merchant.
+    food_order: foodOrder,
     promo: promoApplied
       ? {
           id: promoApplied.id,
@@ -221,7 +313,7 @@ export async function POST(request) {
         }
       : null,
   };
-  const totalFare = (promoApplied ? promoApplied.total_after_discount : fare.total) + APP_FEE;
+  const totalFare = (promoApplied ? promoApplied.total_after_discount : fare.total) + APP_FEE + foodTotal;
 
   // Sisip order — dipakai jalur biasa (pool) maupun jalur voucher
   // (klien transaksi). q = (text, params) => hasil query.
@@ -300,7 +392,7 @@ export async function POST(request) {
           orderId: inserted.id,
           discountAmount: finalDiscount.discount,
         });
-        if (needsCharge) await chargeOrderAtBooking(client, inserted, customer.id, totalFare);
+        if (needsCharge) await chargeOrderAtBooking(client, inserted, customer.id, totalFare, goodsHold);
         return inserted;
       });
     } else if (needsCharge) {
@@ -310,7 +402,7 @@ export async function POST(request) {
       order = await withTransaction(async (client) => {
         await client.query("SELECT id FROM tinulung_users WHERE id = $1 FOR UPDATE", [customer.id]);
         const inserted = await insertOrder((text, params) => client.query(text, params));
-        await chargeOrderAtBooking(client, inserted, customer.id, totalFare);
+        await chargeOrderAtBooking(client, inserted, customer.id, totalFare, goodsHold);
         return inserted;
       });
     } else {

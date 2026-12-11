@@ -30,13 +30,12 @@
 // T-Food (ongkir antar makanan) DIPUTUSKAN 10 Des 2026 di bawah GoFood
 // Madiun Zona I (~Rp2.300/km + layanan Rp2.500 + jasa aplikasi ~Rp3.000):
 // dasar Rp3.000 + Rp1.800/km, lalu Rp1.600/km setelah 10 km.
-// Nilai T-Food SUDAH terdefinisi di bawah (base/perKm/perKmAfter) tapi
-// layanan tetap comingSoon: totalFare() mengembalikan null untuknya dan
-// semua UI tetap menampilkan "Segera" / "Tarif menyusul" /
-// "Belum bisa dipesan" — T-Food BELUM bisa dipesan (belum ada merchant).
+// T-Food LIVE sejak ITEM 3 (11 Des 2026, migrasi 031): merchant + menu
+// dikelola admin di /admin/food; total pelanggan = ongkir + biaya jasa
+// aplikasi Rp2.000 + total harga makanan. KOMISI MERCHANT = 0 —
+// BELUM DIPUTUSKAN Andrea (merchant dibayar penuh harga menu).
 // Nama utama layanan: T-Bike (Motor), T-Car (Mobil), T-Delivere (Antar paket),
 // T-Food (Pemesanan makanan). Nama lama tetap disimpan di `variant` sebagai
-// penjelasan di bawah nama baru. T-Food belum punya tarif (comingSoon).
 // Batas jarak MAKSIMAL per layanan (DIPUTUSKAN Andrea 11 Des 2026
 // 04:26 WIB, demi keselamatan driver & penumpang):
 //   T-Bike & T-Car (semua varian): 300 km.
@@ -284,7 +283,6 @@ export const SERVICES = [
     desc: "Pesan makanan dari warung, resto, dan kafe di Karesidenan Madiun — diantar hangat ke alamatmu.",
     desc_en: "Order food from stalls, restaurants, and cafés in Karesidenan Madiun — delivered warm to your door.",
     meta: "Pesan makanan",
-    comingSoon: true,
     base: 3000,
     perKm: 1800,
     tierKm: 10,
