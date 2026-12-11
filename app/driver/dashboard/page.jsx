@@ -8,7 +8,7 @@ import {
 } from "../../lib/tinulung-api";
 import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
-import OrderChat from "../../components/OrderChat";
+import OrderChat, { chatDeleteLabel } from "../../components/OrderChat";
 import SosButton from "../../components/SosButton";
 import DriverOfferCard, { DriverSheet, driverShareFor, paymentChipLabel } from "../../components/DriverOfferCard";
 import DriverGoodsPriceBox from "../../components/DriverGoodsPriceBox";
@@ -381,6 +381,78 @@ function EarningsPanel({ earnings, earningsError, trips, td, lang, onBack, onNot
       </div>
     </div>
   );
+}
+
+// ===== Tab Akun + Pesan gaya pratinjau (Paket C, 11 Des 2026) =====
+// Kepala panel: panah kembali lingkaran 44px + judul 19px/800.
+// Akun: hero gradasi + profil + 3 statistik tumpang tindih (rating,
+// % selesai, % batal dari GET /drivers/me/earnings) + menu kartu.
+// Ulasan terakhir TIDAK ditampilkan: belum ada endpoint/data ulasan
+// driver yang bisa diambil (hanya agregat rating_avg/rating_count),
+// dan mengarang ulasan dilarang. Pesan: daftar percakapan + pill
+// sisa waktu sebelum chat terhapus (chat_delete_at dari server).
+function PanelBack({ onClick, label, grad = false }) {
+  return (
+    <button
+      type="button"
+      className={`drv2-back${grad ? " drv2-back-grad" : ""}`}
+      onClick={onClick}
+      aria-label={label}
+    >
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M15 5l-7 7 7 7" />
+      </svg>
+    </button>
+  );
+}
+
+function AccountMenuItem({ icon, title, sub, onClick, href }) {
+  const inner = (
+    <>
+      <span className="drv2-menu-icon" aria-hidden="true">{icon}</span>
+      <span className="drv2-menu-main">
+        <span className="drv2-menu-title">{title}</span>
+        {sub && <span className="drv2-menu-sub">{sub}</span>}
+      </span>
+      <span className="drv2-menu-chev" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m9 5 7 7-7 7" />
+        </svg>
+      </span>
+    </>
+  );
+  return href ? (
+    <Link href={href} className="drv2-menu-item">{inner}</Link>
+  ) : (
+    <button type="button" className="drv2-menu-item" onClick={onClick}>{inner}</button>
+  );
+}
+
+const menuIconProps = {
+  viewBox: "0 0 24 24", width: "22", height: "22", fill: "none",
+  stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round",
+};
+
+// Pill "Terhapus dalam X jam Y menit" — berkurang mengikuti waktu
+// nyata (tick 30 detik) selama kartu percakapan tampil.
+function ChatDeletePill({ deleteAt, td }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!deleteAt) return;
+    const timer = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, [deleteAt]);
+  const label = chatDeleteLabel(deleteAt, td, now);
+  if (!label) return null;
+  return <span className="drv2-delete-pill">{label}</span>;
+}
+
+// Persentase statistik akun: null (belum ada data) tampil "—" jujur.
+function pctText(value, lang) {
+  if (value == null || !Number.isFinite(Number(value))) return "—";
+  const n = Number(value);
+  const text = Number.isInteger(n) ? String(n) : n.toFixed(1);
+  return `${lang === "en" ? text : text.replace(".", ",")}%`;
 }
 
 // Dashboard driver: toggle ONLINE/OFFLINE (POST /drivers/[id]/location
@@ -1087,7 +1159,7 @@ export default function DriverDashboard() {
 
   if (!driver) {
     return (
-      <div style={{ padding: "1.5rem 1.25rem", maxWidth: 560, margin: "0 auto" }}>
+      <div className="drv2-page" style={{ padding: "1.5rem 1.25rem", maxWidth: 560, margin: "0 auto" }}>
         <h1>{td("drv.dash.title")}</h1>
         <p className="lead">{td("drv.dash.enterIdLead")}</p>
         <form onSubmit={saveDriverId} className="card" style={{ maxWidth: 480 }}>
@@ -1458,123 +1530,188 @@ export default function DriverDashboard() {
           onNotify={showBubble}
         />
       ) : tab === "akun" ? (
-        <div className="drv-earn">
-          <div className="drv-account-head">
-            <button type="button" className="drv-back" onClick={accountBack}>
-              {accountView === "menu" ? td("drv.account.back") : td("drv.account.backToAccount")}
-            </button>
-            <h2>
-              {accountView === "edit" ? td("drv.account.editTitle")
-                : accountView === "settings" ? td("drv.account.settingsTitle")
-                : accountView === "status" ? td("drv.account.statusTitle")
-                : accountView === "invite" ? td("drv.account.inviteTitle")
-                : accountView === "checkapp" ? td("drv.account.checkTitle")
-                : accountView === "qr" ? td("drv.account.qrTitle")
-                : accountView === "agreement" ? td("drv.account.agreementTitle")
-                : accountView === "help" ? td("drv.account.helpTitle")
-                : td("drv.account.title")}
-            </h2>
-          </div>
+        <div className="drv-earn drv2-panel">
           {accountView === "menu" ? (
             <>
-              <div className="drv-account-card">
-                <span className="drv-account-photo">
-                  {facePhotoUrl ? <img src={facePhotoUrl} alt={profile?.name || td("drv.account.title")} /> : avatarInitial}
-                </span>
-                <div style={{ minWidth: 0 }}>
-                  <p className="drv-account-name">{profile?.name || driver?.name || "—"}</p>
-                  <p className="drv-account-id">{td("drv.account.driverId", { id: driver?.id || "—" })}</p>
-                  <p className="drv-account-rating">
-                    {profile?.rating_count > 0 && profile?.rating_avg != null
-                      ? `★ ${Number(profile.rating_avg).toFixed(1)} · ${td("drv.account.reviews", { n: profile.rating_count })}`
-                      : td("drv.account.noRating")}
-                  </p>
+              <header className="drv2-acc-hero">
+                <div className="drv2-panel-head">
+                  <PanelBack grad onClick={accountBack} label={td("drv.account.back")} />
+                  <h2 className="drv2-panel-title">{td("drv.account.title")}</h2>
+                </div>
+                <div className="drv2-acc-profile">
+                  <span className="drv2-acc-avatar">
+                    {facePhotoUrl ? <img src={facePhotoUrl} alt={profile?.name || td("drv.account.title")} /> : avatarInitial}
+                  </span>
+                  <div className="drv2-acc-meta">
+                    <p className="drv2-acc-name">{profile?.name || driver?.name || "—"}</p>
+                    <p className="drv2-acc-id">{td("drv.account.driverId", { id: driver?.id || "—" })}</p>
+                    <span className="drv2-acc-rating-pill">
+                      {(earnings?.rating_count ?? profile?.rating_count ?? 0) > 0 &&
+                      (earnings?.rating_avg ?? profile?.rating_avg) != null
+                        ? `★ ${ratingText(earnings?.rating_avg ?? profile?.rating_avg, lang)} · ${td("drv.account.reviewsPassenger", { n: earnings?.rating_count ?? profile?.rating_count })}`
+                        : td("drv.account.noRating")}
+                    </span>
+                  </div>
+                </div>
+              </header>
+              <div className="drv2-panel-body">
+                <div className="drv2-acc-stats">
+                  <div className="drv2-acc-stat">
+                    <span className="drv2-acc-stat-label">{td("drv.earn.statRating")}</span>
+                    {(earnings?.rating_avg ?? profile?.rating_avg) != null ? (
+                      <span className="drv2-acc-stat-value">
+                        {ratingText(earnings?.rating_avg ?? profile?.rating_avg, lang)}{" "}
+                        <span className="drv2-earn-star" aria-hidden="true">★</span>
+                      </span>
+                    ) : (
+                      <span className="drv2-acc-stat-value drv2-acc-stat-none">{td("drv.earn.ratingNone")}</span>
+                    )}
+                  </div>
+                  <div className="drv2-acc-stat">
+                    <span className="drv2-acc-stat-label">{td("drv.account.statCompletedPct")}</span>
+                    <span className="drv2-acc-stat-value">{pctText(earnings?.stats?.completion_pct, lang)}</span>
+                  </div>
+                  <div className="drv2-acc-stat">
+                    <span className="drv2-acc-stat-label">{td("drv.account.statCancelledPct")}</span>
+                    <span className="drv2-acc-stat-value">{pctText(earnings?.stats?.cancellation_pct, lang)}</span>
+                  </div>
+                </div>
+                {facePhotoUrl && (
+                  <div className="drv2-acc-verified">
+                    <p className="drv2-acc-verified-title">{td("drv.account.photoVerifiedTitle")}</p>
+                    <p>{td("drv.account.photoVerifiedNote")}</p>
+                  </div>
+                )}
+                <div className="drv2-acc-menu">
+                  <AccountMenuItem
+                    title={td("drv.account.editProfile")}
+                    sub={td("drv.account.editSub")}
+                    onClick={startEdit}
+                    icon={(
+                      <svg {...menuIconProps}>
+                        <path d="M12 20h9" />
+                        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                      </svg>
+                    )}
+                  />
+                  <AccountMenuItem
+                    title={td("drv.account.settings")}
+                    sub={td("drv.account.settingsSub")}
+                    onClick={() => setAccountView("settings")}
+                    icon={(
+                      <svg {...menuIconProps}>
+                        <circle cx="12" cy="12" r="3" />
+                        <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.65 0-1.27.4-1.51 1Z" />
+                      </svg>
+                    )}
+                  />
+                  <AccountMenuItem
+                    title={td("drv.account.accountStatus")}
+                    sub={td("drv.account.statusSub")}
+                    onClick={() => setAccountView("status")}
+                    icon={(
+                      <svg {...menuIconProps}>
+                        <path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10Z" />
+                        <path d="m9 11.5 2 2 4-4" />
+                      </svg>
+                    )}
+                  />
+                  <AccountMenuItem
+                    title={td("drv.account.documents")}
+                    sub={td("drv.account.documentsSub")}
+                    href="/dokumen"
+                    icon={(
+                      <svg {...menuIconProps}>
+                        <path d="M6 2.5h8L19 8v13.5H6Z" />
+                        <path d="M13.5 2.5V8H19" />
+                        <path d="M9 12.5h6M9 16h6" />
+                      </svg>
+                    )}
+                  />
+                  <AccountMenuItem
+                    title={td("drv.account.myQr")}
+                    sub={td("drv.account.qrSub")}
+                    onClick={() => setAccountView("qr")}
+                    icon={(
+                      <svg {...menuIconProps}>
+                        <rect x="3" y="3" width="7" height="7" rx="1" />
+                        <rect x="14" y="3" width="7" height="7" rx="1" />
+                        <rect x="3" y="14" width="7" height="7" rx="1" />
+                        <path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M21 21v.01M18 18h.01" />
+                      </svg>
+                    )}
+                  />
+                  <AccountMenuItem
+                    title={td("drv.account.agreement")}
+                    sub={td("drv.account.agreementSub")}
+                    onClick={() => setAccountView("agreement")}
+                    icon={(
+                      <svg {...menuIconProps}>
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+                        <path d="M14 2v6h6" />
+                        <path d="M9 13h6M9 17h6" />
+                      </svg>
+                    )}
+                  />
+                  <AccountMenuItem
+                    title={td("drv.account.help")}
+                    sub={td("drv.account.helpSub")}
+                    onClick={() => { setHelpOpen(-1); setAccountView("help"); }}
+                    icon={(
+                      <svg {...menuIconProps}>
+                        <circle cx="12" cy="12" r="10" />
+                        <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                        <path d="M12 17h.01" />
+                      </svg>
+                    )}
+                  />
+                  <AccountMenuItem
+                    title={td("drv.account.invite")}
+                    sub={td("drv.account.inviteSub")}
+                    onClick={() => { setInviteMsg(""); setAccountView("invite"); }}
+                    icon={(
+                      <svg {...menuIconProps}>
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                        <circle cx="9.5" cy="7" r="4" />
+                        <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                        <path d="M15.5 3.13a4 4 0 0 1 0 7.75" />
+                      </svg>
+                    )}
+                  />
+                  <AccountMenuItem
+                    title={td("drv.account.checkApp")}
+                    sub={td("drv.account.checkAppSub")}
+                    onClick={() => setAccountView("checkapp")}
+                    icon={(
+                      <svg {...menuIconProps}>
+                        <path d="M23 4v6h-6" />
+                        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                      </svg>
+                    )}
+                  />
+                  <button type="button" className="drv2-logout" onClick={logoutDriver}>
+                    {td("drv.account.logout")}
+                  </button>
                 </div>
               </div>
-              <p className="drv-account-section">{td("drv.account.menuTitle")}</p>
-              <div className="drv-account-menu">
-                <button type="button" className="drv-account-item" onClick={startEdit}>
-                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M12 20h9" />
-                    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-                  </svg>
-                  <span>{td("drv.account.editProfile")}</span>
-                  <span className="drv-account-chev" aria-hidden="true">›</span>
-                </button>
-                <button type="button" className="drv-account-item" onClick={() => setAccountView("settings")}>
-                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="3" />
-                    <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.65 0-1.27.4-1.51 1Z" />
-                  </svg>
-                  <span>{td("drv.account.settings")}</span>
-                  <span className="drv-account-chev" aria-hidden="true">›</span>
-                </button>
-                <button type="button" className="drv-account-item" onClick={() => setAccountView("status")}>
-                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10Z" />
-                    <path d="m9 11.5 2 2 4-4" />
-                  </svg>
-                  <span>{td("drv.account.accountStatus")}</span>
-                  <span className="drv-account-chev" aria-hidden="true">›</span>
-                </button>
-                <button type="button" className="drv-account-item" onClick={() => setAccountView("qr")}>
-                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <rect x="3" y="3" width="7" height="7" rx="1" />
-                    <rect x="14" y="3" width="7" height="7" rx="1" />
-                    <rect x="3" y="14" width="7" height="7" rx="1" />
-                    <path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M21 21v.01M18 18h.01" />
-                  </svg>
-                  <span>{td("drv.account.myQr")}</span>
-                  <span className="drv-account-chev" aria-hidden="true">›</span>
-                </button>
-                <Link href="/dokumen" className="drv-account-item">
-                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M6 2.5h8L19 8v13.5H6Z" />
-                    <path d="M13.5 2.5V8H19" />
-                    <path d="M9 12.5h6M9 16h6" />
-                  </svg>
-                  <span>{td("drv.account.documents")}</span>
-                  <span className="drv-account-chev" aria-hidden="true">›</span>
-                </Link>
-                <button type="button" className="drv-account-item" onClick={() => { setInviteMsg(""); setAccountView("invite"); }}>
-                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                    <circle cx="9.5" cy="7" r="4" />
-                    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-                    <path d="M15.5 3.13a4 4 0 0 1 0 7.75" />
-                  </svg>
-                  <span>{td("drv.account.invite")}</span>
-                  <span className="drv-account-chev" aria-hidden="true">›</span>
-                </button>
-                <button type="button" className="drv-account-item" onClick={() => setAccountView("agreement")}>
-                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
-                    <path d="M14 2v6h6" />
-                    <path d="M9 13h6M9 17h6" />
-                  </svg>
-                  <span>{td("drv.account.agreement")}</span>
-                  <span className="drv-account-chev" aria-hidden="true">›</span>
-                </button>
-                <button type="button" className="drv-account-item" onClick={() => { setHelpOpen(-1); setAccountView("help"); }}>
-                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="10" />
-                    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-                    <path d="M12 17h.01" />
-                  </svg>
-                  <span>{td("drv.account.help")}</span>
-                  <span className="drv-account-chev" aria-hidden="true">›</span>
-                </button>
-                <button type="button" className="drv-account-item" onClick={() => setAccountView("checkapp")}>
-                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M23 4v6h-6" />
-                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-                  </svg>
-                  <span>{td("drv.account.checkApp")}</span>
-                  <span className="drv-account-chev" aria-hidden="true">›</span>
-                </button>
-              </div>
             </>
-          ) : accountView === "edit" ? (
+          ) : (
+            <div className="drv2-subpanel">
+              <div className="drv2-panel-head">
+                <PanelBack onClick={accountBack} label={td("drv.account.backToAccount")} />
+                <h2 className="drv2-panel-title">
+                  {accountView === "edit" ? td("drv.account.editTitle")
+                    : accountView === "settings" ? td("drv.account.settingsTitle")
+                    : accountView === "status" ? td("drv.account.statusTitle")
+                    : accountView === "invite" ? td("drv.account.inviteTitle")
+                    : accountView === "checkapp" ? td("drv.account.checkTitle")
+                    : accountView === "qr" ? td("drv.account.qrTitle")
+                    : accountView === "agreement" ? td("drv.account.agreementTitle")
+                    : td("drv.account.helpTitle")}
+                </h2>
+              </div>
+              <div className="drv2-subpanel-body">
+          {accountView === "edit" ? (
             <div style={{ maxWidth: 480 }}>
               <p className="sheet-hint">{td("drv.account.editLead")}</p>
               <div className="drv-account-row"><span>{td("drv.account.name")}</span><span>{profile?.name || driver?.name || "—"}</span></div>
@@ -1679,7 +1816,9 @@ export default function DriverDashboard() {
                 return (
                   <div className="drv-account-row" key={t.id}>
                     <span>{label}</span>
-                    <span>{status ? td(`drv.docs.status.${String(status).toLowerCase()}`) : td("drv.account.notUploaded")}</span>
+                    <span className={`drv2-doc-chip ${status === "APPROVED" ? "ok" : status === "PENDING" ? "warn" : status ? "bad" : "blue"}`}>
+                      {status ? td(`drv.docs.status.${String(status).toLowerCase()}`) : td("drv.account.notUploaded")}
+                    </span>
                   </div>
                 );
               })}
@@ -1750,62 +1889,74 @@ export default function DriverDashboard() {
               <p className="sheet-hint">{td("drv.account.webUpdateNote")}</p>
             </>
           )}
+              </div>
+            </div>
+          )}
         </div>
       ) : (
-        <div className="drv-earn">
+        <div className="drv-earn drv2-panel drv2-msg-panel">
           {openChat ? (
             <>
-              <p style={{ marginTop: 0 }}>
-                <button type="button" className="btn btn-ghost" onClick={() => { setOpenChatOrderId(null); loadChats(); }}>
-                  {td("drv.chat.back")}
-                </button>
-              </p>
-              <h2 style={{ marginTop: "0.5rem" }}>
-                {openChat.customer_name || td("drv.chat.unknownPassenger")}
-                {openChat.service_type ? ` · ${openChat.service_type}` : ""}
-              </h2>
-              {["COMPLETED", "CANCELLED"].includes(String(openChat.status || "").toUpperCase()) && (
-                <p className="sheet-hint">{td("drv.chat.closedHistory")}</p>
-              )}
+              <div className="drv2-panel-head drv2-chat-open-head">
+                <PanelBack
+                  onClick={() => { setOpenChatOrderId(null); loadChats(); }}
+                  label={td("drv.chat.back")}
+                />
+                <h2 className="drv2-panel-title">
+                  {openChat.customer_name || td("drv.chat.unknownPassenger")}
+                  {openChat.service_type ? ` · ${openChat.service_type}` : ""}
+                </h2>
+              </div>
+              {["COMPLETED", "CANCELLED"].includes(String(openChat.status || "").toUpperCase()) &&
+                !openChat.chat_delete_at && (
+                  <p className="drv2-chat-open-sub">{td("drv.chat.closedHistory")}</p>
+                )}
               <OrderChat orderId={openChat.order_id} role="driver" />
             </>
           ) : (
             <>
-              <h2 style={{ marginTop: 0 }}>{td("drv.chat.title")}</h2>
-              {chatsLoading && <p>{td("drv.chat.loading")}</p>}
-              {chatsError && <p>{chatsError}</p>}
+              <div className="drv2-panel-head drv2-msg-head">
+                <PanelBack onClick={() => setTab("beranda")} label={td("drv.earn.back")} />
+                <h2 className="drv2-panel-title">{td("drv.chat.title")}</h2>
+              </div>
+              <p className="drv2-msg-intro">{td("drv.chat.intro")}</p>
+              {chatsLoading && <p className="drv2-msg-note">{td("drv.chat.loading")}</p>}
+              {chatsError && <p className="drv2-msg-note">{chatsError}</p>}
               {!chatsLoading && !chatsError && chats.length === 0 && (
                 <>
-                  <p>{td("drv.chat.empty")}</p>
-                  <p className="sheet-hint">{td("drv.chat.emptyHint")}</p>
+                  <p className="drv2-msg-note">{td("drv.chat.empty")}</p>
+                  <p className="drv2-msg-intro">{td("drv.chat.emptyHint")}</p>
                 </>
               )}
-              {chats.map((c) => (
-                <button key={c.order_id} type="button" className="drv-chat-item" onClick={() => setOpenChatOrderId(c.order_id)}>
-                  <span className="drv-chat-avatar" aria-hidden="true">
-                    {((c.customer_name || "P").trim().charAt(0) || "P").toUpperCase()}
-                  </span>
-                  <span className="drv-chat-body">
-                    <span className="drv-chat-top">
-                      <strong>{c.customer_name || td("drv.chat.unknownPassenger")}</strong>
-                      <span className="drv-chat-time">{formatDateTime(c.last_at, lang)}</span>
+              <div className="drv2-chat-list">
+                {chats.map((c) => (
+                  <button key={c.order_id} type="button" className="drv2-chat-row" onClick={() => setOpenChatOrderId(c.order_id)}>
+                    <span className="drv2-chat-avatar" aria-hidden="true">
+                      {((c.customer_name || "P").trim().charAt(0) || "P").toUpperCase()}
                     </span>
-                    <span className="drv-chat-sub">
-                      {c.service_type || ""}{c.variant ? ` · ${c.variant}` : ""} — {statusLabel(c.status, lang)}
+                    <span className="drv2-chat-main">
+                      <span className="drv2-chat-top">
+                        <span className="drv2-chat-name">{c.customer_name || td("drv.chat.unknownPassenger")}</span>
+                        <span className="drv2-chat-time">{formatDateTime(c.last_at, lang)}</span>
+                      </span>
+                      <span className="drv2-chat-sub">
+                        {c.service_type || ""}{c.variant ? ` · ${c.variant}` : ""} — {statusLabel(c.status, lang)}
+                      </span>
+                      <span className="drv2-chat-preview">
+                        {c.last_attachment_type === "image"
+                          ? td("drv.chat.photoPreview")
+                          : c.last_attachment_type === "file"
+                            ? `${td("drv.chat.filePreview")}${c.last_attachment_name ? ` ${c.last_attachment_name}` : ""}`
+                            : (c.last_message || "")}
+                      </span>
+                      <ChatDeletePill deleteAt={c.chat_delete_at} td={td} />
                     </span>
-                    <span className="drv-chat-preview">
-                      {c.last_attachment_type === "image"
-                        ? td("drv.chat.photoPreview")
-                        : c.last_attachment_type === "file"
-                          ? `${td("drv.chat.filePreview")}${c.last_attachment_name ? ` ${c.last_attachment_name}` : ""}`
-                          : (c.last_message || "")}
-                    </span>
-                  </span>
-                  {c.unread_count > 0 && (
-                    <span className="drv-chat-unread">{c.unread_count > 99 ? "99+" : c.unread_count}</span>
-                  )}
-                </button>
-              ))}
+                    {c.unread_count > 0 && (
+                      <span className="drv2-chat-unread">{c.unread_count > 99 ? "99+" : c.unread_count}</span>
+                    )}
+                  </button>
+                ))}
+              </div>
             </>
           )}
         </div>

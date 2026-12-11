@@ -1722,3 +1722,174 @@ html.drv-locked .drv2-sheet-body { overscroll-behavior: contain; -webkit-overflo
 .drv2-pay-chip.ok { background: rgba(31, 170, 85, .14); color: #0c7a3e; }
 .drv2-pay-chip.warn { background: rgba(232, 147, 12, .16); color: #9a6206; }
 .drv2-pay-chip.bad { background: rgba(229, 72, 77, .13); color: #b3262c; }
+
+/* ===== Portal driver gaya pratinjau — Paket C (11 Des 2026) =====
+   Tab Akun + Pesan, sub-panel akun, isi chat driver, halaman
+   Dokumen, dan font/token halaman driver di luar dashboard
+   (sambutan/masuk/daftar/dokumen). Token .drv2 Paket A dipakai
+   ulang; .drv2-page membawa token yang sama ke halaman driver
+   yang tidak berada di dalam .drv-home. Font customer tidak
+   berubah: semua aturan ter-scope .drv-home/.drv2-page/.drv2-chat. */
+.drv2-page {
+  --drv2-blue: #1b9bff; --drv2-blue-dark: #274ba7; --drv2-blue-deep: #17306e;
+  --drv2-grad: linear-gradient(120deg, #274ba7 0%, #1b9bff 100%);
+  --drv2-ink: #10233f; --drv2-ink-soft: #5b6b80;
+  --drv2-surface: #fff; --drv2-surface-soft: #f3f6fa; --drv2-line: #e2eaf2;
+  --drv2-green: #1faa55; --drv2-amber: #e8930c; --drv2-red: #e5484d;
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--drv2-ink);
+}
+.drv2-page input, .drv2-page select, .drv2-page textarea { font-size: 16px; font-family: inherit; }
+.drv2-page h1 { font-size: 24px; font-weight: 800; letter-spacing: -.01em; color: var(--drv2-ink); }
+.drv2-page .lead { font-size: 14px; font-weight: 600; color: var(--drv2-ink-soft); line-height: 1.55; }
+.drv2-page a { color: var(--drv2-blue-dark); font-weight: 700; }
+.drv2-page .card { background: var(--drv2-surface); border: 0; border-radius: 20px; padding: 18px; box-shadow: 0 6px 18px rgba(23, 48, 110, .07); }
+.drv2-page .field label { font-size: 12.5px; font-weight: 800; color: var(--drv2-ink-soft); }
+.drv2-page .field input, .drv2-page .field select, .drv2-page .field textarea { min-height: 50px; border: 1.5px solid var(--drv2-line); border-radius: 14px; background: var(--drv2-surface-soft); color: var(--drv2-ink); font-weight: 600; padding: 0 14px; box-sizing: border-box; }
+.drv2-page .field input:focus, .drv2-page .field select:focus, .drv2-page .field textarea:focus { outline: none; border-color: var(--drv2-blue); background: #fff; }
+.drv2-page .btn { min-height: 50px; border-radius: 999px; background: var(--drv2-grad); color: #fff; font-family: inherit; font-size: 15px; font-weight: 800; box-shadow: none; }
+.drv2-page .btn-ghost { background: var(--drv2-surface); color: var(--drv2-ink); border: 2px solid var(--drv2-line); }
+.drv2-page .drv-seg { background: var(--drv2-surface-soft); border: 0; }
+.drv2-page .drv-seg-opt { font-size: 13.5px; font-weight: 800; color: var(--drv2-ink-soft); min-height: 42px; }
+.drv2-page .drv-seg-opt.active { background: var(--drv2-grad); color: #fff; box-shadow: none; }
+.drv2-page .otp-box { font-family: inherit; border-radius: 14px; border-color: var(--drv2-line); background: var(--drv2-surface-soft); color: var(--drv2-ink); font-weight: 800; }
+
+/* Kepala panel bersama: panah kembali lingkaran 44px + judul 19px. */
+.drv-home .drv2-panel { padding: 0; background: var(--drv2-surface-soft); }
+.drv2-panel-head { display: flex; align-items: center; gap: 12px; }
+.drv2-panel-title { font-size: 19px; font-weight: 800; margin: 0; color: var(--drv2-ink); min-width: 0; }
+.drv2-back { width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; background: var(--drv2-surface); color: var(--drv2-ink); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; box-shadow: 0 4px 14px rgba(10, 42, 94, .12); text-decoration: none; }
+.drv2-back-grad { background: rgba(255, 255, 255, .22); color: #fff; box-shadow: none; }
+.drv2-panel-body { padding: 0 18px 24px; }
+
+/* Akun: hero gradasi + profil + statistik tumpang tindih. */
+.drv2-acc-hero { background: linear-gradient(120deg, #274ba7, #1b9bff); color: #fff; border-radius: 0 0 30px 30px; padding: max(16px, env(safe-area-inset-top)) 18px 44px; }
+.drv2-acc-hero .drv2-panel-title { color: #fff; }
+.drv2-acc-profile { display: flex; align-items: center; gap: 14px; margin-top: 18px; }
+.drv2-acc-avatar { width: 66px; height: 66px; flex: none; border-radius: 50%; background: rgba(255, 255, 255, .24); border: 2.5px solid rgba(255, 255, 255, .65); color: #fff; font-size: 27px; font-weight: 800; display: flex; align-items: center; justify-content: center; overflow: hidden; box-sizing: border-box; }
+.drv2-acc-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.drv2-acc-meta { min-width: 0; }
+.drv2-acc-name { font-size: 21px; font-weight: 800; margin: 0; line-height: 1.2; overflow-wrap: anywhere; }
+.drv2-acc-id { font-size: 12.5px; font-weight: 700; opacity: .88; margin: 3px 0 0; overflow-wrap: anywhere; }
+.drv2-acc-rating-pill { display: inline-block; margin-top: 8px; background: rgba(255, 255, 255, .2); padding: 5px 12px; border-radius: 999px; font-size: 14px; font-weight: 800; }
+.drv2-acc-stats { display: flex; gap: 10px; margin-top: -30px; }
+.drv2-acc-stat { flex: 1; min-width: 0; background: var(--drv2-surface); border-radius: 18px; padding: 14px; box-shadow: 0 10px 24px rgba(23, 48, 110, .13); text-align: center; display: flex; flex-direction: column; gap: 3px; }
+.drv2-acc-stat-label { font-size: 11px; font-weight: 800; letter-spacing: .04em; color: var(--drv2-ink-soft); text-transform: uppercase; }
+.drv2-acc-stat-value { font-size: 21px; font-weight: 800; color: var(--drv2-ink); font-variant-numeric: tabular-nums; }
+.drv2-acc-stat-value .drv2-earn-star { color: var(--drv2-amber); }
+.drv2-acc-stat-none { font-size: 15px; color: var(--drv2-ink-soft); }
+.drv2-acc-verified { background: var(--drv2-surface); border-radius: 16px; padding: 13px 14px; margin-top: 14px; box-shadow: 0 4px 14px rgba(23, 48, 110, .06); }
+.drv2-acc-verified-title { font-size: 13.5px; font-weight: 800; color: #0c7a3e; margin: 0 0 3px; }
+.drv2-acc-verified p:last-child { font-size: 12px; line-height: 1.55; color: var(--drv2-ink-soft); font-weight: 600; margin: 0; }
+.drv2-acc-menu { margin-top: 16px; }
+.drv2-menu-item { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: var(--drv2-surface); border: 0; border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; box-shadow: 0 4px 14px rgba(23, 48, 110, .06); font: inherit; color: var(--drv2-ink); cursor: pointer; text-decoration: none; box-sizing: border-box; }
+.drv2-menu-icon { width: 42px; height: 42px; flex: none; border-radius: 13px; background: var(--drv2-surface-soft); color: var(--drv2-blue); display: flex; align-items: center; justify-content: center; }
+.drv2-menu-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.drv2-menu-title { font-size: 14.5px; font-weight: 700; }
+.drv2-menu-sub { font-size: 12px; font-weight: 600; color: var(--drv2-ink-soft); }
+.drv2-menu-chev { flex: none; color: var(--drv2-ink-soft); display: flex; }
+.drv2-logout { width: 100%; min-height: 50px; margin-top: 6px; border: 2px solid var(--drv2-line); border-radius: 999px; background: var(--drv2-surface); color: var(--drv2-ink); font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+
+/* Sub-panel akun (Edit profil/Pengaturan/Status/QR/Perjanjian/
+   Bantuan/Ajak teman/Cek aplikasi): token sama, fungsi lama utuh. */
+.drv2-subpanel { padding: max(16px, env(safe-area-inset-top)) 18px 24px; }
+.drv2-subpanel-body { margin-top: 16px; }
+.drv2-subpanel .card { background: var(--drv2-surface); border: 0; border-radius: 16px; padding: 16px; box-shadow: 0 4px 14px rgba(23, 48, 110, .06); }
+.drv2-subpanel .field label { font-size: 12.5px; font-weight: 800; color: var(--drv2-ink-soft); }
+.drv2-subpanel .field input, .drv2-subpanel .field select { min-height: 50px; border: 1.5px solid var(--drv2-line); border-radius: 14px; background: var(--drv2-surface-soft); color: var(--drv2-ink); font-size: 16px; font-weight: 600; padding: 0 14px; box-sizing: border-box; width: 100%; }
+.drv2-subpanel .field input:focus { outline: none; border-color: var(--drv2-blue); background: #fff; }
+.drv2-subpanel .btn { min-height: 48px; border-radius: 999px; background: var(--drv2-grad); color: #fff; font-family: inherit; font-size: 14.5px; font-weight: 800; box-shadow: none; padding: 0 20px; }
+.drv2-subpanel .btn-ghost { background: var(--drv2-surface); color: var(--drv2-ink); border: 2px solid var(--drv2-line); }
+.drv2-subpanel .drv-account-section { font-size: 15px; font-weight: 800; color: var(--drv2-ink); margin: 20px 0 10px; }
+.drv2-subpanel .drv-account-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--drv2-surface); border: 0; border-radius: 16px; padding: 13px 14px; margin-bottom: 9px; box-shadow: 0 4px 14px rgba(23, 48, 110, .06); font-size: 14px; }
+.drv2-subpanel .drv-account-row span:first-child { color: var(--drv2-ink-soft); font-weight: 600; }
+.drv2-subpanel .drv-account-row span:last-child { font-weight: 700; color: var(--drv2-ink); text-align: right; overflow-wrap: anywhere; }
+.drv2-subpanel .sheet-hint { background: var(--drv2-surface); border: 0; border-radius: 16px; padding: 13px 14px; font-size: 13px; font-weight: 600; line-height: 1.55; color: var(--drv2-ink-soft); box-shadow: 0 4px 14px rgba(23, 48, 110, .06); }
+.drv2-subpanel .drv-qr-card { border: 0; border-radius: 20px; padding: 20px 16px; box-shadow: 0 6px 18px rgba(23, 48, 110, .07); }
+.drv2-subpanel .drv-account-name { font-size: 17px; font-weight: 800; color: var(--drv2-ink); margin: 12px 0 2px; }
+.drv2-subpanel .drv-account-id { font-size: 12.5px; font-weight: 700; color: var(--drv2-ink-soft); margin: 0; }
+.drv2-subpanel .drv-qr-note { font-size: 13px; font-weight: 600; color: var(--drv2-ink-soft); line-height: 1.55; }
+.drv2-subpanel .drv-agreement { background: var(--drv2-surface); border-radius: 16px; padding: 16px; box-shadow: 0 4px 14px rgba(23, 48, 110, .06); font-size: 13.5px; line-height: 1.65; color: var(--drv2-ink); }
+.drv2-subpanel .drv-agreement h3 { font-size: 14.5px; font-weight: 800; margin: 18px 0 4px; }
+.drv2-subpanel .drv-draft-badge { background: rgba(232, 147, 12, .14); color: #8a5a00; border: 0; font-size: 11.5px; font-weight: 800; padding: 5px 11px; }
+.drv2-subpanel .drv-help-item { background: var(--drv2-surface); border: 0; border-radius: 16px; margin-bottom: 9px; box-shadow: 0 4px 14px rgba(23, 48, 110, .06); overflow: hidden; }
+.drv2-subpanel .drv-help-q { padding: 14px; font-size: 14.5px; font-weight: 700; color: var(--drv2-ink); }
+.drv2-subpanel .drv-help-a { margin: 0; padding: 0 14px 14px; font-size: 13.5px; line-height: 1.6; font-weight: 600; color: var(--drv2-ink-soft); }
+.drv2-doc-chip { flex: none; font-size: 11px; font-weight: 800; padding: 5px 10px; border-radius: 999px; }
+.drv2-doc-chip.ok { background: rgba(31, 170, 85, .12); color: #1faa55; }
+.drv2-doc-chip.warn { background: rgba(232, 147, 12, .14); color: #e8930c; }
+.drv2-doc-chip.blue { background: rgba(39, 75, 167, .1); color: #274ba7; }
+.drv2-doc-chip.bad { background: rgba(229, 72, 77, .12); color: #b3262c; }
+
+/* Pesan: daftar percakapan. */
+.drv2-msg-head { padding: max(16px, env(safe-area-inset-top)) 18px 0; }
+.drv2-msg-intro { font-size: 13px; font-weight: 600; color: var(--drv2-ink-soft); line-height: 1.5; margin: 14px 18px 6px; }
+.drv2-msg-note { font-size: 13.5px; font-weight: 600; color: var(--drv2-ink-soft); margin: 14px 18px 0; }
+.drv2-chat-list { padding: 4px 18px 24px; }
+.drv2-chat-row { display: flex; align-items: flex-start; gap: 12px; width: 100%; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--drv2-line); padding: 14px 2px; font: inherit; color: var(--drv2-ink); cursor: pointer; box-sizing: border-box; }
+.drv2-chat-avatar { width: 48px; height: 48px; flex: none; border-radius: 50%; background: var(--drv2-grad); color: #fff; font-size: 19px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.drv2-chat-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.drv2-chat-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.drv2-chat-name { font-size: 14.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drv2-chat-time { flex: none; font-size: 11px; font-weight: 700; color: var(--drv2-ink-soft); }
+.drv2-chat-sub { font-size: 12px; font-weight: 600; color: var(--drv2-ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drv2-chat-preview { font-size: 12.5px; font-weight: 600; color: var(--drv2-ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drv2-delete-pill { align-self: flex-start; margin-top: 5px; font-size: 11px; font-weight: 800; color: #8a5a00; background: rgba(232, 147, 12, .15); padding: 4px 9px; border-radius: 999px; }
+.drv2-chat-unread { flex: none; min-width: 21px; height: 21px; border-radius: 999px; background: var(--drv2-blue); color: #fff; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; padding: 0 6px; margin-top: 14px; box-sizing: border-box; }
+.drv2-chat-open-head { padding: max(16px, env(safe-area-inset-top)) 18px 12px; }
+.drv2-chat-open-sub { font-size: 12.5px; font-weight: 600; color: var(--drv2-ink-soft); margin: 8px 18px 0; line-height: 1.5; }
+.drv2-msg-panel .chat-box { margin: 12px 14px 24px; }
+
+/* Isi chat (OrderChat): banner retensi + keadaan terhapus tampil
+   untuk kedua peran (warna literal supaya tidak bergantung token
+   .drv-home); gaya gelembung/composer token pratinjau hanya untuk
+   peran driver (.drv2-chat) — tampilan customer tidak berubah. */
+.drv2-chat-banner { margin: 12px 14px 0; padding: 11px 12px; background: rgba(232, 147, 12, .12); border: 1px solid rgba(232, 147, 12, .4); border-radius: 14px; }
+.chat-box .drv2-chat-banner { margin: 0 0 12px; }
+.drv2-chat-banner-title { font-size: 12.5px; font-weight: 800; color: #8a5a00; margin: 0; line-height: 1.45; }
+.drv2-chat-banner-sub { font-size: 12px; font-weight: 600; color: #8a5a00; margin: 2px 0 0; line-height: 1.45; }
+.drv2-chat-deleted { text-align: center; padding: 26px 16px 18px; }
+.drv2-chat-deleted-icon { width: 52px; height: 52px; margin: 0 auto 12px; border-radius: 50%; background: rgba(232, 147, 12, .14); color: #e8930c; display: flex; align-items: center; justify-content: center; }
+.drv2-chat-deleted-title { font-size: 14.5px; font-weight: 800; color: #10233f; margin: 0; line-height: 1.45; }
+.drv2-chat-deleted-sub { font-size: 12.5px; font-weight: 600; color: #5b6b80; margin: 6px 0 0; line-height: 1.55; }
+.drv2-chat { background: #fff; border: 0; border-radius: 20px; box-shadow: 0 6px 18px rgba(23, 48, 110, .07); font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif; color: #10233f; }
+.drv2-chat .chat-list { max-height: 46dvh; gap: 8px; }
+.drv2-chat .chat-msg { max-width: 82%; border-radius: 18px; padding: 10px 13px; font-size: 14px; line-height: 1.45; }
+.drv2-chat .chat-theirs { background: #f3f6fa; color: #10233f; }
+.drv2-chat .chat-theirs p { color: #10233f; }
+.drv2-chat .chat-mine { background: #1b9bff; color: #fff; }
+.drv2-chat .chat-msg span { font-size: 10.5px; font-weight: 600; }
+.drv2-chat .chat-theirs span { color: #5b6b80; }
+.drv2-chat .chat-quick { gap: 7px; padding: 2px 0 10px; }
+.drv2-chat .ui-chip, .drv2-chat .act-quick-chip { flex: none; border: 1.5px solid #e2eaf2; background: #fff; color: #274ba7; border-radius: 999px; padding: 7px 13px; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.drv2-chat .chat-form { align-items: center; gap: 8px; }
+.drv2-chat .chat-form input.act-chat-input, .drv2-chat .chat-form > input { flex: 1; min-width: 0; min-height: 48px; border: 1.5px solid #e2eaf2; border-radius: 999px; background: #f3f6fa; color: #10233f; font: inherit; font-size: 16px; font-weight: 600; padding: 0 16px; box-sizing: border-box; }
+.drv2-chat .chat-form input:focus { outline: none; border-color: #1b9bff; background: #fff; }
+.drv2-chat .act-send { width: 48px; height: 48px; flex: none; border: 0; border-radius: 50%; background: #1b9bff; color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+.drv2-chat .act-send:disabled { opacity: .45; cursor: not-allowed; }
+.drv2-chat .act-attach { width: 44px; height: 44px; flex: none; border-radius: 50%; background: #f3f6fa; color: #274ba7; display: flex; align-items: center; justify-content: center; }
+
+/* Dokumen (tab + app/driver/dokumen). */
+.drv2-docs { max-width: 560px; margin: 0 auto; }
+.drv2-docs-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.drv2-docs-title { font-size: 19px; font-weight: 800; margin: 0; color: var(--drv2-ink); }
+.drv2-docs-status { background: var(--drv2-surface); border-radius: 16px; padding: 13px 14px; margin: 0 0 12px; box-shadow: 0 4px 14px rgba(23, 48, 110, .06); font-size: 13.5px; font-weight: 600; color: var(--drv2-ink-soft); line-height: 1.55; }
+.drv2-docs-status strong { color: var(--drv2-ink); }
+.drv2-docs-rule { background: rgba(27, 155, 255, .1); border: 1px solid rgba(27, 155, 255, .3); border-radius: 16px; padding: 13px 14px; margin: 0 0 14px; }
+.drv2-docs-rule-title { font-size: 13.5px; font-weight: 800; color: var(--drv2-blue-dark); margin: 0 0 3px; }
+.drv2-docs-rule p:last-child { font-size: 12px; line-height: 1.55; font-weight: 600; color: var(--drv2-ink-soft); margin: 0; }
+.drv2-docs-list { background: var(--drv2-surface); border-radius: 20px; padding: 2px 16px; box-shadow: 0 6px 18px rgba(23, 48, 110, .07); }
+.drv2-doc-row { padding: 14px 2px; border-bottom: 1px solid var(--drv2-line); }
+.drv2-doc-row:last-child { border-bottom: 0; }
+.drv2-doc-head { display: flex; align-items: center; gap: 12px; }
+.drv2-doc-icon { width: 42px; height: 42px; flex: none; border-radius: 13px; background: var(--drv2-surface-soft); color: var(--drv2-blue); display: flex; align-items: center; justify-content: center; }
+.drv2-doc-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.drv2-doc-title { font-size: 14px; font-weight: 700; color: var(--drv2-ink); display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.drv2-doc-sub { font-size: 12px; font-weight: 600; color: var(--drv2-ink-soft); line-height: 1.45; }
+.drv2-doc-meta { font-size: 12px; font-weight: 600; color: var(--drv2-ink-soft); margin: 10px 0 0; overflow-wrap: anywhere; }
+.drv2-doc-reject { font-size: 12.5px; font-weight: 700; color: #b3262c; margin: 8px 0 0; line-height: 1.5; }
+.drv2-doc-expired { font-size: 12.5px; font-weight: 700; color: #8a5a00; margin: 8px 0 0; line-height: 1.5; }
+.drv2-doc-view { margin: 8px 0 0; font-size: 13px; }
+.drv2-doc-upload { margin-top: 12px; }
+.drv2-doc-upload .field { margin-bottom: 10px; }
+.drv2-doc-upload input[type="file"] { padding: 10px 14px; }

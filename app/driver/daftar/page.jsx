@@ -164,7 +164,7 @@ export default function DriverDaftar() {
   }
 
   return (
-    <>
+    <div className="drv2-page">
       <h1>{td("drv.register.title")}</h1>
       <p className="lead">{td("drv.register.lead")}</p>
       <form onSubmit={submit} className="card" style={{ maxWidth: 560 }}>
@@ -241,6 +241,6 @@ export default function DriverDaftar() {
         {error && <p>{error}</p>}
       </form>
       <p><Link href="/">{td("drv.register.back")}</Link></p>
-    </>
+    </div>
   );
 }

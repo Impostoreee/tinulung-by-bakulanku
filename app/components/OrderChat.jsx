@@ -37,6 +37,33 @@ import { driverDict } from "../lib/i18n/driver";
 //
 // PESAN CEPAT (Andrea, 11 Des 2026): deretan chip di atas kolom tulis;
 // ketuk satu chip langsung mengirim teks itu (lewat moderasi yang sama).
+//
+// RETENSI CHAT (Andrea, 11 Des 2026, Paket C): chat terhapus permanen
+// 24 jam setelah order COMPLETED — pesan, lampiran, DAN kartu
+// percakapan. Server mengirim chat_delete_at (ISO, hanya order
+// COMPLETED <24 jam) untuk banner sisa waktu, dan chat_deleted=true
+// + messages=[] + chat_closed=true bila sudah kedaluwarsa; keadaan
+// terhapus ditampilkan apa adanya dan composer nonaktif. Teks
+// retensi dari kamus driver (drv.chat.*) untuk kedua peran supaya
+// bunyinya sama persis; gaya gelembung/composer token pratinjau
+// (.drv2-chat) HANYA peran driver — tampilan customer tidak berubah.
+
+// Sisa waktu sebelum chat terhapus, dari chat_delete_at server.
+// Mengembalikan {h, m} atau null bila tidak ada/sudah lewat.
+export function chatDeleteRemaining(deleteAt, now = Date.now()) {
+  if (!deleteAt) return null;
+  const ms = new Date(deleteAt).getTime() - now;
+  if (!Number.isFinite(ms) || ms <= 0) return null;
+  const totalMin = Math.ceil(ms / 60000);
+  return { h: Math.floor(totalMin / 60), m: totalMin % 60 };
+}
+
+// Label pill daftar Pesan: "Terhapus dalam X jam Y menit".
+export function chatDeleteLabel(deleteAt, td, now = Date.now()) {
+  const r = chatDeleteRemaining(deleteAt, now);
+  if (!r) return null;
+  return r.h > 0 ? td("drv.chat.deleteIn", r) : td("drv.chat.deleteInMin", r);
+}
 
 const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024; // 5 MB
 const ATTACHMENT_MIME_TYPES = [
@@ -64,6 +91,16 @@ export default function OrderChat({ orderId, role = "customer" }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [chatClosed, setChatClosed] = useState(false);
+  // Retensi 24 jam: chat_delete_at (banner sisa waktu) + chat_deleted
+  // (sudah terhapus permanen) dari GET /orders/[id]/chat.
+  const [chatDeleteAt, setChatDeleteAt] = useState(null);
+  const [chatDeleted, setChatDeleted] = useState(false);
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  const td = (key, vars) => {
+    let str = driverDict[lang]?.[key] ?? driverDict.id[key] ?? key;
+    if (vars) for (const [k, v] of Object.entries(vars)) str = str.replaceAll(`{${k}}`, String(v));
+    return str;
+  };
   // Notice pelanggaran — HANYA lokal di layar pengirim (lihat header).
   const [notices, setNotices] = useState([]);
   const bottomRef = useRef(null);
@@ -128,6 +165,9 @@ export default function OrderChat({ orderId, role = "customer" }) {
         const list = Array.isArray(r.data) ? r.data : r.data?.messages || [];
         setMessages(list);
         if (r.data && r.data.chat_closed) setChatClosed(true);
+        setChatDeleteAt(r.data?.chat_delete_at || null);
+        setChatDeleted(Boolean(r.data?.chat_deleted));
+        if (r.data?.chat_deleted) setChatClosed(true);
         setApiDown(false);
       } else {
         setApiDown(true);
@@ -141,6 +181,13 @@ export default function OrderChat({ orderId, role = "customer" }) {
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [messages.length, notices.length]);
+
+  // Sisa waktu banner retensi berkurang mengikuti waktu nyata.
+  useEffect(() => {
+    if (!chatDeleteAt || chatDeleted) return;
+    const timer = setInterval(() => setNowTick(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, [chatDeleteAt, chatDeleted]);
 
   function pickFile(f) {
     setError("");
@@ -157,7 +204,7 @@ export default function OrderChat({ orderId, role = "customer" }) {
   // Moderasi klien dulu (umpan balik instan); server tetap menegakkan
   // lagi sebelum insert, jadi penolakan server ditangani sama.
   async function doSend(body, attachedFile) {
-    if ((!body && !attachedFile) || sending || chatClosed) return;
+    if ((!body && !attachedFile) || sending || chatClosed || chatDeleted) return;
     if (body) {
       const mod = moderateChatMessage(body);
       if (!mod.ok) { blockSend(mod.reason); return; }
@@ -239,8 +286,22 @@ export default function OrderChat({ orderId, role = "customer" }) {
     || (role === "customer" && (m.sender_role === "CUSTOMER" || m.sender === "customer"))
     || (role === "driver" && (m.sender_role === "DRIVER" || m.sender === "driver"));
 
+  const deleteRemaining = chatDeleted ? null : chatDeleteRemaining(chatDeleteAt, nowTick);
+  const composerOff = chatClosed || chatDeleted;
+
   return (
-    <div className="chat-box ui-card act-chat">
+    <>
+      {deleteRemaining && (
+        <div className="drv2-chat-banner" role="status">
+          <p className="drv2-chat-banner-title">{td("drv.chat.retentionTitle")}</p>
+          <p className="drv2-chat-banner-sub">
+            {deleteRemaining.h > 0
+              ? td("drv.chat.retentionLeft", deleteRemaining)
+              : td("drv.chat.retentionLeftMin", deleteRemaining)}
+          </p>
+        </div>
+      )}
+    <div className={`chat-box ui-card act-chat${role === "driver" ? " drv2-chat" : ""}`}>
       <h3 className="ui-section-title">{t("dash.orderchat.title")}</h3>
       {!loading && !apiDown && (
         <p className="ui-meta">
@@ -255,7 +316,21 @@ export default function OrderChat({ orderId, role = "customer" }) {
       {!loading && apiDown && (
         <p className="ui-meta">{t("dash.orderchat.down")}</p>
       )}
-      {!loading && !apiDown && messages.length === 0 && (
+      {!loading && !apiDown && chatDeleted && (
+        <div className="drv2-chat-deleted">
+          <span className="drv2-chat-deleted-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 6h18" />
+              <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+              <path d="M10 11v6M14 11v6" />
+            </svg>
+          </span>
+          <p className="drv2-chat-deleted-title">{td("drv.chat.deletedTitle")}</p>
+          <p className="drv2-chat-deleted-sub">{td("drv.chat.deletedSub")}</p>
+        </div>
+      )}
+      {!loading && !apiDown && !chatDeleted && messages.length === 0 && (
         <p className="ui-meta">{t("dash.orderchat.empty")}</p>
       )}
       <div className="chat-list">
@@ -286,10 +361,10 @@ export default function OrderChat({ orderId, role = "customer" }) {
           )}
         <div ref={bottomRef} />
       </div>
-      {chatClosed && (
+      {chatClosed && !chatDeleted && (
         <p className="ui-meta">{t("dash.orderchat.closed")}</p>
       )}
-      {!chatClosed && !loading && !apiDown && (
+      {!composerOff && !loading && !apiDown && (
         <div className="chat-quick" aria-label={t("dash.orderchat.quickLabel")}>
           {quickTemplates.map((q) => (
             <button key={q} type="button" className="ui-chip act-quick-chip" disabled={sending} onClick={() => doSend(q, null)}>
@@ -299,7 +374,7 @@ export default function OrderChat({ orderId, role = "customer" }) {
         </div>
       )}
       <form onSubmit={send} className="chat-form act-chat-form">
-        <label className="act-attach" title={t("dash.orderchat.attachLabel")} style={{ cursor: chatClosed || sending ? "not-allowed" : "pointer", opacity: chatClosed || sending ? 0.6 : 1 }}>
+        <label className="act-attach" title={t("dash.orderchat.attachLabel")} style={{ cursor: composerOff || sending ? "not-allowed" : "pointer", opacity: composerOff || sending ? 0.6 : 1 }}>
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M21.4 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.2-9.19a4 4 0 0 1 5.65 5.66l-9.2 9.19a2 2 0 0 1-2.82-2.83l8.49-8.48" />
           </svg>
@@ -307,7 +382,7 @@ export default function OrderChat({ orderId, role = "customer" }) {
             type="file"
             accept={ATTACHMENT_ACCEPT}
             style={{ display: "none" }}
-            disabled={chatClosed || sending}
+            disabled={composerOff || sending}
             onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }}
           />
         </label>
@@ -318,14 +393,14 @@ export default function OrderChat({ orderId, role = "customer" }) {
           placeholder={role === "driver" ? t("dash.orderchat.placeholderDriver") : t("dash.orderchat.placeholder")}
           maxLength={500}
           aria-label={t("dash.orderchat.inputLabel")}
-          disabled={chatClosed}
+          disabled={composerOff}
         />
         <button
           className="act-send"
           type="submit"
           aria-label={t("dash.orderchat.send")}
           title={t("dash.orderchat.send")}
-          disabled={sending || (!text.trim() && !file) || chatClosed}
+          disabled={sending || (!text.trim() && !file) || composerOff}
         >
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="m22 2-7 20-4-9-9-4Z" />
@@ -345,5 +420,6 @@ export default function OrderChat({ orderId, role = "customer" }) {
       )}
       {error && <p className="chat-error">{error}</p>}
     </div>
+    </>
   );
 }

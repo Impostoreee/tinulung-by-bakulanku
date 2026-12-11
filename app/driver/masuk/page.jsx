@@ -165,7 +165,7 @@ export default function DriverMasuk() {
   }
 
   return (
-    <>
+    <div className="drv2-page">
       <h1>{mode === "forgot" ? td("drv.login.resetTitle") : td("drv.login.title")}</h1>
       <p className="lead">{mode === "forgot" ? td("drv.login.resetLead") : td("drv.login.lead")}</p>
       {mode !== "forgot" && (
@@ -237,6 +237,6 @@ export default function DriverMasuk() {
       )}
       <p>{td("drv.login.notRegistered")} <Link href="/daftar">{td("drv.login.registerHere")}</Link></p>
       <p><Link href="/">{td("drv.login.back")}</Link></p>
-    </>
+    </div>
   );
 }
