@@ -13,6 +13,7 @@ import OrderChat from "../../components/OrderChat";
 import SosButton from "../../components/SosButton";
 import DriverOfferCard from "../../components/DriverOfferCard";
 import DriverPushSettings from "../../components/DriverPushSettings";
+import DriverOnlineHeartbeat from "../../components/DriverOnlineHeartbeat";
 import PayoutSection from "./PayoutSection";
 import TomTomMap from "../../components/TomTomMap";
 import QRCode from "qrcode";
@@ -766,6 +767,10 @@ export default function DriverDashboard() {
 
   return (
     <div className="drv-home">
+      {/* Heartbeat lokasi saat ONLINE tanpa trip (11 Des 2026): kirim
+          lokasi tiap 30 detik supaya ikon driver tidak hilang dari peta
+          pelanggan setelah 5 menit. Return null, tanpa UI. */}
+      <DriverOnlineHeartbeat driverId={driver?.id} />
       {tab === "beranda" ? (
         <>
           <div className="drv-map">
