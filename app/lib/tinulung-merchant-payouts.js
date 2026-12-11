@@ -1,7 +1,7 @@
 // Pencairan otomatis merchant T-Food H+1 (Batch E, 11 Des 2026).
 //
 // Keputusan Andrea: merchant TIDAK meminta penarikan. Cron harian
-// 04.00 WIB (/api/tinulung/cron/merchant-payouts) membuat payout
+// 09.00 WIB (/api/tinulung/cron/merchant-payouts) membuat payout
 // PENDING untuk periode s.d. kemarin (Asia/Jakarta) bila saldo bersih
 // yang belum terjadwal >= Rp10.000 (kumulatif — di bawah minimum
 // ditahan dan ikut periode berikutnya). Admin mentransfer manual ke

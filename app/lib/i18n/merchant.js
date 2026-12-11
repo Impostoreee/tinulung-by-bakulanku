@@ -26,7 +26,7 @@ export const merchantDict = {
       "Dari setiap pesanan yang selesai, komisi Tinulung sebesar 10%. Sisanya hak warungmu.",
     "mrc.landing.terms.payoutTitle": "Pencairan H+1",
     "mrc.landing.terms.payoutText":
-      "Hasil penjualan dicairkan ke rekening warungmu pada H+1.",
+      "Hasil penjualan dicairkan ke rekening warungmu pada H+1 pukul 09.00 WIB.",
     "mrc.landing.terms.freeTitle": "Daftar gratis, verifikasi admin",
     "mrc.landing.terms.freeText":
       "Tidak ada biaya pendaftaran. Admin memeriksa data pemilik, warung, dan rekening secara manual sebelum warung diaktifkan.",
@@ -76,7 +76,7 @@ export const merchantDict = {
     "mrc.register.accountHolder": "Nama pemilik rekening",
     "mrc.register.accountHolderPh": "Nama sesuai rekening",
     "mrc.register.bankHint":
-      "Hasil penjualan dicairkan ke rekening ini pada H+1, setelah komisi 10%.",
+      "Hasil penjualan dicairkan ke rekening ini pada H+1 pukul 09.00 WIB, setelah komisi 10%.",
     "mrc.register.submit": "Kirim pendaftaran",
     "mrc.register.sending": "Mengirim…",
     "mrc.register.errRequired":
@@ -388,7 +388,7 @@ export const merchantDict = {
     "mrc.saldo.empty": "Belum ada mutasi. Saldo akan terisi setelah order Saldo selesai (QRIS setelah pembayarannya terkonfirmasi); order Tunai yang selesai juga tercatat di sini sebagai dibayar tunai oleh driver.",
     "mrc.saldo.loadError": "Saldo belum bisa dimuat: {error}",
     "mrc.saldo.refresh": "Muat ulang",
-    "mrc.saldo.payoutNote": "Saldo bersih dicairkan otomatis ke rekening warungmu secara H+1 (hari berikutnya) — tidak perlu tombol tarik. Pencairan minimum Rp10.000; saldo di bawah itu tertahan sampai terkumpul cukup.",
+    "mrc.saldo.payoutNote": "Saldo bersih dicairkan otomatis ke rekening warungmu secara H+1 (hari berikutnya) pukul 09.00 WIB — tidak perlu tombol tarik. Pencairan minimum Rp10.000; saldo di bawah itu tertahan sampai terkumpul cukup.",
     "mrc.saldo.kindCredit": "Masuk saldo",
     "mrc.saldo.kindCash": "Dibayar tunai oleh driver",
     "mrc.saldo.kindDebit": "Saldo berkurang",
@@ -396,7 +396,7 @@ export const merchantDict = {
     "mrc.saldo.net": "Bersih untuk warung",
     // Batch E: pencairan H+1 + riwayat pencairan + statement harian
     // di /merchant/saldo. Rekening hanya tampil tersamar.
-    "mrc.payout.title": "Pencairan H+1",
+    "mrc.payout.title": "Pencairan H+1 · 09.00 WIB",
     "mrc.payout.scheduled": "Terjadwal cair (menunggu transfer)",
     "mrc.payout.available": "Tersedia, belum terjadwal",
     "mrc.payout.eligible": "Siap dicairkan berikutnya",
@@ -592,7 +592,7 @@ export const merchantDict = {
       "Of every completed order, Tinulung's commission is 10%. The rest belongs to your eatery.",
     "mrc.landing.terms.payoutTitle": "H+1 payout",
     "mrc.landing.terms.payoutText":
-      "Sales proceeds are paid out to your eatery's bank account on H+1 (the next day).",
+      "Sales proceeds are paid out to your eatery's bank account on H+1 (the next day) at 09:00 WIB.",
     "mrc.landing.terms.freeTitle": "Free registration, admin verification",
     "mrc.landing.terms.freeText":
       "There is no registration fee. Admin manually reviews the owner, eatery, and bank account details before the eatery is activated.",
@@ -642,7 +642,7 @@ export const merchantDict = {
     "mrc.register.accountHolder": "Account holder name",
     "mrc.register.accountHolderPh": "Name as on the account",
     "mrc.register.bankHint":
-      "Sales proceeds are paid out to this account on H+1, after the 10% commission.",
+      "Sales proceeds are paid out to this account on H+1 at 09:00 WIB, after the 10% commission.",
     "mrc.register.submit": "Submit registration",
     "mrc.register.sending": "Sending…",
     "mrc.register.errRequired":
@@ -954,7 +954,7 @@ export const merchantDict = {
     "mrc.saldo.empty": "No transactions yet. Your balance fills up after Saldo orders are completed (QRIS once its payment is confirmed); completed Cash orders are also listed here as paid in cash by the driver.",
     "mrc.saldo.loadError": "Balance can't be loaded yet: {error}",
     "mrc.saldo.refresh": "Refresh",
-    "mrc.saldo.payoutNote": "Your net balance is paid out automatically to your eatery's bank account on H+1 (the next day) — no withdraw button needed. The minimum payout is Rp10,000; balances below that are held until enough has accumulated.",
+    "mrc.saldo.payoutNote": "Your net balance is paid out automatically to your eatery's bank account on H+1 (the next day) at 09:00 WIB — no withdraw button needed. The minimum payout is Rp10,000; balances below that are held until enough has accumulated.",
     "mrc.saldo.kindCredit": "Added to balance",
     "mrc.saldo.kindCash": "Paid in cash by driver",
     "mrc.saldo.kindDebit": "Balance deducted",
@@ -962,7 +962,7 @@ export const merchantDict = {
     "mrc.saldo.net": "Net for your eatery",
     // Batch E: H+1 payout + payout history + daily statement on
     // /merchant/saldo. The bank account is only shown masked.
-    "mrc.payout.title": "H+1 payout",
+    "mrc.payout.title": "H+1 payout · 09:00 WIB",
     "mrc.payout.scheduled": "Scheduled (waiting for transfer)",
     "mrc.payout.available": "Available, not yet scheduled",
     "mrc.payout.eligible": "Ready for the next payout",

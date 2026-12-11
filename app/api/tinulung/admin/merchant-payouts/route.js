@@ -1,5 +1,5 @@
 // GET /api/tinulung/admin/merchant-payouts — admin only (Batch E).
-// Antrean pencairan otomatis merchant H+1: payout dibuat cron 04.00
+// Antrean pencairan otomatis merchant H+1: payout dibuat cron 09.00
 // WIB (atau generate manual), admin mentransfer manual ke rekening
 // snapshot lalu menandai PAID/FAILED lewat [id]/review.
 // ?status=PENDING|PAID|FAILED|ALL (bawaan PENDING).

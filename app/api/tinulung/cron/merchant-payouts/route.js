@@ -1,6 +1,6 @@
 // GET/POST /api/tinulung/cron/merchant-payouts — cron pencairan
 // otomatis merchant H+1 (Batch E, 11 Des 2026). Dijadwalkan eksternal
-// tiap hari 04.00 WIB (repo tidak punya vercel.json): membuat payout
+// tiap hari 09.00 WIB (repo tidak punya vercel.json): membuat payout
 // PENDING per merchant untuk periode s.d. kemarin (Asia/Jakarta)
 // bila saldo bersih belum terjadwal >= Rp10.000 kumulatif. Transfer
 // bank tetap manual oleh admin; cron ini hanya membuat antrean.

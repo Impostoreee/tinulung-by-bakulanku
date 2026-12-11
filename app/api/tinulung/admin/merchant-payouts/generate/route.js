@@ -1,6 +1,6 @@
 // POST /api/tinulung/admin/merchant-payouts/generate — admin only
 // (Batch E). Generate payout manual dengan logika yang sama persis
-// seperti cron harian (source MANUAL), mis. cron 04.00 WIB terlewat
+// seperti cron harian (source MANUAL), mis. cron 09.00 WIB terlewat
 // atau sesudah payout FAILED perlu dibuat ulang. Body opsional
 // { date: "YYYY-MM-DD" } = period_end; bawaan kemarin Asia/Jakarta
 // dan TIDAK boleh lebih dari kemarin (saldo hari ini belum final —

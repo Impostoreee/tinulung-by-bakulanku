@@ -19,7 +19,7 @@
 //   payouts: [masked, terbaru dulu],
 //   statement: { merchant_id, period_start_date, period_end_date,
 //     orders: [...], totals: {...}, payout } }
-// Pencairan berjalan otomatis H+1 pukul 04.00 WIB — tidak ada aksi
+// Pencairan berjalan otomatis H+1 pukul 09.00 WIB — tidak ada aksi
 // tarik saldo dari merchant di sini.
 import { ok, fail, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../lib/i18n/server";

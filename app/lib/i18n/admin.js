@@ -201,7 +201,7 @@ export const adminDict = {
     // Transfer bank manual di luar aplikasi; nomor rekening tampil
     // PENUH di sini (khusus admin), tersamar di portal merchant.
     "adm.mpay.title": "Pencairan Merchant",
-    "adm.mpay.lead": "Pencairan H+1 saldo bersih merchant ke rekening warung. Buat pencairan untuk periode yang sudah lewat, transfer manual di luar aplikasi, lalu tandai dibayar di sini. Minimum pencairan Rp10.000; saldo di bawah itu tertahan.",
+    "adm.mpay.lead": "Pencairan H+1 pukul 09.00 WIB saldo bersih merchant ke rekening warung. Buat pencairan untuk periode yang sudah lewat, transfer manual di luar aplikasi, lalu tandai dibayar di sini. Minimum pencairan Rp10.000; saldo di bawah itu tertahan.",
     "adm.mpay.apiDown": "Pencairan merchant belum bisa dimuat — layanan admin belum aktif.",
     "adm.mpay.loading": "Memuat pencairan…",
     "adm.mpay.empty": "Tidak ada pencairan dengan status ini.",
@@ -691,7 +691,7 @@ export const adminDict = {
     // Bank transfers are manual, outside the app; the full account
     // number shows here (admin only), masked in the merchant portal.
     "adm.mpay.title": "Merchant Payouts",
-    "adm.mpay.lead": "H+1 payout of merchants' net balance to the eatery's bank account. Generate payouts for the elapsed period, transfer manually outside the app, then mark paid here. Minimum payout Rp10,000; balances below that are held.",
+    "adm.mpay.lead": "H+1 payout at 09:00 WIB of merchants' net balance to the eatery's bank account. Generate payouts for the elapsed period, transfer manually outside the app, then mark paid here. Minimum payout Rp10,000; balances below that are held.",
     "adm.mpay.apiDown": "Merchant payouts could not be loaded — the admin service is not active.",
     "adm.mpay.loading": "Loading payouts…",
     "adm.mpay.empty": "No payouts with this status.",
