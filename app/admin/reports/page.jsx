@@ -7,9 +7,11 @@ import { tAdmin } from "../../lib/i18n/admin";
 
 // Admin — laporan / ekspor rekap (Andrea 11 Des 2026).
 // Ringkasan order + pendapatan per rentang tanggal (WIB, maks 90
-// hari), tabel harian, dan tombol unduh CSV. Biaya jasa aplikasi
-// tidak tampil sebagai angka karena tidak terpisah dari komisi
-// di ledger — ada catatan jujur di bawah ringkasan.
+// hari), tabel harian, dan tombol unduh CSV. Tanggal ditampilkan
+// DD/MM/YYYY (input teks + parsing) supaya tidak terbaca format
+// Amerika. Biaya jasa aplikasi tampil sebagai angka sejak
+// pembayaran Saldo mencatatnya sebagai entri ledger terpisah
+// (ref_type APP_FEE, Temuan 2, 11 Des 2026).
 // API:
 //   GET /admin/reports/summary?from=&to=
 //   GET /admin/reports/export?from=&to= (CSV, tautan biasa — sesi
@@ -22,6 +24,25 @@ function daysAgoWib(n) {
   return new Date(Date.now() + 7 * 3600 * 1000 - n * 86400000)
     .toISOString()
     .slice(0, 10);
+}
+
+// DD/MM/YYYY -> YYYY-MM-DD (null bila tidak valid / bukan tanggal
+// kalender yang benar). Dipakai supaya input tanggal selalu tampil
+// format Indonesia di semua browser (input type=date menampilkan
+// format lokal browser — di sebagian browser jadi MM/DD/YYYY).
+function toDisplay(iso) {
+  const [y, m, d] = String(iso).split("-");
+  return `${d}/${m}/${y}`;
+}
+
+function parseDisplay(s) {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(s).trim());
+  if (!m) return null;
+  const iso = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  const dt = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(dt.getTime()) && dt.toISOString().slice(0, 10) === iso
+    ? iso
+    : null;
 }
 
 export default function AdminReports() {
@@ -39,41 +60,60 @@ function rupiah(n) {
 function ReportsBody({ pin }) {
   const { lang } = useLanguage();
   const t = (key) => tAdmin(lang, key);
-  const [from, setFrom] = useState(() => daysAgoWib(29));
-  const [to, setTo] = useState(() => todayWib());
+  // Rentang yang dipakai ambil data (ISO, terakhir yang valid);
+  // teks input (DD/MM/YYYY) divalidasi dulu sebelum mengubahnya.
+  const [range, setRange] = useState(() => ({ from: daysAgoWib(29), to: todayWib() }));
+  const [fromText, setFromText] = useState(() => toDisplay(range.from));
+  const [toText, setToText] = useState(() => toDisplay(range.to));
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [apiDown, setApiDown] = useState(false);
   const [msg, setMsg] = useState("");
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (r) => {
     setLoading(true);
     setMsg("");
-    const r = await apiFetch(
-      `/admin/reports/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+    const res = await apiFetch(
+      `/admin/reports/summary?from=${encodeURIComponent(r.from)}&to=${encodeURIComponent(r.to)}`,
       { pin },
     );
     setLoading(false);
-    if (r.ok) {
-      setData(r.data);
+    if (res.ok) {
+      setData(res.data);
       setApiDown(false);
     } else {
       setApiDown(true);
       setMsg(
-        r.error === "unavailable"
+        res.error === "unavailable"
           ? t("adm.common.unavailable")
-          : String(r.error || ""),
+          : String(res.error || ""),
       );
     }
-  }, [pin, from, to]);
+  }, [pin]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    load(range);
+  }, [load, range]);
+
+  // Terapkan tanggal yang diketik setelah berhenti mengetik 400 ms;
+  // tanggal tidak valid hanya menampilkan pesan, data lama tetap tampil.
+  useEffect(() => {
+    const h = setTimeout(() => {
+      const f = parseDisplay(fromText);
+      const tIso = parseDisplay(toText);
+      if (!f || !tIso || f > tIso) {
+        setMsg(t("adm.rep.dateInvalid"));
+        return;
+      }
+      setMsg("");
+      setRange((prev) => (prev.from === f && prev.to === tIso ? prev : { from: f, to: tIso }));
+    }, 400);
+    return () => clearTimeout(h);
+  }, [fromText, toText]);
 
   const totals = data?.totals;
   const daily = Array.isArray(data?.daily) ? data.daily : [];
-  const exportHref = `/api/tinulung/admin/reports/export?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+  const exportHref = `/api/tinulung/admin/reports/export?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`;
 
   return (
     <div>
@@ -95,19 +135,21 @@ function ReportsBody({ pin }) {
         <div className="field" style={{ maxWidth: 200, marginBottom: 0 }}>
           <label>{t("adm.rep.from")}</label>
           <input
-            type="date"
-            value={from}
-            max={to}
-            onChange={(e) => setFrom(e.target.value)}
+            type="text"
+            inputMode="numeric"
+            value={fromText}
+            onChange={(e) => setFromText(e.target.value)}
+            placeholder="DD/MM/YYYY"
           />
         </div>
         <div className="field" style={{ maxWidth: 200, marginBottom: 0 }}>
           <label>{t("adm.rep.to")}</label>
           <input
-            type="date"
-            value={to}
-            min={from}
-            onChange={(e) => setTo(e.target.value)}
+            type="text"
+            inputMode="numeric"
+            value={toText}
+            onChange={(e) => setToText(e.target.value)}
+            placeholder="DD/MM/YYYY"
           />
         </div>
         <a className="btn" href={exportHref} download>
@@ -137,8 +179,12 @@ function ReportsBody({ pin }) {
               <strong>{rupiah(totals.driver_share)}</strong>
               <p>{t("adm.rep.driverShareNote")}</p>
             </div>
+            <div className="adm-kpi">
+              <small>{t("adm.rep.appFees")}</small>
+              <strong>{rupiah(totals.app_fees)}</strong>
+              <p>{t("adm.rep.appFeesNote")}</p>
+            </div>
           </div>
-          <p className="sheet-hint">{t("adm.rep.appFeeNote")}</p>
           {daily.length === 0 ? (
             <p className="lead">{t("adm.rep.empty")}</p>
           ) : (
@@ -150,6 +196,7 @@ function ReportsBody({ pin }) {
                   <th>{t("adm.rep.completed")}</th>
                   <th>{t("adm.rep.cancelled")}</th>
                   <th>{t("adm.rep.revenue")}</th>
+                  <th>{t("adm.rep.appFees")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -160,6 +207,7 @@ function ReportsBody({ pin }) {
                     <td>{d.completed}</td>
                     <td>{d.cancelled}</td>
                     <td>{rupiah(d.revenue)}</td>
+                    <td>{rupiah(d.app_fees)}</td>
                   </tr>
                 ))}
               </tbody>

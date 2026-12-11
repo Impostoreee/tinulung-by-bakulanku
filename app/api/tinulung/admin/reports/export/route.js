@@ -2,9 +2,9 @@
 // Unduh rekap harian sebagai CSV (text/csv, attachment).
 // ?from=YYYY-MM-DD&to=YYYY-MM-DD — aturan rentang sama seperti
 // /reports/summary (default 30 hari terakhir, maks 90 hari).
-// Baris per hari (tanggal, order, selesai, batal, pendapatan) +
-// baris TOTAL di akhir. app_fees tidak ada di CSV karena tidak
-// bisa dipisah bersih dari komisi di ledger (lihat summary).
+// Baris per hari (tanggal, order, selesai, batal, pendapatan,
+// biaya jasa) + baris TOTAL di akhir. Biaya jasa = entri APP_FEE
+// NET (lihat summary).
 import { fail, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
@@ -63,7 +63,8 @@ export async function GET(request) {
               COALESCE(o.orders, 0)::int AS orders,
               COALESCE(o.completed, 0)::int AS completed,
               COALESCE(o.cancelled, 0)::int AS cancelled,
-              COALESCE(p.revenue, 0)::bigint AS revenue
+              COALESCE(p.revenue, 0)::bigint AS revenue,
+              COALESCE(f.app_fees, 0)::bigint AS app_fees
          FROM generate_series($1::date, $2::date, interval '1 day') AS gs(d)
          LEFT JOIN (
            SELECT ${DAY_KEY} AS d, COUNT(*)::int AS orders,
@@ -79,14 +80,23 @@ export async function GET(request) {
             WHERE account = 'PLATFORM' AND ${DAY_KEY} BETWEEN $1 AND $2
             GROUP BY d
          ) p ON p.d = gs.d::date
+         LEFT JOIN (
+           SELECT ${DAY_KEY} AS d, SUM(credit - debit)::bigint AS app_fees
+             FROM tinulung_ledger_entries
+            WHERE account = 'PLATFORM'
+              AND (ref_type = 'APP_FEE' OR idempotency_key LIKE 'refund:%:appfee')
+              AND ${DAY_KEY} BETWEEN $1 AND $2
+            GROUP BY d
+         ) f ON f.d = gs.d::date
         ORDER BY gs.d`,
       [from, to],
     );
-    const lines = ["Tanggal,Order,Selesai,Batal,Pendapatan (Rp)"];
+    const lines = ["Tanggal,Order,Selesai,Batal,Pendapatan (Rp),Biaya jasa (Rp)"];
     let tOrders = 0;
     let tCompleted = 0;
     let tCancelled = 0;
     let tRevenue = 0;
+    let tAppFees = 0;
     for (const r of rows) {
       const date =
         r.date instanceof Date
@@ -96,13 +106,15 @@ export async function GET(request) {
       const completed = Number(r.completed) || 0;
       const cancelled = Number(r.cancelled) || 0;
       const revenue = Number(r.revenue) || 0;
+      const appFees = Number(r.app_fees) || 0;
       tOrders += orders;
       tCompleted += completed;
       tCancelled += cancelled;
       tRevenue += revenue;
-      lines.push(`${date},${orders},${completed},${cancelled},${revenue}`);
+      tAppFees += appFees;
+      lines.push(`${date},${orders},${completed},${cancelled},${revenue},${appFees}`);
     }
-    lines.push(`TOTAL,${tOrders},${tCompleted},${tCancelled},${tRevenue}`);
+    lines.push(`TOTAL,${tOrders},${tCompleted},${tCancelled},${tRevenue},${tAppFees}`);
     const csv = lines.join("\n") + "\n";
     return new Response(csv, {
       status: 200,

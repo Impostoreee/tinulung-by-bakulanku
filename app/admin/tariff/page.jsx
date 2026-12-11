@@ -105,15 +105,15 @@ function TariffBody({ pin }) {
             <div className="grid grid-3">
               <div className="field">
                 <label>{t("adm.tar.baseLabel")}</label>
-                <input type="number" min={0} step={100} value={row.base_fare ?? ""} onChange={(e) => setRow(s.id, "base_fare", e.target.value)} />
+                <input type="number" min={0} step={1} value={row.base_fare ?? ""} onChange={(e) => setRow(s.id, "base_fare", e.target.value)} />
               </div>
               <div className="field">
                 <label>{t("adm.tar.perKmLabel")}</label>
-                <input type="number" min={0} step={10} value={row.per_km_rate ?? ""} onChange={(e) => setRow(s.id, "per_km_rate", e.target.value)} />
+                <input type="number" min={0} step={1} value={row.per_km_rate ?? ""} onChange={(e) => setRow(s.id, "per_km_rate", e.target.value)} />
               </div>
               <div className="field">
                 <label>{t("adm.tar.minLabel")}</label>
-                <input type="number" min={0} step={100} value={row.minimum_fare ?? ""} onChange={(e) => setRow(s.id, "minimum_fare", e.target.value)} placeholder={t("adm.tar.minPlaceholder")} />
+                <input type="number" min={0} step={1} value={row.minimum_fare ?? ""} onChange={(e) => setRow(s.id, "minimum_fare", e.target.value)} placeholder={t("adm.tar.minPlaceholder")} />
               </div>
             </div>
             <p>{t("adm.tar.surge")} <strong>{t("adm.tar.surgeValue")}</strong> · {t("adm.tar.commission")} <strong>{s.commission ?? 5}%</strong></p>

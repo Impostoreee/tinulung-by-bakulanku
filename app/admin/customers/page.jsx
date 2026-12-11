@@ -32,14 +32,17 @@ function CustomersBody({ pin }) {
   const [search, setSearch] = useState("");
   const [queryText, setQueryText] = useState("");
 
+  // Muat daftar; indikator loading penuh HANYA saat muat pertama
+  // kali — saat mengetik/mencari, daftar lama tetap tampil supaya
+  // tidak berkedip (Temuan 6, 11 Des 2026).
   const load = useCallback(
-    async (q) => {
-      setLoading(true);
+    async (q, initial = false) => {
+      if (initial) setLoading(true);
       const r = await apiFetch(
         `/admin/customers?search=${encodeURIComponent(q || "")}`,
         { pin },
       );
-      setLoading(false);
+      if (initial) setLoading(false);
       if (r.ok) {
         setCustomers(Array.isArray(r.data?.customers) ? r.data.customers : []);
         setTotal(Number(r.data?.pagination?.total) || 0);
@@ -50,7 +53,7 @@ function CustomersBody({ pin }) {
   );
 
   useEffect(() => {
-    load("");
+    load("", true);
   }, [load]);
 
   // Pencarian jalan setelah pengguna berhenti mengetik 400 ms.

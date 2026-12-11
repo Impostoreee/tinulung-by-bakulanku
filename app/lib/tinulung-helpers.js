@@ -285,6 +285,21 @@ export function serializeChatMessage(row, orderId) {
   return out;
 }
 
+// Biaya jasa aplikasi satu order (Rp) — dipakai wallet/pay saat bayar
+// dan cancelOrderInTx saat refund, supaya keduanya memakai angka yang
+// sama persis: snapshot.app_fee bila ada, fallback APP_FEE bila total
+// ada, dibatasi 0..total. (serializeOrder memakai rumus yang sama
+// untuk tampilan; helper ini versi numerik untuk ledger.)
+export function orderAppFee(order) {
+  if (!order) return 0;
+  const total = Number(order.total_fare) || 0;
+  if (total <= 0) return 0;
+  const snap = parseSnapshot(order);
+  const fromSnap = snap?.app_fee != null ? Number(snap.app_fee) : null;
+  const fee = fromSnap != null && Number.isFinite(fromSnap) ? fromSnap : APP_FEE;
+  return Math.max(0, Math.min(fee, total));
+}
+
 export function serializeOrder(row, { admin = false, driverLocation = null, photos = null, driverPhoto = false } = {}) {
   if (!row) return null;
   const snap = parseSnapshot(row);
@@ -584,6 +599,10 @@ export async function cancelOrderInTx(client, order, actor) {
         totalFare: total,
         commissionPct,
       });
+      // Pembayaran mencatat bagian Tinulung dalam DUA entri (komisi +
+      // biaya jasa, Temuan 2, 11 Des 2026) — refund membalikkan
+      // keduanya supaya saldo platform kembali benar. Jumlah
+      // keduanya = platformShare, sama seperti sebelum pemisahan.
       const credit = await insertLedger(client, {
         account: `CUSTOMER_WALLET:${order.customer_id}`,
         ref_type: "REFUND",
@@ -604,17 +623,29 @@ export async function cancelOrderInTx(client, order, actor) {
             description: `Refund pembatalan order ${order.id}`,
           });
         }
+        const appFee = orderAppFee(order);
+        const commissionPart = platformShare - appFee;
         await insertLedger(client, {
           account: "PLATFORM",
           ref_type: "REFUND",
           ref_id: order.id,
-          // Cerminan pembayaran: bila saat bayar bagian Tinulung
+          // Cerminan pembayaran: bila saat bayar bagian komisi
           // negatif (subsidi voucher, dicatat sebagai debit), refund
           // membaliknya sebagai kredit sebesar nilai mutlaknya.
-          ...(platformShare >= 0 ? { debit: platformShare } : { credit: -platformShare }),
+          ...(commissionPart >= 0 ? { debit: commissionPart } : { credit: -commissionPart }),
           idempotency_key: `refund:${order.id}:platform`,
           description: `Refund pembatalan order ${order.id}`,
         });
+        if (appFee > 0) {
+          await insertLedger(client, {
+            account: "PLATFORM",
+            ref_type: "REFUND",
+            ref_id: order.id,
+            debit: appFee,
+            idempotency_key: `refund:${order.id}:appfee`,
+            description: `Refund biaya jasa aplikasi order ${order.id}`,
+          });
+        }
         refunded = true;
       } else {
         refunded = true; // refund sudah pernah dicatat (replay)

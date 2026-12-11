@@ -105,7 +105,7 @@ function OrdersBody({ pin }) {
           <option value="ALL">{t("adm.ord.filter.all")}</option>
         </select>
       </div>
-      {loading && <p>{t("adm.ord.loading")}</p>}
+      {loading && <p>{isHistory ? t("adm.ord.loadingHistory") : t("adm.ord.loading")}</p>}
       {apiDown && <p className="sheet-hint">{t("adm.ord.apiDown")}</p>}
       {!loading && !apiDown && orders.length === 0 && <p>{isHistory ? t("adm.ord.emptyHistory") : t("adm.ord.empty")}</p>}
       {orders.map((o) => (

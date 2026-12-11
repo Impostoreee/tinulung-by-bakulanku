@@ -3,9 +3,12 @@
 //   - debit  CUSTOMER_WALLET:<customer_id>  sebesar total_fare
 //   - credit DRIVER_PAYABLE:<driver_id>      (100 - komisi)% tarif penuh
 //     sebelum diskon voucher (dibulatkan)
-//   - credit PLATFORM                        komisi% (sisa, tanpa selisih Rp1);
+//   - credit PLATFORM                        komisi% (sisa, tanpa selisih Rp1),
 //     bila diskon voucher membuat sisa ini negatif (subsidi Tinulung),
-//     dicatat sebagai debit PLATFORM sebesar nilai mutlaknya.
+//     dicatat sebagai debit PLATFORM sebesar nilai mutlaknya;
+//     ditambah entri terpisah ref_type APP_FEE sebesar biaya jasa
+//     (Temuan 2, 11 Des 2026) supaya laporan bisa menampilkan
+//     biaya jasa — total PLATFORM tidak berubah.
 // Komisi mengikuti layanan: 5% biasa, 10% T-Delivere besar
 // (Pickup/Box/Van/Engkel/CDD/Fuso, Andrea 11 Des 2026).
 // Bagi hasil dari tarif penuh sebelum diskon voucher; Tinulung
@@ -14,7 +17,7 @@
 // Idempotency: pay:<order_id> — 1 ride = 1 payment; replay mengembalikan
 // hasil yang sama tanpa memotong dua kali.
 // Respons TIDAK menyertakan bagi hasil driver (disembunyikan dari pelanggan).
-import { ok, fail, readJson, ledgerBalance, insertLedger, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
+import { ok, fail, readJson, ledgerBalance, insertLedger, orderAppFee, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
 import { getCommissionPercent, resolveServiceKey, splitDriverShare, orderFullFare } from "../../../../lib/tinulung-fare.js";
 import { getServerLang } from "../../../../lib/i18n/server";
 import { serverErr } from "../../../../lib/i18n/server-errors";
@@ -85,6 +88,10 @@ export async function POST(request) {
         totalFare: total,
         commissionPct,
       });
+      // Bagian Tinulung = komisi + biaya jasa aplikasi; keduanya
+      // dicatat sebagai entri PLATFORM terpisah (lihat bawah).
+      const appFee = orderAppFee(order);
+      const commissionPart = platformShare - appFee;
       await insertLedger(client, {
         account: `CUSTOMER_WALLET:${order.customer_id}`,
         ref_type: "PAYMENT",
@@ -105,12 +112,27 @@ export async function POST(request) {
         account: "PLATFORM",
         ref_type: "PAYMENT",
         ref_id: order.id,
-        // Bagian Tinulung bisa negatif (subsidi voucher) — dicatat
-        // sebagai debit supaya tidak ada entri kredit negatif.
-        ...(platformShare >= 0 ? { credit: platformShare } : { debit: -platformShare }),
+        // Bagian Tinulung dipisah DUA entri supaya laporan bisa
+        // menampilkan biaya jasa aplikasi (Temuan 2, 11 Des 2026):
+        // komisi (platformShare − appFee) + biaya jasa (APP_FEE).
+        // Total PLATFORM tidak berubah; bagi hasil driver dan
+        // potongan pelanggan juga tidak berubah. Komisi bisa
+        // negatif (subsidi voucher) — dicatat sebagai debit supaya
+        // tidak ada entri kredit negatif.
+        ...(commissionPart >= 0 ? { credit: commissionPart } : { debit: -commissionPart }),
         idempotency_key: `pay:${order.id}:platform`,
         description: `Komisi platform order ${order.id}`,
       });
+      if (appFee > 0) {
+        await insertLedger(client, {
+          account: "PLATFORM",
+          ref_type: "APP_FEE",
+          ref_id: order.id,
+          credit: appFee,
+          idempotency_key: `pay:${order.id}:appfee`,
+          description: `Biaya jasa aplikasi order ${order.id}`,
+        });
+      }
       return {
         data: {
           order_id: order.id,

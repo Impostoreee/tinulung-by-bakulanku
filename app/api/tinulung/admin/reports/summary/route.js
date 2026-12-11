@@ -9,10 +9,13 @@
 //   revenue_platform = PLATFORM net (SUM credit-debit akun PLATFORM),
 //     sama seperti overview.
 //   driver_share = SUM credit akun DRIVER_PAYABLE:* ref_type PAYMENT.
-//   app_fees = 0 — biaya jasa aplikasi Rp2.000/order TIDAK terpisah
-//     dari komisi di ledger (platform credit = komisi + biaya jasa
-//     dalam satu entri), jadi tidak bisa dihitung bersih dari ledger.
-//     Angka ini sengaja 0, bukan karangan.
+//   app_fees = biaya jasa aplikasi NET pada rentang (SUM credit-debit
+//     akun PLATFORM ref_type APP_FEE, dikurangi pembalikan refund
+//     idempotency refund:<id>:appfee). Sejak 11 Des 2026 pembayaran
+//     Saldo mencatat biaya jasa sebagai entri PLATFORM terpisah
+//     (ref_type APP_FEE), jadi angka ini bisa dihitung bersih;
+//     order yang dibayar SEBELUM pemisahan tidak punya entri APP_FEE
+//     (biaya jasanya tetap tercampur di komisi lama).
 import { ok, fail, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
@@ -66,7 +69,7 @@ export async function GET(request) {
   }
   const { from, to } = range;
   try {
-    const [ordersRes, platformRes, driverRes, dailyRes] = await Promise.all([
+    const [ordersRes, platformRes, driverRes, appFeesRes, dailyRes] = await Promise.all([
       query(
         `SELECT COUNT(*)::int AS orders,
                 COUNT(*) FILTER (WHERE status = 'COMPLETED')::int AS completed,
@@ -88,12 +91,23 @@ export async function GET(request) {
             AND ${DAY_KEY} BETWEEN $1 AND $2`,
         [from, to],
       ),
+      // Biaya jasa NET: kredit APP_FEE dikurangi pembalikan refund
+      // (entri REFUND dengan idempotency refund:<id>:appfee).
+      query(
+        `SELECT COALESCE(SUM(credit - debit), 0)::bigint AS app_fees
+           FROM tinulung_ledger_entries
+          WHERE account = 'PLATFORM'
+            AND (ref_type = 'APP_FEE' OR idempotency_key LIKE 'refund:%:appfee')
+            AND ${DAY_KEY} BETWEEN $1 AND $2`,
+        [from, to],
+      ),
       query(
         `SELECT gs.d::date AS date,
                 COALESCE(o.orders, 0)::int AS orders,
                 COALESCE(o.completed, 0)::int AS completed,
                 COALESCE(o.cancelled, 0)::int AS cancelled,
-                COALESCE(p.revenue, 0)::bigint AS revenue
+                COALESCE(p.revenue, 0)::bigint AS revenue,
+                COALESCE(f.app_fees, 0)::bigint AS app_fees
            FROM generate_series($1::date, $2::date, interval '1 day') AS gs(d)
            LEFT JOIN (
              SELECT ${DAY_KEY} AS d, COUNT(*)::int AS orders,
@@ -109,6 +123,14 @@ export async function GET(request) {
               WHERE account = 'PLATFORM' AND ${DAY_KEY} BETWEEN $1 AND $2
               GROUP BY d
            ) p ON p.d = gs.d::date
+           LEFT JOIN (
+             SELECT ${DAY_KEY} AS d, SUM(credit - debit)::bigint AS app_fees
+               FROM tinulung_ledger_entries
+              WHERE account = 'PLATFORM'
+                AND (ref_type = 'APP_FEE' OR idempotency_key LIKE 'refund:%:appfee')
+                AND ${DAY_KEY} BETWEEN $1 AND $2
+              GROUP BY d
+           ) f ON f.d = gs.d::date
           ORDER BY gs.d`,
         [from, to],
       ),
@@ -123,9 +145,7 @@ export async function GET(request) {
         cancelled: Number(o.cancelled) || 0,
         revenue_platform: Number(platformRes.rows[0]?.revenue) || 0,
         driver_share: Number(driverRes.rows[0]?.driver_share) || 0,
-        // Biaya jasa TIDAK terpisah dari komisi di ledger (lihat
-        // catatan di atas) — 0 yang jujur, bukan karangan.
-        app_fees: 0,
+        app_fees: Number(appFeesRes.rows[0]?.app_fees) || 0,
       },
       daily: dailyRes.rows.map((r) => ({
         date:
@@ -136,6 +156,7 @@ export async function GET(request) {
         completed: Number(r.completed) || 0,
         cancelled: Number(r.cancelled) || 0,
         revenue: Number(r.revenue) || 0,
+        app_fees: Number(r.app_fees) || 0,
       })),
     });
   } catch (err) {

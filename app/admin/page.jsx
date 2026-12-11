@@ -44,10 +44,13 @@ function OverviewBody({ pin }) {
   const [counts, setCounts] = useState({ live: null, pending: null, sos: null });
   const [loading, setLoading] = useState(true);
   const [apiDown, setApiDown] = useState(false);
+  // Periode grafik + angka N-hari: 7 atau 30 hari (Temuan 5, 11 Des 2026).
+  const [days, setDays] = useState(7);
 
   useEffect(() => {
     let cancelled = false;
-    apiFetch("/admin/overview", { pin }).then((r) => {
+    setLoading(true);
+    apiFetch(`/admin/overview?days=${days}`, { pin }).then((r) => {
       if (cancelled) return;
       if (r.ok) {
         setOv(r.data || null);
@@ -74,7 +77,7 @@ function OverviewBody({ pin }) {
       });
     });
     return () => { cancelled = true; };
-  }, [pin]);
+  }, [pin, days]);
 
   const live = ov ? ov.orders_active : counts.live;
   const pending = ov ? ov.drivers?.pending_verification : counts.pending;
@@ -95,7 +98,8 @@ function OverviewBody({ pin }) {
       const pct = ((revToday - revYesterday) / revYesterday) * 100;
       trend = { up: pct >= 0, text: `${pct >= 0 ? "+" : ""}${Math.round(pct)}% ${t("adm.ov.vsYesterday")}` };
     } else if (revToday > 0) trend = { up: true, text: t("adm.ov.trendNew") };
-    else trend = { up: null, text: "—" };
+    // Keduanya 0: "—" saja membingungkan — beri penjelasan singkat.
+    else trend = { up: null, text: "—", note: t("adm.ov.trendNoData") };
   }
 
   const donutSegments = ov ? [
@@ -111,7 +115,7 @@ function OverviewBody({ pin }) {
     { href: "/admin/sos", tone: "red", icon: "shield", label: t("adm.ov.sosTitle"), value: sos ?? "—", danger: !!sos },
     { href: "/admin/orders", tone: "teal", icon: "clock", label: t("adm.ov.todayTitle"), value: todayTotal ?? "—" },
     { href: "/admin/drivers", tone: "green", icon: "users", label: t("adm.ov.onlineTitle"), value: ov ? (ov.drivers?.online ?? "—") : "—" },
-    { href: null, tone: "purple", icon: "wallet", label: t("adm.ov.todayRevenue"), value: revToday != null ? rpCompact(revToday) : "—" },
+    { href: "/admin/reports", tone: "purple", icon: "wallet", label: t("adm.ov.todayRevenue"), value: revToday != null ? rpCompact(revToday) : "—" },
   ];
 
   return (
@@ -123,6 +127,13 @@ function OverviewBody({ pin }) {
             ? `${t("adm.ov.updated")} ${new Date(ov.generated_at).toLocaleString(locale)} (WIB)`
             : t("adm.ov.lead")}
         </p>
+        <div className="field" style={{ maxWidth: 180, marginTop: 8, marginBottom: 0 }}>
+          <label>{t("adm.ov.periodLabel")}</label>
+          <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
+            <option value={7}>{t("adm.ov.chartNDays").replace("{days}", "7")}</option>
+            <option value={30}>{t("adm.ov.chartNDays").replace("{days}", "30")}</option>
+          </select>
+        </div>
       </div>
       {loading && <p>{t("adm.ov.loading")}</p>}
       {apiDown && <p className="sheet-hint">{t("adm.ov.apiDown")}</p>}
@@ -150,7 +161,7 @@ function OverviewBody({ pin }) {
               <h3>{t("adm.ov.revTitle")}</h3>
               <p className="adm-panel-sub">{t("adm.ov.revSub")}</p>
             </div>
-            <span className="adm-chip">{t("adm.ov.chart7days")}</span>
+            <span className="adm-chip">{t("adm.ov.chartNDays").replace("{days}", String(days))}</span>
           </div>
           <div className="adm-rev-body">
             <div className="adm-rev-chart">
@@ -169,7 +180,7 @@ function OverviewBody({ pin }) {
                 <strong>{revToday != null ? rupiah(revToday) : "—"}</strong>
               </p>
               <p className="adm-rev-legend">
-                <span className="adm-dot" style={{ background: "#49BEFF" }} /> {t("adm.ov.revOrders7")}
+                <span className="adm-dot" style={{ background: "#49BEFF" }} /> {t("adm.ov.revOrders7").replace("{days}", String(days))}
                 <strong>{orders7}</strong>
               </p>
               <Link href="/admin/orders" className="adm-btn-primary">{t("adm.ov.revFull")}</Link>
@@ -207,6 +218,9 @@ function OverviewBody({ pin }) {
             {trend && (
               <p className={`adm-trend${trend.up === false ? " adm-trend--down" : ""}`}>
                 {trend.up === true ? "↗" : trend.up === false ? "↘" : ""} {trend.text}
+                {trend.note ? (
+                  <span style={{ fontSize: "0.85rem", color: "var(--muted)" }}> · {trend.note}</span>
+                ) : null}
               </p>
             )}
             <Sparkline daily={daily} emptyLabel={t("adm.ov.chartEmpty")} />
@@ -217,8 +231,8 @@ function OverviewBody({ pin }) {
       {ov && (
         <div className="adm-panel">
           <div className="adm-panel-head">
-            <h3>{t("adm.ov.chartOrdersTitle")}</h3>
-            <span className="adm-chip">{t("adm.ov.chart7days")}</span>
+            <h3>{t("adm.ov.chartOrdersTitle").replace("{days}", String(days))}</h3>
+            <span className="adm-chip">{t("adm.ov.chartNDays").replace("{days}", String(days))}</span>
           </div>
           <p className="adm-big">{orders7} <small style={{ fontSize: "1rem", fontWeight: 600, color: "var(--muted)" }}>{t("adm.ov.chartOrdersSuffix")}</small></p>
           <OrdersBarChart daily={daily} locale={locale} emptyLabel={t("adm.ov.chartEmpty")} />
