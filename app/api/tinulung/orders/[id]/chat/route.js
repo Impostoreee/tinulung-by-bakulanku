@@ -116,50 +116,52 @@ export async function POST(request, context) {
   const auth = await requireCustomerOrDriver(request);
   if (auth.error) return auth.error;
   const { id } = await context.params;
-  const contentType = request.headers.get("content-type") || "";
-  const isMultipart = contentType.includes("multipart/form-data");
-  let message = "";
-  let file = null;
-  if (isMultipart) {
-    let form;
-    try {
-      form = await request.formData();
-    } catch {
-      return fail(serverErr(lang, "srv.chat.empty_message"), 400, "INVALID_BODY");
-    }
-    message = String(form.get("message") ?? "").trim();
-    const f = form.get("file");
-    if (f && typeof f !== "string" && typeof f.arrayBuffer === "function") file = f;
-  } else {
-    const body = await readJson(request);
-    message = String(body.message ?? "").trim();
-  }
-  if (message.length > 2000) return fail(serverErr(lang, "srv.chat.message_too_long"), 400, "INVALID_BODY");
-  if (!message && !file) return fail(serverErr(lang, "srv.chat.empty_message"), 400, "INVALID_BODY");
-  // Validasi lampiran sebelum menyentuh DB (jenis + ukuran).
-  let attachmentMeta = null;
-  let buffer = null;
-  if (file) {
-    const check = validateChatAttachmentFile({
-      fileName: file.name,
-      mimeType: file.type,
-      sizeBytes: file.size,
-    });
-    if (!check.ok) return fail(serverErrForMessage(lang, check.error), 400, "INVALID_FILE");
-    attachmentMeta = {
-      type: String(file.type || "").startsWith("image/") ? "image" : "file",
-      name: file.name,
-      mime: file.type,
-      size: file.size,
-    };
-    buffer = Buffer.from(await file.arrayBuffer());
-  }
   try {
     const authz = await authorize(request, id, lang);
     if (authz.error) return authz.error;
     const { order, sender } = authz;
     if (!CHAT_ACTIVE_STATUSES.includes(order.status)) {
       return fail(serverErr(lang, "srv.chat.closed", { statuses: CHAT_ACTIVE_STATUSES.join("/"), status: order.status }), 409, "CHAT_CLOSED");
+    }
+    // Baru baca isi body setelah otorisasi (pola route foto): JSON
+    // untuk teks saja, multipart untuk teks + lampiran / lampiran saja.
+    const contentType = request.headers.get("content-type") || "";
+    const isMultipart = contentType.includes("multipart/form-data");
+    let message = "";
+    let file = null;
+    if (isMultipart) {
+      let form;
+      try {
+        form = await request.formData();
+      } catch {
+        return fail(serverErr(lang, "srv.chat.empty_message"), 400, "INVALID_BODY");
+      }
+      message = String(form.get("message") ?? "").trim();
+      const f = form.get("file");
+      if (f && typeof f !== "string" && typeof f.arrayBuffer === "function") file = f;
+    } else {
+      const body = await readJson(request);
+      message = String(body.message ?? "").trim();
+    }
+    if (message.length > 2000) return fail(serverErr(lang, "srv.chat.message_too_long"), 400, "INVALID_BODY");
+    if (!message && !file) return fail(serverErr(lang, "srv.chat.empty_message"), 400, "INVALID_BODY");
+    // Validasi lampiran sebelum menyentuh DB (jenis + ukuran).
+    let attachmentMeta = null;
+    let buffer = null;
+    if (file) {
+      const check = validateChatAttachmentFile({
+        fileName: file.name,
+        mimeType: file.type,
+        sizeBytes: file.size,
+      });
+      if (!check.ok) return fail(serverErrForMessage(lang, check.error), 400, "INVALID_FILE");
+      attachmentMeta = {
+        type: String(file.type || "").startsWith("image/") ? "image" : "file",
+        name: file.name,
+        mime: file.type,
+        size: file.size,
+      };
+      buffer = Buffer.from(await file.arrayBuffer());
     }
     const receiverId = sender.role === "CUSTOMER" ? order.driver_id : order.customer_id;
     const saved = await withTransaction(async (client) => {
