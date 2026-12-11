@@ -222,11 +222,19 @@ export async function routeVia(points) {
   if (!isTomTomConfigured()) return null;
   if (!points || points.length < 2) return null;
   const locations = points.map((p) => `${p.lat},${p.lon}`).join(":");
+  // avoid=tollRoads (Andrea 11 Des 09:25 WIB): tarif Tinulung TIDAK
+  // termasuk biaya tol, jadi jarak + garis rute dihitung dari rute
+  // NON-TOL. Sebelumnya rute keluar kota otomatis diarahkan TomTom
+  // lewat tol (paling cepat), padahal tolnya tidak tertagih ke
+  // pelanggan. Rute non-tol biasanya lebih panjang beberapa % — tarif
+  // antarkota bisa sedikit naik, tapi itu jarak yang benar-benar
+  // ditempuh driver tanpa tol.
   const params = new URLSearchParams({
     key: tomtomApiKey(),
     travelMode: "car",
     traffic: "false",
     routeType: "fastest",
+    avoid: "tollRoads",
   });
   const data = await fetchJson(
     `https://api.tomtom.com/routing/1/calculateRoute/${locations}/json?${params}`
