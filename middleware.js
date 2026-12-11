@@ -65,6 +65,7 @@ import { NextResponse } from "next/server";
 // yang sudah masuk (cookie sesi ada) tidak dialihkan saat
 // membuka /beranda atau rute lain.
 const PUBLIC_EXACT = [
+  "/",
   "/masuk",
   "/daftar",
   "/dashboard/masuk",
