@@ -618,13 +618,6 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     (p) => promoAppliesToService(p, svcId) && promoMeetsMinOrder(p, total),
   );
   const applicablePromoCount = applicablePromos.length;
-  // Banner voucher: HANYA bila ada voucher layak menurut logika
-  // yang ada (layanan cocok + minimal order, gerbang pill lama);
-  // teks = voucher paling hemat yang layak, kelayakan akhir tetap
-  // server. Tidak layak -> banner tidak tampil.
-  const bestApplicablePromo = applicablePromos
-    .map((p) => ({ promo: p, discount: calculateDiscount(p, total).discount }))
-    .sort((a, b) => b.discount - a.discount)[0] || null;
   // Total tombol Pesan persis yang ditagih (biaya jasa + diskon +
   // makanan T-Food; perkiraan barang tidak termasuk, seperti
   // sebelumnya). Poin tampil = floor(total/1000), 0 disembunyikan.
@@ -1935,41 +1928,30 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             {pay === "Saldo Bakulanku" && (
               <p className="sheet-hint" role="note">{t("order.payBalanceNote")}</p>
             )}
-            {/* Banner biru muda hanya bila voucher layak + layanan
-                bisa dipesan; terpakai -> teks + lepas, belum ->
-                paling hemat yang layak (ketuk = sheet voucher). */}
-            {bestApplicablePromo && !selectedUnavailable && (
+            {/* Banner voucher yang belum terpakai DIHAPUS (Andrea
+                11 Des 18:49 WIB): keterangan voucher cukup satu,
+                yaitu sel "Voucher" di atas yang membuka sheet
+                pilihan. Baris ini hanya tampil bila voucher SUDAH
+                terpakai, sebagai status + satu-satunya tombol
+                melepas voucher. */}
+            {promoAppliesNow && !selectedUnavailable && (
               <div className="pv-row">
-                {promoAppliesNow ? (
-                  <div className="pv-applied wz-voucher-banner" role="status">
-                    <span className="pv-applied-icon" aria-hidden="true">
-                      <ServiceIcon name="percent" size={18} />
-                    </span>
-                    <span className="pv-applied-text">
-                      {t("order.voucherApplied").replace("{title}", promoTitle(appliedPromo)).replace("{amount}", rupiah(promoDiscount))}
-                    </span>
-                    <button
-                      type="button"
-                      className="pv-remove"
-                      aria-label={t("order.voucherRemove")}
-                      onClick={() => { setPromoId(null); setPromoNote(""); }}
-                    >
-                      ✕
-                    </button>
-                  </div>
-                ) : (
-                  <button type="button" className="pv-pill wz-voucher-banner" onClick={openPromoSheet}>
-                    <span className="pv-pill-icon" aria-hidden="true">
-                      <ServiceIcon name="percent" size={18} />
-                    </span>
-                    <span className="pv-pill-text">
-                      {t("order.voucherBanner").replace("{title}", promoTitle(bestApplicablePromo.promo)).replace("{amount}", rupiah(bestApplicablePromo.discount))}
-                    </span>
-                    <span className="pv-pill-chev" aria-hidden="true">
-                      <ServiceIcon name="chevron" size={18} />
-                    </span>
+                <div className="pv-applied wz-voucher-banner" role="status">
+                  <span className="pv-applied-icon" aria-hidden="true">
+                    <ServiceIcon name="percent" size={18} />
+                  </span>
+                  <span className="pv-applied-text">
+                    {t("order.voucherApplied").replace("{title}", promoTitle(appliedPromo)).replace("{amount}", rupiah(promoDiscount))}
+                  </span>
+                  <button
+                    type="button"
+                    className="pv-remove"
+                    aria-label={t("order.voucherRemove")}
+                    onClick={() => { setPromoId(null); setPromoNote(""); }}
+                  >
+                    ✕
                   </button>
-                )}
+                </div>
               </div>
             )}
           </div>
