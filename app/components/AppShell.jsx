@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Sidebar from "./Sidebar";
@@ -25,22 +26,36 @@ const BARE_ROUTES = ["/masuk", "/daftar", "/dashboard/masuk", "/dashboard/daftar
 function AppShellInner({ nav, driverHost, children }) {
   const pathname = usePathname();
   const { t } = useLanguage();
+  const isDriver =
+    driverHost || pathname === "/driver" || pathname.startsWith("/driver/");
+  const isDriverLanding =
+    (driverHost && pathname === "/") || pathname === "/driver";
+  const isDriverDashboard =
+    (driverHost && pathname === "/dashboard") ||
+    pathname === "/driver/dashboard";
+  // Kunci karet Safari di portal driver (Andrea 11 Des 2026): halaman
+  // layar penuh (landing + dashboard) ditandai drv-locked — body
+  // fixed + overflow hidden, jadi halaman tidak bisa digerakkan
+  // naik-turun; area gulir di dalamnya tetap jalan (lihat
+  // app/features.css). Halaman masuk/daftar/dokumen ditandai
+  // drv-scroll — main.content jadi satu-satunya area gulir.
+  useEffect(() => {
+    const root = document.documentElement;
+    const locked = isDriver && (isDriverLanding || isDriverDashboard);
+    const scroll = isDriver && !locked;
+    root.classList.toggle("drv-locked", locked);
+    root.classList.toggle("drv-scroll", scroll);
+    return () => { root.classList.remove("drv-locked", "drv-scroll"); };
+  }, [isDriver, isDriverLanding, isDriverDashboard]);
   if (BARE_ROUTES.includes(pathname)) {
     return <main className="content content-auth">{children}</main>;
   }
-  const isDriver =
-    driverHost || pathname === "/driver" || pathname.startsWith("/driver/");
   if (isDriver) {
     // Beranda portal driver (Andrea, 11 Des 2026): HANYA kartu
     // sambutan, layar penuh — tanpa pembungkus .content supaya
     // hero 100dvh benar-benar selebar + setinggi layar.
     // Dashboard driver (Andrea, 11 Des 2026): home gaya Grab —
     // peta full-screen, jadi tanpa .content juga.
-    const isDriverLanding =
-      (driverHost && pathname === "/") || pathname === "/driver";
-    const isDriverDashboard =
-      (driverHost && pathname === "/dashboard") ||
-      pathname === "/driver/dashboard";
     if (isDriverLanding || isDriverDashboard) return <>{children}</>;
     return <main className="content">{children}</main>;
   }

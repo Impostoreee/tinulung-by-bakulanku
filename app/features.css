@@ -1148,3 +1148,35 @@ a.adm-btn-primary:hover { background: #4A6FE0; color: #fff; text-decoration: non
 .drv-account-row span:first-child { color: var(--muted); }
 .drv-account-row span:last-child { text-align: right; font-weight: 600; word-break: break-all; }
 .drv-account-danger { color: #c0392b; font-weight: 700; }
+/* Kode QR driver (Andrea 11 Des 2026). */
+.drv-qr-card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 1.25rem 1rem; text-align: center; }
+.drv-qr-img { width: 220px; height: 220px; max-width: 100%; image-rendering: pixelated; }
+.drv-qr-value { font-family: ui-monospace, monospace; font-size: 0.8rem; color: var(--muted); word-break: break-all; margin: 0.75rem 0 0; }
+.drv-qr-note { font-size: 0.9rem; color: var(--muted); margin: 0.75rem 0 0; }
+/* Draf Perjanjian Kemitraan (Andrea 11 Des 2026) — teks draf, bukan dokumen hukum final. */
+.drv-draft-badge { display: inline-block; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; border-radius: 999px; padding: 0.35rem 0.75rem; font-size: 0.85rem; font-weight: 700; margin: 0 0 0.5rem; }
+.drv-agreement { font-size: 0.95rem; line-height: 1.6; }
+.drv-agreement h3 { font-size: 1rem; margin: 1.25rem 0 0.25rem; }
+.drv-agreement p { margin: 0.25rem 0 0; }
+/* FAQ Bantuan Driver (Andrea 11 Des 2026). */
+.drv-help-item { border-bottom: 1px solid var(--line); }
+.drv-help-q { display: flex; justify-content: space-between; gap: 0.75rem; width: 100%; text-align: left; background: none; border: 0; padding: 0.9rem 0.25rem; font: inherit; font-size: 0.95rem; font-weight: 700; color: var(--ink); cursor: pointer; }
+.drv-help-q span:last-child { flex: none; color: var(--muted); }
+.drv-help-a { margin: 0 0 0.9rem; font-size: 0.95rem; line-height: 1.6; color: #374151; }
+/* Kunci karet Safari di portal driver (Andrea 11 Des 2026).
+   globals.css sudah punya overscroll-behavior:none di html/body,
+   tapi halaman layar penuh masih bisa bergerak: konten hero
+   (minHeight 100dvh) bisa lebih tinggi dari layar, dan gulir area
+   dalam (.drv-sheet, .drv-earn, .chat-list) merambat ke halaman
+   karena tanpa overscroll-behavior. AppShell menandai <html> dengan
+   drv-locked (landing + dashboard) atau drv-scroll (masuk/daftar/
+   dokumen). Halaman terkunci: body fixed + overflow hidden, jadi
+   halaman tidak bisa bergerak sama sekali; area gulir di dalamnya
+   tetap jalan dengan overscroll-behavior:contain. Halaman
+   masuk/daftar/dokumen: main.content jadi satu-satunya area gulir,
+   tanpa efek karet. */
+html.drv-locked, html.drv-scroll { overscroll-behavior: none; }
+html.drv-locked body, html.drv-scroll body { position: fixed; inset: 0; width: 100%; overflow: hidden; overscroll-behavior: none; }
+html.drv-scroll main.content { height: 100%; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+html.drv-locked .drv-landing { height: 100dvh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+html.drv-locked .drv-sheet, html.drv-locked .drv-earn, html.drv-locked .chat-list { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }

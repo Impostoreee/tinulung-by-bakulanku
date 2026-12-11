@@ -18,6 +18,7 @@ export default async function DriverLanding() {
   const d = driverDict[lang] || driverDict.id;
   return (
     <div
+      className="drv-landing"
       style={{
         minHeight: "100dvh",
         background: "#fff",

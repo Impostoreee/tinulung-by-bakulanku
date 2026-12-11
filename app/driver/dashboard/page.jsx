@@ -12,6 +12,7 @@ import FreshnessBadge from "../../components/FreshnessBadge";
 import OrderChat from "../../components/OrderChat";
 import DriverOfferCard from "../../components/DriverOfferCard";
 import TomTomMap from "../../components/TomTomMap";
+import QRCode from "qrcode";
 
 // Sudut arah (bearing) dari dua titik GPS, derajat 0–359,9 (0 = utara).
 // Dipakai supaya pin driver di peta pelanggan berputar mengikuti arah
@@ -163,11 +164,29 @@ export default function DriverDashboard() {
   const [openChatOrderId, setOpenChatOrderId] = useState(null);
   const openChat = chats.find((c) => c.order_id === openChatOrderId) || null;
   const totalUnread = chats.reduce((n, c) => n + (c.unread_count || 0), 0);
-  // Halaman Akun (ketuk avatar): "menu" | "edit" | "settings" | "status" | "invite" | "checkapp".
+  // Halaman Akun (ketuk avatar): "menu" | "edit" | "settings" | "status" | "invite" | "checkapp" | "qr" | "agreement" | "help".
   const [accountView, setAccountView] = useState("menu");
   const [facePhotoUrl, setFacePhotoUrl] = useState(null); // FOTO_WAJAH terbaru (download_url)
   const [docsLatest, setDocsLatest] = useState({}); // type -> dokumen terbaru (Status akun)
   const [driverStatus, setDriverStatus] = useState("");
+  // Kode QR saya — dibuat dari ID driver saat tampilan "qr" dibuka
+  // (isi QR: TINULUNG-DRIVER:<id>). Tidak ada halaman verifikasi publik.
+  const [qrDataUrl, setQrDataUrl] = useState("");
+  const [qrError, setQrError] = useState("");
+  const qrValue = driver?.id ? `TINULUNG-DRIVER:${driver.id}` : "";
+  useEffect(() => {
+    if (accountView !== "qr" || !qrValue) return;
+    let cancelled = false;
+    setQrDataUrl("");
+    setQrError("");
+    QRCode.toDataURL(qrValue, { errorCorrectionLevel: "M", margin: 1, width: 240 })
+      .then((url) => { if (!cancelled) setQrDataUrl(url); })
+      .catch(() => { if (!cancelled) setQrError(td("drv.account.qrFail")); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountView, qrValue]);
+  // Bantuan Driver — FAQ akordeon (satu jawaban terbuka).
+  const [helpOpen, setHelpOpen] = useState(-1);
   const [editName, setEditName] = useState("");
   const [editBrand, setEditBrand] = useState("");
   const [editPlate, setEditPlate] = useState("");
@@ -710,6 +729,9 @@ export default function DriverDashboard() {
                 : accountView === "status" ? td("drv.account.statusTitle")
                 : accountView === "invite" ? td("drv.account.inviteTitle")
                 : accountView === "checkapp" ? td("drv.account.checkTitle")
+                : accountView === "qr" ? td("drv.account.qrTitle")
+                : accountView === "agreement" ? td("drv.account.agreementTitle")
+                : accountView === "help" ? td("drv.account.helpTitle")
                 : td("drv.account.title")}
             </h2>
           </div>
@@ -755,6 +777,16 @@ export default function DriverDashboard() {
                   <span>{td("drv.account.accountStatus")}</span>
                   <span className="drv-account-chev" aria-hidden="true">›</span>
                 </button>
+                <button type="button" className="drv-account-item" onClick={() => setAccountView("qr")}>
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="3" y="3" width="7" height="7" rx="1" />
+                    <rect x="14" y="3" width="7" height="7" rx="1" />
+                    <rect x="3" y="14" width="7" height="7" rx="1" />
+                    <path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M21 21v.01M18 18h.01" />
+                  </svg>
+                  <span>{td("drv.account.myQr")}</span>
+                  <span className="drv-account-chev" aria-hidden="true">›</span>
+                </button>
                 <Link href="/dokumen" className="drv-account-item">
                   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M6 2.5h8L19 8v13.5H6Z" />
@@ -772,6 +804,24 @@ export default function DriverDashboard() {
                     <path d="M15.5 3.13a4 4 0 0 1 0 7.75" />
                   </svg>
                   <span>{td("drv.account.invite")}</span>
+                  <span className="drv-account-chev" aria-hidden="true">›</span>
+                </button>
+                <button type="button" className="drv-account-item" onClick={() => setAccountView("agreement")}>
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+                    <path d="M14 2v6h6" />
+                    <path d="M9 13h6M9 17h6" />
+                  </svg>
+                  <span>{td("drv.account.agreement")}</span>
+                  <span className="drv-account-chev" aria-hidden="true">›</span>
+                </button>
+                <button type="button" className="drv-account-item" onClick={() => { setHelpOpen(-1); setAccountView("help"); }}>
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                    <path d="M12 17h.01" />
+                  </svg>
+                  <span>{td("drv.account.help")}</span>
                   <span className="drv-account-chev" aria-hidden="true">›</span>
                 </button>
                 <button type="button" className="drv-account-item" onClick={() => setAccountView("checkapp")}>
@@ -837,6 +887,55 @@ export default function DriverDashboard() {
                 <button type="button" className="btn btn-ghost" onClick={shareInvite}>{td("drv.account.shareLink")}</button>
               </p>
               {inviteMsg && <p>{inviteMsg}</p>}
+            </>
+          ) : accountView === "qr" ? (
+            <div className="drv-qr-card">
+              {qrError ? (
+                <p>{qrError}</p>
+              ) : !qrDataUrl ? (
+                <p>{td("drv.account.qrLoading")}</p>
+              ) : (
+                <>
+                  <img src={qrDataUrl} alt={td("drv.account.qrTitle")} className="drv-qr-img" />
+                  <p className="drv-account-name">{profile?.name || driver?.name || "—"}</p>
+                  <p className="drv-account-id">{td("drv.account.driverId", { id: driver?.id || "—" })}</p>
+                  <p className="drv-qr-note">{td("drv.account.qrNote")}</p>
+                  <p className="drv-qr-value">{td("drv.account.qrValue", { value: qrValue })}</p>
+                  <p style={{ margin: "1rem 0 0" }}>
+                    <a className="btn btn-ghost" href={qrDataUrl} download="kode-qr-driver-tinulung.png">{td("drv.account.qrSave")}</a>
+                  </p>
+                </>
+              )}
+            </div>
+          ) : accountView === "agreement" ? (
+            <div className="drv-agreement">
+              <p><span className="drv-draft-badge">{td("drv.account.agreementDraft")}</span></p>
+              <p className="sheet-hint" style={{ marginTop: 0 }}>{td("drv.account.agreementDate")}</p>
+              <p>{td("drv.account.agreementIntro")}</p>
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                <div key={n}>
+                  <h3>{n}. {td(`drv.account.agreement.s${n}t`)}</h3>
+                  <p>{td(`drv.account.agreement.s${n}b`)}</p>
+                </div>
+              ))}
+            </div>
+          ) : accountView === "help" ? (
+            <>
+              <p>{td("drv.account.helpLead")}</p>
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+                <div className="drv-help-item" key={n}>
+                  <button
+                    type="button"
+                    className="drv-help-q"
+                    aria-expanded={helpOpen === n}
+                    onClick={() => setHelpOpen(helpOpen === n ? -1 : n)}
+                  >
+                    <span>{td(`drv.account.help.q${n}`)}</span>
+                    <span aria-hidden="true">{helpOpen === n ? "−" : "+"}</span>
+                  </button>
+                  {helpOpen === n && <p className="drv-help-a">{td(`drv.account.help.a${n}`)}</p>}
+                </div>
+              ))}
             </>
           ) : (
             <>
