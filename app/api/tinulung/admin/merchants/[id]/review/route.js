@@ -14,7 +14,10 @@ import { getServerLang } from "../../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../../lib/i18n/server-errors";
 import { requireAdmin } from "../../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../../lib/tinulung-db.js";
-import { serializeMerchant } from "../../../../../../lib/tinulung-merchant.js";
+import {
+  serializeMerchant,
+  accountHolderMatchesKtp,
+} from "../../../../../../lib/tinulung-merchant.js";
 
 export async function POST(request, { params }) {
   const lang = await getServerLang();
@@ -40,6 +43,31 @@ export async function POST(request, { params }) {
         : "status = $2, aktif = false, is_open = false, rejection_reason = $3";
   const values = status === "APPROVED" ? [merchantId, status] : [merchantId, status, reason];
   try {
+    // Aturan Andrea: nama rekening pencairan wajib sama dengan nama
+    // KTP pemilik — merchant yang tidak sama tidak boleh disetujui.
+    if (status === "APPROVED") {
+      const { rows: cek } = await query(
+        `SELECT m.account_holder, u.name AS owner_name
+           FROM tinulung_food_merchants m
+           LEFT JOIN tinulung_users u ON u.id = m.owner_user_id
+          WHERE m.id = $1`,
+        [merchantId],
+      );
+      if (cek.length === 0) {
+        return fail(serverErr(lang, "srv.merchant.admin_not_found"), 404, "MERCHANT_NOT_FOUND");
+      }
+      if (
+        cek[0].owner_name &&
+        cek[0].account_holder &&
+        !accountHolderMatchesKtp(cek[0].owner_name, cek[0].account_holder)
+      ) {
+        return fail(
+          serverErr(lang, "srv.merchant.account_holder_mismatch_ktp"),
+          400,
+          "ACCOUNT_HOLDER_MISMATCH_KTP",
+        );
+      }
+    }
     const { rows } = await query(
       `WITH upd AS (
          UPDATE tinulung_food_merchants

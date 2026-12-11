@@ -36,7 +36,7 @@ export const merchantDict = {
     "mrc.landing.requirements.shop":
       "Data warung: nama warung dan alamat lengkap. Nomor telepon warung dan foto outlet boleh ditambahkan bila ada.",
     "mrc.landing.requirements.bank":
-      "Data rekening pencairan: nama bank, nomor rekening, dan nama pemilik rekening.",
+      "Data rekening pencairan: nama bank, nomor rekening, dan nama pemilik rekening — wajib sama dengan nama pada KTP, bila tidak sama pendaftaran ditolak.",
 
     // Pendaftaran merchant (app/merchant/daftar/page.jsx).
     "mrc.register.title": "Daftar jadi merchant",
@@ -45,7 +45,7 @@ export const merchantDict = {
     "mrc.register.ownerTitle": "Data pemilik",
     "mrc.register.shopTitle": "Data warung",
     "mrc.register.bankTitle": "Rekening pencairan",
-    "mrc.register.ownerName": "Nama lengkap pemilik",
+    "mrc.register.ownerName": "Nama lengkap sesuai KTP",
     "mrc.register.ownerNamePh": "cth. Budi Santoso",
     "mrc.register.phone": "Nomor HP",
     "mrc.register.phoneHint": "Format +62… atau 08… — dipakai untuk masuk dan verifikasi OTP.",
@@ -74,7 +74,7 @@ export const merchantDict = {
     "mrc.register.accountNumber": "Nomor rekening",
     "mrc.register.accountNumberPh": "Mis. 1234567890",
     "mrc.register.accountHolder": "Nama pemilik rekening",
-    "mrc.register.accountHolderPh": "Nama sesuai rekening",
+    "mrc.register.accountHolderPh": "Harus sama dengan nama pada KTP",
     "mrc.register.bankHint":
       "Hasil penjualan dicairkan ke rekening ini pada H+1 pukul 09.00 WIB, setelah komisi 10%.",
     "mrc.register.submit": "Kirim pendaftaran",
@@ -611,7 +611,7 @@ export const merchantDict = {
     "mrc.register.ownerTitle": "Owner details",
     "mrc.register.shopTitle": "Eatery details",
     "mrc.register.bankTitle": "Payout account",
-    "mrc.register.ownerName": "Owner's full name",
+    "mrc.register.ownerName": "Full name as on ID card (KTP)",
     "mrc.register.ownerNamePh": "e.g. Budi Santoso",
     "mrc.register.phone": "Phone number",
     "mrc.register.phoneHint": "Format +62… or 08… — used for sign-in and OTP verification.",
@@ -640,7 +640,7 @@ export const merchantDict = {
     "mrc.register.accountNumber": "Account number",
     "mrc.register.accountNumberPh": "E.g. 1234567890",
     "mrc.register.accountHolder": "Account holder name",
-    "mrc.register.accountHolderPh": "Name as on the account",
+    "mrc.register.accountHolderPh": "Must match the name on the ID card",
     "mrc.register.bankHint":
       "Sales proceeds are paid out to this account on H+1 at 09:00 WIB, after the 10% commission.",
     "mrc.register.submit": "Submit registration",

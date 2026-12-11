@@ -466,6 +466,7 @@ export const serverErrorDict = {
     "srv.merchant.location_invalid":
       "Titik lokasi tidak valid. Isi latitude dan longitude yang benar, atau kosongkan keduanya.",
     "srv.merchant.bank_required": "Nama bank wajib diisi.",
+    "srv.merchant.account_holder_mismatch_ktp": "Nama pemilik rekening pencairan harus sama dengan nama pada KTP. Pendaftaran ditolak bila tidak sama — periksa kembali nama pemilik dan nama rekeningnya.",
     "srv.merchant.account_number_invalid":
       "Nomor rekening harus 5–30 digit angka.",
     "srv.merchant.account_holder_required": "Nama pemilik rekening wajib diisi.",
@@ -1164,6 +1165,7 @@ export const serverErrorDict = {
     "srv.merchant.location_invalid":
       "Location point is not valid. Enter a correct latitude and longitude, or leave both empty.",
     "srv.merchant.bank_required": "Bank name is required.",
+    "srv.merchant.account_holder_mismatch_ktp": "The payout account holder name must match the name on the owner's ID card (KTP). Registration is rejected when they differ — please re-check the owner name and account holder name.",
     "srv.merchant.account_number_invalid":
       "Account number must be 5–30 digits.",
     "srv.merchant.account_holder_required": "Account holder name is required.",

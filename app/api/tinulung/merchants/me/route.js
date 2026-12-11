@@ -29,6 +29,7 @@ import {
   listMenusByMerchantIds,
   listMenusForMerchant,
   validateMerchantUpdate,
+  accountHolderMatchesKtp,
 } from "../../../../lib/tinulung-merchant.js";
 import {
   listAccessibleMerchants,
@@ -83,6 +84,18 @@ export async function PATCH(request) {
     const outlet = access.merchant;
     if (outlet.status === "SUSPENDED") {
       return fail(serverErr(lang, "srv.merchant.suspended_locked"), 403, "SUSPENDED");
+    }
+    // Aturan Andrea: nama rekening pencairan wajib sama dengan nama
+    // KTP pemilik (owner_name), sama seperti saat pendaftaran.
+    if (
+      check.value.account_holder !== undefined &&
+      !accountHolderMatchesKtp(outlet.owner_name, check.value.account_holder)
+    ) {
+      return fail(
+        serverErr(lang, "srv.merchant.account_holder_mismatch_ktp"),
+        400,
+        "ACCOUNT_HOLDER_MISMATCH_KTP",
+      );
     }
     const sets = entries.map(([col], i) => `${col} = $${i + 1}`);
     const values = entries.map(([, val]) => val);

@@ -159,6 +159,27 @@ function cleanTelepon(value) {
 // { error: { key, code, status } } — key = kunci kamus srv.merchant.*
 // yang diterjemahkan route lewat serverErr(lang, key).
 // Foto divalidasi terpisah di route (validator foto order).
+// Aturan Andrea (11 Des 2026): nama pemilik rekening pencairan
+// WAJIB sama dengan nama identitas KTP pemilik; bila tidak sama,
+// pendaftaran ditolak. Perbandingan dinormalisasi: huruf besar,
+// spasi ganda dan tanda baca diabaikan ("Budi  Santoso" ==
+// "BUDI SANTOSO"), tetapi nama yang berbeda tetap ditolak.
+export function normalizeIdentityName(name) {
+  return String(name ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+export function accountHolderMatchesKtp(ownerName, accountHolder) {
+  const a = normalizeIdentityName(ownerName);
+  const b = normalizeIdentityName(accountHolder);
+  return a !== "" && a === b;
+}
+
 export function validateMerchantRegistration(input) {
   const ownerName = cleanText(input.owner_name, 100);
   if (!ownerName) return fieldError("srv.merchant.owner_name_required", "INVALID_BODY");
@@ -229,6 +250,12 @@ export function validateMerchantRegistration(input) {
   const accountHolder = cleanText(input.account_holder, 100);
   if (!accountHolder) {
     return fieldError("srv.merchant.account_holder_required", "INVALID_BODY");
+  }
+  if (!accountHolderMatchesKtp(ownerName, accountHolder)) {
+    return fieldError(
+      "srv.merchant.account_holder_mismatch_ktp",
+      "ACCOUNT_HOLDER_MISMATCH_KTP",
+    );
   }
 
   return {

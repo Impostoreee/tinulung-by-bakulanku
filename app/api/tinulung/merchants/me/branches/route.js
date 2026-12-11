@@ -22,6 +22,7 @@ import { withTransaction } from "../../../../../lib/tinulung-db.js";
 import {
   serializeMerchant,
   merchantPhotoUrl,
+  accountHolderMatchesKtp,
 } from "../../../../../lib/tinulung-merchant.js";
 import {
   listAccessibleMerchants,
@@ -121,6 +122,19 @@ export async function POST(request) {
     }
     if (v.copyBank && (!parent.bank_name || !parent.account_number || !parent.account_holder)) {
       return fail(serverErr(lang, "srv.merchant.bank_required"), 400, "INVALID_BODY");
+    }
+    // Aturan Andrea: nama rekening pencairan wajib sama dengan nama
+    // KTP pemilik, termasuk untuk cabang.
+    if (
+      !v.copyBank &&
+      v.accountHolder &&
+      !accountHolderMatchesKtp(parent.owner_name, v.accountHolder)
+    ) {
+      return fail(
+        serverErr(lang, "srv.merchant.account_holder_mismatch_ktp"),
+        400,
+        "ACCOUNT_HOLDER_MISMATCH_KTP",
+      );
     }
 
     const jamOperasional = v.copyHours
