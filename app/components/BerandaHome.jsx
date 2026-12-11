@@ -59,7 +59,7 @@ export function parseLng(value) {
 const SERVICE_GRID = [
   { key: "bike", label: "T-Bike", icon: "motor", tone: "blue", href: "/pesan-cepat?service=motor", aria: "home.bookBike" },
   { key: "car", label: "T-Car", icon: "car", tone: "sky", href: "/pesan-cepat?service=hemat", aria: "home.bookCar" },
-  { key: "delivere", label: "T-Delivere", icon: "box", tone: "violet", href: "/pesan-cepat?service=dmotor", aria: "home.bookDelivere" },
+  { key: "delivere", label: "T-Delivere", icon: "box", tone: "violet", href: "/t-delivere", aria: "home.bookDelivere" },
   { key: "food", label: "T-Food", icon: "food", tone: "peach", href: "/t-food", aria: "home.bookFood" },
   { key: "mart", label: "T-Mart", icon: "store", tone: "teal", href: "/pesan-cepat?service=tmart", aria: "home.bookMart" },
   { key: "shop", label: "T-Shop", icon: "bag", tone: "pink", href: "/pesan-cepat?service=tshop", aria: "home.bookShop" },

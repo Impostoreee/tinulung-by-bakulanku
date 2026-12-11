@@ -1,0 +1,383 @@
+/* Ringkasan pengiriman T-Delivere (Paket C) — prefix tdvs-.
+   Ramping persis koreksi Andrea: header biru tipis 68px, judul
+   rata kiri, tanpa menu bawah, konten gulir terpisah, tombol
+   Pesan menempel paling bawah + safe-area. Identitas biru
+   #274BA7 -> #1B9BFF, font SF Pro sistem (warisan globals),
+   mobile maks 560px, tema terang+malam lewat variabel tema
+   (--bg/--card/--ink/--muted/--line/--surface-muted), target
+   sentuh >= 44px. Diimpor TDelivereSummary.jsx; koordinator
+   boleh juga mengimpornya di layout.jsx (bundler mendedupe). */
+
+.tdvs-page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  max-width: 560px;
+  margin: 0 auto;
+  background: var(--bg);
+  color: var(--ink);
+  text-align: left;
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Header biru tipis 68px (+ safe-area atas perangkat) */
+.tdvs-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: calc(68px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 1rem 0 0.5rem;
+  background: linear-gradient(135deg, #274ba7, #1b9bff);
+  color: #fff;
+}
+.tdvs-back {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+.tdvs-back:active { background: rgba(255, 255, 255, 0.18); }
+.tdvs-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: left;
+}
+
+/* Konten gulir terpisah — tidak tertutup tombol bawah */
+.tdvs-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem 1.1rem;
+}
+
+.tdvs-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 0.85rem 1rem;
+}
+.tdvs-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.6rem;
+}
+.tdvs-card-head h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 800;
+  text-align: left;
+}
+.tdvs-distance {
+  flex: none;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #274ba7;
+}
+html[data-theme="dark"] .tdvs-distance { color: #93b8ff; }
+
+/* Rute: titik biru + garis putus */
+.tdvs-route {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+.tdvs-route::before {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 14px;
+  bottom: 14px;
+  border-left: 2px dashed var(--line);
+}
+.tdvs-route-row {
+  position: relative;
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+}
+.tdvs-dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-top: 0.3rem;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #274ba7, #1b9bff);
+  box-shadow: 0 0 0 3px var(--card);
+}
+.tdvs-dot--stop {
+  background: var(--card);
+  border: 2.5px solid #1b9bff;
+  width: 9px;
+  height: 9px;
+  margin-left: 1.5px;
+}
+.tdvs-route-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+  min-width: 0;
+}
+.tdvs-route-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.tdvs-route-text strong {
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.tdvs-route-text small {
+  font-size: 0.83rem;
+  line-height: 1.4;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* Layanan & paket */
+.tdvs-service {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.tdvs-service-icon {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--surface-muted);
+  color: #274ba7;
+}
+html[data-theme="dark"] .tdvs-service-icon { color: #93b8ff; }
+.tdvs-service-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.tdvs-service-text strong { font-size: 1rem; font-weight: 800; line-height: 1.3; }
+.tdvs-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.15rem; }
+.tdvs-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.tdvs-change {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: #274ba7;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+html[data-theme="dark"] .tdvs-change { color: #93b8ff; }
+.tdvs-change:disabled { opacity: 0.55; cursor: default; }
+
+/* Bar voucher */
+.tdvs-voucher {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 52px;
+  padding: 0.6rem 1rem;
+  border: 1px dashed #1b9bff;
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tdvs-voucher:disabled { opacity: 0.55; cursor: default; }
+.tdvs-voucher-icon { flex: none; display: grid; place-items: center; color: #274ba7; }
+html[data-theme="dark"] .tdvs-voucher-icon { color: #93b8ff; }
+.tdvs-voucher-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.tdvs-voucher > svg { flex: none; color: var(--muted); }
+
+/* Bayar pakai: radio jelas */
+.tdvs-pays { display: flex; flex-direction: column; gap: 0.5rem; }
+.tdvs-pay {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 56px;
+  padding: 0.55rem 0.8rem;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  cursor: pointer;
+}
+.tdvs-pay input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.tdvs-pay--checked {
+  border-color: #1b9bff;
+  background: var(--surface-muted);
+}
+.tdvs-pay:focus-within {
+  outline: 2px solid #1b9bff;
+  outline-offset: 2px;
+}
+.tdvs-pay-icon { flex: none; display: grid; place-items: center; color: #274ba7; }
+html[data-theme="dark"] .tdvs-pay-icon { color: #93b8ff; }
+.tdvs-pay-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+}
+.tdvs-pay-text strong { font-size: 0.95rem; font-weight: 700; }
+.tdvs-pay-text small { font-size: 0.8rem; line-height: 1.35; color: var(--muted); }
+.tdvs-radio {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: var(--card);
+  position: relative;
+}
+.tdvs-pay--checked .tdvs-radio { border-color: #274ba7; }
+.tdvs-pay--checked .tdvs-radio::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #274ba7, #1b9bff);
+}
+
+/* Kode terima */
+.tdvs-code {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-muted);
+}
+.tdvs-code-icon { flex: none; display: grid; place-items: center; color: #274ba7; margin-top: 0.1rem; }
+html[data-theme="dark"] .tdvs-code-icon { color: #93b8ff; }
+.tdvs-code strong { display: block; font-size: 0.92rem; font-weight: 800; }
+.tdvs-code small { display: block; margin-top: 0.1rem; font-size: 0.82rem; line-height: 1.4; color: var(--muted); }
+
+/* Rincian */
+.tdvs-rows { margin: 0; display: flex; flex-direction: column; gap: 0.45rem; }
+.tdvs-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.92rem;
+}
+.tdvs-row dt { color: var(--muted); }
+.tdvs-row dd { margin: 0; font-weight: 700; white-space: nowrap; }
+.tdvs-row--discount dd { color: #16a34a; }
+html[data-theme="dark"] .tdvs-row--discount dd { color: #4ade80; }
+.tdvs-row--total {
+  border-top: 1px dashed var(--line);
+  padding-top: 0.6rem;
+  margin-top: 0.15rem;
+  font-size: 1rem;
+}
+.tdvs-row--total dt { color: var(--ink); font-weight: 800; }
+.tdvs-row--total dd { font-weight: 800; color: #274ba7; }
+html[data-theme="dark"] .tdvs-row--total dd { color: #93b8ff; }
+
+/* Tombol Pesan menempel paling bawah */
+.tdvs-footer {
+  flex: none;
+  padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  background: var(--card);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -8px 24px rgba(15, 30, 61, 0.08);
+}
+.tdvs-error {
+  margin: 0 0 0.6rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 12px;
+  background: rgba(220, 38, 38, 0.1);
+  color: #b91c1c;
+  font-size: 0.87rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+html[data-theme="dark"] .tdvs-error { color: #fca5a5; }
+.tdvs-order-btn {
+  width: 100%;
+  min-height: 54px;
+  padding: 0.8rem 1rem;
+  border: 0;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #274ba7, #1b9bff);
+  color: #fff;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.tdvs-order-btn:active:not(:disabled) { filter: brightness(1.08); }
+.tdvs-order-btn:disabled { opacity: 0.55; cursor: default; }
+.tdvs-points {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  margin: 0.5rem 0 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.tdvs-points svg { color: #f59e0b; }

@@ -10,6 +10,10 @@ import { commonDict } from "./common";
 import { tfoodDict } from "./tfood";
 import { tfoodShopDict } from "./tfood-shop";
 import { tfoodPagesDict } from "./tfood-pages";
+import { tdelivereHomeDict } from "./tdelivere-home";
+import { tdelivereDetailDict } from "./tdelivere-detail";
+import { tdelivereSummaryDict } from "./tdelivere-summary";
+import { tdelivereAppDict } from "./tdelivere-app";
 
 // Kamus gabungan per bahasa: kunci area ditimpa sesuai urutan impor
 // (common terakhir supaya kunci "common.*" selalu menang bila bentrok).
@@ -23,6 +27,10 @@ export const dictionaries = {
     ...tfoodDict.id,
     ...tfoodShopDict.id,
     ...tfoodPagesDict.id,
+    ...tdelivereHomeDict.id,
+    ...tdelivereDetailDict.id,
+    ...tdelivereSummaryDict.id,
+    ...tdelivereAppDict.id,
     ...commonDict.id,
   },
   en: {
@@ -34,6 +42,10 @@ export const dictionaries = {
     ...tfoodDict.en,
     ...tfoodShopDict.en,
     ...tfoodPagesDict.en,
+    ...tdelivereHomeDict.en,
+    ...tdelivereDetailDict.en,
+    ...tdelivereSummaryDict.en,
+    ...tdelivereAppDict.en,
     ...commonDict.en,
   },
 };
