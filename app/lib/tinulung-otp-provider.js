@@ -15,7 +15,15 @@
 //   (fallback /client/v1/broadcasts/single), header X-Project-Id +
 //   x-api-key, body multipart: template_id, country_code '62',
 //   phone_number (lokal tanpa 0), body_1 = kode.
-//   Sukses = responseCode 2000 / 200 / response 'SUCCESS'.
+//   Sukses = responseCode 2000 / 200 / response 'SUCCESS' DAN data.status
+//   bukan FAILED/ERROR/REJECTED (11 Des 2026: saat provider gangguan, API
+//   tetap menjawab SUCCESS tetapi data.status='FAILED' dan pesan tidak
+//   terkirim — tanpa cek ini OTP dianggap terkirim padahal tidak).
+// CADANGAN: gateway WhatsApp sendiri (WhatsGateway di VPS Bakulanku,
+//   wa.bakulanku.web.id) — dipakai bila WhatsAppNow gagal. URL + API key
+//   dibaca dari settings yang sama (wa_gateway_url / wa_gateway_api_key,
+//   diisi untuk backend Bakulanku) atau env WA_GATEWAY_URL /
+//   WA_GATEWAY_API_KEY. Kosong = tidak ada cadangan.
 // Kredensial dibaca dari (urutan):
 //   1. tabel `settings` DB Bakulanku, key 'messagecentral_settings'
 //      (diisi pemilik di Kelola Toko — DB yang sama dengan Tinulung),
@@ -93,8 +101,14 @@ async function getWaNowConfig() {
       process.env.TINULUNG_WA_NOW_TEMPLATE_ID ||
       WA_NOW_DEFAULT_TEMPLATE_ID,
   ).trim();
-  if (!apiKey) return null;
-  return { projectId, apiKey, templateId };
+  const gatewayUrl = String(s.wa_gateway_url || process.env.WA_GATEWAY_URL || "")
+    .trim()
+    .replace(/\/+$/, "");
+  const gatewayApiKey = String(
+    s.wa_gateway_api_key || process.env.WA_GATEWAY_API_KEY || "",
+  ).trim();
+  if (!apiKey && !(gatewayUrl && gatewayApiKey)) return null;
+  return { projectId, apiKey, templateId, gatewayUrl, gatewayApiKey };
 }
 
 async function fetchJson(url, opts) {
@@ -111,13 +125,7 @@ async function fetchJson(url, opts) {
 
 // Kirim OTP lewat WhatsAppNow (template bakulan_otp, variabel body_1 = kode).
 // mobileNumberLocal = nomor tanpa kode negara dan tanpa 0 (mis. 81234567890).
-async function sendWhatsAppOtp({ phone, code }) {
-  const cfg = await getWaNowConfig();
-  if (!cfg) {
-    throw notConfiguredError(
-      "Login nomor HP belum diatur — isi API key WhatsAppNow di Kelola Toko (MessageCentral) atau env MC_WA_NOW_API_KEY.",
-    );
-  }
+async function sendWhatsAppOtp({ phone, code }, cfg) {
   const local = String(phone).replace(/\D/g, "").replace(/^62/, "").replace(/^0/, "");
   const doSend = async (path) => {
     const form = new FormData();
@@ -136,12 +144,41 @@ async function sendWhatsAppOtp({ phone, code }) {
   const pcode = body?.status ?? body?.responseCode ?? body?.code ?? body?.data?.responseCode ?? null;
   const okMsg =
     typeof body?.response === "string" && body.response.toUpperCase() === "SUCCESS";
+  // Provider gangguan: HTTP 200 + SUCCESS tetapi data.status='FAILED' dan
+  // pesan tidak terkirim (terbukti 11 Des 2026) — anggap gagal kirim.
+  const dataStatus = String(body?.data?.status || "").toUpperCase();
+  if (["FAILED", "ERROR", "REJECTED"].includes(dataStatus)) {
+    throw providerError(
+      `Gagal mengirim kode OTP lewat WhatsApp: provider menerima permintaan tetapi pengiriman gagal (status ${dataStatus}).`,
+      body,
+    );
+  }
   if (res.ok && (pcode === 2000 || pcode === "2000" || pcode === 200 || pcode === "200" || okMsg)) {
     return { channel: "whatsapp" };
   }
   const detail = body?.message || body?.errorMessage || body?.error || "";
   throw providerError(
     `Gagal mengirim kode OTP lewat WhatsApp${detail ? `: ${detail}` : ". Template bakulan_otp mungkin belum disetujui Meta atau API key salah — periksa di console MessageCentral."}`,
+    body,
+  );
+}
+
+// Cadangan: gateway WhatsApp sendiri (WhatsGateway di VPS). Teks polos
+// lewat POST {gatewayUrl}/api/send.php, header X-API-Key.
+async function sendGatewayOtp({ phone, code }, cfg) {
+  const to = String(phone).replace(/\D/g, "");
+  const { res, body } = await fetchJson(`${cfg.gatewayUrl}/api/send.php`, {
+    method: "POST",
+    headers: { "X-API-Key": cfg.gatewayApiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      to,
+      message: `${code} adalah kode verifikasi Tinulung Anda. Demi keamanan, jangan bagikan kode ini.`,
+    }),
+  });
+  if (res.ok && body?.ok) return { channel: "whatsapp" };
+  const detail = body?.error || body?.message || `HTTP ${res.status}`;
+  throw providerError(
+    `Gagal mengirim kode OTP lewat gateway WhatsApp sendiri: ${detail}`,
     body,
   );
 }
@@ -162,7 +199,23 @@ export function otpProviderName() {
 }
 
 // Satu pintu pengiriman OTP. Pilih provider lewat TINULUNG_OTP_PROVIDER.
+// Urutan: WhatsAppNow (resmi) -> gateway WhatsApp sendiri (cadangan).
 export async function sendOtp({ phone, code }) {
   if (otpProviderName() === "log") return sendLogOtp({ phone, code });
-  return sendWhatsAppOtp({ phone, code });
+  const cfg = await getWaNowConfig();
+  if (!cfg) {
+    throw notConfiguredError(
+      "Login nomor HP belum diatur — isi API key WhatsAppNow di Kelola Toko (MessageCentral) atau env MC_WA_NOW_API_KEY.",
+    );
+  }
+  const gatewayReady = Boolean(cfg.gatewayUrl && cfg.gatewayApiKey);
+  if (cfg.apiKey) {
+    try {
+      return await sendWhatsAppOtp({ phone, code }, cfg);
+    } catch (err) {
+      if (!gatewayReady) throw err;
+      console.error("[tinulung-otp] WhatsAppNow gagal, alih ke gateway sendiri:", err.message);
+    }
+  }
+  return sendGatewayOtp({ phone, code }, cfg);
 }
