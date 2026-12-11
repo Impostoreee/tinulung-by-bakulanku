@@ -5,6 +5,7 @@
 import { query, withTransaction, isDbNotConfigured } from "./tinulung-db.js";
 import { serverErr } from "./i18n/server-errors.js";
 import { getCommissionPercent, resolveServiceKey, APP_FEE, splitDriverShare, orderFullFare } from "./tinulung-fare.js";
+import { splitFoodOrderMoney, orderMerchantMoney } from "./tinulung-merchant-money.js";
 
 // ---------- respons ----------
 export function ok(data, status = 200) {
@@ -312,7 +313,7 @@ export function orderFoodTotal(order) {
   return Number.isFinite(total) ? Math.max(0, total) : 0;
 }
 
-export function serializeOrder(row, { admin = false, driverLocation = null, photos = null, driverPhoto = false } = {}) {
+export function serializeOrder(row, { admin = false, driverLocation = null, photos = null, driverPhoto = false, driverMoney = false } = {}) {
   if (!row) return null;
   const snap = parseSnapshot(row);
   // Biaya jasa aplikasi + tarif perjalanan (rincian biaya pelanggan,
@@ -421,6 +422,26 @@ export function serializeOrder(row, { admin = false, driverLocation = null, phot
     merchant_reject_reason: row.merchant_reject_reason ?? null,
     merchant_accepted_at: row.merchant_accepted_at ?? null,
     merchant_ready_at: row.merchant_ready_at ?? null,
+    // Talangan bersih Tunai untuk driver yang ditugaskan/admin saja
+    // (Batch D): driver perlu tahu persis yang dibayar ke warung.
+    // Pelanggan TIDAK pernah menerima field ini (driverMoney hanya
+    // diset pemanggil untuk sesi driver/admin).
+    ...(driverMoney || admin
+      ? {
+          merchant_net_amount:
+            row.merchant_net_amount != null
+              ? Number(row.merchant_net_amount)
+              : snap?.food_order?.net_amount != null
+                ? Number(snap.food_order.net_amount)
+                : null,
+        }
+      : {}),
+    // food_order publik: HANYA nama warung + item + total + catatan.
+    // Snapshot uang merchant Batch D di fare_snapshot.food_order
+    // (commission_percent/commission_amount/net_amount) dan kolom
+    // orders merchant_* TIDAK PERNAH ikut ke sini — komisi/bersih
+    // merchant bukan urusan pelanggan (juga fare publik di atas hanya
+    // publicFareSnapshot; snapshot penuh hanya untuk admin).
     food_order: snap?.food_order
       ? {
           merchant_nama: snap.food_order.merchant_nama ?? null,
@@ -580,8 +601,10 @@ export async function writeStateLog(clientOrQueryFn, { order_id, from_status, to
 }
 
 // ---------- ledger ----------
-// Akun ledger: CUSTOMER_WALLET:<customer_id>, DRIVER_PAYABLE:<driver_id>, PLATFORM,
-// PLATFORM_HOLD (uang pelanggan Saldo yang ditahan sejak pesan sampai trip selesai).
+// Akun ledger: CUSTOMER_WALLET:<customer_id>, DRIVER_PAYABLE:<driver_id>,
+// MERCHANT_PAYABLE:<merchant_id> (hak bersih merchant T-Food, Batch D),
+// PLATFORM, PLATFORM_HOLD (uang pelanggan Saldo yang ditahan sejak pesan
+// sampai trip selesai).
 // Idempotency: idempotency_key unik; ON CONFLICT DO NOTHING = replay aman.
 // entry_type: jenis entri (PAYMENT/REFUND/TOPUP/...). WAJIB diisi —
 // kolomnya NOT NULL tanpa default di migrasi 001 (dan migrasi 004
@@ -695,7 +718,41 @@ export async function chargeOrderAtBooking(client, order, customerId, total, goo
 // Bila tidak ada tahan (bukan Saldo / order lama) atau belum ada driver,
 // tidak ada yang dicatat. Throw bila gagal — pemanggil (transisi
 // COMPLETED) membatalkan transisi supaya trip tidak selesai tanpa bayar.
+//
+// T-Food (Batch D, 11 Des 2026): total_fare mengandung uang makanan,
+// jadi platformShare TIDAK boleh menelan harga makanan lagi. Komponen
+// dari splitFoodOrderMoney (tinulung-merchant-money.js; komisi merchant
+// 10% bawaan dari total makanan, voucher ongkir ditanggung Tinulung):
+//   Saldo — debit PLATFORM_HOLD total (gerbang settle:<id>:hold),
+//     kredit DRIVER_PAYABLE driverShare (settle:<id>:driver),
+//     kredit MERCHANT_PAYABLE:<merchant_id> merchantNet
+//       (settle:<id>:merchant),
+//     kredit PLATFORM merchantCommission (settle:<id>:merchant-
+//       commission, ref_type MERCHANT_COMMISSION),
+//     kredit/debit PLATFORM rideCommission (settle:<id>:platform;
+//       negatif = subsidi voucher),
+//     kredit PLATFORM appFee (settle:<id>:appfee, ref_type APP_FEE).
+//     Jumlah kredit bersih = total_fare persis.
+//   Tunai — merchant TIDAK dikredit (driver menalangi merchantNet ke
+//     warung dan memegang tunai pelanggan): debit DRIVER_PAYABLE total
+//     potongan merchantCommission+rideCommission+appFee (gerbang
+//     settle:<id>:cash-deductions, insert pertama; negatif -> kredit),
+//     kredit PLATFORM komponen yang sama seperti Saldo. Saldo
+//     DRIVER_PAYABLE boleh minus sesudahnya (utang komisi driver —
+//     belum ada pola penagihan tunai lain, dicatat apa adanya).
+//   QRIS — TIDAK ada kredit merchant/driver: invoice QRIS belum live
+//     dan tidak ada tahan PLATFORM_HOLD, jadi tidak ada uang yang bisa
+//     dibagi; jangan karang entri sampai QRIS benar-benar live.
+// Order T-Food lama tanpa kolom snapshot uang (migrasi 037): komponen
+// diturunkan orderMerchantMoney dari fare_snapshot.food_order.total +
+// persen bawaan 10. Non-food: perilaku persis seperti sebelum Batch D.
+// Pemanggil (orders/[id] transisi COMPLETED) memanggil fungsi ini tanpa
+// syarat metode bayar, jadi Tunai T-Food ikut ter-settle dari sini.
 export async function settleOrderPayment(client, order) {
+  const merchantMoney = orderMerchantMoney(order);
+  if (order.payment_method === "Tunai" && merchantMoney) {
+    return settleFoodCashOrder(client, order, merchantMoney);
+  }
   if (order.payment_method !== "Saldo" || !order.driver_id) {
     return { settled: false, reason: "NOT_APPLICABLE" };
   }
@@ -707,13 +764,49 @@ export async function settleOrderPayment(client, order) {
   const total = Number(order.total_fare) || 0;
   if (total <= 0) return { settled: false, reason: "INVALID_FARE" };
   const commissionPct = await getCommissionPercent(resolveServiceKey(order.service_type, order.variant));
-  const { driverShare, platformShare } = splitDriverShare({
-    fullFare: orderFullFare(order),
-    totalFare: total,
-    commissionPct,
-  });
   const appFee = orderAppFee(order);
-  const commissionPart = platformShare - appFee;
+  // T-Food: pisahkan uang makanan dari bagian perjalanan. Non-food:
+  // splitDriverShare apa adanya (regresi angka dijaga skrip uji).
+  let driverShare;
+  let platformShare;
+  let commissionPart;
+  let food = null;
+  if (merchantMoney) {
+    if (!merchantMoney.merchantId) {
+      const err = new Error("MERCHANT_ID_REQUIRED");
+      err.code = "MERCHANT_ID_REQUIRED";
+      throw err;
+    }
+    food = splitFoodOrderMoney({
+      foodTotal: merchantMoney.foodTotal,
+      commissionPct: merchantMoney.commissionPercent,
+      fullFare: orderFullFare(order),
+      totalFare: total,
+      appFee,
+      driverCommissionPct: commissionPct,
+    });
+    // Snapshot kolom order menang atas hitung ulang (audit): bila kolom
+    // merchant_* terisi, komisi/bersihnya yang dipakai (net + komisi =
+    // foodTotal menurut konstruksi orders route/migrasi 037, jadi
+    // jumlah kredit bersih tetap = total_fare persis).
+    if (order.merchant_food_total != null) {
+      food = {
+        ...food,
+        merchantCommission: merchantMoney.commissionAmount,
+        merchantNet: merchantMoney.netAmount,
+      };
+    }
+    driverShare = food.driverShare;
+    commissionPart = food.rideCommission;
+    platformShare = food.merchantCommission + food.rideCommission + food.appFee;
+  } else {
+    ({ driverShare, platformShare } = splitDriverShare({
+      fullFare: orderFullFare(order),
+      totalFare: total,
+      commissionPct,
+    }));
+    commissionPart = platformShare - appFee;
+  }
   const holdOut = await insertLedger(client, {
     account: "PLATFORM_HOLD",
     ref_type: "PAYMENT",
@@ -731,6 +824,24 @@ export async function settleOrderPayment(client, order) {
     idempotency_key: `settle:${order.id}:driver`,
     description: `Bagi hasil order ${order.id}`,
   });
+  if (food) {
+    await insertLedger(client, {
+      account: `MERCHANT_PAYABLE:${merchantMoney.merchantId}`,
+      ref_type: "PAYMENT",
+      ref_id: order.id,
+      credit: food.merchantNet,
+      idempotency_key: `settle:${order.id}:merchant`,
+      description: `Hak bersih merchant order ${order.id}`,
+    });
+    await insertLedger(client, {
+      account: "PLATFORM",
+      ref_type: "MERCHANT_COMMISSION",
+      ref_id: order.id,
+      credit: food.merchantCommission,
+      idempotency_key: `settle:${order.id}:merchant-commission`,
+      description: `Komisi merchant order ${order.id}`,
+    });
+  }
   await insertLedger(client, {
     account: "PLATFORM",
     ref_type: "PAYMENT",
@@ -824,7 +935,114 @@ export async function settleOrderPayment(client, order) {
       goodsSettled = { estimate, actual, refunded: 0, driverGoods: 0, excess: Math.max(0, actual - estimate), replay: true };
     }
   }
-  return { settled: true, driverShare, platformShare, goods: goodsSettled };
+  return {
+    settled: true,
+    driverShare,
+    platformShare,
+    merchant: food
+      ? {
+          merchantId: merchantMoney.merchantId,
+          merchantNet: food.merchantNet,
+          merchantCommission: food.merchantCommission,
+          rideCommission: food.rideCommission,
+        }
+      : null,
+    goods: goodsSettled,
+  };
+}
+
+// Settle T-Food Tunai saat COMPLETED (Batch D): pelanggan membayar
+// tunai ke driver; driver sudah menalangi merchantNet ke warung, jadi
+// merchant TIDAK dikredit di ledger. Yang dicatat hanya potongan hak
+// Tinulung dari driver + kredit PLATFORM komponennya:
+//   - debit DRIVER_PAYABLE:<driver_id> cashDeductions =
+//     merchantCommission + rideCommission + appFee (gerbang
+//     idempotensi settle:<id>:cash-deductions, insert PERTAMA — replay
+//     berhenti di sini, tidak dobel; potongan negatif karena voucher
+//     besar -> kredit driver sebesar selisihnya)
+//   - kredit PLATFORM merchantCommission (settle:<id>:merchant-
+//     commission, ref_type MERCHANT_COMMISSION)
+//   - kredit/debit PLATFORM rideCommission (settle:<id>:platform)
+//   - kredit PLATFORM appFee (settle:<id>:appfee, ref_type APP_FEE)
+// Patokan: makanan 50.000 + ongkir 12.000 + jasa 2.000 = 64.000;
+// potongan 5.000 + 600 + 2.000 = 7.600; driver pegang tunai
+// 64.000 - 45.000 talangan = 19.000, bersih 11.400. Saldo
+// DRIVER_PAYABLE boleh minus (utang komisi — belum ada pola penagihan
+// tunai lain). Butuh driver_id: tanpa driver tidak ada yang didebit.
+async function settleFoodCashOrder(client, order, merchantMoney) {
+  if (!order.driver_id) return { settled: false, reason: "NO_DRIVER" };
+  const total = Number(order.total_fare) || 0;
+  if (total <= 0) return { settled: false, reason: "INVALID_FARE" };
+  const commissionPct = await getCommissionPercent(resolveServiceKey(order.service_type, order.variant));
+  const appFee = orderAppFee(order);
+  let food = splitFoodOrderMoney({
+    foodTotal: merchantMoney.foodTotal,
+    commissionPct: merchantMoney.commissionPercent,
+    fullFare: orderFullFare(order),
+    totalFare: total,
+    appFee,
+    driverCommissionPct: commissionPct,
+  });
+  if (order.merchant_food_total != null) {
+    food = {
+      ...food,
+      merchantCommission: merchantMoney.commissionAmount,
+      merchantNet: merchantMoney.netAmount,
+      cashDeductions:
+        merchantMoney.commissionAmount + food.rideCommission + food.appFee,
+    };
+  }
+  const deductions = food.cashDeductions;
+  const gate = await insertLedger(client, {
+    account: `DRIVER_PAYABLE:${order.driver_id}`,
+    ref_type: "PAYMENT",
+    ref_id: order.id,
+    ...(deductions >= 0 ? { debit: deductions } : { credit: -deductions }),
+    idempotency_key: `settle:${order.id}:cash-deductions`,
+    description: `Potongan komisi + jasa order Tunai ${order.id}`,
+  });
+  if (!gate) return { settled: false, reason: "ALREADY_SETTLED" };
+  await insertLedger(client, {
+    account: "PLATFORM",
+    ref_type: "MERCHANT_COMMISSION",
+    ref_id: order.id,
+    credit: food.merchantCommission,
+    idempotency_key: `settle:${order.id}:merchant-commission`,
+    description: `Komisi merchant order ${order.id}`,
+  });
+  await insertLedger(client, {
+    account: "PLATFORM",
+    ref_type: "PAYMENT",
+    ref_id: order.id,
+    ...(food.rideCommission >= 0
+      ? { credit: food.rideCommission }
+      : { debit: -food.rideCommission }),
+    idempotency_key: `settle:${order.id}:platform`,
+    description: `Komisi platform order ${order.id}`,
+  });
+  if (appFee > 0) {
+    await insertLedger(client, {
+      account: "PLATFORM",
+      ref_type: "APP_FEE",
+      ref_id: order.id,
+      credit: appFee,
+      idempotency_key: `settle:${order.id}:appfee`,
+      description: `Biaya jasa aplikasi order ${order.id}`,
+    });
+  }
+  return {
+    settled: true,
+    driverShare: food.driverShare,
+    platformShare: food.merchantCommission + food.rideCommission + food.appFee,
+    merchant: {
+      merchantId: merchantMoney.merchantId,
+      merchantNet: food.merchantNet,
+      merchantCommission: food.merchantCommission,
+      rideCommission: food.rideCommission,
+      cashDeductions: deductions,
+    },
+    goods: null,
+  };
 }
 
 // ---------- batal order (dipakai PATCH status + POST /cancel) ----------
@@ -838,6 +1056,16 @@ export async function settleOrderPayment(client, order) {
 // refund penuh ke dompet pelanggan dengan idempotency key
 // refund:<order_id>. Tunai/QRIS tidak di-refund lewat jalur ini
 // (tunai belum dibayar; QRIS belum live).
+// Merchant T-Food (Batch D): TIDAK ada entri merchant saat batal —
+// kredit MERCHANT_PAYABLE / potongan Tunai hanya dicatat saat
+// COMPLETED (settleOrderPayment), dan batal hanya bisa dari status
+// sebelum selesai (SCHEDULED/SEARCHING/ASSIGNED/ARRIVED), jadi belum
+// ada hak merchant yang perlu dibalik; refund Saldo di bawah sudah
+// mengembalikan total_fare PENUH (termasuk uang makanan) ke pelanggan.
+// Celah jujur: order Tunai yang batal dari ARRIVED setelah driver
+// menalangi merchantNet ke warung tidak punya jalur pengembalian
+// talangan di sistem (tidak ada entri ledger untuk talangan itu) —
+// penyelesaian manual di luar sistem sampai ada keputusan Andrea.
 // Voucher (ITEM 12, 11 Des 2026): pemakaian voucher dicatat saat order
 // dibuat (tinulung_promo_redemptions, migrasi 016); order batal =
 // baris redemption order itu DIHAPUS dalam transaksi yang sama, jadi

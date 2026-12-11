@@ -23,6 +23,7 @@ import { findPromo, calculateDiscount } from "../../../lib/promos.js";
 import { validatePromoForUser, recordPromoRedemption } from "../../../lib/tinulung-promos.js";
 import { tampilKePelanggan } from "../../../lib/tinulung-merchant-hours.js";
 import { merchantRespondDeadline } from "../../../lib/tinulung-merchant-orders.js";
+import { merchantMoneySnapshot } from "../../../lib/tinulung-merchant-money.js";
 import { notifyMerchantNewOrder } from "../../../lib/tinulung-push.js";
 
 const PAYMENT_METHODS = ["Tunai", "QRIS", "Saldo"];
@@ -229,6 +230,9 @@ export async function POST(request) {
   // tutup tapi buka pada jam itu boleh dipesan terjadwal).
   let foodTotal = 0;
   let merchantOwnerUserId = null;
+  // Snapshot uang merchant (Batch D): persen komisi merchant saat order
+  // dibuat + komisi/bersih dari total makanan. Null untuk non-food.
+  let merchantMoney = null;
   if (isFood) {
     if (
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
@@ -239,7 +243,7 @@ export async function POST(request) {
     }
     const { rows: mRows } = await query(
       `SELECT id, nama, owner_user_id, status, aktif, is_open, foto_url,
-              jam_operasional, tutup_sementara_sampai
+              jam_operasional, tutup_sementara_sampai, commission_percent
          FROM tinulung_food_merchants WHERE id = $1`,
       [foodOrder.merchant_id],
     );
@@ -279,12 +283,25 @@ export async function POST(request) {
     }
     foodTotal = pricedItems.reduce((s, it) => s + it.subtotal, 0);
     merchantOwnerUserId = merchant.owner_user_id ?? null;
+    // Komisi merchant (Batch D): persen dari baris merchant SAAT INI
+    // (bawaan 10), komisi = round(total makanan x persen), bersih =
+    // total - komisi. Voucher ongkir tidak mengubah dasar ini.
+    // Disimpan di kolom orders merchant_* (migrasi 037) + di
+    // fare_snapshot.food_order untuk audit; TIDAK ditampilkan ke
+    // pelanggan (serializeOrder hanya mengirim nama/items/total/note).
+    merchantMoney = merchantMoneySnapshot({
+      foodTotal,
+      commissionPercent: merchant.commission_percent,
+    });
     foodOrder = {
       merchant_id: mRows[0].id,
       merchant_nama: mRows[0].nama,
       items: pricedItems,
       total: foodTotal,
       note: foodOrder.note ?? null,
+      commission_percent: merchantMoney.commissionPercent,
+      commission_amount: merchantMoney.commissionAmount,
+      net_amount: merchantMoney.netAmount,
     };
   }
 
@@ -341,9 +358,12 @@ export async function POST(request) {
     // + catatan pelanggan). Dipakai driver/admin/pelanggan/merchant
     // melihat isi pesanan; TIDAK ada kolom items di tinulung_orders.
     // KOMISI MERCHANT = 10% dari harga makanan (keputusan Andrea
-    // 11 Des 2026, commission_percent per merchant) — penerapan
-    // potongannya Batch D, BELUM diterapkan di sini; total makanan
-    // di snapshot tetap harga penuh yang dibayar pelanggan.
+    // 11 Des 2026, commission_percent per merchant) — snapshot uangnya
+    // (commission_percent/commission_amount/net_amount) ikut di
+    // food_order + kolom orders merchant_* (Batch D, migrasi 037);
+    // potongannya diterapkan saat COMPLETED oleh settleOrderPayment.
+    // Total makanan tetap harga penuh yang dibayar pelanggan, dan
+    // komisi/bersih tidak pernah dikirim ke pelanggan.
     food_order: foodOrder,
     promo: promoApplied
       ? {
@@ -368,8 +388,10 @@ export async function POST(request) {
           payment_method, status, version,
           store_name, shopping_list, goods_estimate, package_weight_kg,
           guest_name, guest_phone, scheduled_at, stops,
-          merchant_id, merchant_status, merchant_respond_deadline)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,1,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)
+          merchant_id, merchant_status, merchant_respond_deadline,
+          merchant_food_total, merchant_commission_percent,
+          merchant_commission_amount, merchant_net_amount)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,1,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32)
        RETURNING *`,
       [
         customer.id,
@@ -405,6 +427,12 @@ export async function POST(request) {
         isFood
           ? merchantRespondDeadline({ scheduledAt }).toISOString()
           : null,
+        // Batch D: snapshot uang merchant (NULL non-food). Butuh
+        // migrasi 037 terpasang sebelum kode ini deploy.
+        merchantMoney ? merchantMoney.foodTotal : null,
+        merchantMoney ? merchantMoney.commissionPercent : null,
+        merchantMoney ? merchantMoney.commissionAmount : null,
+        merchantMoney ? merchantMoney.netAmount : null,
       ],
     );
     return rows[0];

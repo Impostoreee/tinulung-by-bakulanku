@@ -3,9 +3,9 @@
 // ?from=YYYY-MM-DD&to=YYYY-MM-DD (default 30 hari terakhir;
 // rentang maks 90 hari, lebih -> 400).
 //   totals: { orders, completed, cancelled, revenue_platform,
-//             driver_share, app_fees }
+//             driver_share, app_fees, merchant_commission }
 //   daily: [{ date, orders, completed, cancelled, revenue,
-//             app_fees, driver_share }]
+//             app_fees, driver_share, merchant_commission }]
 // Definisi:
 //   revenue_platform = PLATFORM net (SUM credit-debit akun PLATFORM),
 //     sama seperti overview.
@@ -20,6 +20,12 @@
 //     (ref_type APP_FEE), jadi angka ini bisa dihitung bersih;
 //     order yang dibayar SEBELUM pemisahan tidak punya entri APP_FEE
 //     (biaya jasanya tetap tercampur di komisi lama).
+//   merchant_commission = komisi merchant NET pada rentang (SUM
+//     credit-debit akun PLATFORM ref_type MERCHANT_COMMISSION).
+//     PENTING: ini RINCIAN dari revenue_platform, BUKAN tambahan —
+//     revenue_platform menjumlah SEMUA entri PLATFORM, jadi kredit
+//     MERCHANT_COMMISSION sudah termasuk di dalamnya sejak pertama
+//     dicatat. Angka lama tidak berubah; jangan jumlahkan keduanya.
 import { ok, fail, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
@@ -73,7 +79,7 @@ export async function GET(request) {
   }
   const { from, to } = range;
   try {
-    const [ordersRes, platformRes, driverRes, appFeesRes, dailyRes] = await Promise.all([
+    const [ordersRes, platformRes, driverRes, appFeesRes, merchantCommissionRes, dailyRes] = await Promise.all([
       query(
         `SELECT COUNT(*)::int AS orders,
                 COUNT(*) FILTER (WHERE status = 'COMPLETED')::int AS completed,
@@ -105,6 +111,14 @@ export async function GET(request) {
             AND ${DAY_KEY} BETWEEN $1 AND $2`,
         [from, to],
       ),
+      // Komisi merchant NET (rincian revenue_platform, lihat header).
+      query(
+        `SELECT COALESCE(SUM(credit - debit), 0)::bigint AS merchant_commission
+           FROM tinulung_ledger_entries
+          WHERE account = 'PLATFORM' AND ref_type = 'MERCHANT_COMMISSION'
+            AND ${DAY_KEY} BETWEEN $1 AND $2`,
+        [from, to],
+      ),
       query(
         `SELECT gs.d::date AS date,
                 COALESCE(o.orders, 0)::int AS orders,
@@ -112,7 +126,8 @@ export async function GET(request) {
                 COALESCE(o.cancelled, 0)::int AS cancelled,
                 COALESCE(p.revenue, 0)::bigint AS revenue,
                 COALESCE(f.app_fees, 0)::bigint AS app_fees,
-                COALESCE(sh.driver_share, 0)::bigint AS driver_share
+                COALESCE(sh.driver_share, 0)::bigint AS driver_share,
+                COALESCE(mc.merchant_commission, 0)::bigint AS merchant_commission
            FROM generate_series($1::date, $2::date, interval '1 day') AS gs(d)
            LEFT JOIN (
              SELECT ${DAY_KEY} AS d, COUNT(*)::int AS orders,
@@ -143,6 +158,13 @@ export async function GET(request) {
                 AND ${DAY_KEY} BETWEEN $1 AND $2
               GROUP BY d
            ) sh ON sh.d = gs.d::date
+           LEFT JOIN (
+             SELECT ${DAY_KEY} AS d, SUM(credit - debit)::bigint AS merchant_commission
+               FROM tinulung_ledger_entries
+              WHERE account = 'PLATFORM' AND ref_type = 'MERCHANT_COMMISSION'
+                AND ${DAY_KEY} BETWEEN $1 AND $2
+              GROUP BY d
+           ) mc ON mc.d = gs.d::date
           ORDER BY gs.d`,
         [from, to],
       ),
@@ -158,6 +180,8 @@ export async function GET(request) {
         revenue_platform: Number(platformRes.rows[0]?.revenue) || 0,
         driver_share: Number(driverRes.rows[0]?.driver_share) || 0,
         app_fees: Number(appFeesRes.rows[0]?.app_fees) || 0,
+        merchant_commission:
+          Number(merchantCommissionRes.rows[0]?.merchant_commission) || 0,
       },
       daily: dailyRes.rows.map((r) => ({
         date:
@@ -170,6 +194,7 @@ export async function GET(request) {
         revenue: Number(r.revenue) || 0,
         app_fees: Number(r.app_fees) || 0,
         driver_share: Number(r.driver_share) || 0,
+        merchant_commission: Number(r.merchant_commission) || 0,
       })),
     });
   } catch (err) {

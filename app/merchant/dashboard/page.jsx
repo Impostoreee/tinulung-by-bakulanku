@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { apiFetch, formatDateTime } from "../../lib/tinulung-api";
 import {
   useTm, useMerchant, patchMerchant, MerchantNav, Switch, Msg, isSuspended,
-  MerchantPushSettings,
+  MerchantPushSettings, formatRupiah,
 } from "../merchant-shared";
 
 // Dashboard merchant (Batch A status verifikasi + Batch B kelola
@@ -18,8 +18,10 @@ import {
 // aktivasi dengan tautan, navigasi Menu/Profil/Jam, ringkasan data
 // warung, tombol Keluar. PENDING/REJECTED tetap bisa menyiapkan
 // menu/profil/jam; SUSPENDED hanya lihat (kontrol nonaktif — server
-// juga menolak PATCH dengan 403). Order/saldo/promo (Batch C–F)
-// BELUM ditampilkan, jangan buat tautan mati.
+// juga menolak PATCH dengan 403). Batch C: kartu Order masuk.
+// Batch D: kartu Saldo warung (saldo + masuk hari ini dari
+// GET /merchants/me/balance) menaut ke /merchant/saldo. Promo
+// (Batch F) BELUM ditampilkan, jangan buat tautan mati.
 const STATUS_STYLE = {
   PENDING: { bg: "#fff7e6", border: "#f5d9a8", color: "#8a5a00" },
   APPROVED: { bg: "#eaf7ee", border: "#b7e3c4", color: "#146c2e" },
@@ -43,6 +45,26 @@ export default function MerchantDashboard() {
   // Batch C: jumlah order pending untuk badge kartu Order masuk.
   // null = belum berhasil dimuat (badge disembunyikan, tautan tetap).
   const [pendingCount, setPendingCount] = useState(null);
+  // Batch D: ringkasan saldo warung aktif untuk kartu Saldo.
+  // null = belum berhasil dimuat (angka disembunyikan, tautan tetap).
+  const [balanceInfo, setBalanceInfo] = useState(null);
+  const activeMerchantId = state.merchant?.id || null;
+  useEffect(() => {
+    if (!activeMerchantId) return;
+    let cancelled = false;
+    (async () => {
+      const r = await apiFetch(
+        `/merchants/me/balance?merchant_id=${encodeURIComponent(activeMerchantId)}`,
+      );
+      if (!cancelled && r.ok) {
+        setBalanceInfo({
+          balance: Number(r.data?.balance) || 0,
+          today_in: Number(r.data?.today_in) || 0,
+        });
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [activeMerchantId]);
 
   const loadPendingCount = useCallback(async () => {
     const r = await apiFetch("/merchants/me/orders");
@@ -141,6 +163,25 @@ export default function MerchantDashboard() {
             )}
             <Link href={`/merchant/order?m=${state.merchant.id}`} className="btn">
               {tm("mrc.dash.ordersOpen")}
+            </Link>
+          </div>
+          <div className="card" style={{ margin: 0 }}>
+            <h2 style={{ fontSize: "1.05rem", fontWeight: 800, margin: "0 0 0.5rem" }}>
+              {tm("mrc.dash.balanceTitle")}
+            </h2>
+            {balanceInfo && (
+              <>
+                <p style={{ margin: "0 0 0.25rem", fontWeight: 800, fontSize: "1.6rem", color: "#274BA7" }}>
+                  {formatRupiah(balanceInfo.balance)}
+                </p>
+                <p style={{ margin: "0 0 0.5rem", fontWeight: 700, color: "#146c2e" }}>
+                  {tm("mrc.dash.balanceToday", { amount: formatRupiah(balanceInfo.today_in) })}
+                </p>
+              </>
+            )}
+            <p style={{ margin: "0 0 0.75rem", color: "#5b6b8c" }}>{tm("mrc.dash.balanceText")}</p>
+            <Link href={`/merchant/saldo?m=${state.merchant.id}`} className="btn">
+              {tm("mrc.dash.balanceOpen")}
             </Link>
           </div>
           <MerchantPushSettings tm={tm} />

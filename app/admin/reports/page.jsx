@@ -11,7 +11,10 @@ import { tAdmin } from "../../lib/i18n/admin";
 // DD/MM/YYYY (input teks + parsing) supaya tidak terbaca format
 // Amerika. Biaya jasa aplikasi tampil sebagai angka sejak
 // pembayaran Saldo mencatatnya sebagai entri ledger terpisah
-// (ref_type APP_FEE, Temuan 2, 11 Des 2026).
+// (ref_type APP_FEE, Temuan 2, 11 Des 2026). Komisi merchant
+// (ref_type MERCHANT_COMMISSION, Batch D) tampil sebagai ubin +
+// kolom rincian: sudah termasuk di pendapatan platform, bukan
+// tambahan di atasnya.
 // API:
 //   GET /admin/reports/summary?from=&to=
 //   GET /admin/reports/export?from=&to= (CSV, tautan biasa — sesi
@@ -194,6 +197,11 @@ function ReportsBody({ pin }) {
               <strong>{rupiah(totals.app_fees)}</strong>
               <p>{t("adm.rep.appFeesNote")}</p>
             </div>
+            <div className="adm-kpi">
+              <small>{t("adm.rep.merchantCommission")}</small>
+              <strong>{rupiah(totals.merchant_commission)}</strong>
+              <p>{t("adm.rep.merchantCommissionNote")}</p>
+            </div>
           </div>
           {daily.length === 0 ? (
             <p className="lead">{t("adm.rep.empty")}</p>
@@ -208,6 +216,7 @@ function ReportsBody({ pin }) {
                   <th>{t("adm.rep.revenue")}</th>
                   <th>{t("adm.rep.appFees")}</th>
                   <th>{t("adm.rep.driverShare")}</th>
+                  <th>{t("adm.rep.merchantCommission")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -220,6 +229,7 @@ function ReportsBody({ pin }) {
                     <td>{rupiah(d.revenue)}</td>
                     <td>{rupiah(d.app_fees)}</td>
                     <td>{rupiah(d.driver_share)}</td>
+                    <td>{rupiah(d.merchant_commission)}</td>
                   </tr>
                 ))}
               </tbody>

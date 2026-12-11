@@ -298,6 +298,16 @@ export const driverDict = {
     "drv.dash.tripsTitle": "Riwayat trip",
     "drv.dash.noTrips": "Belum ada trip selesai.",
 
+    // Batch D T Merchant: uang order T-Food Tunai di kartu order
+    // aktif driver — talangan bersih ke warung + tunai yang diterima
+    // dari pelanggan. Bagian driver tidak ada di payload order, jadi
+    // potongan hanya tampil bila payload kelak menyediakannya.
+    "drv.dash.foodCashTitle": "Order makanan tunai",
+    "drv.dash.foodAdvance": "Talangan bersih ke warung: {amount}",
+    "drv.dash.foodCollect": "Terima tunai dari pelanggan: {amount}",
+    "drv.dash.foodDeduction": "Potongan komisi + biaya jasa: {amount}",
+    "drv.dash.foodCashNote": "Bayar talangan di warung saat mengambil makanan, lalu terima tunai penuh dari pelanggan saat mengantar.",
+
     // Home driver gaya Grab (11 Des 2026): peta full-screen, pill
     // status, tombol power, avatar, menu bawah. Hanya pola layout
     // yang diambil — bukan warna hijau, logo, atau nama menu Grab.
@@ -852,6 +862,17 @@ export const driverDict = {
       "Earnings are calculated from ledger records, not from a balance that can be changed manually.",
     "drv.dash.tripsTitle": "Trip history",
     "drv.dash.noTrips": "No completed trips yet.",
+
+    // T Merchant Batch D: cash T-Food order money on the driver's
+    // active order card — net advance to the eatery + cash to
+    // collect from the customer. The driver's share isn't in the
+    // order payload, so the deduction only shows if the payload
+    // provides it later.
+    "drv.dash.foodCashTitle": "Cash food order",
+    "drv.dash.foodAdvance": "Net advance to the eatery: {amount}",
+    "drv.dash.foodCollect": "Collect cash from the customer: {amount}",
+    "drv.dash.foodDeduction": "Commission + service fee deduction: {amount}",
+    "drv.dash.foodCashNote": "Pay the advance at the eatery when picking up the food, then collect the full cash amount from the customer on delivery.",
 
     "drv.home.tabHome": "Home",
     "drv.home.tabEarnings": "Earnings",

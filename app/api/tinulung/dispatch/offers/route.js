@@ -37,7 +37,7 @@ export async function GET(request) {
               o.service_type, o.variant,
               o.pickup_address, o.destination_address,
               o.distance_km, o.total_fare, o.payment_method, o.stops,
-              o.fare_snapshot, o.merchant_status,
+              o.fare_snapshot, o.merchant_status, o.merchant_net_amount,
               o.created_at AS order_created_at
          FROM tinulung_dispatch_attempts a
          JOIN tinulung_orders o ON o.id = a.order_id
@@ -73,6 +73,8 @@ export async function GET(request) {
         ),
         offer_timeout_seconds: OFFER_TIMEOUT_SECONDS,
         merchant_status: r.merchant_status ?? null,
+        // Talangan bersih Tunai (Batch D) — hanya untuk driver penerima tawaran.
+        merchant_net_amount: r.merchant_net_amount != null ? Number(r.merchant_net_amount) : null,
         food_order: food
           ? {
               merchant_nama: food.merchant_nama ?? null,

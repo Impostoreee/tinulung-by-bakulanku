@@ -37,6 +37,37 @@ export function isSuspended(m) {
   return String(m?.status || "").toUpperCase() === "SUSPENDED";
 }
 
+// Uang merchant satu order (Batch D): total makanan, komisi, bersih
+// untuk warung. Kolom snapshot merchant_* (migrasi 037, diteruskan
+// serializer bila ada) didahulukan; order lama tanpa kolom dihitung
+// fallback komisi 10% dari total makanan (food_total datar dari
+// serializeMerchantOrder, atau food_order.total bentuk lama).
+// Mengembalikan null bila total makanan tidak diketahui/0.
+export function merchantOrderMoney(order) {
+  if (!order) return null;
+  const num = (v) => {
+    if (v == null) return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+  const foodTotal =
+    num(order.merchant_food_total) ??
+    num(order.food_total) ??
+    num(order.food_order?.total);
+  if (foodTotal == null || foodTotal <= 0) return null;
+  const percent = num(order.merchant_commission_percent) ?? 10;
+  const commission =
+    num(order.merchant_commission_amount) ??
+    Math.round((foodTotal * percent) / 100);
+  const net = num(order.merchant_net_amount) ?? foodTotal - commission;
+  return { foodTotal, percent, commission, net };
+}
+
+export function isCashPayment(method) {
+  const v = String(method || "").trim().toLowerCase();
+  return v === "tunai" || v === "cash";
+}
+
 // Muat data merchant; 401 → /merchant/masuk. reload() memuat ulang
 // tanpa mengosongkan tampilan (dipakai setelah mutasi).
 export function useMerchant() {
@@ -102,6 +133,7 @@ export function MerchantNav({ tm, merchantId, active }) {
   const items = [
     ["dashboard", `/merchant/dashboard${q}`, tm("mrc.nav.dashboard")],
     ["order", `/merchant/order${q}`, tm("mrc.nav.orders")],
+    ["saldo", `/merchant/saldo${q}`, tm("mrc.nav.balance")],
     ["menu", `/merchant/menu${q}`, tm("mrc.nav.menu")],
     ["profil", `/merchant/profil${q}`, tm("mrc.nav.profile")],
     ["jam", `/merchant/jam${q}`, tm("mrc.nav.hours")],

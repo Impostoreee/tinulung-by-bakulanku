@@ -887,6 +887,52 @@ export default function DriverDashboard() {
                 <p><strong>{activeOrder.service_type || ""} · {activeOrder.variant || ""}</strong> — {statusLabel(activeOrder.status, lang)}</p>
                 <p>{activeOrder.pickup_address || ""} → {activeOrder.destination_address || ""}</p>
                 <p>{td("drv.dash.fareTotal")} {activeOrder.total_fare != null ? rupiah(activeOrder.total_fare) : "—"} · {td("drv.dash.payBy")} {activeOrder.payment_method || "—"}</p>
+                {/* Uang order T-Food Tunai (Batch D T Merchant):
+                    talangan bersih ke warung + tunai diterima dari
+                    pelanggan. Bersih dari merchant_net_amount bila
+                    payload meneruskannya, fallback 90% total makanan
+                    (komisi merchant 10%). Bagian driver tidak ada di
+                    payload order saat ini, jadi baris potongan hanya
+                    tampil bila payload kelak menyediakannya
+                    (driver_share/driver_amount). */}
+                {(() => {
+                  const pay = String(activeOrder.payment_method || "").trim().toLowerCase();
+                  const isCash = pay === "tunai" || pay === "cash";
+                  const foodTotal = Number(
+                    activeOrder.merchant_food_total ??
+                    activeOrder.food_total ??
+                    activeOrder.food_order?.total,
+                  );
+                  const isFood =
+                    String(activeOrder.service_type || "").toLowerCase().includes("food") ||
+                    activeOrder.food_order != null ||
+                    foodTotal > 0;
+                  if (!isCash || !isFood || !(foodTotal > 0)) return null;
+                  const pct = Number(activeOrder.merchant_commission_percent);
+                  const net = activeOrder.merchant_net_amount != null
+                    ? Number(activeOrder.merchant_net_amount)
+                    : foodTotal - Math.round((foodTotal * (Number.isFinite(pct) ? pct : 10)) / 100);
+                  const totalFare = Number(activeOrder.total_fare);
+                  const driverShareRaw = activeOrder.driver_share ?? activeOrder.driver_amount;
+                  const driverShare = driverShareRaw != null ? Number(driverShareRaw) : null;
+                  const deduction =
+                    driverShare != null && Number.isFinite(driverShare) && Number.isFinite(totalFare)
+                      ? totalFare - net - driverShare
+                      : null;
+                  return (
+                    <div style={{ margin: "0.5rem 0", padding: "0.75rem", border: "1px solid #f5d9a8", borderRadius: "12px", background: "#fff7e6" }}>
+                      <p style={{ margin: "0 0 0.35rem", fontWeight: 800, color: "#8a5a00" }}>{td("drv.dash.foodCashTitle")}</p>
+                      <p style={{ margin: "0.15rem 0", fontWeight: 700 }}>{td("drv.dash.foodAdvance", { amount: rupiah(net) })}</p>
+                      {Number.isFinite(totalFare) && (
+                        <p style={{ margin: "0.15rem 0", fontWeight: 700 }}>{td("drv.dash.foodCollect", { amount: rupiah(totalFare) })}</p>
+                      )}
+                      {deduction != null && deduction >= 0 && (
+                        <p style={{ margin: "0.15rem 0" }}>{td("drv.dash.foodDeduction", { amount: rupiah(deduction) })}</p>
+                      )}
+                      <p style={{ margin: "0.35rem 0 0", fontSize: "0.85rem", color: "#5b6b8c" }}>{td("drv.dash.foodCashNote")}</p>
+                    </div>
+                  );
+                })()}
                 {/* Telepon penumpang (ITEM 1): nomor HP penumpang +
                     tombol tel: + penanda bila penumpang meminta
                     ditelepon. Hanya tampil selama trip aktif; kunci

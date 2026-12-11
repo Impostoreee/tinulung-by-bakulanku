@@ -18,6 +18,7 @@
 // (migrasi 036). Logika murni (transisi, deadline, jendela respons,
 // serialisasi) dipisah dari query DB supaya bisa diuji unit tanpa DB.
 import { cancelOrderInTx } from "./tinulung-helpers.js";
+import { orderMerchantMoney } from "./tinulung-merchant-money.js";
 
 export const MERCHANT_RESPONSE_MINUTES = 5;
 // Jendela respons order terjadwal dibuka sekian menit sebelum
@@ -189,13 +190,15 @@ function serializeFoodItems(food) {
 
 // Serialisasi order untuk portal merchant. Yang ditampilkan ke
 // warung: item + catatan pelanggan + total makanan + cara bayar +
-// nama pelanggan. TIDAK PERNAH: nomor HP/email pelanggan, alamat
-// tujuan, ongkir/total order, komisi. Nama = guest_name bila order
-// untuk orang lain, selain itu customer_name.
+// nama pelanggan + snapshot uang merchant Batch D (komisi/bersih
+// BOLEH tampil di portal merchant sendiri). TIDAK PERNAH: nomor
+// HP/email pelanggan, alamat tujuan, ongkir/total order. Nama =
+// guest_name bila order untuk orang lain, selain itu customer_name.
 export function serializeMerchantOrder(order, { now = new Date() } = {}) {
   if (!order) return null;
   const food = parseFoodOrder(order);
   const opens = merchantRespondOpensAt(order);
+  const money = orderMerchantMoney(order);
   return {
     id: order.id,
     merchant_id: order.merchant_id ?? food?.merchant_id ?? null,
@@ -222,6 +225,12 @@ export function serializeMerchantOrder(order, { now = new Date() } = {}) {
     items: serializeFoodItems(food),
     note: food?.note ?? null,
     food_total: food?.total != null ? Number(food.total) : 0,
+    // Snapshot uang Batch D (kolom 037; order lama diturunkan dari
+    // snapshot makanan + persen bawaan oleh orderMerchantMoney).
+    merchant_food_total: money?.foodTotal ?? null,
+    merchant_commission_percent: money?.commissionPercent ?? null,
+    merchant_commission_amount: money?.commissionAmount ?? null,
+    merchant_net_amount: money?.netAmount ?? null,
     payment_method: order.payment_method ?? null,
     version: order.version ?? null,
     created_at: order.created_at ?? null,

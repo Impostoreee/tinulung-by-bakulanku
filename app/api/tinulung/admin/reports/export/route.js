@@ -3,9 +3,13 @@
 // ?from=YYYY-MM-DD&to=YYYY-MM-DD — aturan rentang sama seperti
 // /reports/summary (default 30 hari terakhir, maks 90 hari).
 // Baris per hari (tanggal ISO, order, selesai, batal, pendapatan,
-// biaya jasa, bagian driver) + baris TOTAL di akhir. Biaya jasa =
-// entri APP_FEE NET (lihat summary); bagian driver = SUM credit
-// DRIVER_PAYABLE ref_type PAYMENT (rumus yang sama dengan ubin).
+// biaya jasa, bagian driver, komisi merchant) + baris TOTAL di akhir.
+// Biaya jasa = entri APP_FEE NET (lihat summary); bagian driver =
+// SUM credit DRIVER_PAYABLE ref_type PAYMENT (rumus yang sama dengan
+// ubin). Komisi merchant = SUM credit-debit PLATFORM ref_type
+// MERCHANT_COMMISSION dan merupakan RINCIAN pendapatan platform
+// (sudah termasuk di kolom pendapatan, bukan tambahan) — kolomnya
+// ditaruh di akhir supaya kolom lama tidak bergeser.
 // Tanggal di CSV tetap ISO supaya gampang diolah (spreadsheet).
 import { fail, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../lib/i18n/server";
@@ -67,7 +71,8 @@ export async function GET(request) {
               COALESCE(o.cancelled, 0)::int AS cancelled,
               COALESCE(p.revenue, 0)::bigint AS revenue,
               COALESCE(f.app_fees, 0)::bigint AS app_fees,
-              COALESCE(sh.driver_share, 0)::bigint AS driver_share
+              COALESCE(sh.driver_share, 0)::bigint AS driver_share,
+              COALESCE(mc.merchant_commission, 0)::bigint AS merchant_commission
          FROM generate_series($1::date, $2::date, interval '1 day') AS gs(d)
          LEFT JOIN (
            SELECT ${DAY_KEY} AS d, COUNT(*)::int AS orders,
@@ -98,16 +103,24 @@ export async function GET(request) {
               AND ${DAY_KEY} BETWEEN $1 AND $2
             GROUP BY d
          ) sh ON sh.d = gs.d::date
+         LEFT JOIN (
+           SELECT ${DAY_KEY} AS d, SUM(credit - debit)::bigint AS merchant_commission
+             FROM tinulung_ledger_entries
+            WHERE account = 'PLATFORM' AND ref_type = 'MERCHANT_COMMISSION'
+              AND ${DAY_KEY} BETWEEN $1 AND $2
+            GROUP BY d
+         ) mc ON mc.d = gs.d::date
         ORDER BY gs.d`,
       [from, to],
     );
-    const lines = ["Tanggal,Order,Selesai,Batal,Pendapatan platform (Rp),Biaya jasa aplikasi (Rp),Bagian driver (Rp)"];
+    const lines = ["Tanggal,Order,Selesai,Batal,Pendapatan platform (Rp),Biaya jasa aplikasi (Rp),Bagian driver (Rp),Komisi merchant termasuk di pendapatan platform (Rp)"];
     let tOrders = 0;
     let tCompleted = 0;
     let tCancelled = 0;
     let tRevenue = 0;
     let tAppFees = 0;
     let tDriverShare = 0;
+    let tMerchantCommission = 0;
     for (const r of rows) {
       const date =
         r.date instanceof Date
@@ -119,15 +132,17 @@ export async function GET(request) {
       const revenue = Number(r.revenue) || 0;
       const appFees = Number(r.app_fees) || 0;
       const driverShare = Number(r.driver_share) || 0;
+      const merchantCommission = Number(r.merchant_commission) || 0;
       tOrders += orders;
       tCompleted += completed;
       tCancelled += cancelled;
       tRevenue += revenue;
       tAppFees += appFees;
       tDriverShare += driverShare;
-      lines.push(`${date},${orders},${completed},${cancelled},${revenue},${appFees},${driverShare}`);
+      tMerchantCommission += merchantCommission;
+      lines.push(`${date},${orders},${completed},${cancelled},${revenue},${appFees},${driverShare},${merchantCommission}`);
     }
-    lines.push(`TOTAL,${tOrders},${tCompleted},${tCancelled},${tRevenue},${tAppFees},${tDriverShare}`);
+    lines.push(`TOTAL,${tOrders},${tCompleted},${tCancelled},${tRevenue},${tAppFees},${tDriverShare},${tMerchantCommission}`);
     const csv = lines.join("\n") + "\n";
     return new Response(csv, {
       status: 200,

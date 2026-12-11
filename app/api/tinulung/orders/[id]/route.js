@@ -141,7 +141,7 @@ export async function GET(request, context) {
         });
       }
     }
-    return ok({ order: serializeOrder(order, { admin, driverLocation, photos: await loadOrderPhotos(id), driverPhoto: admin || user?.role === "CUSTOMER" }) });
+    return ok({ order: serializeOrder(order, { admin, driverLocation, photos: await loadOrderPhotos(id), driverPhoto: admin || user?.role === "CUSTOMER", driverMoney: user?.role === "DRIVER" && user.driver_id === order.driver_id }) });
   } catch (err) {
     return dbErrorResponse(err, lang);
   }

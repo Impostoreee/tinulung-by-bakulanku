@@ -4,15 +4,19 @@ import { useRouter } from "next/navigation";
 import { apiFetch, formatDateTime } from "../../lib/tinulung-api";
 import {
   useTm, useMerchant, MerchantNav, MerchantGate, Switch, Msg,
-  formatRupiah, isSuspended,
+  formatRupiah, isSuspended, merchantOrderMoney, isCashPayment,
 } from "../merchant-shared";
 
 // Order masuk merchant (Batch C T Merchant, 11 Des 2026).
 // Kontrak API: GET /merchants/me/orders → { server_now, pending,
 // active, history }; POST /merchants/me/orders/[id]/action
 // {action:'accept',prep_minutes} | {action:'preparing'} |
-// {action:'ready'} | {action:'reject',reason}. Tanpa HP pelanggan,
-// tanpa komisi — yang ditampilkan hanya isi order + total makanan.
+// {action:'ready'} | {action:'reject',reason}. Tanpa HP pelanggan.
+// Batch D: label uang per order — Tunai = driver menalangi bersih di
+// warung; Saldo/QRIS = bersih masuk saldo setelah selesai (komisi
+// boleh tampil di portal merchant, tidak ke pelanggan). Angka dari
+// merchant_net_amount dst. bila serializer meneruskannya, fallback
+// hitung 90% total makanan untuk order lama.
 //
 // Polling: 5 detik saat ada pending/active, 15 detik saat kosong
 // atau tab tersembunyi, + tombol muat ulang manual. Order pending
@@ -237,11 +241,26 @@ export default function MerchantOrders() {
   // --- kartu order ---------------------------------------------------
   function orderCard(order, section) {
     const food = order.food_order || {};
-    const items = Array.isArray(food.items) ? food.items : [];
+    // Serializer merchant mengirim items/food_total/note datar;
+    // bentuk food_order bersarang diterima juga sebagai cadangan.
+    const items = Array.isArray(order.items)
+      ? order.items
+      : Array.isArray(food.items)
+        ? food.items
+        : [];
     const foodTotal =
-      food.total != null
-        ? Number(food.total)
-        : items.reduce((sum, i) => sum + (Number(i.subtotal) || 0), 0);
+      order.food_total != null
+        ? Number(order.food_total)
+        : food.total != null
+          ? Number(food.total)
+          : items.reduce((sum, i) => sum + (Number(i.subtotal) || 0), 0);
+    const note = order.note ?? food.note ?? null;
+    const money = merchantOrderMoney(order);
+    const orderDone = String(order.status || "").toUpperCase() === "COMPLETED";
+    const orderDead =
+      ["REJECTED", "EXPIRED"].includes(String(order.merchant_status || "").toUpperCase()) ||
+      String(order.status || "").toUpperCase() === "CANCELLED";
+    const cash = isCashPayment(order.payment_method);
     const scheduledMs = order.scheduled_at ? new Date(order.scheduled_at).getTime() : NaN;
     const isScheduled = Number.isFinite(scheduledMs) && scheduledMs > serverNowMs;
     const ms = String(order.merchant_status || "").toUpperCase();
@@ -349,9 +368,9 @@ export default function MerchantOrders() {
           ))}
         </div>
 
-        {food.note && (
+        {note && (
           <p style={{ margin: "0 0 0.5rem", background: "#fff7e6", borderRadius: 12, padding: "0.55rem 0.8rem" }}>
-            {tm("mrc.order.note", { note: food.note })}
+            {tm("mrc.order.note", { note })}
           </p>
         )}
 
@@ -363,6 +382,35 @@ export default function MerchantOrders() {
             {tm("mrc.order.payment", { method: paymentLabel(tm, order.payment_method) })}
           </span>
         </div>
+
+        {money && !orderDead && (
+          <div
+            style={{
+              marginTop: "0.65rem", borderRadius: 12, padding: "0.6rem 0.85rem",
+              background: cash ? "#fff7e6" : "#eaf7ee",
+            }}
+          >
+            <p style={{ margin: 0, fontWeight: 800, color: cash ? "#8a5a00" : "#146c2e" }}>
+              {cash
+                ? tm(orderDone ? "mrc.order.cashAdvanceDone" : "mrc.order.cashAdvance", {
+                    amount: formatRupiah(money.net),
+                  })
+                : String(order.payment_method || "").toLowerCase().includes("qris")
+                  ? tm("mrc.order.qrisCredit", { amount: formatRupiah(money.net) })
+                  : tm(orderDone ? "mrc.order.balanceCreditDone" : "mrc.order.balanceCredit", {
+                      amount: formatRupiah(money.net),
+                    })}
+            </p>
+            <p style={{ margin: "0.25rem 0 0", color: "#5b6b8c", fontSize: "0.88rem" }}>
+              {tm("mrc.order.moneyBreakdown", {
+                food: formatRupiah(money.foodTotal),
+                percent: money.percent,
+                commission: formatRupiah(money.commission),
+                net: formatRupiah(money.net),
+              })}
+            </p>
+          </div>
+        )}
 
         {section === "pending" && rejectOpen !== order.id && (
           <>
