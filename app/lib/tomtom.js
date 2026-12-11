@@ -427,6 +427,45 @@ export async function locateMe() {
   );
 }
 
+// Akuratkan lokasi jemput (Andrea 11 Des 2026 19:09 WIB: ikon
+// keakuratan lokasi biar tidak salah titik jemput): GPS akurasi
+// tinggi, tanpa cache (maximumAge 0), lalu balik geocoding untuk
+// label alamatnya. Koordinat tempat = koordinat GPS persis (BUKAN
+// titik alamat hasil geocoding, yang bisa bergeser dari posisi
+// perangkat). Mengembalikan { place, accuracy } dengan accuracy
+// meter asli dari coords.accuracy, atau { error } dengan error:
+// "unsupported" | "denied" | "timeout" | "unavailable" — pemanggil
+// menampilkan pesan jujur dan TIDAK mengubah titik jemput lama.
+// Lokasi hanya dipakai untuk titik jemput order ini, tidak disimpan
+// atau dikirim ke tempat baru.
+export async function locatePrecise(fallbackLabel = "Lokasi saya") {
+  if (typeof navigator === "undefined" || !navigator.geolocation) {
+    return { error: "unsupported" };
+  }
+  const result = await new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (pos) => resolve({ pos }),
+      (err) => resolve({ err }),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  });
+  if (!result.pos) {
+    const code = result.err && result.err.code;
+    return { error: code === 1 ? "denied" : code === 3 ? "timeout" : "unavailable" };
+  }
+  const { latitude, longitude, accuracy } = result.pos.coords;
+  const place = await reverseGeocode(latitude, longitude).catch(() => null);
+  return {
+    place: {
+      label: place ? place.label : fallbackLabel,
+      short: place ? place.short : fallbackLabel,
+      lat: latitude,
+      lon: longitude,
+    },
+    accuracy: Number.isFinite(accuracy) ? accuracy : null,
+  };
+}
+
 // Tautan "Buka Rute" ke TomTom Maps (bila koordinat diketahui),
 // kalau tidak, ke peta Madiun Raya. CATATAN: format deep-link
 // tomtom.com/maps/route ini BELUM terverifikasi dengan klik live —

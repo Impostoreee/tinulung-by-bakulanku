@@ -564,7 +564,7 @@ html[data-theme="dark"] .posttrip .trip-form-error { color: #f87171; }
   flex: none; margin-top: .1rem;
 }
 .posttrip .trip-route-ico--from { background: #16a34a; }
-.posttrip .trip-route-ico--to { background: #f97316; }
+.posttrip .trip-route-ico--to { background: linear-gradient(135deg, var(--grad1), var(--grad2)); }
 .posttrip .trip-route-ico--to span {
   width: 8px; height: 8px; border-radius: 50%; background: #fff;
 }
@@ -624,3 +624,27 @@ html[data-theme="dark"] .posttrip .trip-form-error { color: #f87171; }
   margin: .6rem 0 0; font-size: .875rem; font-weight: 600; color: #dc2626;
 }
 html[data-theme="dark"] .posttrip .trip-tip-error { color: #f87171; }
+
+/* ===== Kepala halaman info publik (PublicPageHead) =====
+   Andrea 11 Des 2026 19:15 WIB: halaman dari Profil > Layanan/
+   Lainnya (Layanan, Kalkulator Tarif, Wilayah Layanan, Cara
+   Pesan) tampil seperti aplikasi — chip panah kembali 44px +
+   judul, tanpa header logo Tinulung untuk pelanggan yang sudah
+   masuk (topbar publik hanya untuk tamu, lihat AppShell.jsx).
+   Pola sama dengan .hl-head/.kl-head Bantuan & Ketentuan. */
+.pub-head {
+  display: flex; align-items: center; gap: .5rem;
+  margin: -.25rem 0 0;
+}
+.pub-back {
+  flex: none; width: 44px; height: 44px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--ui-hairline); background: var(--card);
+  color: var(--blue1); box-shadow: var(--ui-shadow);
+  cursor: pointer; padding: 0; font: inherit;
+  margin-left: -.5rem;
+}
+.pub-back:hover { background: var(--surface-muted); }
+.pub-back:focus-visible { outline: 2px solid var(--blue2); outline-offset: 2px; }
+.pub-title { flex: 1; min-width: 0; font-size: 1.1875rem; }
+.wz-page > .pub-head { margin-bottom: -.55rem; }

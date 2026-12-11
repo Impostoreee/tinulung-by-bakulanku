@@ -95,9 +95,9 @@
 }
 .wz-route-card .addr-icon { left: .45rem; }
 .wz-route-card > .addr-uber-field:first-child .addr-icon { color: #16a34a; }
-.wz-route-card > .addr-uber-field:nth-of-type(2) .addr-icon { color: #f97316; }
+.wz-route-card > .addr-uber-field:nth-of-type(2) .addr-icon { color: var(--blue1); }
 .wz-route-card .qo-stop-field { position: relative; border-top: 1px solid var(--ui-hairline); }
-.wz-route-card .qo-stop-field .addr-icon { color: #f97316; }
+.wz-route-card .qo-stop-field .addr-icon { color: var(--blue1); }
 .wz-route-card > .addr-uber-field:nth-of-type(2) { border-top: 1px solid var(--ui-hairline); }
 .wz-route-card .qo-stop-x {
   position: absolute; right: 0; top: 50%; transform: translateY(-50%);
@@ -259,7 +259,7 @@ html[data-theme="dark"] .wz-benefits .qo-benefit > svg { background: rgba(59, 11
 .wz-dash-route .field label { display: flex; align-items: center; gap: .5rem; font-size: .82rem; font-weight: 800; }
 .wz-dash-route .field label::before { content: ""; width: 10px; height: 10px; flex: none; }
 .wz-route-row--from .field label::before { border-radius: 50%; background: #16a34a; }
-.wz-route-row--to .field label::before { border-radius: 3px; background: #f97316; }
+.wz-route-row--to .field label::before { border-radius: 3px; background: linear-gradient(135deg, var(--grad1), var(--grad2)); }
 .wz-dash-route .field input {
   min-height: 52px; border-radius: 999px; border: 1.5px solid var(--ui-hairline);
   background: var(--card); padding: .8rem 1.1rem; font-weight: 600;
@@ -416,7 +416,8 @@ html[data-theme="dark"] .wz-msg { background: rgba(220, 38, 38, .16); color: #fc
 }
 .wz-step4 .wz-addr-pin { position: relative; }
 .wz-step4 .wz-addr-pin::before {
-  content: ""; width: 15px; height: 15px; background: #f97316;
+  content: ""; width: 15px; height: 15px;
+  background: linear-gradient(135deg, var(--grad1), var(--grad2));
   border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
 }
 .wz-step4 .wz-addr-pin::after {
@@ -425,7 +426,8 @@ html[data-theme="dark"] .wz-msg { background: rgba(220, 38, 38, .16); color: #fc
   transform: translate(-50%, -62%);
 }
 .wz-step4 .qo-addr-icon--stop {
-  width: 22px; height: 22px; margin: 0 1px; background: #f97316;
+  width: 22px; height: 22px; margin: 0 1px;
+  background: linear-gradient(135deg, var(--grad1), var(--grad2));
 }
 .wz-step4 .qo-addr-x { width: 44px; height: 44px; }
 .wz-step4 .qo-addr-add {
@@ -1106,3 +1108,101 @@ main.content.content-booking:not(.content-admin) .qo-schedule {
   font-size: .78rem; font-weight: 600; line-height: 1.2; opacity: .92;
 }
 .wz-step4 .wz-book-points img { width: 16px; height: 16px; flex: none; }
+
+/* Kartu alamat jemput/tujuan lebih kecil + tidak terlalu kotak
+   (Andrea 11 Des 18:59 WIB, dirampingkan lagi 19:04 WIB karena
+   masih terlihat besar): radius kapsul 22px, baris rapat 30px,
+   huruf 13px, total kartu ±68px dua baris (patokan contoh
+   Andrea 19:00 WIB), ikon titik/pin mengecil, pill "+ Tambah"
+   visual ringkas tetapi area sentuh efektif tetap >= 44px
+   (pseudo-element memperluas hit-area). Peta lebih terlihat;
+   safe-area atas + margin 16px dipertahankan, tombol tema
+   mengikuti tinggi kartu terukur (--qo-addr-h). Multi-stop:
+   baris stop + hapus ikut rapat, kartu tetap maks 42dvh dan
+   bergulir di dalam. Kartu langkah 1 (kolom isian) hanya
+   dibulatkan radiusnya, ukuran kolom tidak diubah (anti-zoom
+   iOS). Kartu trip .trip-addr TIDAK diubah: komponennya
+   dipakai bersama portal driver. */
+.wz-step4 .qo-addr-card {
+  border-radius: 22px;
+  padding: .25rem .5rem .25rem .625rem; gap: .4rem;
+  box-shadow: 0 4px 18px rgba(12, 27, 63, .10);
+}
+.wz-step4 .qo-addr-row {
+  min-height: 30px; padding: .1rem .1rem .1rem 0; gap: .45rem;
+  font-size: .8125rem; line-height: 1.25;
+}
+.wz-step4 .qo-addr-rows > .qo-addr-row + .qo-addr-stop::before,
+.wz-step4 .qo-addr-rows > .qo-addr-stop + .qo-addr-row::before,
+.wz-step4 .qo-addr-rows > .qo-addr-row + .qo-addr-row::before,
+.wz-step4 .qo-addr-stop::before { left: calc(17px + .45rem); }
+.wz-step4 .qo-addr-icon { width: 17px; height: 17px; }
+.wz-step4 .wz-addr-dot::after { width: 7px; height: 7px; }
+.wz-step4 .wz-addr-pin::before { width: 11px; height: 11px; }
+.wz-step4 .wz-addr-pin::after { width: 4px; height: 4px; }
+.wz-step4 .qo-addr-icon--stop {
+  width: 16px; height: 16px; margin: 0; font-size: .5625rem;
+}
+.wz-step4 .qo-addr-x { position: relative; width: 30px; height: 30px; }
+.wz-step4 .qo-addr-x::after {
+  content: ""; position: absolute; inset: -7px;
+}
+.wz-step4 .qo-addr-add {
+  position: relative; min-height: 0;
+  padding: .25rem .55rem .25rem .35rem; gap: .3rem; font-size: .75rem;
+}
+.wz-step4 .qo-addr-add svg {
+  width: 9px; height: 9px; padding: 3px; box-sizing: content-box;
+  background: var(--grad1); color: #fff; border-radius: 50%;
+}
+.wz-step4 .qo-addr-add::after {
+  content: ""; position: absolute; inset: -11px -2px;
+}
+.wz-route-card { border-radius: 20px; }
+
+/* Tombol akuratkan lokasi + keterangan akurasi GPS (Andrea 11 Des
+   19:09 WIB: "tambahkan juga icon keakuratan lokasi biar tidak
+   salah titik jemput"). Tombol target lingkaran putih 44px biru
+   Tinulung bertumpuk di bawah tombol bulan, sejajar tepi kanan
+   16px langkah 4; ikon sama dengan tombol lokasi layar trip.
+   Chip status: "Akurasi ±X m" asli dari GPS / peringatan akurasi
+   buruk / pesan gagal — pill kecil di bawah kartu alamat kiri,
+   tidak menutupi kolom kontrol kanan, sheet, atau rute. */
+.order-map .map-tools--stack {
+  flex-direction: column; align-items: flex-end;
+}
+.order-map .map-tool-btn--locate { color: var(--blue1); }
+.order-map .map-tool-btn--locate:disabled { opacity: .75; cursor: default; }
+.order-map .map-tool-btn--locate.is-loading svg {
+  animation: qo-locate-pulse 1s ease-in-out infinite;
+}
+@keyframes qo-locate-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .45; transform: scale(.88); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .order-map .map-tool-btn--locate.is-loading svg { animation: none; }
+}
+.qo-locate-status {
+  margin: 0; padding: .45rem .7rem;
+  background: var(--card); color: var(--ink);
+  border-radius: 18px; box-shadow: 0 4px 18px rgba(12, 27, 63, .14);
+  font-size: .75rem; font-weight: 600; line-height: 1.35;
+  pointer-events: none;
+}
+.qo-locate-status--map {
+  position: absolute; z-index: 1140;
+  left: 1rem; max-width: calc(100% - 5.5rem);
+  top: calc(1rem + env(safe-area-inset-top, 0px) + var(--qo-addr-h, 4.25rem) + .6rem);
+}
+.qo-locate-status--picker {
+  position: absolute; z-index: 10;
+  left: 1rem; max-width: calc(100% - 5.5rem);
+  bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+}
+.qo-locate-status--inline {
+  display: inline-block; margin-top: .75rem; pointer-events: auto;
+}
+.qo-locate-status--poor, .qo-locate-status--error { color: #b45309; }
+html[data-theme="dark"] .qo-locate-status--poor,
+html[data-theme="dark"] .qo-locate-status--error { color: #fbbf24; }

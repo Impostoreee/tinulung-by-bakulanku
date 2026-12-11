@@ -46,11 +46,32 @@ function driverIconElement(vehicleType) {
   return el;
 }
 
+// Lingkaran radius akurasi GPS (meter asli dari coords.accuracy)
+// sebagai poligon GeoJSON di sekitar titik jemput — jujur soal
+// seberapa tepat titiknya, bukan hiasan.
+function accuracyCircleCoords(lat, lon, radiusM) {
+  const pts = [];
+  const dLat = radiusM / 111320;
+  const dLon = radiusM / (111320 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
+  for (let i = 0; i <= 64; i += 1) {
+    const a = (i / 64) * Math.PI * 2;
+    pts.push([lon + Math.cos(a) * dLon, lat + Math.sin(a) * dLat]);
+  }
+  return pts;
+}
+
 // Props: pickup / dest = { lat, lon, label } | null, route = [[lat, lon]] | null
 // dark = pakai tile gelap (TomTom night)
 // pickMode = "pickup" | "dest" | null — bila aktif, ketukan di peta
 // memanggil onMapClick({ lat, lng }) untuk memilih titik dari peta.
-export default function TomTomMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick, fitPadding = 40, onlineDrivers = [] }) {
+// accuracyCircle = { lat, lon, radiusM } | null — lingkaran radius
+// akurasi GPS di sekitar titik jemput (Andrea 11 Des 19:09 WIB).
+// focusPoint = { lat, lon, nonce } | null — nonce baru menggeser/
+// zoom peta ke titik itu (titik jemput hasil akuratkan lokasi) dan
+// menahan kamera di sana: gambar ulang marker/rute berikutnya tidak
+// menarik kamera kembali ke seluruh rute selama titik jemput masih
+// titik fokus itu.
+export default function TomTomMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick, fitPadding = 40, onlineDrivers = [], accuracyCircle = null, focusPoint = null }) {
   const { t } = useLanguage();
   const elRef = useRef(null);
   const mapRef = useRef(null);
@@ -61,6 +82,9 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
   pickRef.current = pickMode;
   const [status, setStatus] = useState(() => (isTomTomConfigured() ? "loading" : "not-configured"));
   const [mapReady, setMapReady] = useState(false);
+  // Nonce fokus terakhir yang sudah diterapkan — selama titik jemput
+  // masih titik fokus ini, efek marker/rute tidak menggerakkan kamera.
+  const focusHoldRef = useRef(null);
 
   useEffect(() => {
     if (!isTomTomConfigured()) {
@@ -120,6 +144,21 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
     if (map.getLayer("tt-night")) map.setLayoutProperty("tt-night", "visibility", dark ? "visible" : "none");
   }, [dark, mapReady]);
 
+  // Akuratkan lokasi: geser/zoom peta ke titik jemput presisi.
+  // Dideklarasikan SEBELUM efek marker/rute supaya penahan kamera
+  // sudah terpasang saat efek itu menggambar ulang di commit yang sama.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map || !focusPoint || !focusPoint.nonce) return;
+    if (focusHoldRef.current === focusPoint.nonce) return;
+    focusHoldRef.current = focusPoint.nonce;
+    map.flyTo({
+      center: [focusPoint.lon, focusPoint.lat],
+      zoom: Math.max(map.getZoom(), 16),
+      duration: 600,
+    });
+  }, [focusPoint, mapReady]);
+
   // Gambar marker + rute, lalu pindah/zoom peta ke titik/rute.
   useEffect(() => {
     const map = mapRef.current;
@@ -130,6 +169,25 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
     if (map.getLayer("tt-route-blue")) map.removeLayer("tt-route-blue");
     if (map.getLayer("tt-route-casing")) map.removeLayer("tt-route-casing");
     if (map.getSource("tt-route")) map.removeSource("tt-route");
+    if (map.getLayer("tt-accuracy-line")) map.removeLayer("tt-accuracy-line");
+    if (map.getLayer("tt-accuracy-fill")) map.removeLayer("tt-accuracy-fill");
+    if (map.getSource("tt-accuracy")) map.removeSource("tt-accuracy");
+    // Lingkaran radius akurasi GPS di bawah garis rute + marker.
+    // Sengaja TIDAK masuk bounds: kamera tidak melebar karenanya.
+    if (accuracyCircle && Number.isFinite(accuracyCircle.radiusM) && accuracyCircle.radiusM > 0) {
+      map.addSource("tt-accuracy", {
+        type: "geojson",
+        data: {
+          type: "Feature",
+          geometry: {
+            type: "Polygon",
+            coordinates: [accuracyCircleCoords(accuracyCircle.lat, accuracyCircle.lon, accuracyCircle.radiusM)],
+          },
+        },
+      });
+      map.addLayer({ id: "tt-accuracy-fill", type: "fill", source: "tt-accuracy", paint: { "fill-color": "#1b9bff", "fill-opacity": 0.15 } });
+      map.addLayer({ id: "tt-accuracy-line", type: "line", source: "tt-accuracy", paint: { "line-color": "#274ba7", "line-width": 1.5, "line-opacity": 0.55 } });
+    }
     const bounds = [];
     if (pickup) {
       const m = new maplibregl.Marker({ element: dotElement("#274ba7", t("dash.map.pickupLabel")), anchor: "center" })
@@ -167,7 +225,17 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
       map.addLayer({ id: "tt-route-blue", type: "line", source: "tt-route", paint: { "line-color": "#1b9bff", "line-width": 6, "line-opacity": 0.95 } });
       coords.forEach((p) => bounds.push(p));
     }
-    if (bounds.length >= 2) {
+    // Kamera ditahan di titik jemput hasil akuratkan lokasi: jangan
+    // tarik kembali ke seluruh rute selama titik jemput masih titik
+    // fokus itu (marker/rute tetap digambar ulang seperti biasa).
+    const holdingFocus = Boolean(
+      focusPoint && focusPoint.nonce && focusHoldRef.current === focusPoint.nonce && pickup
+      && Math.abs(pickup.lat - focusPoint.lat) < 1e-9
+      && Math.abs(pickup.lon - focusPoint.lon) < 1e-9
+    );
+    if (holdingFocus) {
+      // kamera diam di titik jemput
+    } else if (bounds.length >= 2) {
       const lons = bounds.map((p) => p[0]);
       const lats = bounds.map((p) => p[1]);
       map.fitBounds(
@@ -185,7 +253,7 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
       map.setCenter(bounds[0]);
       map.setZoom(14);
     }
-  }, [pickup, dest, route, mapReady, onlineDrivers]);
+  }, [pickup, dest, route, mapReady, onlineDrivers, accuracyCircle, focusPoint]);
 
   return (
     <div className="tt-map-wrap" style={{ height }}>

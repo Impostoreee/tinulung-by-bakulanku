@@ -4,7 +4,7 @@ import Link from "next/link";
 import { SERVICES, totalFare, rupiah, APP_FEE } from "../lib/fares";
 import { PROMOS, findPromo, promoAppliesToService, promoMeetsMinOrder, calculateDiscount, SERVICE_KEY_TO_LABEL } from "../lib/promos";
 import { pickBestMerchantPromo } from "../lib/tinulung-merchant-promo";
-import { routeVia, locateMe } from "../lib/tomtom";
+import { routeVia, locateMe, locatePrecise } from "../lib/tomtom";
 import { apiFetch, fetchMySession, formatDateTime } from "../lib/tinulung-api";
 import { getSession } from "../lib/dashboard";
 import { fetchSavedPlaces } from "./savedPlaces";
@@ -453,6 +453,14 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // "dest" | null. Di dalam overlay, ketukan di peta memilih titik itu.
   const [mapPicker, setMapPicker] = useState(null);
   const [locating, setLocating] = useState(false);
+  // Akuratkan lokasi (Andrea 11 Des 19:09 WIB): hasil GPS presisi
+  // terakhir { lat, lon, accuracy } — lingkaran radius + keterangan
+  // "Akurasi ±X m" hanya tampil selama titik jemput masih titik itu.
+  const [gpsInfo, setGpsInfo] = useState(null);
+  // Kunci i18n pesan gagal akuratkan lokasi (izin ditolak dll.).
+  const [locateError, setLocateError] = useState(null);
+  // Titik fokus kamera peta langkah 4 setelah akuratkan lokasi.
+  const [focusPoint, setFocusPoint] = useState(null);
   const pickupInputRef = useRef(null);
   const destInputRef = useRef(null);
   const [focusTarget, setFocusTarget] = useState(null);
@@ -704,15 +712,91 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function useMyLocation() {
+  // Akuratkan lokasi jemput (Andrea 11 Des 19:09 WIB): tombol target
+  // di peta langkah 4 + pemilih titik jemput, dan baris "Pakai lokasi
+  // saya" langkah 1 — semuanya jalur yang sama. GPS akurasi tinggi
+  // memperbarui titik jemput; rute/jarak/tarif terhitung ulang lewat
+  // efek waypoint yang sudah ada. Gagal/izin ditolak: titik jemput
+  // lama TIDAK diubah, pesan jujur ditampilkan. Mengembalikan true
+  // bila berhasil (pemilih titik menutup dirinya seperti titik
+  // dipilih dari ketukan peta).
+  async function preciseLocate() {
+    if (locating) return false;
     setLocating(true);
-    const p = await locateMe();
+    setLocateError(null);
+    const res = await locatePrecise(t("order.myLocation"));
     setLocating(false);
-    if (p) {
-      setPickup(p.short);
-      setPickupPlace(p);
+    if (!res.place) {
+      setLocateError(
+        res.error === "denied"
+          ? "order.locateDenied"
+          : res.error === "unsupported"
+            ? "order.locateUnsupported"
+            : "order.locateFailed"
+      );
+      return false;
     }
+    setPickup(res.place.short);
+    setPickupPlace(res.place);
+    setGpsInfo({ lat: res.place.lat, lon: res.place.lon, accuracy: res.accuracy });
+    // Di langkah 4 peta menggeser/zoom ke titik jemput presisi;
+    // dari langkah 1/pemilih titik tidak (peta langkah 4 nanti tetap
+    // menampilkan seluruh rute seperti biasa).
+    if (step === 4) {
+      setFocusPoint({ lat: res.place.lat, lon: res.place.lon, nonce: Date.now() });
+    }
+    return true;
   }
+  function useMyLocation() {
+    preciseLocate();
+  }
+  // Pesan gagal hilang sendiri setelah beberapa detik; keterangan
+  // akurasi tetap selama titik jemput masih titik GPS itu.
+  useEffect(() => {
+    if (!locateError) return undefined;
+    const timer = setTimeout(() => setLocateError(null), 8000);
+    return () => clearTimeout(timer);
+  }, [locateError]);
+  // Akurasi hanya berlaku untuk titik jemput hasil GPS itu — begitu
+  // jemput diganti manual/dari saran, lingkaran + keterangan hilang.
+  const gpsForPickup = gpsInfo && pickupPlace
+    && Math.abs(pickupPlace.lat - gpsInfo.lat) < 1e-9
+    && Math.abs(pickupPlace.lon - gpsInfo.lon) < 1e-9
+    ? gpsInfo
+    : null;
+  const accuracyCircle = gpsForPickup && gpsForPickup.accuracy > 0
+    ? { lat: gpsForPickup.lat, lon: gpsForPickup.lon, radiusM: gpsForPickup.accuracy }
+    : null;
+  const accuracyText = (m) => (m >= 1000
+    ? `${(m / 1000).toLocaleString(locale, { maximumFractionDigits: 1 })} km`
+    : `${Math.max(1, Math.round(m)).toLocaleString(locale)} m`);
+  // Chip status akuratkan lokasi: pesan gagal, atau "Akurasi ±X m"
+  // asli dari GPS (+ peringatan bila > 100 m). variant: "map"
+  // (melayang di bawah kartu alamat langkah 4), "picker" (di atas
+  // petunjuk pemilih titik), "inline" (langkah 1).
+  function renderLocateStatus(variant) {
+    if (locateError) {
+      return (
+        <p className={`qo-locate-status qo-locate-status--${variant} qo-locate-status--error`} role="alert">
+          {t(locateError)}
+        </p>
+      );
+    }
+    if (gpsForPickup && gpsForPickup.accuracy != null) {
+      const poor = gpsForPickup.accuracy > 100;
+      return (
+        <p className={`qo-locate-status qo-locate-status--${variant}${poor ? " qo-locate-status--poor" : ""}`} role="status">
+          {t(poor ? "order.accuracyPoor" : "order.accuracy").replace("{value}", accuracyText(gpsForPickup.accuracy))}
+        </p>
+      );
+    }
+    return null;
+  }
+  const locateProp = {
+    state: locating ? "loading" : "idle",
+    onClick: () => preciseLocate(),
+    label: t("order.locatePrecise"),
+  };
 
   // Jarak otomatis dari rute jalan (TomTom) begitu jemput & tujuan dipilih.
   // Bila salah satu titik belum terisi, rute dibersihkan dan tarif kembali
@@ -1307,6 +1391,9 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             onTextPicked={textPicked}
             routePill={null}
             darkOnly
+            locate={locateProp}
+            accuracyCircle={accuracyCircle}
+            focusPoint={focusPoint}
             height={380}
             // Ruang lebih di atas (kartu alamat), bawah (sheet ringkas),
             // dan kanan (kontrol zoom) supaya rute + pin tidak
@@ -1369,6 +1456,10 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
               </button>
             )}
           </div>
+          {/* Keterangan akurasi GPS / pesan gagal akuratkan lokasi:
+              pill kecil di bawah kartu alamat, kiri, tidak menutupi
+              kolom tombol bulan + target di kanan. */}
+          {renderLocateStatus("map")}
         </div>
       )}
 
@@ -1441,6 +1532,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             onWho={() => setRiderOverlay(true)}
             t={t}
           />
+          {renderLocateStatus("inline")}
           {auto.status === "loading" && <p className="sheet-hint">{t("order.calcRoute")}</p>}
           {auto.status === "ok" && <p className="sheet-hint">{t("order.routeOk").replace("{km}", kmText(auto.km)).replace("{minutes}", String(auto.minutes))}</p>}
           {auto.status === "failed" && <p className="sheet-hint">{t("order.routeFailed")}</p>}
@@ -2356,8 +2448,13 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             onTextPicked={(which, text) => { textPicked(which, text); setMapPicker(null); }}
             routePill={null}
             darkOnly
+            locate={mapPicker === "pickup"
+              ? { ...locateProp, onClick: async () => { if (await preciseLocate()) setMapPicker(null); } }
+              : null}
+            accuracyCircle={accuracyCircle}
             height="100%"
           />
+          {renderLocateStatus("picker")}
           <p className="qo-map-picker-hint">{t("order.mapPickerHint").replace("{which}", mapPicker === "pickup" ? t("order.mapPickerPickup") : typeof mapPicker === "string" && mapPicker.startsWith("stop:") ? t("order.stopLabel").replace("{n}", String(Number(mapPicker.slice(5)) + 1)) : t("order.mapPickerDest"))}</p>
         </div>
       )}

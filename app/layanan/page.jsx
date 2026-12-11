@@ -3,6 +3,7 @@ import { SERVICES, totalFare, rupiah, APP_FEE, DASHBOARD_URL } from "../lib/fare
 import ServiceIcon, { PastelServiceIcon } from "../components/ServiceIcon";
 import { getServerLang } from "../lib/i18n/server";
 import { t } from "../lib/i18n/index";
+import PublicPageHead from "../components/PublicPageHead";
 export const metadata = { title: "Layanan | Tinulung" };
 
 // Ikon SVG per layanan (bukan emoji).
@@ -61,7 +62,7 @@ export default async function Layanan() {
   );
   return (
     <div className="wz-page">
-      <h1>{t(lang, "home.servicesTitle")}</h1>
+      <PublicPageHead title={t(lang, "home.servicesTitle")} />
       <p className="lead">{t(lang, "home.servicesLead")}</p>
       {/* Sub-nav pill ala halaman layanan Gojek: lompat ke kelompok layanan. */}
       <nav className="pill-tabs wz-cat-tabs" aria-label={t(lang, "home.servicesGroupLabel")}>

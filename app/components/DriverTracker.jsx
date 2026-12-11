@@ -378,7 +378,7 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
             jemput + tujuan, tanpa tombol Edit — alamat tidak bisa diubah
             saat trip sudah berjalan. Kartu rute pola referensi
             (.ui-route-card, Kelompok F 11 Des 2026): titik hijau jemput
-            + kotak oranye tujuan; identitas tetap biru Tinulung. */}
+            + kotak biru Tinulung tujuan (Andrea 11 Des 19:05 WIB). */}
         {status === "ready" && (pickupLabel || destLabel) && (
           <div className="ui-route-card trip-addr">
             {pickupLabel && (

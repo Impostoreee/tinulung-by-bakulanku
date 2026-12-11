@@ -4,6 +4,7 @@ import { PastelServiceIcon } from "../components/ServiceIcon";
 import { SERVICES, totalFare, rupiah, APP_FEE } from "../lib/fares";
 import { getServerLang } from "../lib/i18n/server";
 import { t } from "../lib/i18n/index";
+import PublicPageHead from "../components/PublicPageHead";
 // Ikon + tone ubin pastel per layanan (sama seperti QuickOrder).
 const SERVICE_ICON = {
   motor: "motor", bike_comfort: "motor", hemat: "car", xl: "car",
@@ -22,7 +23,7 @@ export default async function KalkulatorTarif() {
   const lang = await getServerLang();
   return (
     <div className="wz-page">
-      <h1>{t(lang, "home.calcTitle")}</h1>
+      <PublicPageHead title={t(lang, "home.calcTitle")} />
       <p className="lead">{t(lang, "home.calcLead")}</p>
       <Calculator />
       <h2 className="ui-section-title">{t(lang, "home.fareTableTitle")}</h2>
