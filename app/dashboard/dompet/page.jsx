@@ -285,59 +285,178 @@ export default function DashboardDompet() {
   }
 
   return (
-    <>
-      <h1>{t("dash.wallet.title")}</h1>
-      <p className="lead">{t("dash.wallet.lead")}</p>
-      {/* Kartu saldo: gradasi identitas Tinulung #274BA7 -> #1B9BFF
-          (penyelarasan Figma 11 Des 2026, Kelompok D) — menimpa navy
-          lama .wallet-hero di globals.css tanpa mengubah susunan
-          kartu; saldo putih besar, aksi pill. */}
-      <div className="wallet-hero" style={{ background: "linear-gradient(135deg, var(--grad1), var(--grad2))" }}>
-        <p className="wallet-hero-label">
-          <ServiceIcon name="wallet" size={22} /> {t("dash.wallet.balanceLabel")}
+    <div className="ui-page dm-page">
+      <div>
+        <h1 className="ui-screen-title">{t("dash.wallet.title")}</h1>
+        <p className="dm-lead">{t("dash.wallet.lead")}</p>
+      </div>
+      {/* Kartu saldo pola kartu dompet referensi UI: gradasi biru
+          Tinulung radius 18, label + nominal besar, poin asli (hanya
+          bila API poin menjawab), baris aksi ikon lingkaran tembus
+          pandang + label ke bagian yang sudah ada di halaman ini. */}
+      <div className="dm-wallet">
+        <p className="dm-wallet-label">
+          <ServiceIcon name="wallet" size={20} /> {t("dash.wallet.balanceLabel")}
         </p>
-        {loading && <p className="wallet-balance">{t("dash.wallet.loadingBalance")}</p>}
-        {!loading && <p className="wallet-balance">{rupiah(balance)}</p>}
-        <p className="wallet-hero-sub">{t("dash.wallet.sharedBalance")}</p>
+        {loading && <p className="dm-wallet-balance dm-wallet-balance--loading">{t("dash.wallet.loadingBalance")}</p>}
+        {!loading && <p className="dm-wallet-balance">{rupiah(balance)}</p>}
+        <p className="dm-wallet-sub">{t("dash.wallet.sharedBalance")}</p>
         {!loading && !synced && (
-          <p className="wallet-hero-sub">
+          <p className="dm-wallet-sub">
             {t("dash.wallet.notSynced")}
           </p>
         )}
         {synced && (
-          <p className="wallet-hero-sub">
+          <p className="dm-wallet-sub">
             {t("dash.wallet.synced")}
           </p>
         )}
-        <div className="wallet-hero-actions">
-          <a className="btn btn-light" href="#topup">{t("dash.wallet.topUp")}</a>
-          <a className="btn btn-outline-light" href="#riwayat">{t("dash.wallet.history")}</a>
+        {typeof points === "number" && !pointsError && (
+          <span className="dm-wallet-points">
+            <ServiceIcon name="star" size={16} />
+            {t("dash.wallet.redeem.balance").replace("{points}", points.toLocaleString(numLocale))}
+          </span>
+        )}
+        <div className="dm-wallet-actions">
+          <a className="dm-wallet-action" href="#topup" aria-label={t("dash.wallet.topUp")}>
+            <span className="dm-wallet-action-icon"><ServiceIcon name="plus" size={22} /></span>
+            {t("dash.wallet.action.topUp")}
+          </a>
+          <a className="dm-wallet-action" href="#tarik-saldo" aria-label={t("dash.wallet.payout.title")}>
+            <span className="dm-wallet-action-icon"><ServiceIcon name="wallet" size={22} /></span>
+            {t("dash.wallet.action.withdraw")}
+          </a>
+          <a className="dm-wallet-action" href="#tukar-poin" aria-label={t("dash.wallet.redeem.title")}>
+            <span className="dm-wallet-action-icon"><ServiceIcon name="star" size={22} /></span>
+            {t("dash.wallet.action.redeem")}
+          </a>
         </div>
       </div>
-      <div className="card" id="topup">
+      <section className="ui-card dm-anchor" id="topup">
+        <h2 className="ui-section-title">{t("dash.wallet.topUp")}</h2>
         <form onSubmit={topup}>
-          <div className="field"><label>{t("dash.wallet.topUpAmount")}</label><input type="number" min={TOPUP_MIN} max={TOPUP_MAX} value={amount} onChange={(e) => setAmount(Number(e.target.value))} /></div>
-          <div className="field">
+          <div className="dm-field">
+            <label htmlFor="topup-amount">{t("dash.wallet.topUpAmount")}</label>
+            <div className="dm-amount-grid">
+              {[10000, 20000, 50000, 100000, 200000, 500000].map((v) => (
+                <button
+                  type="button"
+                  key={v}
+                  className={"ui-chip dm-chip-btn" + (amount === v ? " ui-chip--on" : "")}
+                  aria-pressed={amount === v}
+                  onClick={() => setAmount(v)}
+                >
+                  {rupiah(v)}
+                </button>
+              ))}
+            </div>
+            <input
+              id="topup-amount"
+              className="ui-field"
+              type="number"
+              min={TOPUP_MIN}
+              max={TOPUP_MAX}
+              value={amount}
+              onChange={(e) => setAmount(Number(e.target.value))}
+            />
+          </div>
+          <div className="dm-field">
             <label>{t("dash.wallet.method")}</label>
-            <div className="chips">
+            <div className="dm-chips">
               {["QRIS", "Transfer", "E-Wallet"].map((m) => (
-                <button type="button" key={m} className={"chip" + (method === m ? " active" : "")} aria-pressed={method === m} onClick={() => setMethod(m)}>{m}</button>
+                <button type="button" key={m} className={"ui-chip dm-chip-btn" + (method === m ? " ui-chip--on" : "")} aria-pressed={method === m} onClick={() => setMethod(m)}>{m}</button>
               ))}
             </div>
           </div>
-          <button className="btn" type="submit" style={{ width: "100%" }}>{t("dash.wallet.topUpBtn")}</button>
-          <p style={{ fontSize: "0.85rem", color: "var(--muted)" }}>{t("dash.wallet.topUpSim")}</p>
+          <button className="ui-cta dm-cta" type="submit">
+            <span className="ui-cta-main">
+              <span className="ui-cta-label">{t("dash.wallet.topUpBtn")}</span>
+            </span>
+            {amount > 0 && <span className="ui-cta-price">{rupiah(amount)}</span>}
+            <span className="ui-cta-arrow"><ServiceIcon name="chevron" size={20} /></span>
+          </button>
+          <p className="ui-meta dm-note">{t("dash.wallet.topUpSim")}</p>
         </form>
-        {msg && <p>{msg}</p>}
-      </div>
+        {msg && <p className="dm-msg">{msg}</p>}
+      </section>
+      <section className="dm-anchor" id="riwayat">
+        <h2 className="ui-section-title">{t("dash.wallet.tx.title")}</h2>
+        {txLoading && <p className="ui-meta">{t("dash.wallet.tx.loading")}</p>}
+        {!txLoading && serverTx && (
+          <>
+            <p className="ui-meta" style={{ marginBottom: "0.65rem" }}>{t("dash.wallet.tx.serverNote")}</p>
+            {serverTx.length === 0 && (
+              <div className="ui-card ui-card--flat dm-empty">
+                <p className="ui-meta">{t("dash.wallet.tx.empty")}</p>
+              </div>
+            )}
+            {serverTx.length > 0 && (
+              <div className="ui-card ui-card--flush">
+                <div className="ui-list">
+                  {serverTx.map((tx) => (
+                    <div className="ui-row dm-row-static" key={tx.id}>
+                      <span className={`ui-tile ${tx.amount >= 0 ? "ui-tile--green" : "ui-tile--peach"}`}>
+                        <ServiceIcon name={tx.amount >= 0 ? "plus" : "receipt"} size={22} />
+                      </span>
+                      <span className="ui-row-main">
+                        <span className="ui-row-title">{tx.description || tx.ref_type || tx.entry_type || t("dash.wallet.tx.fallback")}</span>
+                        <span className="ui-row-sub">{new Date(tx.created_at).toLocaleString(numLocale)}</span>
+                      </span>
+                      <span className="ui-row-right">
+                        <span className={`ui-row-value ${tx.amount >= 0 ? "dm-amt-pos" : "dm-amt-neg"}`}>
+                          {tx.amount >= 0 ? "+" : "−"}{rupiah(Math.abs(tx.amount))}
+                        </span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+        {!txLoading && !serverTx && (
+          <>
+            <p className="ui-meta" style={{ marginBottom: "0.65rem" }}>{t("dash.wallet.tx.localNote")}</p>
+            {mutations.length === 0 && (
+              <div className="ui-card ui-card--flat dm-empty">
+                <p className="ui-meta">{t("dash.wallet.tx.empty")}</p>
+              </div>
+            )}
+            {mutations.length > 0 && (
+              <div className="ui-card ui-card--flush">
+                <div className="ui-list">
+                  {mutations.map((m) => (
+                    <div className="ui-row dm-row-static" key={m.id}>
+                      <span className={`ui-tile ${m.amount >= 0 ? "ui-tile--green" : "ui-tile--peach"}`}>
+                        <ServiceIcon name={m.amount >= 0 ? "plus" : "receipt"} size={22} />
+                      </span>
+                      <span className="ui-row-main">
+                        <span className="ui-row-title">{m.label}</span>
+                        <span className="ui-row-sub">{new Date(m.at).toLocaleString(numLocale)}{m.pay ? ` · ${m.pay}` : ""}</span>
+                      </span>
+                      <span className="ui-row-right">
+                        <span className={`ui-row-value ${m.amount >= 0 ? "dm-amt-pos" : "dm-amt-neg"}`}>
+                          {m.amount >= 0 ? "+" : "−"}{rupiah(Math.abs(m.amount))}
+                        </span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </section>
       {/* Tukar Poin — 100 poin = Rp1.000 Saldo, min. 100, kelipatan 100.
           Saldo poin ASLI dari GET /points; gagal -> tombol nonaktif. */}
-      <div className="card" id="tukar-poin">
-        <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-          <img src="/tinulung-poin.png" alt="Poin Tinulung" width={40} height={40} style={{ objectFit: "contain", flexShrink: 0 }} />
-          <h2 style={{ margin: 0 }}>{t("dash.wallet.redeem.title")}</h2>
+      <section className="ui-card dm-anchor" id="tukar-poin">
+        <div className="dm-section-head">
+          <span className="ui-tile ui-tile--yellow">
+            <img src="/tinulung-poin.png" alt="Poin Tinulung" width={34} height={34} />
+          </span>
+          <h2 className="ui-section-title">{t("dash.wallet.redeem.title")}</h2>
         </div>
-        <p>
+        <p className="dm-msg" style={{ marginTop: 0 }}>
           {pointsLoading
             ? t("dash.wallet.redeem.loading")
             : pointsError
@@ -345,10 +464,11 @@ export default function DashboardDompet() {
               : t("dash.wallet.redeem.balance").replace("{points}", points.toLocaleString(numLocale))}
         </p>
         <form onSubmit={redeem}>
-          <div className="field">
+          <div className="dm-field" style={{ marginTop: "0.9rem" }}>
             <label htmlFor="redeem-points">{t("dash.wallet.redeem.amountLabel")}</label>
             <input
               id="redeem-points"
+              className="ui-field"
               type="number"
               min={100}
               step={100}
@@ -357,14 +477,14 @@ export default function DashboardDompet() {
               disabled={pointsLoading || pointsError}
             />
           </div>
-          <div className="field">
+          <div className="dm-field">
             <label>{t("dash.wallet.redeem.quick")}</label>
-            <div className="chips">
+            <div className="dm-chips">
               {[100, 200, 500, 1000].map((p) => (
                 <button
                   type="button"
                   key={p}
-                  className={"chip" + (redeemPoints === p ? " active" : "")}
+                  className={"ui-chip dm-chip-btn" + (redeemPoints === p ? " ui-chip--on" : "")}
                   aria-pressed={redeemPoints === p}
                   disabled={pointsLoading || pointsError}
                   onClick={() => setRedeemPoints(p)}
@@ -374,28 +494,31 @@ export default function DashboardDompet() {
               ))}
             </div>
           </div>
-          <p>
+          <p className="dm-preview">
             {Number.isFinite(redeemPoints) && redeemPoints > 0
               ? t("dash.wallet.redeem.preview").replace("{points}", redeemPoints.toLocaleString(numLocale)).replace("{rupiah}", rupiah(redeemRupiah))
               : t("dash.wallet.redeem.enterAmount")}
           </p>
-          <p style={{ fontSize: "0.85rem", color: "var(--muted)" }}>
+          <p className="ui-meta">
             {t("dash.wallet.redeem.rule")}
           </p>
           {!redeemValid && !pointsLoading && !pointsError && (
-            <p style={{ fontSize: "0.85rem" }}>
+            <p className="dm-warn">
               {typeof points === "number" && redeemPoints > points
                 ? t("dash.wallet.redeem.exceeds")
                 : t("dash.wallet.redeem.invalid")}
             </p>
           )}
           <button
-            className="btn"
+            className="ui-cta dm-cta"
             type="submit"
-            style={{ width: "100%" }}
             disabled={!redeemValid || redeemBusy}
           >
-            {redeemBusy ? t("dash.wallet.redeem.busy") : t("dash.wallet.redeem.btn")}
+            <span className="ui-cta-main">
+              <span className="ui-cta-label">{redeemBusy ? t("dash.wallet.redeem.busy") : t("dash.wallet.redeem.btn")}</span>
+            </span>
+            {redeemRupiah > 0 && <span className="ui-cta-price">{rupiah(redeemRupiah)}</span>}
+            <span className="ui-cta-arrow"><ServiceIcon name="chevron" size={20} /></span>
           </button>
         </form>
         {redeemMsg && (
@@ -403,29 +526,30 @@ export default function DashboardDompet() {
             {redeemMsg}
           </p>
         )}
-      </div>
+      </section>
       {/* Tarik Saldo — min Rp25.000, tanpa biaya, satu permintaan
           PENDING; diproses admin (transfer manual), saldo terpotong
           saat admin menandai dibayar. API: /wallet/payouts. */}
-      <div className="card" id="tarik-saldo">
-        <h2 style={{ marginTop: 0 }}>{t("dash.wallet.payout.title")}</h2>
+      <section className="ui-card dm-anchor" id="tarik-saldo">
+        <h2 className="ui-section-title">{t("dash.wallet.payout.title")}</h2>
         {payoutLoading ? (
-          <p>{t("dash.wallet.payout.loading")}</p>
+          <p className="dm-msg" style={{ marginTop: 0 }}>{t("dash.wallet.payout.loading")}</p>
         ) : payoutDown ? (
-          <p>{t("dash.wallet.payout.unavailable")}</p>
+          <p className="dm-msg" style={{ marginTop: 0 }}>{t("dash.wallet.payout.unavailable")}</p>
         ) : (
           <>
-            <p style={{ fontSize: "0.85rem", color: "var(--muted)" }}>
+            <p className="ui-meta" style={{ marginBottom: "0.9rem" }}>
               {t("dash.wallet.payout.lead").replace("{min}", rupiah(payoutMin))}
             </p>
             {payoutHasActive ? (
-              <p>{t("dash.wallet.payout.hasActive")}</p>
+              <p className="dm-msg" style={{ marginTop: 0 }}>{t("dash.wallet.payout.hasActive")}</p>
             ) : (
               <form onSubmit={submitPayout}>
-                <div className="field">
+                <div className="dm-field">
                   <label htmlFor="payout-amount">{t("dash.wallet.payout.amount")}</label>
                   <input
                     id="payout-amount"
+                    className="ui-field"
                     type="number"
                     inputMode="numeric"
                     min={payoutMin}
@@ -435,10 +559,11 @@ export default function DashboardDompet() {
                     placeholder={String(payoutMin)}
                   />
                 </div>
-                <div className="field">
+                <div className="dm-field">
                   <label htmlFor="payout-bank">{t("dash.wallet.payout.bankName")}</label>
                   <input
                     id="payout-bank"
+                    className="ui-field"
                     type="text"
                     maxLength={100}
                     value={payoutBank}
@@ -446,10 +571,11 @@ export default function DashboardDompet() {
                     placeholder={t("dash.wallet.payout.bankNamePh")}
                   />
                 </div>
-                <div className="field">
+                <div className="dm-field">
                   <label htmlFor="payout-account">{t("dash.wallet.payout.accountNumber")}</label>
                   <input
                     id="payout-account"
+                    className="ui-field"
                     type="text"
                     inputMode="numeric"
                     maxLength={50}
@@ -458,10 +584,11 @@ export default function DashboardDompet() {
                     placeholder={t("dash.wallet.payout.accountNumberPh")}
                   />
                 </div>
-                <div className="field">
+                <div className="dm-field">
                   <label htmlFor="payout-holder">{t("dash.wallet.payout.accountHolder")}</label>
                   <input
                     id="payout-holder"
+                    className="ui-field"
                     type="text"
                     maxLength={100}
                     value={payoutHolder}
@@ -470,15 +597,17 @@ export default function DashboardDompet() {
                   />
                 </div>
                 <button
-                  className="btn"
+                  className="ui-cta dm-cta"
                   type="submit"
-                  style={{ width: "100%", minHeight: 44 }}
                   disabled={payoutBusy || payoutBalance < payoutMin}
                 >
-                  {payoutBusy ? t("dash.wallet.payout.sending") : t("dash.wallet.payout.submit")}
+                  <span className="ui-cta-main">
+                    <span className="ui-cta-label">{payoutBusy ? t("dash.wallet.payout.sending") : t("dash.wallet.payout.submit")}</span>
+                  </span>
+                  <span className="ui-cta-arrow"><ServiceIcon name="chevron" size={20} /></span>
                 </button>
                 {payoutBalance < payoutMin && (
-                  <p style={{ fontSize: "0.85rem" }}>
+                  <p className="dm-warn">
                     {t("dash.wallet.payout.belowMin").replace("{min}", rupiah(payoutMin))}
                   </p>
                 )}
@@ -489,61 +618,41 @@ export default function DashboardDompet() {
                 {payoutMsg}
               </p>
             )}
-            <h3 style={{ marginBottom: "0.25rem" }}>{t("dash.wallet.payout.historyTitle")}</h3>
-            {payoutList.length === 0 && <p>{t("dash.wallet.payout.noPayouts")}</p>}
-            {payoutList.map((p) => (
-              <p key={p.id} style={{ fontSize: "0.9rem", margin: "0.25rem 0" }}>
-                {formatDateTime(p.created_at, lang)} ·{" "}
-                <strong>{rupiah(p.amount)}</strong> · {p.bank_name}{" "}
-                {maskAccount(p.account_number)} · {payoutStatusLabel(p.status)}
-                {p.admin_note ? ` · ${p.admin_note}` : ""}
-              </p>
-            ))}
+            <h3 className="ui-section-title dm-subhead">{t("dash.wallet.payout.historyTitle")}</h3>
+            {payoutList.length === 0 && (
+              <div className="ui-card ui-card--flat dm-empty">
+                <p className="ui-meta">{t("dash.wallet.payout.noPayouts")}</p>
+              </div>
+            )}
+            {payoutList.length > 0 && (
+              <div className="ui-card ui-card--flush">
+                <div className="ui-list">
+                  {payoutList.map((p) => (
+                    <div className="ui-row dm-row-static" key={p.id}>
+                      <span className={`ui-tile ${p.status === "PAID" ? "ui-tile--green" : p.status === "REJECTED" ? "ui-tile--red" : "ui-tile--yellow"}`}>
+                        <ServiceIcon name={p.status === "PAID" ? "check" : "clock"} size={22} />
+                      </span>
+                      <span className="ui-row-main">
+                        <span className="ui-row-title">{p.bank_name} {maskAccount(p.account_number)}</span>
+                        <span className="ui-row-sub">
+                          {formatDateTime(p.created_at, lang)}
+                          {p.admin_note ? ` · ${p.admin_note}` : ""}
+                        </span>
+                      </span>
+                      <span className="ui-row-right">
+                        <span className="ui-row-value">{rupiah(p.amount)}</span>
+                        <span className={`ui-chip dm-status ${p.status === "PAID" ? "dm-status--paid" : p.status === "REJECTED" ? "dm-status--rejected" : "dm-status--pending"}`}>
+                          {payoutStatusLabel(p.status)}
+                        </span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </>
         )}
-      </div>
-      <h2 id="riwayat">{t("dash.wallet.tx.title")}</h2>
-      {txLoading && <p>{t("dash.wallet.tx.loading")}</p>}
-      {!txLoading && serverTx && (
-        <>
-          <p style={{ fontSize: "0.85rem" }}>{t("dash.wallet.tx.serverNote")}</p>
-          {serverTx.length === 0 && <p>{t("dash.wallet.tx.empty")}</p>}
-          <div className="tx-list">
-            {serverTx.map((tx) => (
-              <div className="tx-row" key={tx.id}>
-                <span className="tx-row-icon"><ServiceIcon name="wallet" size={20} /></span>
-                <span className="tx-row-body">
-                  <strong>{tx.description || tx.ref_type || tx.entry_type || t("dash.wallet.tx.fallback")}</strong>
-                  <span>{new Date(tx.created_at).toLocaleString(numLocale)}</span>
-                </span>
-                <span className={`tx-row-amt ${tx.amount >= 0 ? "pos" : "neg"}`}>
-                  {tx.amount >= 0 ? "+" : "−"}{rupiah(Math.abs(tx.amount))}
-                </span>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-      {!txLoading && !serverTx && (
-        <>
-          <p style={{ fontSize: "0.85rem" }}>{t("dash.wallet.tx.localNote")}</p>
-          {mutations.length === 0 && <p>{t("dash.wallet.tx.empty")}</p>}
-          <div className="tx-list">
-            {mutations.map((m) => (
-              <div className="tx-row" key={m.id}>
-                <span className="tx-row-icon"><ServiceIcon name="wallet" size={20} /></span>
-                <span className="tx-row-body">
-                  <strong>{m.label}</strong>
-                  <span>{new Date(m.at).toLocaleString(numLocale)}{m.pay ? ` · ${m.pay}` : ""}</span>
-                </span>
-                <span className={`tx-row-amt ${m.amount >= 0 ? "pos" : "neg"}`}>
-                  {m.amount >= 0 ? "+" : "−"}{rupiah(Math.abs(m.amount))}
-                </span>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-    </>
+      </section>
+    </div>
   );
 }

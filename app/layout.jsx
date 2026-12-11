@@ -1,5 +1,13 @@
 import "./globals.css";
 import "./features.css"; // Blok Promo & Bantuan (dulu di globals.css) — dipisah 10 Des 2026 karena globals.css melewati batas argumen CLI skrip deploy (~96 KB/file).
+import "./ui-reference.css"; // Pola komponen referensi UI untuk semua halaman customer (Andrea 11 Des 2026).
+import "./ui-beranda.css";
+import "./ui-aktivitas.css";
+import "./ui-dompet.css";
+import "./ui-profil.css";
+import "./ui-wizard.css";
+import "./ui-auth.css";
+import "./ui-trip.css";
 import { headers } from "next/headers";
 import AppShell from "./components/AppShell";
 import { getServerLang, getServerTheme } from "./lib/i18n/server";

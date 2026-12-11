@@ -91,132 +91,112 @@ export default function TrackTripPage({ params }) {
         .join(" — ")
     : null;
 
-  return (
-    <div style={{ maxWidth: 640, margin: "0 auto", padding: "1rem" }}>
-      <h1 style={{ fontSize: "1.25rem", fontWeight: 800, margin: "0.25rem 0 0.1rem" }}>
-        {t("dash.share.trackTitle")}
-      </h1>
-      <p style={{ color: "var(--muted, #64748b)", fontSize: "0.9rem", margin: "0 0 1rem" }}>
-        Tinulung
-        {serviceLabel ? ` · ${serviceLabel}` : ""}
-      </p>
+  // Teks status yang sama seperti sebelumnya, hanya dipindah ke
+  // variabel supaya tampil sebagai judul sheet (11 Des 2026, gaya
+  // UI referensi kelompok E). Pesan tidak berubah.
+  const statusText = !trip
+    ? ""
+    : trip.live
+      ? trip.status === "IN_TRIP"
+        ? t("dash.tracker.onTrip")
+        : trip.status === "ARRIVED"
+          ? t("dash.tracker.arrived")
+          : t("dash.tracker.headlinePickup")
+      : trip.status === "COMPLETED"
+        ? t("dash.share.trackCompleted")
+        : trip.status === "CANCELLED"
+          ? t("dash.share.trackCancelled")
+          : trip.status;
 
-      {state === "loading" && <p>{t("dash.share.trackLoading")}</p>}
+  return (
+    <div className="lc-page">
+      <div className="lc-head">
+        <h1 className="ui-screen-title">{t("dash.share.trackTitle")}</h1>
+        <p className="ui-meta">
+          Tinulung
+          {serviceLabel ? ` · ${serviceLabel}` : ""}
+        </p>
+      </div>
+
+      {state === "loading" && <p className="ui-meta">{t("dash.share.trackLoading")}</p>}
 
       {state === "invalid" && (
-        <div
-          style={{
-            padding: "1rem",
-            border: "1px solid var(--line, #e2e8f0)",
-            borderRadius: 16,
-            background: "var(--surface, #fff)",
-          }}
-        >
-          <p style={{ margin: 0 }}>{t("dash.share.trackInvalid")}</p>
+        <div className="ui-card lc-invalid">
+          <div className="ui-handle" aria-hidden="true" />
+          <p>{t("dash.share.trackInvalid")}</p>
         </div>
       )}
 
       {state === "ready" && trip && (
         <>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "0.5rem",
-              flexWrap: "wrap",
-              marginBottom: "0.75rem",
-            }}
-          >
-            <span
-              style={{
-                fontSize: "0.8rem",
-                fontWeight: 700,
-                padding: "0.25rem 0.75rem",
-                borderRadius: 999,
-                background: trip.live ? "#dcfce7" : "#f1f5f9",
-                color: trip.live ? "#166534" : "#475569",
-              }}
-            >
-              {trip.live
-                ? trip.status === "IN_TRIP"
-                  ? t("dash.tracker.onTrip")
-                  : trip.status === "ARRIVED"
-                    ? t("dash.tracker.arrived")
-                    : t("dash.tracker.headlinePickup")
-                : trip.status === "COMPLETED"
-                  ? t("dash.share.trackCompleted")
-                  : trip.status === "CANCELLED"
-                    ? t("dash.share.trackCancelled")
-                    : trip.status}
-            </span>
-            {trip.live && etaMinutes != null && (
-              <span style={{ fontSize: "0.9rem", fontWeight: 700 }}>
-                {trip.status === "IN_TRIP"
-                  ? t("dash.tracker.etaDest").replace("{n}", String(etaMinutes))
-                  : t("dash.tracker.etaPickup").replace("{n}", String(etaMinutes))}
-              </span>
-            )}
-            {trip.live && !driverPos && (
-              <span style={{ fontSize: "0.9rem", color: "var(--muted, #64748b)" }}>
-                {t("dash.share.trackWaitingLoc")}
-              </span>
-            )}
-          </div>
-
           {trip.live && (
-            <TomTomMap
-              pickup={pickup}
-              dest={dest}
-              height={320}
-              onlineDrivers={
-                driverPos
-                  ? [{ lat: driverPos.lat, lng: driverPos.lng, vehicle_type: trip.driver?.vehicle_type }]
-                  : []
-              }
-            />
+            <div className="lc-map">
+              <TomTomMap
+                pickup={pickup}
+                dest={dest}
+                height={320}
+                onlineDrivers={
+                  driverPos
+                    ? [{ lat: driverPos.lat, lng: driverPos.lng, vehicle_type: trip.driver?.vehicle_type }]
+                    : []
+                }
+              />
+            </div>
           )}
 
-          <div
-            style={{
-              marginTop: "0.75rem",
-              padding: "1rem",
-              border: "1px solid var(--line, #e2e8f0)",
-              borderRadius: 16,
-              background: "var(--surface, #fff)",
-              display: "grid",
-              gap: "0.6rem",
-              fontSize: "0.95rem",
-            }}
-          >
+          <div className="ui-sheet lc-sheet">
+            <div className="ui-handle" aria-hidden="true" />
+            <div className="lc-status-row">
+              <h2 className="lc-status-title">{statusText}</h2>
+              {trip.live && etaMinutes != null && (
+                <span className="lc-eta">
+                  {trip.status === "IN_TRIP"
+                    ? t("dash.tracker.etaDest").replace("{n}", String(etaMinutes))
+                    : t("dash.tracker.etaPickup").replace("{n}", String(etaMinutes))}
+                </span>
+              )}
+              {trip.live && !driverPos && (
+                <span className="ui-meta">{t("dash.share.trackWaitingLoc")}</span>
+              )}
+            </div>
+
+            {(trip.pickup?.address || trip.destination?.address) && (
+              <div className="lc-route">
+                {trip.pickup?.address && (
+                  <div className="ui-route-row">
+                    <span className="ui-route-dot ui-route-dot--from" aria-hidden="true" />
+                    <span className="lc-route-text">
+                      <span className="lc-route-label">{t("dash.map.pickupLabel")}</span>
+                      <span className="lc-route-addr">{trip.pickup.address}</span>
+                    </span>
+                  </div>
+                )}
+                {trip.destination?.address && (
+                  <div className="ui-route-row">
+                    <span className="ui-route-dot ui-route-dot--to" aria-hidden="true" />
+                    <span className="lc-route-text">
+                      <span className="lc-route-label">{t("dash.map.destLabel")}</span>
+                      <span className="lc-route-addr">{trip.destination.address}</span>
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
             {driverLine && (
-              <div>
-                <div style={{ fontSize: "0.8rem", color: "var(--muted, #64748b)" }}>
-                  {t("dash.share.trackDriver")}
-                </div>
-                <div style={{ fontWeight: 700 }}>{driverLine}</div>
-              </div>
-            )}
-            {trip.pickup?.address && (
-              <div>
-                <div style={{ fontSize: "0.8rem", color: "var(--muted, #64748b)" }}>
-                  {t("dash.map.pickupLabel")}
-                </div>
-                <div>{trip.pickup.address}</div>
-              </div>
-            )}
-            {trip.destination?.address && (
-              <div>
-                <div style={{ fontSize: "0.8rem", color: "var(--muted, #64748b)" }}>
-                  {t("dash.map.destLabel")}
-                </div>
-                <div>{trip.destination.address}</div>
+              <div className="lc-driver">
+                <span className="ui-tile ui-tile--blue" aria-hidden="true">
+                  {(trip.driver?.first_name || driverLine).charAt(0).toUpperCase()}
+                </span>
+                <span className="lc-driver-main">
+                  <span className="lc-driver-label">{t("dash.share.trackDriver")}</span>
+                  <span className="lc-driver-line">{driverLine}</span>
+                </span>
               </div>
             )}
           </div>
 
-          <p style={{ fontSize: "0.85rem", color: "var(--muted, #64748b)", marginTop: "0.75rem" }}>
-            {t("dash.share.trackNote")}
-          </p>
+          <p className="ui-meta lc-note">{t("dash.share.trackNote")}</p>
         </>
       )}
     </div>

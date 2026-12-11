@@ -1,0 +1,213 @@
+/* CSS khusus Kelompok C — Profil + Alamat tersimpan + Keamanan +
+   Bantuan/Laporan (pola referensi UI, Andrea 11 Des 2026).
+   Pola bersama (.ui-*) di ui-reference.css; file ini hanya
+   penyesuaian halaman-halaman itu (prefix .up-) + perbaikan
+   keterbacaan tema malam pada kelas lama .pf-/.sp-/.sec-/.hl-
+   yang latarnya masih putih keras di globals.css/features.css.
+   Identitas tetap biru Tinulung #274BA7 -> #1B9BFF. */
+
+/* ---- Umum ---- */
+.up-section { margin-top: 1.15rem; }
+.up-soon { min-height: 32px; flex: none; }
+.up-chip { min-height: 44px; padding: .45rem 1rem; cursor: pointer; font: inherit; }
+.up-ghost {
+  display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+  min-height: 52px; padding: .7rem 1.4rem; border-radius: 999px; cursor: pointer;
+  border: 1.5px solid rgba(39, 75, 167, .4); background: var(--card);
+  color: var(--blue1); font: inherit; font-weight: 700; text-decoration: none;
+}
+.up-ghost:hover { text-decoration: none; background: var(--ui-selected); }
+.up-ghost:disabled { opacity: .55; cursor: not-allowed; }
+.up-actions { display: flex; gap: .7rem; flex-wrap: wrap; margin-top: 1rem; }
+.up-actions .ui-cta { flex: 1 1 10rem; }
+.up-panel { margin-top: 1rem; }
+.up-panel-title { font-size: 1.0625rem; font-weight: 800; color: var(--ink); margin: 0 0 .9rem; }
+.up-note { font-size: .875rem; color: var(--muted); line-height: 1.5; }
+.up-inline { padding: .25rem 1rem 1rem; }
+.up-inline-text { font-size: .9375rem; color: var(--ink); margin: 0 0 .85rem; line-height: 1.55; }
+/* Kolom isian pill: tegaskan ulang di atas .field input globals.css
+   (spesifisitas lebih tinggi) supaya .ui-field benar-benar pill di
+   kedua tema, termasuk input AddressInput di form alamat. */
+.field input.ui-field, .field select.ui-field, .field textarea.ui-field,
+.up-form .addr-wrap input {
+  width: 100%; min-height: 52px; padding: .8rem 1.1rem; border-radius: 999px;
+  border: 1.5px solid var(--ui-hairline); background: var(--card); color: var(--ink);
+  font: inherit; font-size: .9375rem;
+}
+.field textarea.ui-field--area { border-radius: 16px; min-height: 104px; }
+.field input.ui-field:focus, .field select.ui-field:focus,
+.field textarea.ui-field:focus, .up-form .addr-wrap input:focus {
+  outline: none; border-color: var(--blue2);
+  box-shadow: 0 0 0 3px rgba(27, 155, 255, .18);
+}
+.up-form .field label, .up-form .sp-field-label {
+  font-weight: 700; font-size: .875rem; color: var(--ink);
+}
+.up-seg { margin-top: 1rem; }
+.up-seg button { min-height: 44px; }
+.up-seg .ui-seg-on { color: var(--blue1); }
+button.ui-row:focus-visible, a.ui-row:focus-visible, .up-ghost:focus-visible,
+.up-chip:focus-visible, .ui-cta:focus-visible {
+  outline: 2px solid var(--blue2); outline-offset: 2px;
+}
+
+/* ---- Profil ---- */
+/* Kartu profil utuh (keputusan Andrea 10 Des 2026: strip poin
+   menempel, tidak terpisah) — sudut & bayangan pola referensi. */
+.pf-profile-card { border-radius: var(--ui-radius-card); box-shadow: var(--ui-shadow); }
+.pf-avatar { box-shadow: 0 0 0 3px var(--ui-selected); }
+.pf-edit:hover { background: var(--ui-selected); }
+/* Strip poin sebagai baris referensi di pita bawah kartu. */
+.up-member {
+  display: flex; align-items: center; gap: .8rem; min-height: 64px;
+  padding: .65rem 1rem; color: var(--ink); text-decoration: none;
+  background: linear-gradient(90deg, #dbeafe, #e0f2fe);
+}
+.up-member:hover { text-decoration: none; filter: brightness(.98); }
+html[data-theme="dark"] .up-member {
+  background: linear-gradient(90deg, rgba(59, 110, 246, .22), rgba(14, 165, 233, .18));
+}
+.up-member .ui-row-value { color: var(--blue1); }
+.up-member-arrow {
+  width: 36px; height: 36px; border-radius: 50%; flex: none;
+  background: linear-gradient(135deg, var(--grad1), var(--grad2)); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+}
+/* Keluar: satu-satunya di situs — baris outline merah penuh,
+   terbaca di tema terang dan malam. */
+.up-logout {
+  display: flex; align-items: center; justify-content: center; gap: .5rem;
+  width: 100%; min-height: 52px; padding: .7rem 1.25rem; border-radius: 999px;
+  border: 1.5px solid #d92d20; background: var(--card); color: #b42318;
+  font: inherit; font-weight: 800; cursor: pointer;
+}
+.up-logout:hover { background: #fef3f2; }
+html[data-theme="dark"] .up-logout { border-color: rgba(248, 113, 113, .6); color: #f87171; }
+html[data-theme="dark"] .up-logout:hover { background: rgba(220, 38, 38, .14); }
+
+/* ---- Kepala halaman putih (Alamat + Bantuan): ikut tema ---- */
+.sp-head, .hl-head {
+  background: var(--card); border-bottom: 1px solid var(--ui-hairline);
+}
+.sp-back:hover, .hl-back:hover { background: var(--surface-muted); }
+.sp-title, .hl-title { font-size: 1.1875rem; font-weight: 800; color: var(--ink); }
+.hl-title { text-align: center; }
+.up-add-pill {
+  flex: none; min-height: 44px; padding: .45rem 1rem; border-radius: 999px;
+  border: 1.5px solid rgba(39, 75, 167, .4); background: var(--card);
+  color: var(--blue1); font: inherit; font-size: .875rem; font-weight: 800;
+  cursor: pointer; white-space: nowrap;
+}
+.up-add-pill:hover { background: var(--ui-selected); }
+.up-add-pill:disabled { opacity: .55; cursor: not-allowed; }
+.hl-report { color: var(--blue1); font-weight: 700; }
+
+/* ---- Alamat tersimpan ---- */
+.up-list-card { margin-top: 1rem; }
+.up-place-list { list-style: none; margin: 0; padding: 0; }
+.up-actions--flush { margin-top: 0; }
+.up-place { position: relative; }
+.up-place + .up-place::before {
+  content: ""; position: absolute; top: 0; right: 1rem;
+  left: calc(1rem + 46px + .8rem); height: 1px; background: var(--ui-hairline);
+}
+.up-place-row { display: flex; align-items: flex-start; gap: .8rem; padding: .85rem 1rem; }
+.up-place-row .ui-row-sub { overflow-wrap: anywhere; }
+.up-place-cat { margin-top: .35rem; }
+.up-place-actions { flex: none; display: flex; gap: .15rem; }
+.sp-icon-btn { color: var(--muted); }
+.sp-icon-btn:hover { background: var(--ui-selected); color: var(--blue1); }
+.sp-menu {
+  background: var(--card); border: 1px solid var(--ui-hairline);
+  border-radius: 14px; box-shadow: var(--ui-shadow-float); top: 3.9rem;
+}
+.sp-menu button { background: var(--card); border-bottom: 1px solid var(--ui-hairline); }
+.sp-menu button:hover { background: var(--surface-muted); }
+.sp-confirm { border-top: 1px solid var(--ui-hairline); margin: 0 1rem; padding: .9rem 0 1rem; }
+.sp-confirm p { color: var(--ink); }
+.up-danger {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 48px; padding: .6rem 1.4rem; border-radius: 999px; cursor: pointer;
+  border: 1.5px solid #d92d20; background: var(--card); color: #b42318;
+  font: inherit; font-weight: 800;
+}
+.up-danger:hover { background: #fef3f2; }
+.up-danger:disabled { opacity: .55; cursor: not-allowed; }
+html[data-theme="dark"] .up-danger { border-color: rgba(248, 113, 113, .6); color: #f87171; }
+html[data-theme="dark"] .up-danger:hover { background: rgba(220, 38, 38, .14); }
+.up-empty { text-align: center; padding: 2rem 1rem; }
+.up-empty p { font-size: 1rem; color: var(--muted); margin: 0 0 1.1rem; }
+.up-empty .ui-cta { max-width: 20rem; margin: 0 auto; }
+.sp-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .45rem; }
+
+/* ---- Keamanan ---- */
+.sec-score { border-radius: var(--ui-radius-card); box-shadow: var(--ui-shadow-float); }
+.sec-next { background: var(--card); color: var(--ink); border-radius: var(--ui-radius-card); }
+.sec-next p { color: var(--muted); }
+.sec-next .ui-cta { margin-top: .35rem; }
+.up-status { min-height: 32px; flex: none; }
+.up-status--ok { background: var(--ui-selected); color: var(--blue1); }
+.up-account { padding: .25rem 1rem 1rem; }
+.up-account .up-inline-text { margin-top: .15rem; }
+.up-session-row { align-items: flex-start; cursor: default; }
+.up-session-row .ui-row-sub { white-space: normal; }
+.sec-google-btn { margin-top: .5rem; overflow-x: auto; }
+.sec-note { padding: .9rem 1rem; }
+
+/* ---- Bantuan & Laporan ---- */
+.hl-search {
+  border: 1.5px solid var(--ui-hairline); background: var(--card);
+  min-height: 52px; margin-bottom: 1rem;
+}
+.hl-search:focus-within {
+  border-color: var(--blue2); box-shadow: 0 0 0 3px rgba(27, 155, 255, .18);
+}
+.hl-search input { color: var(--ink); }
+.up-topics { list-style: none; margin: 0; padding: 0; }
+.up-history-card { margin-top: 1rem; }
+.hl-empty { color: var(--muted); }
+.up-faq { display: flex; flex-direction: column; gap: .75rem; margin-top: 1rem; }
+.up-faq details {
+  background: var(--card); border-radius: var(--ui-radius-card);
+  box-shadow: var(--ui-shadow); padding: .35rem 1rem;
+}
+.up-faq summary {
+  font-weight: 700; color: var(--ink); cursor: pointer;
+  min-height: 44px; display: flex; align-items: center; padding: .55rem 0;
+}
+.up-faq details p { margin: 0 0 .9rem; color: var(--muted); line-height: 1.6; }
+.hl-contact { color: var(--muted); }
+.hl-report-form { margin-top: 1rem; }
+.up-report-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .75rem; }
+.up-report-item { padding: 1rem; }
+.up-report-head { display: flex; justify-content: space-between; gap: .6rem; align-items: center; }
+.up-report-head strong { color: var(--ink); }
+.hl-report-msg { color: var(--ink); overflow-wrap: anywhere; }
+.hl-report-note, .hl-report-date { color: var(--muted); }
+.up-notice {
+  border-radius: 14px; padding: .75rem 1rem; font-size: .9rem; margin: 0 0 1rem;
+  background: var(--ui-selected); color: var(--blue1);
+}
+.hl-report-empty .ui-cta { max-width: 20rem; margin: 0 auto; }
+
+.up-title-spaced { margin-top: 1.15rem; }
+/* Garis menjorok bila baris dibungkus <li> (topik Bantuan) atau
+   disela panel inline (Keamanan/Profil). */
+.up-topics li + li .ui-row::before,
+.ui-list > .up-inline + .ui-row::before,
+.ui-list > .up-account + .ui-row::before {
+  content: ""; position: absolute; top: 0; right: 1rem;
+  left: calc(1rem + 46px + .8rem); height: 1px; background: var(--ui-hairline);
+}
+/* Pill Bantuan di hero gradasi: teks gelap tetap di kedua tema. */
+.pf-help { color: #0f1e3d; }
+
+/* ---- Pengaturan (/dashboard/pengaturan, Kelompok E) ---- */
+/* Baris pilihan Tema/Bahasa: ubin pastel + judul + centang bundar
+   biru pada pilihan aktif (latar tint dari .ui-row--selected). */
+.up-setting-row { cursor: pointer; }
+.up-check {
+  width: 28px; height: 28px; border-radius: 50%; flex: none;
+  background: linear-gradient(135deg, var(--grad1), var(--grad2)); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+}

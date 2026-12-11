@@ -1,0 +1,171 @@
+/* Pola komponen referensi UI (Figma Community "Gojek UI Design",
+   dibaca 11 Des 2026) diterapkan ke semua halaman customer
+   Tinulung atas perintah Andrea 11 Des 17:50 WIB. Hanya POLA
+   tata letak/komponen yang ditiru; identitas tetap biru
+   Tinulung #274BA7 -> #1B9BFF. File ini milik koordinator;
+   CSS khusus kelompok halaman ada di ui-*.css masing-masing.
+   Kelas di sini: .ui-* — pakai bersama, jangan duplikasi. */
+
+:root {
+  --ui-radius-card: 16px;
+  --ui-radius-sheet: 22px;
+  --ui-hairline: #e5e9f2;
+  --ui-selected: #eaf4ff;
+  --ui-shadow: 0 4px 16px rgba(15, 30, 61, .07);
+  --ui-shadow-float: 0 8px 24px rgba(15, 30, 61, .14);
+}
+html[data-theme="dark"] {
+  --ui-hairline: rgba(148, 170, 220, .18);
+  --ui-selected: rgba(59, 110, 246, .18);
+  --ui-shadow: 0 4px 16px rgba(0, 0, 0, .35);
+  --ui-shadow-float: 0 8px 24px rgba(0, 0, 0, .45);
+}
+
+/* Judul layar/sheet & judul bagian */
+.ui-screen-title { font-size: 1.1875rem; font-weight: 800; line-height: 1.25; color: var(--ink); margin: 0; }
+.ui-section-title { font-size: 1rem; font-weight: 800; line-height: 1.3; color: var(--ink); margin: 0 0 .65rem; }
+.ui-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; margin: 0 0 .65rem; }
+.ui-section-head .ui-section-title { margin: 0; }
+.ui-section-link { font-size: .82rem; font-weight: 700; color: var(--blue1); white-space: nowrap; }
+
+/* Kartu */
+.ui-card { background: var(--card); border-radius: var(--ui-radius-card); box-shadow: var(--ui-shadow); padding: 1rem; }
+.ui-card--flat { box-shadow: none; border: 1px solid var(--ui-hairline); }
+.ui-card--flush { padding: 0; overflow: hidden; }
+
+/* Baris daftar: ubin ikon kiri, judul+subjudul, kanan nilai/chevron.
+   Garis pemisah menjorok mulai di bawah kolom teks. */
+.ui-list { display: flex; flex-direction: column; }
+.ui-row { display: flex; align-items: center; gap: .8rem; width: 100%; min-height: 56px;
+  padding: .65rem 1rem; background: none; border: 0; font: inherit; text-align: left;
+  color: var(--ink); text-decoration: none; position: relative; cursor: pointer; }
+.ui-row:hover { text-decoration: none; }
+.ui-row + .ui-row::before { content: ""; position: absolute; top: 0; right: 1rem;
+  left: calc(1rem + 46px + .8rem); height: 1px; background: var(--ui-hairline); }
+.ui-row--no-tile + .ui-row--no-tile::before { left: 1rem; }
+.ui-row--selected { background: var(--ui-selected); }
+.ui-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .1rem; }
+.ui-row-title { font-size: .875rem; font-weight: 700; line-height: 1.3; color: var(--ink); }
+.ui-row-sub { font-size: .75rem; line-height: 1.35; color: var(--muted); }
+.ui-row-right { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: .1rem; }
+.ui-row-value { font-size: .9375rem; font-weight: 800; color: var(--ink); white-space: nowrap; }
+.ui-row-meta { font-size: .72rem; color: var(--muted); white-space: nowrap; }
+.ui-row-chevron { flex: none; color: var(--muted); display: flex; }
+
+/* Ubin ikon pastel (baris daftar ~46px; grid memakai .svc-pastel) */
+.ui-tile { width: 46px; height: 46px; border-radius: 14px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--pt, #e3edff); color: var(--pc, #274ba7); position: relative; }
+.ui-tile--blue { --pt: #e3edff; --pc: #274ba7; } .ui-tile--sky { --pt: #e0f2fe; --pc: #0284c7; }
+.ui-tile--violet { --pt: #ede9fe; --pc: #7c3aed; } .ui-tile--peach { --pt: #ffedd5; --pc: #ea580c; }
+.ui-tile--teal { --pt: #ccfbf1; --pc: #0d9488; } .ui-tile--pink { --pt: #fce7f3; --pc: #db2777; }
+.ui-tile--yellow { --pt: #fef9c3; --pc: #ca8a04; } .ui-tile--gray { --pt: #eef2f7; --pc: #64748b; }
+.ui-tile--green { --pt: #dcfce7; --pc: #16a34a; } .ui-tile--red { --pt: #fee2e2; --pc: #dc2626; }
+html[data-theme="dark"] .ui-tile--blue { --pt: rgba(59,110,246,.22); --pc: #93b8ff; }
+html[data-theme="dark"] .ui-tile--sky { --pt: rgba(14,165,233,.2); --pc: #7dd3fc; }
+html[data-theme="dark"] .ui-tile--violet { --pt: rgba(139,92,246,.22); --pc: #c4b5fd; }
+html[data-theme="dark"] .ui-tile--peach { --pt: rgba(249,115,22,.2); --pc: #fdba74; }
+html[data-theme="dark"] .ui-tile--teal { --pt: rgba(20,184,166,.2); --pc: #5eead4; }
+html[data-theme="dark"] .ui-tile--pink { --pt: rgba(236,72,153,.2); --pc: #f9a8d4; }
+html[data-theme="dark"] .ui-tile--yellow { --pt: rgba(234,179,8,.2); --pc: #fde047; }
+html[data-theme="dark"] .ui-tile--gray { --pt: rgba(100,116,139,.25); --pc: #cbd5e1; }
+html[data-theme="dark"] .ui-tile--green { --pt: rgba(22,163,74,.22); --pc: #4ade80; }
+html[data-theme="dark"] .ui-tile--red { --pt: rgba(220,38,38,.22); --pc: #f87171; }
+
+/* Lencana titik/angka merah kecil (hanya dari data asli) */
+.ui-badge-dot { position: absolute; top: -2px; right: -2px; width: 10px; height: 10px;
+  border-radius: 50%; background: #e5484d; border: 2px solid var(--card); }
+.ui-badge-count { position: absolute; top: -6px; right: -8px; min-width: 18px; height: 18px;
+  padding: 0 5px; border-radius: 999px; background: #e5484d; color: #fff;
+  font-size: .65rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+
+/* Sheet + drag handle */
+.ui-sheet { background: var(--card); border-radius: var(--ui-radius-sheet) var(--ui-radius-sheet) 0 0;
+  box-shadow: var(--ui-shadow-float); padding: .55rem 1rem 1.1rem; }
+.ui-handle { width: 44px; height: 5px; border-radius: 999px; background: #cbd5e1;
+  margin: 0 auto .8rem; flex: none; }
+html[data-theme="dark"] .ui-handle { background: rgba(148, 170, 220, .4); }
+
+/* CTA pill besar + panah lingkaran; tombol bundar sekunder */
+.ui-cta { display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 56px;
+  padding: .7rem .8rem .7rem 1.25rem; border: 0; border-radius: 999px; cursor: pointer;
+  background: linear-gradient(135deg, var(--grad1), var(--grad2)); color: #fff;
+  font: inherit; text-decoration: none; box-shadow: 0 8px 22px rgba(39, 75, 167, .3); }
+.ui-cta:hover { text-decoration: none; filter: brightness(1.05); }
+.ui-cta:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
+.ui-cta-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: .05rem; }
+.ui-cta-label { font-size: .9375rem; font-weight: 800; line-height: 1.25; }
+.ui-cta-sub { font-size: .75rem; color: rgba(255, 255, 255, .88); line-height: 1.3; }
+.ui-cta-price { font-size: 1rem; font-weight: 800; white-space: nowrap; }
+.ui-cta-arrow { width: 38px; height: 38px; border-radius: 50%; flex: none;
+  background: rgba(255, 255, 255, .22); display: flex; align-items: center; justify-content: center; }
+.ui-round-btn { width: 52px; height: 52px; border-radius: 50%; flex: none; cursor: pointer;
+  border: 1px solid var(--ui-hairline); background: var(--card); color: var(--blue1);
+  display: inline-flex; align-items: center; justify-content: center; box-shadow: var(--ui-shadow); }
+.ui-cta-row { display: flex; align-items: center; gap: .7rem; }
+.ui-cta-row .ui-cta { flex: 1; }
+
+/* Segmented control: trek pill abu, thumb aktif putih */
+.ui-seg { display: flex; gap: .25rem; padding: .25rem; border-radius: 999px;
+  background: var(--surface-muted); }
+.ui-seg button, .ui-seg a { flex: 1; min-height: 40px; padding: .45rem .6rem; border: 0;
+  border-radius: 999px; background: none; font: inherit; font-size: .85rem; font-weight: 700;
+  color: var(--muted); cursor: pointer; text-decoration: none;
+  display: inline-flex; align-items: center; justify-content: center; gap: .35rem; position: relative; }
+.ui-seg .ui-seg-on { background: var(--card); color: var(--blue1); box-shadow: 0 2px 8px rgba(15, 30, 61, .12); }
+.ui-seg button:hover, .ui-seg a:hover { text-decoration: none; }
+
+/* Chip / label pita kecil */
+.ui-chip { display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .7rem;
+  border-radius: 999px; font-size: .75rem; font-weight: 700; min-height: 32px;
+  background: var(--surface-muted); color: var(--ink); border: 1px solid transparent; }
+.ui-chip--on { background: var(--ui-selected); color: var(--blue1); border-color: rgba(39, 75, 167, .25); }
+.ui-ribbon { display: inline-flex; align-items: center; padding: .18rem .55rem; border-radius: 6px;
+  font-size: .68rem; font-weight: 800; letter-spacing: .02em;
+  background: linear-gradient(135deg, var(--grad1), var(--grad2)); color: #fff; }
+.ui-ribbon--soft { background: var(--ui-selected); color: var(--blue1); }
+
+/* Kartu rute melayang: dua baris lokasi + pill Tambah */
+.ui-route-card { background: var(--card); border-radius: 14px; box-shadow: var(--ui-shadow-float);
+  padding: .8rem 1rem; }
+.ui-route-row { display: flex; align-items: center; gap: .7rem; min-height: 44px; }
+.ui-route-row + .ui-route-row { border-top: 1px solid var(--ui-hairline); }
+.ui-route-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; margin: 0 .25rem; }
+.ui-route-dot--from { background: #16a34a; }
+.ui-route-dot--to { background: #f97316; border-radius: 3px; }
+.ui-route-text { flex: 1; min-width: 0; font-size: .875rem; font-weight: 600; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-route-text--placeholder { color: var(--muted); font-weight: 500; }
+.ui-add-pill { flex: none; min-height: 36px; padding: .35rem .85rem; border-radius: 999px;
+  border: 1.5px solid rgba(39, 75, 167, .35); background: none; color: var(--blue1);
+  font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer;
+  display: inline-flex; align-items: center; gap: .3rem; }
+
+/* Banner gradasi (promo/dompet) */
+.ui-banner { display: flex; align-items: center; gap: .9rem; padding: 1rem 1.1rem;
+  border-radius: 18px; color: #fff; text-decoration: none;
+  background: linear-gradient(120deg, var(--grad1), var(--grad2));
+  box-shadow: 0 8px 22px rgba(39, 75, 167, .3); }
+.ui-banner:hover { text-decoration: none; filter: brightness(1.04); }
+
+/* Grid layanan 4 kolom (ubin .svc-pastel dari features.css) */
+.ui-grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: .9rem .5rem; }
+.ui-grid4-item { display: flex; flex-direction: column; align-items: center; gap: .4rem;
+  min-height: 44px; padding: .2rem 0; color: var(--ink); text-decoration: none; text-align: center; }
+.ui-grid4-item:hover { text-decoration: none; }
+.ui-grid4-label { font-size: .72rem; font-weight: 700; line-height: 1.2; }
+
+/* Harga & teks meta */
+.ui-price { font-size: 1rem; font-weight: 800; color: var(--ink); white-space: nowrap; }
+.ui-price--strike { color: var(--muted); text-decoration: line-through; font-weight: 600; font-size: .85rem; }
+.ui-meta { font-size: .75rem; color: var(--muted); line-height: 1.4; }
+
+/* Kolom isian pill */
+.ui-field { width: 100%; min-height: 52px; padding: .8rem 1.1rem; border-radius: 999px;
+  border: 1.5px solid var(--ui-hairline); background: var(--card); color: var(--ink);
+  font: inherit; font-size: .9375rem; }
+.ui-field:focus { outline: none; border-color: var(--blue2); box-shadow: 0 0 0 3px rgba(27, 155, 255, .18); }
+.ui-field--area { border-radius: 16px; min-height: 96px; resize: vertical; }
+
+/* Ritme halaman */
+.ui-page { display: flex; flex-direction: column; gap: 1.15rem; }

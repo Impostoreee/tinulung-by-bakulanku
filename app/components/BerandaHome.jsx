@@ -48,8 +48,21 @@ const SERVICE_GRID = [
 //      -> tidak menampilkan angka) + aksi Bayar / Top Up / Poin
 //      ke bagian Dompet yang sesuai.
 //   3. grid layanan 4 kolom × 2 baris ikon pastel.
-//   4. banner promo gradasi biru dari voucher asli (PROMOS).
-//   5. "Jelajahi T-Food" HANYA bila GET /food/merchants
+//   4. bar Poin Tinulung (Kelompok B Beranda, 11 Des 2026):
+//      poin ASLI yang sama seperti kartu saldo (GET /points);
+//      belum masuk / API gagal -> bar TIDAK tampil (tanpa angka
+//      contoh). Ketuk -> /dashboard/dompet#tukar-poin. Aturan
+//      tukar 100 Poin = Rp1.000 sesuai Dompet (nyata).
+//   5. Akses Cepat (Kelompok B): baris alamat tersimpan ASLI
+//      (GET /places, data yang sama seperti saran pill) +
+//      tujuan terakhir ASLI (GET /rides/history, pola Aktivitas;
+//      field destination_address/lat/lng). Ketuk baris membuka
+//      wizard /pesan-cepat dengan tujuan terisi (goWithDest,
+//      pola pill). Masuk tapi keduanya kosong -> keadaan kosong
+//      jujur + ajakan tambah alamat (/dashboard/alamat); tamu ->
+//      bagian disembunyikan. Tidak ada alamat karangan.
+//   6. banner promo gradasi biru dari voucher asli (PROMOS).
+//   7. "Jelajahi T-Food" HANYA bila GET /food/merchants
 //      mengembalikan merchant aktif (publik: APPROVED + aktif);
 //      kosong/gagal -> bagian ini tidak tampil sama sekali.
 // Menu bawah floating yang ada tetap (BottomNav di AppShell).
@@ -102,16 +115,46 @@ export default function BerandaHome() {
   // --- Pill pencarian: tujuan (AddressInput yang ada) ---
   const [query, setQuery] = useState("");
   const [savedPlaces, setSavedPlaces] = useState([]);
+  // Akses Cepat: penanda kedua sumber selesai dimuat supaya
+  // keadaan kosong tidak berkedip sebelum data asli tiba.
+  const [placesLoaded, setPlacesLoaded] = useState(false);
+  const [recentDests, setRecentDests] = useState([]);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
   useEffect(() => {
     if (!getSession()) return;
     let cancelled = false;
     fetchSavedPlaces().then((r) => {
       if (cancelled) return;
+      setPlacesLoaded(true);
       if (r.status === "ok") {
         setSavedPlaces(
           r.places.filter((p) => typeof p.lat === "number" && typeof p.lng === "number")
         );
       }
+    });
+    // Tujuan terakhir dari riwayat order asli (endpoint + field
+    // yang sama seperti Aktivitas: GET /rides/history,
+    // destination_address/destination_lat/destination_lng).
+    // Gagal -> diam saja, Akses Cepat hanya dari alamat tersimpan.
+    apiFetch("/rides/history?page=1&limit=10", { headers: customerHeaders() }).then((r) => {
+      if (cancelled) return;
+      setHistoryLoaded(true);
+      if (!r.ok) return;
+      const raw = Array.isArray(r.data) ? r.data : r.data?.rides || r.data?.orders || [];
+      const seen = new Set();
+      const dests = [];
+      for (const o of raw) {
+        const label = o?.destination_address || o?.tujuan || "";
+        const lat = o?.destination_lat ?? o?.tujuanLat;
+        const lng = o?.destination_lng ?? o?.destination_lon ?? o?.tujuanLon;
+        if (!label || !Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+        if (o?.status === "CANCELLED") continue;
+        const key = `${label}|${lat}|${lng}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        dests.push({ label, lat, lng });
+      }
+      setRecentDests(dests);
     });
     return () => {
       cancelled = true;
@@ -192,6 +235,43 @@ export default function BerandaHome() {
       cancelled = true;
     };
   }, []);
+
+  // Baris Akses Cepat: alamat tersimpan dulu, lalu tujuan
+  // terakhir yang belum terwakili alamat tersimpan; maks 4 baris.
+  const QUICK_ICON = {
+    Rumah: { icon: "home", tone: "blue" },
+    Kantor: { icon: "briefcase", tone: "violet" },
+    Hotel: { icon: "pin", tone: "teal" },
+  };
+  const quickItems = [
+    ...savedPlaces.map((p) => ({
+      key: `place-${p.id ?? p.name}`,
+      title: p.name || p.address,
+      sub: p.name ? p.address : "",
+      label: p.address || p.name,
+      lat: p.lat,
+      lng: p.lng,
+      ...(QUICK_ICON[p.category] || { icon: "pin", tone: "gray" }),
+    })),
+    ...recentDests
+      .filter(
+        (d) =>
+          !savedPlaces.some(
+            (p) => Math.abs(p.lat - d.lat) < 1e-5 && Math.abs(p.lng - d.lng) < 1e-5
+          )
+      )
+      .map((d) => ({
+        key: `recent-${d.label}|${d.lat}|${d.lng}`,
+        title: d.label,
+        sub: t("home.quickRecent"),
+        label: d.label,
+        lat: d.lat,
+        lng: d.lng,
+        icon: "clock",
+        tone: "gray",
+      })),
+  ].slice(0, 4);
+  const quickSettled = placesLoaded && historyLoaded;
 
   const promoTitle = lang === "en" ? PROMO.bannerTitle_en || PROMO.bannerTitle : PROMO.bannerTitle;
   const promoTerms =
@@ -307,7 +387,74 @@ export default function BerandaHome() {
         ))}
       </nav>
 
-      {/* 4. Banner promo gradasi biru — voucher asli PROMOS. */}
+      {/* 4. Bar Poin Tinulung — poin asli GET /points yang sama
+          seperti kartu saldo; tanpa data asli bar tidak tampil. */}
+      {loggedIn && points !== null && (
+        <Link className="hb-pointsbar" href="/dashboard/dompet#tukar-poin" aria-label={t("home.pointsBarAria")}>
+          <span className="ui-tile ui-tile--yellow" aria-hidden="true">
+            <ServiceIcon name="star" size={24} />
+          </span>
+          <span className="hb-pointsbar-main">
+            <span className="hb-pointsbar-title">{t("home.pointsBarTitle")}</span>
+            <span className="hb-pointsbar-rule">{t("home.pointsBarRule")}</span>
+          </span>
+          <span className="hb-pointsbar-value">
+            {t("home.pointsBarValue").replace(
+              "{points}",
+              points.toLocaleString(lang === "en" ? "en-US" : "id-ID")
+            )}
+          </span>
+          <span className="hb-pointsbar-chevron" aria-hidden="true">
+            <ServiceIcon name="chevron" size={18} />
+          </span>
+        </Link>
+      )}
+
+      {/* 5. Akses Cepat — alamat tersimpan + tujuan terakhir asli;
+          tamu tidak melihat bagian ini. */}
+      {loggedIn && quickSettled && (
+        <section className="hb-quick" aria-label={t("home.quickTitle")}>
+          <div className="ui-section-head">
+            <h2 className="ui-section-title">{t("home.quickTitle")}</h2>
+            <Link className="ui-section-link hb-quick-manage" href="/dashboard/alamat">
+              {t("home.quickManage")}
+            </Link>
+          </div>
+          {quickItems.length > 0 ? (
+            <div className="ui-card ui-card--flush hb-quick-card">
+              {quickItems.map((q) => (
+                <button
+                  key={q.key}
+                  type="button"
+                  className="ui-row"
+                  onClick={() => goWithDest(q.label, q.lat, q.lng)}
+                  aria-label={t("home.quickGoAria").replace("{name}", q.title)}
+                >
+                  <span className={`ui-tile ui-tile--${q.tone}`} aria-hidden="true">
+                    <ServiceIcon name={q.icon} size={22} />
+                  </span>
+                  <span className="ui-row-main">
+                    <span className="ui-row-title">{q.title}</span>
+                    {q.sub && <span className="ui-row-sub">{q.sub}</span>}
+                  </span>
+                  <span className="ui-row-chevron" aria-hidden="true">
+                    <ServiceIcon name="chevron" size={18} />
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="ui-card hb-quick-empty">
+              <p>{t("home.quickEmpty")}</p>
+              <Link className="hb-quick-add" href="/dashboard/alamat">
+                <ServiceIcon name="plus" size={16} /> {t("home.quickAdd")}
+              </Link>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* 6. Banner promo gradasi biru — voucher asli PROMOS. */}
       <Link className="hb-promo" href="/dashboard/promo" aria-label={`${promoTitle} — ${promoService}`}>
         <span className="hb-promo-icon" aria-hidden="true">
           <ServiceIcon name="percent" size={30} />
@@ -321,7 +468,7 @@ export default function BerandaHome() {
         <span className="hb-promo-cta">{t("home.promoCta")}</span>
       </Link>
 
-      {/* 5. Jelajahi T-Food — hanya bila ada merchant aktif. */}
+      {/* 7. Jelajahi T-Food — hanya bila ada merchant aktif. */}
       {merchants.length > 0 && (
         <section className="hb-food" aria-label={t("home.exploreFood")}>
           <div className="hb-food-head">

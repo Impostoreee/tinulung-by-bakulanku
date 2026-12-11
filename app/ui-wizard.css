@@ -1,0 +1,606 @@
+/* Kelompok D (Andrea 11 Des 2026): gaya UI referensi Figma
+   "Gojek UI Design" untuk wizard langkah 1-3, form dashboard
+   /dashboard/pesan, Kalkulator Tarif, Layanan publik, Wilayah
+   Layanan, dan Cara Pesan. Pola bersama di ui-reference.css
+   (.ui-*); file ini hanya penyesuaian khusus halaman-halaman
+   itu, semua berawalan .wz- supaya tidak menimpa kelompok lain.
+   Identitas tetap biru Tinulung #274BA7 -> #1B9BFF; hijau titik
+   asal + oranye tujuan hanya penanda fungsional rute.
+   Murni tampilan: alur, validasi, dan hitungan tarif tidak
+   berubah. Target sentuh >= 44px, tema terang + malam. */
+
+/* ---------- Umum ---------- */
+.wz-cta { margin-top: 1rem; }
+.wz-btn-secondary {
+  display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
+  width: 100%; min-height: 52px; margin-top: .7rem; padding: .7rem 1.25rem;
+  border-radius: 999px; border: 1.5px solid rgba(39, 75, 167, .35);
+  background: var(--card); color: var(--blue1); font: inherit;
+  font-size: .9375rem; font-weight: 700; cursor: pointer; text-decoration: none;
+}
+.wz-btn-secondary:hover { text-decoration: none; background: var(--ui-selected); }
+.wz-btn-secondary:disabled { opacity: .55; cursor: not-allowed; }
+.wz-page { display: flex; flex-direction: column; gap: 1.15rem; }
+.wz-page > h1 { font-size: 1.375rem; font-weight: 800; margin: 0; }
+.wz-page > .lead { font-size: .9375rem; color: var(--muted); margin: -.55rem 0 0; line-height: 1.5; }
+.wz-page > h2, .wz-sec-title { font-size: 1rem; font-weight: 800; margin: .35rem 0 -.35rem; }
+.wz-muted { color: var(--muted); }
+.wz-note { font-size: .82rem; color: var(--muted); line-height: 1.45; margin: 0; }
+
+/* Chip kategori/cara bayar/filter + chip jarak: pola .ui-chip
+   dengan target sentuh 44px; terpilih = tint biru muda. */
+.wz-cat-tabs { gap: .45rem; }
+.wz-cat-tabs .pill-tab, .wz-chips .chip {
+  min-height: 44px; padding: .5rem .95rem; border-radius: 999px;
+  background: var(--surface-muted); color: var(--ink);
+  border: 1px solid transparent; font-size: .85rem; font-weight: 700;
+}
+.wz-cat-tabs .pill-tab[aria-pressed="true"], .wz-cat-tabs .pill-tab.active,
+.wz-chips .chip.active {
+  background: var(--ui-selected); color: var(--blue1);
+  border-color: rgba(39, 75, 167, .3); box-shadow: none;
+}
+.wz-cat-tabs .pill-tab:hover, .wz-chips .chip:hover { border-color: rgba(39, 75, 167, .3); }
+
+/* Lencana status lembut (Tersedia/Segera) di baris layanan. */
+.wz-svc-list .badge, .wz-calc .badge, .wz-fare-wrap .badge, .wz-fare-cards .badge {
+  background: var(--ui-selected); color: var(--blue1);
+  font-size: .72rem; font-weight: 700; padding: .22rem .6rem;
+}
+.wz-svc-list .badge .dot, .wz-calc .badge .dot,
+.wz-fare-wrap .badge .dot, .wz-fare-cards .badge .dot { background: #16a34a; }
+
+/* Baris layanan pola referensi (dashboard + /layanan): kartu
+   putih radius 16, ubin pastel 46px, nama bold + sub abu,
+   harga bold tinta di kanan; terpilih tint biru muda. */
+.wz-svc-list { gap: .65rem; }
+.wz-svc-list .svc-row {
+  border: 1px solid var(--ui-hairline); border-radius: var(--ui-radius-card);
+  background: var(--card); box-shadow: var(--ui-shadow);
+  padding: .8rem 1rem; gap: .8rem; min-height: 68px;
+}
+.wz-svc-list .svc-row[aria-pressed="true"] {
+  background: var(--ui-selected); border-color: rgba(39, 75, 167, .35);
+  box-shadow: none;
+}
+.wz-svc-list .svc-pastel { width: 46px; height: 46px; border-radius: 14px; }
+.wz-svc-list .svc-row-name { font-size: .9375rem; }
+.wz-svc-list .svc-row-variant { color: var(--muted); font-weight: 600; font-size: .8rem; }
+.wz-svc-list .svc-row-desc, .wz-svc-list .svc-row-meta { font-size: .78rem; }
+.wz-svc-list .svc-row-price { color: var(--ink); font-size: 1rem; }
+.wz-svc-list .svc-row-price small { font-size: .72rem; }
+.wz-book-btn {
+  flex: none; min-height: 44px; padding: .55rem 1.1rem; border-radius: 999px;
+  border: 0; cursor: pointer; font: inherit; font-size: .875rem; font-weight: 800;
+  color: #fff; text-decoration: none; display: inline-flex; align-items: center;
+  background: linear-gradient(135deg, var(--grad1), var(--grad2));
+  box-shadow: 0 6px 18px rgba(39, 75, 167, .3);
+}
+.wz-book-btn:hover { text-decoration: none; filter: brightness(1.05); }
+.wz-book-btn--off { background: var(--surface-muted); color: var(--muted); box-shadow: none; cursor: not-allowed; }
+
+/* ---------- Wizard langkah 1: alamat ---------- */
+.wz-plan { background: transparent; padding: .75rem 1rem 1.5rem; }
+.wz-plan-head { display: flex; align-items: center; gap: .8rem; margin-bottom: 1rem; }
+.wz-plan-head .qo-plan-back { width: 52px; height: 52px; flex: none; }
+.wz-plan-head .qo-plan-title { text-align: left; font-size: 1.1875rem; margin: 0; }
+.wz-route-card { padding: .35rem 1rem .8rem; margin-bottom: .9rem; }
+.wz-route-card .qo-plan-connector { display: none; }
+.wz-route-card .addr-uber-field .field input {
+  background: transparent; border: 0; border-radius: 12px;
+  padding: .95rem .4rem .95rem 2.3rem; font-weight: 600; min-height: 52px;
+}
+.wz-route-card .addr-uber-field .field input:focus {
+  background: var(--ui-selected); box-shadow: none; outline: none;
+}
+.wz-route-card .addr-icon { left: .45rem; }
+.wz-route-card > .addr-uber-field:first-child .addr-icon { color: #16a34a; }
+.wz-route-card > .addr-uber-field:nth-of-type(2) .addr-icon { color: #f97316; }
+.wz-route-card .qo-stop-field { position: relative; border-top: 1px solid var(--ui-hairline); }
+.wz-route-card .qo-stop-field .addr-icon { color: #f97316; }
+.wz-route-card > .addr-uber-field:nth-of-type(2) { border-top: 1px solid var(--ui-hairline); }
+.wz-route-card .qo-stop-x {
+  position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+  width: 44px; height: 44px; border: 0; border-radius: 50%;
+  background: transparent; color: var(--muted); font-size: .95rem; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.wz-add-stop { margin-top: .65rem; min-height: 44px; }
+.wz-plan .qo-chips { margin: 0 0 .25rem; }
+.wz-plan .qo-chip, .qo-sheet .qo-chip {
+  background: var(--surface-muted); border: 1px solid var(--ui-hairline);
+  color: var(--ink); font-weight: 700;
+}
+.wz-plan .qo-chip > svg, .qo-sheet .qo-chip > svg { color: var(--blue1); flex: none; }
+.wz-plan .qo-chip-chev, .qo-sheet .qo-chip-chev { color: var(--muted); }
+.wz-plan .sheet-hint { font-size: .82rem; color: var(--muted); }
+
+/* Saran alamat tersimpan/pencarian: baris daftar pola referensi
+   (ubin pin pastel, nama bold + alamat abu, garis menjorok). */
+.wz-plan .addr-suggest, .wz-dash .addr-suggest {
+  top: calc(100% + 6px); border: 1px solid var(--ui-hairline);
+  border-radius: var(--ui-radius-card); background: var(--card);
+  box-shadow: var(--ui-shadow-float); overflow: hidden;
+}
+.wz-plan .addr-suggest button, .wz-dash .addr-suggest button {
+  align-items: center; gap: .8rem; min-height: 56px;
+  padding: .6rem 1rem; background: var(--card);
+  border-bottom: 1px solid var(--ui-hairline);
+}
+.wz-plan .addr-suggest button:hover, .wz-dash .addr-suggest button:hover { background: var(--ui-selected); }
+.wz-plan .addr-suggest-ic, .wz-dash .addr-suggest-ic {
+  width: 40px; height: 40px; border-radius: 12px;
+  background: #e3edff; color: var(--blue1);
+}
+html[data-theme="dark"] .wz-plan .addr-suggest-ic,
+html[data-theme="dark"] .wz-dash .addr-suggest-ic { background: rgba(59, 110, 246, .22); }
+.wz-plan .addr-suggest-text strong, .wz-dash .addr-suggest-text strong { font-size: .875rem; }
+.wz-plan .addr-suggest-text span, .wz-dash .addr-suggest-text span { font-size: .75rem; color: var(--muted); }
+.wz-plan .addr-saved, .wz-dash .addr-saved { border-bottom: 1px solid var(--ui-hairline); }
+.wz-plan .addr-saved-title, .wz-dash .addr-saved-title {
+  padding: .8rem 1rem .3rem; font-size: .82rem; font-weight: 800; color: var(--ink);
+}
+.wz-plan .addr-suggest-foot, .wz-dash .addr-suggest-foot { border-top: 1px solid var(--ui-hairline); }
+.wz-plan .addr-suggest-foot .addr-suggest-row,
+.wz-dash .addr-suggest-foot .addr-suggest-row { border-bottom: 1px solid var(--ui-hairline); }
+.wz-plan .addr-suggest-loading, .wz-dash .addr-suggest-loading { color: var(--muted); padding: .8rem 1rem; }
+
+/* ---------- Wizard langkah 2: dialog penumpang ---------- */
+.wz-rider-sheet { border-radius: var(--ui-radius-sheet) var(--ui-radius-sheet) 0 0; padding-top: .55rem; }
+.wz-rider-sheet .qo-sheet-title { text-align: left; font-size: 1.1875rem; font-weight: 800; margin: 0 0 .5rem; }
+.wz-rider-sheet .qo-rider-rows { gap: .5rem; margin: .5rem 0 .75rem; }
+.wz-rider-sheet .qo-rider-row {
+  border: 1px solid var(--ui-hairline); border-radius: var(--ui-radius-card);
+  background: var(--card); padding: .7rem .9rem; min-height: 64px; gap: .8rem;
+}
+.wz-rider-sheet .qo-rider-row[aria-pressed="true"] {
+  background: var(--ui-selected); border-color: rgba(39, 75, 167, .35);
+}
+.wz-rider-sheet .qo-avatar { width: 46px; height: 46px; border-radius: 14px; }
+.wz-rider-sheet .qo-rider-body strong { font-size: .9375rem; }
+.wz-rider-sheet .qo-rider-body small { font-size: .78rem; }
+.wz-rider-sheet .field input {
+  min-height: 52px; border-radius: 999px; border: 1.5px solid var(--ui-hairline);
+  background: var(--card); padding: .8rem 1.1rem;
+}
+.wz-rider-sheet .field input:focus { outline: none; border-color: var(--blue2); box-shadow: 0 0 0 3px rgba(27, 155, 255, .18); }
+.wz-rider-sheet .qo-dialog-x { background: var(--surface-muted); }
+
+/* ---------- Wizard langkah 3: jadwal (halaman penuh) ---------- */
+.wz-schedule { padding: .75rem 1rem 1.5rem; }
+.wz-back-pill {
+  display: inline-flex; align-items: center; gap: .35rem; min-height: 44px;
+  padding: .5rem 1rem .5rem .7rem; border-radius: 999px; margin-bottom: .9rem;
+  border: 1px solid var(--ui-hairline); background: var(--card); color: var(--ink);
+  font: inherit; font-size: .875rem; font-weight: 700; cursor: pointer;
+  box-shadow: var(--ui-shadow);
+}
+.wz-schedule .qo-sheet-title { text-align: left; font-size: 1.1875rem; font-weight: 800; margin: 0; }
+.wz-route-mini { margin: .9rem 0 .25rem; padding: .85rem 1rem; }
+.wz-route-mini .qo-route-mini-dot { background: #16a34a; }
+.wz-route-mini .qo-route-mini-line { font-size: .875rem; }
+.wz-route-mini .qo-route-mini-meta { margin-left: 1.15rem; font-size: .78rem; }
+.wz-seg { margin-top: .9rem; }
+.wz-seg button { min-height: 44px; }
+.wz-schedule .qo-context { font-size: .82rem; margin-top: .7rem; }
+.wz-schedule .qo-datetime-field {
+  background: var(--card); border: 1px solid var(--ui-hairline);
+  border-radius: var(--ui-radius-card); box-shadow: var(--ui-shadow);
+  padding: .7rem .9rem; min-height: 64px; margin: .65rem 0 0;
+}
+.wz-schedule .qo-datetime-field.active { border-color: var(--blue2); background: var(--ui-selected); }
+.wz-schedule .qo-dt-icon { width: 40px; height: 40px; border-radius: 12px; }
+.wz-schedule .qo-dt-label { font-size: .75rem; }
+.wz-schedule .qo-dt-value { font-size: .9375rem; font-weight: 800; }
+.wz-schedule .qo-calendar, .wz-schedule .qo-time-list {
+  border: 1px solid var(--ui-hairline); border-radius: var(--ui-radius-card);
+  background: var(--card); box-shadow: var(--ui-shadow-float);
+}
+.wz-schedule .qo-cal-grid button { min-height: 44px; }
+.wz-schedule .qo-cal-grid button.selected {
+  background: linear-gradient(135deg, var(--grad1), var(--grad2)); color: #fff;
+}
+.wz-schedule .qo-cal-head button { background: var(--surface-muted); }
+.wz-schedule .qo-time-list button[aria-pressed="true"] { background: var(--ui-selected); color: var(--blue1); }
+.wz-schedule .qo-cal-now { background: var(--ui-selected); color: var(--blue1); font-weight: 700; }
+.wz-benefits {
+  background: var(--card); border-radius: var(--ui-radius-card);
+  box-shadow: var(--ui-shadow); padding: 1rem; gap: .9rem; margin: 1rem 0 .25rem;
+}
+.wz-benefits .qo-benefit { align-items: center; gap: .8rem; }
+.wz-benefits .qo-benefit > svg {
+  width: 42px; height: 42px; padding: 10px; border-radius: 12px;
+  background: #e3edff; color: var(--blue1); margin-top: 0; box-sizing: border-box;
+}
+html[data-theme="dark"] .wz-benefits .qo-benefit > svg { background: rgba(59, 110, 246, .22); }
+.wz-benefits .qo-benefit strong { font-size: .875rem; }
+.wz-benefits .qo-benefit p { font-size: .78rem; }
+.wz-benefits > a { font-size: .85rem; font-weight: 700; min-height: 44px; display: flex; align-items: center; justify-content: center; }
+.wz-schedule .sheet-hint { font-size: .82rem; color: var(--muted); }
+
+/* ---------- Sheet jadwal (ScheduleSheet, dari langkah 4) ---------- */
+.wz-sch-sheet { padding: .55rem 1rem calc(1.1rem + env(safe-area-inset-bottom, 0px)); }
+.wz-sch-sheet .sch-head { border-radius: 18px; padding: .8rem 1rem; font-size: .9375rem; }
+.wz-sch-sheet .sch-body { padding: 1rem 0 0; }
+.wz-sch-sheet .sch-title { text-align: left; font-size: 1.1875rem; color: var(--ink); margin: 0 0 .8rem; }
+.wz-sch-sheet .sch-chips { justify-content: flex-start; }
+.wz-sch-sheet .sch-chip {
+  min-height: 44px; padding: .55rem 1rem; background: var(--surface-muted);
+  border: 1px solid transparent; color: var(--ink); font-size: .875rem; font-weight: 700;
+}
+.wz-sch-sheet .sch-chip.on {
+  background: var(--ui-selected); color: var(--blue1);
+  border-color: rgba(39, 75, 167, .3);
+}
+.wz-sch-sheet .sch-est { background: var(--ui-selected); border-radius: var(--ui-radius-card); }
+.wz-sch-sheet .sch-est-label { color: var(--muted); font-size: .78rem; }
+.wz-sch-sheet .sch-est-value { color: var(--ink); font-size: 1rem; }
+.wz-sch-sheet .sch-wheels { border: 1px solid var(--ui-hairline); border-radius: var(--ui-radius-card); background: var(--card); }
+.wz-sch-sheet .sch-wheel-row { color: var(--muted); }
+.wz-sch-sheet .sch-wheel-row.on { color: var(--blue1); }
+.wz-sch-sheet .sch-wheel-hl { border-top-color: var(--ui-hairline); border-bottom-color: var(--ui-hairline); }
+.wz-sch-sheet .sch-actions { align-items: stretch; }
+.wz-sch-sheet .sch-btn-cancel {
+  flex: 1; height: auto; min-height: 56px; border-radius: 999px;
+  border: 1.5px solid rgba(39, 75, 167, .35); background: var(--card);
+  color: var(--blue1); font-size: .9375rem; font-weight: 700;
+}
+.wz-sch-sheet .sch-btn-set { flex: 1.35; margin-top: 0; }
+.wz-sch-sheet .sch-clear { min-height: 44px; color: var(--muted); }
+
+/* ---------- Form dashboard /dashboard/pesan ---------- */
+.wz-dash { border: 0; border-radius: var(--ui-radius-sheet) var(--ui-radius-sheet) 0 0; box-shadow: var(--ui-shadow-float); }
+.wz-dash > h2 { font-size: 1.1875rem; font-weight: 800; margin: 0; }
+.wz-dash .sheet-sub { font-size: .85rem; color: var(--muted); margin: .25rem 0 .7rem; }
+.wz-dash .region-label { margin: 0 0 .8rem; }
+.wz-dash-route { padding: .9rem 1rem; margin-bottom: .9rem; }
+.wz-route-row + .wz-route-row { border-top: 1px solid var(--ui-hairline); margin-top: .8rem; padding-top: .8rem; }
+.wz-dash-route .field { margin-bottom: .45rem; }
+.wz-dash-route .field label { display: flex; align-items: center; gap: .5rem; font-size: .82rem; font-weight: 800; }
+.wz-dash-route .field label::before { content: ""; width: 10px; height: 10px; flex: none; }
+.wz-route-row--from .field label::before { border-radius: 50%; background: #16a34a; }
+.wz-route-row--to .field label::before { border-radius: 3px; background: #f97316; }
+.wz-dash-route .field input {
+  min-height: 52px; border-radius: 999px; border: 1.5px solid var(--ui-hairline);
+  background: var(--card); padding: .8rem 1.1rem; font-weight: 600;
+}
+.wz-dash-route .field input:focus { outline: none; border-color: var(--blue2); box-shadow: 0 0 0 3px rgba(27, 155, 255, .18); }
+.wz-route-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.wz-mini-btn {
+  display: inline-flex; align-items: center; gap: .35rem; min-height: 44px;
+  padding: .5rem .9rem; border-radius: 999px; border: 1px solid transparent;
+  background: var(--surface-muted); color: var(--blue1); font: inherit;
+  font-size: .82rem; font-weight: 700; cursor: pointer;
+}
+.wz-mini-btn:disabled { opacity: .55; cursor: not-allowed; }
+.wz-dash .sheet-hint { font-size: .82rem; color: var(--muted); }
+.wz-dash .field > label, .wz-dash .field-label { font-size: .875rem; font-weight: 800; }
+.wz-dash > .field input, .wz-dash > .field textarea {
+  min-height: 52px; border-radius: 999px; border: 1.5px solid var(--ui-hairline);
+  background: var(--card); padding: .8rem 1.1rem;
+}
+.wz-dash > .field textarea { border-radius: var(--ui-radius-card); }
+.wz-dash > .field input:focus, .wz-dash > .field textarea:focus {
+  outline: none; border-color: var(--blue2); box-shadow: 0 0 0 3px rgba(27, 155, 255, .18);
+}
+.wz-dash small { color: var(--muted); }
+.wz-total {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: .35rem .6rem;
+  background: var(--ui-selected); border-radius: var(--ui-radius-card);
+  padding: .9rem 1rem; margin: 1rem 0 0;
+}
+.wz-total-amt { font-size: 1.375rem; font-weight: 800; color: var(--ink); white-space: nowrap; }
+.wz-total-meta { font-size: .8rem; color: var(--muted); }
+.wz-msg { color: #b3261e; background: #fdecea; border-radius: 12px; padding: .65rem .85rem; font-size: .875rem; }
+html[data-theme="dark"] .wz-msg { background: rgba(220, 38, 38, .16); color: #fca5a5; }
+
+/* ---------- Kalkulator Tarif ---------- */
+.wz-calc { border: 0; border-radius: var(--ui-radius-card); box-shadow: var(--ui-shadow); padding: 1rem; }
+.wz-calc > h2 { font-size: 1rem; font-weight: 800; margin: 0 0 .35rem; }
+.wz-calc > p { font-size: .85rem; color: var(--muted); line-height: 1.45; margin: 0 0 .9rem; }
+.wz-calc-picker {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem; overflow: visible; padding-bottom: 0;
+}
+.wz-calc-chip {
+  display: flex; flex-direction: column; align-items: flex-start; gap: .3rem;
+  min-width: 0; min-height: 44px; padding: .85rem; text-align: left;
+  border: 1px solid var(--ui-hairline); border-radius: var(--ui-radius-card);
+  background: var(--card); color: var(--ink); font: inherit; cursor: pointer;
+}
+.wz-calc-chip .svc-pastel { width: 46px; height: 46px; border-radius: 14px; margin-bottom: .15rem; }
+.wz-calc-chip .nm { font-size: .9375rem; font-weight: 800; }
+.wz-calc-variant { font-size: .8rem; font-weight: 700; color: var(--blue1); }
+.wz-calc-meta { font-size: .75rem; color: var(--muted); line-height: 1.35; }
+.wz-calc-chip.active {
+  background: var(--ui-selected); border-color: rgba(39, 75, 167, .4);
+  box-shadow: none;
+}
+.wz-calc .field > label { font-size: .875rem; font-weight: 800; }
+.wz-range { width: 100%; min-height: 44px; accent-color: var(--grad1); cursor: pointer; }
+.wz-calc-max {
+  display: inline-flex; margin-top: .6rem; padding: .4rem .8rem; border-radius: 999px;
+  background: var(--ui-selected); color: var(--blue1); font-size: .8rem; font-weight: 700;
+}
+.wz-calc-total {
+  border-radius: 18px; padding: 1.05rem 1.15rem; color: #fff;
+  background: linear-gradient(120deg, var(--grad1), var(--grad2));
+  box-shadow: 0 8px 22px rgba(39, 75, 167, .3);
+}
+.wz-calc-total p { margin: 0; color: rgba(255, 255, 255, .88); font-size: .85rem; }
+.wz-calc-total .amt { font-size: 2rem; font-weight: 800; line-height: 1.15; margin: .15rem 0; }
+.wz-fare-wrap { border: 0; border-radius: var(--ui-radius-card); box-shadow: var(--ui-shadow); padding: .4rem 1rem 1rem; }
+.wz-fare-wrap .table th, .wz-fare-wrap .table td { border-bottom: 1px solid var(--ui-hairline); }
+.wz-fare-wrap .table td strong { color: var(--ink); }
+.wz-fare-wrap .table .wz-fare-pending { color: var(--muted); font-weight: 500; }
+.wz-fare-cards { gap: .65rem; }
+.wz-fare-card { border: 0; border-radius: var(--ui-radius-card); box-shadow: var(--ui-shadow); padding: .9rem 1rem; }
+.wz-fare-card-head { display: flex; align-items: center; gap: .8rem; }
+.wz-fare-card-head .svc-pastel { width: 46px; height: 46px; border-radius: 14px; }
+.wz-fare-card-head .wz-fare-name { flex: 1; min-width: 0; }
+.wz-fare-card-head .wz-fare-name strong { font-size: .9375rem; }
+.wz-fare-card .fare-card-prices { border-top: 1px solid var(--ui-hairline); padding-top: .75rem; }
+.wz-fare-card .fare-card-prices span { font-size: .75rem; }
+.wz-fare-card .fare-card-prices strong { color: var(--ink); font-size: 1.0625rem; font-weight: 800; }
+
+/* ---------- Wilayah Layanan ---------- */
+.wz-region-card { padding: 0; overflow: hidden; }
+.wz-region-row { cursor: default; min-height: 68px; }
+.wz-region-row .ui-row-title { font-size: .9375rem; }
+.wz-region-row .ui-row-sub { font-size: .8rem; }
+
+/* ---------- Cara Pesan ---------- */
+.wz-steps { display: flex; flex-direction: column; gap: .65rem; counter-reset: step; }
+.wz-step {
+  display: flex; align-items: flex-start; gap: .9rem;
+  border: 0; border-radius: var(--ui-radius-card);
+  background: var(--card); box-shadow: var(--ui-shadow); padding: 1rem;
+}
+.wz-step::before {
+  counter-increment: step; content: counter(step);
+  flex: none; width: 40px; height: 40px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-weight: 800; font-size: 1rem;
+  background: linear-gradient(135deg, var(--grad1), var(--grad2));
+  box-shadow: 0 6px 16px rgba(39, 75, 167, .3);
+}
+.wz-step h3 { font-size: .9375rem; font-weight: 800; margin: .45rem 0 .25rem; }
+.wz-step p { font-size: .85rem; color: var(--muted); line-height: 1.5; margin: 0; }
+.wz-pay-grid { display: grid; grid-template-columns: 1fr; gap: .65rem; }
+.wz-pay-card { border: 0; border-radius: var(--ui-radius-card); box-shadow: var(--ui-shadow); padding: 1rem; }
+.wz-pay-card .ui-tile { margin-bottom: .6rem; }
+.wz-pay-card h3 { font-size: .9375rem; font-weight: 800; margin: 0 0 .25rem; }
+.wz-pay-card p { font-size: .85rem; color: var(--muted); line-height: 1.5; margin: 0; }
+@media (min-width: 640px) {
+  .wz-pay-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* Penyesuaian akhir: chip wizard tetap 44px (ui-chip 32px),
+   kolom stop memberi ruang tombol hapus, slider tanpa kotak
+   field, container picker kalkulator bukan kartu svc-row,
+   baris layanan boleh membungkus tombol Pesan di HP sempit. */
+.wz-plan .qo-chip.ui-chip, .qo-sheet .qo-chip.ui-chip {
+  min-height: 44px; padding: .65rem .6rem; justify-content: center;
+}
+.wz-route-card .qo-stop-field .field input { padding-right: 3rem; }
+.wz-rider-sheet .qo-sheet-title { padding-right: 3rem; }
+.wz-calc .field input.wz-range {
+  border: 0; padding: 0; background: transparent; box-shadow: none;
+}
+.wz-calc-picker.svc-row {
+  background: transparent; border: 0; box-shadow: none;
+  padding: 0; width: auto; min-height: 0; cursor: default;
+}
+.wz-svc-list .svc-row { flex-wrap: wrap; }
+.wz-svc-list .svc-row-name { white-space: normal; }
+
+/* ---------- Kelompok C: langkah 4 Pesan (pratinjau) ----------
+   Peta full + kartu rute melayang + sheet drag + baris layanan
+   ubin pastel + sel Saldo/Voucher + banner voucher + tombol
+   pill Pesan berpanah lingkaran. Token fondasi ui-reference;
+   hijau titik jemput + oranye pin tujuan hanya penanda rute. */
+.wz-step4 .qo-addr-card {
+  left: 1rem; right: 1rem; background: var(--card);
+  border-radius: var(--ui-radius-card); box-shadow: var(--ui-shadow-float);
+  padding: .3rem .6rem .3rem 1rem; gap: .6rem;
+}
+.wz-step4 .qo-addr-row {
+  min-height: 44px; padding: .35rem .2rem .35rem 0; gap: .7rem;
+  font-size: .875rem; font-weight: 600;
+}
+.wz-step4 .qo-addr-row + .qo-addr-row,
+.wz-step4 .qo-addr-stop { border-top: 1px solid var(--ui-hairline); }
+.wz-step4 .qo-addr-icon { width: 24px; height: 24px; background: none; }
+.wz-step4 .wz-addr-dot::after {
+  content: ""; width: 10px; height: 10px; border-radius: 50%; background: #16a34a;
+}
+.wz-step4 .wz-addr-pin { position: relative; }
+.wz-step4 .wz-addr-pin::before {
+  content: ""; width: 15px; height: 15px; background: #f97316;
+  border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+}
+.wz-step4 .wz-addr-pin::after {
+  content: ""; position: absolute; top: 50%; left: 50%;
+  width: 6px; height: 6px; border-radius: 50%; background: #fff;
+  transform: translate(-50%, -62%);
+}
+.wz-step4 .qo-addr-icon--stop {
+  width: 22px; height: 22px; margin: 0 1px; background: #f97316;
+}
+.wz-step4 .qo-addr-x { width: 44px; height: 44px; }
+.wz-step4 .qo-addr-add {
+  min-height: 44px; padding: .5rem .85rem; gap: .3rem;
+  border: 1.5px solid rgba(39, 75, 167, .35); background: var(--card);
+  color: var(--blue1); font-size: .8rem; font-weight: 700;
+}
+.wz-step4 .qo-sheet--float {
+  background: var(--card); border-radius: var(--ui-radius-sheet) var(--ui-radius-sheet) 0 0;
+  box-shadow: var(--ui-shadow-float);
+  padding-top: .55rem; padding-left: 1rem; padding-right: 1rem;
+}
+.wz-step4 .qo-sheet-back {
+  top: .55rem; left: 1rem; width: 48px; height: 48px;
+  border: 1px solid var(--ui-hairline); background: var(--card);
+  box-shadow: var(--ui-shadow);
+}
+.wz-step4 .qo-sheet-drag { min-height: 44px; padding: .45rem 3.5rem .35rem; }
+.wz-step4 .qo-sheet-handle {
+  width: 44px; height: 5px; background: #cbd5e1; margin: 0 auto;
+}
+html[data-theme="dark"] .wz-step4 .qo-sheet-handle { background: rgba(148, 170, 220, .4); }
+.wz-step4 .qo-sheet-drag-label { font-size: .75rem; margin-top: .3rem; }
+.wz-step4 .qo-rides { gap: .65rem; margin: .35rem 0 .25rem; }
+.wz-step4 .qo-ride {
+  gap: .8rem; min-height: 68px; padding: .8rem 1rem;
+  border: 1px solid var(--ui-hairline); border-radius: var(--ui-radius-card);
+  background: var(--card); box-shadow: var(--ui-shadow);
+}
+.wz-step4 .qo-ride[aria-pressed="true"]:not(:disabled) {
+  background: var(--ui-selected); border-color: rgba(39, 75, 167, .35);
+  box-shadow: none;
+}
+.wz-step4 .qo-ride:disabled { background: var(--surface-muted); box-shadow: none; }
+.wz-step4 .qo-ride .svc-pastel { width: 46px; height: 46px; border-radius: 14px; }
+.wz-step4 .qo-ride-name { font-size: .9375rem; }
+.wz-step4 .qo-ride-cap { font-size: .75rem; }
+.wz-step4 .qo-ride-sub { font-size: .78rem; }
+.wz-step4 .qo-ride-price { font-size: 1rem; }
+.wz-step4 .qo-ride-price .pv-strike { font-size: .85rem; font-weight: 600; }
+
+/* Sel Saldo/Voucher dua kolom + banner voucher biru muda. */
+.wz-pay-grid { display: flex; gap: .65rem; align-items: stretch; }
+.wz-step4 .qo-pay { margin-top: .9rem; }
+.wz-step4 .wz-pay-grid .qo-pay-row {
+  flex: 1; min-width: 0; width: auto; min-height: 64px; gap: .6rem;
+  padding: .7rem .8rem; border: 1px solid var(--ui-hairline);
+  border-radius: var(--ui-radius-card); background: var(--card);
+  box-shadow: var(--ui-shadow);
+}
+.wz-pay-tile { width: 36px; height: 36px; border-radius: 12px; }
+.wz-step4 .qo-pay-label { font-size: .72rem; }
+.wz-step4 .qo-pay-value {
+  font-size: .875rem; font-weight: 800;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.wz-step4 .qo-pay-chev { color: var(--muted); }
+.wz-pay-options { margin-top: .65rem; gap: .5rem; }
+.wz-step4 .qo-pay-option {
+  min-height: 52px; padding: .8rem 1rem; border: 1px solid var(--ui-hairline);
+  border-radius: var(--ui-radius-card); background: var(--card); font-weight: 700;
+}
+.wz-step4 .qo-pay-option[aria-pressed="true"] {
+  background: var(--ui-selected); border-color: rgba(39, 75, 167, .35);
+}
+.wz-step4 .wz-voucher-banner {
+  min-height: 56px; gap: .7rem; padding: .8rem 1rem;
+  background: var(--ui-selected); border: 1px solid rgba(39, 75, 167, .25);
+  border-radius: var(--ui-radius-card); color: var(--blue1);
+}
+.wz-step4 .pv-pill-icon, .wz-step4 .pv-applied-icon {
+  width: 36px; height: 36px; border-radius: 50%;
+  align-items: center; justify-content: center;
+  background: var(--card); color: var(--blue1);
+}
+.wz-step4 .pv-pill-text { font-size: .875rem; font-weight: 700; }
+.wz-step4 .pv-remove { border-color: var(--ui-hairline); background: var(--card); }
+
+/* Footer: chip bundar jadwal/penumpang + pill Pesan + panah
+   lingkaran (pola .ui-cta langkah 1-3). */
+.wz-step4 .qo-book-footer {
+  gap: .6rem; padding: .75rem 1rem calc(.75rem + env(safe-area-inset-bottom, 0px));
+  background: var(--card); border-top: 1px solid var(--ui-hairline);
+  box-shadow: var(--ui-shadow-float);
+}
+.wz-step4 .qo-book-cal {
+  width: 52px; height: 52px; border: 1px solid var(--ui-hairline);
+  background: var(--card); box-shadow: var(--ui-shadow);
+}
+.wz-step4 .qo-book-cal.on {
+  background: linear-gradient(135deg, var(--grad1), var(--grad2));
+  border-color: transparent; color: #fff;
+}
+.wz-book-btn {
+  min-height: 56px; padding: .7rem .8rem .7rem 1.25rem; gap: .7rem;
+  justify-content: flex-start; border-radius: 999px;
+  box-shadow: 0 8px 22px rgba(39, 75, 167, .3);
+}
+.wz-book-btn.qo-order-off { justify-content: center; background: var(--surface-muted); }
+.wz-book-label {
+  flex: 1; min-width: 0; white-space: normal; text-align: left;
+  line-height: 1.25; font-size: .9375rem; font-weight: 800;
+}
+.wz-step4 .qo-book-arrow {
+  width: 38px; height: 38px; background: rgba(255, 255, 255, .22); color: #fff;
+}
+
+/* Sheet voucher: judul rata kiri, kartu radius fondasi. */
+.wz-voucher-sheet {
+  background: var(--card); border-radius: var(--ui-radius-sheet) var(--ui-radius-sheet) 0 0;
+  box-shadow: var(--ui-shadow-float); padding: .55rem 1rem 1.1rem;
+}
+.wz-voucher-sheet .qo-sheet-title { text-align: left; padding-right: 3rem; }
+.wz-voucher-sheet .qo-dialog-x { background: var(--surface-muted); top: .55rem; right: 1rem; }
+.wz-voucher-sheet .pv-section-title { font-size: .9375rem; font-weight: 800; }
+.wz-voucher-sheet .pv-section-sub { font-size: .82rem; }
+.wz-voucher-sheet .pv-card {
+  border: 1px solid var(--ui-hairline); border-radius: var(--ui-radius-card);
+  background: var(--card); box-shadow: var(--ui-shadow); padding: .9rem 1rem;
+}
+.wz-voucher-sheet .pv-card--off { background: var(--surface-muted); box-shadow: none; }
+.wz-voucher-sheet .pv-card-disc { font-size: 1.0625rem; }
+.wz-voucher-sheet .pv-use { border-radius: 999px; font-weight: 800; }
+
+/* ---------- Kelompok C: Semua Layanan (/dashboard/layanan) ----------
+   Judul -> grid Layanan utama -> daftar Layanan lainnya ->
+   kartu Poin gradasi (urutan pratinjau). */
+.wz-all-head { background: var(--card); border-bottom: 1px solid var(--ui-hairline); }
+.wz-all-back {
+  width: 52px; height: 52px; border: 1px solid var(--ui-hairline);
+  background: var(--card); color: var(--blue1); box-shadow: var(--ui-shadow);
+}
+.wz-all-back:hover { background: var(--ui-selected); }
+.wz-all-sec { margin: 1.35rem 0 .65rem; }
+.wz-all-sec--first { margin-top: 1.15rem; }
+.wz-all-grid { gap: .9rem .5rem; margin: 0; }
+.wz-all-tile { min-height: 88px; padding: .25rem 0; gap: .45rem; }
+.wz-all-tile-name { font-size: .75rem; font-weight: 700; }
+.wz-all-list {
+  background: var(--card); border-radius: var(--ui-radius-card);
+  box-shadow: var(--ui-shadow); overflow: hidden;
+}
+.wz-all-row {
+  position: relative; display: flex; align-items: center; gap: .8rem;
+  min-height: 68px; padding: .8rem 1rem; color: var(--ink);
+  text-decoration: none;
+}
+.wz-all-row:hover { text-decoration: none; background: var(--ui-selected); }
+.wz-all-row + .wz-all-row::before {
+  content: ""; position: absolute; top: 0; right: 1rem;
+  left: calc(1rem + 46px + .8rem); height: 1px; background: var(--ui-hairline);
+}
+.wz-all-row .svc-pastel { width: 46px; height: 46px; border-radius: 14px; }
+.wz-all-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .1rem; }
+.wz-all-row-title { font-size: .9375rem; font-weight: 700; line-height: 1.3; }
+.wz-all-row-sub { font-size: .78rem; line-height: 1.35; color: var(--muted); }
+.wz-all-chevron { flex: none; display: flex; color: var(--muted); }
+.wz-all-points {
+  display: flex; align-items: center; gap: .9rem; padding: 1rem 1.1rem;
+  border-radius: 18px; color: #fff; text-decoration: none;
+  background: linear-gradient(120deg, var(--grad1), var(--grad2));
+  box-shadow: 0 8px 22px rgba(39, 75, 167, .3);
+}
+.wz-all-points:hover { text-decoration: none; filter: brightness(1.04); }
+.wz-all-points-icon {
+  width: 52px; height: 52px; border-radius: 16px; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, .2);
+}
+.wz-all-points-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
+.wz-all-points-big { font-size: 1.35rem; font-weight: 800; line-height: 1.2; }
+.wz-all-points-mid { font-size: 1.05rem; font-weight: 800; line-height: 1.3; }
+.wz-all-points-rule { font-size: .82rem; line-height: 1.4; color: rgba(255, 255, 255, .92); }
+.wz-all-points-cta {
+  flex: none; display: inline-flex; align-items: center; min-height: 44px;
+  padding: .65rem 1rem; border-radius: 999px; background: #fff;
+  color: #274ba7; font-size: .85rem; font-weight: 800; white-space: nowrap;
+}

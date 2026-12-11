@@ -34,12 +34,11 @@ import ServiceIcon, { PastelServiceIcon } from "../../components/ServiceIcon";
 // (bukan Profil/Keamanan/Alamat), jadi tidak ada tab yang menyala;
 // itu keputusan sadar, bukan kelalaian.
 //
-// CSS: tanpa kelas baru (features.css hampir penuh + paralel) —
-// memakai .pr-head/.pr-back/.pr-title (header Promo), .hb-grid/
-// .hb-tile/.hb-tile-name (grid pastel Beranda), .card/.pf-card/
-// .pf-row (baris Profil), dan style inline variabel tema
-// (--ink/--muted/--line/--grad1/--grad2) untuk sisanya, terbaca
-// di tema terang + malam.
+// CSS: kelas .wz-all-* di app/ui-wizard.css (token fondasi
+// ui-reference: radius kartu 16, hairline, bayangan, ubin pastel
+// 46px baris / 56px grid, judul bagian 1rem) di atas pola dasar
+// .pr-head (header) + .hb-grid (grid Beranda); terbaca di tema
+// terang + malam, target sentuh >= 44px.
 
 // Ubin layanan utama — label layanan tidak diterjemahkan (kontrak
 // i18n dashboard); Promo/Poin memakai kunci kamus.
@@ -98,13 +97,6 @@ const OTHER_ROWS = [
   },
 ];
 
-const sectionTitleStyle = {
-  margin: "1.5rem 0 0.9rem",
-  fontSize: "1.05rem",
-  fontWeight: 800,
-  color: "var(--ink)",
-};
-
 export default function DashboardLayanan() {
   const { lang, t } = useLanguage();
   // null = sesi belum terbaca; false = tamu; true = sudah masuk.
@@ -138,47 +130,36 @@ export default function DashboardLayanan() {
   const numLocale = lang === "en" ? "en-US" : "id-ID";
 
   return (
-    <div className="pr-page">
-      <div className="pr-head">
-        <Link href="/beranda" className="pr-back" aria-label={t("dash.services.back")}>
+    <div className="pr-page wz-all">
+      <div className="pr-head wz-all-head">
+        <Link href="/beranda" className="pr-back wz-all-back" aria-label={t("dash.services.back")}>
           <ServiceIcon name="back" size={24} />
         </Link>
-        <h1 className="pr-title">{t("dash.services.title")}</h1>
+        <h1 className="pr-title ui-screen-title">{t("dash.services.title")}</h1>
       </div>
 
       {/* Layanan utama: grid 4 kolom ubin pastel (kelas Beranda). */}
-      <h2 style={{ ...sectionTitleStyle, marginTop: "1.25rem" }}>{t("dash.services.main")}</h2>
-      <div className="hb-grid">
+      <h2 className="ui-section-title wz-all-sec wz-all-sec--first">{t("dash.services.main")}</h2>
+      <div className="hb-grid wz-all-grid">
         {MAIN_TILES.map((tile) => (
-          <Link key={tile.key} className="hb-tile" href={tile.href}>
+          <Link key={tile.key} className="hb-tile wz-all-tile" href={tile.href}>
             <PastelServiceIcon name={tile.icon} tone={tile.tone} size={28} />
-            <span className="hb-tile-name">{tile.label || t(tile.labelKey)}</span>
+            <span className="hb-tile-name wz-all-tile-name">{tile.label || t(tile.labelKey)}</span>
           </Link>
         ))}
       </div>
 
       {/* Layanan lainnya: baris kartu pola Profil + ubin pastel. */}
-      <h2 style={sectionTitleStyle}>{t("dash.services.other")}</h2>
-      <div className="card pf-card">
+      <h2 className="ui-section-title wz-all-sec">{t("dash.services.other")}</h2>
+      <div className="wz-all-list">
         {OTHER_ROWS.map((row) => (
-          <Link key={row.key} className="pf-row" href={row.href}>
-            <PastelServiceIcon name={row.icon} tone={row.tone} size={26} />
-            <span className="pf-row-label">
-              <span style={{ display: "block", lineHeight: 1.3 }}>{t(row.labelKey)}</span>
-              <span
-                style={{
-                  display: "block",
-                  marginTop: "0.15rem",
-                  fontSize: "0.85rem",
-                  fontWeight: 500,
-                  color: "var(--muted)",
-                  lineHeight: 1.35,
-                }}
-              >
-                {t(row.subKey)}
-              </span>
+          <Link key={row.key} className="wz-all-row" href={row.href}>
+            <PastelServiceIcon name={row.icon} tone={row.tone} size={24} />
+            <span className="wz-all-row-main">
+              <span className="wz-all-row-title">{t(row.labelKey)}</span>
+              <span className="wz-all-row-sub">{t(row.subKey)}</span>
             </span>
-            <span className="pf-row-chevron" aria-hidden="true">
+            <span className="wz-all-chevron" aria-hidden="true">
               <ServiceIcon name="chevron" size={20} />
             </span>
           </Link>
@@ -189,78 +170,37 @@ export default function DashboardLayanan() {
           Tamu -> ajakan masuk; gagal -> catatan jujur; tidak ada
           angka contoh. Seluruh kartu menaut Tukar Poin di Dompet
           (tamu: ke halaman masuk). */}
-      <h2 style={sectionTitleStyle}>{t("dash.services.pointsCard.title")}</h2>
+      <h2 className="ui-section-title wz-all-sec">{t("dash.services.pointsCard.title")}</h2>
       <Link
         href={loggedIn ? "/dashboard/dompet#tukar-poin" : "/masuk"}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "0.9rem",
-          padding: "1.1rem 1.25rem",
-          borderRadius: "24px",
-          color: "#fff",
-          background: "linear-gradient(120deg, var(--grad1), var(--grad2))",
-          boxShadow: "0 8px 22px rgba(39, 75, 167, 0.3)",
-          textDecoration: "none",
-        }}
+        className="wz-all-points"
       >
-        <span
-          aria-hidden="true"
-          style={{
-            width: "52px",
-            height: "52px",
-            borderRadius: "16px",
-            flex: "none",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            background: "rgba(255, 255, 255, 0.2)",
-          }}
-        >
+        <span className="wz-all-points-icon" aria-hidden="true">
           <ServiceIcon name="star" size={28} />
         </span>
-        <span style={{ flex: 1, minWidth: 0 }}>
+        <span className="wz-all-points-main">
           {loggedIn && points !== null ? (
-            <span style={{ display: "block", fontSize: "1.35rem", fontWeight: 800, lineHeight: 1.2 }}>
+            <span className="wz-all-points-big">
               {t("dash.services.pointsCard.balance").replace("{points}", points.toLocaleString(numLocale))}
             </span>
           ) : loggedIn && pointsLoading ? (
-            <span style={{ display: "block", fontSize: "1.05rem", fontWeight: 800, lineHeight: 1.3 }}>
+            <span className="wz-all-points-mid">
               {t("dash.services.pointsCard.loading")}
             </span>
           ) : loggedIn && pointsError ? (
-            <span style={{ display: "block", fontSize: "1.05rem", fontWeight: 800, lineHeight: 1.3 }}>
+            <span className="wz-all-points-mid">
               {t("dash.services.pointsCard.error")}
             </span>
           ) : (
-            <span style={{ display: "block", fontSize: "1.05rem", fontWeight: 800, lineHeight: 1.3 }}>
+            <span className="wz-all-points-mid">
               {t("dash.services.pointsCard.guest")}
             </span>
           )}
-          <span
-            style={{
-              display: "block",
-              marginTop: "0.2rem",
-              fontSize: "0.85rem",
-              color: "rgba(255, 255, 255, 0.92)",
-              lineHeight: 1.4,
-            }}
-          >
+          <span className="wz-all-points-rule">
             {t("dash.services.pointsCard.rule")}
           </span>
         </span>
-        <span
-          style={{
-            flex: "none",
-            background: "#fff",
-            color: "#274ba7",
-            fontWeight: 800,
-            fontSize: "0.85rem",
-            borderRadius: "999px",
-            padding: "0.45rem 0.9rem",
-            whiteSpace: "nowrap",
-          }}
-        >
+        <span className="wz-all-points-cta">
           {loggedIn ? t("dash.services.pointsCard.cta") : t("dash.services.pointsCard.guestCta")}
         </span>
       </Link>

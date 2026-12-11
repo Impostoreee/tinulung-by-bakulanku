@@ -1,0 +1,288 @@
+/* Kelompok E (11 Des 2026): gaya UI referensi (pola ui-reference.css)
+   untuk sambutan + Masuk/Daftar + Ketentuan + Privasi + lacak publik.
+   DashboardAuth.jsx BUKAN milik kelompok ini, jadi layar auth
+   diselaraskan lewat override ter-scope .auth-wrap atas kelas lama
+   (.ao-*, .auth-*, .field, .btn) — alur/handler tidak disentuh.
+   Keputusan lama dipertahankan: carousel tampil full (object-fit
+   contain di features.css tidak diubah), logo bawah sambutan 72px,
+   logo header form 60px di tengah, tombol kembali chip bundar
+   44x44 panah saja di kiri atas, kotak OTP enam digit, chip bahasa.
+   Identitas biru Tinulung #274BA7 -> #1B9BFF; tema terang+malam
+   memakai variabel tema yang sama dengan ui-reference.css. */
+
+/* ---------- Sambutan ---------- */
+.auth-wrap .ao-lang {
+  background: var(--card); border: 1px solid var(--ui-hairline);
+  box-shadow: var(--ui-shadow); font-size: .875rem; font-weight: 700;
+  min-height: 44px; padding: .45rem .95rem;
+}
+.auth-wrap .ao-art { border-radius: var(--ui-radius-sheet); box-shadow: var(--ui-shadow); }
+.auth-wrap .ao-slide-title { font-size: 1.25rem; font-weight: 800; min-height: 1.5625rem; }
+.auth-wrap .ao-slide-sub { font-size: .875rem; line-height: 1.45; min-height: 2.55rem; }
+/* Titik carousel: visual kecil pola referensi, area sentuh diperluas
+   tak terlihat sampai >=44px. Titik aktif memanjang jadi pill. */
+.auth-wrap .ao-dot { position: relative; transition: width .25s ease, background .25s ease; }
+.auth-wrap .ao-dot::after { content: ""; position: absolute; inset: -17px -10px; }
+.auth-wrap .ao-dot.on { width: 22px; border-radius: 999px; background: linear-gradient(135deg, var(--grad1), var(--grad2)); }
+.auth-wrap .ao-consent { font-size: .8125rem; line-height: 1.5; }
+.auth-wrap .ao-consent a { display: inline-flex; align-items: center; min-height: 44px; margin: -.65rem 0; }
+/* Pill akun = CTA pill pola .ui-cta (gradasi + bayangan), avatar tetap. */
+.auth-wrap .ao-account {
+  min-height: 60px; box-shadow: 0 8px 22px rgba(39, 75, 167, .3);
+}
+.auth-wrap .ao-account-name { font-size: .9375rem; font-weight: 800; }
+.auth-wrap .ao-account-phone { font-size: .8125rem; }
+.auth-wrap .ao-or { font-size: .8125rem; }
+.auth-wrap .ao-or::before, .auth-wrap .ao-or::after { background: var(--ui-hairline); }
+
+/* Sheet "Pilih akun untuk lanjut": pola .ui-sheet (radius 22 +
+   handle), baris pola .ui-row (ubin avatar pastel, hairline). */
+.auth-wrap .ao-sheet { border-radius: var(--ui-radius-sheet) var(--ui-radius-sheet) 0 0; box-shadow: var(--ui-shadow-float); }
+.auth-wrap .ao-sheet::before {
+  content: ""; display: block; width: 44px; height: 5px; border-radius: 999px;
+  background: #cbd5e1; margin: 0 auto .8rem;
+}
+html[data-theme="dark"] .auth-wrap .ao-sheet::before { background: rgba(148, 170, 220, .4); }
+.auth-wrap .ao-sheet-title { font-size: 1.0625rem; font-weight: 800; color: var(--ink); }
+.auth-wrap .ao-sheet .qo-rider-row {
+  background: transparent; border-bottom: 1px solid var(--ui-hairline);
+  min-height: 60px; padding: .65rem .25rem; gap: .8rem;
+}
+.auth-wrap .ao-sheet .qo-rider-row:last-child { border-bottom: 0; }
+.auth-wrap .ao-sheet .qo-avatar {
+  width: 46px; height: 46px; border-radius: 14px;
+  background: #e3edff; color: #274ba7; font-weight: 800;
+}
+html[data-theme="dark"] .auth-wrap .ao-sheet .qo-avatar { background: rgba(59, 110, 246, .22); color: #93b8ff; }
+.auth-wrap .ao-sheet-row-name { font-size: .875rem; font-weight: 700; }
+.auth-wrap .ao-sheet-row-sub { font-size: .75rem; }
+.auth-wrap .ao-sheet-foot .btn { min-height: 48px; padding-inline: 1.4rem; }
+
+/* ---------- Tombol & tautan auth (pola .ui-cta / teks biru) ---------- */
+.auth-wrap .btn { min-height: 56px; font-weight: 800; font-size: .9375rem; }
+.auth-wrap .btn-ghost {
+  background: var(--card); color: var(--blue1);
+  border: 1.5px solid var(--ui-hairline); box-shadow: var(--ui-shadow);
+}
+.auth-wrap .link-btn {
+  color: var(--blue1); font-weight: 700; font-size: .875rem;
+  display: inline-flex; align-items: center; min-height: 44px; padding: .25rem .35rem;
+}
+.auth-wrap .auth-msg { border-radius: var(--ui-radius-card); font-size: .875rem; line-height: 1.45; }
+html[data-theme="dark"] .auth-wrap .auth-msg-error {
+  color: #fda29b; background: rgba(217, 45, 32, .14); border-color: rgba(217, 45, 32, .35);
+}
+
+/* ---------- Layar nomor HP + OTP ---------- */
+.auth-wrap .ao-back, .auth-wrap .ao-form-back {
+  border: 1px solid var(--ui-hairline); background: var(--card);
+  color: var(--blue1); box-shadow: var(--ui-shadow);
+}
+.auth-wrap .ao-help { color: var(--blue1); }
+.auth-wrap .ao-phone-title { font-size: 1.25rem; font-weight: 800; line-height: 1.25; }
+.auth-wrap .ao-phone-sub { font-size: .875rem; line-height: 1.5; margin-bottom: 1.25rem; }
+.auth-wrap .ao-field label { font-size: .8125rem; font-weight: 700; }
+/* Kolom nomor: pill kode negara + kolom pill pola .ui-field
+   (menggantikan garis bawah lama). */
+.auth-wrap .ao-cc {
+  border: 1.5px solid var(--ui-hairline); background: var(--card);
+  min-height: 52px; padding: .45rem .95rem; font-size: .9375rem;
+}
+.auth-wrap .ao-phone-row input {
+  border: 1.5px solid var(--ui-hairline); border-radius: 999px;
+  background: var(--card); min-height: 52px; padding: .8rem 1.1rem;
+  font-size: 1.0625rem; font-weight: 700;
+}
+.auth-wrap .ao-phone-row input:focus {
+  border-color: var(--blue2); box-shadow: 0 0 0 3px rgba(27, 155, 255, .18);
+}
+.auth-wrap .ao-field.invalid .ao-phone-row input { border-color: #d92d20; }
+.auth-wrap .ao-trouble {
+  display: inline-flex; align-items: center; min-height: 44px;
+  font-size: .875rem; font-weight: 700;
+}
+.auth-wrap .ao-code-links { font-size: .875rem; color: var(--muted); }
+
+/* Kotak OTP enam digit (hanya di layar auth; pemakaian OtpBoxes di
+   Profil/Keamanan/driver tidak ikut berubah): radius kartu kecil,
+   border hairline, terisi = latar terpilih, fokus = cincin biru. */
+.auth-wrap .otp-boxes { gap: .45rem; }
+.auth-wrap .otp-boxes .otp-box {
+  border: 1.5px solid var(--ui-hairline); border-radius: 14px;
+  background: var(--card); min-height: 52px; font-size: 1.375rem; font-weight: 800;
+}
+.auth-wrap .otp-boxes .otp-box.filled { border-color: var(--blue2); background: var(--ui-selected); }
+.auth-wrap .otp-boxes .otp-box:focus {
+  border-color: var(--blue2); box-shadow: 0 0 0 3px rgba(27, 155, 255, .18); outline: none;
+}
+
+/* ---------- Form Masuk/Daftar (email/Google/reset) ---------- */
+.auth-wrap > h1 { font-size: 1.25rem; font-weight: 800; line-height: 1.25; color: var(--ink); }
+.auth-wrap > .lead { font-size: .875rem; color: var(--muted); line-height: 1.5; }
+.auth-wrap .auth-card {
+  border: 1px solid var(--ui-hairline); border-radius: var(--ui-radius-card);
+  box-shadow: var(--ui-shadow); padding: 1.1rem;
+}
+/* Kolom isian pill pola .ui-field (kotak OTP & checkbox dikecualikan). */
+.auth-wrap .field label { font-size: .8125rem; font-weight: 700; color: var(--ink); }
+.auth-wrap .field input:not(.otp-box), .auth-wrap .field select {
+  min-height: 52px; padding: .8rem 1.1rem; border-radius: 999px;
+  border: 1.5px solid var(--ui-hairline); background: var(--card);
+  color: var(--ink); font-size: .9375rem;
+}
+.auth-wrap .field input:not(.otp-box):focus, .auth-wrap .field select:focus {
+  outline: none; border-color: var(--blue2);
+  box-shadow: 0 0 0 3px rgba(27, 155, 255, .18);
+}
+.auth-wrap .field.invalid input:not(.otp-box) { border-color: #d92d20; }
+.auth-wrap .field-error { font-size: .8125rem; }
+.auth-wrap .pw-hints { font-size: .8125rem; color: var(--muted); }
+.auth-wrap .agree { font-size: .875rem; line-height: 1.45; color: var(--ink); align-items: center; }
+.auth-wrap .agree input { width: 20px; height: 20px; margin: 0; accent-color: #274ba7; flex: none; }
+/* Tombol Google: pill lebar penuh di tengah kartu; handler/hasil
+   render GIS tidak diubah, hanya rangka + skeleton-nya. */
+.auth-wrap .google-btn { justify-content: center; margin-bottom: .65rem; }
+.auth-wrap .google-skeleton {
+  min-height: 52px; border-radius: 999px; border-color: var(--ui-hairline);
+  background: var(--surface-muted); font-size: .875rem;
+}
+
+/* ---------- Ketentuan Layanan + Kebijakan Privasi ----------
+   Tipografi pola referensi; isi teks hukum tidak diubah. Bagian
+   menjadi kartu .ui-card, ringkasan jadi kartu baris hairline. */
+.kl-page { font-size: .875rem; line-height: 1.65; }
+.kl-head { background: var(--card); border-bottom: 1px solid var(--ui-hairline); box-shadow: var(--ui-shadow); }
+.kl-back {
+  border: 1px solid var(--ui-hairline); background: var(--card);
+  color: var(--blue1); box-shadow: var(--ui-shadow);
+}
+.kl-title { font-size: 1.1875rem; font-weight: 800; line-height: 1.25; color: var(--ink); }
+.kl-date { font-size: .75rem; color: var(--muted); line-height: 1.4; margin: 1rem 0 .5rem; }
+.kl-intro { color: var(--ink); margin: 0 0 .75rem; }
+.kl-summary { list-style: none; margin: 0 0 1rem; padding: .35rem 1rem; }
+.kl-summary li {
+  display: flex; gap: .6rem; margin: 0; padding: .6rem 0; color: var(--ink);
+  border-bottom: 1px solid var(--ui-hairline);
+}
+.kl-summary li:last-child { border-bottom: 0; }
+.kl-summary li::before {
+  content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%;
+  margin-top: .55em; background: linear-gradient(135deg, var(--grad1), var(--grad2));
+}
+.kl-section { margin-top: .9rem; }
+.kl-section h2 { font-size: .96875rem; font-weight: 800; line-height: 1.35; color: var(--ink); margin: 0 0 .55rem; }
+.kl-section p, .kl-section li { color: var(--ink); }
+.kl-section p { margin: 0 0 .7rem; }
+.kl-section p:last-child, .kl-section ul:last-child { margin-bottom: 0; }
+.kl-section a { color: var(--blue1); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+
+/* ---------- Lacak publik (/lacak/[token]) ----------
+   Kartu status pola sheet referensi di bawah peta; data & pesan
+   sama seperti sebelumnya (tanpa HP/tarif/chat). */
+.lc-page { max-width: 640px; margin: 0 auto; padding: 1rem; display: flex; flex-direction: column; gap: .85rem; }
+.lc-head { display: flex; flex-direction: column; gap: .15rem; }
+.lc-map { border-radius: var(--ui-radius-card); overflow: hidden; box-shadow: var(--ui-shadow); }
+.lc-sheet { border-radius: var(--ui-radius-sheet); }
+.lc-status-row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.lc-status-title { font-size: 1.0625rem; font-weight: 800; line-height: 1.3; color: var(--ink); margin: 0; }
+.lc-eta { font-size: .875rem; font-weight: 800; color: var(--blue1); }
+.lc-route { margin-top: .65rem; }
+.lc-route .ui-route-row { min-height: 48px; padding: .45rem 0; align-items: flex-start; }
+.lc-route .ui-route-dot { margin-top: .35rem; }
+.lc-route-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .05rem; }
+.lc-route-label { font-size: .75rem; color: var(--muted); line-height: 1.35; }
+.lc-route-addr { font-size: .875rem; font-weight: 600; line-height: 1.4; color: var(--ink); }
+.lc-driver { display: flex; align-items: center; gap: .8rem; margin-top: .85rem; padding-top: .85rem; border-top: 1px solid var(--ui-hairline); }
+.lc-driver-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .05rem; }
+.lc-driver-label { font-size: .75rem; color: var(--muted); line-height: 1.35; }
+.lc-driver-line { font-size: .9375rem; font-weight: 800; line-height: 1.35; color: var(--ink); }
+.lc-note { margin: 0; }
+.lc-invalid p { margin: 0; font-size: .9375rem; line-height: 1.55; color: var(--ink); }
+/* Tombol sekunder kecil di dalam paragraf panel form (kirim ulang /
+   batal reset & OTP): pill ghost ringkas, bukan CTA 56px. */
+.auth-wrap .auth-card p .btn-ghost { min-height: 44px; padding: .45rem 1.1rem; font-size: .875rem; }
+
+/* ---------- Kelompok A (11 Des 2026): Splash + Sambutan +
+   Masuk/Daftar disamakan 100% ke pratinjau aplikasi ----------
+   Urutan alur tamu: splash -> sambutan -> masuk. Override
+   ter-scope .auth-wrap di atas fondasi di atas + features.css;
+   alur auth/OTP/Google/reset tidak diubah. */
+
+/* Splash: gradasi biru Tinulung persis #274BA7 -> #1B9BFF
+   (menggantikan navy gelap lama di features.css), logo lockup
+   putih (infinity + titik cyan + wordmark) di tengah layar. */
+.auth-wrap .ao-splash {
+  background: linear-gradient(160deg, #274ba7, #1b9bff);
+  padding: max(1.5rem, env(safe-area-inset-top)) 1.5rem
+    max(1.5rem, env(safe-area-inset-bottom));
+}
+.auth-wrap .ao-splash-logo {
+  width: min(200px, 58vw);
+  animation: ao-splash-logo-in .45s ease both;
+}
+@keyframes ao-splash-logo-in {
+  from { opacity: 0; transform: scale(.94); }
+  to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-wrap .ao-splash, .auth-wrap .ao-splash-logo { animation: none; }
+  .auth-wrap .ao-dot { transition: none; }
+}
+
+/* Sambutan: kolom setinggi layar (padding .content 1.5rem atas +
+   1.5rem bawah mode bare), chip bahasa kanan atas, carousel,
+   dots, pill Masuk gradasi, outline "Saya baru, daftar",
+   persetujuan, tautan akun lain, logo lockup di bawah. */
+.auth-wrap .ao-wrap {
+  min-height: calc(100vh - 3rem); min-height: calc(100dvh - 3rem);
+  padding: 0 0 .5rem;
+}
+.auth-wrap .ao-carousel { margin-top: 1rem; }
+.auth-wrap .ao-art { border-radius: 24px; }
+.auth-wrap .ao-slide-title { margin: 1rem 0 .3rem; }
+.auth-wrap .ao-dots { margin-top: .9rem; }
+.auth-wrap .ao-account { margin-top: 1.35rem; }
+/* Outline pratinjau: garis biru Tinulung, bukan hairline abu. */
+.auth-wrap .ao-other {
+  margin-top: .75rem; min-height: 56px; width: 100%;
+  border: 1.5px solid var(--blue1); box-shadow: none;
+}
+.auth-wrap .ao-consent { margin: 1rem 0 0; }
+/* Jalur email/Google lama tetap terjangkau sebagai tautan teks
+   di bawah persetujuan (pratinjau tidak punya jalur ini). */
+.auth-wrap .ao-other-link { margin-top: .35rem; justify-content: center; }
+.auth-wrap .ao-wrap > .auth-msg { margin-top: .75rem; }
+
+/* Layar "Masukkan nomor HP" + OTP: logo lockup di tengah di
+   bawah baris kembali/bantuan/bahasa, judul besar rata kiri,
+   kolom +62 pill, Lanjut pill gradasi, "atau", Google outline. */
+.auth-wrap .ao-phone-logo { width: 92px; margin: .35rem auto .15rem; }
+.auth-wrap .ao-phone-title { font-size: 1.5rem; margin: 1.1rem 0 .4rem; }
+.auth-wrap .ao-phone-row { gap: .55rem; }
+.auth-wrap .ao-cc { font-weight: 800; }
+.auth-wrap .ao-phone-row input { color: var(--ink); }
+.auth-wrap .ao-phone-row input::placeholder,
+.auth-wrap .field input::placeholder { color: var(--muted); opacity: .75; }
+.auth-wrap .ao-field label { margin-bottom: .5rem; }
+.auth-wrap .ao-trouble { margin-top: .15rem; }
+.auth-wrap .ao-continue { margin-top: 1rem; }
+.auth-wrap .ao-google { border: 1.5px solid var(--ui-hairline); box-shadow: var(--ui-shadow); }
+.auth-wrap .ao-phone .ao-or { margin: 1.1rem 0; }
+/* Kotak OTP enam digit rata tengah; tinggi tidak memaksa kotak
+   jadi persegi panjang di layar sempit. */
+.auth-wrap .otp-boxes { justify-content: center; }
+.auth-wrap .otp-boxes .otp-box { min-height: 48px; font-size: 1.25rem; }
+
+/* Form email/Google/reset: warna inline lama (#5b6b8c/#e5e9f2)
+   tidak mengikuti tema malam — paksa ke variabel tema, hanya
+   di dalam kartu auth. */
+.auth-wrap .auth-card > p:not(.auth-msg) { color: var(--muted) !important; }
+.auth-wrap .auth-card ul { color: var(--muted) !important; }
+.auth-wrap .auth-card > div { border-top-color: var(--ui-hairline) !important; }
+.auth-wrap .ao-form-logo { width: 68px; height: 68px; }
+
+/* Fokus keyboard terlihat di semua kontrol auth. */
+.auth-wrap :is(.ao-lang, .ao-back, .ao-form-back, .ao-help, .ao-account,
+  .ao-dot, .btn, .link-btn):focus-visible {
+  outline: 3px solid rgba(27, 155, 255, .55); outline-offset: 2px;
+}

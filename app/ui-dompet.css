@@ -1,0 +1,211 @@
+/* CSS khusus Kelompok B: Dompet + Promo customer Tinulung.
+   Pola komponen bersama ada di ui-reference.css (.ui-*); file ini
+   hanya tata letak khas kartu saldo, formulir dompet, daftar
+   mutasi/penarikan, dan kartu voucher. Identitas biru Tinulung
+   #274BA7 -> #1B9BFF; tema terang+malam lewat variabel yang sama
+   dengan ui-reference.css. */
+
+.dm-page { padding-bottom: 1rem; }
+.dm-page > section, .dm-anchor { scroll-margin-top: 5rem; }
+.dm-lead { margin: -.55rem 0 0; font-size: .875rem; color: var(--muted); line-height: 1.45; }
+.dm-msg { margin: .85rem 0 0; font-size: .875rem; line-height: 1.45; color: var(--ink); }
+.dm-note { margin: .7rem 0 0; }
+.dm-row-static { cursor: default; }
+
+/* Kartu saldo: gradasi biru radius 18, label + nominal besar,
+   poin asli, baris aksi ikon lingkaran tembus pandang + label. */
+.dm-wallet {
+  position: relative; overflow: hidden; border-radius: 18px; color: #fff;
+  padding: 1.15rem 1.15rem 1rem;
+  background: linear-gradient(120deg, var(--grad1), var(--grad2));
+  box-shadow: 0 8px 22px rgba(39, 75, 167, .3);
+}
+.dm-wallet::after {
+  content: ""; position: absolute; right: -3rem; top: -3.5rem;
+  width: 9.5rem; height: 9.5rem; border-radius: 50%;
+  background: rgba(255, 255, 255, .12); pointer-events: none;
+}
+.dm-wallet-label {
+  position: relative; z-index: 1; display: flex; align-items: center; gap: .45rem;
+  margin: 0; font-size: .85rem; font-weight: 700; color: rgba(255, 255, 255, .92);
+}
+.dm-wallet-balance {
+  position: relative; z-index: 1; margin: .35rem 0 0;
+  font-size: 2rem; font-weight: 800; line-height: 1.12; color: #fff;
+}
+.dm-wallet-balance--loading { font-size: 1.15rem; font-weight: 700; }
+.dm-wallet-sub {
+  position: relative; z-index: 1; margin: .4rem 0 0;
+  font-size: .8rem; line-height: 1.4; color: rgba(255, 255, 255, .88);
+}
+.dm-wallet-points {
+  position: relative; z-index: 1; display: inline-flex; align-items: center; gap: .4rem;
+  margin-top: .75rem; padding: .35rem .75rem; border-radius: 999px;
+  background: rgba(255, 255, 255, .18); font-size: .8rem; font-weight: 700; color: #fff;
+}
+.dm-wallet-actions {
+  position: relative; z-index: 1; display: flex; gap: .5rem;
+  margin-top: 1rem; padding-top: .95rem;
+  border-top: 1px solid rgba(255, 255, 255, .28);
+}
+.dm-wallet-action {
+  flex: 1; min-width: 0; min-height: 44px;
+  display: flex; flex-direction: column; align-items: center; gap: .4rem;
+  color: #fff; text-decoration: none; text-align: center;
+  font-size: .78rem; font-weight: 700; line-height: 1.25;
+}
+.dm-wallet-action:hover { text-decoration: none; }
+.dm-wallet-action-icon {
+  width: 46px; height: 46px; border-radius: 50%; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, .2); color: #fff;
+}
+.dm-wallet-action:active .dm-wallet-action-icon { background: rgba(255, 255, 255, .32); }
+
+/* Bagian formulir dompet (top up / tukar poin / tarik saldo). */
+.dm-section-head { display: flex; align-items: center; gap: .7rem; margin-bottom: .8rem; }
+.dm-section-head .ui-section-title { margin: 0; }
+.dm-section-head .ui-tile img { width: 34px; height: 34px; object-fit: contain; }
+.dm-field { display: flex; flex-direction: column; gap: .4rem; margin-bottom: .9rem; }
+.dm-field > label { font-size: .85rem; font-weight: 700; color: var(--ink); }
+.dm-amount-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.dm-chip-btn { min-height: 44px; justify-content: center; cursor: pointer; font: inherit; font-size: .82rem; }
+.dm-chip-btn:disabled { opacity: .55; cursor: not-allowed; }
+.dm-chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+.dm-preview { margin: 0 0 .35rem; font-size: .95rem; font-weight: 800; color: var(--ink); }
+.dm-warn { margin: .6rem 0 0; font-size: .85rem; line-height: 1.45; color: var(--ink); }
+.dm-cta { margin-top: .9rem; }
+
+/* Nominal mutasi bertanda: warna semantik yang sudah ada
+   (.tx-row-amt.pos/.neg di globals.css), terang+malam terbaca. */
+.dm-amt-pos { color: #0a7d3b; }
+.dm-amt-neg { color: #c0392b; }
+html[data-theme="dark"] .dm-amt-pos { color: #4ade80; }
+html[data-theme="dark"] .dm-amt-neg { color: #f87171; }
+
+/* Chip status penarikan (menunggu/dibayar/ditolak). */
+.dm-status { min-height: 26px; padding: .15rem .6rem; font-size: .7rem; }
+.dm-status--pending { background: #fef9c3; color: #a16207; }
+.dm-status--paid { background: #dcfce7; color: #15803d; }
+.dm-status--rejected { background: #fee2e2; color: #b91c1c; }
+html[data-theme="dark"] .dm-status--pending { background: rgba(234, 179, 8, .2); color: #fde047; }
+html[data-theme="dark"] .dm-status--paid { background: rgba(22, 163, 74, .22); color: #4ade80; }
+html[data-theme="dark"] .dm-status--rejected { background: rgba(220, 38, 38, .22); color: #f87171; }
+
+.dm-empty { text-align: center; padding: 1.4rem 1rem; }
+.dm-empty p { margin: 0; }
+.dm-subhead { margin: 1.1rem 0 .6rem; font-size: .9375rem; }
+
+/* Chip nominal/metode terpilih: pill gradasi biru penuh pola
+   pratinjau (bukan biru pucat .ui-chip--on bawaan). */
+.dm-amount-grid .ui-chip--on, .dm-chips .ui-chip--on {
+  background: linear-gradient(120deg, var(--grad1), var(--grad2));
+  color: #fff; border-color: transparent;
+  box-shadow: 0 4px 14px rgba(39, 75, 167, .3);
+}
+.dm-amount-grid .ui-chip { min-width: 0; padding-left: .35rem; padding-right: .35rem; }
+
+/* Judul bagian riwayat mutasi sejajar kartu-kartu di atasnya. */
+.dm-page > section > .ui-section-title { margin-bottom: .65rem; }
+
+/* ---- Promo ---- */
+/* 1) Banner carousel gradasi + dots (slide = voucher asli). */
+.prx-carousel-wrap { margin: 1rem 0 .25rem; }
+.prx-carousel {
+  display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
+  scrollbar-width: none; border-radius: 18px;
+  box-shadow: 0 8px 22px rgba(39, 75, 167, .3);
+}
+.prx-carousel::-webkit-scrollbar { display: none; }
+.prx-slide {
+  position: relative; overflow: hidden; flex: 0 0 100%; min-width: 0;
+  scroll-snap-align: start; scroll-snap-stop: always;
+  display: flex; flex-direction: column; align-items: flex-start; gap: .3rem;
+  min-height: 132px; padding: 1.1rem 1.15rem; border: 0; cursor: pointer;
+  font: inherit; text-align: left; color: #fff;
+  background: linear-gradient(120deg, var(--grad1), var(--grad2));
+}
+.prx-slide::after {
+  content: ""; position: absolute; right: -2.5rem; top: -2.5rem;
+  width: 8rem; height: 8rem; border-radius: 50%;
+  background: rgba(255, 255, 255, .12); pointer-events: none;
+}
+.prx-slide-ribbons {
+  position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: .4rem;
+  margin-bottom: .35rem;
+}
+.prx-slide-ribbons .prx-ribbon { margin-bottom: 0; }
+.prx-slide-disc {
+  position: relative; z-index: 1; margin: 0;
+  font-size: 1.65rem; font-weight: 800; line-height: 1.15; color: #fff;
+}
+.prx-slide-sub {
+  position: relative; z-index: 1; font-size: .82rem; font-weight: 600;
+  line-height: 1.4; color: rgba(255, 255, 255, .9);
+}
+.prx-dots { display: flex; justify-content: center; gap: .15rem; }
+.prx-dot {
+  min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none;
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+}
+.prx-dot > span {
+  width: 8px; height: 8px; border-radius: 999px;
+  background: var(--muted); opacity: .35; transition: width .2s ease, opacity .2s ease;
+}
+.prx-dot--on > span { width: 22px; opacity: 1; background: var(--blue1); }
+
+/* 3) Kartu Poin di antara chip kategori dan daftar voucher. */
+.prx-points { display: flex; align-items: center; gap: .8rem; margin-bottom: 1rem; }
+.prx-points .ui-tile img { width: 34px; height: 34px; object-fit: contain; }
+.prx-points-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .1rem; }
+.prx-points-title { font-size: .82rem; font-weight: 700; color: var(--muted); }
+.prx-points-balance { font-size: 1.15rem; font-weight: 800; line-height: 1.25; color: var(--ink); }
+.prx-points-rule { line-height: 1.4; }
+.prx-points-btn { flex: none; min-height: 44px; padding: .6rem 1.35rem; text-decoration: none; }
+.prx-points-btn:hover { text-decoration: none; }
+.prx-filters {
+  display: flex; gap: .5rem; flex-wrap: nowrap; overflow-x: auto;
+  scrollbar-width: none; align-items: center; margin: 1rem 0;
+  padding-bottom: .15rem;
+}
+.prx-filters::-webkit-scrollbar { display: none; }
+.prx-filter { flex: none; min-height: 44px; padding: .5rem 1rem; cursor: pointer; font: inherit; font-size: .82rem; }
+
+.prx-voucher { margin-bottom: 1rem; cursor: pointer; }
+.prx-voucher-banner {
+  position: relative; overflow: hidden; color: #fff;
+  padding: 1.1rem 1.15rem;
+  background: linear-gradient(120deg, var(--grad1), var(--grad2));
+}
+.prx-voucher-banner::after {
+  content: ""; position: absolute; right: -2.5rem; top: -2.5rem;
+  width: 8rem; height: 8rem; border-radius: 50%;
+  background: rgba(255, 255, 255, .12); pointer-events: none;
+}
+.prx-ribbon { position: relative; z-index: 1; background: #fff; color: var(--blue1); margin-bottom: .55rem; }
+.prx-voucher-disc {
+  position: relative; z-index: 1; margin: 0;
+  font-size: 1.5rem; font-weight: 800; line-height: 1.2; color: #fff;
+}
+.prx-voucher-body { display: flex; align-items: center; gap: .8rem; padding: .95rem 1.15rem; }
+.prx-voucher-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .2rem; }
+.prx-voucher-services { margin: 0; font-size: .9rem; font-weight: 700; line-height: 1.3; color: var(--ink); }
+.prx-voucher-validity { margin: 0; display: flex; align-items: center; gap: .35rem; }
+.prx-pakai { flex: none; min-height: 44px; padding: .6rem 1.35rem; }
+
+.prx-empty { text-align: center; padding: 1.6rem 1.15rem; }
+.prx-empty .ui-tile { margin: 0 auto .85rem; }
+.prx-empty-title { margin: 0 0 .3rem; font-size: 1.05rem; font-weight: 800; color: var(--ink); }
+.prx-empty-sub { margin: 0 auto 1.1rem; max-width: 30rem; }
+.prx-empty .ui-cta { text-align: left; }
+
+.prx-sheet { max-height: 88vh; overflow-y: auto; }
+.prx-detail-banner { border-radius: 18px; margin-bottom: 1rem; }
+.prx-detail-title { margin: 0 0 .5rem; }
+.prx-detail-meta { display: flex; align-items: center; gap: .35rem; margin: 0 0 .35rem; font-size: .875rem; color: var(--ink); }
+.prx-detail-label { margin: 1rem 0 .5rem; }
+.prx-detail-terms { padding-left: 1.25rem; margin: 0 0 1.1rem; }
+.prx-detail-terms li { font-size: .9rem; color: var(--ink); line-height: 1.6; margin-bottom: .5rem; }
+
+.prx-code-page { padding-bottom: 1rem; }
+.prx-code-back { margin-bottom: 1rem; }

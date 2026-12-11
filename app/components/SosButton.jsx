@@ -12,7 +12,10 @@ export const EMERGENCY_NUMBERS = [
   { number: "119", label: "dash.sos.num.ambulance" },
 ];
 
-// Tombol darurat (SOS) di halaman trip aktif. Minta konfirmasi dulu,
+// Tombol darurat (SOS) di halaman trip aktif — merah tetap, pill
+// 52px; kartu konfirmasi/terkirim pola referensi (.ui-card,
+// ui-trip.css). Dipakai juga portal driver: hanya gaya yang
+// diselaraskan, alur/nomor tidak berubah. Minta konfirmasi dulu,
 // lalu kirim lat/lng + order_id ke POST /api/tinulung/sos — API mewajibkan lat/lng
 // valid, jadi bila posisi tidak didapat, SOS tidak dikirim dan pengguna
 // diarahkan ke nomor darurat di bawah. Identitas (pelanggan/driver) diambil
@@ -65,7 +68,7 @@ export default function SosButton({ orderId, role = "customer", lat = null, lon 
 
   if (sent) {
     return (
-      <div className="card sos-sent">
+      <div className="ui-card sos-sent">
         <p style={{ margin: 0 }}><strong>{t("dash.sos.sentTitle")}</strong> {t("dash.sos.sentText")}</p>
         <ul className="sos-numbers">
           {EMERGENCY_NUMBERS.map((n) => (
@@ -83,7 +86,7 @@ export default function SosButton({ orderId, role = "customer", lat = null, lon 
           {t("dash.sos.btn")}
         </button>
       ) : (
-        <div className="card sos-confirm">
+        <div className="ui-card sos-confirm">
           <p><strong>{t("dash.sos.confirmTitle")}</strong></p>
           <p>{t("dash.sos.confirmText")}</p>
           <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>

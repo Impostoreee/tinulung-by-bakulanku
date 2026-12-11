@@ -27,16 +27,22 @@ export default function DashboardPromoKode() {
   }, [router]);
 
   return (
-    <div className="pr-code-page">
-      <Link href="/dashboard/promo" className="pr-code-back" aria-label={t("dash.promocode.back")}>
+    <div className="prx-code-page">
+      <Link href="/dashboard/promo" className="pr-code-back prx-code-back" aria-label={t("dash.promocode.back")}>
         <ServiceIcon name="back" size={24} />
       </Link>
 
-      <div className="pr-empty">
-        <p className="pr-empty-title">{t("dash.promocode.emptyTitle")}</p>
-        <p className="pr-empty-sub">{t("dash.promocode.emptySub")}</p>
-        <Link href="/dashboard/promo" className="btn">
-          {t("dash.promocode.seeVouchers")}
+      {/* Keadaan kosong jujur gaya kartu referensi UI — tanpa kolom
+          input, tanpa tombol validasi (belum ada kode yang berlaku). */}
+      <div className="ui-card ui-card--flat prx-empty">
+        <span className="ui-tile ui-tile--blue"><ServiceIcon name="tag" size={22} /></span>
+        <p className="prx-empty-title">{t("dash.promocode.emptyTitle")}</p>
+        <p className="ui-meta prx-empty-sub">{t("dash.promocode.emptySub")}</p>
+        <Link href="/dashboard/promo" className="ui-cta">
+          <span className="ui-cta-main">
+            <span className="ui-cta-label">{t("dash.promocode.seeVouchers")}</span>
+          </span>
+          <span className="ui-cta-arrow"><ServiceIcon name="chevron" size={20} /></span>
         </Link>
       </div>
     </div>

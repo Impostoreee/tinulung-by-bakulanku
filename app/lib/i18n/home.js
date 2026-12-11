@@ -6,6 +6,16 @@
 // adalah TAMPILAN saja — datanya tetap di app/lib/fares.js.
 export const homeDict = {
   id: {
+    "home.pointsBarTitle": "Poin Tinulung",
+    "home.pointsBarValue": "{points} Poin",
+    "home.pointsBarRule": "Tukar 100 Poin = Rp1.000 Saldo",
+    "home.pointsBarAria": "Poin Tinulung, tukar poin di dompet",
+    "home.quickTitle": "Akses Cepat",
+    "home.quickManage": "Kelola alamat",
+    "home.quickRecent": "Tujuan terakhir",
+    "home.quickEmpty": "Belum ada alamat tersimpan atau tujuan terakhir. Simpan alamat favoritmu supaya pesan berikutnya lebih cepat.",
+    "home.quickAdd": "Tambah alamat",
+    "home.quickGoAria": "Pesan ke {name}",
     // Beranda — hero + pencarian.
     "home.searchLabel": "Mau diantar ke mana?",
     "home.heroAria": "Pesan Tinulung",
@@ -190,6 +200,16 @@ export const homeDict = {
     "home.payBalanceBody": "Saldo yang sama dengan akun tokomu di bakulanku.web.id.",
   },
   en: {
+    "home.pointsBarTitle": "Tinulung Points",
+    "home.pointsBarValue": "{points} Points",
+    "home.pointsBarRule": "Redeem 100 Points = Rp1,000 balance",
+    "home.pointsBarAria": "Tinulung Points, redeem points in your wallet",
+    "home.quickTitle": "Quick Access",
+    "home.quickManage": "Manage addresses",
+    "home.quickRecent": "Recent destination",
+    "home.quickEmpty": "No saved addresses or recent destinations yet. Save your favourite places to book faster next time.",
+    "home.quickAdd": "Add address",
+    "home.quickGoAria": "Book a ride to {name}",
     // Home — hero + search.
     "home.searchLabel": "Where do you want to go?",
     "home.heroAria": "Book Tinulung",

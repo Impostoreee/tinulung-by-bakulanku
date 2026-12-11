@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import ServiceIcon from "../../components/ServiceIcon";
+import ServiceIcon, { PastelServiceIcon } from "../../components/ServiceIcon";
 import { useLanguage } from "../../components/LanguageProvider";
 import { apiFetch, customerHeaders, formatDateTime } from "../../lib/tinulung-api";
 
@@ -31,13 +31,15 @@ function pageHasMore(data, list, page) {
   return list.length >= PAGE_SIZE;
 }
 
-const SERVICE_ICON = {
-  "T-Bike": "motor",
-  "T-Car": "car",
-  "T-Delivere": "box",
-  "T-Mart": "home",
-  "T-Shop": "tag",
-  "T-Food": "food",
+// Ubin ikon pastel per layanan — ikon + tone sama dengan grid
+// Beranda / baris Aktivitas. Layanan tidak dikenal: pin/gray.
+const SERVICE_TILE = {
+  "T-Bike": { name: "motor", tone: "blue" },
+  "T-Car": { name: "car", tone: "sky" },
+  "T-Delivere": { name: "box", tone: "violet" },
+  "T-Food": { name: "food", tone: "peach" },
+  "T-Mart": { name: "store", tone: "teal" },
+  "T-Shop": { name: "bag", tone: "pink" },
 };
 
 export default function DashboardChat() {
@@ -112,73 +114,78 @@ export default function DashboardChat() {
         <Link href="/beranda" className="act-back" aria-label={t("dash.chat.back")}>
           <ServiceIcon name="back" size={24} />
         </Link>
-        <h1 className="act-title">{t("dash.chat.title")}</h1>
+        <h1 className="act-title ui-screen-title">{t("dash.chat.title")}</h1>
       </div>
 
-      {conversations === null && !failed && <p>{t("dash.chatInbox.loading")}</p>}
+      {conversations === null && !failed && (
+        <div className="ui-card act-state"><p className="ui-meta">{t("dash.chatInbox.loading")}</p></div>
+      )}
 
       {failed && (
-        <>
-          <p className="act-empty">{t("dash.chatInbox.error")}</p>
+        <div className="ui-card act-state">
+          <p className="ui-meta">{t("dash.chatInbox.error")}</p>
           <Link className="btn" href="/dashboard/aktivitas">{t("dash.chat.viewActivity")}</Link>
-        </>
+        </div>
       )}
 
       {conversations !== null && !failed && conversations.length === 0 && (
-        <>
-          <p className="act-empty">{t("dash.chatInbox.empty")}</p>
-          <p className="act-empty">{t("dash.chatInbox.emptyHint")}</p>
+        <div className="ui-card act-state">
+          <p className="ui-meta">{t("dash.chatInbox.empty")}</p>
+          <p className="ui-meta">{t("dash.chatInbox.emptyHint")}</p>
           <Link className="btn" href="/dashboard/aktivitas">{t("dash.chat.viewActivity")}</Link>
-        </>
+        </div>
       )}
 
-      {conversations !== null && !failed && conversations.length > 0 && conversations.map((c) => {
+      {conversations !== null && !failed && conversations.length > 0 && (
+      <div className="ui-card ui-card--flush act-list">
+      {conversations.map((c) => {
         const unread = Number(c.unread_count) || 0;
         const title = c.driver_name || c.service_type || "";
         const service = [c.service_type, c.variant].filter(Boolean).join(" · ");
+        const text = snippet(c);
         return (
           <Link
             key={c.order_id}
-            className="card act-card chat-inbox-item"
+            className="ui-row act-inbox-row"
             href={`/dashboard/aktivitas?order=${encodeURIComponent(c.order_id)}`}
             aria-label={`${title} — ${t("dash.chatInbox.openChat")}`}
           >
-            <div className="act-card-main">
-              <span className="act-card-icon" aria-hidden="true">
-                <ServiceIcon name={SERVICE_ICON[c.service_type] || "pin"} size={28} />
-              </span>
-              <div className="act-card-body">
-                <p className="act-card-dest">{title}</p>
-                {service && <p className="act-card-route">{service}</p>}
-                <p className="act-card-route">{snippet(c)}</p>
-              </div>
-              <div className="act-card-side">
-                <span className="act-card-date">{formatDateTime(c.last_message_at, lang)}</span>
-                {unread > 0 && (
-                  <span
-                    className="chat-inbox-unread"
-                    aria-label={t("dash.chatInbox.unread").replace("{n}", String(unread))}
-                  >
-                    {unread}
-                  </span>
-                )}
-              </div>
-            </div>
+            <PastelServiceIcon {...(SERVICE_TILE[c.service_type] || { name: "pin", tone: "gray" })} size={24} />
+            <span className="ui-row-main">
+              <span className="ui-row-title act-inbox-title">{title}</span>
+              {service && <span className="ui-row-sub">{service}</span>}
+              {text && (
+                <span className={`ui-row-sub act-snippet${unread > 0 ? " act-snippet--unread" : ""}`}>{text}</span>
+              )}
+            </span>
+            <span className="ui-row-right act-inbox-right">
+              <span className="ui-row-meta act-inbox-time">{formatDateTime(c.last_message_at, lang)}</span>
+              {unread > 0 && (
+                <span
+                  className="ui-badge-count"
+                  aria-label={t("dash.chatInbox.unread").replace("{n}", String(unread))}
+                >
+                  {unread}
+                </span>
+              )}
+            </span>
           </Link>
         );
       })}
+      </div>
+      )}
 
       {conversations !== null && !failed && hasMore && (
-        <div style={{ textAlign: "center", marginTop: "1rem" }}>
+        <div className="act-load-wrap">
           <button
             type="button"
-            className="btn btn-ghost"
+            className="ui-chip ui-chip--on act-load-more"
             disabled={loadingMore}
             onClick={loadMore}
           >
             {loadingMore ? t("dash.common.loadingMore") : t("dash.common.loadMore")}
           </button>
-          {loadMoreError && <p className="sheet-hint">{t("dash.common.loadMoreFailed")}</p>}
+          {loadMoreError && <p className="ui-meta">{t("dash.common.loadMoreFailed")}</p>}
         </div>
       )}
     </div>

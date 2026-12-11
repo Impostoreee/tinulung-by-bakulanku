@@ -7,9 +7,6 @@ import { apiFetch, fetchMySession } from "../../lib/tinulung-api";
 import ServiceIcon from "../../components/ServiceIcon";
 import { useLogout } from "../../components/AuthMenu";
 import { useLanguage } from "../../components/LanguageProvider";
-import { LanguageSheet } from "../../components/LanguageSheet";
-import { useTheme } from "../../components/ThemeProvider";
-import { ThemeSheet } from "../../components/ThemeSheet";
 import OtpBoxes from "../../components/OtpBoxes";
 
 // Halaman Profil pelanggan — pola tampilan Profil Gojek, identitas
@@ -48,46 +45,51 @@ function initialsOf(name) {
   return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
 }
 
-// Satu baris menu profil: ikon + label + chevron kanan (pola Gojek).
-// kind "soon" = fitur belum ada: badge "Segera", tidak bisa diketuk.
-// Warna ikon = tone pastel Beranda (penyelarasan Figma 11 Des 2026,
-// Kelompok D): kelas .svc-pastel--<tone> hanya menyumbang variabel
-// --pc (termasuk varian tema malam di features.css); ubin 56px
-// TIDAK dipakai di sini supaya tinggi baris tidak berubah.
-function Row({ icon, tone = "gray", label, href, onClick, soon, expanded, value }) {
+// Satu baris menu profil pola referensi: ubin ikon pastel + judul
+// (+ subjudul bila ada teksnya) + nilai/chevron kanan. kind "soon"
+// = fitur belum ada: chip "Segera", tidak bisa diketuk. Subjudul
+// baris lain menunggu kunci i18n baru di dashboard.js.
+function Row({ icon, tone = "gray", label, sub, href, onClick, soon, expanded, value }) {
   const { t } = useLanguage();
   const inner = (
     <>
-      <span className={`pf-row-icon svc-pastel--${tone}`} style={{ color: "var(--pc)" }} aria-hidden="true">
+      <span className={`ui-tile ui-tile--${tone}`} aria-hidden="true">
         <ServiceIcon name={icon} size={22} />
       </span>
-      <span className="pf-row-label">{label}</span>
+      <span className="ui-row-main">
+        <span className="ui-row-title">{label}</span>
+        {sub ? <span className="ui-row-sub">{sub}</span> : null}
+      </span>
       {value ? (
-        <span style={{ marginLeft: "auto", color: "var(--muted)", fontSize: "0.9rem" }}>{value}</span>
+        <span className="ui-row-right">
+          <span className="ui-row-meta">{value}</span>
+        </span>
       ) : null}
       {soon ? (
-        <span className="badge-soon">{t("dash.common.soon")}</span>
+        <span className="ui-chip up-soon">{t("dash.common.soon")}</span>
       ) : (
-        <ServiceIcon name="chevron" size={20} className="pf-row-chevron" />
+        <span className="ui-row-chevron" aria-hidden="true">
+          <ServiceIcon name="chevron" size={20} />
+        </span>
       )}
     </>
   );
   if (soon) {
     return (
-      <div className="pf-row pf-row-soon" aria-disabled="true">
+      <div className="ui-row" aria-disabled="true">
         {inner}
       </div>
     );
   }
   if (href) {
     return (
-      <Link href={href} className="pf-row">
+      <Link href={href} className="ui-row">
         {inner}
       </Link>
     );
   }
   return (
-    <button type="button" className="pf-row" onClick={onClick} aria-expanded={expanded}>
+    <button type="button" className="ui-row" onClick={onClick} aria-expanded={expanded}>
       {inner}
     </button>
   );
@@ -95,20 +97,33 @@ function Row({ icon, tone = "gray", label, href, onClick, soon, expanded, value 
 
 function Section({ title, children }) {
   return (
-    <section className="pf-section-block">
-      <h2 className="pf-section">{title}</h2>
-      <div className="card pf-card">{children}</div>
+    <section className="up-section">
+      <h2 className="ui-section-title">{title}</h2>
+      <div className="ui-card ui-card--flush">
+        <div className="ui-list">{children}</div>
+      </div>
     </section>
+  );
+}
+
+// CTA pill pola referensi (label + panah lingkaran).
+function Cta({ children, ...props }) {
+  return (
+    <button type="submit" className="ui-cta" {...props}>
+      <span className="ui-cta-main">
+        <span className="ui-cta-label">{children}</span>
+      </span>
+      <span className="ui-cta-arrow" aria-hidden="true">
+        <ServiceIcon name="chevron" size={20} />
+      </span>
+    </button>
   );
 }
 
 export default function DashboardProfil() {
   const { lang, t } = useLanguage();
-  const { theme } = useTheme();
   const router = useRouter();
   const logout = useLogout();
-  const [langOpen, setLangOpen] = useState(false);
-  const [themeOpen, setThemeOpen] = useState(false);
   const [session, setSession] = useState(null);
   const [user, setUser] = useState(null);
   const [points, setPoints] = useState(null);
@@ -359,7 +374,7 @@ export default function DashboardProfil() {
       {/* SATU kartu profil utuh (Andrea, 10 Des 2026): baris atas
           avatar + nama + email + HP + pensil, strip "Poin Tinulung"
           menempel sebagai pita bawah kartu — bukan kartu terpisah. */}
-      <div className="card pf-profile-card">
+      <div className="ui-card ui-card--flush pf-profile-card">
         <div className="pf-profile-top">
           <span className="pf-avatar" aria-hidden="true">
             {initialsOf(name)}
@@ -384,21 +399,23 @@ export default function DashboardProfil() {
             angka 0 atau contoh. Tautan ke bagian Tukar Poin Dompet. */}
         <Link
           href="/dashboard/dompet#tukar-poin"
-          className="pf-member"
+          className="up-member"
           aria-label={t("dash.profile.pointsAria")}
         >
-          <span className="pf-member-icon svc-pastel--yellow" style={{ color: "var(--pc)" }} aria-hidden="true">
+          <span className="ui-tile ui-tile--yellow" aria-hidden="true">
             <ServiceIcon name="star" size={22} />
           </span>
-          <span className="pf-member-label">{t("dash.profile.pointsLabel")}</span>
-          <span className="pf-member-value">
+          <span className="ui-row-main">
+            <span className="ui-row-title">{t("dash.profile.pointsLabel")}</span>
+          </span>
+          <span className="ui-row-value">
             {pointsLoading
               ? t("dash.profile.pointsLoading")
               : pointsError
                 ? t("dash.profile.pointsError")
                 : `${points.toLocaleString(lang === "en" ? "en-US" : "id-ID")} ${t("dash.profile.pointsUnit")}`}
           </span>
-          <span className="pf-member-arrow" aria-hidden="true">
+          <span className="up-member-arrow" aria-hidden="true">
             <ServiceIcon name="chevron" size={20} />
           </span>
         </Link>
@@ -408,8 +425,8 @@ export default function DashboardProfil() {
           simpan langsung; nomor HP berubah -> verifikasi OTP 6 digit ke
           nomor baru dulu (langkah 2). */}
       {editOpen && (
-        <div className="card pf-panel">
-          <h2 className="pf-panel-title">{t("dash.profile.edit.title")}</h2>
+        <div className="ui-card up-panel up-form">
+          <h2 className="up-panel-title">{t("dash.profile.edit.title")}</h2>
           {editDone ? (
             <>
               {editMsg && (
@@ -417,8 +434,8 @@ export default function DashboardProfil() {
                   {editMsg}
                 </p>
               )}
-              <div className="pf-panel-actions">
-                <button type="button" className="btn" onClick={closeEdit}>
+              <div className="up-actions">
+                <button type="button" className="up-ghost" onClick={closeEdit}>
                   {t("dash.common.close")}
                 </button>
               </div>
@@ -428,6 +445,7 @@ export default function DashboardProfil() {
               <div className="field">
                 <label htmlFor="pf-edit-name">{t("dash.profile.edit.name")}</label>
                 <input
+                  className="ui-field"
                   id="pf-edit-name"
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
@@ -437,6 +455,7 @@ export default function DashboardProfil() {
               <div className="field">
                 <label htmlFor="pf-edit-phone">{t("dash.profile.edit.phone")}</label>
                 <input
+                  className="ui-field"
                   id="pf-edit-phone"
                   value={editPhone}
                   onChange={(e) => setEditPhone(e.target.value)}
@@ -445,7 +464,7 @@ export default function DashboardProfil() {
                   placeholder="812xxxx"
                 />
               </div>
-              <p className="pf-note">
+              <p className="up-note">
                 {t("dash.profile.edit.note")}
               </p>
               {editMsg && (
@@ -456,22 +475,16 @@ export default function DashboardProfil() {
                   {editMsg}
                 </p>
               )}
-              <div className="pf-panel-actions">
-                <button type="submit" className="btn" disabled={editBusy}>
-                  {t("dash.common.save")}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  onClick={closeEdit}
-                >
+              <div className="up-actions">
+                <Cta disabled={editBusy}>{t("dash.common.save")}</Cta>
+                <button type="button" className="up-ghost" onClick={closeEdit}>
                   {t("dash.common.close")}
                 </button>
               </div>
             </form>
           ) : (
             <form onSubmit={verifyAndSave}>
-              <p className="pf-note">
+              <p className="up-note">
                 {t("dash.profile.edit.otpNote")}
               </p>
               <div className="field">
@@ -486,23 +499,21 @@ export default function DashboardProfil() {
                   {editMsg}
                 </p>
               )}
-              <div className="pf-panel-actions">
-                <button type="submit" className="btn" disabled={editBusy}>
-                  {t("dash.profile.edit.verifySave")}
-                </button>
+              <div className="up-actions">
+                <Cta disabled={editBusy}>{t("dash.profile.edit.verifySave")}</Cta>
                 <button
                   type="button"
-                  className="btn btn-ghost"
+                  className="up-ghost"
                   disabled={editBusy}
                   onClick={resendEditCode}
                 >
                   {t("dash.profile.edit.resend")}
                 </button>
               </div>
-              <div className="pf-panel-actions">
+              <div className="up-actions">
                 <button
                   type="button"
-                  className="btn btn-ghost"
+                  className="up-ghost"
                   onClick={() => {
                     setEditStep(1);
                     setEditMsg("");
@@ -517,66 +528,65 @@ export default function DashboardProfil() {
       )}
 
       <Section title={t("dash.profile.section.pref")}>
-        <Row icon="shield" tone="blue" label={t("dash.profile.row.security")} href="/dashboard/keamanan" />
-        <Row icon="wallet" tone="sky" label={t("dash.profile.row.payment")} href="/dashboard/dompet" />
-        <Row icon="pin" tone="teal" label={t("dash.profile.row.address")} href="/dashboard/alamat" />
-        <Row
-          icon="languages"
-          tone="violet"
-          label={t("dash.common.language")}
-          value={lang === "en" ? t("dash.common.english") : t("dash.common.indonesian")}
-          onClick={() => setLangOpen(true)}
-        />
-        <Row
-          icon="moon"
-          tone="gray"
-          label={t("dash.profile.theme")}
-          value={theme === "dark" ? t("dash.theme.dark") : t("dash.theme.light")}
-          onClick={() => setThemeOpen(true)}
-        />
+        <Row icon="shield" tone="blue" label={t("dash.profile.row.security")} sub={t("dash.profile.row.security.sub")} href="/dashboard/keamanan" />
+        <Row icon="wallet" tone="sky" label={t("dash.profile.row.payment")} sub={t("dash.profile.row.payment.sub")} href="/dashboard/dompet" />
+        <Row icon="pin" tone="teal" label={t("dash.profile.row.address")} sub={t("dash.profile.row.address.sub")} href="/dashboard/alamat" />
+        {/* Satu pintu Pengaturan (Kelompok E, 11 Des 2026): baris
+            Bahasa + Tema lama diganti tautan ini ke
+            /dashboard/pengaturan (Tema Terang/Malam + Bahasa
+            Indonesia/English di sana) — sama seperti pratinjau,
+            tidak ada dua tempat mengubah hal yang sama. */}
+        <Row icon="settings" tone="gray" label={t("dash.settings.title")} sub={t("dash.settings.sub")} href="/dashboard/pengaturan" />
       </Section>
 
       <Section title={t("dash.profile.section.activity")}>
-        <Row icon="history" tone="blue" label={t("dash.profile.row.activity")} href="/dashboard/aktivitas" />
-        <Row icon="tag" tone="yellow" label={t("dash.profile.row.promo")} href="/dashboard/promo" />
+        <Row icon="history" tone="blue" label={t("dash.profile.row.activity")} sub={t("dash.profile.row.activity.sub")} href="/dashboard/aktivitas" />
+        <Row icon="tag" tone="yellow" label={t("dash.profile.row.promo")} sub={t("dash.profile.row.promo.sub")} href="/dashboard/promo" />
       </Section>
 
       <Section title={t("dash.profile.section.more")}>
-        <Row icon="motor" tone="blue" label={t("dash.profile.row.driver")} href="https://driver.tinulung.web.id/" />
-        <Row icon="users" tone="pink" label={t("dash.profile.row.invite")} soon />
+        <Row icon="motor" tone="blue" label={t("dash.profile.row.driver")} sub={t("dash.profile.row.driver.sub")} href="https://driver.tinulung.web.id/" />
+        <Row icon="users" tone="pink" label={t("dash.profile.row.invite")} sub={t("dash.profile.row.invite.sub")} soon />
+      </Section>
+
+      <Section title={t("common.nav.info")}>
+        <Row icon="grid" tone="blue" label={t("common.nav.services")} sub={t("dash.profile.row.services.sub")} href="/layanan" />
+        <Row icon="receipt" tone="sky" label={t("common.nav.fareCalculator")} sub={t("dash.profile.row.fare.sub")} href="/kalkulator-tarif" />
+        <Row icon="pin" tone="teal" label={t("common.nav.serviceArea")} sub={t("dash.profile.row.area.sub")} href="/wilayah-layanan" />
+        <Row icon="check" tone="violet" label={t("common.nav.howToOrder")} sub={t("dash.profile.row.howto.sub")} href="/cara-pesan" />
       </Section>
 
       <Section title={t("dash.profile.section.other")}>
-        <Row icon="help" tone="sky" label={t("dash.profile.row.help")} href="/tanya-jawab" />
-        <Row icon="receipt" tone="gray" label={t("dash.profile.row.terms")} href="/ketentuan-layanan" />
-        <Row icon="shield" tone="violet" label={t("dash.profile.row.privacy")} href="/kebijakan-privasi" />
+        <Row icon="help" tone="sky" label={t("dash.profile.row.help")} sub={t("dash.profile.row.help.sub")} href="/tanya-jawab" />
+        <Row icon="receipt" tone="gray" label={t("dash.profile.row.terms")} sub={t("dash.profile.row.terms.sub")} href="/ketentuan-layanan" />
+        <Row icon="shield" tone="violet" label={t("dash.profile.row.privacy")} sub={t("dash.profile.row.privacy.sub")} href="/kebijakan-privasi" />
         <Row
           icon="trash"
           tone="pink"
-          label={t("dash.profile.row.manage")}
+          label={t("dash.profile.row.manage")} sub={t("dash.profile.row.manage.sub")}
           onClick={() => setManageOpen(!manageOpen)}
           expanded={manageOpen}
         />
         {manageOpen && (
-          <div className="pf-inline">
-            <p className="pf-inline-text">
+          <div className="up-inline">
+            <p className="up-inline-text">
               {t("dash.profile.manage.text")}
             </p>
-            <button type="button" className="btn pf-logout" onClick={logout}>
+            <button type="button" className="up-logout" onClick={logout}>
               {t("dash.common.signOut")}
             </button>
-            <button
-              type="button"
-              className="btn btn-ghost pf-inline-close"
-              onClick={() => setManageOpen(false)}
-            >
-              {t("dash.common.close")}
-            </button>
+            <div className="up-actions">
+              <button
+                type="button"
+                className="up-ghost"
+                onClick={() => setManageOpen(false)}
+              >
+                {t("dash.common.close")}
+              </button>
+            </div>
           </div>
         )}
       </Section>
-      <LanguageSheet open={langOpen} onClose={() => setLangOpen(false)} />
-      <ThemeSheet open={themeOpen} onClose={() => setThemeOpen(false)} />
     </div>
   );
 }

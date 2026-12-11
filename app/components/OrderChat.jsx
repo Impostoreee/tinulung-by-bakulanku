@@ -240,10 +240,10 @@ export default function OrderChat({ orderId, role = "customer" }) {
     || (role === "driver" && (m.sender_role === "DRIVER" || m.sender === "driver"));
 
   return (
-    <div className="chat-box">
-      <h3 style={{ marginTop: 0 }}>{t("dash.orderchat.title")}</h3>
+    <div className="chat-box ui-card act-chat">
+      <h3 className="ui-section-title">{t("dash.orderchat.title")}</h3>
       {!loading && !apiDown && (
-        <p className="sheet-hint" style={{ marginTop: "-0.5rem" }}>
+        <p className="ui-meta">
           {connected
             ? t("dash.orderchat.live")
             : transport === "polling"
@@ -251,12 +251,12 @@ export default function OrderChat({ orderId, role = "customer" }) {
               : t("dash.orderchat.connecting")}
         </p>
       )}
-      {loading && <p>{t("dash.orderchat.loading")}</p>}
+      {loading && <p className="ui-meta">{t("dash.orderchat.loading")}</p>}
       {!loading && apiDown && (
-        <p className="sheet-hint">{t("dash.orderchat.down")}</p>
+        <p className="ui-meta">{t("dash.orderchat.down")}</p>
       )}
       {!loading && !apiDown && messages.length === 0 && (
-        <p className="sheet-hint">{t("dash.orderchat.empty")}</p>
+        <p className="ui-meta">{t("dash.orderchat.empty")}</p>
       )}
       <div className="chat-list">
         {[...messages, ...notices]
@@ -287,19 +287,19 @@ export default function OrderChat({ orderId, role = "customer" }) {
         <div ref={bottomRef} />
       </div>
       {chatClosed && (
-        <p className="sheet-hint">{t("dash.orderchat.closed")}</p>
+        <p className="ui-meta">{t("dash.orderchat.closed")}</p>
       )}
       {!chatClosed && !loading && !apiDown && (
         <div className="chat-quick" aria-label={t("dash.orderchat.quickLabel")}>
           {quickTemplates.map((q) => (
-            <button key={q} type="button" className="chat-quick-chip" disabled={sending} onClick={() => doSend(q, null)}>
+            <button key={q} type="button" className="ui-chip act-quick-chip" disabled={sending} onClick={() => doSend(q, null)}>
               {q}
             </button>
           ))}
         </div>
       )}
-      <form onSubmit={send} className="chat-form">
-        <label className="btn btn-ghost chat-attach-btn" title={t("dash.orderchat.attachLabel")} style={{ cursor: chatClosed || sending ? "not-allowed" : "pointer", opacity: chatClosed || sending ? 0.6 : 1 }}>
+      <form onSubmit={send} className="chat-form act-chat-form">
+        <label className="act-attach" title={t("dash.orderchat.attachLabel")} style={{ cursor: chatClosed || sending ? "not-allowed" : "pointer", opacity: chatClosed || sending ? 0.6 : 1 }}>
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M21.4 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.2-9.19a4 4 0 0 1 5.65 5.66l-9.2 9.19a2 2 0 0 1-2.82-2.83l8.49-8.48" />
           </svg>
@@ -312,6 +312,7 @@ export default function OrderChat({ orderId, role = "customer" }) {
           />
         </label>
         <input
+          className="ui-field act-chat-input"
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder={role === "driver" ? t("dash.orderchat.placeholderDriver") : t("dash.orderchat.placeholder")}
@@ -319,12 +320,27 @@ export default function OrderChat({ orderId, role = "customer" }) {
           aria-label={t("dash.orderchat.inputLabel")}
           disabled={chatClosed}
         />
-        <button className="btn" type="submit" disabled={sending || (!text.trim() && !file) || chatClosed}>{t("dash.orderchat.send")}</button>
+        <button
+          className="act-send"
+          type="submit"
+          aria-label={t("dash.orderchat.send")}
+          title={t("dash.orderchat.send")}
+          disabled={sending || (!text.trim() && !file) || chatClosed}
+        >
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m22 2-7 20-4-9-9-4Z" />
+            <path d="M22 2 11 13" />
+          </svg>
+        </button>
       </form>
       {file && (
-        <p style={{ fontSize: "0.85rem", margin: "0.5rem 0 0" }}>
-          {t("dash.orderchat.attachPicked")}: {file.name} ({formatBytes(file.size)}){" "}
-          <button type="button" onClick={() => setFile(null)} style={{ background: "none", border: 0, cursor: "pointer", color: "#274ba7", fontWeight: 700 }}>✕</button>
+        <p className="act-file-row">
+          <span>{t("dash.orderchat.attachPicked")}: {file.name} ({formatBytes(file.size)})</span>
+          <button type="button" className="act-file-remove" aria-label={t("dash.common.cancel")} onClick={() => setFile(null)}>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
         </p>
       )}
       {error && <p className="chat-error">{error}</p>}

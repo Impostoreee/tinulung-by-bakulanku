@@ -76,6 +76,35 @@ export default function DashboardHome() {
           <div className="card" key={r.name}><strong>{r.name}</strong><p style={{ fontSize: "0.9rem" }}>{r.desc}</p></div>
         ))}
       </div>
+      {/* Informasi (Kelompok F, 11 Des 2026): topbar/drawer web lama
+          tidak lagi tampil di rute dalam aplikasi, jadi jalan ke
+          halaman info publik disediakan sebagai baris daftar pola
+          referensi di sini (Tarif/Wilayah/Bantuan juga ada di
+          Beranda -> Lainnya; FAQ/Ketentuan/Privasi juga di Profil). */}
+      <h2>{t("common.nav.info")}</h2>
+      <div className="ui-card dash-info-card">
+        <div className="ui-list">
+          {[
+            { href: "/layanan", label: "common.nav.services", icon: "grid", tone: "blue" },
+            { href: "/kalkulator-tarif", label: "common.nav.fareCalculator", icon: "receipt", tone: "sky" },
+            { href: "/wilayah-layanan", label: "common.nav.serviceArea", icon: "pin", tone: "teal" },
+            { href: "/cara-pesan", label: "common.nav.howToOrder", icon: "check", tone: "violet" },
+            { href: "/tanya-jawab", label: "common.nav.faq", icon: "help", tone: "yellow" },
+          ].map((r) => (
+            <Link className="ui-row" key={r.href} href={r.href}>
+              <span className={`ui-tile ui-tile--${r.tone}`} aria-hidden="true">
+                <ServiceIcon name={r.icon} size={22} />
+              </span>
+              <span className="ui-row-main">
+                <span className="ui-row-title">{t(r.label)}</span>
+              </span>
+              <span className="ui-row-chevron" aria-hidden="true">
+                <ServiceIcon name="chevron" size={20} />
+              </span>
+            </Link>
+          ))}
+        </div>
+      </div>
     </>
   );
 }

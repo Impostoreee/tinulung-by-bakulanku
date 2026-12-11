@@ -7,6 +7,9 @@
 // apa adanya (lihat friendlyServerError) — hanya teks klien di sini.
 export const authDict = {
   id: {
+    "auth.welcome.newHere": "Saya baru, daftar",
+    "auth.welcome.haveAccount": "Sudah punya akun, masuk",
+    "auth.welcome.phoneTitleSignup": "Daftar pakai nomor HP",
     "auth.lang.id": "Bahasa Indonesia",
     "auth.lang.en": "English",
     "auth.lang.choose": "Pilih bahasa",
@@ -167,6 +170,9 @@ export const authDict = {
     "auth.sheet.usePhone": "Pakai nomor HP aja",
   },
   en: {
+    "auth.welcome.newHere": "I'm new, sign up",
+    "auth.welcome.haveAccount": "I already have an account, sign in",
+    "auth.welcome.phoneTitleSignup": "Sign up with your phone number",
     "auth.lang.id": "Bahasa Indonesia",
     "auth.lang.en": "English",
     "auth.lang.choose": "Choose language",
