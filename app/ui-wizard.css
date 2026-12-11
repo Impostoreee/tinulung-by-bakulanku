@@ -1087,3 +1087,22 @@ main.content.content-booking:not(.content-admin) .qo-schedule {
 .wz-map-picker .qo-map-picker-bar {
   padding: calc(.6rem + env(safe-area-inset-top, 0px)) 1rem .6rem;
 }
+
+/* Tombol Pesan dua baris (Andrea 11 Des 18:54 WIB): baris utama
+   "Pesan <layanan> · Rp<total>", baris kecil di bawahnya logo koin
+   Poin 16px + "+<poin> Poin". Poin 0 -> baris kedua tidak dirender,
+   tombol kembali satu baris tanpa ruang kosong. Panah lingkaran
+   kanan dan chip kalender/penumpang tetap sejajar; target sentuh
+   tombol >= 52px. Warna teks mewarisi putih tombol gradasi biru
+   (kedua tema), baris poin sedikit lebih redup. */
+.wz-step4 .qo-book-btn.wz-book-btn { min-height: 3.25rem; }
+.wz-step4 .wz-book-label {
+  display: flex; flex-direction: column; align-items: flex-start;
+  gap: .1rem; min-width: 0; text-align: left; white-space: normal;
+}
+.wz-step4 .wz-book-main { overflow-wrap: break-word; line-height: 1.25; }
+.wz-step4 .wz-book-points {
+  display: inline-flex; align-items: center; gap: .3rem;
+  font-size: .78rem; font-weight: 600; line-height: 1.2; opacity: .92;
+}
+.wz-step4 .wz-book-points img { width: 16px; height: 16px; flex: none; }

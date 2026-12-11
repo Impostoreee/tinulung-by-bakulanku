@@ -213,6 +213,122 @@ export async function routeBetween(from, to) {
   return routeVia([from, to]);
 }
 
+// --- Pemilihan rute jalan utama (Andrea 11 Des 18:54 WIB) ---
+// avoid=unpavedRoads tidak cukup: jalan desa Ponorogo -> Madiun itu
+// BERASPAL dan menurut TomTom tercepat, jadi rute tetap memotong
+// desa. Karena itu routeVia kini meminta rute alternatif
+// (maxAlternatives=3, alternativeType bawaan anyRoute = rute yang
+// berbeda nyata) + sectionType=importantRoadStretch, lalu memilih
+// rute dengan PORSI jarak di jalan penting/utama terbesar, dengan
+// batas kewajaran terhadap rute tercepat: waktu tempuh <= +25% dan
+// jarak <= +20%. Di antara yang lolos batas, porsi jalan penting
+// terbesar menang (harus unggul >1% dari rute tercepat supaya tidak
+// berpindah rute — dan mengubah tarif — demi selisih sepele); seri
+// -> tercepat. Parameter sah menurut dokumentasi resmi TomTom
+// Routing v1 (maxAlternatives 0-5; sectionType boleh diulang, nilai
+// importantRoadStretch; satu-satunya larangan maxAlternatives adalah
+// computeBestOrder=true, yang tidak dipakai — waypoint multi-stop
+// tidak dilarang, jadi pemilihan berlaku juga untuk multi-stop).
+// Fallback: tanpa alternatif / tanpa sections yang bisa dibandingkan,
+// rute pertama (tercepat) dipakai seperti sebelumnya.
+const MAIN_ROAD_MAX_TIME_RATIO = 1.25;
+const MAIN_ROAD_MAX_DIST_RATIO = 1.2;
+const MAIN_ROAD_MIN_RATIO_GAIN = 0.01;
+
+function haversineMeters(a, b) {
+  const rad = Math.PI / 180;
+  const dLat = (b[0] - a[0]) * rad;
+  const dLon = (b[1] - a[1]) * rad;
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(dLon / 2) ** 2;
+  return 6371000 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+// Geometri gabungan semua leg; titik sambungan antar-leg yang sama
+// persis dibuang sekali supaya indeks sections (startPointIndex /
+// endPointIndex atas titik rute) sedekat mungkin dengan geometri ini.
+function routeGeometry(route) {
+  const geometry = [];
+  (route.legs || []).forEach((leg) => {
+    (leg.points || []).forEach((p) => {
+      const lat = Number(p.latitude);
+      const lon = Number(p.longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+      const last = geometry[geometry.length - 1];
+      if (last && last[0] === lat && last[1] === lon) return;
+      geometry.push([lat, lon]);
+    });
+  });
+  return geometry;
+}
+
+// Porsi jarak rute yang berada di jalan penting/utama: total panjang
+// section IMPORTANT_ROAD_STRETCH (interval indeks digabung dulu agar
+// tumpang tindih tidak terhitung dua kali; panjang dihitung haversine
+// antar titik geometri) dibagi panjang rute menurut summary.
+// Mengembalikan null bila sections tidak ada/tidak bisa dinilai.
+function importantRoadRatio(route, geometry) {
+  const total = Number(route.summary && route.summary.lengthInMeters);
+  if (!Array.isArray(route.sections) || !(total > 0) || geometry.length < 2) return null;
+  const intervals = route.sections
+    .filter((s) => s && s.sectionType === "IMPORTANT_ROAD_STRETCH")
+    .map((s) => [
+      Math.max(0, Math.min(geometry.length - 1, Number(s.startPointIndex) || 0)),
+      Math.max(0, Math.min(geometry.length - 1, Number(s.endPointIndex) || 0)),
+    ])
+    .filter(([a, b]) => b > a)
+    .sort((x, y) => x[0] - y[0]);
+  if (intervals.length === 0) return 0;
+  let covered = 0;
+  let [curStart, curEnd] = intervals[0];
+  const addInterval = (a, b) => {
+    for (let i = a; i < b; i += 1) covered += haversineMeters(geometry[i], geometry[i + 1]);
+  };
+  intervals.slice(1).forEach(([a, b]) => {
+    if (a <= curEnd) {
+      curEnd = Math.max(curEnd, b);
+    } else {
+      addInterval(curStart, curEnd);
+      curStart = a;
+      curEnd = b;
+    }
+  });
+  addInterval(curStart, curEnd);
+  return Math.min(1, covered / total);
+}
+
+// Indeks rute terpilih dari daftar routes respons TomTom. Diekspor
+// supaya logika pemilihannya bisa diuji dengan data contoh tanpa
+// kunci TomTom (kunci hanya ada di env Vercel).
+export function pickMainRoadRouteIndex(routes) {
+  const list = (routes || []).filter((r) => r && r.summary);
+  if (list.length <= 1) return 0;
+  const scored = list.map((route, index) => ({
+    index,
+    time: Number(route.summary.travelTimeInSeconds) || Infinity,
+    dist: Number(route.summary.lengthInMeters) || Infinity,
+    ratio: importantRoadRatio(route, routeGeometry(route)),
+  }));
+  const fastest = scored.reduce((a, b) => (b.time < a.time ? b : a));
+  // Tanpa porsi jalan penting rute tercepat, tidak ada pembanding
+  // yang adil — pakai rute pertama seperti sebelumnya.
+  if (fastest.ratio == null) return 0;
+  let best = fastest;
+  scored.forEach((c) => {
+    if (c.ratio == null) return;
+    if (c.time > fastest.time * MAIN_ROAD_MAX_TIME_RATIO) return;
+    if (c.dist > fastest.dist * MAIN_ROAD_MAX_DIST_RATIO) return;
+    if (c.ratio > best.ratio + 1e-9 || (Math.abs(c.ratio - best.ratio) <= 1e-9 && c.time < best.time)) {
+      best = c;
+    }
+  });
+  if (best.index !== fastest.index && best.ratio <= fastest.ratio + MAIN_ROAD_MIN_RATIO_GAIN) {
+    return fastest.index;
+  }
+  return best.index;
+}
+
 // Rute melewati banyak titik (multi-stop, Andrea 11 Des 03:38 WIB):
 // jemput -> pemberhentian (maks 5) -> tujuan. TomTom Routing
 // menerima beberapa waypoint dalam satu panggilan (dipisah ":");
@@ -230,38 +346,35 @@ export async function routeVia(points) {
   // antarkota bisa sedikit naik, tapi itu jarak yang benar-benar
   // ditempuh driver tanpa tol.
   //
-  // Jalur utama/jalan besar (Andrea 11 Des 18:49 WIB): sejak non-tol,
-  // rute Ponorogo -> Madiun digambar menyusuri jalan kecil/masuk desa,
-  // bukan jalan raya utama. routeType=fastest (optimasi waktu tempuh,
-  // BUKAN shortest/eco yang memotong jalan desa demi jarak/bahan
-  // bakar) sudah terpasang sejak awal dan dipertahankan; yang
-  // ditambah avoid=unpavedRoads supaya jalan tak beraspal/jalan desa
-  // kecil dihindari dan rute menempel jalur utama beraspal. Parameter
-  // `avoid` TomTom Routing v1 memang boleh diulang untuk beberapa
-  // nilai. Catatan jujur: jalan desa BERASPAL yang benar-benar lebih
-  // cepat menurut data TomTom masih mungkin dipilih — tidak ada
-  // parameter resmi "hanya jalan utama" di Routing v1.
+  // Jalur utama/jalan besar (Andrea 11 Des 18:49 + 18:54 WIB): sejak
+  // non-tol, rute Ponorogo -> Madiun menyusuri jalan kecil/masuk
+  // desa. routeType=fastest dipertahankan (BUKAN shortest/eco) dan
+  // avoid=unpavedRoads ditambah, tetapi jalan desa itu beraspal dan
+  // tetap tercepat menurut TomTom, jadi rute tidak berubah. Langkah
+  // lanjutan: minta 3 rute alternatif + sections jalan penting, lalu
+  // pickMainRoadRouteIndex memilih rute berporsi jalan utama
+  // terbesar dalam batas waktu +25% / jarak +20% dari tercepat.
+  // Garis peta, jarak, estimasi menit, tarif, dan poin semuanya
+  // berasal dari rute terpilih yang sama ini. Dampak tarif: jarak
+  // rute jalan utama bisa berbeda dari rute desa (mis. tarif T-Car
+  // Ponorogo -> Madiun Rp159.280 pada 18:54 WIB bisa berubah).
   const params = new URLSearchParams({
     key: tomtomApiKey(),
     travelMode: "car",
     traffic: "false",
     routeType: "fastest",
+    maxAlternatives: "3",
   });
   params.append("avoid", "tollRoads");
   params.append("avoid", "unpavedRoads");
+  params.append("sectionType", "importantRoadStretch");
   const data = await fetchJson(
     `https://api.tomtom.com/routing/1/calculateRoute/${locations}/json?${params}`
   );
-  const route = data && data.routes && data.routes[0];
+  const routes = (data && data.routes) || [];
+  const route = routes[pickMainRoadRouteIndex(routes)];
   if (!route || !route.summary) return null;
-  const geometry = [];
-  (route.legs || []).forEach((leg) => {
-    (leg.points || []).forEach((p) => {
-      const lat = Number(p.latitude);
-      const lon = Number(p.longitude);
-      if (Number.isFinite(lat) && Number.isFinite(lon)) geometry.push([lat, lon]);
-    });
-  });
+  const geometry = routeGeometry(route);
   const km = Math.max(1, Math.round((route.summary.lengthInMeters / 1000) * 10) / 10);
   return {
     km,

@@ -1995,14 +1995,22 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             </button>
           ) : (
             <button type="button" className="btn btn-order qo-book-btn wz-book-btn" onClick={submitOrder} disabled={submitting}>
-              {/* Pesan <layanan> · +poin Poin · total; poin 0
-                  disembunyikan, label boleh membungkus di HP sempit. */}
+              {/* Dua baris (Andrea 11 Des 18:54 WIB): baris utama
+                  "Pesan <layanan> · Rp<total>", di bawahnya poin
+                  dengan logo koin kecil. Poin 0 -> baris poin tidak
+                  tampil, tanpa ruang kosong sisa. */}
               <span className="qo-book-label wz-book-label">
-                {submitting
-                  ? t("order.submitting")
-                  : bookPoints > 0
-                    ? t("order.orderBtnPoints").replace("{name}", svc.name).replace("{points}", bookPoints.toLocaleString(locale)).replace("{total}", rupiah(bookTotal))
+                <span className="wz-book-main">
+                  {submitting
+                    ? t("order.submitting")
                     : t("order.orderBtn").replace("{name}", svc.name).replace("{total}", rupiah(bookTotal))}
+                </span>
+                {!submitting && bookPoints > 0 && (
+                  <span className="wz-book-points">
+                    <img src="/tinulung-poin.png" alt="" width={16} height={16} aria-hidden="true" />
+                    {t("order.orderBtnPointsLine").replace("{points}", bookPoints.toLocaleString(locale))}
+                  </span>
+                )}
               </span>
               <span className="qo-book-arrow" aria-hidden="true"><ServiceIcon name="chevron" size={18} /></span>
             </button>
