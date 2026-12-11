@@ -15,8 +15,8 @@ const DICT = {
     merchantsSub: "Tambah warung, resto, atau kafe — nama, alamat, jam buka.",
     menus: "Kelola menu",
     menusSub: "Tambah dan ubah harga menu per merchant.",
-    commissionTitle: "Komisi merchant: 0 (belum diputuskan)",
-    commissionBody: "Merchant dibayar penuh harga menu. Komisi merchant BELUM diputuskan Andrea — jangan janjikan potongan apa pun ke merchant sebelum ada keputusan.",
+    commissionTitle: "Komisi merchant: 10%",
+    commissionBody: "Komisi 10% dipotong dari harga makanan (keputusan Andrea 11 Des 2026). Pelanggan hanya melihat merchant yang sedang buka; status buka/tutup efektif tiap merchant tampil di halaman Kelola merchant.",
     deliveryNote: "Ongkir T-Food: dasar Rp3.000 + Rp1.800/km (Rp1.600/km setelah 10 km) + biaya jasa aplikasi Rp2.000. Bagi hasil ongkir ke driver 95% / Tinulung 5% seperti layanan lain.",
   },
   en: {
@@ -26,8 +26,8 @@ const DICT = {
     merchantsSub: "Add stalls, restaurants, or cafés — name, address, opening hours.",
     menus: "Manage menus",
     menusSub: "Add and edit menu prices per merchant.",
-    commissionTitle: "Merchant commission: 0 (not yet decided)",
-    commissionBody: "Merchants are paid the full menu price. The merchant commission has NOT been decided by Andrea yet — do not promise any cut to merchants until there is a decision.",
+    commissionTitle: "Merchant commission: 10%",
+    commissionBody: "A 10% commission is deducted from the food price (Andrea's decision, 11 Dec 2026). Customers only see merchants that are currently open; each merchant's effective open/closed status is shown on the Manage merchants page.",
     deliveryNote: "T-Food delivery fee: base Rp3,000 + Rp1,800/km (Rp1,600/km after 10 km) + Rp2,000 app service fee. Delivery-fee split to the driver is 95% / Tinulung 5%, like other services.",
   },
 };

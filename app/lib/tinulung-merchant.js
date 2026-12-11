@@ -12,6 +12,13 @@
 // melihat account_number_masked (****1234).
 import { query } from "./tinulung-db.js";
 import { normalizePhone } from "./tinulung-helpers.js";
+import { safeFileName } from "./tinulung-doc-storage.js";
+import {
+  parseJamOperasional,
+  validateJamOperasional,
+  statusEfektif,
+  syaratAktivasi,
+} from "./tinulung-merchant-hours.js";
 
 export const MERCHANT_STATUSES = ["PENDING", "APPROVED", "REJECTED", "SUSPENDED"];
 export const DEFAULT_COMMISSION_PERCENT = 10;
@@ -19,6 +26,13 @@ export const DEFAULT_COMMISSION_PERCENT = 10;
 export function merchantPhotoUrl(merchantId) {
   return `/api/tinulung/food/merchants/${merchantId}/photo`;
 }
+
+export function menuPhotoUrl(menuId) {
+  return `/api/tinulung/food/menus/${menuId}/photo`;
+}
+
+export const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // ****1234 — hanya 4 digit terakhir yang terlihat.
 export function maskAccountNumber(accountNumber) {
@@ -52,6 +66,11 @@ export function serializeMerchant(row, { admin = false } = {}) {
     longitude: numberOrNull(row.longitude),
     jam_buka: row.jam_buka ?? "",
     jam_tutup: row.jam_tutup ?? "",
+    // Batch B: jadwal per hari ternormalisasi {1..7} atau null,
+    // tutup sementara (ISO / null + alasan bebas).
+    jam_operasional: parseJamOperasional(row.jam_operasional),
+    tutup_sementara_sampai: row.tutup_sementara_sampai ?? null,
+    tutup_sementara_alasan: row.tutup_sementara_alasan ?? null,
     status: row.status ?? "PENDING",
     aktif: row.aktif === true,
     is_open: row.is_open === true,
@@ -213,4 +232,311 @@ export function validateMerchantRegistration(input) {
       accountHolder,
     },
   };
+}
+
+// ---------- Batch B: kelola warung (menu, jam, status) ----------
+
+// Serialisasi menu (pemilik/admin/publik memakai bentuk yang sama;
+// tidak ada data sensitif di menu). tersedia=false = habis,
+// aktif=false = dinonaktifkan dari katalog.
+export function serializeMenu(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    merchant_id: row.merchant_id,
+    nama: row.nama,
+    harga: Number(row.harga),
+    kategori: row.kategori ?? "",
+    deskripsi: row.deskripsi ?? "",
+    foto_url: row.foto_url ?? null,
+    tersedia: row.tersedia !== false,
+    aktif: row.aktif === true,
+    urutan: Number(row.urutan ?? 0),
+    created_at: row.created_at ?? null,
+    updated_at: row.updated_at ?? null,
+  };
+}
+
+// Serialisasi merchant untuk pemilik/admin + status buka efektif +
+// checklist syarat tampil + menu lengkapnya (Batch B). `menus` =
+// baris menu mentah merchant ini (semua, termasuk nonaktif/habis).
+export function serializeMerchantWithShop(row, menus = [], { admin = false, now = new Date() } = {}) {
+  return {
+    ...serializeMerchant(row, { admin }),
+    status_efektif: statusEfektif(row, now, menus),
+    checklist: syaratAktivasi(row, menus),
+    menus: (menus || []).map(serializeMenu),
+  };
+}
+
+// Semua menu untuk sekumpulan merchant, urut tampil pelanggan
+// (kategori, urutan, nama). Mengembalikan Map merchant_id -> rows.
+export async function listMenusByMerchantIds(merchantIds) {
+  const byMerchant = new Map();
+  if (!merchantIds || merchantIds.length === 0) return byMerchant;
+  const { rows } = await query(
+    `SELECT * FROM tinulung_food_menus
+      WHERE merchant_id = ANY($1::uuid[])
+      ORDER BY kategori ASC, urutan ASC, nama ASC`,
+    [merchantIds],
+  );
+  for (const menu of rows) {
+    if (!byMerchant.has(menu.merchant_id)) byMerchant.set(menu.merchant_id, []);
+    byMerchant.get(menu.merchant_id).push(menu);
+  }
+  return byMerchant;
+}
+
+export async function listMenusForMerchant(merchantId) {
+  const byMerchant = await listMenusByMerchantIds([merchantId]);
+  return byMerchant.get(merchantId) || [];
+}
+
+// Satu outlet milik pemilik (anti-IDOR: owner_user_id WAJIB sama
+// dengan user sesi). null = tidak ada / bukan miliknya — route
+// menjawab 404 supaya keberadaan outlet orang lain tidak bocor.
+export async function getOwnedMerchant(merchantId, ownerUserId) {
+  if (!UUID_RE.test(String(merchantId ?? ""))) return null;
+  const { rows } = await query(
+    `${MERCHANT_WITH_OWNER_SELECT}
+      WHERE m.id = $1 AND m.owner_user_id = $2 LIMIT 1`,
+    [merchantId, ownerUserId],
+  );
+  return rows[0] ?? null;
+}
+
+// Menu + merchant pemiliknya (anti-IDOR untuk /me/menus/[id] dan
+// foto menu). Mengembalikan { menu, merchant } atau null.
+export async function getMenuWithMerchant(menuId) {
+  if (!UUID_RE.test(String(menuId ?? ""))) return null;
+  const { rows } = await query(
+    `SELECT mn.*, m.owner_user_id AS merchant_owner_user_id,
+            m.status AS merchant_status, m.aktif AS merchant_aktif,
+            m.is_open AS merchant_is_open,
+            m.jam_operasional AS merchant_jam_operasional,
+            m.tutup_sementara_sampai AS merchant_tutup_sementara_sampai,
+            m.foto_url AS merchant_foto_url
+       FROM tinulung_food_menus mn
+       JOIN tinulung_food_merchants m ON m.id = mn.merchant_id
+      WHERE mn.id = $1 LIMIT 1`,
+    [menuId],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    menu: row,
+    merchant: {
+      id: row.merchant_id,
+      owner_user_id: row.merchant_owner_user_id,
+      status: row.merchant_status,
+      aktif: row.merchant_aktif,
+      is_open: row.merchant_is_open,
+      jam_operasional: row.merchant_jam_operasional,
+      tutup_sementara_sampai: row.merchant_tutup_sementara_sampai,
+      foto_url: row.merchant_foto_url,
+    },
+  };
+}
+
+// ---------- validasi ubah outlet (PATCH /me) ----------
+
+// Validasi isian PATCH outlet pemilik. Hanya field yang ADA di body
+// yang diubah. Mengembalikan { value: { kolom: nilai } } siap
+// UPDATE, atau { error: { key, code, status } }.
+export function validateMerchantUpdate(body) {
+  const value = {};
+  const ada = (key) => Object.prototype.hasOwnProperty.call(body, key);
+
+  if (ada("nama")) {
+    const nama = cleanText(body.nama, 121);
+    if (!nama) return fieldError("srv.merchant.name_required", "INVALID_BODY");
+    if (nama.length > 120) return fieldError("srv.merchant.name_too_long", "INVALID_BODY");
+    value.nama = nama;
+  }
+  if (ada("alamat")) {
+    const alamat = cleanText(body.alamat, 500);
+    if (!alamat) return fieldError("srv.merchant.address_required", "INVALID_BODY");
+    value.alamat = alamat;
+  }
+  if (ada("telepon")) {
+    if (body.telepon == null || String(body.telepon).trim() === "") {
+      value.telepon = null;
+    } else {
+      const telepon = cleanTelepon(body.telepon);
+      if (telepon === undefined) {
+        return fieldError("srv.merchant.telepon_invalid", "INVALID_PHONE");
+      }
+      value.telepon = telepon;
+    }
+  }
+  // Koordinat: sepasang, atau keduanya null untuk mengosongkan.
+  if (ada("latitude") || ada("longitude")) {
+    const latKosong = body.latitude == null || String(body.latitude).trim() === "";
+    const lngKosong = body.longitude == null || String(body.longitude).trim() === "";
+    if (latKosong && lngKosong) {
+      value.latitude = null;
+      value.longitude = null;
+    } else {
+      const latitude = Number(body.latitude);
+      const longitude = Number(body.longitude);
+      if (
+        latKosong ||
+        lngKosong ||
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude) ||
+        latitude < -90 ||
+        latitude > 90 ||
+        longitude < -180 ||
+        longitude > 180
+      ) {
+        return fieldError("srv.merchant.location_invalid", "INVALID_LOCATION");
+      }
+      value.latitude = latitude;
+      value.longitude = longitude;
+    }
+  }
+  if (ada("is_open")) {
+    if (typeof body.is_open !== "boolean") {
+      return fieldError("srv.merchant.is_open_invalid", "INVALID_BODY");
+    }
+    value.is_open = body.is_open;
+  }
+  if (ada("jam_operasional")) {
+    const check = validateJamOperasional(body.jam_operasional);
+    if (!check.ok) {
+      return fieldError("srv.merchant.jam_operasional_invalid", "INVALID_BODY");
+    }
+    // jsonb: kirim string JSON supaya pg tidak menebak tipe.
+    value.jam_operasional =
+      check.value == null ? null : JSON.stringify(check.value);
+  }
+  if (ada("tutup_sementara_sampai")) {
+    if (body.tutup_sementara_sampai == null || body.tutup_sementara_sampai === "") {
+      value.tutup_sementara_sampai = null;
+    } else {
+      const sampai = new Date(String(body.tutup_sementara_sampai));
+      if (Number.isNaN(sampai.getTime())) {
+        return fieldError("srv.merchant.tutup_sementara_invalid", "INVALID_BODY");
+      }
+      value.tutup_sementara_sampai = sampai.toISOString();
+    }
+  }
+  if (ada("tutup_sementara_alasan")) {
+    const alasan = cleanText(body.tutup_sementara_alasan, 200);
+    value.tutup_sementara_alasan = alasan || null;
+  }
+  // Rekening pencairan: hanya pemilik yang sampai ke sini
+  // (anti-IDOR di route); aturan sama seperti pendaftaran.
+  if (ada("bank_name")) {
+    const bankName = cleanText(body.bank_name, 100);
+    if (!bankName) return fieldError("srv.merchant.bank_required", "INVALID_BODY");
+    value.bank_name = bankName;
+  }
+  if (ada("account_number")) {
+    const accountNumber = String(body.account_number ?? "").replace(/[\s\-]/g, "");
+    if (!/^\d{5,30}$/.test(accountNumber)) {
+      return fieldError("srv.merchant.account_number_invalid", "INVALID_ACCOUNT");
+    }
+    value.account_number = accountNumber;
+  }
+  if (ada("account_holder")) {
+    const accountHolder = cleanText(body.account_holder, 100);
+    if (!accountHolder) {
+      return fieldError("srv.merchant.account_holder_required", "INVALID_BODY");
+    }
+    value.account_holder = accountHolder;
+  }
+  return { value };
+}
+
+// ---------- validasi menu (pemilik + admin) ----------
+
+export const MENU_HARGA_MAKS = 100_000_000; // Rp100 jt — batas wajar menu warung
+
+// Validasi isian menu. partial=false (tambah): nama + harga wajib.
+// partial=true (ubah): hanya field yang ada. Mengembalikan
+// { value: { kolom: nilai } } atau { error: { key, code, status } }.
+export function validateMenuInput(body, { partial = false } = {}) {
+  const value = {};
+  const ada = (key) => Object.prototype.hasOwnProperty.call(body, key);
+
+  if (!partial || ada("nama")) {
+    const nama = cleanText(body.nama, 121);
+    if (!nama) return fieldError("srv.food.menu_name_required", "INVALID_BODY");
+    if (nama.length > 120) return fieldError("srv.food.menu_name_too_long", "INVALID_BODY");
+    value.nama = nama;
+  }
+  if (!partial || ada("harga")) {
+    const harga = Number(body.harga);
+    if (
+      body.harga == null ||
+      body.harga === "" ||
+      !Number.isFinite(harga) ||
+      !Number.isInteger(harga) ||
+      harga < 0 ||
+      harga > MENU_HARGA_MAKS
+    ) {
+      return fieldError("srv.food.menu_price_invalid", "INVALID_BODY");
+    }
+    value.harga = harga;
+  }
+  if (ada("kategori")) value.kategori = cleanText(body.kategori, 60);
+  if (ada("deskripsi")) {
+    const deskripsi = String(body.deskripsi ?? "").trim();
+    if (deskripsi.length > 1000) {
+      return fieldError("srv.food.menu_deskripsi_too_long", "INVALID_BODY");
+    }
+    value.deskripsi = deskripsi;
+  }
+  if (ada("tersedia")) {
+    if (typeof body.tersedia !== "boolean") {
+      return fieldError("srv.food.menu_tersedia_invalid", "INVALID_BODY");
+    }
+    value.tersedia = body.tersedia;
+  }
+  if (ada("aktif")) {
+    if (typeof body.aktif !== "boolean") {
+      return fieldError("srv.food.menu_tersedia_invalid", "INVALID_BODY");
+    }
+    value.aktif = body.aktif;
+  }
+  if (ada("urutan")) {
+    const urutan = Number(body.urutan);
+    if (!Number.isInteger(urutan) || urutan < 0 || urutan > 9999) {
+      return fieldError("srv.food.menu_urutan_invalid", "INVALID_BODY");
+    }
+    value.urutan = urutan;
+  }
+  return { value };
+}
+
+// ---------- foto menu (bytea, migrasi 035) ----------
+// Pola sama seperti foto outlet di tinulung-doc-storage.js; disimpan
+// di sini karena tabelnya milik Batch B. client = klien transaksi pg.
+
+export async function saveMenuPhotoFile(client, { menuId, fileName, mimeType, buffer }) {
+  const { rows } = await client.query(
+    `INSERT INTO tinulung_food_menu_photo_files
+       (menu_id, file_name, mime_type, file_size_bytes, data)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (menu_id) DO UPDATE SET
+       file_name = EXCLUDED.file_name,
+       mime_type = EXCLUDED.mime_type,
+       file_size_bytes = EXCLUDED.file_size_bytes,
+       data = EXCLUDED.data,
+       created_at = now()
+     RETURNING menu_id, file_name, mime_type, file_size_bytes, created_at`,
+    [menuId, safeFileName(fileName), mimeType, buffer.length, buffer],
+  );
+  return rows[0];
+}
+
+export async function getMenuPhotoFile(menuId) {
+  const { rows } = await query(
+    `SELECT menu_id, file_name, mime_type, file_size_bytes, data, created_at
+       FROM tinulung_food_menu_photo_files
+      WHERE menu_id = $1 LIMIT 1`,
+    [menuId],
+  );
+  return rows[0] ?? null;
 }

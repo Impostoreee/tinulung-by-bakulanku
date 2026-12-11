@@ -533,12 +533,21 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   const foodMerchant = isFood
     ? (foodMerchants || []).find((m) => m.id === foodMerchantId) || null
     : null;
+  // Kontrak publik Batch B: API hanya mengirim merchant yang sedang
+  // buka efektif (buka: true) + menu aktif & tersedia, terurut
+  // kategori lalu urutan — urutan server dipertahankan apa adanya
+  // (tidak di-sort ulang di klien). Menu tersedia=false / aktif=false
+  // tidak seharusnya datang; bila datang, perlakukan sebagai habis:
+  // tampil nonaktif dan tidak masuk keranjang/subtotal.
   const foodMenus = foodMerchant?.menus || [];
+  const foodMenuHabis = (m) => m.tersedia === false || m.aktif === false;
   const foodCartItems = foodMenus
-    .filter((m) => (foodCart[m.id] || 0) > 0)
+    .filter((m) => (foodCart[m.id] || 0) > 0 && !foodMenuHabis(m))
     .map((m) => ({ menu_id: m.id, nama: m.nama, harga: m.harga, qty: foodCart[m.id] }));
   const foodSubtotal = foodCartItems.reduce((s, it) => s + it.harga * it.qty, 0);
-  // Muat daftar merchant aktif sekali saat T-Food dipilih. Gagal ->
+  // Muat daftar merchant yang sedang buka sekali saat T-Food dipilih
+  // (API publik menyaringnya; daftar kosong = belum ada warung buka).
+  // Gagal ->
   // foodMerchants = [] + foodLoadFailed, UI menampilkan pesannya.
   useEffect(() => {
     if (svcId !== "tfood" || foodMerchants !== null) return;
@@ -1743,14 +1752,23 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                     ))}
                   </select>
                 )}
-                {foodMerchant && (foodMerchant.alamat || foodMerchant.jam_buka) && (
-                  <small style={{ color: "#5b6b8c" }}>
-                    {foodMerchant.alamat}
-                    {foodMerchant.alamat && foodMerchant.jam_buka ? " · " : ""}
-                    {foodMerchant.jam_buka
-                      ? t("order.foodHours").replace("{open}", foodMerchant.jam_buka).replace("{close}", foodMerchant.jam_tutup || "")
-                      : ""}
-                  </small>
+                {foodMerchant && (foodMerchant.foto_url || foodMerchant.alamat || foodMerchant.jam_buka) && (
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.65rem", marginTop: "0.5rem" }}>
+                    {foodMerchant.foto_url && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={foodMerchant.foto_url} alt={foodMerchant.nama} loading="lazy" style={{ width: "3.5rem", height: "3.5rem", borderRadius: "0.75rem", objectFit: "cover", flexShrink: 0 }} />
+                    )}
+                    <small style={{ color: "#5b6b8c", minWidth: 0 }}>
+                      {(foodMerchant.buka === true || foodMerchant.is_open === true) && (
+                        <span style={{ display: "inline-block", fontWeight: 700, color: "#15803d", marginRight: "0.4rem" }}>{t("order.foodOpenNow")}</span>
+                      )}
+                      {foodMerchant.alamat}
+                      {foodMerchant.alamat && foodMerchant.jam_buka ? " · " : ""}
+                      {foodMerchant.jam_buka
+                        ? t("order.foodHours").replace("{open}", foodMerchant.jam_buka).replace("{close}", foodMerchant.jam_tutup || "")
+                        : ""}
+                    </small>
+                  </div>
                 )}
               </div>
               {foodMerchant && (
@@ -1758,19 +1776,39 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                   <p className="sheet-hint">{t("order.foodMenuEmpty")}</p>
                 ) : (
                   <div>
-                    {foodMenus.map((m) => {
+                    {foodMenus.map((m, i) => {
                       const qty = foodCart[m.id] || 0;
+                      const habis = foodMenuHabis(m);
+                      // Kepala kategori saat kategori berganti mengikuti
+                      // urutan server (kategori lalu urutan) — tanpa
+                      // mengurutkan ulang di klien.
+                      const showCat = m.kategori && m.kategori !== foodMenus[i - 1]?.kategori;
                       return (
-                        <div key={m.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.75rem", padding: "0.6rem 0", borderBottom: "1px solid var(--hatch-widget-border, #e5e8f0)" }}>
-                          <span style={{ minWidth: 0 }}>
-                            <span style={{ display: "block", fontWeight: 600 }}>{m.nama}</span>
-                            <span style={{ color: "#5b6b8c", fontSize: "0.9rem" }}>{m.kategori ? `${m.kategori} · ` : ""}{rupiah(m.harga)}</span>
-                          </span>
-                          <span style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexShrink: 0 }}>
-                            <button type="button" aria-label={t("order.foodQtyLess").replace("{name}", m.nama)} disabled={qty === 0} onClick={() => setFoodCart((c) => { const n = { ...c }; if ((n[m.id] || 0) <= 1) delete n[m.id]; else n[m.id] -= 1; return n; })} style={{ width: "2rem", height: "2rem", borderRadius: "999px", border: "1px solid var(--line, #cbd5e1)", background: "var(--surface, #fff)", color: "var(--ink)", fontSize: "1.1rem", lineHeight: 1 }}>−</button>
-                            <span aria-live="polite" style={{ minWidth: "1.25rem", textAlign: "center", fontWeight: 600 }}>{qty}</span>
-                            <button type="button" aria-label={t("order.foodQtyMore").replace("{name}", m.nama)} onClick={() => setFoodCart((c) => ({ ...c, [m.id]: (c[m.id] || 0) + 1 }))} style={{ width: "2rem", height: "2rem", borderRadius: "999px", border: "1px solid var(--line, #cbd5e1)", background: "var(--surface, #fff)", color: "var(--ink)", fontSize: "1.1rem", lineHeight: 1 }}>+</button>
-                          </span>
+                        <div key={m.id}>
+                          {showCat && (
+                            <p style={{ margin: "0.9rem 0 0.1rem", fontWeight: 700, fontSize: "0.95rem" }}>{m.kategori}</p>
+                          )}
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.75rem", padding: "0.6rem 0", borderBottom: "1px solid var(--hatch-widget-border, #e5e8f0)", opacity: habis ? 0.55 : 1 }}>
+                            {m.foto_url && (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={m.foto_url} alt={m.nama} loading="lazy" style={{ width: "3.25rem", height: "3.25rem", borderRadius: "0.65rem", objectFit: "cover", flexShrink: 0 }} />
+                            )}
+                            <span style={{ minWidth: 0, flex: 1 }}>
+                              <span style={{ display: "block", fontWeight: 600 }}>
+                                {m.nama}
+                                {habis && <span style={{ marginLeft: "0.45rem", fontSize: "0.8rem", fontWeight: 700, color: "#b91c1c" }}>{t("order.foodSoldOut")}</span>}
+                              </span>
+                              {m.deskripsi && (
+                                <span style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", color: "#5b6b8c", fontSize: "0.88rem" }}>{m.deskripsi}</span>
+                              )}
+                              <span style={{ color: "#5b6b8c", fontSize: "0.9rem" }}>{rupiah(m.harga)}</span>
+                            </span>
+                            <span style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexShrink: 0 }}>
+                              <button type="button" aria-label={t("order.foodQtyLess").replace("{name}", m.nama)} disabled={qty === 0 || habis} onClick={() => setFoodCart((c) => { const n = { ...c }; if ((n[m.id] || 0) <= 1) delete n[m.id]; else n[m.id] -= 1; return n; })} style={{ width: "2rem", height: "2rem", borderRadius: "999px", border: "1px solid var(--line, #cbd5e1)", background: "var(--surface, #fff)", color: "var(--ink)", fontSize: "1.1rem", lineHeight: 1 }}>−</button>
+                              <span aria-live="polite" style={{ minWidth: "1.25rem", textAlign: "center", fontWeight: 600 }}>{habis ? 0 : qty}</span>
+                              <button type="button" aria-label={t("order.foodQtyMore").replace("{name}", m.nama)} disabled={habis} onClick={() => setFoodCart((c) => ({ ...c, [m.id]: (c[m.id] || 0) + 1 }))} style={{ width: "2rem", height: "2rem", borderRadius: "999px", border: "1px solid var(--line, #cbd5e1)", background: "var(--surface, #fff)", color: "var(--ink)", fontSize: "1.1rem", lineHeight: 1 }}>+</button>
+                            </span>
+                          </div>
                         </div>
                       );
                     })}

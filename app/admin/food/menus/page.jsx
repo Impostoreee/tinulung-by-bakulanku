@@ -3,8 +3,11 @@
 // melihat semua); tambah via POST /api/tinulung/food/menus; ubah/hapus
 // via PATCH/DELETE /api/tinulung/food/menus/[id] (sesi ADMIN).
 // Kamus lokal id/en di file ini (bukan app/lib/i18n/admin.js).
-// Harga = harga jual penuh ke pelanggan; KOMISI MERCHANT = 0 — BELUM
-// DIPUTUSKAN Andrea.
+// Harga = harga jual ke pelanggan; KOMISI MERCHANT = 10% (keputusan
+// Andrea 11 Des 2026, Batch A) dipotong dari harga makanan.
+// Batch B: menu admin lengkap (tersedia, deskripsi, foto_url,
+// urutan) ditampilkan; form lama tetap jalan dan simpannya tidak
+// mengirim field baru itu, jadi nilainya tidak tertimpa.
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -16,7 +19,7 @@ import { rupiah } from "../../../lib/fares";
 const DICT = {
   id: {
     title: "Menu T-Food",
-    lead: "Menu per merchant beserta harganya. Harga yang diisi adalah harga jual ke pelanggan (penuh ke merchant — komisi 0, belum diputuskan).",
+    lead: "Menu per merchant beserta harganya. Harga yang diisi adalah harga jual ke pelanggan (komisi merchant 10% dipotong dari harga makanan).",
     back: "← Kembali ke T-Food",
     merchantLabel: "Merchant",
     noMerchants: "Belum ada merchant — tambah dulu di halaman Merchant.",
@@ -45,10 +48,14 @@ const DICT = {
     added: "Menu ditambahkan.",
     addFailed: "Gagal menambah: ",
     unavailable: "Layanan tidak tersedia.",
+    available: "Tersedia",
+    soldOut: "Habis",
+    orderLabel: "Urutan tampil",
+    closedSuffix: "Tutup",
   },
   en: {
     title: "T-Food menus",
-    lead: "Menus per merchant with prices. The price entered is the selling price to the customer (full amount to the merchant — commission 0, not yet decided).",
+    lead: "Menus per merchant with prices. The price entered is the selling price to the customer (a 10% merchant commission is deducted from the food price).",
     back: "← Back to T-Food",
     merchantLabel: "Merchant",
     noMerchants: "No merchants yet — add one on the Merchants page first.",
@@ -77,6 +84,10 @@ const DICT = {
     added: "Menu added.",
     addFailed: "Failed to add: ",
     unavailable: "Service unavailable.",
+    available: "Available",
+    soldOut: "Sold out",
+    orderLabel: "Display order",
+    closedSuffix: "Closed",
     manageMerchants: "Manage merchants →",
   },
 };
@@ -186,7 +197,7 @@ function MenusBody({ pin }) {
             <label htmlFor="food-merchant">{t("merchantLabel")}</label>
             <select id="food-merchant" value={merchantId} onChange={(e) => setMerchantId(e.target.value)}>
               {merchants.map((m) => (
-                <option key={m.id} value={m.id}>{m.nama}{m.aktif ? "" : ` (${t("inactive")})`}</option>
+                <option key={m.id} value={m.id}>{m.nama}{m.aktif ? "" : ` (${t("inactive")})`}{m.status_efektif && !m.status_efektif.buka ? ` (${t("closedSuffix")})` : ""}</option>
               ))}
             </select>
           </div>
@@ -228,11 +239,31 @@ function MenusBody({ pin }) {
                   <input value={menu.kategori || ""} onChange={(e) => setMenu(menu.id, "kategori", e.target.value)} />
                 </div>
               </div>
+              {(menu.foto_url || menu.deskripsi) && (
+                <div style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem", marginTop: "0.25rem" }}>
+                  {menu.foto_url && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={menu.foto_url} alt={menu.nama} loading="lazy" style={{ width: "3.5rem", height: "3.5rem", borderRadius: "0.75rem", objectFit: "cover", flexShrink: 0 }} />
+                  )}
+                  {menu.deskripsi && <p style={{ margin: 0, color: "#5b6b8c" }}>{menu.deskripsi}</p>}
+                </div>
+              )}
               <p>
                 <label style={{ display: "inline-flex", gap: "0.35rem", alignItems: "center" }}>
                   <input type="checkbox" checked={menu.aktif} onChange={(e) => setMenu(menu.id, "aktif", e.target.checked)} />
                   {menu.aktif ? t("active") : t("inactive")}
                 </label>
+                {typeof menu.tersedia === "boolean" && (
+                  <>
+                    {" · "}
+                    <strong style={{ color: menu.tersedia ? "#15803d" : "#b91c1c" }}>
+                      {menu.tersedia ? t("available") : t("soldOut")}
+                    </strong>
+                  </>
+                )}
+                {menu.urutan != null && (
+                  <span style={{ color: "#5b6b8c" }}>{" · "}{t("orderLabel")}: {menu.urutan}</span>
+                )}
               </p>
               <div style={{ display: "flex", gap: "0.5rem" }}>
                 <button type="button" className="btn" onClick={() => save(menu)} disabled={saving === menu.id}>

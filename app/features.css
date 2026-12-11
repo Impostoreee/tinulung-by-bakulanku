@@ -1465,3 +1465,22 @@ html[data-theme="dark"] :is(.drv-account-rating, .hb-card-icon-soon) {
 html[data-theme="dark"] :is(.topbar .brand-img, .ao-lockup) {
   filter: invert(1) hue-rotate(180deg);
 }
+
+/* Portal merchant Batch B (kelola warung): navigasi, saklar,
+   pesan, chip durasi, baris menu. Biru Tinulung. */
+.mrc-nav{display:flex;gap:.4rem;flex-wrap:wrap;margin:.75rem 0 1rem;max-width:560px}
+.mrc-nav a{padding:.5rem .85rem;border-radius:999px;border:1.5px solid #c9d9f5;color:#274BA7;font-weight:700;font-size:.92rem;text-decoration:none;background:#fff}
+.mrc-nav a.mrc-nav-on{background:linear-gradient(135deg,#274BA7,#1B9BFF);color:#fff;border-color:transparent}
+.mrc-switch{flex:none;width:56px;height:32px;border-radius:999px;border:0;background:#cbd5e1;position:relative;cursor:pointer;padding:0}
+.mrc-switch span{position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3);transition:left .15s}
+.mrc-switch-on{background:linear-gradient(135deg,#274BA7,#1B9BFF)}
+.mrc-switch-on span{left:27px}
+.mrc-switch:disabled{opacity:.5;cursor:not-allowed}
+.mrc-msg{border-radius:12px;padding:.65rem .85rem;font-weight:600}
+.mrc-msg-ok{background:#eaf7ee;color:#146c2e}
+.mrc-msg-err{background:#fdeeee;color:#9b1c1c}
+.mrc-chip{padding:.55rem .9rem;border-radius:999px;border:1.5px solid #c9d9f5;background:#fff;color:#274BA7;font-weight:700;cursor:pointer;font:inherit}
+.mrc-chip-on{background:linear-gradient(135deg,#274BA7,#1B9BFF);color:#fff;border-color:transparent}
+.mrc-chip:disabled{opacity:.5;cursor:not-allowed}
+.mrc-menu-row{display:flex;gap:.75rem;align-items:flex-start;padding:.75rem 0;border-bottom:1px solid #eef2f9}
+.mrc-menu-thumb{flex:none;width:64px;height:64px;border-radius:14px;object-fit:cover;background:linear-gradient(135deg,#274BA7,#1B9BFF);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.3rem}

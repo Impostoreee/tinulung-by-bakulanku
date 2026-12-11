@@ -21,6 +21,7 @@ import { resolveServiceKey, calculateFare, FALLBACK_TARIFFS, APP_FEE } from "../
 import { SERVICES } from "../../../lib/fares.js";
 import { findPromo, calculateDiscount } from "../../../lib/promos.js";
 import { validatePromoForUser, recordPromoRedemption } from "../../../lib/tinulung-promos.js";
+import { tampilKePelanggan } from "../../../lib/tinulung-merchant-hours.js";
 
 const PAYMENT_METHODS = ["Tunai", "QRIS", "Saldo"];
 
@@ -208,29 +209,51 @@ export async function POST(request) {
   const fare = await calculateFare(serviceKey, distanceKm);
   if (!fare) return fail(serverErr(lang, "srv.order.no_tariff"), 400, "NO_TARIFF");
 
-  // Validasi T-Food ke DB (merchant/menu aktif + harga resmi) + hitung
-  // total makanan. Dilakukan SETELAH calculateFare supaya NO_TARIFF
-  // tetap didahulukan bila tarif belum aktif.
+  // Validasi T-Food ke DB (Batch B: merchant harus tampil ke
+  // pelanggan + buka efektif, menu aktif + tersedia, harga resmi)
+  // + hitung total makanan. Dilakukan SETELAH calculateFare supaya
+  // NO_TARIFF tetap didahulukan bila tarif belum aktif. Order
+  // terjadwal dinilai pada jam terjadwalnya (warung yang sekarang
+  // tutup tapi buka pada jam itu boleh dipesan terjadwal).
   let foodTotal = 0;
   if (isFood) {
-    const { rows: mRows } = await query(
-      "SELECT id, nama FROM tinulung_food_merchants WHERE id = $1 AND aktif = true",
-      [foodOrder.merchant_id],
-    );
-    if (mRows.length === 0) {
+    if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        foodOrder.merchant_id,
+      )
+    ) {
       return fail(serverErr(lang, "srv.food.order_merchant_inactive"), 400, "INVALID_BODY");
     }
-    const { rows: menuRows } = await query(
-      `SELECT id, nama, harga, kategori FROM tinulung_food_menus
-        WHERE merchant_id = $1 AND aktif = true AND id = ANY($2::uuid[])`,
-      [foodOrder.merchant_id, foodOrder.items.map((i) => i.menu_id)],
+    const { rows: mRows } = await query(
+      `SELECT id, nama, owner_user_id, status, aktif, is_open, foto_url,
+              jam_operasional, tutup_sementara_sampai
+         FROM tinulung_food_merchants WHERE id = $1`,
+      [foodOrder.merchant_id],
     );
+    const merchant = mRows[0];
+    if (!merchant || merchant.aktif !== true || merchant.status !== "APPROVED") {
+      return fail(serverErr(lang, "srv.food.order_merchant_inactive"), 400, "INVALID_BODY");
+    }
+    // Semua menu merchant: untuk checklist menu berfoto (syarat
+    // tampil) sekaligus harga resmi item yang dipesan.
+    const { rows: menuRows } = await query(
+      `SELECT id, nama, harga, kategori, aktif, tersedia, foto_url
+         FROM tinulung_food_menus WHERE merchant_id = $1`,
+      [foodOrder.merchant_id],
+    );
+    const nilaiPada = scheduledAt ? new Date(scheduledAt) : new Date();
+    if (!tampilKePelanggan(merchant, menuRows, nilaiPada)) {
+      return fail(serverErr(lang, "srv.food.merchant_closed"), 400, "MERCHANT_CLOSED");
+    }
     const byId = new Map(menuRows.map((m) => [m.id, m]));
     const pricedItems = [];
     for (const it of foodOrder.items) {
       const menu = byId.get(it.menu_id);
-      if (!menu) {
+      if (!menu || menu.aktif !== true) {
         return fail(serverErr(lang, "srv.food.order_item_invalid"), 400, "INVALID_BODY");
+      }
+      if (menu.tersedia === false) {
+        return fail(serverErr(lang, "srv.food.menu_unavailable"), 400, "MENU_UNAVAILABLE");
       }
       pricedItems.push({
         menu_id: menu.id,

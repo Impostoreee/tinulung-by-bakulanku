@@ -435,6 +435,22 @@ export const serverErrorDict = {
       "Ada menu T-Food yang tidak dikenal / sudah tidak aktif.",
     "srv.food.order_price_mismatch":
       "Harga menu T-Food berubah — ulangi pemesanan.",
+    "srv.food.merchant_closed":
+      "Warung sedang tutup. Coba lagi saat warung buka.",
+    "srv.food.menu_unavailable":
+      "Ada menu yang habis. Periksa lagi pesanan kamu.",
+    "srv.food.menu_name_too_long": "Nama menu maks. 120 karakter.",
+    "srv.food.menu_deskripsi_too_long":
+      "Deskripsi menu maks. 1.000 karakter.",
+    "srv.food.menu_tersedia_invalid":
+      "tersedia/aktif menu harus true atau false.",
+    "srv.food.menu_urutan_invalid":
+      "Urutan menu harus angka bulat 0–9999.",
+    "srv.food.menu_photo_invalid": "Foto menu harus JPG, PNG, atau WebP.",
+    "srv.food.menu_photo_too_big": "Foto menu terlalu besar (maks 5 MB).",
+    "srv.food.menu_photo_not_found": "Foto menu tidak ditemukan.",
+    "srv.food.menu_photo_forbidden":
+      "Foto menu ini hanya bisa dilihat pemilik atau admin.",
     // ---- T Merchant (akun + portal merchant, Batch A) ----
     "srv.merchant.owner_name_required": "Nama pemilik wajib diisi.",
     "srv.merchant.phone_invalid":
@@ -484,6 +500,14 @@ export const serverErrorDict = {
       "Keputusan verifikasi harus APPROVED, REJECTED, atau SUSPENDED.",
     "srv.merchant.admin_review_reason_required":
       "Alasan penolakan wajib diisi.",
+    "srv.merchant.suspended_locked":
+      "Warung sedang dinonaktifkan admin — perubahan tidak bisa disimpan. Hubungi admin Tinulung.",
+    "srv.merchant.jam_operasional_invalid":
+      "Jam operasional tidak valid. Isi per hari (1=Senin..7=Minggu) dengan jam buka/tutup format HH:MM, atau kosongkan hari libur.",
+    "srv.merchant.tutup_sementara_invalid":
+      "Waktu tutup sementara tidak valid.",
+    "srv.merchant.is_open_invalid": "is_open harus true atau false.",
+    "srv.merchant.no_changes": "Tidak ada perubahan yang dikirim.",
     // ---- Dompet / Saldo ----
     "srv.wallet.forbidden_view": "Hanya boleh melihat saldo sendiri.",
     "srv.wallet.topup_forbidden": "Top-up hanya untuk akun sendiri.",
@@ -1031,6 +1055,22 @@ export const serverErrorDict = {
       "A T-Food menu item is unknown / no longer active.",
     "srv.food.order_price_mismatch":
       "A T-Food menu price changed — please order again.",
+    "srv.food.merchant_closed":
+      "The outlet is closed right now. Please try again when it opens.",
+    "srv.food.menu_unavailable":
+      "A menu item is sold out. Please review your order.",
+    "srv.food.menu_name_too_long": "Menu name max. 120 characters.",
+    "srv.food.menu_deskripsi_too_long":
+      "Menu description max. 1,000 characters.",
+    "srv.food.menu_tersedia_invalid":
+      "Menu tersedia/aktif must be true or false.",
+    "srv.food.menu_urutan_invalid":
+      "Menu order must be a whole number 0–9999.",
+    "srv.food.menu_photo_invalid": "Menu photo must be JPG, PNG, or WebP.",
+    "srv.food.menu_photo_too_big": "Menu photo is too large (max 5 MB).",
+    "srv.food.menu_photo_not_found": "Menu photo not found.",
+    "srv.food.menu_photo_forbidden":
+      "This menu photo can only be viewed by its owner or an admin.",
     // ---- T Merchant (merchant account + portal, Batch A) ----
     "srv.merchant.owner_name_required": "Owner name is required.",
     "srv.merchant.phone_invalid":
@@ -1080,6 +1120,14 @@ export const serverErrorDict = {
       "Review decision must be APPROVED, REJECTED, or SUSPENDED.",
     "srv.merchant.admin_review_reason_required":
       "A rejection reason is required.",
+    "srv.merchant.suspended_locked":
+      "This outlet is suspended by an admin — changes cannot be saved. Please contact Tinulung admin.",
+    "srv.merchant.jam_operasional_invalid":
+      "Opening hours are not valid. Fill each day (1=Monday..7=Sunday) with open/close times in HH:MM format, or leave closed days empty.",
+    "srv.merchant.tutup_sementara_invalid":
+      "Temporary closure time is not valid.",
+    "srv.merchant.is_open_invalid": "is_open must be true or false.",
+    "srv.merchant.no_changes": "No changes were sent.",
     // ---- Wallet / Saldo ----
     "srv.wallet.forbidden_view": "You can only view your own balance.",
     "srv.wallet.topup_forbidden": "Top-up is only for your own account.",
