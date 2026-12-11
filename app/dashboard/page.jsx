@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { SERVICES, totalFare, rupiah, APP_FEE, REGIONS } from "../lib/fares";
-import { getSession, getBalance } from "../lib/dashboard";
-import DashboardOrderForm from "../components/DashboardOrderForm";
+import { getSession } from "../lib/dashboard";
+import { apiFetch, customerHeaders } from "../lib/tinulung-api";
 import { useLanguage } from "../components/LanguageProvider";
 import ServiceIcon from "../components/ServiceIcon";
 
@@ -18,22 +18,46 @@ const SERVICE_ICON = {
   tfood: "food",
 };
 
+// Id varian -> kelompok ubin wizard /pesan-cepat (sama seperti
+// TILE_GROUPS QuickOrder): ubin layanan membuka wizard asli dengan
+// kelompok + varian persis terbawa (?service=<kelompok>&svc=<id>).
+const TILE_GROUP = {
+  motor: "motor", bike_comfort: "motor",
+  hemat: "hemat", xl: "hemat",
+  dmotor: "dmotor", dmobil: "dmotor", dhemat: "dmotor",
+  dpickup: "dmotor", dbox: "dmotor", dvan: "dmotor",
+  dcde: "dmotor", dcdd: "dmotor", dfuso: "dmotor",
+  tmart: "tmart", tshop: "tshop", tfood: "tfood",
+};
+
 // Beranda dashboard pelanggan: kartu Saldo Bakulanku × Tinulung, tombol
-// Top Up dan Pesan Sekarang, lima layanan berstatus Tersedia (T-Food Segera),
-// dan peta wilayah Karesidenan Madiun (6 daerah).
+// Top Up dan Pesan Sekarang, layanan tersedia, dan peta wilayah
+// Karesidenan Madiun (6 daerah). Saldo dibaca dari server
+// (GET /wallet, jalur yang sama dengan Beranda/Dompet) — TIDAK dari
+// localStorage. Pemesanan hanya lewat wizard /pesan-cepat; form order
+// lokal lama (order palsu) sudah dihapus (Paket A #1/#7, 11 Des 2026).
 export default function DashboardHome() {
   const router = useRouter();
   const { t } = useLanguage();
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState(null);
-  const [balance, setBalance] = useState(0);
+  // null = saldo server sedang dimuat; "error" = gagal dimuat (tampil
+  // catatan jujur, tanpa angka lokal); number = saldo asli dari server.
+  const [balance, setBalance] = useState(null);
 
   useEffect(() => {
     const s = getSession();
     if (!s) { router.replace("/dashboard/masuk"); return; }
     setSession(s);
-    setBalance(getBalance());
     setReady(true);
+    let cancelled = false;
+    apiFetch("/wallet", { headers: customerHeaders() }).then((r) => {
+      if (cancelled) return;
+      const v = r.ok ? (r.data?.balance ?? r.data?.saldo) : null;
+      if (typeof v === "number" && v >= 0) setBalance(v);
+      else setBalance("error");
+    });
+    return () => { cancelled = true; };
   }, [router]);
 
   if (!ready) return <p>{t("order.dashLoading")}</p>;
@@ -47,7 +71,15 @@ export default function DashboardHome() {
         <p className="wallet-hero-label">
           <ServiceIcon name="wallet" size={22} /> Saldo Bakulanku
         </p>
-        <p className="wallet-balance">{rupiah(balance)}</p>
+        {balance === null && (
+          <p className="wallet-balance wallet-balance--text">{t("order.dashWalletLoading")}</p>
+        )}
+        {balance === "error" && (
+          <p className="wallet-balance wallet-balance--text" role="alert">{t("order.dashWalletError")}</p>
+        )}
+        {typeof balance === "number" && (
+          <p className="wallet-balance">{rupiah(balance)}</p>
+        )}
         <p className="wallet-hero-sub">{t("order.dashWalletSub")}</p>
         <div className="wallet-hero-actions">
           <Link className="btn btn-light" href="/dashboard/dompet">{t("order.dashTopUp")}</Link>
@@ -57,7 +89,7 @@ export default function DashboardHome() {
       <h2>{t("order.dashServices")}</h2>
       <div className="svc-list">
         {SERVICES.map((s) => (
-          <Link className="svc-row" key={s.id} href={`/dashboard/pesan?service=${s.id}`}>
+          <Link className="svc-row" key={s.id} href={`/pesan-cepat?service=${TILE_GROUP[s.id] || "motor"}&svc=${s.id}`}>
             <span className="svc-row-icon tint-blue"><ServiceIcon name={SERVICE_ICON[s.id]} size={26} /></span>
             <span className="svc-row-body">
               <span className="svc-row-name">{s.name}</span>
@@ -69,7 +101,12 @@ export default function DashboardHome() {
         ))}
       </div>
       <h2>{t("order.dashQuick")}</h2>
-      <DashboardOrderForm />
+      {/* Form order lokal lama dihapus (order palsu tanpa API): pesan
+          hanya lewat wizard asli /pesan-cepat. */}
+      <Link className="ui-cta" href="/pesan-cepat">
+        <span className="ui-cta-main"><span className="ui-cta-label">{t("home.bookNow")}</span></span>
+        <span className="ui-cta-arrow" aria-hidden="true"><ServiceIcon name="chevron" size={18} /></span>
+      </Link>
       <h2>{t("order.dashRegionTitle")}</h2>
       <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
         {REGIONS.map((r) => (

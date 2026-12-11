@@ -10,6 +10,8 @@
 // httpOnly + driver_id). Gagal login selalu menjawab generik
 // INVALID_CREDENTIALS (anti-enumerasi), kecuali akun yang ditemukan
 // ternyata bukan driver (403 DRIVER_NOT_LINKED).
+// Rate limit per akun + IP sama dengan login kata sandi pelanggan
+// (audit #6, scope 'password' bersama) + batas kata sandi 128.
 import { ok, fail, readJson, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../lib/i18n/server";
 import { serverErr } from "../../../../lib/i18n/server-errors";
@@ -18,8 +20,16 @@ import {
   attachSessionCookies,
   publicUser,
   requestMeta,
-  verifyPassword,
+  verifyPasswordOrDummy,
+  PASSWORD_MAX_LENGTH,
 } from "../../../../lib/tinulung-auth.js";
+import {
+  checkLoginRateLimit,
+  recordLoginFailure,
+  recordLoginSuccess,
+  normalizeLoginIdentifier,
+  clientIp,
+} from "../../../../lib/tinulung-auth-rate-limit.js";
 import { findUserByIdentifier } from "../../../../lib/tinulung-password-reset.js";
 import { query } from "../../../../lib/tinulung-db.js";
 
@@ -31,17 +41,30 @@ export async function POST(request) {
   if (!identifier || !password) {
     return fail(serverErr(lang, "srv.auth.invalid_credentials"), 401, "INVALID_CREDENTIALS");
   }
+  const accountKey = normalizeLoginIdentifier(identifier);
+  const ip = clientIp(request);
   try {
+    const limited = await checkLoginRateLimit({
+      scope: "password",
+      accountKey,
+      ip,
+      lang,
+    });
+    if (limited) return limited.error;
     const user = await findUserByIdentifier(identifier);
     // Jawaban generik untuk semua kegagalan kredensial (anti-enumerasi):
     // akun tidak ada, bukan driver, belum punya kata sandi, nomor belum
     // terverifikasi, atau kata sandi salah — semuanya 401 yang sama.
-    if (!user || user.role !== "DRIVER" || !user.password_hash || !user.phone_verified) {
+    // verifyPasswordOrDummy menyamakan waktu respons (scrypt tetap
+    // jalan walau akun tidak ada / belum punya kata sandi).
+    const passwordOk =
+      password.length <= PASSWORD_MAX_LENGTH &&
+      verifyPasswordOrDummy(password, user?.password_hash);
+    if (!user || user.role !== "DRIVER" || !user.phone_verified || !passwordOk) {
+      await recordLoginFailure({ scope: "password", accountKey, ip });
       return fail(serverErr(lang, "srv.auth.invalid_credentials"), 401, "INVALID_CREDENTIALS");
     }
-    if (!verifyPassword(password, user.password_hash)) {
-      return fail(serverErr(lang, "srv.auth.invalid_credentials"), 401, "INVALID_CREDENTIALS");
-    }
+    await recordLoginSuccess({ scope: "password", accountKey });
     let driver = null;
     if (user.id) {
       const byUser = await query(

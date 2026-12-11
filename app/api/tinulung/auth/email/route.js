@@ -2,8 +2,10 @@
 // (jalur email yang sudah ada, kini dengan kata sandi yang benar-benar
 // diperiksa di server — sebelumnya DashboardAuth hanya mencocokkan
 // akun yang tersimpan di localStorage perangkat).
-// Body: { mode: 'masuk' | 'daftar', email, password, name?, phone? }.
-// mode 'daftar': name wajib; phone opsional (E.164 bila diisi).
+// Body: { mode: 'masuk' | 'daftar', email, password, name? }.
+// mode 'daftar': name wajib. Nomor HP TIDAK diterima/disimpan di
+// sini (audit #5: belum terbukti milik pendaftar) — pelanggan
+// menambahkannya setelah masuk lewat OTP ganti nomor di profil.
 // mode 'masuk': akun yang belum punya kata sandi (akun Google/OTP lama)
 //   tidak bisa masuk lewat jalur ini — pakai Google / OTP.
 // Berhasil -> cookie sesi httpOnly + { user }.
@@ -11,7 +13,8 @@
 // belum pernah terdaftar di server) harus daftar ulang di sini —
 // kata sandi lama tidak pernah tersimpan di server, jadi tidak ada
 // yang bisa diverifikasi.
-import { ok, fail, readJson, normalizePhone, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
+import { ok, fail, readJson, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
+import { clientIp } from "../../../../lib/tinulung-auth-rate-limit.js";
 import { getServerLang } from "../../../../lib/i18n/server";
 import { serverErr } from "../../../../lib/i18n/server-errors";
 import {
@@ -34,19 +37,14 @@ export async function POST(request) {
   if (mode === "daftar" && !name) {
     return fail(serverErr(lang, "srv.auth.name_required"), 400, "INVALID_BODY");
   }
-  let phone = null;
-  if (body.phone) {
-    phone = normalizePhone(body.phone);
-    if (!phone) return fail(serverErr(lang, "srv.auth.phone_invalid"), 400, "INVALID_PHONE");
-  }
   try {
     const result = await loginByEmail({
       mode,
       email: body.email,
       password: body.password,
       name,
-      phone,
       lang,
+      ip: clientIp(request),
     });
     if (result.error) return result.error;
     const meta = requestMeta(request);

@@ -50,6 +50,12 @@ import { fail, awardSignupBonus } from "./tinulung-helpers.js";
 import { query } from "./tinulung-db.js";
 import { getServerLang } from "./i18n/server.js";
 import { serverErr } from "./i18n/server-errors.js";
+import {
+  checkLoginRateLimit,
+  recordLoginFailure,
+  recordLoginSuccess,
+  normalizeLoginIdentifier,
+} from "./tinulung-auth-rate-limit.js";
 
 // Bahasa aktif untuk pesan error yang dilihat pengguna (i18n,
 // tindak lanjut 10 Des 2026): dibaca dari cookie 'tinulung-lang'
@@ -85,6 +91,13 @@ function sha256Hex(s) {
 
 // ---------- kata sandi (scrypt, tanpa dependensi baru) ----------
 // Format: scrypt$<salt hex 32>$<hash hex 128>.
+// Batas panjang kata sandi di server (audit #6): min 8 ditegakkan di
+// jalur daftar/reset, maks 128 di daftar DAN masuk — kata sandi
+// raksasa tidak boleh membebani scrypt, dan batas yang sama dengan
+// MAX_PASSWORD_LENGTH di tinulung-password-reset.js (128).
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 128;
+
 export function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString("hex");
   const hash = crypto.scryptSync(String(password), salt, 64).toString("hex");
@@ -93,6 +106,7 @@ export function hashPassword(password) {
 
 export function verifyPassword(password, stored) {
   try {
+    if (String(password ?? "").length > PASSWORD_MAX_LENGTH) return false;
     const [, salt, hash] = String(stored || "").split("$");
     if (!salt || !hash) return false;
     const derived = crypto.scryptSync(String(password), salt, 64);
@@ -101,6 +115,18 @@ export function verifyPassword(password, stored) {
   } catch {
     return false;
   }
+}
+
+// Hash dummy untuk menyamakan waktu respons masuk: akun tidak ada /
+// belum punya kata sandi tetap menjalankan satu scrypt, supaya
+// keberadaan akun tidak bisa ditebak dari kecepatan respons.
+const DUMMY_PASSWORD_HASH = hashPassword(crypto.randomBytes(24).toString("hex"));
+export function verifyPasswordOrDummy(password, stored) {
+  if (!stored) {
+    verifyPassword(password, DUMMY_PASSWORD_HASH);
+    return false;
+  }
+  return verifyPassword(password, stored);
 }
 
 // ---------- cookie ----------
@@ -266,6 +292,24 @@ function requestMeta(request) {
 // ditautkan ke user ini; bila tidak, CUSTOMER. Satu nomor = satu akun;
 // driver yang mau memesan sebagai pelanggan memakai login Google/email.
 export async function findOrCreateUserByPhone(phone, name = null) {
+  // Audit #5 (pra-pembajakan): akun pelanggan lama yang mengklaim
+  // nomor ini TANPA bukti kepemilikan (phone_verified = false tapi
+  // sudah punya email/kata sandi — pola daftar email lama yang
+  // menyimpan nomor dari body) TIDAK BOLEH dimasuki pemilik nomor:
+  // pendaftarnya tahu kata sandi akun itu, jadi menggabungkan OTP
+  // pemilik nomor ke akun tersebut menyerahkan akun hasil gabungan
+  // ke pendaftar. Lepaskan klaim nomornya (akun emailnya tetap utuh
+  // untuk pendaftarnya), lalu pemilik nomor membuat akun bersih di
+  // bawah. Akun DRIVER/MERCHANT tidak disentuh: pendaftaran mereka
+  // sudah mewajibkan OTP REGISTRATION untuk nomor itu (flag
+  // phone_verified driver baru true setelah login OTP pertama).
+  await query(
+    `UPDATE tinulung_users
+        SET phone = NULL, updated_at = now()
+      WHERE phone = $1 AND role = 'CUSTOMER' AND phone_verified = false
+        AND (email IS NOT NULL OR password_hash IS NOT NULL)`,
+    [phone],
+  );
   const driverRes = await query(
     "SELECT * FROM tinulung_drivers WHERE phone = $1 LIMIT 1",
     [phone],
@@ -327,11 +371,17 @@ export async function verifyGoogleIdToken(idToken) {
   if (!["accounts.google.com", "https://accounts.google.com"].includes(info.iss)) return null;
   if (info.exp && Number(info.exp) * 1000 < Date.now()) return null;
   if (!info.sub || !info.email) return null;
+  // Audit #5: email Google WAJIB terverifikasi. Tanpa ini, akun
+  // Google dengan email belum terverifikasi bisa menautkan diri ke
+  // akun Tinulung milik pemilik email sebenarnya (penautan berbasis
+  // email di findOrCreateUserByGoogle + route google/link).
+  const emailVerified = info.email_verified === "true" || info.email_verified === true;
+  if (!emailVerified) return null;
   return {
     sub: info.sub,
     email: String(info.email).toLowerCase(),
     name: info.name || null,
-    email_verified: info.email_verified === "true",
+    email_verified: true,
   };
 }
 
@@ -370,23 +420,64 @@ export async function findOrCreateUserByGoogle(profile) {
     if (err.code !== "23505") throw err;
   }
   // Email sudah terdaftar di akun lain (mis. daftar email dulu, lalu
-  // Google dengan email sama): tautkan google_sub ke akun itu.
+  // Google dengan email sama): penautan hanya aman bila kepemilikan
+  // email akun itu sudah terbukti sebelumnya. Audit #5:
+  //   - email_verified = true  -> tautkan seperti biasa.
+  //   - email belum terverifikasi TAPI nomor HP sudah terverifikasi
+  //     (akun OTP/driver yang mengklaim email ini tanpa bukti):
+  //     dua identitas terbukti berbeda bisa bertabrakan — JANGAN
+  //     gabungkan otomatis. Pemilik akun masuk lewat OTP/kata sandi
+  //     lalu menautkan Google sendiri di Keamanan Akun (route
+  //     google/link, dengan sesi aktif). Lempar GOOGLE_LINK_CONFLICT.
+  //   - email + HP sama-sama belum terverifikasi (akun daftar email
+  //     yang belum membuktikan apa pun — pola pra-pembajakan):
+  //     pemilik email yang kini terbukti lewat Google menang, tapi
+  //     kredensial pendaftar lama dinetralkan: kata sandi dihapus,
+  //     klaim nomor HP dilepas, semua sesi lama dicabut. Pendaftar
+  //     lama tidak lagi bisa masuk ke akun hasil penautan.
   const byEmail = await query(
     "SELECT * FROM tinulung_users WHERE lower(email) = $1 LIMIT 1",
     [profile.email],
   );
   if (byEmail.rows.length > 0) {
+    const existing = byEmail.rows[0];
     // Akun MERCHANT tidak masuk lewat Google pelanggan — portal
     // merchant punya jalur masuknya sendiri (OTP/kata sandi).
-    if (byEmail.rows[0].role === "MERCHANT") return null;
+    if (existing.role === "MERCHANT") return null;
+    // Sudah tertaut ke akun Google LAIN: jangan timpa diam-diam.
+    if (existing.google_sub && existing.google_sub !== profile.sub) {
+      const err = new Error("GOOGLE_LINK_CONFLICT");
+      err.code = "GOOGLE_LINK_CONFLICT";
+      throw err;
+    }
+    // Akun DRIVER: nomor HP-nya terbukti lewat OTP pendaftaran
+    // walau flag phone_verified bisa masih false — perlakukan sama
+    // seperti phone_verified (jangan netralkan/gabungkan otomatis).
+    if (!existing.email_verified && (existing.phone_verified || existing.role !== "CUSTOMER")) {
+      const err = new Error("GOOGLE_LINK_CONFLICT");
+      err.code = "GOOGLE_LINK_CONFLICT";
+      throw err;
+    }
+    const neutralize = !existing.email_verified;
     const linked = await query(
       `UPDATE tinulung_users
           SET google_sub = $1,
-              email_verified = $2 OR email_verified,
+              email_verified = true,
+              password_hash = CASE WHEN $4 THEN NULL ELSE password_hash END,
+              phone = CASE WHEN $4 THEN NULL ELSE phone END,
               name = COALESCE(name, $3), updated_at = now()
-        WHERE id = $4 RETURNING *`,
-      [profile.sub, profile.email_verified, profile.name, byEmail.rows[0].id],
+        WHERE id = $2 RETURNING *`,
+      [profile.sub, existing.id, profile.name, neutralize],
     );
+    if (neutralize) {
+      // Cabut sesi pendaftar lama (best-effort; penautan tetap sah
+      // bila pencabutan gagal, kata sandinya sudah terhapus).
+      await query(
+        `UPDATE tinulung_sessions SET revoked_at = now()
+          WHERE user_id = $1 AND revoked_at IS NULL`,
+        [existing.id],
+      ).catch(() => {});
+    }
     return linked.rows[0];
   }
   return null;
@@ -396,13 +487,23 @@ export async function findOrCreateUserByGoogle(profile) {
 // mode 'masuk': verifikasi kata sandi akun yang sudah ada.
 // lang: bahasa pesan error (kamus srv.*, default "id") — diteruskan
 // route pemanggil (POST /auth/email sudah membaca getServerLang()).
-export async function loginByEmail({ mode, email, password, name = null, phone = null, lang = "id" }) {
+// ip: IP klien untuk rate limit masuk (audit #6; route meneruskan
+// clientIp(request)). phone SENGAJA tidak lagi disimpan saat daftar
+// (audit #5): nomor dari body belum terbukti milik pendaftar, dan
+// menyimpannya mengikat nomor orang lain ke akun ini (pemilik nomor
+// yang masuk OTP akan tergabung ke akun pendaftar). Nomor HP hanya
+// terikat setelah OTP terbukti — pelanggan menambahkannya lewat
+// ganti nomor di profil (OTP PHONE_CHANGE, tinulung-profile.js).
+export async function loginByEmail({ mode, email, password, name = null, lang = "id", ip = null }) {
   const mail = String(email || "").trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) {
     return { error: fail(serverErr(lang, "srv.auth.invalid_email"), 400, "INVALID_EMAIL") };
   }
-  if (!password || String(password).length < 8) {
+  if (!password || String(password).length < PASSWORD_MIN_LENGTH) {
     return { error: fail(serverErr(lang, "srv.auth.invalid_password"), 400, "INVALID_PASSWORD") };
+  }
+  if (String(password).length > PASSWORD_MAX_LENGTH) {
+    return { error: fail(serverErr(lang, "srv.auth.password_too_long"), 400, "INVALID_PASSWORD") };
   }
   if (mode === "daftar") {
     const existing = await query(
@@ -414,9 +515,9 @@ export async function loginByEmail({ mode, email, password, name = null, phone =
     }
     try {
       const { rows } = await query(
-        `INSERT INTO tinulung_users (role, name, email, phone, password_hash)
-         VALUES ('CUSTOMER', $1, $2, $3, $4) RETURNING *`,
-        [name, mail, phone, hashPassword(password)],
+        `INSERT INTO tinulung_users (role, name, email, password_hash)
+         VALUES ('CUSTOMER', $1, $2, $3) RETURNING *`,
+        [name, mail, hashPassword(password)],
       );
       const user = rows[0];
       // INSERT biasa = selalu akun baru -> bonus daftar +100 poin
@@ -431,19 +532,36 @@ export async function loginByEmail({ mode, email, password, name = null, phone =
       return { user };
     } catch (err) {
       if (err.code === "23505") {
-        return { error: fail(serverErr(lang, "srv.auth.email_or_phone_taken"), 409, "EMAIL_TAKEN") };
+        return { error: fail(serverErr(lang, "srv.auth.email_taken"), 409, "EMAIL_TAKEN") };
       }
       throw err;
     }
   }
+  // Masuk: rate limit per akun + IP diperiksa SEBELUM verifikasi
+  // (audit #6) — kunci berdasarkan email yang dikirim, ada/tidak
+  // ada akunnya, jadi 429 tidak membocorkan keberadaan akun.
+  const accountKey = normalizeLoginIdentifier(mail);
+  const limited = await checkLoginRateLimit({
+    scope: "password",
+    accountKey,
+    ip,
+    lang,
+  });
+  if (limited) return limited;
   const { rows } = await query(
     "SELECT * FROM tinulung_users WHERE lower(email) = $1 LIMIT 1",
     [mail],
   );
   const user = rows[0];
-  if (!user || !user.password_hash || !verifyPassword(password, user.password_hash)) {
+  // verifyPasswordOrDummy: akun tidak ada / tanpa kata sandi tetap
+  // menjalankan scrypt (anti-enumerasi lewat waktu respons).
+  if (!user || !verifyPasswordOrDummy(password, user.password_hash)) {
+    await recordLoginFailure({ scope: "password", accountKey, ip });
     return { error: fail(serverErr(lang, "srv.auth.invalid_credentials"), 401, "INVALID_CREDENTIALS") };
   }
+  // Kata sandi terbukti: reset penghitung akun (termasuk untuk akun
+  // MERCHANT di bawah — kredensialnya benar, hanya jalurnya salah).
+  await recordLoginSuccess({ scope: "password", accountKey });
   // Kata sandi benar tapi akun MERCHANT: jangan terbitkan sesi dari
   // jalur pelanggan — arahkan ke portal merchant.
   if (user.role === "MERCHANT") {
@@ -472,7 +590,7 @@ export async function ensureAdminUser() {
 // disimpan di DB / dikembalikan ke klien.
 export function verifyAdminPin(pin) {
   const expected = process.env.TINULUNG_ADMIN_PIN;
-  if (!expected || !pin) return false;
+  if (!expected || !pin || String(pin).length > 128) return false;
   const a = Buffer.from(String(pin));
   const b = Buffer.from(String(expected));
   return a.length === b.length && crypto.timingSafeEqual(a, b);

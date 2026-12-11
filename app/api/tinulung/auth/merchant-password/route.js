@@ -6,7 +6,9 @@
 // merchant yang mewajibkan OTP REGISTRATION / masuk OTP pertama
 // staf), dan punya akses outlet (pemilik atau staf, Batch F).
 // Staf undangan pemilik tidak punya kata sandi awal — masuk OTP.
-// Gagal kredensial selalu generik (anti-enumerasi). Berhasil ->
+// Gagal kredensial selalu generik (anti-enumerasi). Rate limit per
+// akun + IP sama dengan login kata sandi pelanggan (audit #6, scope
+// 'password' bersama) + batas kata sandi 128. Berhasil ->
 // sesi MERCHANT + { user, merchant } (outlet pertama).
 import { ok, fail, readJson, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../lib/i18n/server";
@@ -16,8 +18,16 @@ import {
   attachSessionCookies,
   publicUser,
   requestMeta,
-  verifyPassword,
+  verifyPasswordOrDummy,
+  PASSWORD_MAX_LENGTH,
 } from "../../../../lib/tinulung-auth.js";
+import {
+  checkLoginRateLimit,
+  recordLoginFailure,
+  recordLoginSuccess,
+  normalizeLoginIdentifier,
+  clientIp,
+} from "../../../../lib/tinulung-auth-rate-limit.js";
 import { findUserByIdentifier } from "../../../../lib/tinulung-password-reset.js";
 import { serializeMerchant } from "../../../../lib/tinulung-merchant.js";
 import { getFirstAccessibleMerchant } from "../../../../lib/tinulung-merchant-access.js";
@@ -30,17 +40,30 @@ export async function POST(request) {
   if (!identifier || !password) {
     return fail(serverErr(lang, "srv.merchant.signin_failed"), 401, "INVALID_CREDENTIALS");
   }
+  const accountKey = normalizeLoginIdentifier(identifier);
+  const ip = clientIp(request);
   try {
+    const limited = await checkLoginRateLimit({
+      scope: "password",
+      accountKey,
+      ip,
+      lang,
+    });
+    if (limited) return limited.error;
     const user = await findUserByIdentifier(identifier);
+    const passwordOk =
+      password.length <= PASSWORD_MAX_LENGTH &&
+      verifyPasswordOrDummy(password, user?.password_hash);
     if (
       !user ||
       user.role !== "MERCHANT" ||
-      !user.password_hash ||
       !user.phone_verified ||
-      !verifyPassword(password, user.password_hash)
+      !passwordOk
     ) {
+      await recordLoginFailure({ scope: "password", accountKey, ip });
       return fail(serverErr(lang, "srv.merchant.signin_failed"), 401, "INVALID_CREDENTIALS");
     }
+    await recordLoginSuccess({ scope: "password", accountKey });
     const merchant = await getFirstAccessibleMerchant(user);
     if (!merchant) {
       return fail(serverErr(lang, "srv.merchant.not_linked"), 403, "MERCHANT_NOT_LINKED");

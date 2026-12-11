@@ -9,17 +9,28 @@
 // kesegaran GPS) — untuk pelanggan hanya saat trip aktif
 // (ASSIGNED/ARRIVED/IN_TRIP); driver yang ditugaskan & admin selalu.
 //
-// PATCH: body { to_status, version }. Urutan valid:
-//   SEARCHING -> ASSIGNED -> ARRIVED -> IN_TRIP -> COMPLETED
-//   CANCELLED dari SEARCHING / ASSIGNED / ARRIVED.
-// version mismatch -> 409. Setiap transisi ditulis ke order_state_logs
+// PATCH: body { to_status, version }. Matriks per peran (Paket B
+// #2, app/lib/tinulung-order-guard.js) — pemanggil nyata hanya
+// dashboard driver; pelanggan batal lewat POST /cancel, merchant
+// lewat /merchants/me/orders/[id]/action, ADMIN/MERCHANT ditolak
+// requireCustomerOrDriver (403) sebelum sampai sini:
+//   CUSTOMER pemilik      : CANCELLED dari SCHEDULED/SEARCHING/
+//                           ASSIGNED/ARRIVED saja.
+//   DRIVER yang ditugaskan: ARRIVED (dari ASSIGNED), IN_TRIP
+//                           (dari ARRIVED), COMPLETED (dari IN_TRIP).
+// Target di luar kewenangan peran -> 403 FORBIDDEN_TRANSITION;
+// status asal salah -> 409 INVALID_TRANSITION. version WAJIB cocok
+// untuk semua transisi termasuk CANCELLED (sebelumnya batal
+// melewati cek version) -> mismatch 409. Setiap transisi ditulis ke order_state_logs
 // dan diterbitkan sebagai event realtime `order:status` (best-effort;
 // gagal publish tidak menggagalkan transisi).
 // Transisi ke COMPLETED memberi poin ke pelanggan (+1 per Rp1.000 total
 // tarif, idempotent per order) — juga best-effort: gagal catat poin
 // tidak menggagalkan transisi.
-// Catatan: PATCH ke CANCELLED tidak me-refund saldo; refund hanya lewat
-// POST /orders/[id]/cancel (supaya pemanggil sadar ada pengembalian dana).
+// Catatan: PATCH ke CANCELLED memakai cancelOrderInTx yang sama
+// dengan POST /orders/[id]/cancel, jadi refund Saldo + voucher
+// kembali berlaku juga di sini (komentar lama yang bilang tidak
+// me-refund sudah tidak sesuai kode).
 import {
   ok,
   fail,
@@ -33,7 +44,6 @@ import {
   settleOrderPayment,
   driverLocationPayload,
   CHAT_ACTIVE_STATUSES,
-  ORDER_TRANSITIONS,
   dbErrorResponse,
 } from "../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../lib/i18n/server";
@@ -45,6 +55,7 @@ import {
   expireMerchantPending,
   isMerchantPendingExpired,
 } from "../../../../lib/tinulung-merchant-orders.js";
+import { checkRoleTransition } from "../../../../lib/tinulung-order-guard.js";
 
 async function loadOrder(id) {
   const { rows } = await query(
@@ -166,26 +177,58 @@ export async function PATCH(request, context) {
       );
       const order = rows[0];
       if (!order) return { error: fail(serverErr(lang, "srv.order.not_found"), 404, "NOT_FOUND") };
-      if (!(await canView(request, order))) {
+      // Kepemilikan + peran dari sesi yang sama (bukan canView yang
+      // membaca sesi lagi): pelanggan hanya order miliknya, driver
+      // hanya order yang ditugaskan padanya. ADMIN/MERCHANT sudah
+      // ditolak requireCustomerOrDriver di atas.
+      const actor = auth.customer
+        ? { id: auth.customer.id, role: "CUSTOMER" }
+        : { id: auth.driver?.id ?? null, role: "DRIVER" };
+      const isParty =
+        actor.role === "CUSTOMER"
+          ? order.customer_id === actor.id
+          : actor.id != null && order.driver_id === actor.id;
+      if (!isParty) {
         return { error: fail(serverErr(lang, "srv.order.forbidden_edit"), 403, "FORBIDDEN") };
       }
+      // Matriks transisi per peran (Paket B #2): pelanggan tidak
+      // bisa lagi mendorong trip-nya sendiri sampai COMPLETED.
+      const guard = checkRoleTransition(actor.role, order.status, toStatus);
+      if (!guard.ok && guard.reason === "ROLE") {
+        return {
+          error: fail(
+            serverErr(lang, "srv.order.transition_forbidden_role", { to: toStatus }),
+            403,
+            "FORBIDDEN_TRANSITION",
+          ),
+        };
+      }
+      if (!guard.ok) {
+        return {
+          error: fail(
+            toStatus === "CANCELLED"
+              ? serverErr(lang, "srv.order.cannot_cancel_status", { status: order.status })
+              : serverErr(lang, "srv.order.transition_invalid", { from: order.status, to: toStatus }),
+            409,
+            "INVALID_TRANSITION",
+          ),
+        };
+      }
       if (toStatus === "CANCELLED") {
-        // Batal via PATCH: status saja — refund saldo hanya lewat /cancel.
-        if (!ORDER_TRANSITIONS[order.status]?.includes("CANCELLED")) {
+        // Batal via PATCH: cancelOrderInTx yang sama dengan
+        // POST /cancel (refund Saldo + voucher kembali). version
+        // wajib cocok — sebelumnya batal melewati cek ini.
+        if (order.version !== version) {
           return {
-            error: fail(serverErr(lang, "srv.order.cannot_cancel_status", { status: order.status }), 409, "INVALID_TRANSITION"),
+            error: fail(
+              serverErr(lang, "srv.order.version_conflict_send", { version: order.version }),
+              409,
+              "VERSION_CONFLICT",
+            ),
           };
         }
-        const actor = auth.customer
-          ? { id: auth.customer.id, role: "CUSTOMER" }
-          : { id: auth.driver.id, role: "DRIVER" };
         const { order: updated } = await cancelOrderInTx(client, order, actor);
         return { data: { order: serializeOrder(updated, { admin: await isAdmin(request) }) } };
-      }
-      if (!ORDER_TRANSITIONS[order.status]?.includes(toStatus)) {
-        return {
-          error: fail(serverErr(lang, "srv.order.transition_invalid", { from: order.status, to: toStatus }), 409, "INVALID_TRANSITION"),
-        };
       }
       // Foto bukti wajib (aturan Andrea 11 Des 2026, migrasi 018):
       // layanan antar/belanja/makanan harus punya foto PICKUP sebelum
@@ -268,9 +311,6 @@ export async function PATCH(request, context) {
           error: fail(serverErr(lang, "srv.order.version_conflict"), 409, "VERSION_CONFLICT"),
         };
       }
-      const actor = auth.customer
-        ? { id: auth.customer.id, role: "CUSTOMER" }
-        : { id: auth.driver.id, role: "DRIVER" };
       // Order SELESAI -> beri poin ke pelanggan (best-effort: tabel poin
       // belum ada / gagal catat tidak boleh menggagalkan transisi —
       // order tetap COMPLETED).

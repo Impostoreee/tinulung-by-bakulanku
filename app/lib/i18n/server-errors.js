@@ -57,6 +57,11 @@ export const serverErrorDict = {
     "srv.auth.email_taken": "Email sudah terdaftar. Masuk saja.",
     "srv.auth.email_or_phone_taken": "Email atau nomor HP sudah terdaftar.",
     "srv.auth.invalid_credentials": "Email atau kata sandi salah.",
+    "srv.auth.password_too_long": "Kata sandi maksimal 128 karakter.",
+    "srv.auth.too_many_login_attempts":
+      "Terlalu banyak percobaan masuk yang gagal. Coba lagi dalam {minutes} menit.",
+    "srv.auth.google_link_conflict":
+      "Email ini sudah terdaftar dengan cara masuk lain. Masuk dengan nomor HP atau kata sandi, lalu tautkan Google di Keamanan Akun.",
     "srv.auth.unauthorized":
       "Sesi tidak ditemukan atau sudah berakhir. Masuk dulu.",
     "srv.auth.forbidden":
@@ -166,6 +171,12 @@ export const serverErrorDict = {
       "Order {status} tidak bisa dibatalkan.",
     "srv.order.transition_invalid":
       "Transisi {from} -> {to} tidak diizinkan.",
+    "srv.order.transition_forbidden_role":
+      "Peranmu tidak berhak mengubah order ke status {to}.",
+    "srv.order.distance_unreasonable":
+      "Jarak perjalanan tidak masuk akal untuk titik jemput dan tujuan ini. Periksa lagi titik jemput/tujuan, lalu coba lagi.",
+    "srv.order.idempotency_key_invalid":
+      "idempotency_key wajib berupa UUID yang valid.",
     "srv.order.version_conflict":
       "Versi order sudah berubah (coba lagi dengan version terbaru).",
     "srv.order.version_conflict_send":
@@ -747,6 +758,11 @@ export const serverErrorDict = {
     "srv.auth.email_or_phone_taken":
       "This email or phone number is already registered.",
     "srv.auth.invalid_credentials": "Incorrect email or password.",
+    "srv.auth.password_too_long": "Password must be at most 128 characters.",
+    "srv.auth.too_many_login_attempts":
+      "Too many failed sign-in attempts. Please try again in {minutes} minutes.",
+    "srv.auth.google_link_conflict":
+      "This email is already registered with another sign-in method. Sign in with your phone number or password, then link Google in Account Security.",
     "srv.auth.unauthorized":
       "Session not found or expired. Please sign in.",
     "srv.auth.forbidden":
@@ -865,6 +881,12 @@ export const serverErrorDict = {
       "Order with status {status} cannot be cancelled.",
     "srv.order.transition_invalid":
       "Transition {from} -> {to} is not allowed.",
+    "srv.order.transition_forbidden_role":
+      "Your role can't move this order to status {to}.",
+    "srv.order.distance_unreasonable":
+      "The trip distance doesn't make sense for this pickup and destination. Check the pickup/destination points, then try again.",
+    "srv.order.idempotency_key_invalid":
+      "idempotency_key must be a valid UUID.",
     "srv.order.version_conflict":
       "Order version has changed (try again with the latest version).",
     "srv.order.version_conflict_send":

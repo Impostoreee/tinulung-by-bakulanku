@@ -251,3 +251,7 @@ html[data-theme="dark"] .dm-status--rejected { background: rgba(220, 38, 38, .22
 .prx-filter { font-size: .8125rem; font-weight: 600; letter-spacing: -.01em; }
 .prx-detail-meta { font-size: .875rem; font-weight: 500; line-height: 1.45; }
 .prx-detail-terms li { font-size: .875rem; line-height: 1.55; }
+
+/* Kartu saldo dashboard: teks muat/gagal (bukan angka) lebih kecil
+   dari nominal besar .wallet-balance (Paket A #7). */
+.wallet-balance--text { font-size: 1.15rem; font-weight: 700; }

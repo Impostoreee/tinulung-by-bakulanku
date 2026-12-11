@@ -4,6 +4,7 @@ import Link from "next/link";
 import { SERVICES, totalFare, rupiah, APP_FEE } from "../lib/fares";
 import { PROMOS, findPromo, promoAppliesToService, promoMeetsMinOrder, calculateDiscount, SERVICE_KEY_TO_LABEL } from "../lib/promos";
 import { pickBestMerchantPromo } from "../lib/tinulung-merchant-promo";
+import { idempotencyKeyForIntent } from "../lib/tinulung-order-guard";
 import { routeVia, locateMe, locatePrecise, readPrecisePickup } from "../lib/tomtom";
 import { apiFetch, fetchMySession, formatDateTime } from "../lib/tinulung-api";
 import { getSession } from "../lib/dashboard";
@@ -107,6 +108,7 @@ const FRIENDLY_ERROR_KEYS = {
   PROMO_NOT_AVAILABLE: "order.err.promoNotAvailable",
   INVALID_PROMO: "order.err.invalidPromo",
   PROMO_UNAVAILABLE: "order.err.merchantPromoUnavailable",
+  DISTANCE_UNREASONABLE: "order.err.distanceUnreasonable",
 };
 function friendlyError(result, t) {
   const code = result?.data?.code || result?.data?.error || null;
@@ -514,6 +516,16 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   const [sessionKnown, setSessionKnown] = useState(null); // true/false/null(belum dicek)
   const [sessionUser, setSessionUser] = useState(null);
   const [scheduledOrder, setScheduledOrder] = useState(null);
+  // Idempotency (Paket B #4): satu UUID per niat order, tetap sama
+  // selama sidik jari niat tidak berubah (termasuk sesudah dispatch
+  // gagal / respons hilang), baru bila rute/layanan/isi berubah
+  // berarti. createdOrder mengunci tombol Pesan sesudah order
+  // tercipta — form pesan ulang tidak ditampilkan lagi, yang tampil
+  // keadaan order yang sudah ada (panel di bawah).
+  const idemRef = useRef(null);
+  const submitLockRef = useRef(false);
+  const [createdOrder, setCreatedOrder] = useState(null);
+  const [retryingDispatch, setRetryingDispatch] = useState(false);
   // Alamat tersimpan untuk saran langkah 1 (hanya bila ada sesi).
   const [savedPlaces, setSavedPlaces] = useState([]);
 
@@ -1142,11 +1154,21 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   const promoCheckFailed = Boolean(promoCheck?.error);
 
   async function submitOrder() {
+    // Kunci sinkron (Paket B #4): ketuk dua kali sebelum state
+    // submitting sempat render tidak boleh mengirim dua POST.
+    // Sesudah order tercipta (createdOrder) tombol tetap terkunci
+    // walau dispatch gagal — tidak ada form pesan ulang.
+    if (submitLockRef.current || createdOrder) return;
     const problem = validateStep4();
     if (problem) {
       setErr(problem);
       return;
     }
+    submitLockRef.current = true;
+    const finish = () => {
+      submitLockRef.current = false;
+      setSubmitting(false);
+    };
     setErr("");
     setSubmitting(true);
     const isScheduled = when === "scheduled" && schedDt;
@@ -1197,9 +1219,29 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
       // ditolak dan TIDAK dibuat (409/503 + pesan wajar).
       promo_id: promoAppliesNow ? promoId : null,
     };
+    // Sidik jari niat (Paket B #4): rute/layanan/isi yang berarti.
+    // distance_km/duration_min sengaja di luar — hitung ulang rute
+    // yang bergetar sedikit bukan niat baru. Sidik jari sama ->
+    // kunci sama -> server mengembalikan order yang sama (Saldo
+    // tidak terpotong dua kali); berubah -> UUID baru.
+    const fingerprint = JSON.stringify({
+      ...body,
+      distance_km: undefined,
+      duration_min: undefined,
+    });
+    const intent = idempotencyKeyForIntent(idemRef.current, fingerprint, () =>
+      typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+            const r = (Math.random() * 16) | 0;
+            return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+          }),
+    );
+    idemRef.current = intent;
+    body.idempotency_key = intent.key;
     const res = await apiFetch("/orders", { method: "POST", body });
     if (!res.ok) {
-      setSubmitting(false);
+      finish();
       if (res.status === 401) {
         // Sesi habis / belum masuk: isian tetap tersimpan di state,
         // pelanggan masuk dulu lalu menekan "Pesan sekarang" lagi.
@@ -1220,16 +1262,24 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     }
     const orderId = res.data?.order?.id;
     if (!orderId) {
-      setSubmitting(false);
+      finish();
       setErr(t("order.orderFailed"));
       return;
     }
+    // Order SUDAH tercipta di server (termasuk replay idempotency):
+    // kunci form pesan ulang mulai titik ini (Paket B #4).
+    setCreatedOrder({
+      id: orderId,
+      serviceLabel: `${svc.name} — ${svc.variant}`,
+      total: res.data?.order?.total_fare ?? null,
+      dispatchFailed: false,
+    });
     if (isScheduled) {
       // Order TERJADWAL: dibuat berstatus SCHEDULED, JANGAN panggil
       // dispatch — driver baru dicari mendekati jadwalnya. Tampilkan
       // panel konfirmasi di tempat. Total memakai total_fare server
       // (sudah setelah diskon bila voucher dipakai).
-      setSubmitting(false);
+      finish();
       setScheduledOrder({
         id: orderId,
         when: schedDt.toISOString(),
@@ -1243,13 +1293,38 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     // warung READY (backend juga menggerbang dispatch). Langsung ke
     // Aktivitas seperti order biasa; tahap warung tampil di sana.
     if (svcId === "tfood") {
-      setSubmitting(false);
+      finish();
       window.location.href = "/dashboard/aktivitas";
       return;
     }
     // Order biasa: cari driver, lalu arahkan ke layar tunggu SEARCHING.
     const disp = await apiFetch("/dispatch", { method: "POST", body: { order_id: orderId } });
-    setSubmitting(false);
+    finish();
+    if (!disp.ok) {
+      // Dispatch gagal TAPI order sudah tercipta (Saldo sudah
+      // terpotong bila bayar Saldo): tampilkan panel keadaan order
+      // itu — BUKAN form pesan ulang (Paket B #4). Pelanggan bisa
+      // mencoba dispatch lagi untuk order yang sama atau membuka
+      // Aktivitas; order tidak pernah dibuat dua kali.
+      setCreatedOrder((prev) =>
+        prev && prev.id === orderId ? { ...prev, dispatchFailed: true } : prev,
+      );
+      setErr(`${friendlyError(disp, t)}${t("order.dispatchFailedSuffix")}`);
+      return;
+    }
+    window.location.href = "/dashboard/aktivitas";
+  }
+
+  // Coba dispatch lagi untuk order yang SUDAH tercipta (panel
+  // createdOrder) — tidak membuat order baru.
+  async function retryDispatch() {
+    if (!createdOrder?.id || retryingDispatch) return;
+    setRetryingDispatch(true);
+    const disp = await apiFetch("/dispatch", {
+      method: "POST",
+      body: { order_id: createdOrder.id },
+    });
+    setRetryingDispatch(false);
     if (!disp.ok) {
       setErr(`${friendlyError(disp, t)}${t("order.dispatchFailedSuffix")}`);
       return;
@@ -1346,6 +1421,40 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   const accountName = sessionUser?.name || sessionUser?.email || t("order.accountFallback");
   const selectedUnavailable = svc.comingSoon || (svc.maxDistanceKm != null && km > svc.maxDistanceKm);
 
+  // Panel order sudah tercipta tapi dispatch gagal (Paket B #4):
+  // menggantikan form — pelanggan melihat keadaan ordernya dan
+  // jalan ke Aktivitas / coba cari driver lagi, bukan tombol Pesan
+  // yang membuat order kedua.
+  if (createdOrder?.dispatchFailed && !scheduledOrder) {
+    return (
+      <div className="order-nujek wz-sched-done">
+        <div className="sheet order-sheet">
+          <h2>{t("order.createdTitle")}</h2>
+          <p className="sheet-sub">{t("order.createdDispatchFailed")}</p>
+          <div className="qo-summary">
+            <p><strong>{createdOrder.serviceLabel}</strong></p>
+            <p>{t("order.sumPickup").replace("{value}", pickup)}</p>
+            <p>{t("order.sumDest").replace("{value}", dest)}</p>
+            {createdOrder.total != null && (
+              <p>{t("order.sumTotal").replace("{value}", rupiah(createdOrder.total))}</p>
+            )}
+            <p>{t("order.createdSearching")}</p>
+          </div>
+          {err && <p className="qo-error" role="alert">{err}</p>}
+          <button
+            type="button"
+            className="btn btn-order btn-block"
+            onClick={retryDispatch}
+            disabled={retryingDispatch}
+          >
+            {retryingDispatch ? t("order.submitting") : t("order.retryDispatch")}
+          </button>
+          <Link className="btn btn-ghost btn-block" href="/dashboard/aktivitas">{t("order.viewActivity")}</Link>
+        </div>
+      </div>
+    );
+  }
+
   // Panel konfirmasi order terjadwal (menggantikan form setelah sukses).
   if (scheduledOrder) {
     return (
@@ -1368,7 +1477,10 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             type="button"
             className="btn btn-ghost btn-block"
             onClick={() => {
+              // Niat baru: kunci idempotency + kunci form direset.
               setScheduledOrder(null);
+              setCreatedOrder(null);
+              idemRef.current = null;
               setStep(1);
             }}
           >
@@ -2254,7 +2366,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
               {t("order.orderBtnUnavailable").replace("{name}", svc.name)}
             </button>
           ) : (
-            <button type="button" className="btn btn-order qo-book-btn wz-book-btn" onClick={submitOrder} disabled={submitting}>
+            <button type="button" className="btn btn-order qo-book-btn wz-book-btn" onClick={submitOrder} disabled={submitting || !!createdOrder}>
               {/* Dua baris (Andrea 11 Des 18:54 WIB): baris utama
                   "Pesan <layanan> · Rp<total>", di bawahnya poin
                   dengan logo koin kecil. Poin 0 -> baris poin tidak

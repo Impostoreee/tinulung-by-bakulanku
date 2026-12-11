@@ -1,6 +1,17 @@
 // POST /api/tinulung/orders — buat order (pelanggan).
 // GET  /api/tinulung/orders?customer_id=&status=&page=&limit= — daftar order
 //      milik pelanggan (anti-IDOR: customer_id harus sama dengan id sesi).
+//
+// Paket B batch kritis (11 Des 2026):
+// #3 distance_km klien dicek kewajarannya terhadap garis lurus
+//    jemput -> stop(s) -> tujuan (lantai/plafon di
+//    app/lib/tinulung-order-guard.js); koordinat jemput/tujuan/stop
+//    memang sudah wajib valid, jadi tidak ada jalur "koordinat
+//    tidak lengkap lolos diam-diam" untuk order berbayar.
+// #4 idempotency_key (UUID per niat order, opsional untuk klien
+//    lama): kunci sama + pelanggan sama -> order yang sama
+//    dikembalikan (200, idempotent_replay: true), tanpa potongan
+//    Saldo kedua. Butuh migrasi 042 sebelum deploy.
 import {
   ok,
   fail,
@@ -32,6 +43,11 @@ import {
   claimMerchantPromoQuota,
 } from "../../../lib/tinulung-merchant-promo.js";
 import { notifyMerchantNewOrder } from "../../../lib/tinulung-push.js";
+import {
+  straightLineKm,
+  checkDistanceClaim,
+  isValidIdempotencyKey,
+} from "../../../lib/tinulung-order-guard.js";
 
 const PAYMENT_METHODS = ["Tunai", "QRIS", "Saldo"];
 
@@ -41,6 +57,51 @@ export async function POST(request) {
   if (auth.error) return auth.error;
   const { customer } = auth;
   const body = await readJson(request);
+
+  // Idempotency (Paket B #4): kunci terikat pelanggan sesi — kunci
+  // pelanggan lain tidak pernah mengembalikan order orang lain.
+  // Replay dicek SEBELUM validasi lain: niat yang sama harus
+  // mengembalikan order yang sudah tercipta apa adanya, walau
+  // keadaan berubah sejak itu (warung tutup, voucher habis, dsb.)
+  // dan walau dispatch sebelumnya gagal (order tetap SEARCHING).
+  // Order CANCELLED tidak menahan kunci (indeks parsial 042):
+  // sesudah batal, kunci yang sama boleh menjadi order baru.
+  const rawIdempotencyKey =
+    body.idempotency_key != null && String(body.idempotency_key).trim() !== ""
+      ? String(body.idempotency_key).trim()
+      : null;
+  if (rawIdempotencyKey != null && !isValidIdempotencyKey(rawIdempotencyKey)) {
+    return fail(
+      serverErr(lang, "srv.order.idempotency_key_invalid"),
+      400,
+      "INVALID_IDEMPOTENCY_KEY",
+    );
+  }
+  const idempotencyKey = rawIdempotencyKey;
+  const findIdempotentOrder = async () => {
+    if (!idempotencyKey) return null;
+    const { rows } = await query(
+      `SELECT * FROM tinulung_orders
+        WHERE customer_id = $1 AND idempotency_key = $2
+          AND status <> 'CANCELLED'
+        ORDER BY created_at DESC LIMIT 1`,
+      [customer.id, idempotencyKey],
+    );
+    return rows[0] ?? null;
+  };
+  if (idempotencyKey) {
+    try {
+      const existing = await findIdempotentOrder();
+      if (existing) {
+        return ok(
+          { order: serializeOrder(existing), idempotent_replay: true },
+          200,
+        );
+      }
+    } catch (err) {
+      return dbErrorResponse(err, lang);
+    }
+  }
 
   const serviceKey = resolveServiceKey(body.service_type, body.variant);
   if (!serviceKey) {
@@ -84,6 +145,26 @@ export async function POST(request) {
   const distanceKm = Number(body.distance_km);
   if (!Number.isFinite(distanceKm) || distanceKm <= 0) {
     return fail(serverErr(lang, "srv.order.invalid_distance"), 400, "INVALID_DISTANCE");
+  }
+  // Kewajaran jarak (Paket B #3): koordinat jemput/stop/tujuan di
+  // atas sudah wajib valid, jadi garis lurus selalu bisa dihitung —
+  // tidak ada order berbayar yang lolos tanpa koordinat. Klaim di
+  // bawah lantai min(0,85 x lurus, lurus - 0,5 km) atau di atas
+  // plafon max(2,5 x lurus, lurus + 3 km) ditolak; tarif tetap
+  // dari jarak klaim yang lolos. Rute server-side (TomTom dengan
+  // kunci server terpisah) adalah opsi penguat berikutnya — kunci
+  // TomTom klien TIDAK dipakai di server.
+  const straightKm = straightLineKm([
+    { lat: pickupLat, lng: pickupLng },
+    ...stops,
+    { lat: destLat, lng: destLng },
+  ]);
+  if (!checkDistanceClaim(distanceKm, straightKm).ok) {
+    return fail(
+      serverErr(lang, "srv.order.distance_unreasonable"),
+      400,
+      "DISTANCE_UNREASONABLE",
+    );
   }
   // Batas layanan baru (DIPUTUSKAN 10 Des 2026):
   // - T-Delivere Hemat (Same Day): maks jarak 15 km, maks berat 5 kg.
@@ -478,8 +559,8 @@ export async function POST(request) {
           merchant_food_total, merchant_commission_percent,
           merchant_commission_amount, merchant_net_amount,
           merchant_promo_id, merchant_discount_amount,
-          merchant_food_total_before_discount)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,1,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35)
+          merchant_food_total_before_discount, idempotency_key)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,1,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36)
        RETURNING *`,
       [
         customer.id,
@@ -527,6 +608,9 @@ export async function POST(request) {
         merchantPromo ? merchantPromo.id : null,
         isFood ? merchantDiscount : null,
         isFood ? foodTotalBeforeDiscount : null,
+        // Paket B #4 (migrasi 042): kunci idempotency niat ini,
+        // NULL untuk klien lama tanpa kunci.
+        idempotencyKey,
       ],
     );
     return rows[0];
@@ -628,8 +712,32 @@ export async function POST(request) {
       }).catch(() => {});
     }
     // Respons TANPA info driver/pendapatan (driver belum ditugaskan).
-    return ok({ order: serializeOrder(order) }, 201);
+    return ok({ order: serializeOrder(order), idempotent_replay: false }, 201);
   } catch (err) {
+    // Balapan idempotency (Paket B #4): dua POST kunci sama
+    // bersamaan — yang kalah kena unik 042, transaksinya rollback
+    // (potongan Saldo/voucher/kuota ikut batal, tidak dobel), lalu
+    // order pemenang dikembalikan apa adanya. Pelanggaran unik
+    // lain tetap error biasa.
+    if (
+      idempotencyKey &&
+      err &&
+      err.code === "23505" &&
+      String(err.constraint ?? "").includes("idempotency")
+    ) {
+      try {
+        const existing = await findIdempotentOrder();
+        if (existing) {
+          return ok(
+            { order: serializeOrder(existing), idempotent_replay: true },
+            200,
+          );
+        }
+      } catch {
+        // Jatuh ke dbErrorResponse di bawah.
+      }
+      return fail(serverErr(lang, "srv.order.changed_retry"), 409, "VERSION_CONFLICT");
+    }
     if (err && err.code === "INSUFFICIENT_BALANCE") {
       return fail(
         serverErr(lang, "srv.wallet.pay_insufficient", {

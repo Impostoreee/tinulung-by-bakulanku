@@ -5,8 +5,11 @@
 // iss, exp), lalu cari/buat user dari google_sub dan membuat sesi
 // cookie httpOnly. TIDAK PERNAH percaya payload JWT yang di-decode
 // klien tanpa verifikasi.
-// Akun Google yang emailnya sama dengan akun email yang sudah ada akan
-// ditautkan (google_sub menempel ke akun itu).
+// Akun Google yang emailnya sama dengan akun yang sudah ada hanya
+// ditautkan bila aman (audit #5): email Google wajib terverifikasi;
+// akun lama belum terverifikasi dinetralkan kredensialnya, dan akun
+// dengan nomor HP terverifikasi tidak digabung otomatis (409 —
+// masuk lewat OTP/kata sandi lalu tautkan di Keamanan Akun).
 import { ok, fail, readJson, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../lib/i18n/server";
 import { serverErr } from "../../../../lib/i18n/server-errors";
@@ -48,6 +51,13 @@ export async function POST(request) {
     });
     return attachSessionCookies(res, tokens);
   } catch (err) {
+    if (err && err.code === "GOOGLE_LINK_CONFLICT") {
+      return fail(
+        serverErr(lang, "srv.auth.google_link_conflict"),
+        409,
+        "GOOGLE_LINK_CONFLICT",
+      );
+    }
     return dbErrorResponse(err, lang);
   }
 }
