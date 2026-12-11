@@ -9,8 +9,11 @@ import { driverDict } from "../../lib/i18n/driver";
 // Pendapatan dashboard driver. Driver mengisi jumlah + rekening
 // bank; permintaan diproses admin (transfer bank manual di luar
 // aplikasi, lalu admin menandai dibayar — saldo terpotong saat itu).
-// Aturan: min Rp25.000, maks = saldo saat ini, hanya satu
-// permintaan aktif (REQUESTED) dalam satu waktu.
+// Aturan: min Rp25.000, maks = Dompet saat ini (dua kantong saldo,
+// 11 Des 2026: penarikan hanya dari Dompet — Saldo bonus tidak ikut
+// terhitung), hanya satu permintaan aktif (REQUESTED) dalam satu
+// waktu. Bisa ditarik = earnings.withdrawable (= wallet); fallback
+// balance_payable dari GET payouts bila earnings belum termuat.
 // API: GET/POST /drivers/me/payouts
 //
 // Tampilan gaya pratinjau (Paket B, 11 Des 2026): kartu saldo
@@ -61,7 +64,12 @@ export default function PayoutSection({ earnings = null, onNotify = null }) {
     load();
   }, [load]);
 
-  const balance = Number(data?.balance_payable) || 0;
+  const balance =
+    earnings?.withdrawable != null
+      ? Number(earnings.withdrawable) || 0
+      : earnings?.wallet != null
+        ? Number(earnings.wallet) || 0
+        : Number(data?.balance_payable) || 0;
   const min = Number(data?.payout_min) || 25000;
   const hasActive = Boolean(data?.has_active_request);
   const payouts = Array.isArray(data?.payouts) ? data.payouts : [];
@@ -149,6 +157,12 @@ export default function PayoutSection({ earnings = null, onNotify = null }) {
             >
               {formOpen ? td("drv.pay.cancel") : td("drv.pay.title")}
             </button>
+          </div>
+          <div className="drv2-pay-breakdown">
+            <p>
+              <span>{td("drv.pay.breakdownWallet", { amount: rupiah(balance) })}</span>
+            </p>
+            <p className="drv2-pay-breakdown-note">{td("drv.pay.bonusExcluded")}</p>
           </div>
           <p className="drv2-pay-note">{td("drv.pay.note", { min: rupiah(min) })}</p>
           {msg && <p className="drv2-pay-msg">{msg}</p>}

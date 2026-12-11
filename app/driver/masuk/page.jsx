@@ -6,6 +6,7 @@ import { apiFetch, setDriverSession } from "../../lib/tinulung-api";
 import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
 import OtpBoxes from "../../components/OtpBoxes";
+import DriverPromoBanner from "../DriverPromoBanner";
 
 // Masuk driver Tinulung — dua cara (11 Des 2026):
 //   1. OTP nomor HP lewat WhatsApp (migrasi 002) — cara utama.
@@ -168,6 +169,7 @@ export default function DriverMasuk() {
     <div className="drv2-page">
       <h1>{mode === "forgot" ? td("drv.login.resetTitle") : td("drv.login.title")}</h1>
       <p className="lead">{mode === "forgot" ? td("drv.login.resetLead") : td("drv.login.lead")}</p>
+      <DriverPromoBanner style={{ maxWidth: 560, margin: "0 0 1rem" }} />
       {mode !== "forgot" && (
         <div className="drv-seg" role="tablist" aria-label={td("drv.login.title")}>
           <button type="button" role="tab" aria-selected={mode === "otp"} className={"drv-seg-opt" + (mode === "otp" ? " active" : "")} onClick={() => switchMode("otp")}>

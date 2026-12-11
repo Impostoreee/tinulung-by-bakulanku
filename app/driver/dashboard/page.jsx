@@ -15,6 +15,7 @@ import DriverGoodsPriceBox from "../../components/DriverGoodsPriceBox";
 import DriverPushSettings from "../../components/DriverPushSettings";
 import DriverOnlineHeartbeat from "../../components/DriverOnlineHeartbeat";
 import PayoutSection from "./PayoutSection";
+import WalletSection from "./WalletSection";
 import TomTomMap from "../../components/TomTomMap";
 import QRCode from "qrcode";
 
@@ -169,7 +170,17 @@ function ratingText(value, lang) {
   return lang === "en" ? s : s.replace(".", ",");
 }
 
-function EarningsPanel({ earnings, earningsError, trips, td, lang, onBack, onNotify }) {
+function EarningsPanel({ earnings, earningsError, trips, td, lang, onBack, onNotify, onRefresh, focusTopUp = 0 }) {
+  // Dari tombol Top up di kartu tawaran: gulir ke bagian top up.
+  useEffect(() => {
+    if (!focusTopUp) return;
+    const t = setTimeout(() => {
+      document
+        .getElementById("drv-topup")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 80);
+    return () => clearTimeout(t);
+  }, [focusTopUp]);
   const [mode, setMode] = useState("week"); // "day" | "week" | "month"
   const locale = lang === "en" ? "en-US" : "id-ID";
   const periodLabel = new Intl.DateTimeFormat(locale, {
@@ -348,6 +359,10 @@ function EarningsPanel({ earnings, earningsError, trips, td, lang, onBack, onNot
             jadi driver tetap bisa meminta penarikan walau ringkasan
             ledger earnings gagal dimuat. Grid ringkasannya memakai
             earnings bila ada. */}
+        {/* Dua kantong saldo + top up Dompet (11 Des 2026), di luar
+            blok earnings supaya top up tetap terjangkau walau
+            ringkasan earnings gagal dimuat (angka kantong "—"). */}
+        <WalletSection earnings={earnings} onNotify={onNotify} onChanged={onRefresh} />
         <PayoutSection earnings={earnings} onNotify={onNotify} />
 
         <h3 className="drv2-earn-h3 drv2-earn-recent-title">{td("drv.dash.tripsTitle")}</h3>
@@ -513,6 +528,7 @@ export default function DriverDashboard() {
   const [loading, setLoading] = useState(false);
   const [apiDown, setApiDown] = useState(false);
   const [tab, setTab] = useState("beranda"); // "beranda" (peta) | "pendapatan" | "pesan" | "akun"
+  const [topUpFocus, setTopUpFocus] = useState(0); // nonce gulir ke top up Pendapatan
   const [mapDark, setMapDark] = useState(false);
   // Tab Pesan: daftar percakapan driver–penumpang (GET /drivers/me/chats)
   // + percakapan yang sedang dibuka (OrderChat untuk order itu).
@@ -893,7 +909,15 @@ export default function DriverDashboard() {
         // dikerjakan paket server.
         showBubble(td("drv.trip.arrivedBubble"));
       } else if (nextStatus === "COMPLETED") {
-        setCompletedOrder({ ...activeOrder, status: "COMPLETED" });
+        // Respons complete mungkin membawa cash_commission (potongan
+        // Tunai dari Saldo bonus/Dompet) — simpan untuk ringkasan.
+        const cashCommission =
+          r.data?.cash_commission || r.data?.order?.cash_commission || null;
+        setCompletedOrder({
+          ...activeOrder,
+          status: "COMPLETED",
+          cash_commission: cashCommission,
+        });
       } else {
         showBubble(td("drv.dash.statusChanged", { status: statusLabel(nextStatus, lang) }));
       }
@@ -1295,12 +1319,16 @@ export default function DriverDashboard() {
             onRespond={() => loadAll(driver.id)}
             onBubble={showBubble}
             onVisibleHeight={setSheetVisible}
+            onTopUp={() => {
+              setTab("pendapatan");
+              setTopUpFocus((n) => n + 1);
+            }}
             suppressed={Boolean(sheetOrder)}
           />
 
           {sheetOrder && (
             <DriverSheet
-              peekHeight={sheetStatus === "COMPLETED" ? 196 : 156}
+              peekHeight={sheetStatus === "COMPLETED" ? 228 : 156}
               onVisibleHeight={setSheetVisible}
               ariaLabel={td("drv.trip.sheetLabel")}
               forceFullKey={sheetFullKey}
@@ -1335,6 +1363,34 @@ export default function DriverDashboard() {
                 <>
                   <p className="drv2-share-label">{td("drv.offer.yourShare")}</p>
                   <p className="drv2-share-amount">{sheetShare != null ? rupiah(sheetShare) : "—"}</p>
+                  {(() => {
+                    // Potongan pada ringkasan selesai: Tunai diambil
+                    // dari Saldo bonus dulu baru Dompet
+                    // (cash_commission dari respons complete);
+                    // Saldo/QRIS sudah termasuk pembayaran pelanggan.
+                    const cc = sheetOrder.cash_commission;
+                    const pay = String(sheetOrder.payment_method || "").trim().toLowerCase();
+                    let text = null;
+                    if (cc && Number(cc.amount) > 0) {
+                      const fromBonus = Number(cc.from_bonus) || 0;
+                      const fromWallet = Number(cc.from_wallet) || 0;
+                      text =
+                        fromBonus > 0 && fromWallet > 0
+                          ? td("drv.trip.cashCommissionBoth", {
+                              amount: rupiah(cc.amount),
+                              bonus: rupiah(fromBonus),
+                              wallet: rupiah(fromWallet),
+                            })
+                          : fromBonus > 0
+                            ? td("drv.trip.cashCommissionBonus", { amount: rupiah(cc.amount) })
+                            : fromWallet > 0
+                              ? td("drv.trip.cashCommissionWallet", { amount: rupiah(cc.amount) })
+                              : td("drv.trip.cashCommissionGeneric", { amount: rupiah(cc.amount) });
+                    } else if (pay === "saldo" || pay === "balance" || pay === "wallet" || pay === "qris") {
+                      text = td("drv.trip.prepaidCommission");
+                    }
+                    return text ? <p className="drv2-note drv2-commission-note">{text}</p> : null;
+                  })()}
                   <button type="button" className="drv2-btn-primary drv2-btn-block" onClick={() => setCompletedOrder(null)}>
                     {td("drv.trip.backHome")}
                   </button>
@@ -1528,6 +1584,8 @@ export default function DriverDashboard() {
           lang={lang}
           onBack={() => setTab("beranda")}
           onNotify={showBubble}
+          onRefresh={() => driver?.id && loadAll(driver.id)}
+          focusTopUp={topUpFocus}
         />
       ) : tab === "akun" ? (
         <div className="drv-earn drv2-panel">
@@ -1867,7 +1925,7 @@ export default function DriverDashboard() {
           ) : accountView === "help" ? (
             <>
               <p>{td("drv.account.helpLead")}</p>
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
                 <div className="drv-help-item" key={n}>
                   <button
                     type="button"

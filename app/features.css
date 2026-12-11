@@ -1893,3 +1893,39 @@ html.drv-locked .drv2-sheet-body { overscroll-behavior: contain; -webkit-overflo
 .drv2-doc-upload { margin-top: 12px; }
 .drv2-doc-upload .field { margin-bottom: 10px; }
 .drv2-doc-upload input[type="file"] { padding: 10px 14px; }
+
+/* ===== Saldo driver dua kantong (11 Des 2026) =====
+   Banner promo kuning krem (landing/masuk/daftar), potongan +
+   status saldo di kartu tawaran, Dompet/Saldo bonus + top up di
+   Pendapatan, rincian penarikan. Token .drv2 + Plus Jakarta Sans
+   dari .drv-home/.drv2-page dipakai ulang; banner membawa font
+   sendiri supaya sama di semua halaman driver. */
+.drv2-promo-banner { background: #fff6d8; border: 1.5px solid #f2d06b; border-radius: 18px; padding: 14px 16px; box-sizing: border-box; font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
+.drv2-promo-chip { display: inline-block; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; color: #8a5a00; background: rgba(232, 147, 12, .18); padding: 3px 9px; border-radius: 999px; }
+.drv2-promo-title { font-size: 16px; font-weight: 800; line-height: 1.4; color: #5c4300; margin: 8px 0 0; }
+.drv2-offer-balance { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 10px; font-size: 13px; font-weight: 700; color: var(--drv2-ink-soft); }
+.drv2-offer-balance-status { font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px; }
+.drv2-offer-balance-status.ok { background: rgba(31, 170, 85, .14); color: #0c7a3e; }
+.drv2-offer-balance-status.bad { background: rgba(229, 72, 77, .13); color: #b3262c; }
+.drv2-btn-accept.is-locked { background: #c3cedb; color: #5b6b80; opacity: 1; cursor: not-allowed; }
+.drv2-offer-topup { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: rgba(229, 72, 77, .08); }
+.drv2-offer-topup-btn { flex: 1; min-height: 44px; border: 0; border-radius: 999px; background: var(--drv2-grad); color: #fff; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; padding: 0 20px; }
+.drv2-commission-note { margin: 0 0 4px; font-weight: 700; }
+.drv2-pockets { display: flex; gap: 10px; }
+.drv2-pocket { flex: 1; min-width: 0; background: var(--drv2-surface); border-radius: 18px; padding: 14px; box-shadow: 0 6px 18px rgba(23, 48, 110, .07); display: flex; flex-direction: column; gap: 3px; }
+.drv2-pocket-head { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; }
+.drv2-pocket-name { font-size: 13px; font-weight: 800; color: var(--drv2-ink); }
+.drv2-pocket-badge { font-size: 10.5px; font-weight: 800; padding: 3px 8px; border-radius: 999px; }
+.drv2-pocket-badge.ok { background: rgba(31, 170, 85, .14); color: #0c7a3e; }
+.drv2-pocket-badge.warn { background: rgba(232, 147, 12, .16); color: #9a6206; }
+.drv2-pocket-amount { font-size: 21px; font-weight: 800; color: var(--drv2-ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.drv2-pocket-sub { font-size: 11.5px; font-weight: 600; color: var(--drv2-ink-soft); line-height: 1.4; }
+.drv2-topup { background: var(--drv2-surface); border-radius: 20px; padding: 16px; margin-top: 16px; box-shadow: 0 6px 18px rgba(23, 48, 110, .07); scroll-margin-top: 16px; }
+.drv2-topup .drv2-earn-h3 { margin-bottom: 4px; }
+.drv2-topup-lead { font-size: 13px; font-weight: 600; color: var(--drv2-ink-soft); margin: 0 0 12px; line-height: 1.5; }
+.drv2-topup-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 12px; }
+.drv2-topup-preset { min-height: 48px; border: 1.5px solid var(--drv2-line); border-radius: 14px; background: var(--drv2-surface-soft); color: var(--drv2-ink); font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; font-variant-numeric: tabular-nums; }
+.drv2-topup-preset.on { border-color: var(--drv2-blue); background: rgba(27, 155, 255, .12); color: var(--drv2-blue-dark); }
+.drv2-pay-breakdown { margin: 12px 2px 0; font-size: 13px; font-weight: 700; color: var(--drv2-ink); }
+.drv2-pay-breakdown p { margin: 2px 0; font-variant-numeric: tabular-nums; }
+.drv2-pay-breakdown-note { font-weight: 600; color: var(--drv2-ink-soft); }

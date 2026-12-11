@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { apiFetch, setDriverSession } from "../../lib/tinulung-api";
 import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
+import DriverPromoBanner from "../DriverPromoBanner";
 
 // Formulir pendaftaran driver. POST /api/tinulung/drivers.
 // Sukses → simpan sesi driver (id) di localStorage, lanjut ke /dokumen.
@@ -167,6 +168,7 @@ export default function DriverDaftar() {
     <div className="drv2-page">
       <h1>{td("drv.register.title")}</h1>
       <p className="lead">{td("drv.register.lead")}</p>
+      <DriverPromoBanner style={{ maxWidth: 560, margin: "0 0 1rem" }} />
       <form onSubmit={submit} className="card" style={{ maxWidth: 560 }}>
         <div className="field"><label>{td("drv.register.name")}</label><input value={form.name} onChange={(e) => set("name", e.target.value)} placeholder={td("drv.register.namePh")} /></div>
         <div className="field"><label>{td("drv.register.phone")}</label><input value={form.phone} onChange={(e) => { set("phone", e.target.value); if (otpVerified) { setOtpVerified(false); setOtpSent(false); setOtpCode(""); setOtpMsg(""); } }} placeholder="+62…" inputMode="tel" /><small style={{ color: "#5b6b8c" }}>{td("drv.register.phoneHint")}</small></div>

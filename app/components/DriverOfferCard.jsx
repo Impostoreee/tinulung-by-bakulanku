@@ -161,7 +161,7 @@ export function DriverSheet({ peekHeight = 200, onVisibleHeight, ariaLabel, forc
 // Rating customer hanya tampil bila payload tawaran membawanya
 // (customer_rating/rating_avg) — tidak dikarang. Nomor HP penumpang
 // tidak ditampilkan (hanya nama).
-export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, suppressed = false }) {
+export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, onTopUp, suppressed = false }) {
   const { lang } = useLanguage();
   const td = (key, vars) => {
     let s = driverDict[lang]?.[key] ?? driverDict.id[key] ?? key;
@@ -203,6 +203,32 @@ export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, 
       setOffers((list) => list.filter((o) => o.attempt_id !== offer.attempt_id));
       if (onBubble) onBubble(action === "ACCEPT" ? td("drv.offer.accepted") : td("drv.offer.rejected"));
       if (onRespond) onRespond(r.data);
+    } else if (
+      action === "ACCEPT" &&
+      (r.status === 402 ||
+        /INSUFFICIENT_DRIVER_BALANCE/i.test(
+          String(r.error || r.data?.code || r.data?.error || ""),
+        ))
+    ) {
+      // Saldo kurang (402): kunci Terima di kartu ini juga (detikan
+      // tetap jalan) dan tampilkan kekurangan persis dari server.
+      const d = r.data?.data || r.data || {};
+      const shortfall = Number(d.shortfall ?? offer.shortfall) || 0;
+      setOffers((list) =>
+        list.map((x) =>
+          x.attempt_id === offer.attempt_id
+            ? {
+                ...x,
+                can_accept: false,
+                shortfall,
+                driver_wallet: d.wallet ?? x.driver_wallet,
+                driver_bonus: d.bonus ?? x.driver_bonus,
+              }
+            : x,
+        ),
+      );
+      if (onBubble)
+        onBubble(td("drv.offer.insufficient", { amount: rupiah(shortfall) }));
     } else if (onBubble) {
       onBubble(
         r.error === "unavailable"
@@ -236,6 +262,15 @@ export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, 
   const minutesRaw = o.duration_min ?? o.eta_minutes;
   const minutes = minutesRaw != null && Number(minutesRaw) > 0 ? Math.round(Number(minutesRaw)) : null;
   const payLabel = paymentChipLabel(o.payment_method, td);
+  // Syarat saldo driver (11 Des 2026): potongan Tinulung + status
+  // Dompet+Saldo bonus cukup/tidak dari payload tawaran. Field lama
+  // tanpa can_accept = perilaku lama (Terima aktif).
+  const commission =
+    o.commission_due != null && Number.isFinite(Number(o.commission_due))
+      ? Number(o.commission_due)
+      : null;
+  const canAccept = o.can_accept !== false;
+  const shortfall = Number(o.shortfall) || 0;
   const kmText =
     o.distance_km != null
       ? td("drv.offer.distanceKm", {
@@ -244,7 +279,7 @@ export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, 
       : null;
 
   return (
-    <DriverSheet peekHeight={220} onVisibleHeight={onVisibleHeight} ariaLabel={td("drv.offer.sheetLabel")}>
+    <DriverSheet peekHeight={canAccept ? 248 : 316} onVisibleHeight={onVisibleHeight} ariaLabel={td("drv.offer.sheetLabel")}>
       <div className="drv2-offer-head">
         <span className="drv2-share-label">{td("drv.offer.yourShare")}</span>
         {rating != null && (
@@ -260,6 +295,16 @@ export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, 
         )}
       </div>
       <p className="drv2-share-amount">{share != null ? rupiah(share) : "—"}</p>
+      {commission != null && (
+        <p className="drv2-offer-balance">
+          <span>{td("drv.offer.commission", { amount: rupiah(commission) })}</span>
+          <span className={"drv2-offer-balance-status" + (canAccept ? " ok" : " bad")}>
+            {canAccept
+              ? td("drv.offer.balanceOk")
+              : td("drv.offer.insufficient", { amount: rupiah(shortfall) })}
+          </span>
+        </p>
+      )}
       <div className="drv2-timer" aria-hidden="true">
         <span style={{ width: `${barPct}%` }} />
       </div>
@@ -274,13 +319,21 @@ export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, 
         </button>
         <button
           type="button"
-          className="drv2-btn-accept"
-          disabled={busyId === o.attempt_id}
+          className={"drv2-btn-accept" + (canAccept ? "" : " is-locked")}
+          disabled={busyId === o.attempt_id || !canAccept}
+          aria-disabled={!canAccept}
           onClick={() => respond(o, "ACCEPT")}
         >
           {td("drv.offer.accept", { sec: secondsLeft })}
         </button>
       </div>
+      {!canAccept && (
+        <div className="drv2-offer-topup">
+          <button type="button" className="drv2-offer-topup-btn" onClick={() => onTopUp && onTopUp()}>
+            {td("drv.offer.topUp")}
+          </button>
+        </div>
+      )}
       <p className="drv2-customer">{o.customer_name || td("drv.chat.unknownPassenger")}</p>
       {o.food_order && (() => {
         const merchantName =
