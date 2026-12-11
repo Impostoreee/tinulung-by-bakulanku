@@ -8,10 +8,9 @@ import {
 } from "../../lib/tinulung-api";
 import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
-import FreshnessBadge from "../../components/FreshnessBadge";
 import OrderChat from "../../components/OrderChat";
 import SosButton from "../../components/SosButton";
-import DriverOfferCard from "../../components/DriverOfferCard";
+import DriverOfferCard, { DriverSheet, driverShareFor, paymentChipLabel } from "../../components/DriverOfferCard";
 import DriverGoodsPriceBox from "../../components/DriverGoodsPriceBox";
 import DriverPushSettings from "../../components/DriverPushSettings";
 import DriverOnlineHeartbeat from "../../components/DriverOnlineHeartbeat";
@@ -151,7 +150,25 @@ export default function DriverDashboard() {
   const [driverIdInput, setDriverIdInput] = useState("");
   const [online, setOnline] = useState(false);
   const [gps, setGps] = useState(null); // {lat, lng, bearing, updated_at, freshness}
-  const [gpsError, setGpsError] = useState("");
+  // Bubble toast driver (pratinjau 11 Des 2026): SATU posisi tetap —
+  // kecil, terpusat di antara tombol bulan dan target, sejajar baris
+  // tombol itu, mengikuti sheet tawaran/trip, hilang sendiri.
+  const [bubble, setBubble] = useState(null); // {text, key}
+  const bubbleTimerRef = useRef(null);
+  const showBubble = useCallback((text) => {
+    if (!text) return;
+    setBubble({ text, key: Date.now() });
+    if (bubbleTimerRef.current) clearTimeout(bubbleTimerRef.current);
+    bubbleTimerRef.current = setTimeout(() => setBubble(null), 3000);
+  }, []);
+  // Tinggi sheet tawaran/trip yang terlihat (px) — tombol bulan/
+  // target/SOS + bubble mengikuti angka ini.
+  const [sheetVisible, setSheetVisible] = useState(0);
+  const [sosOpen, setSosOpen] = useState(false);
+  const [sheetFullKey, setSheetFullKey] = useState(0);
+  // Ringkasan selesai: snapshot order saat transisi COMPLETED berhasil
+  // (order aktif hilang dari daftar setelah selesai).
+  const [completedOrder, setCompletedOrder] = useState(null);
   const [activeOrder, setActiveOrder] = useState(null);
   // Minta driver menelepon (ITEM 1): info telepon penumpang untuk trip
   // aktif — {customer_name, customer_phone, is_guest, call_requested,
@@ -164,7 +181,6 @@ export default function DriverDashboard() {
   const [earningsError, setEarningsError] = useState("");
   const [loading, setLoading] = useState(false);
   const [apiDown, setApiDown] = useState(false);
-  const [msg, setMsg] = useState("");
   const [tab, setTab] = useState("beranda"); // "beranda" (peta) | "pendapatan" | "pesan" | "akun"
   const [mapDark, setMapDark] = useState(false);
   // Tab Pesan: daftar percakapan driver–penumpang (GET /drivers/me/chats)
@@ -244,6 +260,11 @@ export default function DriverDashboard() {
     online &&
     activeOrder &&
     ["ASSIGNED", "ARRIVED", "IN_TRIP"].includes((activeOrder.status || "").toUpperCase());
+  // Trip berjalan (tanpa syarat ONLINE) — mengunci Go Offline.
+  const hasTrip = Boolean(
+    activeOrder &&
+    ["ASSIGNED", "ARRIVED", "IN_TRIP"].includes((activeOrder.status || "").toUpperCase()),
+  );
 
   useEffect(() => {
     const s = getDriverSession();
@@ -388,6 +409,21 @@ export default function DriverDashboard() {
 
   // Muat daftar Pesan sekali saat driver ada (untuk lencana belum dibaca
   // di menu bawah), dan muat ulang tiap kali tab Pesan dibuka.
+  // Bubble untuk keadaan yang dulu tampil di sheet bawah: layanan
+  // tidak terjangkau + GPS belum tersedia (sekali per sesi halaman).
+  const noGpsBubbleRef = useRef(false);
+  useEffect(() => {
+    if (apiDown) showBubble(td("drv.dash.apiDown"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [apiDown]);
+  useEffect(() => {
+    if (driver?.id && !loading && !gps && !noGpsBubbleRef.current) {
+      noGpsBubbleRef.current = true;
+      showBubble(td("drv.home.noGpsMap"));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [driver?.id, loading, gps]);
+
   useEffect(() => { if (driver?.id) loadChats(); }, [driver, loadChats]);
   useEffect(() => { if (tab === "pesan" && driver?.id) loadChats(); }, [tab, driver, loadChats]);
 
@@ -482,31 +518,35 @@ export default function DriverDashboard() {
   }
 
   async function refreshGps() {
-    setGpsError("");
     const pos = await readGeolocation();
-    if (!pos) { setGpsError(td("drv.dash.gpsError")); return; }
+    if (!pos) { showBubble(td("drv.dash.gpsError")); return; }
     const r = await postLocation(pos.coords.latitude, pos.coords.longitude, online, bearingFromFix(pos));
-    if (!r.ok) setMsg(td("drv.dash.gpsNotSent"));
+    if (!r.ok) showBubble(td("drv.dash.gpsNotSent"));
   }
 
   async function toggleOnline() {
     if (!driver?.id) return;
+    // Saat trip aktif driver tidak bisa Go Offline (pratinjau
+    // 11 Des 2026): ikon power tetap Online, ketukan hanya bubble.
+    if (hasTrip) {
+      showBubble(td("drv.home.finishTripFirst"));
+      return;
+    }
     const next = !online;
-    setGpsError("");
     const pos = await readGeolocation();
     if (!pos) {
-      setMsg(td("drv.dash.onlineNeedGps"));
+      showBubble(td("drv.dash.onlineNeedGps"));
       return;
     }
     const r = await postLocation(pos.coords.latitude, pos.coords.longitude, next, bearingFromFix(pos));
     if (!r.ok) {
-      setMsg(r.error === "unavailable"
+      showBubble(r.error === "unavailable"
         ? td("drv.dash.onlineFail")
         : td("drv.dash.onlineFailGeneric", { error: r.error }));
       return;
     }
     setOnline(next);
-    setMsg(next ? td("drv.dash.onlineOn") : td("drv.dash.onlineOff"));
+    showBubble(next ? td("drv.dash.onlineOn") : td("drv.dash.onlineOff"));
   }
 
   async function updateOrderStatus(nextStatus) {
@@ -517,10 +557,18 @@ export default function DriverDashboard() {
       body: { to_status: nextStatus, version: activeOrder.version },
     });
     if (r.ok) {
-      setMsg(td("drv.dash.statusChanged", { status: statusLabel(nextStatus, lang) }));
+      if (nextStatus === "ARRIVED") {
+        // Bubble saja di sisi driver; chat otomatis ke penumpang
+        // dikerjakan paket server.
+        showBubble(td("drv.trip.arrivedBubble"));
+      } else if (nextStatus === "COMPLETED") {
+        setCompletedOrder({ ...activeOrder, status: "COMPLETED" });
+      } else {
+        showBubble(td("drv.dash.statusChanged", { status: statusLabel(nextStatus, lang) }));
+      }
       loadAll(driver.id);
     } else {
-      setMsg(r.error === "unavailable" ? td("drv.dash.statusFail") : td("drv.dash.statusFailGeneric", { error: r.error }));
+      showBubble(r.error === "unavailable" ? td("drv.dash.statusFail") : td("drv.dash.statusFailGeneric", { error: r.error }));
     }
   }
 
@@ -802,6 +850,34 @@ export default function DriverDashboard() {
   const startLocked = activeOrder?.status === "ARRIVED" && activeNeedsPhotos && !activeHasPickup;
   const completeLocked = activeOrder?.status === "IN_TRIP" && activeNeedsPhotos && !activeHasDelivery;
 
+  // Sheet trip: order aktif, atau ringkasan order yang baru selesai.
+  const sheetOrder = completedOrder || activeOrder;
+  const sheetStatus = String(sheetOrder?.status || "").toUpperCase();
+  const sheetShare = sheetOrder ? driverShareFor(sheetOrder) : null;
+  const sheetPayLabel = sheetOrder ? paymentChipLabel(sheetOrder.payment_method, td) : null;
+  const sheetMinutesRaw = sheetOrder?.duration_min ?? sheetOrder?.eta_minutes;
+  const sheetMinutes =
+    sheetMinutesRaw != null && Number(sheetMinutesRaw) > 0 ? Math.round(Number(sheetMinutesRaw)) : null;
+  const stageTitle =
+    sheetStatus === "ASSIGNED" ? td("drv.trip.toPickup")
+    : sheetStatus === "ARRIVED" ? td("drv.trip.arrivedTitle")
+    : sheetStatus === "IN_TRIP" ? td("drv.trip.onTrip")
+    : sheetStatus === "COMPLETED" ? td("drv.trip.completedTitle")
+    : td("drv.trip.searchingTitle");
+  // Navigasi eksternal: ke jemput sebelum berangkat, ke tujuan saat
+  // mengantar. Koordinat dipakai bila ada, alamat bila tidak.
+  const navTarget =
+    sheetStatus === "IN_TRIP"
+      ? { lat: sheetOrder?.destination_lat, lng: sheetOrder?.destination_lng, addr: sheetOrder?.destination_address }
+      : { lat: sheetOrder?.pickup_lat, lng: sheetOrder?.pickup_lng, addr: sheetOrder?.pickup_address };
+  const navHref = sheetOrder
+    ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+        navTarget.lat != null && navTarget.lng != null
+          ? `${navTarget.lat},${navTarget.lng}`
+          : navTarget.addr || "",
+      )}`
+    : null;
+
   return (
     <div className="drv-home">
       {/* Heartbeat lokasi saat ONLINE tanpa trip (11 Des 2026): kirim
@@ -809,214 +885,309 @@ export default function DriverDashboard() {
           pelanggan setelah 5 menit. Return null, tanpa UI. */}
       <DriverOnlineHeartbeat driverId={driver?.id} />
       {tab === "beranda" ? (
-        <>
-          <div className="drv-map">
-            <TomTomMap pickup={driverPos} height="100%" dark={mapDark} />
-            <div className="drv-top">
-              <button type="button" className="drv-avatar" onClick={openAccount} aria-label={td("drv.account.title")}>
+        <div className="drv-map">
+          <TomTomMap pickup={driverPos} height="100%" dark={mapDark} />
+          <div className="drv2-top">
+            <button type="button" className="drv2-avatar-btn" onClick={openAccount} aria-label={td("drv.account.title")}>
+              <span className="drv2-avatar">
                 {facePhotoUrl ? <img src={facePhotoUrl} alt={profile?.name || td("drv.account.title")} /> : avatarInitial}
-              </button>
-              <button type="button" className={"drv-pill" + (online ? " on" : "")} onClick={toggleOnline}>
-                <span className="drv-dot" aria-hidden="true" />
-                {online ? td("drv.home.online") : td("drv.home.offline")}
-                <span aria-hidden="true">›</span>
-              </button>
-              <button
-                type="button"
-                className={"drv-power" + (online ? " on" : "")}
-                onClick={toggleOnline}
-                aria-label={online ? td("drv.home.online") : td("drv.home.offline")}
-              >
-                <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-                  <path d="M12 3v8" />
-                  <path d="M6.3 6.5a8 8 0 1 0 11.4 0" />
-                </svg>
-              </button>
-            </div>
-            <div className="drv-side">
-              <button
-                type="button"
-                className="drv-round"
-                onClick={() => setMapDark(!mapDark)}
-                aria-label={mapDark ? td("drv.home.mapLight") : td("drv.home.mapDark")}
-              >
-                {mapDark ? (
-                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="4" />
-                    <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-                  </svg>
-                ) : (
-                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z" />
-                  </svg>
-                )}
-              </button>
-              <button type="button" className="drv-round" onClick={refreshGps} aria-label={td("drv.home.recenter")}>
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                  <circle cx="12" cy="12" r="6.5" />
-                  <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" />
-                  <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-                </svg>
-              </button>
-              {/* Tombol SOS driver (Paket 2, 11 Des 2026): cermin tombol SOS
-                  merah pelanggan di DriverTracker — bulat merah di peta,
-                  menggulir ke SosButton di sheet bawah. SosButton yang
-                  sama dipakai pelanggan: minta konfirmasi dulu, lalu
-                  kirim GPS + order_id ke POST /api/tinulung/sos;
-                  identitas DRIVER diambil server dari sesi. */}
-              <button
-                type="button"
-                className="drv-round"
-                onClick={() => document.getElementById("drv-sos")?.scrollIntoView({ behavior: "smooth", block: "center" })}
-                aria-label={td("drv.home.sosBtn")}
-                title={td("drv.home.sosBtn")}
-                style={{ background: "#dc2626", color: "#fff", fontSize: "0.8rem", fontWeight: 800, letterSpacing: "0.02em" }}
-              >
-                SOS
-              </button>
-            </div>
-            {!gps && <p className="drv-map-note">{td("drv.home.noGpsMap")}</p>}
+              </span>
+            </button>
+            <button type="button" className="drv2-earn-chip" onClick={() => setTab("pendapatan")}>
+              {earnings ? (
+                <>
+                  <span className="drv2-earn-label">{td("drv.dash.today")}</span>
+                  <span className="drv2-earn-amount">{rupiah(earnings.earned_today ?? 0)}</span>
+                </>
+              ) : (
+                <span className="drv2-earn-label">{td("drv.home.todayUnknown")}</span>
+              )}
+            </button>
+            <button
+              type="button"
+              className={"drv2-power" + (online || hasTrip ? " on" : "")}
+              onClick={toggleOnline}
+              aria-label={online || hasTrip ? td("drv.home.online") : td("drv.home.offline")}
+              aria-pressed={online || hasTrip}
+            >
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+                <path d="M12 3v8" />
+                <path d="M6.3 6.5a8 8 0 1 0 11.4 0" />
+              </svg>
+              <span className="drv2-power-dot" aria-hidden="true" />
+            </button>
           </div>
-          <div className="drv-sheet">
-            {msg && <p className="drv-msg">{msg}</p>}
-            {loading && <p className="drv-msg">{td("drv.dash.loading")}</p>}
-            {apiDown && <p className="drv-msg">{td("drv.dash.apiDown")}</p>}
-            <DriverOfferCard onRespond={() => loadAll(driver.id)} />
-            {activeOrder ? (
-              <div className="drv-order">
-                <p><strong>{activeOrder.service_type || ""} · {activeOrder.variant || ""}</strong> — {statusLabel(activeOrder.status, lang)}</p>
-                <p>{activeOrder.pickup_address || ""} → {activeOrder.destination_address || ""}</p>
-                <p>{td("drv.dash.fareTotal")} {activeOrder.total_fare != null ? rupiah(activeOrder.total_fare) : "—"} · {td("drv.dash.payBy")} {activeOrder.payment_method || "—"}</p>
-                {/* Uang order T-Food Tunai (Batch D T Merchant):
-                    talangan bersih ke warung + tunai diterima dari
-                    pelanggan. Bersih dari merchant_net_amount bila
-                    payload meneruskannya, fallback 90% total makanan
-                    (komisi merchant 10%). Bagian driver tidak ada di
-                    payload order saat ini, jadi baris potongan hanya
-                    tampil bila payload kelak menyediakannya
-                    (driver_share/driver_amount). */}
-                {(() => {
-                  const pay = String(activeOrder.payment_method || "").trim().toLowerCase();
-                  const isCash = pay === "tunai" || pay === "cash";
-                  const foodTotal = Number(
-                    activeOrder.merchant_food_total ??
-                    activeOrder.food_total ??
-                    activeOrder.food_order?.total,
-                  );
-                  const isFood =
-                    String(activeOrder.service_type || "").toLowerCase().includes("food") ||
-                    activeOrder.food_order != null ||
-                    foodTotal > 0;
-                  if (!isCash || !isFood || !(foodTotal > 0)) return null;
-                  const pct = Number(activeOrder.merchant_commission_percent);
-                  const net = activeOrder.merchant_net_amount != null
-                    ? Number(activeOrder.merchant_net_amount)
-                    : foodTotal - Math.round((foodTotal * (Number.isFinite(pct) ? pct : 10)) / 100);
-                  const totalFare = Number(activeOrder.total_fare);
-                  const driverShareRaw = activeOrder.driver_share ?? activeOrder.driver_amount;
-                  const driverShare = driverShareRaw != null ? Number(driverShareRaw) : null;
-                  const deduction =
-                    driverShare != null && Number.isFinite(driverShare) && Number.isFinite(totalFare)
-                      ? totalFare - net - driverShare
-                      : null;
-                  return (
-                    <div style={{ margin: "0.5rem 0", padding: "0.75rem", border: "1px solid #f5d9a8", borderRadius: "12px", background: "#fff7e6" }}>
-                      <p style={{ margin: "0 0 0.35rem", fontWeight: 800, color: "#8a5a00" }}>{td("drv.dash.foodCashTitle")}</p>
-                      <p style={{ margin: "0.15rem 0", fontWeight: 700 }}>{td("drv.dash.foodAdvance", { amount: rupiah(net) })}</p>
-                      {Number.isFinite(totalFare) && (
-                        <p style={{ margin: "0.15rem 0", fontWeight: 700 }}>{td("drv.dash.foodCollect", { amount: rupiah(totalFare) })}</p>
-                      )}
-                      {deduction != null && deduction >= 0 && (
-                        <p style={{ margin: "0.15rem 0" }}>{td("drv.dash.foodDeduction", { amount: rupiah(deduction) })}</p>
-                      )}
-                      <p style={{ margin: "0.35rem 0 0", fontSize: "0.85rem", color: "#5b6b8c" }}>{td("drv.dash.foodCashNote")}</p>
-                    </div>
-                  );
-                })()}
-                {/* Telepon penumpang (ITEM 1): nomor HP penumpang +
-                    tombol tel: + penanda bila penumpang meminta
-                    ditelepon. Hanya tampil selama trip aktif; kunci
-                    drv.call.* ditambahkan ke driver.js setelah
-                    perubahan room Driver yang sedang berjalan di file
-                    itu selesai (lihat laporan). */}
-                {callActive && callInfo?.customer_phone && (
-                  <div style={{ margin: "0.5rem 0", padding: "0.75rem", border: "1px solid var(--line)", borderRadius: "12px", background: "var(--surface-muted, #f1f5f9)" }}>
-                    <p style={{ margin: "0 0 0.25rem", fontWeight: 700 }}>{td("drv.call.title")}</p>
-                    {callInfo.call_requested && (
-                      <p style={{ margin: "0 0 0.5rem", fontSize: "0.9rem", fontWeight: 700, color: "#274ba7" }}>{td("drv.call.requested")}</p>
-                    )}
-                    <p style={{ margin: "0 0 0.5rem", fontSize: "0.9rem" }}>
-                      {callInfo.customer_name || td("drv.chat.unknownPassenger")}
-                    </p>
-                    <a className="btn" href={`tel:${callInfo.customer_phone}`}>
-                      {td("drv.call.btn")} {callInfo.customer_phone}
-                    </a>
-                    <p style={{ margin: "0.5rem 0 0", fontSize: "0.8rem", color: "var(--muted, #64748b)" }}>{td("drv.call.hint")}</p>
-                  </div>
-                )}
-                <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", margin: "0.5rem 0" }}>
-                  {activeOrder.status === "ASSIGNED" && <button className="btn" onClick={() => updateOrderStatus("ARRIVED")}>{td("drv.dash.arrived")}</button>}
-                  {activeOrder.status === "ARRIVED" && <button className="btn" disabled={startLocked} style={startLocked ? { opacity: 0.5 } : undefined} onClick={() => updateOrderStatus("IN_TRIP")}>{orderIsPassenger(activeOrder.service_type) ? td("drv.dash.withPassenger") : td("drv.dash.startTrip")}</button>}
-                  {activeOrder.status === "IN_TRIP" && <button className="btn" disabled={completeLocked} style={completeLocked ? { opacity: 0.5 } : undefined} onClick={() => updateOrderStatus("COMPLETED")}>{td("drv.dash.completeTrip")}</button>}
-                </div>
-                {startLocked && <p style={{ margin: "0.5rem 0 0", fontSize: "0.9rem" }}>{td("drv.dash.photoNeedPickup")}</p>}
-                {completeLocked && <p style={{ margin: "0.5rem 0 0", fontSize: "0.9rem" }}>{td("drv.dash.photoNeedDelivery")}</p>}
-                {activeNeedsPhotos && <OrderPhotoBox order={activeOrder} onUploaded={() => loadAll(driver.id)} td={td} />}
-                {activeOrder && (activeOrder.service_type === "T-Mart" || activeOrder.service_type === "T-Shop") && <DriverGoodsPriceBox order={activeOrder} onSaved={() => loadAll(driver.id)} />}
-                {["ASSIGNED", "ARRIVED", "IN_TRIP"].includes((activeOrder.status || "").toUpperCase()) && (
-                  <div style={{ marginTop: "1rem" }}>
-                    <OrderChat orderId={activeOrder.id} role="driver" />
-                  </div>
-                )}
-                {/* SOS driver saat trip (Paket 2): komponen yang sama
-                    seperti pelanggan — konfirmasi dulu, lalu kirim GPS
-                    driver + order_id ke POST /api/tinulung/sos. */}
-                <div id="drv-sos" style={{ marginTop: "1rem" }}>
-                  <SosButton orderId={activeOrder.id} role="driver" lat={gps?.lat ?? null} lon={gps?.lng ?? null} />
-                </div>
-              </div>
+
+          {/* Tombol melayang mengikuti sheet tawaran/trip: bulan kiri
+              bawah; kanan bawah kolom SOS segitiga di atas target. */}
+          <button
+            type="button"
+            className={"drv2-round drv2-moon" + (mapDark ? " active" : "")}
+            style={{ bottom: sheetVisible + 12 }}
+            onClick={() => setMapDark(!mapDark)}
+            aria-label={mapDark ? td("drv.home.mapLight") : td("drv.home.mapDark")}
+          >
+            {mapDark ? (
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+              </svg>
             ) : (
-              <div className="drv-status">
-                <p><strong>{online ? td("drv.dash.onlineText") : td("drv.dash.offlineText")}</strong></p>
-                {online && <p>{td("drv.home.searching")}</p>}
-                {profile && (profile.vehicle_brand || profile.vehicle_plate) && (
-                  <p>
-                    {td("drv.dash.vehicle")}: {profile.vehicle_brand || "—"}
-                    {profile.vehicle_plate ? ` · ${td("drv.dash.plate")} ${profile.vehicle_plate}` : ""}
-                    {profile.vehicle_category === "comfort" ? ` · ${td("drv.dash.comfortTag")}` : ""}
-                    {profile.vehicle_category === "xl" ? ` · ${td("drv.dash.xlTag")}` : ""}
-                  </p>
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z" />
+              </svg>
+            )}
+          </button>
+          <div className="drv2-right-col" style={{ bottom: sheetVisible + 12 }}>
+            <button
+              type="button"
+              className="drv2-sos-tri"
+              onClick={() => setSosOpen(true)}
+              aria-label={td("drv.home.sosBtn")}
+              title={td("drv.home.sosBtn")}
+            >
+              <svg viewBox="0 0 56 50" width="54" height="50" aria-hidden="true">
+                <path d="M28 4 52 46H4Z" fill="#e5484d" stroke="#fff" strokeWidth="2.6" strokeLinejoin="round" />
+                <text x="28" y="40" textAnchor="middle" fill="#fff" fontSize="13.5" fontWeight="800" letterSpacing="0.04em">SOS</text>
+              </svg>
+            </button>
+            <button type="button" className="drv2-round" onClick={refreshGps} aria-label={td("drv.home.recenter")}>
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="6.5" />
+                <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" />
+                <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+              </svg>
+            </button>
+          </div>
+
+          <DriverOfferCard
+            onRespond={() => loadAll(driver.id)}
+            onBubble={showBubble}
+            onVisibleHeight={setSheetVisible}
+            suppressed={Boolean(sheetOrder)}
+          />
+
+          {sheetOrder && (
+            <DriverSheet
+              peekHeight={sheetStatus === "COMPLETED" ? 196 : 156}
+              onVisibleHeight={setSheetVisible}
+              ariaLabel={td("drv.trip.sheetLabel")}
+              forceFullKey={sheetFullKey}
+            >
+              <h2 className="drv2-stage-title">{stageTitle}</h2>
+              {sheetStatus === "ASSIGNED" && (
+                <button type="button" className="drv2-btn-primary drv2-btn-block" onClick={() => updateOrderStatus("ARRIVED")}>
+                  {td("drv.trip.arrivedBtn")}
+                </button>
+              )}
+              {sheetStatus === "ARRIVED" && (
+                <button
+                  type="button"
+                  className="drv2-btn-primary drv2-btn-block"
+                  disabled={startLocked}
+                  onClick={() => updateOrderStatus("IN_TRIP")}
+                >
+                  {orderIsPassenger(sheetOrder.service_type) ? td("drv.dash.withPassenger") : td("drv.trip.startBtn")}
+                </button>
+              )}
+              {sheetStatus === "IN_TRIP" && (
+                <button
+                  type="button"
+                  className="drv2-btn-primary drv2-btn-block"
+                  disabled={completeLocked}
+                  onClick={() => updateOrderStatus("COMPLETED")}
+                >
+                  {td("drv.dash.completeTrip")}
+                </button>
+              )}
+              {sheetStatus === "COMPLETED" && (
+                <>
+                  <p className="drv2-share-label">{td("drv.offer.yourShare")}</p>
+                  <p className="drv2-share-amount">{sheetShare != null ? rupiah(sheetShare) : "—"}</p>
+                  <button type="button" className="drv2-btn-primary drv2-btn-block" onClick={() => setCompletedOrder(null)}>
+                    {td("drv.trip.backHome")}
+                  </button>
+                </>
+              )}
+              {startLocked && <p className="drv2-note">{td("drv.dash.photoNeedPickup")}</p>}
+              {completeLocked && <p className="drv2-note">{td("drv.dash.photoNeedDelivery")}</p>}
+
+              <div className="drv2-customer-row">
+                <span className="drv2-customer-avatar" aria-hidden="true">
+                  {((sheetOrder.customer_name || "P").trim().charAt(0) || "P").toUpperCase()}
+                </span>
+                <span className="drv2-customer-name">
+                  {sheetOrder.customer_name || td("drv.chat.unknownPassenger")}
+                </span>
+                {["ASSIGNED", "ARRIVED", "IN_TRIP"].includes(sheetStatus) && (
+                  <button
+                    type="button"
+                    className="drv2-chat-pill"
+                    onClick={() => {
+                      setSheetFullKey((k) => k + 1);
+                      setTimeout(() => {
+                        document.getElementById("drv-trip-chat")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                      }, 360);
+                    }}
+                  >
+                    {td("drv.trip.chat")}
+                  </button>
                 )}
-                {earnings && (
-                  <p>{td("drv.dash.today")}: <strong>{rupiah(earnings.earned_today ?? 0)}</strong> · {(earnings.trips_today ?? 0) === 1 ? td("drv.dash.tripOne", { n: earnings.trips_today ?? 0 }) : td("drv.dash.tripMany", { n: earnings.trips_today ?? 0 })}</p>
-                )}
-                {gps ? (
-                  <p style={{ fontSize: "0.9rem" }}>
-                    {gps.lat.toFixed(5)}, {gps.lng.toFixed(5)}
-                    {gps.bearing != null && ` · ${td("drv.dash.gpsBearing", { deg: Math.round(gps.bearing) })}`}{" "}
-                    <FreshnessBadge updatedAt={gps.updated_at} serverFreshness={gps.freshness} />
-                  </p>
-                ) : (
-                  <p>{td("drv.dash.gpsNone")}</p>
-                )}
-                {gpsError && <p>{gpsError}</p>}
-                <p style={{ display: "flex", gap: "0.75rem", alignItems: "center", flexWrap: "wrap" }}>
-                  <button type="button" className="btn btn-ghost" onClick={refreshGps}>{td("drv.dash.refreshGps")}</button>
-                  <Link href="/dokumen">{td("drv.dash.checkDocs")}</Link>
-                </p>
-                {tripActive && (
-                  <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{td("drv.dash.gpsAuto")}</p>
-                )}
-                {/* SOS driver tanpa trip (Paket 2): darurat bisa terjadi
-                    saat menunggu order — order_id null, GPS driver tetap
-                    terkirim ke POST /api/tinulung/sos. */}
-                <div id="drv-sos" style={{ marginTop: "1rem" }}>
-                  <SosButton orderId={null} role="driver" lat={gps?.lat ?? null} lon={gps?.lng ?? null} />
+              </div>
+
+              <div className="drv2-route">
+                <div className="drv2-route-row">
+                  <span className="drv2-dot-pickup" aria-hidden="true" />
+                  <div>
+                    <span className="drv2-route-label">{td("drv.offer.pickup")}</span>
+                    <span className="drv2-route-addr">{sheetOrder.pickup_address || "—"}</span>
+                  </div>
+                </div>
+                {Array.isArray(sheetOrder.stops) &&
+                  sheetOrder.stops.map((st, i) => (
+                    <div className="drv2-route-row" key={i}>
+                      <span className="drv2-dot-stop" aria-hidden="true" />
+                      <div>
+                        <span className="drv2-route-label">{td("drv.offer.stop", { n: i + 1 })}</span>
+                        <span className="drv2-route-addr">{st.address || "—"}</span>
+                      </div>
+                    </div>
+                  ))}
+                <div className="drv2-route-row">
+                  <span className="drv2-pin-dest" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
+                      <path d="M12 22s7.5-6.1 7.5-12A7.5 7.5 0 1 0 4.5 10C4.5 15.9 12 22 12 22Zm0-9.5a2.8 2.8 0 1 1 0-5.6 2.8 2.8 0 0 1 0 5.6Z" />
+                    </svg>
+                  </span>
+                  <div>
+                    <span className="drv2-route-label">{td("drv.offer.destination")}</span>
+                    <span className="drv2-route-addr">{sheetOrder.destination_address || "—"}</span>
+                  </div>
                 </div>
               </div>
-            )}
-          </div>
-        </>
+
+              <div className="drv2-chips">
+                {(sheetOrder.service_type || sheetOrder.variant) && (
+                  <span className="drv2-chip">{[sheetOrder.service_type, sheetOrder.variant].filter(Boolean).join(" · ")}</span>
+                )}
+                {sheetOrder.distance_km != null && (
+                  <span className="drv2-chip">
+                    {td("drv.offer.distanceKm", {
+                      km: lang === "en" ? String(sheetOrder.distance_km) : String(sheetOrder.distance_km).replace(".", ","),
+                    })}
+                  </span>
+                )}
+                {sheetMinutes != null && <span className="drv2-chip">{td("drv.offer.minutes", { n: sheetMinutes })}</span>}
+                {sheetPayLabel && <span className="drv2-chip drv2-chip-pay">{sheetPayLabel}</span>}
+              </div>
+
+              <div className="drv2-fare-rows">
+                <p>
+                  <span>{td("drv.trip.totalFare")}</span>
+                  <strong>{sheetOrder.total_fare != null ? rupiah(sheetOrder.total_fare) : "—"}</strong>
+                </p>
+                {sheetStatus !== "COMPLETED" && sheetShare != null && (
+                  <p>
+                    <span>{td("drv.trip.yourShare")}</span>
+                    <strong>{rupiah(sheetShare)}</strong>
+                  </p>
+                )}
+              </div>
+
+              {["ASSIGNED", "ARRIVED", "IN_TRIP"].includes(sheetStatus) && navHref && (
+                <a className="drv2-btn-navy drv2-btn-block" href={navHref} target="_blank" rel="noreferrer">
+                  {td("drv.trip.navigation")}
+                </a>
+              )}
+
+              {/* Uang order T-Food Tunai (Batch D T Merchant): talangan
+                  bersih ke warung + tunai diterima dari pelanggan. */}
+              {(() => {
+                const pay = String(sheetOrder.payment_method || "").trim().toLowerCase();
+                const isCash = pay === "tunai" || pay === "cash";
+                const foodTotal = Number(
+                  sheetOrder.merchant_food_total ??
+                  sheetOrder.food_total ??
+                  sheetOrder.food_order?.total,
+                );
+                const isFood =
+                  String(sheetOrder.service_type || "").toLowerCase().includes("food") ||
+                  sheetOrder.food_order != null ||
+                  foodTotal > 0;
+                if (!isCash || !isFood || !(foodTotal > 0)) return null;
+                const pct = Number(sheetOrder.merchant_commission_percent);
+                const net = sheetOrder.merchant_net_amount != null
+                  ? Number(sheetOrder.merchant_net_amount)
+                  : foodTotal - Math.round((foodTotal * (Number.isFinite(pct) ? pct : 10)) / 100);
+                const totalFare = Number(sheetOrder.total_fare);
+                const deduction =
+                  sheetShare != null && Number.isFinite(totalFare)
+                    ? totalFare - net - sheetShare
+                    : null;
+                return (
+                  <div className="drv2-food-cash">
+                    <p className="drv2-food-title">{td("drv.dash.foodCashTitle")}</p>
+                    <p><strong>{td("drv.dash.foodAdvance", { amount: rupiah(net) })}</strong></p>
+                    {Number.isFinite(totalFare) && (
+                      <p><strong>{td("drv.dash.foodCollect", { amount: rupiah(totalFare) })}</strong></p>
+                    )}
+                    {deduction != null && deduction >= 0 && (
+                      <p>{td("drv.dash.foodDeduction", { amount: rupiah(deduction) })}</p>
+                    )}
+                    <p className="drv2-note">{td("drv.dash.foodCashNote")}</p>
+                  </div>
+                );
+              })()}
+
+              {/* Telepon penumpang: nomor lengkap hanya selama trip
+                  aktif dari endpoint /request-call. */}
+              {callActive && callInfo?.customer_phone && (
+                <div className="drv2-call-box">
+                  <p className="drv2-food-title">{td("drv.call.title")}</p>
+                  {callInfo.call_requested && (
+                    <p className="drv2-call-requested">{td("drv.call.requested")}</p>
+                  )}
+                  <p>{callInfo.customer_name || td("drv.chat.unknownPassenger")}</p>
+                  <a className="drv2-btn-primary drv2-btn-block" href={`tel:${callInfo.customer_phone}`}>
+                    {td("drv.call.btn")} {callInfo.customer_phone}
+                  </a>
+                  <p className="drv2-note">{td("drv.call.hint")}</p>
+                </div>
+              )}
+
+              {activeOrder && activeNeedsPhotos && sheetStatus !== "COMPLETED" && (
+                <OrderPhotoBox order={activeOrder} onUploaded={() => loadAll(driver.id)} td={td} />
+              )}
+              {activeOrder && (activeOrder.service_type === "T-Mart" || activeOrder.service_type === "T-Shop") && sheetStatus !== "COMPLETED" && (
+                <DriverGoodsPriceBox order={activeOrder} onSaved={() => loadAll(driver.id)} />
+              )}
+              {["ASSIGNED", "ARRIVED", "IN_TRIP"].includes(sheetStatus) && (
+                <div id="drv-trip-chat" className="drv2-trip-chat">
+                  <OrderChat orderId={sheetOrder.id} role="driver" />
+                </div>
+              )}
+            </DriverSheet>
+          )}
+
+          {/* SOS: ketuk segitiga membuka alur SOS lama (konfirmasi dulu
+              di SosButton, lalu POST /api/tinulung/sos) — tidak
+              langsung mengirim. */}
+          {sosOpen && (
+            <div className="drv2-sos-overlay" role="dialog" aria-modal="true" aria-label={td("drv.home.sosBtn")}>
+              <div className="drv2-sos-card">
+                <SosButton
+                  orderId={hasTrip ? activeOrder.id : null}
+                  role="driver"
+                  lat={gps?.lat ?? null}
+                  lon={gps?.lng ?? null}
+                />
+                <button type="button" className="drv2-btn-ghost drv2-btn-block" onClick={() => setSosOpen(false)}>
+                  {td("drv.sos.close")}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       ) : tab === "pendapatan" ? (
         <div className="drv-earn">
           <h2 style={{ marginTop: 0 }}>{td("drv.dash.earningsTitle")}</h2>
@@ -1416,6 +1587,16 @@ export default function DriverDashboard() {
               ))}
             </>
           )}
+        </div>
+      )}
+      {bubble && (
+        <div
+          key={bubble.key}
+          className="drv2-bubble"
+          role="status"
+          style={{ bottom: `calc(var(--drv2-nav-h) + ${tab === "beranda" ? sheetVisible : 0}px + 12px)` }}
+        >
+          {bubble.text}
         </div>
       )}
       <nav className="drv-nav">

@@ -1,27 +1,176 @@
 "use client";
-import { useEffect, useState } from "react";
-import { rupiah } from "../lib/fares";
+import { useEffect, useRef, useState } from "react";
+import { rupiah, SERVICES, APP_FEE } from "../lib/fares";
 import { apiFetch, driverHeaders } from "../lib/tinulung-api";
 import { useLanguage } from "./LanguageProvider";
+import { driverDict } from "../lib/i18n/driver";
 
-// Kartu tawaran order untuk driver (pola Kemana: dialog tawaran
-// menampilkan nama penumpang, tarif, jarak, jemput & tujuan, lalu
-// tombol Terima/Tolak). Dipolling tiap 5 detik selama driver masuk
-// dashboard — tawaran baru (offer 30 detik) muncul tanpa reload.
-// Terima/Tolak -> POST /api/tinulung/dispatch/[attemptId]/respond.
-// Tarif tampil di sini karena ini info internal driver, bukan halaman
-// pelanggan. Nomor HP penumpang tidak ditampilkan (hanya nama).
-// Batch C: tawaran order makanan menampilkan nama warung + ringkasan
-// item dari food_order (serializeOrder) BILA payload offers
-// meneruskannya — tanpa data pelanggan tambahan. Payload offers saat
-// ini (GET /dispatch/offers) belum meneruskan food_order, jadi blok
-// ini tampil otomatis begitu backend menambahkannya.
-export default function DriverOfferCard({ onRespond }) {
-  const { t } = useLanguage();
+// Bagian driver dari satu order/tawaran — cermin rumus server
+// splitDriverShare() di app/lib/tinulung-fare.js: (100 − komisi)%
+// dari TARIF PENUH sebelum diskon voucher, Math.round. Modul server
+// itu tidak bisa diimpor ke klien (menarik driver database `pg` ke
+// bundle browser), jadi rumusnya disalin persis di sini dan komisi
+// dibaca dari SERVICES (app/lib/fares.js, modul murni): layanan biasa
+// 5%, T-Delivere besar (Pickup/Box/Van/Engkel/CDD/Fuso) 10%.
+// Urutan dasar tarif: driver_share dari payload bila server
+// mengirimnya → fare.total / fare_snapshot.total (tarif penuh sebelum
+// voucher, ada di payload order) → fallback total_fare dikurangi
+// biaya jasa aplikasi Rp2.000 dan total makanan T-Food (payload
+// tawaran saat ini belum meneruskan tarif penuh; fallback ini sama
+// dengan jaring pengaman orderFullFare() di server, hanya bisa
+// meremehkan bagian driver bila ada voucher — tidak pernah melebihkan).
+export function driverShareFor(o) {
+  // Saat trip aktif sheet trip yang tampil; polling tawaran tetap
+  // jalan di latar (komponen tetap terpasang), sheet tawaran disembunyikan.
+  if (!o || suppressed) return null;
+  const direct = o.driver_share ?? o.driver_amount;
+  if (direct != null && Number.isFinite(Number(direct))) return Math.round(Number(direct));
+  let snap = o.fare_snapshot ?? null;
+  if (typeof snap === "string") {
+    try { snap = JSON.parse(snap); } catch { snap = null; }
+  }
+  let full = Number(o.fare?.total ?? snap?.total ?? snap?.promo?.total_before_discount ?? o.full_fare);
+  if (!Number.isFinite(full) || full <= 0) {
+    const total = Number(o.total_fare);
+    if (!Number.isFinite(total) || total <= 0) return null;
+    const food = Number(o.food_order?.total ?? o.food_total ?? 0) || 0;
+    full = Math.max(0, total - APP_FEE - food);
+  }
+  const svc =
+    SERVICES.find((s) => s.name === o.service_type && s.variant === o.variant) ||
+    SERVICES.find((s) => s.variant === o.variant) ||
+    null;
+  const commission = Number.isFinite(Number(svc?.commission)) ? Number(svc.commission) : 5;
+  return Math.round(full * (1 - commission / 100));
+}
+
+// Label metode bayar untuk chip tawaran/trip: Tunai / Saldo / QRIS.
+// Nilai tak dikenal ditampilkan apa adanya dari payload.
+export function paymentChipLabel(method, td) {
+  const m = String(method || "").trim().toLowerCase();
+  if (!m) return null;
+  if (m === "tunai" || m === "cash") return td("drv.offer.payCash");
+  if (m === "saldo" || m === "balance" || m === "wallet") return td("drv.offer.payBalance");
+  if (m === "qris") return td("drv.offer.payQris");
+  return method;
+}
+
+// Sheet bawah driver yang bisa digeser (pratinjau driver 11 Des 2026):
+// dua snap — penuh dan ringkas (peekHeight px terlihat: pegangan +
+// tarif/judul tahap + aksi utama). Ketuk pegangan = toggle snap;
+// seretan mengikuti jari (pointer events), lepas = snap terdekat.
+// Tinggi terlihat dilaporkan ke induk lewat onVisibleHeight supaya
+// tombol bulan/target/SOS + bubble toast mengikuti sheet.
+export function DriverSheet({ peekHeight = 200, onVisibleHeight, ariaLabel, forceFullKey = 0, children }) {
+  const [snap, setSnap] = useState("full");
+  const [height, setHeight] = useState(0);
+  const [dragY, setDragY] = useState(null); // translateY saat menyeret
+  const sheetRef = useRef(null);
+  // Induk bisa memaksa sheet penuh (mis. tombol Chat ditekan).
+  useEffect(() => { if (forceFullKey > 0) setSnap("full"); }, [forceFullKey]);
+  const dragRef = useRef(null); // {startY, startTranslate, moved}
+
+  useEffect(() => {
+    const el = sheetRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setHeight(el.offsetHeight));
+    ro.observe(el);
+    setHeight(el.offsetHeight);
+    return () => ro.disconnect();
+  }, []);
+
+  const maxTranslate = Math.max(0, height - peekHeight);
+  const translate =
+    dragY != null ? dragY : snap === "peek" ? maxTranslate : 0;
+
+  useEffect(() => {
+    if (onVisibleHeight) onVisibleHeight(Math.max(0, height - translate));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [height, translate]);
+
+  useEffect(() => () => { if (onVisibleHeight) onVisibleHeight(0); },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []);
+
+  function onPointerDown(e) {
+    dragRef.current = { startY: e.clientY, startTranslate: translate, moved: false };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  }
+  function onPointerMove(e) {
+    const d = dragRef.current;
+    if (!d) return;
+    const dy = e.clientY - d.startY;
+    if (Math.abs(dy) > 6) d.moved = true;
+    if (d.moved) {
+      setDragY(Math.min(maxTranslate, Math.max(0, d.startTranslate + dy)));
+    }
+  }
+  function onPointerUp() {
+    const d = dragRef.current;
+    dragRef.current = null;
+    if (!d) return;
+    if (!d.moved) {
+      // Ketuk pegangan: toggle ringkas/penuh.
+      setSnap((s) => (s === "full" ? "peek" : "full"));
+      setDragY(null);
+      return;
+    }
+    setSnap(dragY != null && dragY > maxTranslate / 2 ? "peek" : "full");
+    setDragY(null);
+  }
+
+  return (
+    <section
+      ref={sheetRef}
+      className={"drv2-sheet" + (snap === "peek" && dragY == null ? " is-peek" : "")}
+      style={{
+        transform: `translateY(${translate}px)`,
+        transition: dragY != null ? "none" : undefined,
+      }}
+      aria-label={ariaLabel}
+    >
+      <div
+        className="drv2-handle-zone"
+        role="button"
+        tabIndex={0}
+        aria-expanded={snap === "full"}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setSnap((s) => (s === "full" ? "peek" : "full"));
+          }
+        }}
+      >
+        <span className="drv2-handle" aria-hidden="true" />
+      </div>
+      <div className="drv2-sheet-body">{children}</div>
+    </section>
+  );
+}
+
+// Kartu tawaran order untuk driver — sheet bawah gaya pratinjau
+// (11 Des 2026): label BAGIAN KAMU + tarif bagian driver sangat
+// besar, bar timer 30 detik menyusut, jemput titik biru → tujuan pin
+// merah garis titik-titik, chip layanan/jarak/estimasi/metode bayar,
+// Tolak outline + Terima gradasi berlabel detikan. Dipolling tiap
+// 5 detik; Terima/Tolak -> POST /api/tinulung/dispatch/[attemptId]/respond.
+// Rating customer hanya tampil bila payload tawaran membawanya
+// (customer_rating/rating_avg) — tidak dikarang. Nomor HP penumpang
+// tidak ditampilkan (hanya nama).
+export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, suppressed = false }) {
+  const { lang } = useLanguage();
+  const td = (key, vars) => {
+    let s = driverDict[lang]?.[key] ?? driverDict.id[key] ?? key;
+    if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
+    return s;
+  };
   const [offers, setOffers] = useState([]);
   const [now, setNow] = useState(Date.now());
   const [busyId, setBusyId] = useState(null);
-  const [msg, setMsg] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -32,7 +181,9 @@ export default function DriverOfferCard({ onRespond }) {
     }
     load();
     const poll = setInterval(load, 5000);
-    const clock = setInterval(() => setNow(Date.now()), 1000);
+    // Jam 250 ms supaya bar timer menyusut halus; label detikan tetap
+    // per detik (ceil) dan sinkron dengan bar + kedaluwarsa.
+    const clock = setInterval(() => setNow(Date.now()), 250);
     return () => {
       cancelled = true;
       clearInterval(poll);
@@ -42,7 +193,6 @@ export default function DriverOfferCard({ onRespond }) {
 
   async function respond(offer, action) {
     setBusyId(offer.attempt_id);
-    setMsg("");
     const r = await apiFetch(`/dispatch/${offer.attempt_id}/respond`, {
       method: "POST",
       headers: driverHeaders(),
@@ -51,107 +201,146 @@ export default function DriverOfferCard({ onRespond }) {
     setBusyId(null);
     if (r.ok) {
       setOffers((list) => list.filter((o) => o.attempt_id !== offer.attempt_id));
-      setMsg(action === "ACCEPT" ? t("dash.offer.accepted") : t("dash.offer.rejected"));
+      if (onBubble) onBubble(action === "ACCEPT" ? td("drv.offer.accepted") : td("drv.offer.rejected"));
       if (onRespond) onRespond(r.data);
-    } else {
-      setMsg(
+    } else if (onBubble) {
+      onBubble(
         r.error === "unavailable"
-          ? t("dash.offer.unavailable")
-          : t("dash.offer.failed").replace("{error}", r.error),
+          ? td("drv.offer.unavailable")
+          : td("drv.offer.failed", { error: r.error }),
       );
     }
   }
 
-  if (offers.length === 0) return null;
+  // Tawaran kedaluwarsa hilang sendiri dari layar (server menandainya
+  // TIMEOUT; polling berikutnya mengonfirmasi).
+  const live = offers.filter((o) => new Date(o.expires_at).getTime() > now);
+  const o = live[0] || null;
+
+  useEffect(() => {
+    if (!o && onVisibleHeight) onVisibleHeight(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [o?.attempt_id]);
+
+  // Saat trip aktif sheet trip yang tampil; polling tawaran tetap
+  // jalan di latar (komponen tetap terpasang), sheet tawaran disembunyikan.
+  if (!o || suppressed) return null;
+
+  const totalMs = (Number(o.offer_timeout_seconds) || 30) * 1000;
+  const remainMs = Math.max(0, new Date(o.expires_at).getTime() - now);
+  const secondsLeft = Math.ceil(remainMs / 1000);
+  const barPct = Math.min(100, (remainMs / totalMs) * 100);
+  const share = driverShareFor(o);
+  const ratingRaw = o.customer_rating ?? o.rating_avg;
+  const rating = ratingRaw != null && Number(ratingRaw) > 0 ? Number(ratingRaw) : null;
+  const minutesRaw = o.duration_min ?? o.eta_minutes;
+  const minutes = minutesRaw != null && Number(minutesRaw) > 0 ? Math.round(Number(minutesRaw)) : null;
+  const payLabel = paymentChipLabel(o.payment_method, td);
+  const kmText =
+    o.distance_km != null
+      ? td("drv.offer.distanceKm", {
+          km: lang === "en" ? String(o.distance_km) : String(o.distance_km).replace(".", ","),
+        })
+      : null;
 
   return (
-    <div style={{ marginBottom: "1rem" }}>
-      <h2>{t("dash.offer.title")}</h2>
-      {msg && <p>{msg}</p>}
-      {offers.map((o) => {
-        const secondsLeft = Math.max(
-          0,
-          Math.ceil((new Date(o.expires_at).getTime() - now) / 1000),
-        );
+    <DriverSheet peekHeight={220} onVisibleHeight={onVisibleHeight} ariaLabel={td("drv.offer.sheetLabel")}>
+      <div className="drv2-offer-head">
+        <span className="drv2-share-label">{td("drv.offer.yourShare")}</span>
+        {rating != null && (
+          <span className="drv2-rating-pill">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
+              <path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9L12 2.6Z" />
+            </svg>
+            {(lang === "en" ? rating.toFixed(1) : rating.toFixed(1).replace(".", ","))}
+          </span>
+        )}
+        {live.length > 1 && (
+          <span className="drv2-more-pill">{td("drv.offer.more", { n: live.length - 1 })}</span>
+        )}
+      </div>
+      <p className="drv2-share-amount">{share != null ? rupiah(share) : "—"}</p>
+      <div className="drv2-timer" aria-hidden="true">
+        <span style={{ width: `${barPct}%` }} />
+      </div>
+      <div className="drv2-actions">
+        <button
+          type="button"
+          className="drv2-btn-reject"
+          disabled={busyId === o.attempt_id}
+          onClick={() => respond(o, "REJECT")}
+        >
+          {td("drv.offer.reject")}
+        </button>
+        <button
+          type="button"
+          className="drv2-btn-accept"
+          disabled={busyId === o.attempt_id}
+          onClick={() => respond(o, "ACCEPT")}
+        >
+          {td("drv.offer.accept", { sec: secondsLeft })}
+        </button>
+      </div>
+      <p className="drv2-customer">{o.customer_name || td("drv.chat.unknownPassenger")}</p>
+      {o.food_order && (() => {
+        const merchantName =
+          o.food_order.merchant_nama || o.food_order.merchant_name || o.food_order.nama || null;
+        const itemsText = (Array.isArray(o.food_order.items) ? o.food_order.items : [])
+          .map((it) => {
+            const nama = it?.nama || it?.name || "";
+            if (!nama) return null;
+            const qty = Number(it?.qty ?? it?.quantity ?? 1);
+            return `${Number.isFinite(qty) && qty > 0 ? Math.round(qty) : 1}× ${nama}`;
+          })
+          .filter(Boolean)
+          .join(", ");
+        if (!merchantName && !itemsText) return null;
         return (
-          <div
-            key={o.attempt_id}
-            className="card"
-            style={{ border: "2px solid #274ba7", background: "#eef4ff" }}
-          >
-            <p style={{ margin: "0 0 0.25rem", fontWeight: 800, color: "#274ba7" }}>
-              {t("dash.offer.new").replace("{service}", o.service_type || "").replace("{variant}", o.variant || "").replace("{sec}", String(secondsLeft))}
-            </p>
-            <p style={{ margin: "0.25rem 0" }}>
-              {t("dash.offer.passenger")}<strong>{o.customer_name || t("dash.offer.passengerDefault")}</strong>
-            </p>
-            {o.food_order && (() => {
-              const merchantName =
-                o.food_order.merchant_nama || o.food_order.merchant_name || o.food_order.nama || null;
-              const itemsText = (Array.isArray(o.food_order.items) ? o.food_order.items : [])
-                .map((it) => {
-                  const nama = it?.nama || it?.name || "";
-                  if (!nama) return null;
-                  const qty = Number(it?.qty ?? it?.quantity ?? 1);
-                  return `${Number.isFinite(qty) && qty > 0 ? Math.round(qty) : 1}× ${nama}`;
-                })
-                .filter(Boolean)
-                .join(", ");
-              if (!merchantName && !itemsText) return null;
-              return (
-                <div style={{ margin: "0.25rem 0", padding: "0.5rem 0.75rem", borderLeft: "3px solid #f97316", background: "#fff7ed", borderRadius: "0 8px 8px 0" }}>
-                  <p style={{ margin: 0, fontWeight: 700 }}>{t("dash.offer.foodTitle")}</p>
-                  {merchantName && (
-                    <p style={{ margin: "0.15rem 0 0" }}>
-                      {t("dash.offer.foodAt").replace("{merchant}", merchantName)}
-                    </p>
-                  )}
-                  {itemsText && (
-                    <p style={{ margin: "0.15rem 0 0" }}>
-                      {t("dash.offer.foodItems").replace("{items}", itemsText)}
-                    </p>
-                  )}
-                </div>
-              );
-            })()}
-            <p style={{ margin: "0.25rem 0" }}>
-              {o.pickup_address || "—"} → {o.destination_address || "—"}
-            </p>
-            {Array.isArray(o.stops) && o.stops.length > 0 && (
-              <div style={{ margin: "0.25rem 0", paddingLeft: "0.75rem", borderLeft: "3px solid #f97316" }}>
-                {o.stops.map((st, i) => (
-                  <p key={i} style={{ margin: "0.15rem 0" }}>
-                    {t("order.stopLabel").replace("{n}", String(i + 1))}: {st.address || "—"}
-                  </p>
-                ))}
-              </div>
-            )}
-            <p style={{ margin: "0.25rem 0" }}>
-              {o.distance_km != null ? t("dash.offer.distance").replace("{km}", String(o.distance_km).replace(".", ",")) : ""}
-              {t("dash.offer.fare")}<strong>{o.total_fare != null ? rupiah(o.total_fare) : "—"}</strong>
-              {o.payment_method ? t("dash.offer.pay").replace("{method}", o.payment_method) : ""}
-            </p>
-            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginTop: "0.75rem" }}>
-              <button
-                type="button"
-                className="btn"
-                disabled={busyId === o.attempt_id}
-                onClick={() => respond(o, "ACCEPT")}
-              >
-                {t("dash.offer.accept")}
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost"
-                disabled={busyId === o.attempt_id}
-                onClick={() => respond(o, "REJECT")}
-              >
-                {t("dash.offer.reject")}
-              </button>
-            </div>
+          <div className="drv2-food">
+            <p className="drv2-food-title">{td("drv.offer.foodTitle")}</p>
+            {merchantName && <p>{td("drv.offer.foodAt", { merchant: merchantName })}</p>}
+            {itemsText && <p>{td("drv.offer.foodItems", { items: itemsText })}</p>}
           </div>
         );
-      })}
-    </div>
+      })()}
+      <div className="drv2-route">
+        <div className="drv2-route-row">
+          <span className="drv2-dot-pickup" aria-hidden="true" />
+          <div>
+            <span className="drv2-route-label">{td("drv.offer.pickup")}</span>
+            <span className="drv2-route-addr">{o.pickup_address || "—"}</span>
+          </div>
+        </div>
+        {Array.isArray(o.stops) &&
+          o.stops.map((st, i) => (
+            <div className="drv2-route-row" key={i}>
+              <span className="drv2-dot-stop" aria-hidden="true" />
+              <div>
+                <span className="drv2-route-label">{td("drv.offer.stop", { n: i + 1 })}</span>
+                <span className="drv2-route-addr">{st.address || "—"}</span>
+              </div>
+            </div>
+          ))}
+        <div className="drv2-route-row">
+          <span className="drv2-pin-dest" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+              <path d="M12 22s7.5-6.1 7.5-12A7.5 7.5 0 1 0 4.5 10C4.5 15.9 12 22 12 22Zm0-9.5a2.8 2.8 0 1 1 0-5.6 2.8 2.8 0 0 1 0 5.6Z" />
+            </svg>
+          </span>
+          <div>
+            <span className="drv2-route-label">{td("drv.offer.destination")}</span>
+            <span className="drv2-route-addr">{o.destination_address || "—"}</span>
+          </div>
+        </div>
+      </div>
+      <div className="drv2-chips">
+        {(o.service_type || o.variant) && (
+          <span className="drv2-chip">{[o.service_type, o.variant].filter(Boolean).join(" · ")}</span>
+        )}
+        {kmText && <span className="drv2-chip">{kmText}</span>}
+        {minutes != null && <span className="drv2-chip">{td("drv.offer.minutes", { n: minutes })}</span>}
+        {payLabel && <span className="drv2-chip drv2-chip-pay">{payLabel}</span>}
+      </div>
+    </DriverSheet>
   );
 }
