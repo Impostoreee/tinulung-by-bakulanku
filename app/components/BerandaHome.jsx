@@ -381,7 +381,7 @@ export default function BerandaHome() {
       <nav className="hb-grid" aria-label={t("home.services")}>
         {SERVICE_GRID.map((s) => (
           <Link key={s.key} className="hb-tile" href={s.href} aria-label={t(s.aria)}>
-            <PastelServiceIcon name={s.icon} tone={s.tone} size={28} />
+            <PastelServiceIcon name={s.icon} tone={s.tone} size={26} />
             <span className="hb-tile-name">{s.label || t(s.labelKey)}</span>
           </Link>
         ))}
@@ -457,7 +457,7 @@ export default function BerandaHome() {
       {/* 6. Banner promo gradasi biru — voucher asli PROMOS. */}
       <Link className="hb-promo" href="/dashboard/promo" aria-label={`${promoTitle} — ${promoService}`}>
         <span className="hb-promo-icon" aria-hidden="true">
-          <ServiceIcon name="percent" size={30} />
+          <ServiceIcon name="percent" size={26} />
         </span>
         <span className="hb-promo-text">
           <strong>{promoTitle}</strong>

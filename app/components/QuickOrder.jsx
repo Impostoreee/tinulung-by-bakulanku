@@ -1221,7 +1221,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // Panel konfirmasi order terjadwal (menggantikan form setelah sukses).
   if (scheduledOrder) {
     return (
-      <div className="order-nujek">
+      <div className="order-nujek wz-sched-done">
         <div className="sheet order-sheet">
           <h2>{t("order.scheduledTitle")}</h2>
           <p className="sheet-sub">{t("order.scheduledSub")}</p>
@@ -1754,8 +1754,8 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
               Jarak perkiraan manual hanya saat jarak rute belum terhitung
               (bila rute sudah ada, jarak memakai rute itu). */}
           {!groupIds && showOrderOptions && (
-            <div className="field" style={{ marginTop: "0.75rem" }}>
-              <span className="field-label" id="qo-cat-label" style={{ fontWeight: 600, fontSize: "0.9rem" }}>{t("order.categoryLabel")}</span>
+            <div className="field wz-cat-field">
+              <span className="field-label wz-cat-label" id="qo-cat-label">{t("order.categoryLabel")}</span>
               <div className="pill-tabs wz-cat-tabs" role="group" aria-labelledby="qo-cat-label">
                 {CATEGORIES.map((c) => (
                   <button type="button" key={c.id} className={`pill-tab ui-chip${category === c.id ? " ui-chip--on" : ""}`} aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>{catLabel(c)}</button>
@@ -1766,7 +1766,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           {!groupIds && showOrderOptions && auto.status !== "ok" && (
             <div className="field"><label>{t("order.estDistance")}</label>
               <div className="chips wz-chips">{DISTANCES.map((d) => (<button type="button" key={d} className={`chip ui-chip${km === d ? " active ui-chip--on" : ""}`} aria-pressed={km === d} onClick={() => setKm(d)}>{d} km</button>))}</div>
-              {auto.status === "failed" && <small style={{ color: "var(--muted)" }}>{t("order.estDistanceFailed")}</small>}
+              {auto.status === "failed" && <small className="wz-field-note">{t("order.estDistanceFailed")}</small>}
             </div>
           )}
           {groupIds && auto.status === "failed" && (
@@ -1783,7 +1783,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             <>
               <div className="field"><label htmlFor="qo-store">{t("order.storeLabel")}</label><input id="qo-store" value={storeName} onChange={(e) => setStoreName(e.target.value)} placeholder={svcId === "tmart" ? t("order.storePlaceholderMart") : t("order.storePlaceholderShop")} /></div>
               <div className="field"><label htmlFor="qo-list">{t("order.listLabel")}</label><textarea id="qo-list" rows={3} value={shoppingList} onChange={(e) => setShoppingList(e.target.value)} placeholder={t("order.listPlaceholder")} /></div>
-              <div className="field"><label htmlFor="qo-goods">{pay === "Saldo Bakulanku" ? t("order.goodsLabelSaldo") : t("order.goodsLabel")}</label><input id="qo-goods" type="number" min={pay === "Saldo Bakulanku" ? "1000" : "0"} value={goodsEstimate} onChange={(e) => setGoodsEstimate(e.target.value)} placeholder={t("order.goodsPlaceholder")} inputMode="numeric" /><small style={{ color: "var(--muted)" }}>{pay === "Saldo Bakulanku" ? t("order.goodsNoteSaldo") : t("order.goodsNote")}</small></div>
+              <div className="field"><label htmlFor="qo-goods">{pay === "Saldo Bakulanku" ? t("order.goodsLabelSaldo") : t("order.goodsLabel")}</label><input id="qo-goods" type="number" min={pay === "Saldo Bakulanku" ? "1000" : "0"} value={goodsEstimate} onChange={(e) => setGoodsEstimate(e.target.value)} placeholder={t("order.goodsPlaceholder")} inputMode="numeric" /><small className="wz-field-note">{pay === "Saldo Bakulanku" ? t("order.goodsNoteSaldo") : t("order.goodsNote")}</small></div>
             </>
           )}
           {svcId === "tfood" && (
@@ -1803,14 +1803,14 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                   </select>
                 )}
                 {foodMerchant && (foodMerchant.foto_url || foodMerchant.alamat || foodMerchant.jam_buka) && (
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.65rem", marginTop: "0.5rem" }}>
+                  <div className="wz-merchant-row">
                     {foodMerchant.foto_url && (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={foodMerchant.foto_url} alt={foodMerchant.nama} loading="lazy" style={{ width: "3.5rem", height: "3.5rem", borderRadius: "0.75rem", objectFit: "cover", flexShrink: 0 }} />
+                      <img src={foodMerchant.foto_url} alt={foodMerchant.nama} loading="lazy" className="wz-merchant-img" />
                     )}
-                    <small style={{ color: "var(--muted)", minWidth: 0 }}>
+                    <small className="wz-merchant-meta">
                       {(foodMerchant.buka === true || foodMerchant.is_open === true) && (
-                        <span style={{ display: "inline-block", fontWeight: 700, color: "#15803d", marginRight: "0.4rem" }}>{t("order.foodOpenNow")}</span>
+                        <span className="wz-merchant-open">{t("order.foodOpenNow")}</span>
                       )}
                       {foodMerchant.alamat}
                       {foodMerchant.alamat && foodMerchant.jam_buka ? " · " : ""}
@@ -1834,29 +1834,29 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                       // mengurutkan ulang di klien.
                       const showCat = m.kategori && m.kategori !== foodMenus[i - 1]?.kategori;
                       return (
-                        <div key={m.id}>
+                        <div key={m.id} className="wz-food-item">
                           {showCat && (
-                            <p style={{ margin: "0.9rem 0 0.1rem", fontWeight: 700, fontSize: "0.95rem" }}>{m.kategori}</p>
+                            <p className="wz-food-cat">{m.kategori}</p>
                           )}
-                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.75rem", padding: "0.6rem 0", borderBottom: "1px solid var(--hatch-widget-border, #e5e8f0)", opacity: habis ? 0.55 : 1 }}>
+                          <div className={`wz-food-row${habis ? " wz-food-row--off" : ""}`}>
                             {m.foto_url && (
                               // eslint-disable-next-line @next/next/no-img-element
-                              <img src={m.foto_url} alt={m.nama} loading="lazy" style={{ width: "3.25rem", height: "3.25rem", borderRadius: "0.65rem", objectFit: "cover", flexShrink: 0 }} />
+                              <img src={m.foto_url} alt={m.nama} loading="lazy" className="wz-food-img" />
                             )}
-                            <span style={{ minWidth: 0, flex: 1 }}>
-                              <span style={{ display: "block", fontWeight: 600 }}>
+                            <span className="wz-food-main">
+                              <span className="wz-food-name">
                                 {m.nama}
-                                {habis && <span style={{ marginLeft: "0.45rem", fontSize: "0.8rem", fontWeight: 700, color: "#b91c1c" }}>{t("order.foodSoldOut")}</span>}
+                                {habis && <span className="wz-food-soldout">{t("order.foodSoldOut")}</span>}
                               </span>
                               {m.deskripsi && (
-                                <span style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", color: "var(--muted)", fontSize: "0.88rem" }}>{m.deskripsi}</span>
+                                <span className="wz-food-desc">{m.deskripsi}</span>
                               )}
-                              <span style={{ color: "var(--muted)", fontSize: "0.9rem" }}>{rupiah(m.harga)}</span>
+                              <span className="wz-food-price">{rupiah(m.harga)}</span>
                             </span>
-                            <span style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexShrink: 0 }}>
-                              <button type="button" aria-label={t("order.foodQtyLess").replace("{name}", m.nama)} disabled={qty === 0 || habis} onClick={() => setFoodCart((c) => { const n = { ...c }; if ((n[m.id] || 0) <= 1) delete n[m.id]; else n[m.id] -= 1; return n; })} style={{ width: "2.75rem", height: "2.75rem", borderRadius: "999px", border: "1px solid var(--line, #cbd5e1)", background: "var(--surface, #fff)", color: "var(--ink)", fontSize: "1.1rem", lineHeight: 1 }}>−</button>
-                              <span aria-live="polite" style={{ minWidth: "1.25rem", textAlign: "center", fontWeight: 600 }}>{habis ? 0 : qty}</span>
-                              <button type="button" aria-label={t("order.foodQtyMore").replace("{name}", m.nama)} disabled={habis} onClick={() => setFoodCart((c) => ({ ...c, [m.id]: (c[m.id] || 0) + 1 }))} style={{ width: "2.75rem", height: "2.75rem", borderRadius: "999px", border: "1px solid var(--line, #cbd5e1)", background: "var(--surface, #fff)", color: "var(--ink)", fontSize: "1.1rem", lineHeight: 1 }}>+</button>
+                            <span className="wz-food-qty">
+                              <button type="button" aria-label={t("order.foodQtyLess").replace("{name}", m.nama)} disabled={qty === 0 || habis} onClick={() => setFoodCart((c) => { const n = { ...c }; if ((n[m.id] || 0) <= 1) delete n[m.id]; else n[m.id] -= 1; return n; })} className="wz-food-qty-btn">−</button>
+                              <span aria-live="polite" className="wz-food-qty-num">{habis ? 0 : qty}</span>
+                              <button type="button" aria-label={t("order.foodQtyMore").replace("{name}", m.nama)} disabled={habis} onClick={() => setFoodCart((c) => ({ ...c, [m.id]: (c[m.id] || 0) + 1 }))} className="wz-food-qty-btn">+</button>
                             </span>
                           </div>
                         </div>
@@ -1866,7 +1866,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                 )
               )}
               {foodCartItems.length > 0 && (
-                <p style={{ marginTop: "0.5rem" }}><strong>{t("order.foodSubtotal")}: {rupiah(foodSubtotal)}</strong></p>
+                <p className="wz-food-subtotal">{t("order.foodSubtotal")}: {rupiah(foodSubtotal)}</p>
               )}
               <div className="field">
                 <label htmlFor="qo-food-note">{t("dash.foodNote.label")}</label>
@@ -1878,7 +1878,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                   onChange={(e) => setFoodNote(e.target.value.slice(0, 200))}
                   placeholder={t("dash.foodNote.placeholder")}
                 />
-                <small style={{ color: "var(--muted)" }}>{t("dash.foodNote.hint")} {foodNote.length}/200</small>
+                <small className="wz-field-note">{t("dash.foodNote.hint")} {foodNote.length}/200</small>
               </div>
               <p className="sheet-hint">{t("order.foodDeliveryNote")}</p>
             </>
@@ -2192,7 +2192,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           untuk memilih titik jemput/tujuan (geocoding balik TomTom).
           Menutup sendiri begitu titik dipilih atau dibatalkan. */}
       {mapPicker && (
-        <div className="qo-map-picker" role="dialog" aria-modal="true" aria-label={t("order.pickFromMap")}>
+        <div className="qo-map-picker wz-map-picker" role="dialog" aria-modal="true" aria-label={t("order.pickFromMap")}>
           <div className="qo-map-picker-bar">
             <button type="button" className="btn btn-ghost" onClick={() => setMapPicker(null)}>{t("common.cancel")}</button>
             <strong>{t("order.mapPickerTitle").replace("{which}", mapPicker === "pickup" ? t("order.mapPickerPickup") : typeof mapPicker === "string" && mapPicker.startsWith("stop:") ? t("order.stopLabel").replace("{n}", String(Number(mapPicker.slice(5)) + 1)) : t("order.mapPickerDest"))}</strong>

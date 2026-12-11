@@ -57,7 +57,7 @@ export default function SearchingCountdown({
       <p className="ui-screen-title">
         {t("dash.searching.title").replace("{sec}", String(secondsLeft))}
       </p>
-      <p className="ui-meta" style={{ marginTop: "0.3rem", fontSize: "0.85rem" }}>
+      <p className="ui-meta trip-searching-meta">
         {cycles === 0
           ? t("dash.searching.first")
           : t("dash.searching.continued")}
@@ -65,7 +65,7 @@ export default function SearchingCountdown({
       {rows.length > 0 && (
         <div className="ui-list">
           {rows.map((r, i) => (
-            <div className="ui-row ui-row--no-tile" key={i} style={{ cursor: "default" }}>
+            <div className="ui-row ui-row--no-tile" key={i}>
               <span className="ui-row-main">
                 <span className="ui-row-title">{r.label}</span>
                 {r.sub ? <span className="ui-row-sub">{r.sub}</span> : null}

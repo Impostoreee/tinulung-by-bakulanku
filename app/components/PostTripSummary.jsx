@@ -181,17 +181,17 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
   // dalam form (belum dirating) dan setelah kartu ucapan terima kasih
   // (sudah dirating); bukan lagi di bagian "always" supaya tidak ganda.
   const driverCard = o.driverAssigned ? (
-    <div className="ui-card trip-card" style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+    <div className="ui-card trip-card trip-driver-card">
       {o.driverPhotoUrl ? (
-        <img src={o.driverPhotoUrl} alt="" width={56} height={56} style={{ borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
+        <img src={o.driverPhotoUrl} alt="" width={56} height={56} className="trip-driver-photo" />
       ) : (
-        <span aria-hidden="true" style={{ width: 56, height: 56, borderRadius: "50%", background: "linear-gradient(135deg, #274ba7, #1b9bff)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.4rem", fontWeight: 800, flexShrink: 0 }}>
+        <span aria-hidden="true" className="trip-driver-avatar">
           {(o.driverName || "?").charAt(0).toUpperCase()}
         </span>
       )}
-      <div style={{ minWidth: 0 }}>
-        <p style={{ margin: 0, fontWeight: 700 }}>{o.driverName || "—"}</p>
-        <p style={{ margin: "0.15rem 0 0", color: "var(--muted)", fontSize: "0.9rem" }}>
+      <div className="trip-driver-main">
+        <p className="trip-driver-name">{o.driverName || "—"}</p>
+        <p className="trip-driver-meta">
           {o.driverRatingAvg != null ? (
             <>
               <span aria-hidden="true">
@@ -208,8 +208,8 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
           {o.driverVehicleBrand ? ` ${o.driverVehicleBrand}` : ""}
         </p>
         {o.driverVehiclePlate && (
-          <p style={{ margin: "0.35rem 0 0" }}>
-            <span style={{ fontWeight: 800, letterSpacing: "0.04em", background: "var(--surface-muted)", border: "1px solid var(--line)", borderRadius: "8px", padding: "0.15rem 0.5rem", fontSize: "0.9rem" }}>
+          <p className="trip-driver-plate">
+            <span>
               {o.driverVehiclePlate}
             </span>
           </p>
@@ -262,14 +262,14 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
   }
 
   return (
-    <div className="posttrip" style={{ marginTop: "0.75rem" }}>
+    <div className="posttrip">
       {!rating ? (
-        <form onSubmit={submit} className="ui-card rating-box" style={{ marginTop: 0 }}>
-          <h3 className="ui-screen-title" style={{ textAlign: "center" }}>{t("dash.posttrip.rateTitle")}</h3>
-          <p className="ui-meta" style={{ textAlign: "center", marginTop: "0.3rem", fontSize: "0.85rem" }}>
+        <form onSubmit={submit} className="ui-card rating-box">
+          <h3 className="ui-screen-title trip-rate-title">{t("dash.posttrip.rateTitle")}</h3>
+          <p className="ui-meta trip-rate-sub">
             {t("dash.posttrip.rateSub")}
           </p>
-          <div className="stars" role="radiogroup" aria-label={t("dash.rating.starsLabel")} style={{ justifyContent: "center" }}>
+          <div className="stars" role="radiogroup" aria-label={t("dash.rating.starsLabel")}>
             {[1, 2, 3, 4, 5].map((n) => (
               <button
                 key={n}
@@ -285,7 +285,7 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
             ))}
           </div>
           {driverCard}
-          <div className="chips" style={{ margin: "0.75rem 0", justifyContent: "center" }}>
+          <div className="chips trip-tags">
             {RATING_TAGS.map((tag) => (
               <button key={tag.id} type="button" className={"chip ui-chip" + (tags.includes(tag.id) ? " active ui-chip--on" : "")} onClick={() => toggleTag(tag.id)}>
                 {t(tag.label)}
@@ -297,8 +297,8 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
             <textarea className="ui-field ui-field--area" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={500} placeholder={t("dash.rating.commentPlaceholder")} />
           </div>
           <div className="field">
-            <span style={{ fontWeight: 600, fontSize: "0.9rem" }}>{t("dash.posttrip.tipTitle")}</span>
-            <div className="chips" style={{ marginTop: "0.4rem" }}>
+            <span className="trip-tip-label">{t("dash.posttrip.tipTitle")}</span>
+            <div className="chips trip-tip-chips">
               {TIP_PRESETS.map((amount) => (
                 <button
                   key={amount}
@@ -329,18 +329,17 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
             </div>
             {tipPreset === "custom" && (
               <input
-                className="ui-field"
                 type="number"
                 min={0}
                 step={1000}
                 value={tipCustom}
                 onChange={(e) => setTipCustom(e.target.value)}
                 placeholder={t("dash.rating.tipPlaceholder")}
-                style={{ marginTop: "0.5rem" }}
+                className="ui-field trip-tip-custom"
               />
             )}
             {pickedTip > 0 && (
-              <div className="chips" style={{ marginTop: "0.5rem" }} role="group" aria-label={t("dash.posttrip.tipMethodLabel")}>
+              <div className="chips trip-tip-chips" role="group" aria-label={t("dash.posttrip.tipMethodLabel")}>
                 <button
                   type="button"
                   className={"chip ui-chip" + (tipMethod === "BALANCE" ? " active ui-chip--on" : "")}
@@ -359,7 +358,7 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
                 </button>
               </div>
             )}
-            <p style={{ color: "var(--muted)", fontSize: "0.85rem", margin: "0.4rem 0 0" }}>
+            <p className="trip-tip-note">
               {pickedTip > 0 && tipMethod === "QRIS"
                 ? t("dash.posttrip.tipQrisNote")
                 : pickedTip > 0
@@ -373,55 +372,55 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
             </span>
             <span className="ui-cta-arrow" aria-hidden="true"><ServiceIcon name="chevron" size={20} /></span>
           </button>
-          {error && <p style={{ color: "#dc2626" }}>{error}</p>}
+          {error && <p className="trip-form-error">{error}</p>}
         </form>
       ) : (
         <>
-          <div className="ui-card rating-box" style={{ marginTop: 0, textAlign: "center" }}>
-            <p style={{ margin: 0 }}>
+          <div className="ui-card rating-box trip-done">
+            <p className="trip-done-text">
               <strong>{t("dash.rating.done")}</strong> {t("dash.rating.doneSub")}
             </p>
-            <div className="stars" aria-label={t("dash.rating.starsLabel")} style={{ justifyContent: "center", marginTop: "0.5rem" }}>
+            <div className="stars" aria-label={t("dash.rating.starsLabel")}>
               {[1, 2, 3, 4, 5].map((n) => (
                 <span key={n} className={"star" + (n <= Number(rating.stars) ? " on" : "")} style={{ cursor: "default" }}>
                   ★
                 </span>
               ))}
             </div>
-            {rating.comment && <p style={{ color: "var(--muted)", marginBottom: 0 }}>“{rating.comment}”</p>}
+            {rating.comment && <p className="trip-done-comment">“{rating.comment}”</p>}
           </div>
           {tipPending && (
             <div className="trip-tip-pending">
-              <p style={{ margin: 0 }}>
+              <p>
                 {t("dash.posttrip.tipPending").replace("{tip}", rupiah(Number(rating.tip) || 0))}
               </p>
               {/* Tiga jalan keluar (ITEM 16) — banner tidak lagi buntu. */}
               {!tipCancelConfirm ? (
-                <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", marginTop: "0.6rem" }}>
-                  <button type="button" className="btn" disabled={Boolean(tipAction)} onClick={() => resolveTip("RETRY_QRIS")} style={{ width: "100%" }}>
+                <div className="trip-tip-pending-actions">
+                  <button type="button" className="btn" disabled={Boolean(tipAction)} onClick={() => resolveTip("RETRY_QRIS")}>
                     {tipAction === "RETRY_QRIS" ? t("dash.rating.sending") : t("dash.posttrip.tipPayAgain")}
                   </button>
-                  <button type="button" className="btn btn-ghost" disabled={Boolean(tipAction)} onClick={() => resolveTip("PAY_BALANCE")} style={{ width: "100%" }}>
+                  <button type="button" className="btn btn-ghost" disabled={Boolean(tipAction)} onClick={() => resolveTip("PAY_BALANCE")}>
                     {tipAction === "PAY_BALANCE" ? t("dash.rating.sending") : t("dash.posttrip.tipPayBalance")}
                   </button>
-                  <button type="button" className="btn btn-ghost" disabled={Boolean(tipAction)} onClick={() => setTipCancelConfirm(true)} style={{ width: "100%", color: "#dc2626" }}>
+                  <button type="button" className="btn btn-ghost trip-tip-cancel" disabled={Boolean(tipAction)} onClick={() => setTipCancelConfirm(true)}>
                     {t("dash.posttrip.tipCancel")}
                   </button>
                 </div>
               ) : (
-                <div style={{ marginTop: "0.6rem" }}>
-                  <p style={{ margin: "0 0 0.5rem", fontWeight: 600 }}>{t("dash.posttrip.tipCancelConfirm")}</p>
-                  <div style={{ display: "flex", gap: "0.5rem" }}>
-                    <button type="button" className="btn btn-ghost" disabled={Boolean(tipAction)} onClick={() => setTipCancelConfirm(false)} style={{ flex: 1 }}>
+                <div className="trip-tip-confirm">
+                  <p className="trip-tip-confirm-text">{t("dash.posttrip.tipCancelConfirm")}</p>
+                  <div className="trip-tip-confirm-row">
+                    <button type="button" className="btn btn-ghost" disabled={Boolean(tipAction)} onClick={() => setTipCancelConfirm(false)}>
                       {t("dash.posttrip.tipCancelNo")}
                     </button>
-                    <button type="button" className="btn" disabled={Boolean(tipAction)} onClick={() => resolveTip("CANCEL")} style={{ flex: 1, background: "#dc2626" }}>
+                    <button type="button" className="btn trip-tip-yes" disabled={Boolean(tipAction)} onClick={() => resolveTip("CANCEL")}>
                       {tipAction === "CANCEL" ? t("dash.rating.sending") : t("dash.posttrip.tipCancelYes")}
                     </button>
                   </div>
                 </div>
               )}
-              {tipError && <p style={{ color: "#dc2626", margin: "0.5rem 0 0" }}>{tipError}</p>}
+              {tipError && <p className="trip-tip-error">{tipError}</p>}
             </div>
           )}
           {driverCard}
@@ -429,39 +428,39 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
       )}
 
       {/* Kartu Poin */}
-      <div className="ui-card trip-card" style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.9rem" }}>{t("dash.posttrip.pointsTitle")}</p>
-          <p style={{ margin: "0.15rem 0 0", fontSize: "1.5rem", fontWeight: 800 }}>
+      <div className="ui-card trip-card trip-points-card">
+        <div className="trip-points-main">
+          <p className="trip-points-label">{t("dash.posttrip.pointsTitle")}</p>
+          <p className="trip-points-big">
             {fare > 0 ? `${points} ${t("dash.posttrip.pointsUnit")}` : "—"}
           </p>
-          <p style={{ margin: "0.15rem 0 0", color: "var(--muted)", fontSize: "0.85rem" }}>{t("dash.posttrip.pointsNote")}</p>
+          <p className="trip-points-note">{t("dash.posttrip.pointsNote")}</p>
         </div>
-        <img src="/tinulung-poin.png" alt="Poin Tinulung" width={40} height={40} style={{ objectFit: "contain", flexShrink: 0 }} />
+        <img src="/tinulung-poin.png" alt="Poin Tinulung" width={40} height={40} className="trip-points-img" />
       </div>
 
       {/* Detail perjalanan */}
       <div className="ui-card trip-card">
         <p className="ui-section-title">{t("dash.posttrip.tripTitle")}</p>
-        <div style={{ display: "flex", gap: "0.6rem", alignItems: "flex-start" }}>
-          <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: "50%", background: "#16a34a", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: "0.1rem" }}>
+        <div className="trip-route-row">
+          <span aria-hidden="true" className="trip-route-ico trip-route-ico--from">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5" /><path d="m5 12 7-7 7 7" /></svg>
           </span>
-          <div style={{ minWidth: 0 }}>
-            <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.85rem" }}>{t("dash.posttrip.pickup")}</p>
-            <p style={{ margin: 0, fontWeight: 600 }}>{o.jemput || "—"}</p>
+          <div className="trip-route-main">
+            <p className="trip-route-label">{t("dash.posttrip.pickup")}</p>
+            <p className="trip-route-addr">{o.jemput || "—"}</p>
           </div>
         </div>
-        <div style={{ display: "flex", gap: "0.6rem", alignItems: "flex-start", marginTop: "0.6rem" }}>
-          <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: "50%", background: "#ea7c28", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: "0.1rem" }}>
-            <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#fff" }} />
+        <div className="trip-route-row">
+          <span aria-hidden="true" className="trip-route-ico trip-route-ico--to">
+            <span />
           </span>
-          <div style={{ minWidth: 0 }}>
-            <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.85rem" }}>
+          <div className="trip-route-main">
+            <p className="trip-route-label">
               {t("dash.posttrip.dest")}
               {o.km != null ? ` · ${String(o.km).replace(".", ",")} km` : ""}
             </p>
-            <p style={{ margin: 0, fontWeight: 600 }}>{o.tujuan || "—"}</p>
+            <p className="trip-route-addr">{o.tujuan || "—"}</p>
           </div>
         </div>
       </div>
@@ -476,39 +475,39 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
       <div className="ui-card ui-card--flush trip-card">
         <p className="ui-section-title trip-pay-head">{t("dash.posttrip.payTitle")}</p>
         <div className="ui-list">
-          <div className="ui-row ui-row--no-tile" style={{ cursor: "default" }}>
+          <div className="ui-row ui-row--no-tile">
             <span className="ui-row-main"><span className="ui-row-title">{t("dash.posttrip.fareRow")}</span></span>
             <span className="ui-row-right"><span className="ui-row-value">{displayRideFare > 0 ? rupiah(displayRideFare) : "—"}</span></span>
           </div>
           {discount > 0 && (
-            <div className="ui-row ui-row--no-tile" style={{ cursor: "default" }}>
+            <div className="ui-row ui-row--no-tile">
               <span className="ui-row-main"><span className="ui-row-title">{t("dash.posttrip.discountRow")}</span></span>
               <span className="ui-row-right"><span className="ui-row-value">−{rupiah(discount)}</span></span>
             </div>
           )}
           {foodTotal > 0 && (
-            <div className="ui-row ui-row--no-tile" style={{ cursor: "default" }}>
+            <div className="ui-row ui-row--no-tile">
               <span className="ui-row-main"><span className="ui-row-title">{t("order.foodSubtotal")}</span></span>
               <span className="ui-row-right"><span className="ui-row-value">{rupiah(foodTotal)}</span></span>
             </div>
           )}
           {appFee > 0 && (
-            <div className="ui-row ui-row--no-tile" style={{ cursor: "default" }}>
+            <div className="ui-row ui-row--no-tile">
               <span className="ui-row-main"><span className="ui-row-title">{t("dash.posttrip.appFeeRow")}</span></span>
               <span className="ui-row-right"><span className="ui-row-value">{rupiah(appFee)}</span></span>
             </div>
           )}
           {shownTip > 0 && (
-            <div className="ui-row ui-row--no-tile" style={{ cursor: "default" }}>
+            <div className="ui-row ui-row--no-tile">
               <span className="ui-row-main"><span className="ui-row-title">{t("dash.posttrip.tipRow")}</span></span>
               <span className="ui-row-right"><span className="ui-row-value">{rupiah(shownTip)}</span></span>
             </div>
           )}
-          <div className="ui-row ui-row--no-tile trip-pay-total" style={{ cursor: "default" }}>
+          <div className="ui-row ui-row--no-tile trip-pay-total">
             <span className="ui-row-main"><span className="ui-row-title">{t("dash.posttrip.totalRow")}</span></span>
             <span className="ui-row-right"><span className="ui-row-value">{total > 0 ? rupiah(total) : "—"}</span></span>
           </div>
-          <div className="ui-row ui-row--no-tile" style={{ cursor: "default" }}>
+          <div className="ui-row ui-row--no-tile trip-pay-method">
             <span className="ui-row-main">
               <span className="ui-row-title">{t("dash.posttrip.paid").replace("{method}", payMethodLabel(o.pay, t))}</span>
             </span>
@@ -518,10 +517,10 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
 
       {/* Bantuan + Download bukti */}
       <div className="trip-actions">
-        <Link href="/tanya-jawab" className="btn btn-ghost" style={{ flex: 1, textAlign: "center", textDecoration: "none", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <Link href="/tanya-jawab" className="btn btn-ghost trip-action-help">
           {t("dash.posttrip.helpBtn")}
         </Link>
-        <button type="button" className="btn" onClick={downloadReceipt} style={{ flex: 2 }}>
+        <button type="button" className="btn trip-action-receipt" onClick={downloadReceipt}>
           {t("dash.posttrip.receiptBtn")}
         </button>
       </div>

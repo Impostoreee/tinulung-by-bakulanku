@@ -211,3 +211,83 @@ html[data-theme="dark"] .up-danger:hover { background: rgba(220, 38, 38, .14); }
   background: linear-gradient(135deg, var(--grad1), var(--grad2)); color: #fff;
   display: flex; align-items: center; justify-content: center;
 }
+
+/* ==== Pengetatan pratinjau aplikasi (Andrea 11 Des 2026 18:23) ====
+   Margin samping 16px, bobot ala SF Pro, letter-spacing judul
+   -0.01 s.d. -0.02em. Tanpa font-family: ikut tumpukan SF Pro
+   global. */
+.pf-page, .sp-page, .hl-page { margin-inline: -.25rem; }
+.sp-head, .hl-head { margin: -1.5rem -1rem 0; padding: .75rem 1rem; }
+.sp-title, .hl-title { letter-spacing: -.02em; line-height: 1.2; }
+.pf-page .ui-section-title, .sp-page .ui-section-title,
+.hl-page .ui-section-title, .act-page .ui-section-title {
+  letter-spacing: -.015em; line-height: 1.25;
+}
+.pf-page .ui-row-title, .sp-page .ui-row-title,
+.hl-page .ui-row-title { letter-spacing: -.01em; line-height: 1.3; }
+.pf-page .ui-row-sub, .sp-page .ui-row-sub,
+.hl-page .ui-row-sub { font-weight: 500; line-height: 1.35; }
+.pf-page .ui-row-value { letter-spacing: -.01em; line-height: 1.25; }
+.pf-page .ui-meta, .sp-page .ui-meta, .hl-page .ui-meta {
+  font-weight: 500; line-height: 1.4;
+}
+
+/* Profil: hero gradasi judul layar 20/800 (bukan 30px), kartu
+   pengguna radius 18 padding 16, avatar 56, nama 17/800,
+   kontak 13/500. */
+.pf-hero, .sec-hero {
+  margin: -1.5rem -1rem 0; padding: 1.25rem 1rem 3rem;
+  border-radius: 0 0 20px 20px;
+}
+.pf-title { font-size: 1.25rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; }
+.pf-help { font-size: .8125rem; font-weight: 700; letter-spacing: -.01em; padding: .55rem .95rem; }
+.pf-profile-card { border-radius: 18px; margin-top: -2rem; }
+.pf-profile-top { gap: .8rem; padding: 1rem; }
+.pf-avatar { width: 56px; height: 56px; font-size: 1.15rem; letter-spacing: -.01em; }
+.pf-name { font-size: 1.0625rem; letter-spacing: -.01em; line-height: 1.25; }
+.pf-contact { font-size: .8125rem; font-weight: 500; line-height: 1.35; }
+.up-member { min-height: 60px; }
+.up-logout { font-size: .9375rem; font-weight: 700; letter-spacing: -.01em; }
+.up-section { margin-top: 1.25rem; }
+.up-panel-title { letter-spacing: -.01em; line-height: 1.3; }
+.up-note { font-size: .8125rem; line-height: 1.45; }
+.up-inline-text { font-size: .875rem; line-height: 1.5; }
+.up-ghost { font-size: .9375rem; letter-spacing: -.01em; }
+.up-add-pill { font-size: .8125rem; font-weight: 700; letter-spacing: -.01em; }
+.up-form .field label, .up-form .sp-field-label {
+  font-size: .8125rem; font-weight: 600; letter-spacing: -.01em;
+}
+.field input.ui-field, .field select.ui-field, .field textarea.ui-field,
+.up-form .addr-wrap input { font-weight: 500; }
+.up-seg button { font-size: .875rem; letter-spacing: -.01em; }
+.sp-msg { font-size: .875rem; font-weight: 500; line-height: 1.45; }
+.up-empty p { font-size: .9375rem; line-height: 1.45; }
+
+/* Keamanan: kartu skor radius 18, teks 17/800 + 13/500,
+   kartu langkah radius 14, chip status 12/700. */
+.sec-score { border-radius: 18px; margin-top: -2rem; }
+.sec-score-text strong { font-size: 1.0625rem; letter-spacing: -.01em; line-height: 1.3; }
+.sec-score-text span { font-size: .8125rem; font-weight: 500; line-height: 1.4; }
+.sec-back { font-size: .875rem; font-weight: 600; letter-spacing: -.01em; }
+.sec-next { border-radius: 14px; padding: 1rem; }
+.sec-next strong { font-size: 1rem; letter-spacing: -.01em; line-height: 1.3; }
+.sec-next p { font-size: .875rem; line-height: 1.45; }
+.up-status, .up-soon { font-size: .75rem; font-weight: 700; letter-spacing: 0; }
+.sec-note { font-size: .8125rem; line-height: 1.45; }
+
+/* Bantuan: pencarian 15/500, FAQ 15/700 + isi 14, laporan rapat. */
+.hl-report { font-size: .8125rem; font-weight: 700; letter-spacing: -.01em; }
+.hl-search input { font-size: .9375rem; font-weight: 500; }
+.up-faq summary { font-size: .9375rem; letter-spacing: -.01em; line-height: 1.35; }
+.up-faq details p { font-size: .875rem; line-height: 1.55; }
+.hl-contact { font-size: .8125rem; line-height: 1.45; }
+.up-report-head strong { font-size: .9375rem; letter-spacing: -.01em; line-height: 1.3; }
+.hl-report-msg { font-size: .875rem; line-height: 1.45; }
+.hl-report-note { font-size: .8125rem; line-height: 1.45; }
+.hl-report-date { font-size: .75rem; font-weight: 500; }
+.up-notice { font-size: .875rem; font-weight: 600; line-height: 1.45; }
+.hl-empty { font-size: .8125rem; line-height: 1.45; }
+
+/* Pengaturan: baris pilihan judul 14/700 (dari .ui-row-title),
+   centang aktif tetap lingkaran gradasi 28px. */
+.up-setting-row .ui-row-title { letter-spacing: -.01em; }

@@ -37,8 +37,10 @@ import ServiceIcon, { PastelServiceIcon } from "../../components/ServiceIcon";
 // CSS: kelas .wz-all-* di app/ui-wizard.css (token fondasi
 // ui-reference: radius kartu 16, hairline, bayangan, ubin pastel
 // 46px baris / 56px grid, judul bagian 1rem) di atas pola dasar
-// .pr-head (header) + .hb-grid (grid Beranda); terbaca di tema
-// terang + malam, target sentuh >= 44px.
+// .pr-head (header) + .hb-grid (grid Beranda); pengetatan pola
+// pratinjau (label ubin 11px, baris 64px, antar-bagian 16-20px)
+// ditimpa di akhir app/ui-reference.css (.wz-all .wz-all-*);
+// terbaca di tema terang + malam, target sentuh >= 44px.
 
 // Ubin layanan utama — label layanan tidak diterjemahkan (kontrak
 // i18n dashboard); Promo/Poin memakai kunci kamus.
@@ -143,7 +145,7 @@ export default function DashboardLayanan() {
       <div className="hb-grid wz-all-grid">
         {MAIN_TILES.map((tile) => (
           <Link key={tile.key} className="hb-tile wz-all-tile" href={tile.href}>
-            <PastelServiceIcon name={tile.icon} tone={tile.tone} size={28} />
+            <PastelServiceIcon name={tile.icon} tone={tile.tone} size={26} />
             <span className="hb-tile-name wz-all-tile-name">{tile.label || t(tile.labelKey)}</span>
           </Link>
         ))}
@@ -176,7 +178,7 @@ export default function DashboardLayanan() {
         className="wz-all-points"
       >
         <span className="wz-all-points-icon" aria-hidden="true">
-          <ServiceIcon name="star" size={28} />
+          <ServiceIcon name="star" size={24} />
         </span>
         <span className="wz-all-points-main">
           {loggedIn && points !== null ? (

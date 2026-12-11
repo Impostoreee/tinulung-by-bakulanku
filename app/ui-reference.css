@@ -22,11 +22,11 @@ html[data-theme="dark"] {
 }
 
 /* Judul layar/sheet & judul bagian */
-.ui-screen-title { font-size: 1.1875rem; font-weight: 800; line-height: 1.25; color: var(--ink); margin: 0; }
-.ui-section-title { font-size: 1rem; font-weight: 800; line-height: 1.3; color: var(--ink); margin: 0 0 .65rem; }
-.ui-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; margin: 0 0 .65rem; }
+.ui-screen-title { font-size: 1.125rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1.25; color: var(--ink); margin: 0; }
+.ui-section-title { font-size: 1rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1.3; color: var(--ink); margin: 0 0 .75rem; }
+.ui-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; margin: 0 0 .75rem; }
 .ui-section-head .ui-section-title { margin: 0; }
-.ui-section-link { font-size: .82rem; font-weight: 700; color: var(--blue1); white-space: nowrap; }
+.ui-section-link { font-size: .8125rem; font-weight: 600; color: var(--blue1); white-space: nowrap; }
 
 /* Kartu */
 .ui-card { background: var(--card); border-radius: var(--ui-radius-card); box-shadow: var(--ui-shadow); padding: 1rem; }
@@ -36,20 +36,20 @@ html[data-theme="dark"] {
 /* Baris daftar: ubin ikon kiri, judul+subjudul, kanan nilai/chevron.
    Garis pemisah menjorok mulai di bawah kolom teks. */
 .ui-list { display: flex; flex-direction: column; }
-.ui-row { display: flex; align-items: center; gap: .8rem; width: 100%; min-height: 56px;
-  padding: .65rem 1rem; background: none; border: 0; font: inherit; text-align: left;
+.ui-row { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 56px;
+  padding: .625rem 1rem; background: none; border: 0; font: inherit; text-align: left;
   color: var(--ink); text-decoration: none; position: relative; cursor: pointer; }
 .ui-row:hover { text-decoration: none; }
 .ui-row + .ui-row::before { content: ""; position: absolute; top: 0; right: 1rem;
-  left: calc(1rem + 46px + .8rem); height: 1px; background: var(--ui-hairline); }
+  left: calc(1rem + 46px + .75rem); height: 1px; background: var(--ui-hairline); }
 .ui-row--no-tile + .ui-row--no-tile::before { left: 1rem; }
 .ui-row--selected { background: var(--ui-selected); }
 .ui-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .1rem; }
-.ui-row-title { font-size: .875rem; font-weight: 700; line-height: 1.3; color: var(--ink); }
+.ui-row-title { font-size: .875rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; color: var(--ink); }
 .ui-row-sub { font-size: .75rem; line-height: 1.35; color: var(--muted); }
 .ui-row-right { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: .1rem; }
-.ui-row-value { font-size: .9375rem; font-weight: 800; color: var(--ink); white-space: nowrap; }
-.ui-row-meta { font-size: .72rem; color: var(--muted); white-space: nowrap; }
+.ui-row-value { font-size: .9375rem; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); white-space: nowrap; }
+.ui-row-meta { font-size: .6875rem; color: var(--muted); white-space: nowrap; }
 .ui-row-chevron { flex: none; color: var(--muted); display: flex; }
 
 /* Ubin ikon pastel (baris daftar ~46px; grid memakai .svc-pastel) */
@@ -77,7 +77,7 @@ html[data-theme="dark"] .ui-tile--red { --pt: rgba(220,38,38,.22); --pc: #f87171
   border-radius: 50%; background: #e5484d; border: 2px solid var(--card); }
 .ui-badge-count { position: absolute; top: -6px; right: -8px; min-width: 18px; height: 18px;
   padding: 0 5px; border-radius: 999px; background: #e5484d; color: #fff;
-  font-size: .65rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+  font-size: .65rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
 
 /* Sheet + drag handle */
 .ui-sheet { background: var(--card); border-radius: var(--ui-radius-sheet) var(--ui-radius-sheet) 0 0;
@@ -94,9 +94,9 @@ html[data-theme="dark"] .ui-handle { background: rgba(148, 170, 220, .4); }
 .ui-cta:hover { text-decoration: none; filter: brightness(1.05); }
 .ui-cta:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
 .ui-cta-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: .05rem; }
-.ui-cta-label { font-size: .9375rem; font-weight: 800; line-height: 1.25; }
+.ui-cta-label { font-size: .9375rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.25; }
 .ui-cta-sub { font-size: .75rem; color: rgba(255, 255, 255, .88); line-height: 1.3; }
-.ui-cta-price { font-size: 1rem; font-weight: 800; white-space: nowrap; }
+.ui-cta-price { font-size: 1rem; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
 .ui-cta-arrow { width: 38px; height: 38px; border-radius: 50%; flex: none;
   background: rgba(255, 255, 255, .22); display: flex; align-items: center; justify-content: center; }
 .ui-round-btn { width: 52px; height: 52px; border-radius: 50%; flex: none; cursor: pointer;
@@ -109,7 +109,7 @@ html[data-theme="dark"] .ui-handle { background: rgba(148, 170, 220, .4); }
 .ui-seg { display: flex; gap: .25rem; padding: .25rem; border-radius: 999px;
   background: var(--surface-muted); }
 .ui-seg button, .ui-seg a { flex: 1; min-height: 40px; padding: .45rem .6rem; border: 0;
-  border-radius: 999px; background: none; font: inherit; font-size: .85rem; font-weight: 700;
+  border-radius: 999px; background: none; font: inherit; font-size: .8125rem; font-weight: 600;
   color: var(--muted); cursor: pointer; text-decoration: none;
   display: inline-flex; align-items: center; justify-content: center; gap: .35rem; position: relative; }
 .ui-seg .ui-seg-on { background: var(--card); color: var(--blue1); box-shadow: 0 2px 8px rgba(15, 30, 61, .12); }
@@ -117,7 +117,7 @@ html[data-theme="dark"] .ui-handle { background: rgba(148, 170, 220, .4); }
 
 /* Chip / label pita kecil */
 .ui-chip { display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .7rem;
-  border-radius: 999px; font-size: .75rem; font-weight: 700; min-height: 32px;
+  border-radius: 999px; font-size: .75rem; font-weight: 600; min-height: 32px;
   background: var(--surface-muted); color: var(--ink); border: 1px solid transparent; }
 .ui-chip--on { background: var(--ui-selected); color: var(--blue1); border-color: rgba(39, 75, 167, .25); }
 .ui-ribbon { display: inline-flex; align-items: center; padding: .18rem .55rem; border-radius: 6px;
@@ -133,7 +133,7 @@ html[data-theme="dark"] .ui-handle { background: rgba(148, 170, 220, .4); }
 .ui-route-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; margin: 0 .25rem; }
 .ui-route-dot--from { background: #16a34a; }
 .ui-route-dot--to { background: #f97316; border-radius: 3px; }
-.ui-route-text { flex: 1; min-width: 0; font-size: .875rem; font-weight: 600; color: var(--ink);
+.ui-route-text { flex: 1; min-width: 0; font-size: .875rem; font-weight: 600; letter-spacing: -0.01em; color: var(--ink);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ui-route-text--placeholder { color: var(--muted); font-weight: 500; }
 .ui-add-pill { flex: none; min-height: 36px; padding: .35rem .85rem; border-radius: 999px;
@@ -142,21 +142,21 @@ html[data-theme="dark"] .ui-handle { background: rgba(148, 170, 220, .4); }
   display: inline-flex; align-items: center; gap: .3rem; }
 
 /* Banner gradasi (promo/dompet) */
-.ui-banner { display: flex; align-items: center; gap: .9rem; padding: 1rem 1.1rem;
-  border-radius: 18px; color: #fff; text-decoration: none;
+.ui-banner { display: flex; align-items: center; gap: .75rem; padding: .875rem 1rem;
+  border-radius: 16px; color: #fff; text-decoration: none;
   background: linear-gradient(120deg, var(--grad1), var(--grad2));
   box-shadow: 0 8px 22px rgba(39, 75, 167, .3); }
 .ui-banner:hover { text-decoration: none; filter: brightness(1.04); }
 
 /* Grid layanan 4 kolom (ubin .svc-pastel dari features.css) */
-.ui-grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: .9rem .5rem; }
-.ui-grid4-item { display: flex; flex-direction: column; align-items: center; gap: .4rem;
+.ui-grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; }
+.ui-grid4-item { display: flex; flex-direction: column; align-items: center; gap: .375rem;
   min-height: 44px; padding: .2rem 0; color: var(--ink); text-decoration: none; text-align: center; }
 .ui-grid4-item:hover { text-decoration: none; }
-.ui-grid4-label { font-size: .72rem; font-weight: 700; line-height: 1.2; }
+.ui-grid4-label { font-size: .6875rem; font-weight: 600; line-height: 1.25; }
 
 /* Harga & teks meta */
-.ui-price { font-size: 1rem; font-weight: 800; color: var(--ink); white-space: nowrap; }
+.ui-price { font-size: 1rem; font-weight: 800; letter-spacing: -0.01em; color: var(--ink); white-space: nowrap; }
 .ui-price--strike { color: var(--muted); text-decoration: line-through; font-weight: 600; font-size: .85rem; }
 .ui-meta { font-size: .75rem; color: var(--muted); line-height: 1.4; }
 
@@ -169,3 +169,34 @@ html[data-theme="dark"] .ui-handle { background: rgba(148, 170, 220, .4); }
 
 /* Ritme halaman */
 .ui-page { display: flex; flex-direction: column; gap: 1.15rem; }
+
+/* Pengetatan Semua Layanan (/dashboard/layanan) ke pola
+   pratinjau (Andrea 11 Des 2026 18:23 WIB). Gaya dasar .wz-all-*
+   ada di ui-wizard.css (milik kelompok wizard, di-import
+   SESUDAH file ini) sehingga pengetatan di sini memakai
+   spesifisitas .wz-all .wz-all-* agar menang tanpa menyentuh
+   file kelompok lain; koordinator boleh memindahkannya ke
+   ui-wizard.css saat penggabungan. */
+@media (max-width: 900px) {
+  /* .pr-head dasar bermargin -1.25rem padahal padding .content
+     HP 1rem: header melebar 4px tiap sisi. Samakan 16px. */
+  .wz-all .wz-all-head { margin: -1rem -1rem 0; padding: .625rem 1rem; }
+}
+.wz-all .wz-all-back {
+  width: 44px; height: 44px; border: 0; background: none; box-shadow: none;
+}
+.wz-all .wz-all-sec { margin: 1.25rem 0 .75rem; }
+.wz-all .wz-all-sec--first { margin-top: 1rem; }
+.wz-all .wz-all-grid { gap: .875rem .75rem; }
+.wz-all .wz-all-tile { min-height: 44px; padding: .125rem 0; gap: .375rem; }
+.wz-all .wz-all-tile-name { font-size: .6875rem; font-weight: 600; line-height: 1.25; }
+.wz-all .wz-all-row { min-height: 64px; padding: .5625rem 1rem; gap: .75rem; }
+.wz-all .wz-all-row + .wz-all-row::before { left: calc(1rem + 46px + .75rem); }
+.wz-all .wz-all-row-title { font-size: .875rem; letter-spacing: -0.01em; }
+.wz-all .wz-all-row-sub { font-size: .75rem; }
+.wz-all .wz-all-points { gap: .75rem; padding: 1rem; }
+.wz-all .wz-all-points-icon { width: 48px; height: 48px; border-radius: 14px; }
+.wz-all .wz-all-points-big { letter-spacing: -0.02em; }
+.wz-all .wz-all-points-mid { font-size: 1rem; letter-spacing: -0.01em; }
+.wz-all .wz-all-points-rule { font-size: .78rem; line-height: 1.35; }
+.wz-all .wz-all-points-cta { padding: .625rem .875rem; font-size: .8125rem; font-weight: 700; }

@@ -209,3 +209,45 @@ html[data-theme="dark"] .dm-status--rejected { background: rgba(220, 38, 38, .22
 
 .prx-code-page { padding-bottom: 1rem; }
 .prx-code-back { margin-bottom: 1rem; }
+
+/* ==== Pengetatan pratinjau aplikasi (Andrea 11 Des 2026 18:23) ====
+   Margin samping 16px, bobot ala SF Pro, letter-spacing judul
+   -0.01 s.d. -0.02em. Tanpa font-family: ikut tumpukan SF Pro
+   global. Parameter uang tidak berubah. */
+.dm-page { margin-inline: -.25rem; }
+.dm-page .ui-screen-title { letter-spacing: -.02em; line-height: 1.2; }
+.dm-page .ui-section-title { letter-spacing: -.015em; line-height: 1.25; }
+.dm-page .ui-row-title { letter-spacing: -.01em; line-height: 1.3; }
+.dm-page .ui-row-sub { font-weight: 500; line-height: 1.35; }
+.dm-page .ui-row-value { letter-spacing: -.01em; line-height: 1.25; }
+.dm-page .ui-meta { font-weight: 500; line-height: 1.4; }
+.dm-lead { font-size: .8125rem; font-weight: 500; line-height: 1.4; margin-top: .3rem; }
+.dm-msg, .dm-warn { font-size: .875rem; font-weight: 500; line-height: 1.45; }
+
+/* Kartu saldo radius 18: padding 20, label 13/600, nominal 30/800
+   tracking rapat, sub 12/500, aksi lingkaran label 12/600. */
+.dm-wallet { padding: 1.25rem 1.25rem 1.1rem; }
+.dm-wallet-label { font-size: .8125rem; font-weight: 600; letter-spacing: .01em; }
+.dm-wallet-balance { font-size: 1.875rem; letter-spacing: -.02em; line-height: 1.15; margin-top: .3rem; }
+.dm-wallet-balance--loading { font-size: 1.0625rem; letter-spacing: -.01em; }
+.dm-wallet-sub { font-size: .75rem; font-weight: 500; line-height: 1.35; }
+.dm-wallet-points { font-size: .75rem; padding: .4rem .8rem; }
+.dm-wallet-actions { margin-top: 1.1rem; padding-top: 1rem; }
+.dm-wallet-action { font-size: .75rem; font-weight: 600; letter-spacing: -.01em; }
+
+/* Formulir: label 13/600, chip nominal 13/600, pratinjau 16/800. */
+.dm-field > label { font-size: .8125rem; font-weight: 600; letter-spacing: -.01em; }
+.dm-chip-btn, .dm-chips .ui-chip { font-size: .8125rem; font-weight: 600; letter-spacing: -.01em; }
+.dm-preview { font-size: 1rem; letter-spacing: -.01em; line-height: 1.3; }
+.dm-status { font-size: .6875rem; font-weight: 700; letter-spacing: 0; }
+.dm-subhead { font-size: 1rem; }
+
+/* Promo (di file ini): nominal diskon tracking rapat ala SF Pro. */
+.prx-slide-disc { font-size: 1.625rem; letter-spacing: -.02em; line-height: 1.15; }
+.prx-slide-sub { font-size: .8125rem; font-weight: 500; line-height: 1.4; }
+.prx-voucher-disc { letter-spacing: -.02em; line-height: 1.15; }
+.prx-voucher-services { font-size: .875rem; letter-spacing: -.01em; }
+.prx-empty-title { font-size: 1.0625rem; letter-spacing: -.015em; line-height: 1.3; }
+.prx-filter { font-size: .8125rem; font-weight: 600; letter-spacing: -.01em; }
+.prx-detail-meta { font-size: .875rem; font-weight: 500; line-height: 1.45; }
+.prx-detail-terms li { font-size: .875rem; line-height: 1.55; }

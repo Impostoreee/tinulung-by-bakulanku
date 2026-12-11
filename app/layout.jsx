@@ -4,6 +4,7 @@ import "./ui-reference.css"; // Pola komponen referensi UI untuk semua halaman c
 import "./ui-beranda.css";
 import "./ui-aktivitas.css";
 import "./ui-dompet.css";
+import "./ui-promo.css"; // Pengetatan Promo ke pratinjau (11 Des 2026) — setelah ui-dompet agar menang cascade atas .pr-*/.prx-* lama.
 import "./ui-profil.css";
 import "./ui-wizard.css";
 import "./ui-auth.css";

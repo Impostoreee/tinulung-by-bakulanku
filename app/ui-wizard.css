@@ -604,3 +604,398 @@ html[data-theme="dark"] .wz-step4 .qo-sheet-handle { background: rgba(148, 170, 
   padding: .65rem 1rem; border-radius: 999px; background: #fff;
   color: #274ba7; font-size: .85rem; font-weight: 800; white-space: nowrap;
 }
+
+/* ---------- Pengetatan kemiripan pratinjau (Andrea 11 Des 2026
+   18:23 WIB: "tampilannya masih kurang mirip dan fontnya juga
+   beda") — Kelompok C, layar Pesan/wizard saja. Font dasar kini
+   tumpukan SF Pro (globals.css, kelompok lain); di sini hanya
+   bobot/letter-spacing/line-height ala SF Pro + audit ukuran,
+   spasi, radius, bayangan, tinggi baris terhadap pola pratinjau:
+   margin samping 16px, antar-bagian 16-20px, kartu radius 16,
+   sheet radius 22, judul sheet 18px/700, judul bagian 15-16px,
+   garis pemisah menjorok di bawah kolom teks, bayangan lembut
+   (border keras hanya penanda terpilih), target sentuh >= 44px.
+   Murni tampilan: alur 4 langkah, uang, voucher, poin utuh. */
+
+/* Judul layar/sheet: 19px/800 tanpa letter-spacing -> 18px/700
+   rapat ala SF Pro (selaras .ui-screen-title fondasi). */
+.wz-plan-head .qo-plan-title, .wz-schedule .qo-sheet-title,
+.wz-rider-sheet .qo-sheet-title, .wz-sch-sheet .sch-title,
+.wz-voucher-sheet .qo-sheet-title {
+  font-size: 1.125rem; font-weight: 700;
+  letter-spacing: -0.01em; line-height: 1.25;
+}
+/* CTA pill langkah 1/3 + dialog penumpang: label 15px/700. */
+.wz-plan .ui-cta-label, .wz-schedule .ui-cta-label,
+.wz-rider-sheet .ui-cta-label { font-weight: 700; letter-spacing: -0.01em; }
+.wz-btn-secondary { font-weight: 600; letter-spacing: -0.01em; }
+
+/* Petunjuk/error: kotak garis putus-putus -> tint lembut radius
+   14, teks 13px/500 (sebelumnya 13,1px + border dashed keras). */
+.wz-plan .sheet-hint, .wz-schedule .sheet-hint,
+.wz-step4 .sheet-hint, .wz-voucher-sheet .sheet-hint {
+  border: 0; border-radius: 14px; background: var(--surface-muted);
+  padding: .75rem 1rem; margin: .75rem 0 0;
+  font-size: .8125rem; font-weight: 500; line-height: 1.4;
+}
+.wz-plan .qo-error, .wz-schedule .qo-error, .wz-step4 .qo-error,
+.wz-rider-sheet .qo-error {
+  border: 0; border-radius: 14px; padding: .75rem 1rem;
+  font-size: .875rem; font-weight: 600; line-height: 1.35;
+}
+html[data-theme="dark"] .wz-plan .qo-error,
+html[data-theme="dark"] .wz-schedule .qo-error,
+html[data-theme="dark"] .wz-step4 .qo-error,
+html[data-theme="dark"] .wz-rider-sheet .qo-error {
+  background: rgba(220, 38, 38, .16); color: #fca5a5;
+}
+
+/* Langkah 1: kartu rute radius 14 -> 16 (sama kartu melayang
+   langkah 4), garis antar-kolom menjorok mulai di bawah teks
+   (sebelumnya sepenuh lebar menembus ikon), teks kolom 600. */
+.wz-route-card { border-radius: var(--ui-radius-card); padding: .25rem 1rem .75rem; }
+.wz-route-card > .addr-uber-field:nth-of-type(2),
+.wz-route-card .qo-stop-field { border-top: 0; position: relative; }
+.wz-route-card > .addr-uber-field:nth-of-type(2)::before,
+.wz-route-card .qo-stop-field::before {
+  content: ""; position: absolute; top: 0; right: 0; left: 2.3rem;
+  height: 1px; background: var(--ui-hairline);
+}
+.wz-route-card .addr-uber-field .field input {
+  font-weight: 600; letter-spacing: -0.01em; line-height: 1.3;
+}
+.wz-add-stop { font-size: .8125rem; font-weight: 600; padding: .5rem .9rem; }
+/* Chip Sekarang/Untuk saya: 14,4px/700 -> 13px/600 pill abu. */
+.wz-plan .qo-chip, .wz-step4 .qo-chip {
+  font-size: .8125rem; font-weight: 600; letter-spacing: -0.01em;
+  border-color: transparent;
+}
+.wz-plan .qo-chips { gap: .5rem; margin-top: 1rem; }
+/* Saran alamat: nama 14px/600, alamat 12px, garis menjorok. */
+.wz-plan .addr-suggest-text strong { font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; }
+.wz-plan .addr-suggest-text span { line-height: 1.35; }
+.wz-plan .addr-suggest button { position: relative; border-bottom: 0; }
+.wz-plan .addr-suggest button + button::before {
+  content: ""; position: absolute; top: 0; right: 1rem;
+  left: calc(1rem + 40px + .8rem); height: 1px; background: var(--ui-hairline);
+}
+.wz-plan .addr-saved-title { font-size: .8125rem; font-weight: 700; letter-spacing: -0.01em; }
+
+/* Dialog penumpang (langkah 2): padding samping 20 -> 16px,
+   baris tanpa border keras (bayangan lembut), nama 15 -> 14px,
+   meta 12,5 -> 12px, terpilih tint + border biru. */
+.wz-rider-sheet { padding: .55rem 1rem calc(1.1rem + env(safe-area-inset-bottom, 0px)); }
+.wz-rider-sheet .qo-rider-row {
+  border-color: transparent; box-shadow: var(--ui-shadow);
+  padding: .75rem 1rem;
+}
+.wz-rider-sheet .qo-rider-row[aria-pressed="true"] {
+  border-color: rgba(39, 75, 167, .45); box-shadow: none;
+}
+.wz-rider-sheet .qo-rider-body strong {
+  font-size: .875rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3;
+}
+.wz-rider-sheet .qo-rider-body small { font-size: .75rem; line-height: 1.35; }
+.wz-rider-sheet .field label { font-size: .875rem; font-weight: 600; }
+.wz-rider-sheet .qo-rider-note { font-size: .8125rem; line-height: 1.4; }
+
+/* Langkah 3 jadwal: segmen 13px/600 (aktif 700), kartu rute
+   mini radius 16 + meta 12px, kolom tanggal/jam label 12px/500
+   nilai 15px/700, kalender/jam tanpa border keras. */
+.wz-back-pill { font-weight: 600; letter-spacing: -0.01em; border-color: transparent; }
+.wz-route-mini { border-radius: var(--ui-radius-card); }
+.wz-route-mini .qo-route-mini-line { font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; }
+.wz-route-mini .qo-route-mini-meta { font-size: .75rem; line-height: 1.35; }
+.wz-seg button { font-size: .8125rem; font-weight: 600; }
+.wz-seg button.ui-seg-on { font-weight: 700; }
+.wz-schedule .qo-context { font-size: .8125rem; font-weight: 500; line-height: 1.4; }
+.wz-schedule .qo-datetime-field { border-color: transparent; }
+.wz-schedule .qo-datetime-field.active { border-color: rgba(39, 75, 167, .45); }
+.wz-schedule .qo-dt-label { font-weight: 500; line-height: 1.3; }
+.wz-schedule .qo-dt-value { font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; }
+.wz-schedule .qo-calendar, .wz-schedule .qo-time-list { border-color: transparent; padding: .75rem; }
+.wz-schedule .qo-cal-grid span { font-size: .6875rem; font-weight: 600; }
+.wz-schedule .qo-cal-grid button { font-size: .875rem; font-weight: 500; }
+.wz-schedule .qo-cal-grid button.selected { font-weight: 700; }
+.wz-schedule .qo-cal-title button { font-size: .9375rem; font-weight: 700; letter-spacing: -0.01em; }
+.wz-schedule .qo-cal-picker button {
+  border: 1px solid var(--ui-hairline); border-radius: 12px;
+  font-size: .875rem; font-weight: 600;
+}
+.wz-schedule .qo-cal-picker button.selected {
+  background: var(--ui-selected); border-color: rgba(39, 75, 167, .45); color: var(--blue1);
+}
+.wz-schedule .qo-time-list button { font-size: .9375rem; font-weight: 500; border-radius: 12px; }
+.wz-schedule .qo-time-list button[aria-pressed="true"] { font-weight: 700; }
+.wz-benefits .qo-benefit strong {
+  font-weight: 700; letter-spacing: -0.01em; line-height: 1.3;
+}
+.wz-benefits .qo-benefit p { font-size: .75rem; line-height: 1.4; }
+.wz-benefits > a { font-size: .8125rem; font-weight: 600; }
+
+/* Sheet jadwal: pita slogan lebih ramping (15px -> 13px/600,
+   radius 18 -> 14), chip 14px/700 -> 13px/600, estimasi label
+   12px/500 nilai 16px/700, roda jam 16,3px -> 15px/500 dengan
+   baris terpilih tinta 700 (sebelumnya biru 800). */
+.wz-sch-sheet .sch-head {
+  border-radius: 14px; padding: .65rem 1rem;
+  font-size: .8125rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.35;
+}
+.wz-sch-sheet .sch-chip { font-size: .8125rem; font-weight: 600; }
+.wz-sch-sheet .sch-est { padding: .8rem 1rem; }
+.wz-sch-sheet .sch-est-label { font-size: .75rem; font-weight: 500; line-height: 1.35; }
+.wz-sch-sheet .sch-est-value {
+  font-weight: 700; letter-spacing: -0.01em; line-height: 1.3;
+}
+.wz-sch-sheet .sch-wheels { border-color: transparent; box-shadow: var(--ui-shadow); }
+.wz-sch-sheet .sch-wheel-row { font-size: .9375rem; font-weight: 500; }
+.wz-sch-sheet .sch-wheel-row.on { color: var(--ink); font-weight: 700; letter-spacing: -0.01em; }
+.wz-sch-sheet .sch-btn-cancel { font-weight: 600; letter-spacing: -0.01em; }
+.wz-sch-sheet .sch-btn-set .ui-cta-label { font-weight: 700; letter-spacing: -0.01em; }
+.wz-sch-sheet .sch-clear { font-size: .8125rem; font-weight: 600; }
+html[data-theme="dark"] .wz-sch-sheet .sch-chip { background: var(--surface-muted); }
+html[data-theme="dark"] .wz-sch-sheet .sch-chip.on { background: var(--ui-selected); }
+
+/* Langkah 4: kartu rute melayang — baris 14px/600 lh 1,3,
+   garis menjorok di bawah teks, pill Tambah 13px/600 dengan
+   lingkaran plus biru (sebelumnya oranye). */
+.wz-step4 .qo-addr-card { padding: .25rem .75rem .25rem 1rem; }
+.wz-step4 .qo-addr-row {
+  position: relative; font-weight: 600;
+  letter-spacing: -0.01em; line-height: 1.3;
+}
+.wz-step4 .qo-addr-row + .qo-addr-row,
+.wz-step4 .qo-addr-stop { border-top: 0; }
+.wz-step4 .qo-addr-rows > .qo-addr-row + .qo-addr-stop::before,
+.wz-step4 .qo-addr-rows > .qo-addr-stop + .qo-addr-row::before,
+.wz-step4 .qo-addr-rows > .qo-addr-row + .qo-addr-row::before {
+  content: ""; position: absolute; top: 0; right: 0;
+  left: calc(24px + .7rem); height: 1px; background: var(--ui-hairline);
+}
+.wz-step4 .qo-addr-stop { position: relative; }
+.wz-step4 .qo-addr-stop::before {
+  content: ""; position: absolute; top: 0; right: 0;
+  left: calc(24px + .7rem); height: 1px; background: var(--ui-hairline);
+}
+.wz-step4 .qo-addr-add { font-size: .8125rem; font-weight: 600; letter-spacing: -0.01em; }
+.wz-step4 .qo-addr-add-plus { background: var(--grad1); }
+.wz-step4 .qo-sheet-back { border-color: transparent; }
+.wz-step4 .qo-sheet-drag-label {
+  font-size: .6875rem; font-weight: 500; line-height: 1.3; margin-top: .25rem;
+}
+
+/* Baris layanan: nama 15 -> 14px/700, meta 12,5 -> 12px,
+   kapasitas 12px/500, harga 16px/700 rapat; baris tak terpilih
+   tanpa border keras (bayangan lembut), terpilih tint #EAF4FF
+   sepenuh baris + border biru lebih tegas. */
+.wz-step4 .qo-rides { gap: .5rem; }
+.wz-step4 .qo-ride { border-color: transparent; padding: .75rem 1rem; }
+.wz-step4 .qo-ride[aria-pressed="true"]:not(:disabled) {
+  border-color: rgba(39, 75, 167, .5);
+}
+.wz-step4 .qo-ride-body { gap: .1rem; }
+.wz-step4 .qo-ride-name {
+  font-size: .875rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3;
+}
+.wz-step4 .qo-ride-cap { font-size: .75rem; font-weight: 500; }
+.wz-step4 .qo-ride-sub { font-size: .75rem; line-height: 1.35; }
+.wz-step4 .qo-ride-price {
+  font-weight: 700; letter-spacing: -0.01em; line-height: 1.3;
+}
+.wz-step4 .qo-ride-price small { font-size: .75rem; font-weight: 600; }
+.wz-step4 .qo-ride-price .pv-strike { font-size: .8125rem; font-weight: 500; }
+
+/* Isian tambahan di sheet (kategori/jarak/berat/toko/daftar/
+   barang/merchant/catatan): label 14px/600, kolom pill 52px
+   radius penuh (textarea radius 16), chip 13px/600. */
+.wz-step4 .field { gap: .45rem; margin-bottom: 1rem; }
+.wz-step4 .field > label, .wz-step4 .wz-cat-label {
+  font-size: .875rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.3;
+}
+.wz-step4 .wz-cat-field { margin-top: 1rem; }
+.wz-step4 .field input, .wz-step4 .field select {
+  min-height: 52px; border-radius: 999px; border: 1.5px solid var(--ui-hairline);
+  background: var(--card); padding: .8rem 1.1rem; font-weight: 500;
+}
+.wz-step4 .field textarea {
+  border-radius: var(--ui-radius-card); border: 1.5px solid var(--ui-hairline);
+  background: var(--card); padding: .8rem 1rem; font-weight: 500; line-height: 1.4;
+}
+.wz-step4 .field input:focus, .wz-step4 .field select:focus,
+.wz-step4 .field textarea:focus {
+  outline: none; border-color: var(--blue2);
+  box-shadow: 0 0 0 3px rgba(27, 155, 255, .18);
+}
+.wz-step4 .wz-field-note { font-size: .75rem; font-weight: 500; line-height: 1.4; color: var(--muted); }
+.wz-step4 .wz-cat-tabs .pill-tab, .wz-step4 .wz-chips .chip {
+  font-size: .8125rem; font-weight: 600; letter-spacing: -0.01em;
+}
+/* Menu T-Food: nama 14px/600, deskripsi 12px, harga tinta
+   14px/700 (sebelumnya abu 14,4px), foto radius 14, garis
+   menjorok di bawah teks. */
+.wz-step4 .wz-food-cat {
+  margin: 1rem 0 .25rem; font-size: .9375rem; font-weight: 700;
+  letter-spacing: -0.01em; line-height: 1.3; color: var(--ink);
+}
+.wz-step4 .wz-food-row {
+  position: relative; display: flex; align-items: center;
+  gap: .75rem; padding: .75rem 0;
+}
+.wz-step4 .wz-food-item + .wz-food-item .wz-food-row::before {
+  content: ""; position: absolute; top: 0; right: 0; left: calc(52px + .75rem);
+  height: 1px; background: var(--ui-hairline);
+}
+.wz-step4 .wz-food-item:has(.wz-food-cat) .wz-food-row::before { display: none; }
+.wz-step4 .wz-food-row--off { opacity: .55; }
+.wz-step4 .wz-food-img {
+  width: 52px; height: 52px; border-radius: 14px; object-fit: cover; flex: none;
+}
+.wz-step4 .wz-food-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .1rem; }
+.wz-step4 .wz-food-name {
+  font-size: .875rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.3;
+}
+.wz-step4 .wz-food-soldout { margin-left: .45rem; font-size: .75rem; font-weight: 700; color: #b91c1c; }
+html[data-theme="dark"] .wz-step4 .wz-food-soldout { color: #f87171; }
+.wz-step4 .wz-food-desc {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; color: var(--muted); font-size: .75rem; line-height: 1.35;
+}
+.wz-step4 .wz-food-price {
+  font-size: .875rem; font-weight: 700; letter-spacing: -0.01em; color: var(--ink);
+}
+.wz-step4 .wz-food-qty { display: flex; align-items: center; gap: .5rem; flex: none; }
+.wz-step4 .wz-food-qty-btn {
+  width: 44px; height: 44px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--ui-hairline); background: var(--card);
+  color: var(--blue1); font: inherit; font-size: 1.125rem; font-weight: 600; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.wz-step4 .wz-food-qty-btn:disabled { opacity: .45; cursor: not-allowed; }
+.wz-step4 .wz-food-qty-num { min-width: 1.25rem; text-align: center; font-weight: 700; }
+.wz-step4 .wz-food-subtotal {
+  margin: .75rem 0 0; font-size: .9375rem; font-weight: 700;
+  letter-spacing: -0.01em; color: var(--ink); line-height: 1.3;
+}
+.wz-step4 .wz-merchant-row {
+  display: flex; align-items: center; gap: .75rem; margin-top: .6rem;
+}
+.wz-step4 .wz-merchant-img {
+  width: 52px; height: 52px; border-radius: 14px; object-fit: cover; flex: none;
+}
+.wz-step4 .wz-merchant-meta {
+  min-width: 0; font-size: .75rem; font-weight: 500; line-height: 1.4; color: var(--muted);
+}
+.wz-step4 .wz-merchant-open { font-weight: 700; color: #15803d; margin-right: .4rem; }
+html[data-theme="dark"] .wz-step4 .wz-merchant-open { color: #4ade80; }
+
+/* Sel Saldo/Voucher: ubin 36 -> 40px radius 13, label 11,5px/500,
+   nilai 14px/700 rapat, tanpa border keras; pilihan bayar
+   14px/600 terpilih tint + border biru. */
+.wz-step4 .wz-pay-grid { gap: .75rem; }
+.wz-step4 .wz-pay-grid .qo-pay-row { border-color: transparent; padding: .75rem; }
+.wz-step4 .wz-pay-tile { width: 40px; height: 40px; border-radius: 13px; }
+.wz-step4 .qo-pay-label { font-weight: 500; line-height: 1.3; }
+.wz-step4 .qo-pay-value {
+  font-weight: 700; letter-spacing: -0.01em; line-height: 1.3;
+}
+.wz-step4 .qo-pay-option {
+  border-color: transparent; box-shadow: var(--ui-shadow);
+  font-size: .875rem; font-weight: 600; letter-spacing: -0.01em;
+}
+.wz-step4 .qo-pay-option[aria-pressed="true"] {
+  border-color: rgba(39, 75, 167, .5); box-shadow: none;
+}
+/* Banner voucher biru muda: teks 14px/600 lh 1,35. */
+.wz-step4 .wz-voucher-banner { border-color: transparent; }
+.wz-step4 .pv-pill-text, .wz-step4 .pv-applied-text {
+  font-size: .875rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.35;
+}
+.wz-step4 .pv-row { margin-top: .75rem; }
+/* Panel masuk dulu: tint biru muda radius 16 (sebelumnya kuning
+   border keras), teks 14px, tombol pill 48px. */
+.wz-step4 .qo-login {
+  background: var(--ui-selected); border: 0;
+  border-radius: var(--ui-radius-card); padding: 1rem; margin-top: 1rem;
+}
+.wz-step4 .qo-login p { font-size: .875rem; line-height: 1.4; color: var(--ink); }
+.wz-step4 .qo-login .qo-nav .btn { min-height: 48px; font-size: .9375rem; font-weight: 700; }
+
+/* Footer Pesan: bayangan ke atas, chip bundar tanpa border
+   keras, label tombol 15px/700 rapat, panah lingkaran 38px. */
+.wz-step4 .qo-book-footer {
+  border-top: 0; box-shadow: 0 -8px 24px rgba(15, 30, 61, .12);
+}
+html[data-theme="dark"] .wz-step4 .qo-book-footer {
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, .45);
+}
+.wz-step4 .qo-book-cal { border-color: transparent; }
+.wz-step4 .wz-book-btn { box-shadow: 0 8px 22px rgba(39, 75, 167, .3); }
+.wz-step4 .wz-book-label { font-weight: 700; letter-spacing: -0.01em; }
+
+/* Sheet voucher: judul bagian 15px/700, sub 13px/500, kartu
+   tanpa border keras, potongan 17px/700 rapat, meta 13 -> 12px,
+   harga 14px/500, tombol Pakai 14px/700 min 44px. */
+.wz-voucher-sheet .pv-section-title {
+  font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; margin: 1rem 0 .5rem;
+}
+.wz-voucher-sheet .pv-section-sub {
+  font-size: .8125rem; font-weight: 500; line-height: 1.4;
+}
+.wz-voucher-sheet .pv-card { border-color: transparent; margin-bottom: .75rem; }
+.wz-voucher-sheet .pv-card-disc {
+  font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; color: var(--ink);
+}
+.wz-voucher-sheet .pv-card-sub, .wz-voucher-sheet .pv-card-reason {
+  font-size: .75rem; line-height: 1.4;
+}
+.wz-voucher-sheet .pv-card-price {
+  font-size: .875rem; font-weight: 500; line-height: 1.35; color: var(--ink);
+}
+.wz-voucher-sheet .pv-card-price strong { font-weight: 700; letter-spacing: -0.01em; }
+.wz-voucher-sheet .pv-use {
+  min-height: 44px; padding: .55rem 1.15rem;
+  font-size: .875rem; font-weight: 700; letter-spacing: -0.01em;
+}
+.wz-voucher-sheet .pv-best { font-size: .6875rem; font-weight: 700; padding: .2rem .6rem; }
+.wz-voucher-sheet .qo-dialog-x { width: 44px; height: 44px; }
+.wz-rider-sheet .qo-dialog-x { width: 44px; height: 44px; }
+
+/* Konfirmasi order terjadwal: sheet radius 22, judul 18px/700
+   rata kiri, ringkasan kartu tint radius 16 baris 14px/500. */
+.wz-sched-done { padding: 1rem; }
+.wz-sched-done .order-sheet {
+  border: 0; border-radius: var(--ui-radius-sheet);
+  box-shadow: var(--ui-shadow-float); padding: 1.25rem 1rem 1rem;
+}
+.wz-sched-done h2 {
+  font-size: 1.125rem; font-weight: 700; letter-spacing: -0.01em;
+  line-height: 1.25; margin: 0;
+}
+.wz-sched-done .sheet-sub {
+  font-size: .8125rem; font-weight: 500; line-height: 1.4; margin: .35rem 0 0;
+}
+.wz-sched-done .qo-summary {
+  background: var(--surface-muted); border: 0;
+  border-radius: var(--ui-radius-card); padding: .9rem 1rem; margin-top: 1rem;
+}
+.wz-sched-done .qo-summary p {
+  font-size: .875rem; font-weight: 500; line-height: 1.45; color: var(--ink);
+}
+.wz-sched-done .qo-summary p:first-child { font-size: .9375rem; font-weight: 700; }
+.wz-sched-done .btn { min-height: 52px; font-size: .9375rem; font-weight: 700; letter-spacing: -0.01em; }
+
+/* Pemilih titik di peta: bar atas 16px/700, tombol Batal pill
+   44px/600, petunjuk bawah 13px/500 di atas tint kartu. */
+.wz-map-picker .qo-map-picker-bar { padding: .6rem 1rem; border-bottom-color: var(--ui-hairline); }
+.wz-map-picker .qo-map-picker-bar strong {
+  font-size: 1rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3;
+}
+.wz-map-picker .qo-map-picker-bar .btn {
+  min-height: 44px; padding: .5rem 1rem;
+  font-size: .875rem; font-weight: 600; letter-spacing: -0.01em;
+}
+.wz-map-picker .qo-map-picker-hint {
+  font-size: .8125rem; font-weight: 500; line-height: 1.4;
+  border-top-color: var(--ui-hairline); background: var(--card);
+}
+html[data-theme="dark"] .wz-map-picker { background: var(--card); }

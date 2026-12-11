@@ -1,0 +1,148 @@
+/* Kelompok B (11 Des 2026 18:23 WIB): pengetatan kemiripan
+   halaman Promo customer ke pratinjau aplikasi.
+   CSS promo lama tersebar di features.css (.pr-*) dan
+   ui-dompet.css (.prx-*) — keduanya BUKAN milik kelompok ini,
+   jadi koreksi ditumpuk di file ini. WAJIB di-import layout.jsx
+   SETELAH ui-dompet.css agar menang cascade (koordinator).
+   Font dasar diganti kelompok lain ke tumpukan SF Pro; di sini
+   TIDAK ada font-family yang dipaksa — hanya bobot, letter-
+   spacing, line-height ala SF Pro + ukuran/spasi/radius/
+   bayangan pola pratinjau (margin samping 16px, antar-bagian
+   16-20px, kartu radius 16, sheet radius 22, bayangan lembut
+   bukan border keras). Data tidak berubah: hanya 2 voucher
+   asli; maks potongan voucher 50% tetap hanya di S&K. */
+
+.pr-page, .prx-code-page {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  letter-spacing: -0.01em;
+}
+
+/* Header: margin negatif lama (-1.5rem/-1.25rem) mengasumsikan
+   padding .content desktop, padahal di HP padding-nya 1rem —
+   header jadi melebar keluar 4px dan naik 8px. Samakan ke
+   16px, latar variabel tema (putih keras lama rusak di tema
+   malam), bayangan lembut menggantikan garis keras. */
+.pr-head {
+  margin: -1rem -1rem 0; padding: .625rem 1rem;
+  background: var(--card); border-bottom: 1px solid var(--ui-hairline);
+  box-shadow: var(--ui-shadow); gap: .375rem;
+}
+@media (min-width: 901px) {
+  .pr-head { margin: -1.5rem -1.25rem 0; padding: .75rem 1.25rem; }
+}
+.pr-back { color: var(--blue1); }
+.pr-title {
+  font-size: 1.1875rem; font-weight: 700;
+  letter-spacing: -0.015em; line-height: 1.3;
+}
+
+/* Banner carousel gradasi + dots pill gradasi */
+.prx-carousel-wrap { margin: 1rem 0 0; }
+.prx-carousel { border-radius: 16px; box-shadow: 0 8px 22px rgba(39, 75, 167, .28); }
+.prx-slide { min-height: 124px; padding: 1rem; gap: .25rem; }
+.prx-slide-ribbons { gap: .375rem; margin-bottom: .375rem; }
+.prx-ribbon {
+  font-size: .6875rem; font-weight: 700; letter-spacing: .01em;
+  padding: .25rem .625rem; border-radius: 999px; line-height: 1.35;
+}
+.prx-slide-disc {
+  font-size: 1.375rem; font-weight: 800;
+  letter-spacing: -0.02em; line-height: 1.2;
+}
+.prx-slide-sub { font-size: .75rem; font-weight: 500; line-height: 1.4; }
+.prx-dots { gap: 0; margin-top: .125rem; }
+.prx-dot > span { width: 7px; height: 7px; background: #ccd6e4; opacity: 1; }
+html[data-theme="dark"] .prx-dot > span { background: rgba(148, 170, 220, .35); }
+.prx-dot--on > span {
+  width: 22px; opacity: 1;
+  background: linear-gradient(135deg, var(--grad1), var(--grad2));
+}
+
+/* Chip kategori pill; aktif gradasi seperti pratinjau
+   (bukan biru pucat .ui-chip--on bawaan). */
+.prx-filters { gap: .5rem; margin: .75rem 0 1rem; padding-bottom: .125rem; }
+.prx-filter {
+  font-size: .8125rem; font-weight: 600; letter-spacing: -0.01em;
+  padding: .5rem .9375rem;
+}
+.prx-filters .ui-chip--on {
+  background: linear-gradient(120deg, var(--grad1), var(--grad2));
+  color: #fff; border-color: transparent;
+  box-shadow: 0 4px 14px rgba(39, 75, 167, .3);
+}
+
+/* Kartu Poin */
+.prx-points { gap: .75rem; margin-bottom: 1rem; padding: 1rem; }
+.prx-points-main { gap: .125rem; }
+.prx-points-title { font-size: .75rem; font-weight: 600; letter-spacing: .005em; line-height: 1.35; }
+.prx-points-balance {
+  font-size: 1rem; font-weight: 800;
+  letter-spacing: -0.01em; line-height: 1.3;
+}
+.prx-points-rule { font-size: .6875rem; font-weight: 400; line-height: 1.4; }
+.prx-points-btn, .prx-pakai {
+  font-size: .875rem; font-weight: 700; letter-spacing: -0.01em;
+  padding: .625rem 1.25rem;
+}
+
+/* Daftar voucher: banner gradasi radius 16 (sudut atas kartu),
+   ribbon syarat pill, isi kartu judul baris 14px/600. */
+.prx-voucher { margin-bottom: 1rem; border-radius: 16px; }
+.prx-voucher-banner { padding: 1rem; }
+.prx-voucher-disc {
+  font-size: 1.25rem; font-weight: 800;
+  letter-spacing: -0.02em; line-height: 1.2;
+}
+.prx-voucher-body { gap: .75rem; padding: .875rem 1rem; }
+.prx-voucher-meta { gap: .1875rem; }
+.prx-voucher-services {
+  font-size: .875rem; font-weight: 600;
+  letter-spacing: -0.01em; line-height: 1.35;
+}
+.prx-voucher-validity { font-size: .75rem; font-weight: 400; line-height: 1.4; }
+
+/* Keadaan kosong (filter tanpa hasil + halaman kode lama) */
+.prx-empty { padding: 1.5rem 1rem; }
+.prx-empty-title {
+  font-size: .9375rem; font-weight: 700;
+  letter-spacing: -0.01em; line-height: 1.35;
+}
+.prx-empty-sub { font-size: .75rem; font-weight: 400; line-height: 1.45; }
+.pr-code-back {
+  border: 1px solid var(--ui-hairline); background: var(--card);
+  color: var(--blue1); box-shadow: var(--ui-shadow);
+}
+
+/* Sheet S&K: radius 22 + drag handle (dari .ui-sheet/.ui-handle),
+   banner radius 16, tipografi isi ala SF Pro. */
+.prx-sheet { border-radius: 22px 22px 0 0; padding: .55rem 1rem 1.125rem; }
+.prx-detail-banner { border-radius: 16px; margin-bottom: .875rem; }
+.prx-detail-title {
+  font-size: .9375rem; font-weight: 700;
+  letter-spacing: -0.01em; line-height: 1.35; margin: 0 0 .375rem;
+}
+.prx-detail-meta {
+  font-size: .8125rem; font-weight: 500;
+  letter-spacing: -0.005em; line-height: 1.45; margin: 0 0 .25rem;
+}
+.prx-detail-label {
+  font-size: .9375rem; font-weight: 700;
+  letter-spacing: -0.01em; line-height: 1.35; margin: 1rem 0 .5rem;
+}
+.prx-detail-terms { margin: 0 0 1rem; }
+.prx-detail-terms li {
+  font-size: .875rem; font-weight: 400; letter-spacing: -0.005em;
+  line-height: 1.55; margin-bottom: .375rem;
+}
+.prx-sheet .ui-cta-label { font-weight: 700; letter-spacing: -0.01em; }
+
+/* Fokus keyboard terlihat di kontrol promo. */
+.pr-page :is(.pr-back, .prx-slide, .prx-dot, .prx-filter,
+  .prx-points-btn, .prx-pakai, .ui-cta):focus-visible,
+.prx-code-page :is(.pr-code-back, .ui-cta):focus-visible {
+  outline: 3px solid rgba(27, 155, 255, .55); outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .prx-dot > span { transition: none; }
+}

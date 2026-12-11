@@ -64,22 +64,40 @@ html[data-theme="dark"] button.pf-row:hover { background: var(--surface-muted); 
 html[data-theme="dark"] .pf-row-icon { color: var(--muted); }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; overscroll-behavior: none; }
+/* Font dasar = font sistem ala pratinjau aplikasi (referensi
+   Flutter memakai 'SF Pro'/'SF-Pro-Display'/'SF Pro Text';
+   Andrea 11 Des 2026 18:23 WIB: "fontnya juga beda"). Di
+   iPhone/iPad tumpukan ini persis SF Pro; Android jatuh ke
+   Roboto, Windows ke Segoe UI. "Outfit" lama TIDAK pernah
+   dimuat (tanpa next/font/@import) sehingga selama ini diam-diam
+   jatuh ke system-ui. Admin tetap Plus Jakarta Sans
+   (.adm-layout di features.css); portal driver/merchant tidak
+   punya font-family sendiri sehingga ikut tumpukan ini. */
 body {
-  font-family: "Outfit", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display",
+    "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.45;
   background: var(--bg);
   color: var(--ink);
   min-height: 100vh;
   min-height: 100dvh;
 }
+/* Tombol/kolom isian mewarisi font dasar (tanpa ini browser
+   memakai font UA bawaan yang terlihat beda dari teks sekitar). */
+button, input, select, textarea { font-family: inherit; }
 a { color: var(--blue1); text-decoration: none; }
 a:hover { text-decoration: underline; }
-h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 0.5rem; }
+/* Tipografi dasar rapat ala aplikasi: judul bobot 700-800,
+   letter-spacing negatif tipis, line-height 1.2-1.3. */
+h1 { font-size: 1.9rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; margin: 0 0 0.5rem; }
 /* Judul jangkar (mis. #penumpang di /layanan) tidak tertutup header
    sticky saat dilompati dari tab pill: beri ruang di atasnya. */
 h1, h2 { scroll-margin-top: 5rem; }
-h2 { font-size: 1.35rem; margin: 2rem 0 0.75rem; }
-h3 { margin: 0 0 0.35rem; }
-p { color: var(--muted); line-height: 1.6; }
+h2 { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; margin: 2rem 0 0.75rem; }
+h3 { font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; margin: 0 0 0.35rem; }
+p { color: var(--muted); line-height: 1.5; }
 .lead { font-size: 1.05rem; }
 .grad { background: linear-gradient(135deg, var(--grad1), var(--grad2)); }
 .grad-text {

@@ -462,13 +462,13 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, rou
         </div>
       )}
       {!driverPos && !apiDown && !driverAssigned && (
-        <p className="sheet-hint" style={{ marginTop: "0.75rem" }}>{t("dash.tracker.noDriver")}</p>
+        <p className="sheet-hint">{t("dash.tracker.noDriver")}</p>
       )}
       {!driverPos && !apiDown && driverAssigned && (
-        <p className="sheet-hint" style={{ marginTop: "0.75rem" }}>{t("dash.tracker.waitingLoc")}</p>
+        <p className="sheet-hint">{t("dash.tracker.waitingLoc")}</p>
       )}
       {apiDown && (
-        <p className="sheet-hint" style={{ marginTop: "0.75rem" }}>{t("dash.tracker.apiDown")}</p>
+        <p className="sheet-hint">{t("dash.tracker.apiDown")}</p>
       )}
     </div>
   );

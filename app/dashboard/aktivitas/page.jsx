@@ -192,8 +192,9 @@ function DriverCard({ o, t, asSheet = false, onChat = null, onRequestCall = null
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        fontSize: "1.4rem",
+        fontSize: "1.15rem",
         fontWeight: 700,
+        letterSpacing: "-0.01em",
         flexShrink: 0,
       }}
     >
@@ -205,8 +206,8 @@ function DriverCard({ o, t, asSheet = false, onChat = null, onRequestCall = null
       <div
         style={{
           marginTop: "0.75rem",
-          padding: "0.5rem 0.9rem 0.75rem",
-          border: "1px solid var(--ui-hairline)",
+          padding: "0.55rem 1rem 1rem",
+          boxShadow: "var(--ui-shadow)",
           borderRadius: "16px",
           background: "var(--card)",
         }}
@@ -219,7 +220,7 @@ function DriverCard({ o, t, asSheet = false, onChat = null, onRequestCall = null
                 {o.driverVehiclePlate}
               </div>
             )}
-            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginTop: "0.2rem", fontSize: "0.9rem" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginTop: "0.2rem", fontSize: "0.875rem", fontWeight: 600, letterSpacing: "-0.01em", lineHeight: 1.3 }}>
               <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{vehicleLine || typeLabel}</span>
               {pillLabel && (
                 <span className="ui-ribbon ui-ribbon--soft" style={{ flexShrink: 0 }}>
@@ -231,7 +232,7 @@ function DriverCard({ o, t, asSheet = false, onChat = null, onRequestCall = null
           {photo}
         </div>
         <div style={{ height: 1, background: "var(--line, #e2e8f0)", margin: "0.6rem 0" }} />
-        <div style={{ fontSize: "0.9rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
+        <div style={{ fontSize: "0.875rem", fontWeight: 600, letterSpacing: "-0.01em", lineHeight: 1.3, display: "flex", alignItems: "center", gap: "0.5rem" }}>
           <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {name}
             <span style={{ color: "var(--muted, #64748b)", marginLeft: "0.5rem" }}>
@@ -276,22 +277,22 @@ function DriverCard({ o, t, asSheet = false, onChat = null, onRequestCall = null
         gap: "0.75rem",
         alignItems: "center",
         marginTop: "0.75rem",
-        padding: "0.75rem",
-        border: "1px solid var(--ui-hairline)",
+        padding: "1rem",
+        boxShadow: "var(--ui-shadow)",
         borderRadius: "16px",
         background: "var(--card)",
       }}
     >
       {photo}
       <div style={{ minWidth: 0, flex: 1 }}>
-        <div style={{ fontWeight: 700, fontSize: "0.95rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <div style={{ fontWeight: 700, fontSize: "0.9375rem", letterSpacing: "-0.01em", lineHeight: 1.3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {name}
         </div>
-        <div style={{ fontSize: "0.85rem", color: "var(--muted, #64748b)", marginTop: "0.15rem" }}>
+        <div style={{ fontSize: "0.8125rem", fontWeight: 500, lineHeight: 1.35, color: "var(--muted, #64748b)", marginTop: "0.15rem" }}>
           {ratingText}
         </div>
         {vehicleLine && (
-          <div style={{ fontSize: "0.85rem", marginTop: "0.15rem", display: "flex", alignItems: "center", gap: "0.35rem" }}>
+          <div style={{ fontSize: "0.8125rem", fontWeight: 500, lineHeight: 1.35, marginTop: "0.15rem", display: "flex", alignItems: "center", gap: "0.35rem" }}>
             <ServiceIcon name={VEHICLE_TYPE_LABEL[typeKey] || "motor"} size={16} />
             <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{vehicleLine}</span>
           </div>
@@ -301,12 +302,11 @@ function DriverCard({ o, t, asSheet = false, onChat = null, onRequestCall = null
             <span
               style={{
                 display: "inline-block",
-                fontSize: "0.8rem",
+                fontSize: "0.75rem",
                 fontWeight: 700,
                 letterSpacing: "0.04em",
                 padding: "0.2rem 0.5rem",
-                borderRadius: "8px",
-                border: "1px solid var(--line)",
+                borderRadius: "6px",
                 background: "var(--surface-muted, #f1f5f9)",
               }}
             >

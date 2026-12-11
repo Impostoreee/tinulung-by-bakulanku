@@ -159,3 +159,60 @@ html[data-theme="dark"] .act-file-remove { color: #f87171; }
 .act-filters .ui-chip:focus-visible, .act-seg button:focus-visible {
   outline: 2px solid var(--blue2); outline-offset: 2px;
 }
+
+/* ==== Pengetatan pratinjau aplikasi (Andrea 11 Des 2026 18:23) ====
+   Margin samping 16px (padding .content 20px dikurangi 4px di akar
+   halaman ini saja), bobot ala SF Pro: judul/nominal 700-800,
+   judul baris 600-700, isi 400-500, label kecil 500-600;
+   letter-spacing judul -0.01 s.d. -0.02em. Tanpa font-family:
+   ikut tumpukan SF Pro global. */
+.act-page { margin-inline: -.25rem; }
+.act-head { margin: -1.5rem -1rem 0; padding: .75rem 1rem; }
+.act-page .ui-screen-title { letter-spacing: -.02em; line-height: 1.2; }
+.act-page .ui-section-title { letter-spacing: -.015em; line-height: 1.25; }
+.act-page .ui-row-title { letter-spacing: -.01em; line-height: 1.3; }
+.act-page .ui-row-sub { font-weight: 500; line-height: 1.35; }
+.act-page .ui-row-value { letter-spacing: -.01em; line-height: 1.25; }
+.act-page .ui-meta { font-weight: 500; line-height: 1.4; }
+.act-help { font-size: .8125rem; font-weight: 700; letter-spacing: -.01em; }
+
+/* Segmented: label 14/700; chip filter + status 13/600, garis rambut. */
+.act-seg { margin: 1rem 0 .75rem; }
+.act-seg button { font-size: .875rem; letter-spacing: -.01em; }
+.act-filters { margin-bottom: .75rem; }
+.act-filters .ui-chip { font-size: .8125rem; font-weight: 600; padding-inline: .9rem; }
+.act-status {
+  border: 1px solid var(--ui-hairline); font-weight: 600;
+  padding: .5rem .8rem; letter-spacing: -.01em;
+}
+
+/* Baris order: ribbon 11/700 tanpa tracking lebar; aksi garis rambut. */
+.act-status-ribbon {
+  font-size: .6875rem; font-weight: 700; letter-spacing: 0;
+  padding: .2rem .55rem; line-height: 1.25;
+}
+.act-action { border-width: 1px; font-size: .8125rem; letter-spacing: -.01em; }
+.act-actions { padding-bottom: .85rem; }
+
+/* Detail order + keadaan kosong. */
+.act-detail { font-size: .875rem; line-height: 1.45; }
+.act-flat-title { font-size: .9375rem; letter-spacing: -.01em; line-height: 1.3; }
+.act-flat .act-flat-note { font-size: .8125rem; line-height: 1.45; }
+.act-price-row .ui-row-title { font-size: .875rem; }
+.act-share-input { font-size: .875rem; font-weight: 500; }
+.act-empty-title { font-size: 1.0625rem; font-weight: 800; letter-spacing: -.015em; line-height: 1.3; }
+.act-empty-sub { font-size: .8125rem; line-height: 1.45; }
+.act-msg { font-size: .875rem; line-height: 1.45; }
+.act-load-more { font-size: .8125rem; font-weight: 700; letter-spacing: -.01em; }
+
+/* Inbox Chat: waktu 11/500, lencana 11/700, cuplikan belum dibaca 700. */
+.act-inbox-time { font-size: .6875rem; font-weight: 500; line-height: 1.3; }
+.act-inbox-right .ui-badge-count { font-size: .6875rem; font-weight: 700; }
+.act-snippet--unread { font-weight: 700; }
+
+/* Gelembung chat 15/500 radius 18; cap waktu 11/500; chip cepat 13/600. */
+.act-chat .chat-msg { font-size: .9375rem; font-weight: 500; line-height: 1.35; padding: .6rem .9rem; }
+.act-chat .chat-msg span { font-size: .6875rem; font-weight: 500; }
+.act-quick-chip { font-size: .8125rem; font-weight: 600; letter-spacing: -.01em; padding-inline: .9rem; }
+.act-chat .act-chat-input { font-size: .9375rem; font-weight: 500; }
+.act-file-row { font-size: .8125rem; font-weight: 500; }

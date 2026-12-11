@@ -69,7 +69,7 @@ export default function SosButton({ orderId, role = "customer", lat = null, lon 
   if (sent) {
     return (
       <div className="ui-card sos-sent">
-        <p style={{ margin: 0 }}><strong>{t("dash.sos.sentTitle")}</strong> {t("dash.sos.sentText")}</p>
+        <p><strong>{t("dash.sos.sentTitle")}</strong> {t("dash.sos.sentText")}</p>
         <ul className="sos-numbers">
           {EMERGENCY_NUMBERS.map((n) => (
             <li key={n.number}><a href={`tel:${n.number.replace(/[^0-9]/g, "")}`}>{n.number}</a> — {t(n.label)}</li>
@@ -89,7 +89,7 @@ export default function SosButton({ orderId, role = "customer", lat = null, lon 
         <div className="ui-card sos-confirm">
           <p><strong>{t("dash.sos.confirmTitle")}</strong></p>
           <p>{t("dash.sos.confirmText")}</p>
-          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+          <div className="sos-actions">
             <button type="button" className="sos-btn" onClick={sendSos} disabled={sending}>
               {sending ? t("dash.common.sending") : t("dash.sos.confirmYes")}
             </button>
@@ -97,7 +97,7 @@ export default function SosButton({ orderId, role = "customer", lat = null, lon 
           </div>
         </div>
       )}
-      {error && <p>{error}</p>}
+      {error && <p className="sos-error">{error}</p>}
       <p className="sos-numbers-inline">
         {t("dash.sos.numbersLabel")}{EMERGENCY_NUMBERS.map((n, i) => (
           <span key={n.number}>{i > 0 && " · "}<a href={`tel:${n.number.replace(/[^0-9]/g, "")}`}>{n.number}</a> ({t(n.label)})</span>

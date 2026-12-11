@@ -235,3 +235,294 @@ html[data-theme="dark"] .posttrip .trip-tip-pending {
 /* Baris informasi di /dashboard (pengganti jalan drawer ke halaman
    publik setelah topbar dalam aplikasi dihilangkan). */
 .dash-info-card { padding: 0; overflow: hidden; }
+
+/* ===== Pengetatan kemiripan pratinjau (Andrea 11 Des 2026
+   18:23 WIB) — Kelompok C, layar trip customer saja (mencari
+   driver, trip aktif, selesai) + gaya OrderChat/SosButton
+   bersama portal driver (logika sama, hanya tampilan).
+   Font dasar tumpukan SF Pro dari globals.css; di sini bobot
+   700 judul/harga, 600 judul baris, 500 isi/label kecil,
+   letter-spacing -0,01em judul/harga, line-height 1,2-1,4.
+   Pola: margin antar-bagian 16px, kartu radius 16, sheet
+   radius 22 + handle pill abu, garis menjorok di bawah teks,
+   bayangan lembut bukan border keras, sentuh >= 44px.
+   Header publik + menu bawah di atas TIDAK disentuh. */
+.trip-sheet { border: 0; box-shadow: var(--ui-shadow-float); margin-top: 1rem; }
+.trip-card { margin-top: 1rem; }
+
+/* Mencari driver: judul 18px/700, meta 13px/500 (sebelumnya
+   inline 13,6px), baris ringkasan 52px, batal pill 15px/700. */
+.trip-searching { padding-bottom: 1.25rem; }
+.trip-searching-pulse { margin: .5rem auto .75rem; }
+.trip-searching .ui-screen-title {
+  font-size: 1.125rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.25;
+}
+.trip-searching-meta {
+  margin: .35rem 0 0; font-size: .8125rem; font-weight: 500; line-height: 1.4;
+}
+.trip-searching .ui-list { margin-top: 1rem; }
+.trip-searching .ui-row { min-height: 52px; padding: .6rem 1rem; cursor: default; }
+.trip-searching .ui-row-title { font-weight: 600; }
+.trip-searching .ui-row-value { font-weight: 700; letter-spacing: -0.01em; }
+.trip-cancel-btn {
+  margin-top: 1rem; font-size: .9375rem; font-weight: 700; letter-spacing: -0.01em;
+}
+
+/* Trip aktif: peta radius 18, kartu alamat margin 16px dengan
+   garis menjorok, banner ETA 15px/700, judul keadaan 18px. */
+.tracker-head .ui-section-title { font-weight: 700; letter-spacing: -0.01em; }
+.trip-badge { font-size: .6875rem; font-weight: 700; letter-spacing: -0.01em; }
+.trip-map { border-radius: 18px; border: 0; box-shadow: var(--ui-shadow); }
+.trip-addr { top: 1rem; left: 1rem; right: 1rem; padding: .25rem 1rem; }
+.trip-addr .ui-route-row { min-height: 44px; position: relative; }
+.trip-addr .ui-route-row + .ui-route-row { border-top: 0; }
+.trip-addr .ui-route-row + .ui-route-row::before {
+  content: ""; position: absolute; top: 0; right: 0;
+  left: calc(10px + .5rem + .7rem); height: 1px; background: var(--ui-hairline);
+}
+.trip-addr .ui-route-text { font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; }
+.trip-eta {
+  padding: .85rem 1rem; font-size: .9375rem; font-weight: 700;
+  letter-spacing: -0.01em; line-height: 1.3;
+}
+.trip-eta-ico { width: 32px; height: 32px; }
+.trip-round--sos { font-size: .75rem; letter-spacing: .03em; }
+.trip-headline { padding: .55rem 1rem 1.1rem; }
+.trip-headline .ui-screen-title {
+  font-size: 1.125rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.25;
+}
+.trip-headline .ui-meta {
+  margin-top: .35rem; font-size: .8125rem; font-weight: 500; line-height: 1.4;
+}
+/* Petunjuk tracker: kotak garis putus-putus -> tint radius 14. */
+.tracker-box .sheet-hint {
+  border: 0; border-radius: 14px; background: var(--surface-muted);
+  padding: .75rem 1rem; margin-top: 1rem;
+  font-size: .8125rem; font-weight: 500; line-height: 1.4;
+}
+/* Panel peta: pill rute min 44px (sebelumnya 36px) 13px/700,
+   petunjuk pilih titik pill 13px/600. */
+.order-map .route-pill {
+  min-height: 44px; padding: .5rem .9rem; border-radius: 999px;
+  font-size: .8125rem; font-weight: 700; letter-spacing: -0.01em;
+}
+.order-map .pick-hint {
+  min-height: 44px; padding: .3rem .4rem .3rem .95rem;
+  font-size: .8125rem; font-weight: 600;
+}
+.order-map .pick-hint button { font-weight: 700; padding: 0 .6rem; }
+
+/* SOS bersama customer/driver: pill merah sepenuh lebar 52px
+   15px/700, konfirmasi/terkirim kartu radius 16 tanpa border
+   keras, teks 14px/500, nomor darurat baris 44px. */
+.sos-box { margin-top: 1rem; }
+.sos-btn {
+  width: 100%; justify-content: center; min-height: 52px;
+  font-size: .9375rem; font-weight: 700; letter-spacing: -0.01em;
+  box-shadow: 0 8px 22px rgba(220, 38, 38, .3);
+}
+.ui-card.sos-confirm, .ui-card.sos-sent {
+  border: 0; border-radius: var(--ui-radius-card);
+  box-shadow: var(--ui-shadow); padding: 1rem; margin-top: 1rem;
+}
+.sos-confirm p, .sos-sent p {
+  margin: 0; font-size: .875rem; font-weight: 500; line-height: 1.45; color: var(--ink);
+}
+.sos-confirm p + p { margin-top: .35rem; }
+.sos-confirm strong, .sos-sent strong { font-weight: 700; }
+.sos-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .85rem; }
+.sos-actions .sos-btn, .sos-actions .btn {
+  flex: 1; width: auto; min-height: 52px; justify-content: center;
+  font-size: .9375rem; font-weight: 700; letter-spacing: -0.01em;
+}
+.sos-actions .btn-ghost { border-color: rgba(39, 75, 167, .35); }
+.sos-numbers { margin-top: .6rem; }
+.sos-numbers li { font-size: .875rem; font-weight: 500; color: var(--ink); }
+.sos-numbers a { font-weight: 700; letter-spacing: -0.01em; }
+.sos-numbers-inline {
+  margin: .6rem 0 0; font-size: .8125rem; font-weight: 500; line-height: 1.5;
+}
+.sos-numbers-inline a { font-weight: 700; }
+.sos-error { margin: .6rem 0 0; font-size: .875rem; font-weight: 600; color: #dc2626; }
+html[data-theme="dark"] .sos-error { color: #f87171; }
+
+/* Chat bersama: pemberitahuan pill 12,5px/600, foto radius 14,
+   error 13,5px/600. (Permukaan chat utama di ui-aktivitas.css
+   kelompok lain — tidak ditimpa di sini.) */
+.chat-notice {
+  border: 0; border-radius: 999px; padding: .45rem .9rem;
+  font-size: .8125rem; font-weight: 600; line-height: 1.35;
+}
+.chat-attach-img { border-radius: 14px; }
+.chat-error { font-size: .875rem; font-weight: 600; line-height: 1.4; }
+
+/* Selesai trip: bintang + kartu driver + tag + tip + rincian
+   garis menjorok + CTA pill. Gaya inline lama dipindah ke
+   kelas trip-* di PostTripSummary.jsx. */
+.posttrip { margin-top: 1rem; }
+.posttrip .rating-box { margin-top: 0; padding: 1rem; }
+.posttrip .trip-rate-title {
+  text-align: center; font-size: 1.125rem; font-weight: 700;
+  letter-spacing: -0.01em; line-height: 1.25;
+}
+.posttrip .trip-rate-sub {
+  text-align: center; margin: .35rem 0 0;
+  font-size: .8125rem; font-weight: 500; line-height: 1.4;
+}
+.posttrip .stars { justify-content: center; gap: .25rem; margin-top: .5rem; }
+.posttrip .star { font-size: 2rem; }
+.posttrip .trip-done { text-align: center; }
+.posttrip .trip-done-text {
+  margin: 0; font-size: .9375rem; font-weight: 500; line-height: 1.45; color: var(--ink);
+}
+.posttrip .trip-done-text strong { font-weight: 700; }
+.posttrip .trip-done-comment {
+  margin: .5rem 0 0; font-size: .875rem; font-weight: 500; line-height: 1.45;
+}
+.posttrip .trip-tags { margin: 1rem 0 .25rem; justify-content: center; gap: .5rem; }
+.posttrip .chip {
+  font-size: .8125rem; font-weight: 600; letter-spacing: -0.01em;
+  background: var(--surface-muted); border: 1px solid transparent; color: var(--ink);
+}
+.posttrip .chip.active {
+  background: var(--ui-selected); color: var(--blue1);
+  border-color: rgba(39, 75, 167, .45); box-shadow: none;
+}
+.posttrip .field { gap: .45rem; margin-bottom: 1rem; }
+.posttrip .field > label, .posttrip .trip-tip-label {
+  font-size: .875rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.3;
+}
+.posttrip .trip-tip-chips { margin-top: .5rem; gap: .5rem; }
+.posttrip .trip-tip-custom { margin-top: .5rem; }
+.posttrip .trip-tip-note {
+  margin: .5rem 0 0; font-size: .8125rem; font-weight: 500; line-height: 1.4;
+}
+.posttrip .ui-cta-label { font-weight: 700; letter-spacing: -0.01em; }
+.posttrip .trip-form-error {
+  margin: .75rem 0 0; font-size: .875rem; font-weight: 600; color: #dc2626;
+}
+html[data-theme="dark"] .posttrip .trip-form-error { color: #f87171; }
+
+/* Kartu driver selesai: foto 56 bundar, nama 15px/700, meta
+   13px/500 (sebelumnya 14,4px), plat chip abu 13px/700. */
+.posttrip .trip-driver-card {
+  display: flex; align-items: center; gap: .75rem; padding: 1rem;
+}
+.posttrip .trip-driver-photo {
+  width: 56px; height: 56px; border-radius: 50%; object-fit: cover; flex: none;
+}
+.posttrip .trip-driver-avatar {
+  width: 56px; height: 56px; border-radius: 50%; flex: none;
+  background: linear-gradient(135deg, var(--grad1), var(--grad2)); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.375rem; font-weight: 700;
+}
+.posttrip .trip-driver-main { flex: 1; min-width: 0; }
+.posttrip .trip-driver-name {
+  margin: 0; font-size: .9375rem; font-weight: 700;
+  letter-spacing: -0.01em; line-height: 1.3; color: var(--ink);
+}
+.posttrip .trip-driver-meta {
+  margin: .15rem 0 0; font-size: .8125rem; font-weight: 500; line-height: 1.4;
+}
+.posttrip .trip-driver-plate { margin: .45rem 0 0; }
+.posttrip .trip-driver-plate span {
+  display: inline-block; font-size: .8125rem; font-weight: 700;
+  letter-spacing: .03em; line-height: 1.3; color: var(--ink);
+  background: var(--surface-muted); border-radius: 8px; padding: .25rem .55rem;
+}
+
+/* Kartu Poin: label 13px/500, angka 24px/700 rapat, catatan
+   12,5px/500 (sebelumnya 14,4/24/13,6px line-height 1,6). */
+.posttrip .trip-points-card {
+  display: flex; align-items: center; gap: .75rem; padding: 1rem;
+}
+.posttrip .trip-points-main { flex: 1; min-width: 0; }
+.posttrip .trip-points-label {
+  margin: 0; font-size: .8125rem; font-weight: 500; line-height: 1.35;
+}
+.posttrip .trip-points-big {
+  margin: .15rem 0 0; font-size: 1.5rem; font-weight: 700;
+  letter-spacing: -0.02em; line-height: 1.2; color: var(--ink);
+}
+.posttrip .trip-points-note {
+  margin: .15rem 0 0; font-size: .8125rem; font-weight: 500; line-height: 1.4;
+}
+.posttrip .trip-points-img { width: 40px; height: 40px; object-fit: contain; flex: none; }
+
+/* Detail perjalanan: label 12px/500, alamat 14px/600, garis
+   menjorok di bawah teks antar-baris rute. */
+.posttrip .trip-route-row { display: flex; gap: .6rem; align-items: flex-start; }
+.posttrip .trip-route-row + .trip-route-row {
+  position: relative; margin-top: .75rem; padding-top: .75rem;
+}
+.posttrip .trip-route-row + .trip-route-row::before {
+  content: ""; position: absolute; top: 0; right: 0;
+  left: calc(20px + .6rem); height: 1px; background: var(--ui-hairline);
+}
+.posttrip .trip-route-ico {
+  width: 20px; height: 20px; border-radius: 50%; color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  flex: none; margin-top: .1rem;
+}
+.posttrip .trip-route-ico--from { background: #16a34a; }
+.posttrip .trip-route-ico--to { background: #f97316; }
+.posttrip .trip-route-ico--to span {
+  width: 8px; height: 8px; border-radius: 50%; background: #fff;
+}
+.posttrip .trip-route-main { flex: 1; min-width: 0; }
+.posttrip .trip-route-label {
+  margin: 0; font-size: .75rem; font-weight: 500; line-height: 1.35;
+}
+.posttrip .trip-route-addr {
+  margin: 0; font-size: .875rem; font-weight: 600;
+  letter-spacing: -0.01em; line-height: 1.35; color: var(--ink);
+}
+
+/* Rincian pembayaran: baris 52px, judul 14px/600, nominal
+   15px/700 rapat, total tint biru muda 16px/700, metode
+   bayar 13px/600 abu. Garis menjorok dari .ui-row fondasi. */
+.posttrip .trip-pay-head { padding: 1rem 1rem .35rem; }
+.posttrip .ui-list .ui-row { min-height: 52px; padding: .6rem 1rem; cursor: default; }
+.posttrip .ui-row-title { font-weight: 600; }
+.posttrip .ui-row-value { font-weight: 700; letter-spacing: -0.01em; }
+.posttrip .trip-pay-total { background: var(--ui-selected); }
+.posttrip .trip-pay-total .ui-row-title,
+.posttrip .trip-pay-total .ui-row-value { font-size: 1rem; font-weight: 700; }
+.posttrip .trip-pay-method .ui-row-title {
+  font-size: .8125rem; font-weight: 600; color: var(--muted);
+}
+.posttrip .trip-actions { gap: .75rem; margin-top: 1rem; }
+.posttrip .trip-actions .btn {
+  min-height: 52px; font-size: .9375rem; font-weight: 700; letter-spacing: -0.01em;
+}
+.posttrip .trip-actions .btn-ghost { border-color: rgba(39, 75, 167, .35); }
+.posttrip .trip-action-help { flex: 1; text-align: center; text-decoration: none; }
+.posttrip .trip-action-receipt { flex: 2; }
+
+/* Tip tertunda: banner radius 16 teks 14px/500, tombol pill
+   52px 15px/700 sepenuh lebar. */
+.posttrip .trip-tip-pending {
+  margin-top: 1rem; padding: 1rem; font-size: .875rem;
+  font-weight: 500; line-height: 1.45;
+}
+.posttrip .trip-tip-pending p { margin: 0; color: inherit; }
+.posttrip .trip-tip-pending-actions {
+  display: flex; flex-direction: column; gap: .5rem; margin-top: .85rem;
+}
+.posttrip .trip-tip-pending .btn {
+  width: 100%; min-height: 52px; justify-content: center;
+  font-size: .9375rem; font-weight: 700; letter-spacing: -0.01em;
+}
+.posttrip .trip-tip-cancel { color: #dc2626; }
+.posttrip .trip-tip-confirm { margin-top: .85rem; }
+.posttrip .trip-tip-confirm-text {
+  margin: 0 0 .6rem; font-size: .875rem; font-weight: 600; color: inherit;
+}
+.posttrip .trip-tip-confirm-row { display: flex; gap: .5rem; }
+.posttrip .trip-tip-confirm-row .btn { flex: 1; width: auto; }
+.posttrip .trip-tip-yes { background: #dc2626; box-shadow: 0 8px 22px rgba(220, 38, 38, .3); }
+.posttrip .trip-tip-error {
+  margin: .6rem 0 0; font-size: .875rem; font-weight: 600; color: #dc2626;
+}
+html[data-theme="dark"] .posttrip .trip-tip-error { color: #f87171; }
