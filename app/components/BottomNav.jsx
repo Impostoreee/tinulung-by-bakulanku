@@ -6,25 +6,25 @@ import { useTinulungSession } from "./AuthMenu";
 import { useLanguage } from "./LanguageProvider";
 import ServiceIcon from "./ServiceIcon";
 
-// Menu bawah Tinulung — 5 item floating pill (10 Des 2026, pola Gojek):
-// Beranda, Aktivitas, Bayar (tengah, menonjol), Chat, Profil.
-// Bar pill putih mengambang (rounded-full + bayangan), BUKAN bar navy
-// gelap yang lama. Item aktif: latar pill abu-abu membulat + ikon/label
-// BIRU Tinulung; tidak aktif: abu-abu gelap. Tombol tengah "Bayar":
-// pill gradasi biru Bakulanku dengan ikon + label putih, ke Dompet.
+// Menu bawah Tinulung — 5 item floating pill:
+// Beranda, Aktivitas, Bayar, Chat, Profil.
+// Bar pill putih mengambang (rounded-full + bayangan lembut).
+// HANYA tab aktif yang menonjol: tint pill biru muda + ikon/label
+// BIRU Tinulung + garis indikator gradasi di bawah label; tab
+// tidak aktif ikon+label abu tanpa latar. Bayar diperlakukan
+// sama seperti tab lain (perbaikan screenshot Andrea 11 Des 2026
+// 18:33 WIB: pill gradasi biru permanen di Bayar membuat dua tab
+// tampak aktif bersamaan). Label 10px, ikon 22px (ui-trip.css).
 // "Dompet" bukan lagi item menu bawah; "Akun" diganti label "Profil".
 // Ikon berupa SVG inline (bukan emoji/simbol), sesuai doktrin
 // design-doctrine.
-// Penyelarasan referensi (Kelompok F, 11 Des 2026): bentuk floating
-// pill DIPERTAHANKAN; label 10px, indikator aktif = tint pill +
-// garis pendek biru di bawah label (.bn-dot, ui-trip.css).
 // Lencana belum dibaca di Chat TIDAK ditambah: komponen ini tidak
 // punya data unread (hanya halaman Chat yang memuat inbox), dan
 // fetch baru khusus lencana tidak dibuat — jangan karang angka.
 const ITEMS = [
   { href: "/beranda", label: "dash.nav.home", icon: "home" },
   { href: "/dashboard/aktivitas", label: "dash.nav.activity", icon: "activity" },
-  { href: "/dashboard/dompet", label: "dash.nav.pay", icon: "wallet", center: true },
+  { href: "/dashboard/dompet", label: "dash.nav.pay", icon: "wallet" },
   { href: "/dashboard/chat", label: "dash.nav.chat", icon: "chat" },
   { href: "/masuk", label: "dash.nav.profile", icon: "user" },
 ];
@@ -66,10 +66,7 @@ export default function BottomNav() {
         <Link
           key={it.href}
           href={it.href}
-          className={[
-            isActive(it) ? "active" : "",
-            it.center ? "bn-pay" : "",
-          ].filter(Boolean).join(" ")}
+          className={isActive(it) ? "active" : undefined}
           aria-current={isActive(it) ? "page" : undefined}
         >
           <span className="bn-icon" aria-hidden="true"><ServiceIcon name={it.icon} size={22} /></span>

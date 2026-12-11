@@ -71,30 +71,75 @@
    ini — barisnya tetap, tanpa ikon glif. */
 .drawer--ref .drawer-body > a > span:not(.drawer-ico) { display: none; }
 
-/* ===== Menu bawah: floating pill dipertahankan =====
-   Ditambah indikator aktif gaya referensi: tint pill aktif +
-   garis pendek biru di bawah label; label 10px; ikon aktif biru
-   merek, tidak aktif abu. Lencana belum dibaca TIDAK ditambah:
-   BottomNav tidak punya data itu (lihat laporan Kelompok F). */
+/* ===== Menu bawah: floating pill ringkas pola pratinjau =====
+   Perbaikan screenshot Andrea 11 Des 2026 18:33 WIB:
+   1. Bayar TIDAK lagi pill gradasi biru permanen (dulu dua tab
+      tampak aktif bersamaan: Bayar gradasi + Profil tint).
+      Semua tab sama: tidak aktif ikon+label abu tanpa latar;
+      aktif tint pill biru muda + ikon/label biru + garis
+      indikator gradasi di bawah label. Kelas .bn-pay sudah
+      dihapus dari BottomNav.jsx; aturan penentral di bawah
+      menjaga sisa CSS gradasi lama di globals.css tidak hidup
+      lagi bila kelas itu muncul kembali.
+   2. Lebih ramping: ikon 22px (JSX), label 10px/600 (aktif
+      700), tinggi tab 48px (target sentuh tetap >=44px),
+      margin samping 16px, bayangan lebih lembut.
+   3. Padding bawah .content dinaikkan agar baris terakhir
+      halaman dalam aplikasi tidak tertutup nav fixed.
+   4. Artefak garis gelap di tepi kiri: nav tanpa border/
+      outline, dan bayangan drawer tertutup dimatikan (blur
+      bayangan drawer navy bisa mengintip di tepi kiri layar
+      walau panelnya sudah bergeser keluar).
+   Lencana belum dibaca TIDAK ditambah: BottomNav tidak punya
+   data unread (jangan karang angka). */
+.bottomnav {
+  left: 1rem; right: 1rem;
+  bottom: calc(0.625rem + env(safe-area-inset-bottom));
+  padding: 0.3rem;
+  background: var(--card);
+  border: 0; outline: none;
+  box-shadow: 0 6px 20px rgba(12, 27, 63, 0.14);
+}
 .bottomnav a {
   font-size: 0.625rem; /* 10px */
+  font-weight: 600;
   line-height: 1.15;
-  gap: 0.12rem;
-  padding: 0.45rem 0 0.35rem;
-  min-height: 52px;
+  gap: 0.1rem;
+  padding: 0.35rem 0 0.3rem;
+  min-height: 48px;
   color: var(--muted);
+  background: transparent;
   position: relative;
 }
+.bottomnav a:hover { color: var(--blue1); }
 .bottomnav .bn-label { font-weight: inherit; white-space: nowrap; }
-.bottomnav a.active { background: var(--ui-selected); color: var(--blue1); font-weight: 800; }
+.bottomnav a.active { background: var(--ui-selected); color: var(--blue1); font-weight: 700; }
 .bottomnav .bn-dot {
   width: 16px; height: 3px; border-radius: 999px;
   background: transparent; flex: none;
 }
 .bottomnav a.active .bn-dot { background: linear-gradient(90deg, var(--grad1), var(--grad2)); }
-.bottomnav a.bn-pay { color: #fff; }
-.bottomnav a.bn-pay.active { background: linear-gradient(135deg, var(--grad1), var(--grad2)); color: #fff; }
-.bottomnav a.bn-pay.active .bn-dot { background: #fff; }
+/* Penentral sisa gradasi Bayar lama (globals.css .bn-pay). */
+.bottomnav a.bn-pay { background: transparent; color: var(--muted); box-shadow: none; }
+.bottomnav a.bn-pay:hover { color: var(--blue1); }
+.bottomnav a.bn-pay.active { background: var(--ui-selected); color: var(--blue1); box-shadow: none; }
+.bottomnav a.bn-pay.active .bn-dot { background: linear-gradient(90deg, var(--grad1), var(--grad2)); }
+/* Tema malam: nav ikut kartu gelap (bukan surface-muted features.css),
+   tint aktif tetap terlihat di atasnya. */
+html[data-theme="dark"] .bottomnav {
+  background: var(--card);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+html[data-theme="dark"] .bottomnav a.active {
+  background: var(--ui-selected); color: var(--blue1);
+}
+/* Drawer tertutup tidak boleh meninggalkan bayangan di tepi kiri. */
+.drawer:not(.open) { box-shadow: none; }
+/* Ruang bawah konten: tinggi nav (~58px) + jarak bawah (10px) +
+   napas 40px, supaya baris terakhir bisa digulir bebas dari nav. */
+@media (max-width: 900px) {
+  .content { padding-bottom: calc(6.75rem + env(safe-area-inset-bottom)); }
+}
 
 /* ===== Layar trip: sheet & kartu pola referensi =====
    Sheet tertanam di detail Aktivitas (bukan layar penuh), jadi
