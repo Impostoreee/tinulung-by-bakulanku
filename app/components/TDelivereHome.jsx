@@ -67,6 +67,8 @@ function normalizePlace(place) {
     address,
     lat,
     lng,
+    mine: Boolean(place.mine),
+    accuracy: Number.isFinite(Number(place.accuracy)) ? Number(place.accuracy) : null,
   };
 }
 
@@ -229,6 +231,7 @@ export default function TDelivereHome({
   recentPlaces = [],
   savedPlaces = [],
   onBack,
+  pickupLocating = false,
   onPickPickup,
   onPickDestination,
   onSwap,
@@ -259,8 +262,20 @@ export default function TDelivereHome({
             <span className="tdv-route-main">
               <small>{tt("tdelivere.pickupLabel")}</small>
               <strong className={pickupPlace ? undefined : "tdv-route-placeholder"}>
-                {pickupPlace ? pickupPlace.label || pickupPlace.address : tt("tdelivere.pickupPlaceholder")}
+                {pickupPlace
+                  ? pickupPlace.mine
+                    ? tt("tdelivere.myLocation") +
+                      (pickupPlace.accuracy != null && pickupPlace.accuracy > 100
+                        ? ` · ${tt("tdelivere.distanceM", { n: Math.round(pickupPlace.accuracy) })}`
+                        : "")
+                    : pickupPlace.label || pickupPlace.address
+                  : pickupLocating
+                    ? tt("tdelivere.locating")
+                    : tt("tdelivere.pickupPlaceholder")}
               </strong>
+              {pickupPlace?.mine && pickupPlace.address && (
+                <span className="tdv-loc-sub">{pickupPlace.address}</span>
+              )}
             </span>
           </button>
           <span className="tdv-route-line" aria-hidden="true" />

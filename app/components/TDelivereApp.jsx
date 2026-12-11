@@ -11,7 +11,7 @@ import { useLanguage } from "./LanguageProvider";
 import { t } from "../lib/i18n";
 import { getAccount, getSession, syncSessionFromServer } from "../lib/dashboard";
 import { apiFetch, customerHeaders } from "../lib/tinulung-api";
-import { readPrecisePickup, routeVia } from "../lib/tomtom";
+import { locatePrecise, readPrecisePickup, routeVia, savePrecisePickup } from "../lib/tomtom";
 import { PROMOS, findPromo, promoAppliesToService, promoMeetsMinOrder, calculateDiscount } from "../lib/promos";
 import { fetchSavedPlaces } from "./savedPlaces";
 import TDelivereHome from "./TDelivereHome";
@@ -38,7 +38,13 @@ function placeOf(p) {
   const lat = Number(p.lat);
   const lng = Number(p.lng ?? p.lon);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  return { address: p.address || p.label || p.name || "", label: p.label || p.name || "", lat, lng };
+  return {
+    address: p.address || p.label || p.name || "",
+    label: p.label || p.name || "",
+    lat, lng,
+    mine: Boolean(p.mine),
+    accuracy: Number.isFinite(Number(p.accuracy)) ? Number(p.accuracy) : null,
+  };
 }
 
 export default function TDelivereApp() {
@@ -76,6 +82,7 @@ export default function TDelivereApp() {
   const [createdOrderId, setCreatedOrderId] = useState(null);
   const [notice, setNotice] = useState("");
   const [walletBalance, setWalletBalance] = useState(null); // null = belum diketahui
+  const [pickupLocating, setPickupLocating] = useState(false); // GPS default jemput
   const routeSeq = useRef(0);
   const submitLock = useRef(false);
   const autoSheetRef = useRef(false);
@@ -83,6 +90,7 @@ export default function TDelivereApp() {
   const preferredServiceRef = useRef(selectedService); // pilihan manual pengguna
   const autoSwitchedRef = useRef(false); // layanan diganti sistem (berat/jarak)
   const draftDiscardedRef = useRef(false); // "Gak usah" -> jangan hidupkan draf lagi
+  const pickupRef = useRef(null); // jangan timpa jemput manual oleh GPS lambat
 
   // Auth-gate sama halaman customer lain + sinkron sesi server.
   useEffect(() => {
@@ -106,7 +114,14 @@ export default function TDelivereApp() {
     return () => { cancelled = true; };
   }, [router]);
 
-  // Titik jemput awal: cache presisi Beranda (maks 5 menit) atau draf.
+  useEffect(() => { pickupRef.current = pickup; }, [pickup]);
+
+  // Titik jemput awal: draf bila ada; tanpa jemput draf, default
+  // "Lokasi saya" seperti wizard/Beranda — cache presisi Beranda
+  // (maks 5 menit) bila segar, selain itu GPS presisi + nama jalan
+  // asli (locatePrecise). Ditolak/gagal -> tetap kosong, baris
+  // jemput bisa diklik manual; tidak mengarang alamat. Jemput
+  // manual/draf tidak pernah ditimpa hasil GPS yang lambat.
   useEffect(() => {
     setRecentPlaces(loadRecentPlaces());
     const draft = loadDraft();
@@ -124,12 +139,32 @@ export default function TDelivereApp() {
       const draftPromo = draft.promoId ? findPromo(draft.promoId) : null;
       if (draftPromo && promoAppliesToService(draftPromo, "dmotor")) setPromoId(draftPromo.id);
       if (["Tunai", "QRIS", "Saldo"].includes(draft.paymentMethod)) setPaymentMethod(draft.paymentMethod);
-      return;
+      if (draft.pickup) return;
     }
     const precise = readPrecisePickup();
     if (precise) {
-      setPickup({ address: precise.label || "", label: precise.label || "", lat: precise.lat, lng: precise.lon });
+      setPickup({
+        address: precise.label || "", label: precise.short || precise.label || "",
+        lat: precise.lat, lng: precise.lon, mine: true,
+        accuracy: Number.isFinite(Number(precise.accuracy)) ? Number(precise.accuracy) : null,
+      });
+      return;
     }
+    let cancelled = false;
+    setPickupLocating(true);
+    locatePrecise(t(lang, "tdelivere.myLocation")).then((res) => {
+      if (cancelled) return;
+      setPickupLocating(false);
+      if (!res?.place || pickupRef.current || draftDiscardedRef.current) return;
+      savePrecisePickup(res.place, res.accuracy);
+      setPickup({
+        address: res.place.label || "", label: res.place.short || res.place.label || "",
+        lat: res.place.lat, lng: res.place.lon, mine: true, accuracy: res.accuracy,
+      });
+    }).catch(() => { if (!cancelled) setPickupLocating(false); });
+    return () => { cancelled = true; };
+    // Sekali saat masuk; lang hanya untuk label fallback GPS.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Alamat tersimpan + tujuan terakhir asli.
@@ -432,6 +467,7 @@ export default function TDelivereApp() {
           savedPlaces={savedPlaces}
           vouchers={PROMOS.filter((p) => promoAppliesToService(p, "dmotor"))}
           onBack={() => router.push("/beranda")}
+          pickupLocating={pickupLocating}
           onPickPickup={() => setScreen("pickup")}
           onPickDestination={() => (destination ? goDetail(false) : setScreen("destination"))}
           onSwap={swap}
@@ -449,6 +485,8 @@ export default function TDelivereApp() {
           recentPlaces={recentPlaces}
           savedPlaces={savedPlaces}
           bias={pickup}
+          pickupLocating={pickupLocating}
+          onSwitchMode={(m) => setScreen(m)}
           onBack={() => setScreen(destination && screen !== "pickup" ? "detail" : "home")}
           onSelect={onSelectPlace}
           onSwap={swap}

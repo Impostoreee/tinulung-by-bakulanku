@@ -66,6 +66,8 @@ function normalizePlace(place) {
     address,
     lat,
     lng,
+    mine: Boolean(place.mine),
+    accuracy: Number.isFinite(Number(place.accuracy)) ? Number(place.accuracy) : null,
   };
 }
 
@@ -236,6 +238,8 @@ export default function TDelivereLocation({
   recentPlaces = [],
   savedPlaces = [],
   onBack,
+  onSwitchMode,
+  pickupLocating = false,
   onSelect,
   onSwap,
   onAddStop,
@@ -327,8 +331,23 @@ export default function TDelivereLocation({
         ? "tdelivere.pickupPlaceholder"
         : "tdelivere.destinationPlaceholder",
     );
-    return (
-      <div className={`tdv-loc-row${isActive ? " tdv-loc-row--active" : ""}`}>
+    // "Lokasi saya" + nama jalan asli (default GPS, pola wizard);
+    // akurasi buruk ditandai jujur ±X m.
+    const mineTitle = place?.mine
+      ? tt("tdelivere.myLocation") +
+        (place.accuracy != null && place.accuracy > 100
+          ? ` · ${tt("tdelivere.distanceM", { n: Math.round(place.accuracy) })}`
+          : "")
+      : null;
+    const mainText = place
+      ? mineTitle || place.label || place.address
+      : rowMode === "pickup" && pickupLocating
+        ? tt("tdelivere.locating")
+        : placeholder;
+    const subText =
+      place?.mine && place.address && place.address !== mainText ? place.address : null;
+    const rowContent = (
+      <>
         {rowMode === "pickup" ? (
           <span className="tdv-route-dot tdv-route-dot--pickup" aria-hidden="true" />
         ) : (
@@ -345,7 +364,7 @@ export default function TDelivereLocation({
                 type="search"
                 value={query}
                 onChange={(event) => handleQueryChange(event.target.value)}
-                placeholder={place ? place.label || place.address : placeholder}
+                placeholder={place ? (mineTitle ? `${mineTitle} — ${place.address}` : place.label || place.address) : mainText}
                 aria-label={tt(
                   rowMode === "pickup"
                     ? "tdelivere.pickupSearchPlaceholder"
@@ -365,12 +384,29 @@ export default function TDelivereLocation({
               )}
             </span>
           ) : (
-            <strong className={place ? undefined : "tdv-route-placeholder"}>
-              {place ? place.label || place.address : placeholder}
-            </strong>
+            <>
+              <strong className={place ? undefined : "tdv-route-placeholder"}>{mainText}</strong>
+              {subText && <span className="tdv-loc-sub">{subText}</span>}
+            </>
           )}
         </span>
-      </div>
+      </>
+    );
+    // Baris aktif = input pencarian; baris lain HARUS bisa diklik
+    // untuk berpindah kolom (bug Andrea 12 Des 01:28: baris jemput
+    // tidak bisa diklik saat mencari tujuan). Target >= 44px.
+    if (isActive) {
+      return <div className="tdv-loc-row tdv-loc-row--active">{rowContent}</div>;
+    }
+    return (
+      <button
+        type="button"
+        className="tdv-loc-row tdv-loc-row--button"
+        onClick={() => onSwitchMode && onSwitchMode(rowMode)}
+        aria-label={label}
+      >
+        {rowContent}
+      </button>
     );
   }
 

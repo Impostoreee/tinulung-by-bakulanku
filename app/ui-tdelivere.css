@@ -319,6 +319,14 @@ html[data-theme="dark"] .tdv-route-pin { color: var(--blue1); }
   min-height: 60px; padding: .5rem .6rem; border-radius: 14px;
   box-sizing: border-box;
 }
+.tdv-loc-row--button {
+  width: 100%; border: 0; background: none; color: var(--ink);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.tdv-loc-sub {
+  font-size: .75rem; font-weight: 500; color: var(--muted); line-height: 1.3;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .tdv-loc-row--active {
   background: var(--ui-selected);
   box-shadow: inset 0 0 0 1.5px rgba(27, 155, 255, .55);
