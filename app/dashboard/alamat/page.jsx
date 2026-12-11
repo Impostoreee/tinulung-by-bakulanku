@@ -30,6 +30,12 @@ const TABS = [
   { id: "PERSONAL", label: "dash.address.tab.personal", icon: "user" },
   { id: "BUSINESS", label: "dash.address.tab.business", icon: "briefcase" },
 ];
+const CATEGORY_TILE = {
+  Rumah: { icon: "home", tone: "blue" },
+  Kantor: { icon: "briefcase", tone: "violet" },
+  Hotel: { icon: "store", tone: "sky" },
+  Lainnya: { icon: "pin", tone: "teal" },
+};
 const CATEGORY_LABEL = {
   Rumah: "dash.address.cat.home",
   Kantor: "dash.address.cat.office",
@@ -233,7 +239,7 @@ export default function DashboardAlamat() {
         <h1 className="sp-title">{t("dash.address.title")}</h1>
         <button
           type="button"
-          className="sp-add"
+          className="up-add-pill"
           onClick={openAdd}
           disabled={unavailable || loadState === "loading"}
         >
@@ -242,14 +248,14 @@ export default function DashboardAlamat() {
       </div>
 
       {/* Tab Personal / Bisnis — menyaring daftar menurut `type`. */}
-      <div className="sp-tabs" role="tablist" aria-label={t("dash.address.form.typeLabel")}>
+      <div className="ui-seg up-seg" role="tablist" aria-label={t("dash.address.form.typeLabel")}>
         {TABS.map((tb) => (
           <button
             key={tb.id}
             type="button"
             role="tab"
             aria-selected={tab === tb.id}
-            className={`sp-tab${tab === tb.id ? " active" : ""}`}
+            className={tab === tb.id ? "ui-seg-on" : ""}
             onClick={() => setTab(tb.id)}
           >
             <ServiceIcon name={tb.icon} size={18} />
@@ -272,7 +278,7 @@ export default function DashboardAlamat() {
       {loadState === "error" && (
         <p className="sp-msg" role="alert">
           {t("dash.address.loadError")}{" "}
-          <button type="button" className="sp-add" onClick={load}>
+          <button type="button" className="up-add-pill" onClick={load}>
             {t("dash.common.tryAgain")}
           </button>
         </p>
@@ -280,13 +286,14 @@ export default function DashboardAlamat() {
 
       {/* Form tambah/ubah alamat. */}
       {form && (
-        <div className="card pf-panel sp-form">
-          <h2 className="pf-panel-title">
+        <div className="ui-card up-panel up-form">
+          <h2 className="up-panel-title">
             {form.place ? t("dash.address.form.editTitle") : t("dash.address.form.addTitle")}
           </h2>
           <div className="field">
             <label htmlFor="sp-name">{t("dash.address.form.nameLabel")}</label>
             <input
+              className="ui-field"
               id="sp-name"
               value={fName}
               onChange={(e) => setFName(e.target.value)}
@@ -311,7 +318,7 @@ export default function DashboardAlamat() {
             ]}
           />
           {fCoords && (
-            <p className="pf-note">{t("dash.address.form.mapPicked")}</p>
+            <p className="up-note">{t("dash.address.form.mapPicked")}</p>
           )}
           <div className="field">
             <span className="sp-field-label" id="sp-category-label">{t("dash.address.form.categoryLabel")}</span>
@@ -320,22 +327,23 @@ export default function DashboardAlamat() {
                 <button
                   key={t(CATEGORY_LABEL[c] || "dash.address.cat.other")}
                   type="button"
-                  className={`sp-chip${fCategory === c ? " active" : ""}`}
+                  className={`ui-chip up-chip${fCategory === c ? " ui-chip--on" : ""}`}
                   aria-pressed={fCategory === c}
                   onClick={() => setFCategory(c)}
                 >
-                  {c}
+                  {t(CATEGORY_LABEL[c] || "dash.address.cat.other")}
                 </button>
               ))}
             </div>
           </div>
           <div className="field">
             <span className="sp-field-label" id="sp-type-label">{t("dash.address.form.typeLabel")}</span>
-            <div className="sp-seg" role="group" aria-labelledby="sp-type-label">
+            <div className="ui-seg" role="group" aria-labelledby="sp-type-label">
               {TABS.map((tb) => (
                 <button
                   key={tb.id}
                   type="button"
+                  className={fType === tb.id ? "ui-seg-on" : ""}
                   aria-pressed={fType === tb.id}
                   onClick={() => setFType(tb.id)}
                 >
@@ -349,13 +357,20 @@ export default function DashboardAlamat() {
               {fError}
             </p>
           )}
-          <div className="pf-panel-actions">
-            <button type="button" className="btn" onClick={saveForm} disabled={fBusy}>
-              {fBusy ? t("dash.address.form.saving") : t("dash.address.form.save")}
+          <div className="up-actions">
+            <button type="button" className="ui-cta" onClick={saveForm} disabled={fBusy}>
+              <span className="ui-cta-main">
+                <span className="ui-cta-label">
+                  {fBusy ? t("dash.address.form.saving") : t("dash.address.form.save")}
+                </span>
+              </span>
+              <span className="ui-cta-arrow" aria-hidden="true">
+                <ServiceIcon name="chevron" size={20} />
+              </span>
             </button>
             <button
               type="button"
-              className="btn btn-ghost"
+              className="up-ghost"
               onClick={() => {
                 setForm(null);
                 setMapOpen(false);
@@ -369,92 +384,107 @@ export default function DashboardAlamat() {
 
       {/* Daftar alamat — mulai kosong, tanpa data contoh. */}
       {loadState === "ok" && visible.length === 0 && !form && (
-        <div className="sp-empty">
+        <div className="up-empty">
           <p>{t("dash.address.empty")}</p>
-          <button type="button" className="btn" onClick={openAdd} disabled={unavailable}>
-            {t("dash.address.form.addTitle")}
+          <button type="button" className="ui-cta" onClick={openAdd} disabled={unavailable}>
+            <span className="ui-cta-main">
+              <span className="ui-cta-label">{t("dash.address.form.addTitle")}</span>
+            </span>
+            <span className="ui-cta-arrow" aria-hidden="true">
+              <ServiceIcon name="plus" size={20} />
+            </span>
           </button>
         </div>
       )}
 
       {loadState === "ok" && visible.length > 0 && (
-        <ul className="sp-list">
-          {visible.map((p) => (
-            <li key={p.id} className="card sp-card">
-              <div className="sp-card-top">
-                <span className="sp-card-icon" aria-hidden="true">
-                  <ServiceIcon name="bookmark" size={22} />
-                </span>
-                <strong className="sp-card-name">{p.name}</strong>
-                <span className="sp-card-actions">
-                  <button
-                    type="button"
-                    className="sp-icon-btn"
-                    onClick={() => sharePlace(p)}
-                    aria-label={t("dash.address.shareAria").replace("{name}", p.name)}
-                  >
-                    <ServiceIcon name="share" size={20} />
-                  </button>
-                  <button
-                    type="button"
-                    className="sp-icon-btn"
-                    onClick={() => {
-                      setMenuId(menuId === p.id ? null : p.id);
-                      setConfirmId(null);
-                    }}
-                    aria-label={t("dash.address.optionsAria").replace("{name}", p.name)}
-                    aria-expanded={menuId === p.id}
-                  >
-                    <ServiceIcon name="dots" size={20} />
-                  </button>
-                </span>
-              </div>
-              <p className="sp-card-address">{p.address}</p>
-              {p.category && (
-                <p className="sp-card-cat">
-                  <ServiceIcon name="flag" size={16} />
-                  {t(CATEGORY_LABEL[p.category] || "dash.address.cat.other")}
-                </p>
-              )}
-              {menuId === p.id && (
-                <div className="sp-menu" role="menu">
-                  <button type="button" onClick={() => openEdit(p)}>
-                    {t("dash.address.edit")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConfirmId(p.id);
-                      setMenuId(null);
-                    }}
-                  >
-                    {t("dash.address.delete")}
-                  </button>
-                </div>
-              )}
-              {confirmId === p.id && (
-                <div className="sp-confirm">
-                  <p>{t("dash.address.confirmDelete").replace("{name}", p.name)}</p>
-                  <button
-                    type="button"
-                    className="btn sp-danger"
-                    onClick={() => deletePlace(p)}
-                    disabled={deleteBusy}
-                  >
-                    {deleteBusy ? t("dash.address.deleting") : t("dash.address.delete")}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
-                    onClick={() => setConfirmId(null)}
-                  >
-                    {t("dash.common.cancel")}
-                  </button>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+        <div className="ui-card ui-card--flush up-list-card">
+          <ul className="up-place-list">
+            {visible.map((p) => {
+              const tile = CATEGORY_TILE[p.category] || CATEGORY_TILE.Lainnya;
+              return (
+                <li key={p.id} className="up-place">
+                  <div className="up-place-row">
+                    <span className={`ui-tile ui-tile--${tile.tone}`} aria-hidden="true">
+                      <ServiceIcon name={tile.icon} size={22} />
+                    </span>
+                    <span className="ui-row-main">
+                      <span className="ui-row-title">{p.name}</span>
+                      <span className="ui-row-sub">{p.address}</span>
+                      {p.category && (
+                        <span className="up-place-cat">
+                          <span className="ui-chip ui-chip--on">
+                            {t(CATEGORY_LABEL[p.category] || "dash.address.cat.other")}
+                          </span>
+                        </span>
+                      )}
+                    </span>
+                    <span className="up-place-actions">
+                      <button
+                        type="button"
+                        className="sp-icon-btn"
+                        onClick={() => sharePlace(p)}
+                        aria-label={t("dash.address.shareAria").replace("{name}", p.name)}
+                      >
+                        <ServiceIcon name="share" size={20} />
+                      </button>
+                      <button
+                        type="button"
+                        className="sp-icon-btn"
+                        onClick={() => {
+                          setMenuId(menuId === p.id ? null : p.id);
+                          setConfirmId(null);
+                        }}
+                        aria-label={t("dash.address.optionsAria").replace("{name}", p.name)}
+                        aria-expanded={menuId === p.id}
+                      >
+                        <ServiceIcon name="dots" size={20} />
+                      </button>
+                    </span>
+                  </div>
+                  {menuId === p.id && (
+                    <div className="sp-menu" role="menu">
+                      <button type="button" onClick={() => openEdit(p)}>
+                        {t("dash.address.edit")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmId(p.id);
+                          setMenuId(null);
+                        }}
+                      >
+                        {t("dash.address.delete")}
+                      </button>
+                    </div>
+                  )}
+                  {confirmId === p.id && (
+                    <div className="sp-confirm">
+                      <p>{t("dash.address.confirmDelete").replace("{name}", p.name)}</p>
+                      <div className="up-actions up-actions--flush">
+                        <button
+                          type="button"
+                          className="up-danger"
+                          onClick={() => deletePlace(p)}
+                          disabled={deleteBusy}
+                        >
+                          {deleteBusy ? t("dash.address.deleting") : t("dash.address.delete")}
+                        </button>
+                        <button
+                          type="button"
+                          className="up-ghost"
+                          onClick={() => setConfirmId(null)}
+                        >
+                          {t("dash.common.cancel")}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
 
       {toast && (
@@ -469,7 +499,7 @@ export default function DashboardAlamat() {
       {mapOpen && (
         <div className="qo-map-picker" role="dialog" aria-modal="true" aria-label={t("dash.address.map.title")}>
           <div className="qo-map-picker-bar">
-            <button type="button" className="btn btn-ghost" onClick={() => setMapOpen(false)}>
+            <button type="button" className="up-ghost" onClick={() => setMapOpen(false)}>
               {t("dash.common.cancel")}
             </button>
             <strong>{t("dash.address.map.title")}</strong>

@@ -235,19 +235,20 @@ export default function ScheduleSheet({
       onClick={requestClose}
     >
       <div
-        className={`sch-sheet${shown ? " sch-sheet--in" : ""}`}
+        className={`sch-sheet ui-sheet wz-sch-sheet${shown ? " sch-sheet--in" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-label={t("order.schedSheetTitle")}
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="ui-handle" aria-hidden="true" />
         <div className="sch-head">{t("order.schedSheetSlogan")}</div>
         <div className="sch-body">
-          <h2 className="sch-title">{t("order.schedSheetTitle")}</h2>
+          <h2 className="sch-title ui-screen-title">{t("order.schedSheetTitle")}</h2>
           <div className="sch-chips" role="group" aria-label={t("order.schedSheetTitle")}>
             <button
               type="button"
-              className={`sch-chip${dayTab === "today" ? " on" : ""}`}
+              className={`sch-chip ui-chip${dayTab === "today" ? " on ui-chip--on" : ""}`}
               aria-pressed={dayTab === "today"}
               disabled={todaySlots.length === 0}
               onClick={() => setDayTab("today")}
@@ -256,7 +257,7 @@ export default function ScheduleSheet({
             </button>
             <button
               type="button"
-              className={`sch-chip${dayTab === "tomorrow" ? " on" : ""}`}
+              className={`sch-chip ui-chip${dayTab === "tomorrow" ? " on ui-chip--on" : ""}`}
               aria-pressed={dayTab === "tomorrow"}
               onClick={() => setDayTab("tomorrow")}
             >
@@ -264,7 +265,7 @@ export default function ScheduleSheet({
             </button>
             <button
               type="button"
-              className={`sch-chip${dayTab === "pick" ? " on" : ""}`}
+              className={`sch-chip ui-chip${dayTab === "pick" ? " on ui-chip--on" : ""}`}
               aria-pressed={dayTab === "pick"}
               onClick={() => setDayTab("pick")}
             >
@@ -314,8 +315,9 @@ export default function ScheduleSheet({
             <button type="button" className="sch-btn-cancel" onClick={requestClose}>
               {t("order.schedCancel")}
             </button>
-            <button type="button" className="sch-btn-set" onClick={confirm} disabled={slotMin == null}>
-              {t("order.schedSet")}
+            <button type="button" className="sch-btn-set ui-cta" onClick={confirm} disabled={slotMin == null}>
+              <span className="ui-cta-main"><span className="ui-cta-label">{t("order.schedSet")}</span></span>
+              <span className="ui-cta-arrow" aria-hidden="true"><ServiceIcon name="chevron" size={18} /></span>
             </button>
           </div>
           {initialWhen === "scheduled" && (

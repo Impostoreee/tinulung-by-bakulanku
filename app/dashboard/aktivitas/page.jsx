@@ -206,14 +206,12 @@ function DriverCard({ o, t, asSheet = false, onChat = null, onRequestCall = null
         style={{
           marginTop: "0.75rem",
           padding: "0.5rem 0.9rem 0.75rem",
-          border: "1px solid var(--line)",
+          border: "1px solid var(--ui-hairline)",
           borderRadius: "16px",
-          background: "var(--surface, #fff)",
+          background: "var(--card)",
         }}
       >
-        <div style={{ display: "flex", justifyContent: "center", marginBottom: "0.5rem" }}>
-          <span aria-hidden="true" style={{ width: 40, height: 4, borderRadius: 2, background: "var(--line, #e2e8f0)" }} />
-        </div>
+        <div className="ui-handle" aria-hidden="true" style={{ marginBottom: "0.5rem" }} />
         <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
           <div style={{ minWidth: 0, flex: 1 }}>
             {o.driverVehiclePlate && (
@@ -224,17 +222,7 @@ function DriverCard({ o, t, asSheet = false, onChat = null, onRequestCall = null
             <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginTop: "0.2rem", fontSize: "0.9rem" }}>
               <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{vehicleLine || typeLabel}</span>
               {pillLabel && (
-                <span
-                  style={{
-                    fontSize: "0.75rem",
-                    fontWeight: 700,
-                    padding: "0.1rem 0.5rem",
-                    borderRadius: 999,
-                    background: "var(--surface-muted)",
-                    color: "var(--blue1)",
-                    flexShrink: 0,
-                  }}
-                >
+                <span className="ui-ribbon ui-ribbon--soft" style={{ flexShrink: 0 }}>
                   {pillLabel}
                 </span>
               )}
@@ -272,7 +260,7 @@ function DriverCard({ o, t, asSheet = false, onChat = null, onRequestCall = null
               onClick={onChat}
               aria-label={t("dash.act.detail.chatDriver")}
               title={t("dash.act.detail.chatDriver")}
-              style={{ marginLeft: onRequestCall ? 0 : "auto", width: 40, height: 40, borderRadius: "50%", border: "none", background: "#274ba7", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}
+              style={{ marginLeft: onRequestCall ? 0 : "auto", width: 44, height: 44, borderRadius: "50%", border: "none", background: "#274ba7", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
             </button>
@@ -289,9 +277,9 @@ function DriverCard({ o, t, asSheet = false, onChat = null, onRequestCall = null
         alignItems: "center",
         marginTop: "0.75rem",
         padding: "0.75rem",
-        border: "1px solid var(--line)",
+        border: "1px solid var(--ui-hairline)",
         borderRadius: "16px",
-        background: "var(--surface, #fff)",
+        background: "var(--card)",
       }}
     >
       {photo}
@@ -981,20 +969,22 @@ export default function DashboardAktivitas() {
         <Link href="/beranda" className="act-back" aria-label={t("dash.common.backToHome")}>
           <ServiceIcon name="back" size={24} />
         </Link>
-        <h1 className="act-title">{t("dash.act.title")}</h1>
+        <h1 className="act-title ui-screen-title">{t("dash.act.title")}</h1>
         <Link href="/tanya-jawab" className="act-help">
           <ServiceIcon name="help" size={18} /> {t("dash.common.help")}
         </Link>
       </div>
 
-      <div className="act-tabs" role="tablist" aria-label={t("dash.act.filter.category")}>
+      {/* Tab Riwayat / Dalam proses / Terjadwal: segmented control
+          pola referensi (ui-seg); logika tab/filter tidak berubah. */}
+      <div className="ui-seg act-seg" role="tablist" aria-label={t("dash.act.filter.category")}>
         {TABS.map((tb) => (
           <button
             key={tb.id}
             type="button"
             role="tab"
             aria-selected={tab === tb.id}
-            className={tab === tb.id ? "active" : ""}
+            className={tab === tb.id ? "ui-seg-on" : ""}
             onClick={() => changeTab(tb.id)}
           >
             {t(tb.label)}
@@ -1008,7 +998,7 @@ export default function DashboardAktivitas() {
             <button
               key={s}
               type="button"
-              className={`act-chip${serviceFilter === s ? " active" : ""}`}
+              className={`ui-chip${serviceFilter === s ? " ui-chip--on" : ""}`}
               aria-pressed={serviceFilter === s}
               onClick={() => setServiceFilter(s)}
             >
@@ -1029,29 +1019,31 @@ export default function DashboardAktivitas() {
         </div>
       )}
 
-      {msg && <p>{msg}</p>}
-      {loading && <p>{t("dash.act.loading")}</p>}
+      {msg && <p className="ui-card act-msg" role="status">{msg}</p>}
+      {loading && <div className="ui-card act-state"><p className="ui-meta">{t("dash.act.loading")}</p></div>}
       {/* Keadaan kosong hanya bila riwayat sudah habis dimuat — bila
           masih ada halaman berikutnya, order tab ini bisa ada di
           halaman yang lebih lama (ITEM 14), jadi jangan klaim kosong. */}
       {!loading && visibleOrders.length === 0 && hasMore ? (
-        <p className="act-empty">{t("dash.act.emptyMore")}</p>
+        <div className="ui-card act-state"><p className="ui-meta">{t("dash.act.emptyMore")}</p></div>
       ) : !loading && visibleOrders.length === 0 && tab === "history" && tabOrders.length === 0 ? (
-        <div className="act-empty-hero">
+        <div className="ui-card act-empty-hero act-empty-card">
           <Image src="/hero-banner.jpg" alt={t("dash.act.emptyHero.alt")} width={800} height={450} className="act-empty-img" />
           <p className="act-empty-title">{t("dash.act.emptyHero.title")}</p>
           <p className="act-empty-sub">{t("dash.act.emptyHero.sub")}</p>
           <Link className="btn" href="/pesan-cepat">{t("dash.act.orderNow")}</Link>
         </div>
       ) : !loading && visibleOrders.length === 0 ? (
-        <>
-          <p className="act-empty">{t(EMPTY_TEXT[tab])}</p>
+        <div className="ui-card act-state">
+          <p className="ui-meta">{t(EMPTY_TEXT[tab])}</p>
           <Link className="btn" href="/pesan-cepat">{t("dash.act.orderNow")}</Link>
-        </>
+        </div>
       ) : null}
       {!loading && orders.length > 0 && !fromApi && (
         <p className="sheet-hint">{t("dash.act.localHistory")}</p>
       )}
+      {visibleOrders.length > 0 && (
+      <div className="ui-card ui-card--flush act-list">
       {visibleOrders.map((o) => {
         const open = openId === o.id;
         const active = isTripActive(o.status);
@@ -1061,57 +1053,75 @@ export default function DashboardAktivitas() {
         const dest = o.tujuanLat != null && o.tujuanLon != null ? { lat: o.tujuanLat, lon: o.tujuanLon, label: o.tujuan } : null;
         const againHref = reorderHref(o);
         return (
-          <div className="card act-card" key={o.id}>
-            <p className="act-card-date">{formatActivityDate(o.at, lang)}</p>
-            <div className="act-card-main">
-              <PastelServiceIcon {...serviceTile(o)} size={28} />
-              <div className="act-card-body">
-                <p className="act-card-dest">{o.tujuan || o.name}</p>
-                {o.jemput && o.tujuan && (
-                  <p className="act-card-route">{o.jemput} → {o.tujuan}</p>
-                )}
+          <div className={`act-order${open || active ? " act-order--tint" : ""}`} key={o.id}>
+            {/* Baris order pola referensi: ubin pastel kiri, judul
+                layanan + rute/waktu, kanan harga + pita status. */}
+            <div className="ui-row act-row">
+              <PastelServiceIcon {...serviceTile(o)} size={24} />
+              <div className="ui-row-main">
+                <span className="ui-row-title">{o.name ? `${o.name}${o.variant ? ` · ${o.variant}` : ""}` : o.tujuan}</span>
+                {o.jemput && o.tujuan ? (
+                  <span className="ui-row-sub">{o.jemput} → {o.tujuan}</span>
+                ) : o.tujuan ? (
+                  <span className="ui-row-sub">{o.tujuan}</span>
+                ) : null}
                 {o.stops && o.stops.length > 0 && (
-                  <p className="act-card-route">
+                  <span className="ui-row-sub">
                     {o.stops.map((st, i) => `${t("order.stopLabel").replace("{n}", String(i + 1))}: ${st.address || "—"}`).join(" · ")}
-                  </p>
+                  </span>
                 )}
-                <p className="act-card-route">{o.name}{o.variant ? ` · ${o.variant}` : ""}</p>
-                <p className="act-card-status">
-                  {completed ? (
-                    <span className="act-check"><ServiceIcon name="check" size={18} /></span>
-                  ) : (
-                    <span className={`act-dot${o.status === "CANCELLED" ? " act-dot-grey" : ""}`} aria-hidden="true" />
-                  )}
-                  {activityStatusLabel(o, t, lang)}
-                </p>
+                <span className="ui-row-sub">{formatActivityDate(o.at, lang)}</span>
               </div>
-              <div className="act-card-side">
-                <span className="act-card-price">{o.total != null ? rupiah(o.total) : "—"}</span>
-                {againHref && (
-                  <Link className="btn" href={againHref}>{t("dash.act.bookAgain")}</Link>
-                )}
+              <div className="ui-row-right act-row-right">
+                <span className="ui-row-value">{o.total != null ? rupiah(o.total) : "—"}</span>
+                <span className={`ui-ribbon act-status-ribbon${active ? "" : o.status === "CANCELLED" ? " act-ribbon--grey" : " ui-ribbon--soft"}`}>
+                  {completed && <ServiceIcon name="check" size={14} />}
+                  {activityStatusLabel(o, t, lang)}
+                </span>
               </div>
             </div>
-            <div className="act-card-actions">
-              <button type="button" className="btn btn-ghost" onClick={() => toggleOpen(o)}>
+            <div className="act-actions">
+              {againHref && (
+                <Link className="act-action act-action--primary" href={againHref}>{t("dash.act.bookAgain")}</Link>
+              )}
+              <button type="button" className="act-action" aria-expanded={open} onClick={() => toggleOpen(o)}>
                 {open ? t("dash.act.closeDetail") : t("dash.act.viewDetail")}
               </button>
-              {cancellable && (
-                <button type="button" className="btn btn-ghost" onClick={() => cancel(o)}>{t("dash.act.cancelOrder")}</button>
+              {/* Saat detail order SEARCHING terbuka, tombol Batalkan
+                  ada di sheet Mencari driver — jangan dobel. */}
+              {cancellable && !(open && o.status === "SEARCHING" && !isMerchantStage(o)) && (
+                <button type="button" className="act-action act-action--danger" onClick={() => cancel(o)}>{t("dash.act.cancelOrder")}</button>
               )}
             </div>
             {open && (
-              <div className="act-detail" style={{ marginTop: "1rem", borderTop: "1px solid var(--line)", paddingTop: "1rem" }}>
-                <p>{t("dash.act.detail.ordered")}{formatDateTime(o.at, lang)}</p>
-                {o.status === "SCHEDULED" && o.scheduledAt && (
-                  <p>{t("dash.act.detail.scheduled")}{formatDateTime(o.scheduledAt, lang)}</p>
-                )}
-                {o.guestName && (
-                  <p>{t("dash.act.detail.for")}{o.guestName}{o.guestPhone ? ` · ${o.guestPhone}` : ""}</p>
-                )}
-                {o.km != null && (
-                  <p>{t("dash.act.detail.distance").replace("{km}", String(o.km).replace(".", ",")).replace("{pay}", o.pay || "—")}</p>
-                )}
+              <div className="act-detail">
+                <div className="ui-card ui-card--flat ui-card--flush act-meta-card">
+                  <div className="ui-list">
+                    <div className="ui-row ui-row--no-tile act-meta-row">
+                      <span className="ui-row-main"><span className="ui-row-title">{t("dash.act.detail.ordered")}{formatDateTime(o.at, lang)}</span></span>
+                    </div>
+                    {o.status === "SCHEDULED" && o.scheduledAt && (
+                      <div className="ui-row ui-row--no-tile act-meta-row">
+                        <span className="ui-row-main"><span className="ui-row-title">{t("dash.act.detail.scheduled")}{formatDateTime(o.scheduledAt, lang)}</span></span>
+                      </div>
+                    )}
+                    {o.guestName && (
+                      <div className="ui-row ui-row--no-tile act-meta-row">
+                        <span className="ui-row-main"><span className="ui-row-title">{t("dash.act.detail.for")}{o.guestName}{o.guestPhone ? ` · ${o.guestPhone}` : ""}</span></span>
+                      </div>
+                    )}
+                    {o.km != null && (
+                      <div className="ui-row ui-row--no-tile act-meta-row">
+                        <span className="ui-row-main"><span className="ui-row-title">{t("dash.act.detail.distance").replace("{km}", String(o.km).replace(".", ",")).replace("{pay}", o.pay || "—")}</span></span>
+                      </div>
+                    )}
+                    {o.catatan && (
+                      <div className="ui-row ui-row--no-tile act-meta-row">
+                        <span className="ui-row-main"><span className="ui-row-title">{t("dash.act.detail.note")}{o.catatan}</span></span>
+                      </div>
+                    )}
+                  </div>
+                </div>
                 {/* Tagihan barang T-Mart/T-Shop (ITEM 6, 11 Des 2026):
                     perkiraan yang ditahan + harga sebenarnya dari driver
                     + kembalian/selisih. Tampil untuk order belanja yang
@@ -1119,38 +1129,45 @@ export default function DashboardAktivitas() {
                     batal sudah dijelaskan di catatan pembatalan).
                     Tunai/QRIS tetap tunai ke driver. */}
                 {(o.name === "T-Mart" || o.name === "T-Shop") && o.status !== "CANCELLED" && (o.goodsEstimate != null || o.goodsActual != null) && (
-                  <div style={{ marginTop: "0.75rem", padding: "0.75rem", border: "1px solid var(--line)", borderRadius: "12px" }}>
-                    <p style={{ margin: "0 0 0.5rem", fontWeight: 700 }}>{t("dash.goods.title")}</p>
-                    {o.goodsEstimate != null && (
-                      <p style={{ margin: "0 0 0.25rem" }}>
-                        {o.pay === "Saldo" ? t("dash.goods.estimate") : t("dash.goods.estimateCash")}: {rupiah(o.goodsEstimate)}
-                      </p>
-                    )}
-                    {o.goodsActual != null ? (
-                      <p style={{ margin: "0 0 0.25rem" }}>
-                        {t("dash.goods.actual")}: {rupiah(o.goodsActual)}
-                      </p>
-                    ) : (
-                      o.pay === "Saldo" && <p style={{ margin: "0 0 0.25rem", color: "var(--muted)" }}>{t("dash.goods.actualPending")}</p>
-                    )}
+                  <div className="ui-card ui-card--flat act-flat">
+                    <p className="act-flat-title">{t("dash.goods.title")}</p>
+                    <div className="ui-list">
+                      {o.goodsEstimate != null && (
+                        <div className="ui-row ui-row--no-tile act-price-row">
+                          <span className="ui-row-main"><span className="ui-row-title">{o.pay === "Saldo" ? t("dash.goods.estimate") : t("dash.goods.estimateCash")}</span></span>
+                          <span className="ui-row-value">{rupiah(o.goodsEstimate)}</span>
+                        </div>
+                      )}
+                      {o.goodsActual != null ? (
+                        <div className="ui-row ui-row--no-tile act-price-row">
+                          <span className="ui-row-main"><span className="ui-row-title">{t("dash.goods.actual")}</span></span>
+                          <span className="ui-row-value">{rupiah(o.goodsActual)}</span>
+                        </div>
+                      ) : (
+                        o.pay === "Saldo" && (
+                          <div className="ui-row ui-row--no-tile act-price-row">
+                            <span className="ui-row-main"><span className="ui-row-sub">{t("dash.goods.actualPending")}</span></span>
+                          </div>
+                        )
+                      )}
+                    </div>
                     {o.pay === "Saldo" && o.goodsActual != null && o.goodsEstimate != null && o.goodsActual < o.goodsEstimate && (
-                      <p style={{ margin: "0.25rem 0 0", color: "#0a7d3b" }}>
+                      <p className="act-pos">
                         {o.status === "COMPLETED"
                           ? `${t("dash.goods.refund")}: ${rupiah(o.goodsEstimate - o.goodsActual)}`
                           : t("dash.goods.refundPending").replace("{amount}", rupiah(o.goodsEstimate - o.goodsActual))}
                       </p>
                     )}
                     {o.pay === "Saldo" && o.goodsActual != null && o.goodsEstimate != null && o.goodsActual > o.goodsEstimate && (
-                      <p style={{ margin: "0.25rem 0 0", color: "#92400e" }}>
+                      <p className="act-warn">
                         {t("dash.goods.excess").replace("{amount}", rupiah(o.goodsActual - o.goodsEstimate))}
                       </p>
                     )}
                     {o.pay !== "Saldo" && (
-                      <p style={{ margin: "0.25rem 0 0", color: "var(--muted)", fontSize: "0.9rem" }}>{t("dash.goods.cashNote")}</p>
+                      <p className="act-flat-note">{t("dash.goods.cashNote")}</p>
                     )}
                   </div>
                 )}
-                {o.catatan && <p>{t("dash.act.detail.note")}{o.catatan}</p>}
                 {/* Tahap merchant T-Food (Batch C): selama PENDING/
                     ACCEPTED/PREPARING driver BELUM dicari, jadi
                     SearchingCountdown diganti tahap warung; countdown
@@ -1176,37 +1193,48 @@ export default function DashboardAktivitas() {
                         ? t("dash.act.merchant.readyHint")
                         : t("dash.act.merchant.preparingHint");
                   return (
-                    <div style={{ marginTop: "0.75rem", padding: "0.75rem", border: "1px solid var(--line)", borderRadius: "12px" }}>
-                      <p style={{ margin: "0 0 0.25rem", fontWeight: 700 }}>
+                    <div className="ui-card ui-card--flat act-flat">
+                      <p className="act-flat-title">
                         {merchantStageLabel(o, lang)}
                         {o.foodOrder?.merchant_nama
                           ? ` ${t("dash.act.merchant.at").replace("{merchant}", o.foodOrder.merchant_nama)}`
                           : ""}
                       </p>
                       {itemsText && (
-                        <p style={{ margin: "0 0 0.25rem" }}>
+                        <p>
                           {t("dash.act.merchant.items").replace("{items}", itemsText)}
                         </p>
                       )}
                       {o.foodOrder?.note && (
-                        <p style={{ margin: "0 0 0.25rem" }}>
+                        <p>
                           {t("dash.act.merchant.note").replace("{note}", o.foodOrder.note)}
                         </p>
                       )}
                       {hint && (
-                        <p style={{ margin: 0, color: "var(--muted, #64748b)", fontSize: "0.9rem" }}>{hint}</p>
+                        <p className="act-flat-note">{hint}</p>
                       )}
                       {rejected && o.pay === "Saldo" && (
-                        <p style={{ margin: "0.25rem 0 0", color: "#0a7d3b" }}>{t("dash.act.merchant.refundSaldo")}</p>
+                        <p className="act-pos">{t("dash.act.merchant.refundSaldo")}</p>
                       )}
                       {rejected && Number(o.discount) > 0 && (
-                        <p style={{ margin: "0.25rem 0 0", color: "#0a7d3b" }}>{t("dash.act.merchant.voucherBack")}</p>
+                        <p className="act-pos">{t("dash.act.merchant.voucherBack")}</p>
                       )}
                     </div>
                   );
                 })()}
                 {o.status === "SEARCHING" && !isMerchantStage(o) && (
-                  <SearchingCountdown createdAt={o.at} />
+                  <SearchingCountdown
+                    createdAt={o.at}
+                    summary={[
+                      o.jemput ? { label: t("dash.searching.pickup"), value: o.jemput } : null,
+                      o.tujuan ? { label: t("dash.searching.destination"), value: o.tujuan } : null,
+                      o.total != null
+                        ? { label: t("dash.searching.total"), value: `${rupiah(o.total)}${o.pay ? ` · ${o.pay}` : ""}` }
+                        : null,
+                    ]}
+                    onCancel={() => cancel(o)}
+                    cancelLabel={t("dash.act.cancelOrder")}
+                  />
                 )}
                 {o.driverAssigned && !active && !completed && (
                   <DriverCard o={o} t={t} />
@@ -1238,17 +1266,9 @@ export default function DashboardAktivitas() {
                         + status trip tanpa login; tanpa nomor HP, tanpa
                         chat, tanpa tombol telepon. */}
                     {o.source === "api" && (
-                      <div
-                        style={{
-                          marginTop: "1rem",
-                          padding: "0.75rem",
-                          border: "1px solid var(--line, #e2e8f0)",
-                          borderRadius: 16,
-                          background: "var(--surface, #fff)",
-                        }}
-                      >
-                        <div style={{ fontWeight: 700, fontSize: "0.95rem" }}>{t("dash.share.title")}</div>
-                        <p style={{ fontSize: "0.85rem", color: "var(--muted, #64748b)", margin: "0.3rem 0 0.6rem" }}>
+                      <div className="ui-card ui-card--flat act-flat">
+                        <div className="act-flat-title">{t("dash.share.title")}</div>
+                        <p className="act-flat-note">
                           {t("dash.share.hint")}
                         </p>
                         {!shareMap[o.id]?.shared && (
@@ -1263,36 +1283,28 @@ export default function DashboardAktivitas() {
                         )}
                         {shareMap[o.id]?.shared && (
                           <>
-                            <p style={{ fontSize: "0.9rem", margin: "0 0 0.5rem" }}>{t("dash.share.active")}</p>
+                            <p>{t("dash.share.active")}</p>
                             {shareMap[o.id]?.url ? (
-                              <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+                              <div className="act-share-row">
                                 <input
                                   type="text"
                                   readOnly
+                                  className="ui-field act-share-input"
                                   value={shareMap[o.id].url}
                                   aria-label={t("dash.share.btn")}
                                   onFocus={(e) => e.target.select()}
-                                  style={{
-                                    flex: 1,
-                                    minWidth: 0,
-                                    padding: "0.5rem 0.6rem",
-                                    borderRadius: 10,
-                                    border: "1px solid var(--line, #e2e8f0)",
-                                    background: "var(--surface-muted, #f1f5f9)",
-                                    fontSize: "0.85rem",
-                                  }}
                                 />
                                 <button type="button" className="btn" onClick={() => copyShareLink(o)}>
                                   {shareMap[o.id]?.copied ? t("dash.share.copied") : t("dash.share.copy")}
                                 </button>
                               </div>
                             ) : (
-                              <p style={{ fontSize: "0.85rem", color: "var(--muted, #64748b)", margin: "0 0 0.5rem" }}>
+                              <p className="act-flat-note">
                                 {t("dash.share.activeNoLink")}
                               </p>
                             )}
                             {shareMap[o.id]?.expires_at && (
-                              <p style={{ fontSize: "0.85rem", color: "var(--muted, #64748b)", margin: "0.5rem 0 0" }}>
+                              <p className="act-flat-note">
                                 {t("dash.share.expires").replace("{time}", formatDateTime(shareMap[o.id].expires_at, lang))}
                               </p>
                             )}
@@ -1339,17 +1351,19 @@ export default function DashboardAktivitas() {
           </div>
         );
       })}
+      </div>
+      )}
       {fromApi && hasMore && (
-        <div style={{ textAlign: "center", marginTop: "1rem" }}>
+        <div className="act-load-wrap">
           <button
             type="button"
-            className="btn btn-ghost"
+            className="ui-chip ui-chip--on act-load-more"
             disabled={loadingMore}
             onClick={() => loadMoreOrders()}
           >
             {loadingMore ? t("dash.common.loadingMore") : t("dash.common.loadMore")}
           </button>
-          {loadMoreError && <p className="sheet-hint">{t("dash.common.loadMoreFailed")}</p>}
+          {loadMoreError && <p className="ui-meta">{t("dash.common.loadMoreFailed")}</p>}
         </div>
       )}
     </div>

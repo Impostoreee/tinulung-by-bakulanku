@@ -26,6 +26,7 @@ export const commonDict = {
     "common.nav.faqShort": "FAQ",
     "common.nav.fares": "Tarif",
     "common.nav.area": "Wilayah",
+    "common.nav.info": "Informasi",
   },
   en: {
     "common.loading": "Loading…",
@@ -50,5 +51,6 @@ export const commonDict = {
     "common.nav.faqShort": "FAQ",
     "common.nav.fares": "Fares",
     "common.nav.area": "Area",
+    "common.nav.info": "Information",
   },
 };

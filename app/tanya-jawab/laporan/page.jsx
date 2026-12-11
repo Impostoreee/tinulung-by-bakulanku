@@ -87,18 +87,23 @@ export default function LaporanPage() {
       ) : authed === false ? (
         <div className="hl-report-empty">
           <p className="hl-empty-title">{t(lang, "help.reports.needLogin")}</p>
-          <Link href="/masuk" className="btn">
-            {t(lang, "help.reports.needLoginBtn")}
+          <Link href="/masuk" className="ui-cta">
+            <span className="ui-cta-main">
+              <span className="ui-cta-label">{t(lang, "help.reports.needLoginBtn")}</span>
+            </span>
+            <span className="ui-cta-arrow" aria-hidden="true">
+              <ServiceIcon name="chevron" size={20} />
+            </span>
           </Link>
           <p className="hl-empty-sub">{t(lang, "help.contactUs")}</p>
         </div>
       ) : (
         <>
-          <form onSubmit={submit} className="hl-report-form">
-            <h2 className="hl-section-title">{t(lang, "help.reports.formTitle")}</h2>
+          <form onSubmit={submit} className="ui-card hl-report-form up-form">
+            <h2 className="ui-section-title">{t(lang, "help.reports.formTitle")}</h2>
             <div className="field">
               <label htmlFor="rep-category">{t(lang, "help.reports.categoryLabel")}</label>
-              <select id="rep-category" value={category} onChange={(e) => setCategory(e.target.value)}>
+              <select className="ui-field" id="rep-category" value={category} onChange={(e) => setCategory(e.target.value)}>
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
                     {t(lang, catKey(c))}
@@ -108,7 +113,7 @@ export default function LaporanPage() {
             </div>
             <div className="field">
               <label htmlFor="rep-order">{t(lang, "help.reports.orderLabel")}</label>
-              <select id="rep-order" value={orderId} onChange={(e) => setOrderId(e.target.value)}>
+              <select className="ui-field" id="rep-order" value={orderId} onChange={(e) => setOrderId(e.target.value)}>
                 <option value="">{t(lang, "help.reports.orderNone")}</option>
                 {orders.map((o) => (
                   <option key={o.id} value={o.id}>
@@ -120,6 +125,7 @@ export default function LaporanPage() {
             <div className="field">
               <label htmlFor="rep-message">{t(lang, "help.reports.messageLabel")}</label>
               <textarea
+                className="ui-field ui-field--area"
                 id="rep-message"
                 rows={4}
                 value={message}
@@ -130,25 +136,36 @@ export default function LaporanPage() {
                 required
               />
             </div>
-            {notice && <p className="sheet-hint">{notice}</p>}
-            <button type="submit" className="btn" disabled={sending || message.trim().length < 10}>
-              {sending ? t(lang, "help.reports.sending") : t(lang, "help.reports.submit")}
+            {notice && (
+              <p className="up-notice" role="status">
+                {notice}
+              </p>
+            )}
+            <button type="submit" className="ui-cta" disabled={sending || message.trim().length < 10}>
+              <span className="ui-cta-main">
+                <span className="ui-cta-label">
+                  {sending ? t(lang, "help.reports.sending") : t(lang, "help.reports.submit")}
+                </span>
+              </span>
+              <span className="ui-cta-arrow" aria-hidden="true">
+                <ServiceIcon name="chevron" size={20} />
+              </span>
             </button>
           </form>
 
-          <h2 className="hl-section-title">{t(lang, "help.reports.listTitle")}</h2>
+          <h2 className="ui-section-title up-title-spaced">{t(lang, "help.reports.listTitle")}</h2>
           {reports.length === 0 ? (
             <div className="hl-report-empty">
               <p className="hl-empty-title">{t(lang, "help.reports.emptyTitle")}</p>
               <p className="hl-empty-sub">{t(lang, "help.reports.emptySub")}</p>
             </div>
           ) : (
-            <ul className="hl-report-list">
+            <ul className="up-report-list">
               {reports.map((rep) => (
-                <li key={rep.id} className="hl-report-item">
-                  <div className="hl-report-head">
+                <li key={rep.id} className="ui-card up-report-item">
+                  <div className="up-report-head">
                     <strong>{t(lang, catKey(rep.category))}</strong>
-                    <span className="hl-report-status">{t(lang, STATUS_KEY[rep.status] || "help.reports.statusOpen")}</span>
+                    <span className="ui-chip up-status up-status--ok">{t(lang, STATUS_KEY[rep.status] || "help.reports.statusOpen")}</span>
                   </div>
                   <p className="hl-report-msg">{rep.message}</p>
                   {rep.admin_note ? (

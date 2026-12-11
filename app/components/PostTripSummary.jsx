@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { apiFetch, customerHeaders } from "../lib/tinulung-api";
 import { rupiah, APP_FEE } from "../lib/fares";
+import ServiceIcon from "./ServiceIcon";
 import { useLanguage } from "./LanguageProvider";
 
 // Layar selesai-trip (Andrea 11 Des 2026, pola screenshot Gojek —
@@ -180,7 +181,7 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
   // dalam form (belum dirating) dan setelah kartu ucapan terima kasih
   // (sudah dirating); bukan lagi di bagian "always" supaya tidak ganda.
   const driverCard = o.driverAssigned ? (
-    <div className="card" style={{ marginTop: "0.75rem", display: "flex", alignItems: "center", gap: "0.75rem" }}>
+    <div className="ui-card trip-card" style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
       {o.driverPhotoUrl ? (
         <img src={o.driverPhotoUrl} alt="" width={56} height={56} style={{ borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
       ) : (
@@ -263,9 +264,9 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
   return (
     <div className="posttrip" style={{ marginTop: "0.75rem" }}>
       {!rating ? (
-        <form onSubmit={submit} className="card rating-box" style={{ marginTop: 0 }}>
-          <h3 style={{ marginTop: 0, textAlign: "center" }}>{t("dash.posttrip.rateTitle")}</h3>
-          <p style={{ textAlign: "center", color: "var(--muted)", marginTop: "-0.5rem" }}>
+        <form onSubmit={submit} className="ui-card rating-box" style={{ marginTop: 0 }}>
+          <h3 className="ui-screen-title" style={{ textAlign: "center" }}>{t("dash.posttrip.rateTitle")}</h3>
+          <p className="ui-meta" style={{ textAlign: "center", marginTop: "0.3rem", fontSize: "0.85rem" }}>
             {t("dash.posttrip.rateSub")}
           </p>
           <div className="stars" role="radiogroup" aria-label={t("dash.rating.starsLabel")} style={{ justifyContent: "center" }}>
@@ -286,14 +287,14 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
           {driverCard}
           <div className="chips" style={{ margin: "0.75rem 0", justifyContent: "center" }}>
             {RATING_TAGS.map((tag) => (
-              <button key={tag.id} type="button" className={"chip" + (tags.includes(tag.id) ? " active" : "")} onClick={() => toggleTag(tag.id)}>
+              <button key={tag.id} type="button" className={"chip ui-chip" + (tags.includes(tag.id) ? " active ui-chip--on" : "")} onClick={() => toggleTag(tag.id)}>
                 {t(tag.label)}
               </button>
             ))}
           </div>
           <div className="field">
             <label>{t("dash.rating.commentLabel")}</label>
-            <textarea rows={2} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={500} placeholder={t("dash.rating.commentPlaceholder")} />
+            <textarea className="ui-field ui-field--area" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={500} placeholder={t("dash.rating.commentPlaceholder")} />
           </div>
           <div className="field">
             <span style={{ fontWeight: 600, fontSize: "0.9rem" }}>{t("dash.posttrip.tipTitle")}</span>
@@ -302,7 +303,7 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
                 <button
                   key={amount}
                   type="button"
-                  className={"chip" + (tipPreset === amount ? " active" : "")}
+                  className={"chip ui-chip" + (tipPreset === amount ? " active ui-chip--on" : "")}
                   onClick={() => pickTip(amount)}
                   aria-pressed={tipPreset === amount}
                 >
@@ -311,7 +312,7 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
               ))}
               <button
                 type="button"
-                className={"chip" + (tipPreset === "custom" ? " active" : "")}
+                className={"chip ui-chip" + (tipPreset === "custom" ? " active ui-chip--on" : "")}
                 onClick={() => pickTip("custom")}
                 aria-pressed={tipPreset === "custom"}
               >
@@ -319,7 +320,7 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
               </button>
               <button
                 type="button"
-                className={"chip" + (tipPreset === null ? " active" : "")}
+                className={"chip ui-chip" + (tipPreset === null ? " active ui-chip--on" : "")}
                 onClick={() => setTipPreset(null)}
                 aria-pressed={tipPreset === null}
               >
@@ -328,6 +329,7 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
             </div>
             {tipPreset === "custom" && (
               <input
+                className="ui-field"
                 type="number"
                 min={0}
                 step={1000}
@@ -341,7 +343,7 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
               <div className="chips" style={{ marginTop: "0.5rem" }} role="group" aria-label={t("dash.posttrip.tipMethodLabel")}>
                 <button
                   type="button"
-                  className={"chip" + (tipMethod === "BALANCE" ? " active" : "")}
+                  className={"chip ui-chip" + (tipMethod === "BALANCE" ? " active ui-chip--on" : "")}
                   onClick={() => setTipMethod("BALANCE")}
                   aria-pressed={tipMethod === "BALANCE"}
                 >
@@ -349,7 +351,7 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
                 </button>
                 <button
                   type="button"
-                  className={"chip" + (tipMethod === "QRIS" ? " active" : "")}
+                  className={"chip ui-chip" + (tipMethod === "QRIS" ? " active ui-chip--on" : "")}
                   onClick={() => setTipMethod("QRIS")}
                   aria-pressed={tipMethod === "QRIS"}
                 >
@@ -365,14 +367,17 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
                   : t("dash.posttrip.tipNote")}
             </p>
           </div>
-          <button className="btn" type="submit" disabled={sending} style={{ width: "100%" }}>
-            {sending ? t("dash.rating.sending") : t("dash.rating.submit")}
+          <button className="ui-cta" type="submit" disabled={sending}>
+            <span className="ui-cta-main">
+              <span className="ui-cta-label">{sending ? t("dash.rating.sending") : t("dash.rating.submit")}</span>
+            </span>
+            <span className="ui-cta-arrow" aria-hidden="true"><ServiceIcon name="chevron" size={20} /></span>
           </button>
           {error && <p style={{ color: "#dc2626" }}>{error}</p>}
         </form>
       ) : (
         <>
-          <div className="card rating-box" style={{ marginTop: 0, textAlign: "center" }}>
+          <div className="ui-card rating-box" style={{ marginTop: 0, textAlign: "center" }}>
             <p style={{ margin: 0 }}>
               <strong>{t("dash.rating.done")}</strong> {t("dash.rating.doneSub")}
             </p>
@@ -386,7 +391,7 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
             {rating.comment && <p style={{ color: "var(--muted)", marginBottom: 0 }}>“{rating.comment}”</p>}
           </div>
           {tipPending && (
-            <div style={{ margin: "0.5rem 0 0", color: "#92400e", background: "#fef3c7", borderRadius: "0.6rem", padding: "0.6rem 0.75rem", fontSize: "0.9rem" }}>
+            <div className="trip-tip-pending">
               <p style={{ margin: 0 }}>
                 {t("dash.posttrip.tipPending").replace("{tip}", rupiah(Number(rating.tip) || 0))}
               </p>
@@ -424,7 +429,7 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
       )}
 
       {/* Kartu Poin */}
-      <div className="card" style={{ marginTop: "0.75rem", display: "flex", alignItems: "center", gap: "0.75rem" }}>
+      <div className="ui-card trip-card" style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.9rem" }}>{t("dash.posttrip.pointsTitle")}</p>
           <p style={{ margin: "0.15rem 0 0", fontSize: "1.5rem", fontWeight: 800 }}>
@@ -436,8 +441,8 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
       </div>
 
       {/* Detail perjalanan */}
-      <div className="card" style={{ marginTop: "0.75rem" }}>
-        <p style={{ margin: "0 0 0.6rem", color: "var(--muted)", fontSize: "0.9rem" }}>{t("dash.posttrip.tripTitle")}</p>
+      <div className="ui-card trip-card">
+        <p className="ui-section-title">{t("dash.posttrip.tripTitle")}</p>
         <div style={{ display: "flex", gap: "0.6rem", alignItems: "flex-start" }}>
           <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: "50%", background: "#16a34a", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: "0.1rem" }}>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5" /><path d="m5 12 7-7 7 7" /></svg>
@@ -461,51 +466,58 @@ export default function PostTripSummary({ order: o, rating, onRated }) {
         </div>
       </div>
 
-      {/* Detail pembayaran: Biaya Perjalanan + Diskon voucher (bila ada)
-          + Biaya jasa aplikasi (Rp2.000 flat, keputusan Andrea 11 Des
-          2026) + Tip + Total. */}
-      <div className="card" style={{ marginTop: "0.75rem" }}>
-        <p style={{ margin: "0 0 0.6rem", color: "var(--muted)", fontSize: "0.9rem" }}>{t("dash.posttrip.payTitle")}</p>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: "1rem" }}>
-          <span>{t("dash.posttrip.fareRow")}</span>
-          <span style={{ fontWeight: 600 }}>{displayRideFare > 0 ? rupiah(displayRideFare) : "—"}</span>
-        </div>
-        {discount > 0 && (
-          <div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", marginTop: "0.4rem" }}>
-            <span>{t("dash.posttrip.discountRow")}</span>
-            <span style={{ fontWeight: 600 }}>−{rupiah(discount)}</span>
+      {/* Detail pembayaran pola referensi (Kelompok F, 11 Des 2026):
+          baris daftar .ui-list — judul kiri, nominal kanan, garis
+          pemisah menjorok. Isi sama: Biaya Perjalanan + Diskon
+          voucher (bila ada) + Biaya jasa aplikasi (Rp2.000 flat,
+          keputusan Andrea 11 Des 2026) + Tip + Total. Baris Metode
+          Pembayaran TIDAK lagi mengulang nominal Total (catatan
+          inspeksi lama) — hanya label + metodenya. */}
+      <div className="ui-card ui-card--flush trip-card">
+        <p className="ui-section-title trip-pay-head">{t("dash.posttrip.payTitle")}</p>
+        <div className="ui-list">
+          <div className="ui-row ui-row--no-tile" style={{ cursor: "default" }}>
+            <span className="ui-row-main"><span className="ui-row-title">{t("dash.posttrip.fareRow")}</span></span>
+            <span className="ui-row-right"><span className="ui-row-value">{displayRideFare > 0 ? rupiah(displayRideFare) : "—"}</span></span>
           </div>
-        )}
-        {foodTotal > 0 && (
-          <div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", marginTop: "0.4rem" }}>
-            <span>{t("order.foodSubtotal")}</span>
-            <span style={{ fontWeight: 600 }}>{rupiah(foodTotal)}</span>
+          {discount > 0 && (
+            <div className="ui-row ui-row--no-tile" style={{ cursor: "default" }}>
+              <span className="ui-row-main"><span className="ui-row-title">{t("dash.posttrip.discountRow")}</span></span>
+              <span className="ui-row-right"><span className="ui-row-value">−{rupiah(discount)}</span></span>
+            </div>
+          )}
+          {foodTotal > 0 && (
+            <div className="ui-row ui-row--no-tile" style={{ cursor: "default" }}>
+              <span className="ui-row-main"><span className="ui-row-title">{t("order.foodSubtotal")}</span></span>
+              <span className="ui-row-right"><span className="ui-row-value">{rupiah(foodTotal)}</span></span>
+            </div>
+          )}
+          {appFee > 0 && (
+            <div className="ui-row ui-row--no-tile" style={{ cursor: "default" }}>
+              <span className="ui-row-main"><span className="ui-row-title">{t("dash.posttrip.appFeeRow")}</span></span>
+              <span className="ui-row-right"><span className="ui-row-value">{rupiah(appFee)}</span></span>
+            </div>
+          )}
+          {shownTip > 0 && (
+            <div className="ui-row ui-row--no-tile" style={{ cursor: "default" }}>
+              <span className="ui-row-main"><span className="ui-row-title">{t("dash.posttrip.tipRow")}</span></span>
+              <span className="ui-row-right"><span className="ui-row-value">{rupiah(shownTip)}</span></span>
+            </div>
+          )}
+          <div className="ui-row ui-row--no-tile trip-pay-total" style={{ cursor: "default" }}>
+            <span className="ui-row-main"><span className="ui-row-title">{t("dash.posttrip.totalRow")}</span></span>
+            <span className="ui-row-right"><span className="ui-row-value">{total > 0 ? rupiah(total) : "—"}</span></span>
           </div>
-        )}
-        {appFee > 0 && (
-          <div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", marginTop: "0.4rem" }}>
-            <span>{t("dash.posttrip.appFeeRow")}</span>
-            <span style={{ fontWeight: 600 }}>{rupiah(appFee)}</span>
+          <div className="ui-row ui-row--no-tile" style={{ cursor: "default" }}>
+            <span className="ui-row-main">
+              <span className="ui-row-title">{t("dash.posttrip.paid").replace("{method}", payMethodLabel(o.pay, t))}</span>
+            </span>
           </div>
-        )}
-        {shownTip > 0 && (
-          <div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", marginTop: "0.4rem" }}>
-            <span>{t("dash.posttrip.tipRow")}</span>
-            <span style={{ fontWeight: 600 }}>{rupiah(shownTip)}</span>
-          </div>
-        )}
-        <div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", marginTop: "0.4rem", paddingTop: "0.5rem", borderTop: "1px solid var(--line)", fontWeight: 800 }}>
-          <span>{t("dash.posttrip.totalRow")}</span>
-          <span>{total > 0 ? rupiah(total) : "—"}</span>
-        </div>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", marginTop: "0.6rem" }}>
-          <span>{t("dash.posttrip.paid").replace("{method}", payMethodLabel(o.pay, t))}</span>
-          <span style={{ fontWeight: 600 }}>{total > 0 ? rupiah(total) : "—"}</span>
         </div>
       </div>
 
       {/* Bantuan + Download bukti */}
-      <div style={{ display: "flex", gap: "0.75rem", marginTop: "0.75rem" }}>
+      <div className="trip-actions">
         <Link href="/tanya-jawab" className="btn btn-ghost" style={{ flex: 1, textAlign: "center", textDecoration: "none", display: "flex", alignItems: "center", justifyContent: "center" }}>
           {t("dash.posttrip.helpBtn")}
         </Link>

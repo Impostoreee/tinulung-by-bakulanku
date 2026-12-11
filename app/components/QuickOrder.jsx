@@ -12,7 +12,6 @@ import OrderMapPanel from "./OrderMapPanel";
 import AddressInput from "./AddressInput";
 import ScheduleSheet from "./ScheduleSheet";
 import ServiceIcon, { PastelServiceIcon } from "./ServiceIcon";
-import { useTheme } from "./ThemeProvider";
 
 // Ikon SVG + tone ubin pastel Figma per layanan (Kelompok B,
 // fondasi A): T-Bike blue, T-Car sky, T-Delivere violet,
@@ -123,12 +122,12 @@ function friendlyError(result, t) {
 function WhenWhoChips({ whenLabel, whoLabel, onWhen, onWho, t }) {
   return (
     <div className="qo-chips" role="group" aria-label={t("order.chipsAria")}>
-      <button type="button" className="qo-chip" onClick={onWhen}>
+      <button type="button" className="qo-chip ui-chip" onClick={onWhen}>
         <ServiceIcon name="clock" size={16} />
         <span>{whenLabel}</span>
         <span className="qo-chip-chev" aria-hidden="true"><ServiceIcon name="chevron" size={14} /></span>
       </button>
-      <button type="button" className="qo-chip" onClick={onWho}>
+      <button type="button" className="qo-chip ui-chip" onClick={onWho}>
         <ServiceIcon name="user" size={16} />
         <span>{whoLabel}</span>
         <span className="qo-chip-chev" aria-hidden="true"><ServiceIcon name="chevron" size={14} /></span>
@@ -144,7 +143,7 @@ function WhenWhoChips({ whenLabel, whoLabel, onWhen, onWho, t }) {
 // kebenaran: hanya jarak TomTom yang sudah terhitung yang ditampilkan).
 function RouteMini({ pickup, dest, km, minutes, loading, t }) {
   return (
-    <div className="qo-route-mini">
+    <div className="qo-route-mini ui-route-card wz-route-mini">
       <p className="qo-route-mini-line">
         <span className="qo-route-mini-dot" aria-hidden="true" />
         <span className="qo-route-mini-text">{pickup} → {dest}</span>
@@ -202,11 +201,8 @@ function RouteMini({ pickup, dest, km, minutes, loading, t }) {
 // "Pesan lagi": [{ label, lat, lon }], maks 5).
 export default function QuickOrder({ showOrderOptions = true, initialService = null, initialSvc = null, initialRoute = null, initialStops = null, initialPromo = null }) {
   const { lang, t } = useLanguage();
-  // Latar biru muda terpilih/banner: terang #EAF4FF (Figma), malam
-  // biru transparan — inline kondisional tema agar tetap terbaca.
-  const { theme } = useTheme();
-  const selectedBg = theme === "dark" ? "rgba(27, 155, 255, 0.16)" : "#EAF4FF";
-  const bannerBorder = theme === "dark" ? "rgba(77, 178, 255, 0.4)" : "#B9D9FF";
+  // Latar biru muda terpilih/banner: var(--ui-selected) di
+  // ui-wizard.css (terang #EAF4FF, malam biru transparan).
   const locale = lang === "en" ? "en-GB" : "id-ID";
   // Nama bulan/hari kalender dari locale aktif (4 Jan 2026 = Minggu).
   const MONTHS = useMemo(() => Array.from({ length: 12 }, (_, i) => new Date(2026, i, 1).toLocaleDateString(locale, { month: "long" })), [locale]);
@@ -1256,7 +1252,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   }
 
   return (
-    <div className={`order-nujek qo-uber${step === 4 ? " qo-uber--step4" : ""}`}>
+    <div className={`order-nujek qo-uber${step === 4 ? " qo-uber--step4 wz-step4" : ""}`}>
       {/* Langkah 4 ("Choose a ride") full-screen ala Gojek: peta
           TomTom jadi background penuh (header + menu bawah
           disembunyikan AppShell di /pesan-cepat), kartu alamat
@@ -1299,9 +1295,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                 className="qo-addr-row"
                 onClick={() => { setFocusTarget("pickup"); setStep(1); }}
               >
-                <span className="qo-addr-icon qo-addr-icon--pickup" aria-hidden="true">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
-                </span>
+                <span className="qo-addr-icon qo-addr-icon--pickup wz-addr-dot" aria-hidden="true" />
                 <span className="qo-addr-text">{pickup || t("order.mapPickerPickup")}</span>
               </button>
               {stops.map((st, i) => (
@@ -1330,15 +1324,13 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                 className="qo-addr-row"
                 onClick={() => { setFocusTarget("dest"); setStep(1); }}
               >
-                <span className="qo-addr-icon qo-addr-icon--dest" aria-hidden="true" />
+                <span className="qo-addr-icon qo-addr-icon--dest wz-addr-pin" aria-hidden="true" />
                 <span className="qo-addr-text">{dest || t("order.mapPickerDest")}</span>
               </button>
             </div>
             {stops.length < 5 && (
               <button type="button" className="qo-addr-add" onClick={addStop} aria-label={t("order.addStopFull")}>
-                <span className="qo-addr-add-plus" aria-hidden="true">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
-                </span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
                 {t("order.addStop")}
               </button>
             )}
@@ -1355,12 +1347,14 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           daftar saran (keduanya via footerRows AddressInput).
           Jarak yang tampil HANYA jarak TomTom yang sudah terhitung. */}
       {step === 1 && (
-        <div className="qo-plan">
-          <Link className="qo-plan-back" href="/beranda" aria-label={t("order.backHome")}>
-            <ServiceIcon name="back" size={22} />
-          </Link>
-          <h2 className="qo-plan-title">{t("order.planTitle")}</h2>
-          <div className="qo-plan-fields">
+        <div className="qo-plan wz-plan">
+          <div className="wz-plan-head">
+            <Link className="qo-plan-back ui-round-btn" href="/beranda" aria-label={t("order.backHome")}>
+              <ServiceIcon name="back" size={22} />
+            </Link>
+            <h2 className="qo-plan-title ui-screen-title">{t("order.planTitle")}</h2>
+          </div>
+          <div className="qo-plan-fields ui-route-card wz-route-card">
             <AddressInput variant="uber" label={t("order.pickupLabel")} icon="dot" inputRef={pickupInputRef} ariaLabel={t("order.pickupLabel")} value={pickup} onChange={(v) => { setPickup(v); setPickupPlace(null); }} onSelect={(p) => placePicked("pickup", p)} placeholder={t("order.pickupLabel")}
               saved={savedPlaces} onSavedSelect={(p) => placePicked("pickup", { label: p.address, short: p.address, lat: p.lat, lon: p.lng })}
               footerRows={[
@@ -1400,8 +1394,8 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
               </div>
             ))}
             {stops.length < 5 && (
-              <button type="button" className="btn btn-ghost btn-block" onClick={addStop}>
-                + {t("order.addStopFull")}
+              <button type="button" className="ui-add-pill wz-add-stop" onClick={addStop} aria-label={t("order.addStopFull")}>
+                <ServiceIcon name="plus" size={14} /> {t("order.addStop")}
               </button>
             )}
             {stops.length >= 5 && <p className="sheet-hint">{t("order.stopsMax")}</p>}
@@ -1418,7 +1412,10 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           {auto.status === "failed" && <p className="sheet-hint">{t("order.routeFailed")}</p>}
           {auto.status === "idle" && <p className="sheet-hint">{t("order.routeIdle")}</p>}
           {step1Hint && <p className="qo-error" role="alert">{step1Hint}</p>}
-          <button type="button" className="btn btn-order btn-block" onClick={goNext} disabled={!step1Ready}>{t("common.continue")}</button>
+          <button type="button" className="ui-cta wz-cta" onClick={goNext} disabled={!step1Ready}>
+            <span className="ui-cta-main"><span className="ui-cta-label">{t("common.continue")}</span></span>
+            <span className="ui-cta-arrow" aria-hidden="true"><ServiceIcon name="chevron" size={18} /></span>
+          </button>
         </div>
       )}
 
@@ -1427,26 +1424,26 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           tersegmentasi, kolom tanggal (kalender kartu mengambang) +
           jam (dropdown mengambang, format 24 jam), manfaat. */}
       {step === 3 && (
-        <div className="qo-schedule">
-          <button type="button" className="btn btn-ghost qo-back-btn" onClick={scheduleBack}>
+        <div className="qo-schedule wz-schedule">
+          <button type="button" className="wz-back-pill qo-back-btn" onClick={scheduleBack}>
             <ServiceIcon name="back" size={18} /> {t("common.back")}
           </button>
-          <h2 className="qo-sheet-title">{t("order.scheduleTitle")}</h2>
+          <h2 className="qo-sheet-title ui-screen-title">{t("order.scheduleTitle")}</h2>
           <RouteMini pickup={pickup} dest={dest} km={routeKm} minutes={routeMinutes} loading={auto.status === "loading"} t={t} />
-          <div className="qo-seg" role="group" aria-label={t("order.scheduleTitle")} style={{ marginTop: "1rem" }}>
-            <button type="button" aria-pressed={when === "now"} onClick={() => { setWhen("now"); setDateOpen(false); setTimeOpen(false); setCalPicker(null); }}>
+          <div className="qo-seg ui-seg wz-seg" role="group" aria-label={t("order.scheduleTitle")}>
+            <button type="button" className={when === "now" ? "ui-seg-on" : ""} aria-pressed={when === "now"} onClick={() => { setWhen("now"); setDateOpen(false); setTimeOpen(false); setCalPicker(null); }}>
               {t("order.scheduleNow")}
             </button>
-            <button type="button" aria-pressed={when === "scheduled"} onClick={() => setWhen("scheduled")}>
+            <button type="button" className={when === "scheduled" ? "ui-seg-on" : ""} aria-pressed={when === "scheduled"} onClick={() => setWhen("scheduled")}>
               {t("order.scheduleLater")}
             </button>
           </div>
           {when === "scheduled" && (
             <>
               {auto.status === "ok" && (
-                <div className="qo-seg" role="group" aria-label={t("order.scheduleKind")}>
-                  <button type="button" aria-pressed={schedMode === "pickup"} onClick={() => setSchedMode("pickup")}>{t("order.pickupAt")}</button>
-                  <button type="button" aria-pressed={schedMode === "dropoff"} onClick={() => setSchedMode("dropoff")}>{t("order.arriveAt")}</button>
+                <div className="qo-seg ui-seg wz-seg" role="group" aria-label={t("order.scheduleKind")}>
+                  <button type="button" className={schedMode === "pickup" ? "ui-seg-on" : ""} aria-pressed={schedMode === "pickup"} onClick={() => setSchedMode("pickup")}>{t("order.pickupAt")}</button>
+                  <button type="button" className={schedMode === "dropoff" ? "ui-seg-on" : ""} aria-pressed={schedMode === "dropoff"} onClick={() => setSchedMode("dropoff")}>{t("order.arriveAt")}</button>
                 </div>
               )}
               <p className="qo-context">{schedMode === "dropoff" ? t("order.calloutTo").replace("{dest}", dest || t("order.mapPickerDest")) : t("order.calloutFrom").replace("{pickup}", pickup || t("order.mapPickerPickup"))}</p>
@@ -1464,7 +1461,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                   onClick={() => { setWhen("scheduled"); setDateOpen((v) => !v); setTimeOpen(false); setCalPicker(null); }}
                   aria-expanded={dateOpen}
                 >
-                  <span className="qo-dt-icon"><ServiceIcon name="calendar" size={20} /></span>
+                  <span className="qo-dt-icon ui-tile ui-tile--blue"><ServiceIcon name="calendar" size={20} /></span>
                   <span className="qo-dt-body"><span className="qo-dt-label">{t("order.dateField")}</span><span className="qo-dt-value">{dateLabel(schedDate)}</span></span>
                   <ServiceIcon name="chevron" size={20} />
                 </button>
@@ -1584,7 +1581,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                   onClick={() => { setWhen("scheduled"); setTimeOpen((v) => !v); setDateOpen(false); setCalPicker(null); }}
                   aria-expanded={timeOpen}
                 >
-                  <span className="qo-dt-icon"><ServiceIcon name="clock" size={20} /></span>
+                  <span className="qo-dt-icon ui-tile ui-tile--sky"><ServiceIcon name="clock" size={20} /></span>
                   <span className="qo-dt-body"><span className="qo-dt-label">{t("order.timeField")}</span><span className="qo-dt-value">{when === "now" ? t("order.whenNow") : (schedTime || t("order.pickTime"))}</span></span>
                   <ServiceIcon name="chevron" size={20} />
                 </button>
@@ -1624,7 +1621,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           {when === "now" && (
             <p className="sheet-hint">{t("order.nowNote")}</p>
           )}
-          <div className="qo-benefits">
+          <div className="qo-benefits wz-benefits">
             <div className="qo-benefit">
               <ServiceIcon name="calendar" size={22} />
               <div><strong>{t("order.benefit1Title")}</strong><p>{t("order.benefit1Body")}</p></div>
@@ -1640,8 +1637,11 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             <Link href="/tanya-jawab">{t("order.seeTerms")}</Link>
           </div>
           {step3Hint && <p className="qo-error" role="alert">{step3Hint}</p>}
-          <button type="button" className="btn btn-order btn-block" onClick={scheduleNext} disabled={!step3Ready}>{t("common.continue")}</button>
-          <button type="button" className="btn btn-ghost btn-block" onClick={clearSchedule}>{t("order.clear")}</button>
+          <button type="button" className="ui-cta wz-cta" onClick={scheduleNext} disabled={!step3Ready}>
+            <span className="ui-cta-main"><span className="ui-cta-label">{t("common.continue")}</span></span>
+            <span className="ui-cta-arrow" aria-hidden="true"><ServiceIcon name="chevron" size={18} /></span>
+          </button>
+          <button type="button" className="wz-btn-secondary" onClick={clearSchedule}>{t("order.clear")}</button>
         </div>
       )}
 
@@ -1714,10 +1714,8 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                   aria-pressed={s.id === svcId}
                   disabled={unavailable}
                   onClick={() => setSvcId(s.id)}
-                  // Terpilih: #EAF4FF + border biru (malam: transparan).
-                  style={s.id === svcId && !unavailable
-                    ? { background: selectedBg, borderColor: "var(--blue2)", boxShadow: "0 0 0 1px var(--blue2)" }
-                    : undefined}
+                  // Terpilih: tint biru muda var(--ui-selected)
+                  // + border biru (ui-wizard.css, tema malam aman).
                 >
                   <PastelServiceIcon name={SERVICE_ICON[s.id]} tone={SERVICE_TONE[s.id] || "gray"} size={28} />
                   <span className="qo-ride-body">
@@ -1758,17 +1756,17 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           {!groupIds && showOrderOptions && (
             <div className="field" style={{ marginTop: "0.75rem" }}>
               <span className="field-label" id="qo-cat-label" style={{ fontWeight: 600, fontSize: "0.9rem" }}>{t("order.categoryLabel")}</span>
-              <div className="pill-tabs" role="group" aria-labelledby="qo-cat-label">
+              <div className="pill-tabs wz-cat-tabs" role="group" aria-labelledby="qo-cat-label">
                 {CATEGORIES.map((c) => (
-                  <button type="button" key={c.id} className="pill-tab" aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>{catLabel(c)}</button>
+                  <button type="button" key={c.id} className={`pill-tab ui-chip${category === c.id ? " ui-chip--on" : ""}`} aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>{catLabel(c)}</button>
                 ))}
               </div>
             </div>
           )}
           {!groupIds && showOrderOptions && auto.status !== "ok" && (
             <div className="field"><label>{t("order.estDistance")}</label>
-              <div className="chips">{DISTANCES.map((d) => (<button type="button" key={d} className={`chip${km === d ? " active" : ""}`} onClick={() => setKm(d)}>{d} km</button>))}</div>
-              {auto.status === "failed" && <small style={{ color: "#5b6b8c" }}>{t("order.estDistanceFailed")}</small>}
+              <div className="chips wz-chips">{DISTANCES.map((d) => (<button type="button" key={d} className={`chip ui-chip${km === d ? " active ui-chip--on" : ""}`} aria-pressed={km === d} onClick={() => setKm(d)}>{d} km</button>))}</div>
+              {auto.status === "failed" && <small style={{ color: "var(--muted)" }}>{t("order.estDistanceFailed")}</small>}
             </div>
           )}
           {groupIds && auto.status === "failed" && (
@@ -1785,7 +1783,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             <>
               <div className="field"><label htmlFor="qo-store">{t("order.storeLabel")}</label><input id="qo-store" value={storeName} onChange={(e) => setStoreName(e.target.value)} placeholder={svcId === "tmart" ? t("order.storePlaceholderMart") : t("order.storePlaceholderShop")} /></div>
               <div className="field"><label htmlFor="qo-list">{t("order.listLabel")}</label><textarea id="qo-list" rows={3} value={shoppingList} onChange={(e) => setShoppingList(e.target.value)} placeholder={t("order.listPlaceholder")} /></div>
-              <div className="field"><label htmlFor="qo-goods">{pay === "Saldo Bakulanku" ? t("order.goodsLabelSaldo") : t("order.goodsLabel")}</label><input id="qo-goods" type="number" min={pay === "Saldo Bakulanku" ? "1000" : "0"} value={goodsEstimate} onChange={(e) => setGoodsEstimate(e.target.value)} placeholder={t("order.goodsPlaceholder")} inputMode="numeric" /><small style={{ color: "#5b6b8c" }}>{pay === "Saldo Bakulanku" ? t("order.goodsNoteSaldo") : t("order.goodsNote")}</small></div>
+              <div className="field"><label htmlFor="qo-goods">{pay === "Saldo Bakulanku" ? t("order.goodsLabelSaldo") : t("order.goodsLabel")}</label><input id="qo-goods" type="number" min={pay === "Saldo Bakulanku" ? "1000" : "0"} value={goodsEstimate} onChange={(e) => setGoodsEstimate(e.target.value)} placeholder={t("order.goodsPlaceholder")} inputMode="numeric" /><small style={{ color: "var(--muted)" }}>{pay === "Saldo Bakulanku" ? t("order.goodsNoteSaldo") : t("order.goodsNote")}</small></div>
             </>
           )}
           {svcId === "tfood" && (
@@ -1810,7 +1808,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={foodMerchant.foto_url} alt={foodMerchant.nama} loading="lazy" style={{ width: "3.5rem", height: "3.5rem", borderRadius: "0.75rem", objectFit: "cover", flexShrink: 0 }} />
                     )}
-                    <small style={{ color: "#5b6b8c", minWidth: 0 }}>
+                    <small style={{ color: "var(--muted)", minWidth: 0 }}>
                       {(foodMerchant.buka === true || foodMerchant.is_open === true) && (
                         <span style={{ display: "inline-block", fontWeight: 700, color: "#15803d", marginRight: "0.4rem" }}>{t("order.foodOpenNow")}</span>
                       )}
@@ -1851,14 +1849,14 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                                 {habis && <span style={{ marginLeft: "0.45rem", fontSize: "0.8rem", fontWeight: 700, color: "#b91c1c" }}>{t("order.foodSoldOut")}</span>}
                               </span>
                               {m.deskripsi && (
-                                <span style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", color: "#5b6b8c", fontSize: "0.88rem" }}>{m.deskripsi}</span>
+                                <span style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", color: "var(--muted)", fontSize: "0.88rem" }}>{m.deskripsi}</span>
                               )}
-                              <span style={{ color: "#5b6b8c", fontSize: "0.9rem" }}>{rupiah(m.harga)}</span>
+                              <span style={{ color: "var(--muted)", fontSize: "0.9rem" }}>{rupiah(m.harga)}</span>
                             </span>
                             <span style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexShrink: 0 }}>
-                              <button type="button" aria-label={t("order.foodQtyLess").replace("{name}", m.nama)} disabled={qty === 0 || habis} onClick={() => setFoodCart((c) => { const n = { ...c }; if ((n[m.id] || 0) <= 1) delete n[m.id]; else n[m.id] -= 1; return n; })} style={{ width: "2rem", height: "2rem", borderRadius: "999px", border: "1px solid var(--line, #cbd5e1)", background: "var(--surface, #fff)", color: "var(--ink)", fontSize: "1.1rem", lineHeight: 1 }}>−</button>
+                              <button type="button" aria-label={t("order.foodQtyLess").replace("{name}", m.nama)} disabled={qty === 0 || habis} onClick={() => setFoodCart((c) => { const n = { ...c }; if ((n[m.id] || 0) <= 1) delete n[m.id]; else n[m.id] -= 1; return n; })} style={{ width: "2.75rem", height: "2.75rem", borderRadius: "999px", border: "1px solid var(--line, #cbd5e1)", background: "var(--surface, #fff)", color: "var(--ink)", fontSize: "1.1rem", lineHeight: 1 }}>−</button>
                               <span aria-live="polite" style={{ minWidth: "1.25rem", textAlign: "center", fontWeight: 600 }}>{habis ? 0 : qty}</span>
-                              <button type="button" aria-label={t("order.foodQtyMore").replace("{name}", m.nama)} disabled={habis} onClick={() => setFoodCart((c) => ({ ...c, [m.id]: (c[m.id] || 0) + 1 }))} style={{ width: "2rem", height: "2rem", borderRadius: "999px", border: "1px solid var(--line, #cbd5e1)", background: "var(--surface, #fff)", color: "var(--ink)", fontSize: "1.1rem", lineHeight: 1 }}>+</button>
+                              <button type="button" aria-label={t("order.foodQtyMore").replace("{name}", m.nama)} disabled={habis} onClick={() => setFoodCart((c) => ({ ...c, [m.id]: (c[m.id] || 0) + 1 }))} style={{ width: "2.75rem", height: "2.75rem", borderRadius: "999px", border: "1px solid var(--line, #cbd5e1)", background: "var(--surface, #fff)", color: "var(--ink)", fontSize: "1.1rem", lineHeight: 1 }}>+</button>
                             </span>
                           </div>
                         </div>
@@ -1880,7 +1878,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                   onChange={(e) => setFoodNote(e.target.value.slice(0, 200))}
                   placeholder={t("dash.foodNote.placeholder")}
                 />
-                <small style={{ color: "#5b6b8c" }}>{t("dash.foodNote.hint")} {foodNote.length}/200</small>
+                <small style={{ color: "var(--muted)" }}>{t("dash.foodNote.hint")} {foodNote.length}/200</small>
               </div>
               <p className="sheet-hint">{t("order.foodDeliveryNote")}</p>
             </>
@@ -1888,18 +1886,17 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           {/* Baris bayar+voucher Figma: kiri metode terpilih, kanan
               Voucher; ketuk membuka pilihan yang sudah ada. */}
           <div className="qo-pay">
-            <div style={{ display: "flex", gap: "0.75rem", alignItems: "stretch" }}>
+            <div className="wz-pay-grid">
               <button
                 type="button"
                 className="qo-pay-row"
                 aria-expanded={payOpen}
                 onClick={() => setPayOpen((v) => !v)}
-                style={{ flex: 1, minWidth: 0, width: "auto", border: "1.5px solid var(--line)", borderRadius: "16px", padding: "0.65rem 0.75rem", background: "var(--card)" }}
               >
-                <span className="qo-pay-icon"><ServiceIcon name="wallet" size={20} /></span>
+                <span className="qo-pay-icon ui-tile ui-tile--blue wz-pay-tile"><ServiceIcon name="wallet" size={20} /></span>
                 <span className="qo-pay-body">
                   <span className="qo-pay-label">{t("order.payLabel")}</span>
-                  <span className="qo-pay-value" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{payShort(pay)}</span>
+                  <span className="qo-pay-value">{payShort(pay)}</span>
                 </span>
                 <span className="qo-pay-chev" aria-hidden="true"><ServiceIcon name="chevron" size={20} /></span>
               </button>
@@ -1908,12 +1905,11 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                 className="qo-pay-row"
                 aria-label={t("order.voucherTitle")}
                 onClick={openPromoSheet}
-                style={{ flex: 1, minWidth: 0, width: "auto", border: "1.5px solid var(--line)", borderRadius: "16px", padding: "0.65rem 0.75rem", background: "var(--card)" }}
               >
-                <span className="qo-pay-icon"><ServiceIcon name="percent" size={20} /></span>
+                <span className="qo-pay-icon ui-tile ui-tile--yellow wz-pay-tile"><ServiceIcon name="percent" size={20} /></span>
                 <span className="qo-pay-body">
                   <span className="qo-pay-label">{t("order.voucherTitle")}</span>
-                  <span className="qo-pay-value" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                  <span className="qo-pay-value">
                     {promoAppliesNow
                       ? promoTitle(appliedPromo)
                       : applicablePromoCount > 0
@@ -1925,7 +1921,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
               </button>
             </div>
             {payOpen && (
-              <div className="qo-pay-options" role="group" aria-label={t("order.payLabel")} style={{ marginTop: "0.5rem" }}>
+              <div className="qo-pay-options wz-pay-options" role="group" aria-label={t("order.payLabel")}>
                 {PAYMENTS.map((p) => (
                   <button key={p} type="button" className="qo-pay-option" aria-pressed={pay === p} onClick={() => { setPay(p); setPayOpen(false); }}>
                     {payLabel(p)}
@@ -1945,7 +1941,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             {bestApplicablePromo && !selectedUnavailable && (
               <div className="pv-row">
                 {promoAppliesNow ? (
-                  <div className="pv-applied" role="status" style={{ background: selectedBg, borderColor: bannerBorder, borderRadius: "16px" }}>
+                  <div className="pv-applied wz-voucher-banner" role="status">
                     <span className="pv-applied-icon" aria-hidden="true">
                       <ServiceIcon name="percent" size={18} />
                     </span>
@@ -1962,7 +1958,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                     </button>
                   </div>
                 ) : (
-                  <button type="button" className="pv-pill" onClick={openPromoSheet} style={{ background: selectedBg, borderColor: bannerBorder, borderRadius: "16px" }}>
+                  <button type="button" className="pv-pill wz-voucher-banner" onClick={openPromoSheet}>
                     <span className="pv-pill-icon" aria-hidden="true">
                       <ServiceIcon name="percent" size={18} />
                     </span>
@@ -2012,14 +2008,14 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             <ServiceIcon name="user" size={22} />
           </button>
           {selectedUnavailable ? (
-            <button type="button" className="btn qo-order-off qo-book-btn" disabled>
+            <button type="button" className="btn qo-order-off qo-book-btn wz-book-btn" disabled>
               {t("order.orderBtnUnavailable").replace("{name}", svc.name)}
             </button>
           ) : (
-            <button type="button" className="btn btn-order qo-book-btn" onClick={submitOrder} disabled={submitting} style={{ paddingLeft: "1rem", paddingRight: "0.75rem" }}>
+            <button type="button" className="btn btn-order qo-book-btn wz-book-btn" onClick={submitOrder} disabled={submitting}>
               {/* Pesan <layanan> · +poin Poin · total; poin 0
                   disembunyikan, label boleh membungkus di HP sempit. */}
-              <span className="qo-book-label" style={{ whiteSpace: "normal", minWidth: 0, flex: 1, textAlign: "center", lineHeight: 1.25, fontSize: "0.95rem" }}>
+              <span className="qo-book-label wz-book-label">
                 {submitting
                   ? t("order.submitting")
                   : bookPoints > 0
@@ -2055,18 +2051,18 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
       {riderDialogOpen && (
         <div className="qo-overlay" onClick={closeRiderDialog}>
           <div
-            className="qo-dialog"
+            className="qo-dialog ui-sheet wz-rider-sheet"
             role="dialog"
             aria-modal="true"
             aria-label={t("order.riderTitle")}
             onClick={(e) => e.stopPropagation()}
           >
-            <span className="qo-sheet-handle" aria-hidden="true" />
+            <span className="qo-sheet-handle ui-handle" aria-hidden="true" />
             <button type="button" className="qo-dialog-x" onClick={closeRiderDialog} aria-label={t("common.close")}>✕</button>
-            <h2 className="qo-sheet-title">{t("order.riderTitle")}</h2>
+            <h2 className="qo-sheet-title ui-screen-title">{t("order.riderTitle")}</h2>
             <div className="qo-rider-rows">
               <button type="button" className="qo-rider-row" aria-pressed={who === "me"} onClick={() => setWho("me")}>
-                <span className="qo-avatar"><ServiceIcon name="user" size={22} /></span>
+                <span className="qo-avatar ui-tile ui-tile--blue"><ServiceIcon name="user" size={22} /></span>
                 <span className="qo-rider-body">
                   <strong>{t("order.riderMe")}</strong>
                   <small>{accountName}</small>
@@ -2074,7 +2070,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                 <span className={`qo-radio${who === "me" ? " on" : ""}`} aria-hidden="true" />
               </button>
               <button type="button" className="qo-rider-row" aria-pressed={who === "other"} onClick={() => setWho("other")}>
-                <span className="qo-avatar"><ServiceIcon name="user" size={22} /></span>
+                <span className="qo-avatar ui-tile ui-tile--blue"><ServiceIcon name="user" size={22} /></span>
                 <span className="qo-rider-body">
                   <strong>{t("order.riderOther")}</strong>
                   <small>{t("order.riderOtherSub")}</small>
@@ -2091,7 +2087,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                 <div className="field">
                   <label htmlFor="qo-guest-phone">{t("order.guestPhoneLabel")}</label>
                   <input id="qo-guest-phone" value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} placeholder={t("order.guestPhonePlaceholder")} inputMode="tel" autoComplete="tel" />
-                  <small style={{ color: "#5b6b8c" }}>{t("order.guestPhoneNote")}</small>
+                  <small className="wz-muted">{t("order.guestPhoneNote")}</small>
                 </div>
               </>
             )}
@@ -2099,7 +2095,10 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
               <p className="qo-rider-note">{t("order.riderMeNote")}</p>
             )}
             {err && riderMode === "step" && <p className="qo-error" role="alert">{err}</p>}
-            <button type="button" className="btn btn-order btn-block" onClick={riderDone}>{t("order.riderDone")}</button>
+            <button type="button" className="ui-cta wz-cta" onClick={riderDone}>
+              <span className="ui-cta-main"><span className="ui-cta-label">{t("order.riderDone")}</span></span>
+              <span className="ui-cta-arrow" aria-hidden="true"><ServiceIcon name="chevron" size={18} /></span>
+            </button>
           </div>
         </div>
       )}
@@ -2115,15 +2114,15 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
       {promoSheetOpen && (
         <div className="qo-overlay" onClick={() => setPromoSheetOpen(false)}>
           <div
-            className="qo-dialog pv-sheet"
+            className="qo-dialog pv-sheet wz-voucher-sheet"
             role="dialog"
             aria-modal="true"
             aria-label={t("order.voucherTitle")}
             onClick={(e) => e.stopPropagation()}
           >
-            <span className="qo-sheet-handle" aria-hidden="true" />
+            <span className="qo-sheet-handle ui-handle" aria-hidden="true" />
             <button type="button" className="qo-dialog-x" onClick={() => setPromoSheetOpen(false)} aria-label={t("common.close")}>✕</button>
-            <h2 className="qo-sheet-title">{t("order.voucherTitle")}</h2>
+            <h2 className="qo-sheet-title ui-screen-title">{t("order.voucherTitle")}</h2>
             {/* ITEM 17 (11 Des 2026): pill "Punya kode promo?"
                 disembunyikan — belum ada kode promo yang berlaku,
                 voucher dipakai langsung dari daftar di bawah. */}

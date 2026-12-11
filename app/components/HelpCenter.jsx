@@ -24,6 +24,26 @@ import ServiceIcon from "../components/ServiceIcon";
 import { CONTACT_EMAIL, HELP_TOPICS } from "../lib/help-topics";
 import { useLanguage } from "../components/LanguageProvider";
 
+// Tone ubin pastel per topik (pola referensi; id dari help-topics).
+const TOPIC_TONE = {
+  "t-bike": "blue",
+  "t-car": "sky",
+  "t-delivere": "peach",
+  "t-mart": "teal",
+  "t-shop": "violet",
+  "t-food": "pink",
+  "sering-dicari": "yellow",
+  keamanan: "blue",
+  akun: "violet",
+  "masalah-aplikasi": "gray",
+  saldo: "sky",
+  poin: "yellow",
+  promo: "pink",
+  chat: "teal",
+  mitra: "peach",
+  tentang: "gray",
+};
+
 function matches(text, q) {
   return (text || "").toLowerCase().includes(q);
 }
@@ -113,7 +133,7 @@ export default function HelpCenter() {
             )}
           </p>
         ) : (
-          <div className="faq">
+          <div className="up-faq">
             {activeFaqs.map((f) => (
               <details key={f.q}>
                 <summary>{faqQ(f)}</summary>
@@ -150,15 +170,21 @@ export default function HelpCenter() {
         </Link>
       </div>
 
-      <Link href="/dashboard/aktivitas" className="hl-row">
-        <span className="hl-row-icon" aria-hidden="true">
-          <ServiceIcon name="receipt" size={24} />
-        </span>
-        <span className="hl-row-label">{t("help.history")}</span>
-        <ServiceIcon name="chevron" size={20} className="hl-row-chevron" />
-      </Link>
+      <div className="ui-card ui-card--flush up-history-card">
+        <Link href="/dashboard/aktivitas" className="ui-row">
+          <span className="ui-tile ui-tile--blue" aria-hidden="true">
+            <ServiceIcon name="receipt" size={22} />
+          </span>
+          <span className="ui-row-main">
+            <span className="ui-row-title">{t("help.history")}</span>
+          </span>
+          <span className="ui-row-chevron" aria-hidden="true">
+            <ServiceIcon name="chevron" size={20} />
+          </span>
+        </Link>
+      </div>
 
-      <h2 className="hl-section-title">{t("help.searchTitle")}</h2>
+      <h2 className="ui-section-title up-title-spaced">{t("help.searchTitle")}</h2>
       <div className="hl-search">
         <ServiceIcon name="search" size={20} className="hl-search-icon" />
         <input
@@ -175,35 +201,39 @@ export default function HelpCenter() {
           {t("help.noResultsPrefix")} &ldquo;{query.trim()}&rdquo;.
         </p>
       ) : (
-        <ul className="hl-topics">
-          {visibleTopics.map((topic) => {
-            const row = (
-              <>
-                <span className="hl-row-icon" aria-hidden="true">
-                  <ServiceIcon name={topic.icon} size={24} />
-                </span>
-                <span className="hl-row-label">
-                  {topicLabel(topic)}
-                  {topic.soon && <span className="hl-soon">{t("help.soon")}</span>}
-                </span>
-                <ServiceIcon name="chevron" size={20} className="hl-row-chevron" />
-              </>
-            );
-            return (
-              <li key={topic.id} className="hl-topic">
-                {topic.href ? (
-                  <Link href={topic.href} className="hl-row">
-                    {row}
-                  </Link>
-                ) : (
-                  <button type="button" className="hl-row" onClick={() => openTopic(topic)}>
-                    {row}
-                  </button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        <div className="ui-card ui-card--flush">
+          <ul className="up-topics ui-list">
+            {visibleTopics.map((topic) => {
+              const row = (
+                <>
+                  <span className={`ui-tile ui-tile--${TOPIC_TONE[topic.id] || "gray"}`} aria-hidden="true">
+                    <ServiceIcon name={topic.icon} size={22} />
+                  </span>
+                  <span className="ui-row-main">
+                    <span className="ui-row-title">{topicLabel(topic)}</span>
+                  </span>
+                  {topic.soon && <span className="ui-chip up-soon">{t("help.soon")}</span>}
+                  <span className="ui-row-chevron" aria-hidden="true">
+                    <ServiceIcon name="chevron" size={20} />
+                  </span>
+                </>
+              );
+              return (
+                <li key={topic.id}>
+                  {topic.href ? (
+                    <Link href={topic.href} className="ui-row">
+                      {row}
+                    </Link>
+                  ) : (
+                    <button type="button" className="ui-row" onClick={() => openTopic(topic)}>
+                      {row}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
     </div>
   );

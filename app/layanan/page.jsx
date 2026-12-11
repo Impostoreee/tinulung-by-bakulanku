@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { SERVICES, totalFare, rupiah, APP_FEE, DASHBOARD_URL } from "../lib/fares";
-import ServiceIcon from "../components/ServiceIcon";
+import ServiceIcon, { PastelServiceIcon } from "../components/ServiceIcon";
 import { getServerLang } from "../lib/i18n/server";
 import { t } from "../lib/i18n/index";
 export const metadata = { title: "Layanan | Tinulung" };
@@ -20,9 +20,17 @@ const SERVICE_ICON = {
   dcde: "truck",
   dcdd: "truck",
   dfuso: "truck",
-  tmart: "home",
-  tshop: "tag",
+  tmart: "store",
+  tshop: "bag",
   tfood: "food",
+};
+
+// Tone ubin pastel per layanan (sama seperti QuickOrder/Beranda).
+const SERVICE_TONE = {
+  motor: "blue", bike_comfort: "blue", hemat: "sky", xl: "sky",
+  dmotor: "violet", dmobil: "violet", dhemat: "violet", dpickup: "violet",
+  dbox: "violet", dvan: "violet", dcde: "violet", dcdd: "violet",
+  dfuso: "violet", tmart: "teal", tshop: "pink", tfood: "peach",
 };
 
 export default async function Layanan() {
@@ -33,7 +41,7 @@ export default async function Layanan() {
   const food = SERVICES.filter((s) => s.kind === "Makanan");
   const Card = ({ s }) => (
     <div className="svc-row" style={{ cursor: "default" }}>
-      <span className="svc-row-icon tint-blue"><ServiceIcon name={SERVICE_ICON[s.id]} size={26} /></span>
+      <PastelServiceIcon name={SERVICE_ICON[s.id]} tone={SERVICE_TONE[s.id] || "blue"} size={24} />
       <span className="svc-row-body">
         <span className="svc-row-name">{s.name}</span>
         <span className="svc-row-variant">{t(lang, `home.variant.${s.id}`)}</span>
@@ -45,34 +53,37 @@ export default async function Layanan() {
         {s.comingSoon ? <small>{t(lang, "home.farePending")}</small> : <>{rupiah(totalFare(s, 5) + APP_FEE)}<small>{t(lang, "home.svcExample")}</small></>}
       </span>
       {s.comingSoon ? (
-        <span className="btn" style={{ opacity: 0.55, cursor: "not-allowed" }}>{t(lang, "home.svcNotBookable")}</span>
+        <span className="wz-book-btn wz-book-btn--off" aria-disabled="true">{t(lang, "home.svcNotBookable")}</span>
       ) : (
-        <a className="btn" href={DASHBOARD_URL} target="_blank" rel="noreferrer">{t(lang, "home.svcBook")}</a>
+        <a className="wz-book-btn" href={DASHBOARD_URL} target="_blank" rel="noreferrer">{t(lang, "home.svcBook")}</a>
       )}
     </div>
   );
   return (
-    <>
+    <div className="wz-page">
       <h1>{t(lang, "home.servicesTitle")}</h1>
       <p className="lead">{t(lang, "home.servicesLead")}</p>
       {/* Sub-nav pill ala halaman layanan Gojek: lompat ke kelompok layanan. */}
-      <nav className="pill-tabs" aria-label={t(lang, "home.servicesGroupLabel")} style={{ marginBottom: "1.5rem" }}>
-        <a className="pill-tab active" href="#penumpang">{t(lang, "home.tabPassenger")}</a>
-        <a className="pill-tab" href="#delivery">{t(lang, "home.tabDelivery")}</a>
-        <a className="pill-tab" href="#belanja">{t(lang, "home.tabShopping")}</a>
-        <a className="pill-tab" href="#makanan">{t(lang, "home.tabFood")}</a>
+      <nav className="pill-tabs wz-cat-tabs" aria-label={t(lang, "home.servicesGroupLabel")}>
+        <a className="pill-tab ui-chip ui-chip--on" href="#penumpang">{t(lang, "home.tabPassenger")}</a>
+        <a className="pill-tab ui-chip" href="#delivery">{t(lang, "home.tabDelivery")}</a>
+        <a className="pill-tab ui-chip" href="#belanja">{t(lang, "home.tabShopping")}</a>
+        <a className="pill-tab ui-chip" href="#makanan">{t(lang, "home.tabFood")}</a>
       </nav>
-      <h2 id="penumpang">{t(lang, "home.secPassenger")}</h2>
-      <div className="svc-list">{penumpang.map((s) => <Card key={s.id} s={s} />)}</div>
-      <h2 id="delivery">{t(lang, "home.secDelivery")}</h2>
-      <div className="svc-list">{delivery.map((s) => <Card key={s.id} s={s} />)}</div>
-      <h2 id="belanja">{t(lang, "home.secShopping")}</h2>
-      <div className="svc-list">{belanja.map((s) => <Card key={s.id} s={s} />)}</div>
-      <h2 id="makanan">{t(lang, "home.secFood")}</h2>
-      <div className="svc-list">{food.map((s) => <Card key={s.id} s={s} />)}</div>
-      <p>{t(lang, "home.svcAvailNote")}</p>
-      <p>{t(lang, "home.svcDeliveryNote")}</p>
-      <p><Link className="btn" href="/pesan-cepat">{t(lang, "home.bookNow")}</Link></p>
-    </>
+      <h2 className="ui-section-title" id="penumpang">{t(lang, "home.secPassenger")}</h2>
+      <div className="svc-list wz-svc-list">{penumpang.map((s) => <Card key={s.id} s={s} />)}</div>
+      <h2 className="ui-section-title" id="delivery">{t(lang, "home.secDelivery")}</h2>
+      <div className="svc-list wz-svc-list">{delivery.map((s) => <Card key={s.id} s={s} />)}</div>
+      <h2 className="ui-section-title" id="belanja">{t(lang, "home.secShopping")}</h2>
+      <div className="svc-list wz-svc-list">{belanja.map((s) => <Card key={s.id} s={s} />)}</div>
+      <h2 className="ui-section-title" id="makanan">{t(lang, "home.secFood")}</h2>
+      <div className="svc-list wz-svc-list">{food.map((s) => <Card key={s.id} s={s} />)}</div>
+      <p className="wz-note">{t(lang, "home.svcAvailNote")}</p>
+      <p className="wz-note">{t(lang, "home.svcDeliveryNote")}</p>
+      <Link className="ui-cta" href="/pesan-cepat">
+        <span className="ui-cta-main"><span className="ui-cta-label">{t(lang, "home.bookNow")}</span></span>
+        <span className="ui-cta-arrow" aria-hidden="true"><ServiceIcon name="chevron" size={18} /></span>
+      </Link>
+    </div>
   );
 }

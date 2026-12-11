@@ -15,6 +15,12 @@ import ServiceIcon from "./ServiceIcon";
 // "Dompet" bukan lagi item menu bawah; "Akun" diganti label "Profil".
 // Ikon berupa SVG inline (bukan emoji/simbol), sesuai doktrin
 // design-doctrine.
+// Penyelarasan referensi (Kelompok F, 11 Des 2026): bentuk floating
+// pill DIPERTAHANKAN; label 10px, indikator aktif = tint pill +
+// garis pendek biru di bawah label (.bn-dot, ui-trip.css).
+// Lencana belum dibaca di Chat TIDAK ditambah: komponen ini tidak
+// punya data unread (hanya halaman Chat yang memuat inbox), dan
+// fetch baru khusus lencana tidak dibuat — jangan karang angka.
 const ITEMS = [
   { href: "/beranda", label: "dash.nav.home", icon: "home" },
   { href: "/dashboard/aktivitas", label: "dash.nav.activity", icon: "activity" },
@@ -64,9 +70,11 @@ export default function BottomNav() {
             isActive(it) ? "active" : "",
             it.center ? "bn-pay" : "",
           ].filter(Boolean).join(" ")}
+          aria-current={isActive(it) ? "page" : undefined}
         >
           <span className="bn-icon" aria-hidden="true"><ServiceIcon name={it.icon} size={22} /></span>
-          <span>{t(it.label)}</span>
+          <span className="bn-label">{t(it.label)}</span>
+          <span className="bn-dot" aria-hidden="true" />
         </Link>
       ))}
     </nav>

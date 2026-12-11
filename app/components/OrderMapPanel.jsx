@@ -12,6 +12,10 @@ import { useTheme } from "./ThemeProvider";
 // dan DashboardOrderForm (/dashboard/pesan) supaya polanya sama.
 // Chip "Riwayat" DIHAPUS atas perintah Andrea 11 Des 03:02 WIB
 // (riwayat tetap bisa dilihat di Aktivitas).
+// Penyelarasan referensi (Kelompok F, 11 Des 2026): pill rute,
+// tombol mode terang/gelap bundar, dan pill petunjuk pilih titik
+// distilkan di ui-trip.css (kelas lama dipertahankan supaya posisi
+// wizard tidak berubah); perilaku panel tidak berubah.
 //
 // Props:
 // - pickupPlace / destPlace / route: seperti TomTomMap

@@ -5,7 +5,7 @@ import { SERVICES, totalFare, rupiah, APP_FEE } from "../lib/fares";
 import { routeBetween, locateMe } from "../lib/tomtom";
 import OrderMapPanel from "./OrderMapPanel";
 import AddressInput from "./AddressInput";
-import ServiceIcon from "./ServiceIcon";
+import ServiceIcon, { PastelServiceIcon } from "./ServiceIcon";
 import { getBalance, setBalance, getOrders, writeJSON, addMutation, getSession } from "../lib/dashboard";
 import { fetchSavedPlaces } from "./savedPlaces";
 import { useLeaveGuard } from "../lib/leave-guard";
@@ -33,11 +33,18 @@ const SERVICE_ICON = {
   dcde: "truck",
   dcdd: "truck",
   dfuso: "truck",
-  tmart: "home",
-  tshop: "tag",
+  tmart: "store",
+  tshop: "bag",
   tfood: "food",
 };
 const DISTANCES = [2, 5, 10, 20];
+// Tone ubin pastel per layanan (sama seperti QuickOrder/Beranda).
+const SERVICE_TONE = {
+  motor: "blue", bike_comfort: "blue", hemat: "sky", xl: "sky",
+  dmotor: "violet", dmobil: "violet", dhemat: "violet", dpickup: "violet",
+  dbox: "violet", dvan: "violet", dcde: "violet", dcdd: "violet",
+  dfuso: "violet", tmart: "teal", tshop: "pink", tfood: "peach",
+};
 
 function kmText(km) {
   return String(km).replace(".", ",");
@@ -301,23 +308,34 @@ function DashboardOrderFormInner() {
         routePill={routePill}
         height={300}
       />
-      <form onSubmit={submit} className="sheet order-sheet">
-        <h2>{t("order.dashTitle")}</h2>
+      <form onSubmit={submit} className="sheet order-sheet ui-sheet wz-dash">
+        <div className="ui-handle" aria-hidden="true" />
+        <h2 className="ui-screen-title">{t("order.dashTitle")}</h2>
         <p className="sheet-sub">{t("order.dashSub")}</p>
-        <p className="region-label"><span className="inline-icon"><ServiceIcon name="pin" size={18} /></span>Karesidenan Madiun</p>
+        <p className="region-label ui-chip"><span className="inline-icon"><ServiceIcon name="pin" size={16} /></span>Karesidenan Madiun</p>
+        <div className="ui-route-card wz-dash-route">
+        <div className="wz-route-row wz-route-row--from">
         <AddressInput label={t("order.dashPickupLabel")} value={jemput} onChange={(v) => { setJemput(v); setJemputPlace(null); }} onSelect={(p) => placePicked("pickup", p)} placeholder={t("order.dashPickupPlaceholder")}
           saved={savedPlaces} onSavedSelect={(p) => placePicked("pickup", { label: p.address, short: p.address, lat: p.lat, lon: p.lng })} />
-        <button type="button" className="pick-map-btn" onClick={() => setPickMode(pickMode === "pickup" ? null : "pickup")}>
-          <ServiceIcon name="pin" size={16} /> {t("order.pickFromMap")}
-        </button>
-        <button type="button" className="pick-map-btn" onClick={useMyLocation} disabled={locating} style={{ marginLeft: "1rem" }}>
-          <ServiceIcon name="target" size={16} /> {locating ? t("order.locating") : t("order.useMyLocation")}
-        </button>
+        <div className="wz-route-actions">
+          <button type="button" className="pick-map-btn wz-mini-btn" onClick={() => setPickMode(pickMode === "pickup" ? null : "pickup")}>
+            <ServiceIcon name="pin" size={16} /> {t("order.pickFromMap")}
+          </button>
+          <button type="button" className="pick-map-btn wz-mini-btn" onClick={useMyLocation} disabled={locating}>
+            <ServiceIcon name="target" size={16} /> {locating ? t("order.locating") : t("order.useMyLocation")}
+          </button>
+        </div>
+        </div>
+        <div className="wz-route-row wz-route-row--to">
         <AddressInput label={t("order.dashDestLabel")} value={tujuan} onChange={(v) => { setTujuan(v); setTujuanPlace(null); }} onSelect={(p) => placePicked("dest", p)} placeholder={t("order.dashDestPlaceholder")}
           saved={savedPlaces} onSavedSelect={(p) => placePicked("dest", { label: p.address, short: p.address, lat: p.lat, lon: p.lng })} />
-        <button type="button" className="pick-map-btn" onClick={() => setPickMode(pickMode === "dest" ? null : "dest")}>
-          <ServiceIcon name="pin" size={16} /> {t("order.pickFromMap")}
-        </button>
+        <div className="wz-route-actions">
+          <button type="button" className="pick-map-btn wz-mini-btn" onClick={() => setPickMode(pickMode === "dest" ? null : "dest")}>
+            <ServiceIcon name="pin" size={16} /> {t("order.pickFromMap")}
+          </button>
+        </div>
+        </div>
+        </div>
 
         {fareIsEstimate && (
           <p className="sheet-hint">{t("order.dashFareHint").replace("{km}", kmText(km))}</p>
@@ -326,25 +344,25 @@ function DashboardOrderFormInner() {
         {/* Tab pill ala sub-nav Gojek: menggantikan <select> native. */}
         <div className="field" style={{ marginTop: "1rem" }}>
           <span className="field-label" id="do-cat-label" style={{ fontWeight: 600, fontSize: "0.9rem" }}>{t("order.categoryLabel")}</span>
-          <div className="pill-tabs" role="group" aria-labelledby="do-cat-label">
+          <div className="pill-tabs wz-cat-tabs" role="group" aria-labelledby="do-cat-label">
             {CATEGORIES.map((c) => (
-              <button type="button" key={c.id} className="pill-tab" aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>{catLabel(c)}</button>
+              <button type="button" key={c.id} className={`pill-tab ui-chip${category === c.id ? " ui-chip--on" : ""}`} aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>{catLabel(c)}</button>
             ))}
           </div>
         </div>
         <div className="field"><label>{t("order.estDistance")}</label>
-          <div className="chips">{DISTANCES.map((d) => (<button type="button" key={d} className={`chip${km === d ? " active" : ""}`} onClick={() => setKm(d)}>{d} km</button>))}</div>
-          {auto.status === "loading" && <small style={{ color: "#5b6b8c" }}>{t("order.calcRoute")}</small>}
-          {auto.status === "ok" && <small style={{ color: "#274ba7", fontWeight: 600 }}>{t("order.dashAutoOk").replace("{km}", kmText(auto.km)).replace("{minutes}", String(auto.minutes))}</small>}
-          {auto.status === "failed" && <small style={{ color: "#5b6b8c" }}>{t("order.dashAutoFailed")}</small>}
-          {auto.status === "idle" && <small style={{ color: "#5b6b8c" }}>{t("order.dashAutoIdle")}</small>}
+          <div className="chips wz-chips">{DISTANCES.map((d) => (<button type="button" key={d} className={`chip ui-chip${km === d ? " active ui-chip--on" : ""}`} aria-pressed={km === d} onClick={() => setKm(d)}>{d} km</button>))}</div>
+          {auto.status === "loading" && <small className="wz-muted">{t("order.calcRoute")}</small>}
+          {auto.status === "ok" && <small style={{ color: "var(--blue1)", fontWeight: 700 }}>{t("order.dashAutoOk").replace("{km}", kmText(auto.km)).replace("{minutes}", String(auto.minutes))}</small>}
+          {auto.status === "failed" && <small className="wz-muted">{t("order.dashAutoFailed")}</small>}
+          {auto.status === "idle" && <small className="wz-muted">{t("order.dashAutoIdle")}</small>}
         </div>
         {/* Baris layanan ala Gojek: ikon + nama + tarif total, satu baris
             penuh lebar per layanan; yang terpilih ditandai penuh. */}
-        <div className="svc-list">
+        <div className="svc-list wz-svc-list">
           {visibleServices.map((s) => (
             <button key={s.id} type="button" className="svc-row" aria-pressed={s.id === serviceId} onClick={() => setServiceId(s.id)}>
-              <span className="svc-row-icon tint-blue"><ServiceIcon name={SERVICE_ICON[s.id]} size={26} /></span>
+              <PastelServiceIcon name={SERVICE_ICON[s.id]} tone={SERVICE_TONE[s.id] || "blue"} size={24} />
               <span className="svc-row-body">
                 <span className="svc-row-name">{s.name}</span>
                 <span className="svc-row-variant">{t(`home.variant.${s.id}`)}</span>
@@ -360,29 +378,30 @@ function DashboardOrderFormInner() {
             toko + daftar belanja + perkiraan harga barang (T-Mart/T-Shop).
             Harga barang dibayar terpisah saat barang diterima (tunai). */}
         {serviceId === "dhemat" && (
-          <div className="field"><label>{t("order.weightLabel")}</label><input type="number" min="0.1" step="0.1" value={weightKg} onChange={(e) => setWeightKg(e.target.value)} placeholder={t("order.weightPlaceholder")} inputMode="decimal" /><small style={{ color: "#5b6b8c" }}>{t("order.dashDhematNote")}</small></div>
+          <div className="field"><label>{t("order.weightLabel")}</label><input type="number" min="0.1" step="0.1" value={weightKg} onChange={(e) => setWeightKg(e.target.value)} placeholder={t("order.weightPlaceholder")} inputMode="decimal" /><small className="wz-muted">{t("order.dashDhematNote")}</small></div>
         )}
         {(serviceId === "tmart" || serviceId === "tshop") && (
           <>
             <div className="field"><label>{t("order.storeLabel")}</label><input value={storeName} onChange={(e) => setStoreName(e.target.value)} placeholder={serviceId === "tmart" ? t("order.storePlaceholderMart") : t("order.storePlaceholderShop")} /></div>
             <div className="field"><label>{t("order.listLabel")}</label><textarea rows={3} value={shoppingList} onChange={(e) => setShoppingList(e.target.value)} placeholder={t("order.listPlaceholder")} /></div>
-            <div className="field"><label>{t("order.goodsLabel")}</label><input type="number" min="0" value={goodsEstimate} onChange={(e) => setGoodsEstimate(e.target.value)} placeholder={t("order.goodsPlaceholder")} inputMode="numeric" /><small style={{ color: "#5b6b8c" }}>{t("order.goodsNote")}</small></div>
+            <div className="field"><label>{t("order.goodsLabel")}</label><input type="number" min="0" value={goodsEstimate} onChange={(e) => setGoodsEstimate(e.target.value)} placeholder={t("order.goodsPlaceholder")} inputMode="numeric" /><small className="wz-muted">{t("order.goodsNote")}</small></div>
           </>
         )}
         <div className="field">
           <span className="field-label" id="do-pay-label" style={{ fontWeight: 600, fontSize: "0.9rem" }}>{t("order.payLabel")}</span>
-          <div className="pill-tabs" role="group" aria-labelledby="do-pay-label">
+          <div className="pill-tabs wz-cat-tabs" role="group" aria-labelledby="do-pay-label">
             {PAYMENTS.map((m) => (
-              <button type="button" key={m} className="pill-tab" aria-pressed={pay === m} onClick={() => setPay(m)}>{payLabel(m)}</button>
+              <button type="button" key={m} className={`pill-tab ui-chip${pay === m ? " ui-chip--on" : ""}`} aria-pressed={pay === m} onClick={() => setPay(m)}>{payLabel(m)}</button>
             ))}
           </div>
-          {pay === "Saldo" && <small style={{ color: "#5b6b8c" }}>{t("order.dashBalance").replace("{amount}", rupiah(getBalance()))}</small>}
+          {pay === "Saldo" && <small className="wz-muted">{t("order.dashBalance").replace("{amount}", rupiah(getBalance()))}</small>}
         </div>
-        <p><strong>Total: {total == null ? t("order.dashTotalSoon") : rupiah(total)}</strong> <span style={{ color: "#5b6b8c" }}>· {service.name} {t(`home.variant.${service.id}`)} · {t("home.distanceKm").replace("{km}", kmText(km))}{ fareIsEstimate ? t("order.dashTotalSample") : "" }</span></p>
-        <button className="btn btn-order btn-block" type="submit" disabled={service.comingSoon || sending}>
-          {sending ? t("order.dashSending") : service.comingSoon ? t("order.dashNotBookable") : t("order.dashSubmit").replace("{service}", service.name).replace("{variant}", t(`home.variant.${service.id}`)).replace("{total}", rupiah(total))}
+        <p className="wz-total"><span className="wz-total-amt">Total: {total == null ? t("order.dashTotalSoon") : rupiah(total)}</span> <span className="wz-total-meta">· {service.name} {t(`home.variant.${service.id}`)} · {t("home.distanceKm").replace("{km}", kmText(km))}{ fareIsEstimate ? t("order.dashTotalSample") : "" }</span></p>
+        <button className="ui-cta wz-cta" type="submit" disabled={service.comingSoon || sending}>
+          <span className="ui-cta-main"><span className="ui-cta-label">{sending ? t("order.dashSending") : service.comingSoon ? t("order.dashNotBookable") : t("order.dashSubmit").replace("{service}", service.name).replace("{variant}", t(`home.variant.${service.id}`)).replace("{total}", rupiah(total))}</span></span>
+          <span className="ui-cta-arrow" aria-hidden="true"><ServiceIcon name="chevron" size={18} /></span>
         </button>
-        {msg && <p>{msg}</p>}
+        {msg && <p className="wz-msg" role="alert">{msg}</p>}
       </form>
     </div>
   );

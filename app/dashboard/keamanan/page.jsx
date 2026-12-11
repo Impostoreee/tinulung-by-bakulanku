@@ -33,39 +33,46 @@ import OtpBoxes from "../../components/OtpBoxes";
 const RING_R = 56;
 const RING_C = 2 * Math.PI * RING_R;
 
-// Satu baris menu keamanan: ikon + label + chevron (pola Gojek).
-// kind "soon" = fitur belum ada: badge "Segera", tidak bisa diketuk.
-function Row({ icon, label, href, onClick, soon, expanded }) {
+// Satu baris menu keamanan pola referensi: ubin ikon pastel +
+// judul (+ subjudul) + chip status/chevron kanan. kind "soon" =
+// fitur belum ada: chip "Segera", tidak bisa diketuk.
+function Row({ icon, tone = "gray", label, sub, href, onClick, soon, expanded, status }) {
   const { t } = useLanguage();
   const inner = (
     <>
-      <span className="pf-row-icon" aria-hidden="true">
+      <span className={`ui-tile ui-tile--${tone}`} aria-hidden="true">
         <ServiceIcon name={icon} size={22} />
       </span>
-      <span className="pf-row-label">{label}</span>
+      <span className="ui-row-main">
+        <span className="ui-row-title">{label}</span>
+        {sub ? <span className="ui-row-sub">{sub}</span> : null}
+      </span>
+      {status ? <span className="ui-chip up-status">{status}</span> : null}
       {soon ? (
-        <span className="badge-soon">{t("dash.common.soon")}</span>
+        <span className="ui-chip up-soon">{t("dash.common.soon")}</span>
       ) : (
-        <ServiceIcon name="chevron" size={20} className="pf-row-chevron" />
+        <span className="ui-row-chevron" aria-hidden="true">
+          <ServiceIcon name="chevron" size={20} />
+        </span>
       )}
     </>
   );
   if (soon) {
     return (
-      <div className="pf-row pf-row-soon" aria-disabled="true">
+      <div className="ui-row" aria-disabled="true">
         {inner}
       </div>
     );
   }
   if (href) {
     return (
-      <Link href={href} className="pf-row">
+      <Link href={href} className="ui-row">
         {inner}
       </Link>
     );
   }
   return (
-    <button type="button" className="pf-row" onClick={onClick} aria-expanded={expanded}>
+    <button type="button" className="ui-row" onClick={onClick} aria-expanded={expanded}>
       {inner}
     </button>
   );
@@ -73,10 +80,26 @@ function Row({ icon, label, href, onClick, soon, expanded }) {
 
 function Section({ title, children }) {
   return (
-    <section className="pf-section-block">
-      <h2 className="pf-section">{title}</h2>
-      <div className="card pf-card">{children}</div>
+    <section className="up-section">
+      <h2 className="ui-section-title">{title}</h2>
+      <div className="ui-card ui-card--flush">
+        <div className="ui-list">{children}</div>
+      </div>
     </section>
+  );
+}
+
+// CTA pill pola referensi (label + panah lingkaran).
+function Cta({ children, ...props }) {
+  return (
+    <button type="submit" className="ui-cta" {...props}>
+      <span className="ui-cta-main">
+        <span className="ui-cta-label">{children}</span>
+      </span>
+      <span className="ui-cta-arrow" aria-hidden="true">
+        <ServiceIcon name="chevron" size={20} />
+      </span>
+    </button>
   );
 }
 
@@ -426,7 +449,7 @@ export default function DashboardKeamanan() {
       </div>
 
       {/* Kartu skor — gradasi biru, ring progres dari data asli. */}
-      <div className="card sec-score">
+      <div className="ui-card sec-score">
         {securityError ? (
           <p className="sec-score-error">{t("dash.security.scoreError")}</p>
         ) : !security ? (
@@ -473,19 +496,24 @@ export default function DashboardKeamanan() {
                 <strong>{t(NEXT_STEP[nextStep.key].title)}</strong>
                 <p>{t(NEXT_STEP[nextStep.key].desc)}</p>
                 {nextStep.key === "phone" && (
-                  <Link href="/dashboard/profil?edit=1" className="btn">
-                    {t("dash.security.next.phone.title")}
+                  <Link href="/dashboard/profil?edit=1" className="ui-cta">
+                    <span className="ui-cta-main">
+                      <span className="ui-cta-label">{t("dash.security.next.phone.title")}</span>
+                    </span>
+                    <span className="ui-cta-arrow" aria-hidden="true">
+                      <ServiceIcon name="chevron" size={20} />
+                    </span>
                   </Link>
                 )}
                 {nextStep.key === "password" && (
-                  <button type="button" className="btn" onClick={goPassword}>
+                  <Cta type="button" onClick={goPassword}>
                     {t("dash.security.row.changePassword")}
-                  </button>
+                  </Cta>
                 )}
                 {nextStep.key === "google" && (
-                  <button type="button" className="btn" onClick={connectGoogle}>
+                  <Cta type="button" onClick={connectGoogle}>
                     {t("dash.security.next.google.title")}
-                  </button>
+                  </Cta>
                 )}
                 {nextStep.key === "google" && googleMsg && (
                   <p role="alert" className={`auth-msg ${googleMsgErr ? "auth-msg-error" : "auth-msg-info"}`}>
@@ -502,31 +530,28 @@ export default function DashboardKeamanan() {
         <Section title={t("dash.security.section.protection")}>
           <Row
             icon="lock"
+            tone="blue"
             label={t("dash.security.row.changePassword")}
+            sub={t("dash.security.row.changePassword.sub")}
             onClick={() => (pwOpen ? closePw() : setPwOpen(true))}
             expanded={pwOpen}
           />
           {pwOpen && (
-            <div className="pf-inline">
+            <div className="up-inline up-form">
               {!pwDone ? (
                 <>
-                  <p className="pf-inline-text">
+                  <p className="up-inline-text">
                     {t("dash.security.pw.text").replace("{phone}", phone ? ` (${phone})` : "")}
                   </p>
                   {!phone && (
-                    <p className="pf-note">
+                    <p className="up-note">
                       {t("dash.security.pw.noPhone")}
                     </p>
                   )}
                   {pwStep === 1 && (
-                    <button
-                      type="button"
-                      className="btn"
-                      disabled={pwBusy || !phone}
-                      onClick={requestResetCode}
-                    >
+                    <Cta type="button" disabled={pwBusy || !phone} onClick={requestResetCode}>
                       {t("dash.security.pw.sendCode")}
-                    </button>
+                    </Cta>
                   )}
                   {pwStep === 2 && (
                     <form onSubmit={verifyResetCode}>
@@ -534,9 +559,7 @@ export default function DashboardKeamanan() {
                         <label htmlFor="kb-reset-code-0">{t("dash.security.pw.codeLabel")}</label>
                         <OtpBoxes idPrefix="kb-reset-code" value={pwCode} onChange={setPwCode} disabled={pwBusy} autoFocus />
                       </div>
-                      <button type="submit" className="btn" disabled={pwBusy}>
-                        {t("dash.security.pw.checkCode")}
-                      </button>
+                      <Cta disabled={pwBusy}>{t("dash.security.pw.checkCode")}</Cta>
                     </form>
                   )}
                   {pwStep === 3 && (
@@ -544,6 +567,7 @@ export default function DashboardKeamanan() {
                       <div className="field">
                         <label htmlFor="kb-new-pw">{t("dash.security.pw.newLabel")}</label>
                         <input
+                          className="ui-field"
                           id="kb-new-pw"
                           type="password"
                           value={pwNew}
@@ -554,6 +578,7 @@ export default function DashboardKeamanan() {
                       <div className="field">
                         <label htmlFor="kb-new-pw2">{t("dash.security.pw.confirmLabel")}</label>
                         <input
+                          className="ui-field"
                           id="kb-new-pw2"
                           type="password"
                           value={pwNewConfirm}
@@ -561,10 +586,8 @@ export default function DashboardKeamanan() {
                           autoComplete="new-password"
                         />
                       </div>
-                      <p className="pf-note">{t("dash.security.pw.rule")}</p>
-                      <button type="submit" className="btn" disabled={pwBusy}>
-                        {t("dash.security.pw.change")}
-                      </button>
+                      <p className="up-note">{t("dash.security.pw.rule")}</p>
+                      <Cta disabled={pwBusy}>{t("dash.security.pw.change")}</Cta>
                     </form>
                   )}
                   {pwMsg && (
@@ -572,13 +595,11 @@ export default function DashboardKeamanan() {
                       {pwMsg}
                     </p>
                   )}
-                  <button
-                    type="button"
-                    className="btn btn-ghost pf-inline-close"
-                    onClick={closePw}
-                  >
-                    {t("dash.common.close")}
-                  </button>
+                  <div className="up-actions">
+                    <button type="button" className="up-ghost" onClick={closePw}>
+                      {t("dash.common.close")}
+                    </button>
+                  </div>
                 </>
               ) : (
                 <>
@@ -587,28 +608,32 @@ export default function DashboardKeamanan() {
                       {pwMsg}
                     </p>
                   )}
-                  <p className="pf-inline-text">
+                  <p className="up-inline-text">
                     {t("dash.security.pw.doneText")}
                   </p>
-                  <button type="button" className="btn" onClick={backToLogin}>
+                  <Cta type="button" onClick={backToLogin}>
                     {t("dash.security.pw.signInAgain")}
-                  </button>
+                  </Cta>
                 </>
               )}
             </div>
           )}
-          <Row icon="mail" label={t("dash.security.row.changeEmail")} soon />
-          <Row icon="shield" label={t("dash.security.row.twoFactor")} soon />
+          <Row icon="mail" tone="sky" label={t("dash.security.row.changeEmail")} sub={email || undefined} soon />
+          <Row icon="shield" tone="violet" label={t("dash.security.row.twoFactor")} sub={t("dash.security.row.twoFactor.sub")} soon />
         </Section>
       </div>
 
       <Section title={t("dash.security.section.other")}>
-        <div className="pf-row pf-row-soon" aria-disabled="true">
-          <span className="pf-row-icon" aria-hidden="true">
+        <div className="ui-row up-session-row" aria-disabled={sessionsKind === "soon" || undefined}>
+          <span className="ui-tile ui-tile--gray" aria-hidden="true">
             <ServiceIcon name="history" size={22} />
           </span>
-          <span className="pf-row-label">{t("dash.security.row.loginHistory")}</span>
-          {sessionsKind === "soon" && <span className="badge-soon">{t("dash.common.soon")}</span>}
+          <span className="ui-row-main">
+            <span className="ui-row-title">{t("dash.security.row.loginHistory")}</span>
+          </span>
+          {sessionsKind === "soon" && (
+            <span className="ui-chip up-soon">{t("dash.common.soon")}</span>
+          )}
         </div>
         {sessionsKind === "loading" && (
           <p className="sec-note">{t("dash.security.history.loading")}</p>
@@ -623,33 +648,46 @@ export default function DashboardKeamanan() {
           sessions.map((s) => {
             const status = sessionStatus(s);
             return (
-              <div className="sec-session" key={s.id || `${s.device}-${s.created_at}`}>
-                <div className="sec-session-main">
-                  <strong>{s.device || t("dash.security.session.unknown")}</strong>
-                  <span>{t("dash.security.session.signedIn").replace("{time}", formatDateTime(s.created_at, lang))}</span>
-                  {s.last_used_at && <span>{t("dash.security.session.lastActive").replace("{time}", formatDateTime(s.last_used_at, lang))}</span>}
-                </div>
-                {s.is_current && <span className="badge">{t("dash.security.session.current")}</span>}
-                {status && <span className="sec-status-pill">{status}</span>}
+              <div className="ui-row up-session-row" key={s.id || `${s.device}-${s.created_at}`}>
+                <span className="ui-tile ui-tile--blue" aria-hidden="true">
+                  <ServiceIcon name="smartphone" size={22} />
+                </span>
+                <span className="ui-row-main">
+                  <span className="ui-row-title">{s.device || t("dash.security.session.unknown")}</span>
+                  <span className="ui-row-sub">
+                    {t("dash.security.session.signedIn").replace("{time}", formatDateTime(s.created_at, lang))}
+                  </span>
+                  {s.last_used_at && (
+                    <span className="ui-row-sub">
+                      {t("dash.security.session.lastActive").replace("{time}", formatDateTime(s.last_used_at, lang))}
+                    </span>
+                  )}
+                </span>
+                {s.is_current && (
+                  <span className="ui-chip up-status up-status--ok">{t("dash.security.session.current")}</span>
+                )}
+                {status && <span className="ui-chip up-status">{status}</span>}
               </div>
             );
           })}
       </Section>
 
       <Section title={t("dash.security.section.linked")}>
-        <div className="sec-account">
-          <div className="sec-account-head">
-            <span className="pf-row-icon" aria-hidden="true">
-              <ServiceIcon name="user" size={22} />
-            </span>
-            <span className="pf-row-label">Google</span>
-            {security?.google_linked ? (
-              <span className="badge">{t("dash.security.google.connected")}</span>
-            ) : (
-              <span className="sec-status-pill">{t("dash.security.google.notConnected")}</span>
-            )}
-          </div>
-          <p className="pf-inline-text">
+        <div className="ui-row up-session-row">
+          <span className="ui-tile ui-tile--peach" aria-hidden="true">
+            <ServiceIcon name="user" size={22} />
+          </span>
+          <span className="ui-row-main">
+            <span className="ui-row-title">Google</span>
+          </span>
+          {security?.google_linked ? (
+            <span className="ui-chip up-status up-status--ok">{t("dash.security.google.connected")}</span>
+          ) : (
+            <span className="ui-chip up-status">{t("dash.security.google.notConnected")}</span>
+          )}
+        </div>
+        <div className="up-account">
+          <p className="up-inline-text">
             {security?.google_linked
               ? t("dash.security.google.connectedText").replace("{email}", email)
               : t("dash.security.google.text")}
@@ -658,10 +696,10 @@ export default function DashboardKeamanan() {
             <>
               <div ref={googleBtn} className="sec-google-btn" />
               {!googleReady && !googleFailed && (
-                <p className="pf-note">{t("dash.security.google.loadingBtn")}</p>
+                <p className="up-note">{t("dash.security.google.loadingBtn")}</p>
               )}
               {googleFailed && (
-                <button type="button" className="btn btn-ghost" onClick={connectGoogle}>
+                <button type="button" className="up-ghost" onClick={connectGoogle}>
                   {t("dash.security.next.google.title")}
                 </button>
               )}
@@ -673,27 +711,27 @@ export default function DashboardKeamanan() {
             </p>
           )}
         </div>
-        <div className="sec-account">
-          <div className="sec-account-head">
-            <span className="pf-row-icon" aria-hidden="true">
-              <ServiceIcon name="smartphone" size={22} />
-            </span>
-            <span className="pf-row-label">{t("dash.security.phone.label")}</span>
-            {phone ? (
-              <span className="badge">{t("dash.security.phone.registered")}</span>
-            ) : (
-              <span className="sec-status-pill">{t("dash.security.phone.notRegistered")}</span>
-            )}
-          </div>
-          <p className="pf-inline-text">
-            {phone ? phone : t("dash.security.phone.none")}
-          </p>
-          {!phone && (
-            <Link href="/dashboard/profil?edit=1" className="btn btn-ghost">
-              {t("dash.security.phone.add")}
-            </Link>
+        <div className="ui-row up-session-row">
+          <span className="ui-tile ui-tile--teal" aria-hidden="true">
+            <ServiceIcon name="smartphone" size={22} />
+          </span>
+          <span className="ui-row-main">
+            <span className="ui-row-title">{t("dash.security.phone.label")}</span>
+            <span className="ui-row-sub">{phone ? phone : t("dash.security.phone.none")}</span>
+          </span>
+          {phone ? (
+            <span className="ui-chip up-status up-status--ok">{t("dash.security.phone.registered")}</span>
+          ) : (
+            <span className="ui-chip up-status">{t("dash.security.phone.notRegistered")}</span>
           )}
         </div>
+        {!phone && (
+          <div className="up-account">
+            <Link href="/dashboard/profil?edit=1" className="up-ghost">
+              {t("dash.security.phone.add")}
+            </Link>
+          </div>
+        )}
       </Section>
     </div>
   );

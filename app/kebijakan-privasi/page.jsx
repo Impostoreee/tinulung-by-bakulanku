@@ -22,50 +22,50 @@ export default async function PrivacyPage() {
         <Link href="/tanya-jawab" className="kl-back" aria-label={t(lang, "help.privacy.back")}>
           <ServiceIcon name="back" size={24} />
         </Link>
-        <h1 className="kl-title">{t(lang, "help.privacy.title")}</h1>
+        <h1 className="kl-title ui-screen-title">{t(lang, "help.privacy.title")}</h1>
       </div>
 
       <p className="kl-date">{t(lang, "help.privacy.effective")}</p>
       <p className="kl-intro">{t(lang, "help.privacy.intro")}</p>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.privacy.s1.title")}</h2>
         <p>{t(lang, "help.privacy.s1.p1")}</p>
         <p>{t(lang, "help.privacy.s1.p2")}</p>
         <p>{t(lang, "help.privacy.s1.p3")}</p>
       </section>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.privacy.s2.title")}</h2>
         <p>{t(lang, "help.privacy.s2.p1")}</p>
         <p>{t(lang, "help.privacy.s2.p2")}</p>
       </section>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.privacy.s3.title")}</h2>
         <p>{t(lang, "help.privacy.s3.p1")}</p>
         <p>{t(lang, "help.privacy.s3.p2")}</p>
         <p>{t(lang, "help.privacy.s3.p3")}</p>
       </section>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.privacy.s4.title")}</h2>
         <p>{t(lang, "help.privacy.s4.p1")}</p>
         <p>{t(lang, "help.privacy.s4.p2")}</p>
       </section>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.privacy.s5.title")}</h2>
         <p>{t(lang, "help.privacy.s5.p1")}</p>
       </section>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.privacy.s6.title")}</h2>
         <p>{t(lang, "help.privacy.s6.p1")}</p>
         <p>{t(lang, "help.privacy.s6.p2")}</p>
       </section>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.privacy.s7.title")}</h2>
         <p>{t(lang, "help.privacy.s7.p1")}</p>
         <p>

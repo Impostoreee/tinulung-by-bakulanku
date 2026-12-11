@@ -35,13 +35,13 @@ export default async function TermsPage() {
         <Link href="/tanya-jawab" className="kl-back" aria-label={t(lang, "help.terms.back")}>
           <ServiceIcon name="back" size={24} />
         </Link>
-        <h1 className="kl-title">{t(lang, "help.terms.title")}</h1>
+        <h1 className="kl-title ui-screen-title">{t(lang, "help.terms.title")}</h1>
       </div>
 
       <p className="kl-date">{t(lang, "help.terms.effective")}</p>
       <p className="kl-intro">{t(lang, "help.terms.greeting")}</p>
       <p className="kl-intro">{t(lang, "help.terms.intro")}</p>
-      <ul className="kl-summary">
+      <ul className="kl-summary ui-card">
         <li>{t(lang, "help.terms.sum1")}</li>
         <li>{t(lang, "help.terms.sum2")}</li>
         <li>{t(lang, "help.terms.sum3")}</li>
@@ -51,14 +51,14 @@ export default async function TermsPage() {
         <li>{t(lang, "help.terms.sum7")}</li>
       </ul>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.terms.s1.title")}</h2>
         <p>{t(lang, "help.terms.s1.p1")}</p>
         <p>{t(lang, "help.terms.s1.p2")}</p>
         <p>{t(lang, "help.terms.s1.p3")}</p>
       </section>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.terms.s2.title")}</h2>
         <p>{t(lang, "help.terms.s2.p1")}</p>
         <p>{t(lang, "help.terms.s2.p2")}</p>
@@ -69,7 +69,7 @@ export default async function TermsPage() {
         <p>{t(lang, "help.terms.s2.p7")}</p>
       </section>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.terms.s3.title")}</h2>
         <p>{t(lang, "help.terms.s3.p1")}</p>
         <p>{t(lang, "help.terms.s3.p2")}</p>
@@ -79,7 +79,7 @@ export default async function TermsPage() {
         <p>{t(lang, "help.terms.s3.p6")}</p>
       </section>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.terms.s4.title")}</h2>
         <p>{t(lang, "help.terms.s4.p1")}</p>
         <ul>
@@ -105,14 +105,14 @@ export default async function TermsPage() {
         <p>{t(lang, "help.terms.s4.p2")}</p>
       </section>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.terms.s5.title")}</h2>
         <p>{t(lang, "help.terms.s5.p1")}</p>
         <p>{t(lang, "help.terms.s5.p2")}</p>
         <p>{t(lang, "help.terms.s5.p3")}</p>
       </section>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.terms.s6.title")}</h2>
         <p>{t(lang, "help.terms.s6.p1")}</p>
         <p>{t(lang, "help.terms.s6.p2")}</p>
@@ -134,13 +134,13 @@ export default async function TermsPage() {
         <p>{t(lang, "help.terms.s6.p5")}</p>
       </section>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.terms.s7.title")}</h2>
         <p>{t(lang, "help.terms.s7.p1")}</p>
         <p>{t(lang, "help.terms.s7.p2")}</p>
       </section>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.terms.s8.title")}</h2>
         <p>{t(lang, "help.terms.s8.p1")}</p>
         <p>{t(lang, "help.terms.s8.p2")}</p>
@@ -152,7 +152,7 @@ export default async function TermsPage() {
         </p>
       </section>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.terms.s9.title")}</h2>
         <p>{t(lang, "help.terms.s9.p1")}</p>
         <p>{t(lang, "help.terms.s9.p2")}</p>
@@ -160,20 +160,20 @@ export default async function TermsPage() {
         <p>{t(lang, "help.terms.s9.p4")}</p>
       </section>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.terms.s10.title")}</h2>
         <p>{t(lang, "help.terms.s10.p1")}</p>
         <p>{t(lang, "help.terms.s10.p2")}</p>
       </section>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.terms.s11.title")}</h2>
         <p>{t(lang, "help.terms.s11.p1")}</p>
         <p>{t(lang, "help.terms.s11.p2")}</p>
         <p>{t(lang, "help.terms.s11.p3")}</p>
       </section>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.terms.s12.title")}</h2>
         <p>
           {t(lang, "help.terms.s12.p1a")}{" "}
@@ -187,7 +187,7 @@ export default async function TermsPage() {
         <p>{t(lang, "help.terms.s12.p4")}</p>
       </section>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.terms.s13.title")}</h2>
         <p>{t(lang, "help.terms.s13.p1")}</p>
         <ul>
@@ -206,7 +206,7 @@ export default async function TermsPage() {
         <p>{t(lang, "help.terms.s13.p3")}</p>
       </section>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.terms.s14.title")}</h2>
         <p>{t(lang, "help.terms.s14.p1")}</p>
         <p>
@@ -217,30 +217,30 @@ export default async function TermsPage() {
         </p>
       </section>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.terms.s15.title")}</h2>
         <p>{t(lang, "help.terms.s15.p1")}</p>
         <p>{t(lang, "help.terms.s15.p2")}</p>
         <p>{t(lang, "help.terms.s15.p3")}</p>
       </section>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.terms.s16.title")}</h2>
         <p>{t(lang, "help.terms.s16.p1")}</p>
       </section>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.terms.s17.title")}</h2>
         <p>{t(lang, "help.terms.s17.p1")}</p>
       </section>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.terms.s18.title")}</h2>
         <p>{t(lang, "help.terms.s18.p1")}</p>
         <p>{t(lang, "help.terms.s18.p2")}</p>
       </section>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.terms.s19.title")}</h2>
         <p>{t(lang, "help.terms.s19.p1")}</p>
         <p>{t(lang, "help.terms.s19.p2")}</p>
@@ -250,7 +250,7 @@ export default async function TermsPage() {
         <p>{t(lang, "help.terms.s19.p6")}</p>
       </section>
 
-      <section className="kl-section">
+      <section className="kl-section ui-card">
         <h2>{t(lang, "help.terms.s20.title")}</h2>
         <p>
           {t(lang, "help.terms.s20.p1a")}{" "}
