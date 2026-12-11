@@ -223,3 +223,51 @@ export async function getChatAttachmentFile(messageId) {
   );
   return rows[0] ?? null;
 }
+
+// ---------- Foto outlet merchant (migrasi 034) ----------
+// Foto warung T Merchant: aturan file sama seperti foto bukti order
+// (JPG/PNG/WebP, maks 5 MB — validator foto order dipakai ulang).
+// Dibaca lewat GET /api/tinulung/food/merchants/[id]/photo: publik
+// hanya bila merchant APPROVED + aktif, selain itu pemilik/admin.
+export function validateMerchantPhotoFile({ fileName, mimeType, sizeBytes }) {
+  const check = validateOrderPhotoFile({ fileName, mimeType, sizeBytes });
+  if (check.ok) return check;
+  return {
+    ...check,
+    code:
+      Number.isFinite(sizeBytes) && sizeBytes > MAX_DOCUMENT_FILE_BYTES
+        ? "PHOTO_TOO_BIG"
+        : "PHOTO_INVALID",
+  };
+}
+
+// Simpan isi foto outlet (backend 'db'). client = klien transaksi pg.
+// Upsert per merchant_id: unggah ulang menimpa foto lama.
+export async function saveMerchantPhotoFile(client, { merchantId, fileName, mimeType, buffer }) {
+  const q = (text, params) => client.query(text, params);
+  const { rows } = await q(
+    `INSERT INTO tinulung_food_merchant_photo_files
+       (merchant_id, file_name, mime_type, file_size_bytes, data)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (merchant_id) DO UPDATE SET
+       file_name = EXCLUDED.file_name,
+       mime_type = EXCLUDED.mime_type,
+       file_size_bytes = EXCLUDED.file_size_bytes,
+       data = EXCLUDED.data,
+       created_at = now()
+     RETURNING merchant_id, file_name, mime_type, file_size_bytes, created_at`,
+    [merchantId, safeFileName(fileName), mimeType, buffer.length, buffer],
+  );
+  return rows[0];
+}
+
+// Baca isi foto outlet (backend 'db'). null = merchant belum punya foto.
+export async function getMerchantPhotoFile(merchantId) {
+  const { rows } = await query(
+    `SELECT merchant_id, file_name, mime_type, file_size_bytes, data, created_at
+       FROM tinulung_food_merchant_photo_files
+      WHERE merchant_id = $1 LIMIT 1`,
+    [merchantId],
+  );
+  return rows[0] ?? null;
+}

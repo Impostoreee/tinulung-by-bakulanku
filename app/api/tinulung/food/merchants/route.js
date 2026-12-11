@@ -1,33 +1,58 @@
-// GET  /api/tinulung/food/merchants — publik: merchant AKTIF + menu
-//      AKTIF-nya (dipakai wizard T-Food). Bila pemanggil admin (sesi
-//      ADMIN), semua merchant + semua menu ikut (dipakai halaman admin).
-// POST /api/tinulung/food/merchants — admin only: tambah merchant.
-// KOMISI MERCHANT = 0 — BELUM DIPUTUSKAN Andrea: endpoint ini TIDAK
-// menerima/menyimpan komisi apa pun; merchant dibayar penuh harga menu.
+// GET  /api/tinulung/food/merchants — publik: merchant APPROVED +
+//      AKTIF saja (pendaftar PENDING/REJECTED/SUSPENDED tidak tampil
+//      ke pelanggan) + menu AKTIF-nya (dipakai wizard T-Food). Bila
+//      pemanggil admin (sesi ADMIN), semua merchant + semua menu ikut
+//      (dipakai halaman admin), termasuk data pemilik/rekening
+//      tersamar + komisi.
+// POST /api/tinulung/food/merchants — admin only: tambah merchant
+//      (langsung APPROVED, tanpa akun portal).
+// KOMISI MERCHANT = 10% dari harga makanan (keputusan Andrea 11 Des
+// 2026, migrasi 034) — commission_percent per merchant bawaan 10.
+// Komisi + rekening TIDAK PERNAH masuk serialisasi publik.
 import { ok, fail, readJson, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../lib/i18n/server";
 import { serverErr } from "../../../../lib/i18n/server-errors";
 import { requireAdmin, getSessionUser } from "../../../../lib/tinulung-auth.js";
+import { serializeMerchant } from "../../../../lib/tinulung-merchant.js";
 import { query } from "../../../../lib/tinulung-db.js";
 
-function serializeMerchant(row, menus) {
+function serializeMenus(menus) {
+  return (menus || []).map((m) => ({
+    id: m.id,
+    merchant_id: m.merchant_id,
+    nama: m.nama,
+    harga: Number(m.harga),
+    kategori: m.kategori,
+    aktif: m.aktif,
+    created_at: m.created_at,
+  }));
+}
+
+// Serialisasi PUBLIK (pelanggan): tanpa komisi, tanpa rekening,
+// tanpa data pemilik. foto_url publik disertakan bila ada (route
+// fotonya sendiri hanya melayani publik untuk APPROVED + aktif).
+function serializePublicMerchant(row, menus) {
   return {
     id: row.id,
     nama: row.nama,
     alamat: row.alamat,
+    telepon: row.telepon ?? null,
+    foto_url: row.foto_url ?? null,
+    latitude: row.latitude == null ? null : Number(row.latitude),
+    longitude: row.longitude == null ? null : Number(row.longitude),
     jam_buka: row.jam_buka,
     jam_tutup: row.jam_tutup,
     aktif: row.aktif,
+    is_open: row.is_open === true,
     created_at: row.created_at,
-    menus: (menus || []).map((m) => ({
-      id: m.id,
-      merchant_id: m.merchant_id,
-      nama: m.nama,
-      harga: Number(m.harga),
-      kategori: m.kategori,
-      aktif: m.aktif,
-      created_at: m.created_at,
-    })),
+    menus: serializeMenus(menus),
+  };
+}
+
+function serializeAdminMerchant(row, menus) {
+  return {
+    ...serializeMerchant(row, { admin: true }),
+    menus: serializeMenus(menus),
   };
 }
 
@@ -42,10 +67,12 @@ export async function GET(request) {
   }
   try {
     const { rows: merchants } = await query(
-      `SELECT id, nama, alamat, jam_buka, jam_tutup, aktif, created_at
-         FROM tinulung_food_merchants
-        ${isAdmin ? "" : "WHERE aktif = true "}
-        ORDER BY nama ASC`,
+      `SELECT m.*, u.name AS owner_name, u.email AS owner_email,
+              u.phone AS owner_phone
+         FROM tinulung_food_merchants m
+         LEFT JOIN tinulung_users u ON u.id = m.owner_user_id
+        ${isAdmin ? "" : "WHERE m.aktif = true AND m.status = 'APPROVED' "}
+        ORDER BY m.nama ASC`,
     );
     const { rows: menus } = await query(
       `SELECT id, merchant_id, nama, harga, kategori, aktif, created_at
@@ -59,7 +86,11 @@ export async function GET(request) {
       byMerchant.get(m.merchant_id).push(m);
     }
     return ok({
-      merchants: merchants.map((r) => serializeMerchant(r, byMerchant.get(r.id) || [])),
+      merchants: merchants.map((r) =>
+        isAdmin
+          ? serializeAdminMerchant(r, byMerchant.get(r.id) || [])
+          : serializePublicMerchant(r, byMerchant.get(r.id) || []),
+      ),
     });
   } catch (err) {
     return dbErrorResponse(err, lang);
@@ -83,12 +114,18 @@ export async function POST(request) {
   const jamTutup = String(body.jam_tutup ?? "").trim();
   const aktif = body.aktif !== false;
   try {
+    // Merchant buatan admin langsung APPROVED (sudah diverifikasi
+    // admin sendiri); is_open mengikuti aktif supaya merchant aktif
+    // buatan admin siap jualan seperti sebelum Batch A. Komisi
+    // bawaan 10% (keputusan Andrea 11 Des 2026).
     const { rows } = await query(
-      `INSERT INTO tinulung_food_merchants (nama, alamat, jam_buka, jam_tutup, aktif)
-       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+      `INSERT INTO tinulung_food_merchants
+         (nama, alamat, jam_buka, jam_tutup, aktif, status, is_open,
+          commission_percent)
+       VALUES ($1, $2, $3, $4, $5, 'APPROVED', $5, 10) RETURNING *`,
       [nama, alamat, jamBuka, jamTutup, aktif],
     );
-    return ok({ merchant: serializeMerchant(rows[0], []) }, 201);
+    return ok({ merchant: serializeAdminMerchant(rows[0], []) }, 201);
   } catch (err) {
     return dbErrorResponse(err, lang);
   }

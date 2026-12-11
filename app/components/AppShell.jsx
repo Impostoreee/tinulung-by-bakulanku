@@ -22,13 +22,20 @@ import { ThemeProvider } from "./ThemeProvider";
 // dibaca dari header Host server) maupun di /driver* domain
 // utama — layar penuh berisi masuk & daftar saja, tanpa header
 // pelanggan, sidebar, atau menu bawah.
+// Portal merchant (Batch A T Merchant, 11 Des 2026) pola yang sama:
+// subdomain merchant.tinulung.web.id (prop merchantHost) maupun
+// /merchant* domain utama tampil tanpa chrome pelanggan.
 const BARE_ROUTES = ["/masuk", "/daftar", "/dashboard/masuk", "/dashboard/daftar"];
 
-function AppShellInner({ nav, driverHost, children }) {
+function AppShellInner({ nav, driverHost, merchantHost, children }) {
   const pathname = usePathname();
   const { t } = useLanguage();
   const isDriver =
     driverHost || pathname === "/driver" || pathname.startsWith("/driver/");
+  const isMerchant =
+    merchantHost || pathname === "/merchant" || pathname.startsWith("/merchant/");
+  const isMerchantLanding =
+    (merchantHost && pathname === "/") || pathname === "/merchant";
   const isDriverLanding =
     (driverHost && pathname === "/") || pathname === "/driver";
   const isDriverDashboard =
@@ -58,6 +65,14 @@ function AppShellInner({ nav, driverHost, children }) {
     // Dashboard driver (Andrea, 11 Des 2026): home gaya Grab —
     // peta full-screen, jadi tanpa .content juga.
     if (isDriverLanding || isDriverDashboard) return <>{children}</>;
+    return <main className="content">{children}</main>;
+  }
+  if (isMerchant) {
+    // Beranda portal merchant: kartu sambutan layar penuh, tanpa
+    // pembungkus .content (pola landing driver). Halaman daftar/
+    // masuk/dashboard memakai .content biasa — tanpa header
+    // pelanggan, sidebar, atau menu bawah.
+    if (isMerchantLanding) return <>{children}</>;
     return <main className="content">{children}</main>;
   }
   // Halaman pesan (/pesan-cepat) tampil full-screen ala Gojek
@@ -105,11 +120,11 @@ function AppShellInner({ nav, driverHost, children }) {
 // cabang BARE_ROUTES /masuk & /daftar — supaya useLanguage() dan
 // useTheme() tersedia di semua rute (i18n Tinulung, 10 Des 2026;
 // tema terang/malam, 11 Des 2026).
-export default function AppShell({ nav, driverHost, serverTheme = "light", children }) {
+export default function AppShell({ nav, driverHost, merchantHost, serverTheme = "light", children }) {
   return (
     <LanguageProvider>
       <ThemeProvider serverTheme={serverTheme}>
-        <AppShellInner nav={nav} driverHost={driverHost}>{children}</AppShellInner>
+        <AppShellInner nav={nav} driverHost={driverHost} merchantHost={merchantHost}>{children}</AppShellInner>
       </ThemeProvider>
     </LanguageProvider>
   );

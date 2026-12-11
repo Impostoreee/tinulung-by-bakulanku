@@ -24,6 +24,8 @@ const NAV = [
   // Penarikan pelanggan (11 Des 2026): label lokal id/en di sini,
   // bukan kunci baru di app/lib/i18n/admin.js.
   { href: "/admin/customer-payouts", icon: "wallet", label: { id: "Penarikan Pelanggan", en: "Customer Payouts" } },
+  // Verifikasi merchant T Merchant: label lokal id/en, pola sama.
+  { href: "/admin/merchants", icon: "briefcase", label: { id: "Verifikasi Merchant", en: "Merchant Verification" } },
   { href: "/admin/customers", icon: "user", key: "adm.nav.customers" },
   { href: "/admin/reports", icon: "activity", key: "adm.nav.reports" },
   { href: "/admin/tariff", icon: "tag", key: "adm.nav.tariff" },

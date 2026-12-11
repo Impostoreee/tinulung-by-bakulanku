@@ -16,10 +16,17 @@
 //     15 mnt / refresh 30 hari; access dilonggarkan ke 60 mnt untuk UX web).
 //   - Cookie: HttpOnly, SameSite=Lax, Path=/, Secure bila production.
 //     JavaScript klien TIDAK BISA membaca token (tahan XSS pencuri token).
-//   - RBAC: CUSTOMER / DRIVER / ADMIN. Satu sesi satu peran.
+//   - RBAC: CUSTOMER / DRIVER / ADMIN / MERCHANT. Satu sesi satu peran.
 //     * CUSTOMER: user tinulung_users.id (uuid) = customer_id order.
 //     * DRIVER: sesi membawa driver_id (uuid tinulung_drivers) untuk
 //       anti-IDOR — driver hanya trip yang ditugaskan padanya.
+//     * MERCHANT: pemilik warung T-Food (portal merchant.tinulung.web.id,
+//       Batch A 11 Des 2026); outletnya di tinulung_food_merchants
+//       dengan owner_user_id = user.id (anti-IDOR di query pemilik).
+//       Sesi MERCHANT hanya diterbitkan jalur portal merchant
+//       (daftar / merchant-otp / merchant-password) — jalur pelanggan
+//       umum (OTP/email/Google) menolak akun MERCHANT dan mengarahkan
+//       ke portal merchant.
 //     * ADMIN: sesi dari PIN admin (env TINULUNG_ADMIN_PIN, diverifikasi
 //       sekali di POST /api/tinulung/auth/admin); baris user admin dibuat
 //       saat itu dengan id tetap ADMIN_USER_ID di bawah.
@@ -271,7 +278,11 @@ export async function findOrCreateUserByPhone(phone, name = null) {
      DO UPDATE SET
        phone_verified = true,
        name = COALESCE(tinulung_users.name, EXCLUDED.name),
-       role = CASE WHEN $4 THEN 'DRIVER' ELSE tinulung_users.role END,
+       role = CASE
+         WHEN tinulung_users.role = 'MERCHANT' THEN 'MERCHANT'
+         WHEN $4 THEN 'DRIVER'
+         ELSE tinulung_users.role
+       END,
        updated_at = now()
      RETURNING *, (xmax = 0) AS _inserted`,
     [driver ? "DRIVER" : "CUSTOMER", name, phone, Boolean(driver)],
@@ -290,7 +301,7 @@ export async function findOrCreateUserByPhone(phone, name = null) {
       console.error("[tinulung] gagal memberi bonus daftar", user.id, err.message);
     }
   }
-  if (driver && driver.user_id !== user.id) {
+  if (driver && user.role !== "MERCHANT" && driver.user_id !== user.id) {
     await query("UPDATE tinulung_drivers SET user_id = $1 WHERE id = $2", [
       user.id,
       driver.id,
@@ -338,6 +349,7 @@ export async function findOrCreateUserByGoogle(profile) {
       [profile.name, profile.email, profile.sub, profile.email_verified],
     );
     if (rows[0]) {
+      if (rows[0].role === "MERCHANT") return null;
       // Akun BARU (xmax = 0) -> bonus daftar +100 poin (best-effort;
       // akun lama tidak dapat bonus retroaktif).
       const user = rows[0];
@@ -364,6 +376,9 @@ export async function findOrCreateUserByGoogle(profile) {
     [profile.email],
   );
   if (byEmail.rows.length > 0) {
+    // Akun MERCHANT tidak masuk lewat Google pelanggan — portal
+    // merchant punya jalur masuknya sendiri (OTP/kata sandi).
+    if (byEmail.rows[0].role === "MERCHANT") return null;
     const linked = await query(
       `UPDATE tinulung_users
           SET google_sub = $1,
@@ -429,6 +444,11 @@ export async function loginByEmail({ mode, email, password, name = null, phone =
   if (!user || !user.password_hash || !verifyPassword(password, user.password_hash)) {
     return { error: fail(serverErr(lang, "srv.auth.invalid_credentials"), 401, "INVALID_CREDENTIALS") };
   }
+  // Kata sandi benar tapi akun MERCHANT: jangan terbitkan sesi dari
+  // jalur pelanggan — arahkan ke portal merchant.
+  if (user.role === "MERCHANT") {
+    return { error: fail(serverErr(lang, "srv.merchant.use_portal"), 403, "MERCHANT_PORTAL_REQUIRED") };
+  }
   return { user };
 }
 
@@ -464,8 +484,8 @@ function authError(message, status, code) {
   return { error: fail(message, status, code) };
 }
 
-// Sesi apa pun (CUSTOMER/DRIVER/ADMIN). Bentuk hasil:
-// { user, session, admin, customer?, driver? }
+// Sesi apa pun (CUSTOMER/DRIVER/ADMIN/MERCHANT). Bentuk hasil:
+// { user, session, admin, customer?, driver?, merchant? }
 export async function requireAuth(request, allowedRoles = null) {
   const lang = await getServerLang();
   let found;
@@ -495,6 +515,9 @@ export async function requireAuth(request, allowedRoles = null) {
   if (user.role === "DRIVER") {
     out.driver = { id: user.driver_id, name: user.name, user_id: user.id };
   }
+  if (user.role === "MERCHANT") {
+    out.merchant = { user_id: user.id, name: user.name };
+  }
   return out;
 }
 
@@ -514,6 +537,12 @@ export async function requireDriver(request) {
     );
   }
   return auth;
+}
+
+// Pemilik warung T-Food (portal merchant). Outlet diambil per
+// owner_user_id = user.id di route/lib merchant (anti-IDOR).
+export async function requireMerchant(request) {
+  return requireAuth(request, ["MERCHANT"]);
 }
 
 // Pelanggan ATAU driver (chat, SOS, rating, riwayat, dispatch).
@@ -550,6 +579,12 @@ export async function getDriver(request) {
   const user = await getSessionUser(request);
   if (!user || user.role !== "DRIVER" || !user.driver_id) return null;
   return { id: user.driver_id, name: user.name, user_id: user.id };
+}
+
+export async function getMerchant(request) {
+  const user = await getSessionUser(request);
+  if (!user || user.role !== "MERCHANT") return null;
+  return { user_id: user.id, name: user.name };
 }
 
 export async function isAdmin(request) {

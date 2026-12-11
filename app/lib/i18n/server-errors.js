@@ -435,6 +435,55 @@ export const serverErrorDict = {
       "Ada menu T-Food yang tidak dikenal / sudah tidak aktif.",
     "srv.food.order_price_mismatch":
       "Harga menu T-Food berubah — ulangi pemesanan.",
+    // ---- T Merchant (akun + portal merchant, Batch A) ----
+    "srv.merchant.owner_name_required": "Nama pemilik wajib diisi.",
+    "srv.merchant.phone_invalid":
+      "Nomor HP tidak valid (contoh: 812xxxx atau +62812xxxx).",
+    "srv.merchant.email_invalid": "Email tidak valid.",
+    "srv.merchant.password_too_short": "Kata sandi minimal 8 karakter.",
+    "srv.merchant.password_too_long": "Kata sandi terlalu panjang (maks. 128 karakter).",
+    "srv.merchant.password_mismatch": "Konfirmasi kata sandi tidak sama.",
+    "srv.merchant.name_required": "Nama warung wajib diisi.",
+    "srv.merchant.name_too_long": "Nama warung maks. 120 karakter.",
+    "srv.merchant.address_required": "Alamat warung wajib diisi.",
+    "srv.merchant.telepon_invalid": "Nomor telepon warung tidak valid.",
+    "srv.merchant.location_invalid":
+      "Titik lokasi tidak valid. Isi latitude dan longitude yang benar, atau kosongkan keduanya.",
+    "srv.merchant.bank_required": "Nama bank wajib diisi.",
+    "srv.merchant.account_number_invalid":
+      "Nomor rekening harus 5–30 digit angka.",
+    "srv.merchant.account_holder_required": "Nama pemilik rekening wajib diisi.",
+    "srv.merchant.phone_not_verified":
+      "Nomor HP belum terverifikasi. Minta kode OTP dan verifikasi dulu sebelum mendaftar.",
+    "srv.merchant.phone_or_email_taken":
+      "Nomor HP atau email sudah terdaftar. Masuk saja, atau pakai nomor/email lain.",
+    "srv.merchant.photo_invalid": "Foto warung harus JPG, PNG, atau WebP.",
+    "srv.merchant.photo_too_big": "Foto warung terlalu besar (maks 5 MB).",
+    "srv.merchant.photo_not_found": "Foto warung tidak ditemukan.",
+    "srv.merchant.photo_forbidden":
+      "Foto warung ini hanya bisa dilihat pemilik atau admin.",
+    "srv.merchant.registered":
+      "Pendaftaran merchant diterima. Menunggu verifikasi admin — kami kabari setelah disetujui.",
+    "srv.merchant.signin_failed":
+      "Masuk gagal. Periksa nomor HP dan kode/kata sandi kamu, atau daftar dulu sebagai merchant.",
+    "srv.merchant.not_linked":
+      "Akun ini belum punya warung terdaftar. Daftar dulu sebagai merchant.",
+    "srv.merchant.use_portal":
+      "Akun ini akun merchant. Masuk lewat portal merchant di merchant.tinulung.web.id — minta kode baru di sana.",
+    "srv.merchant.not_found": "Merchant tidak ditemukan.",
+    "srv.merchant.status_invalid":
+      "Status merchant harus PENDING, APPROVED, REJECTED, atau SUSPENDED.",
+    "srv.merchant.rejection_reason_required":
+      "Alasan penolakan wajib diisi.",
+    "srv.merchant.commission_invalid":
+      "Komisi harus angka 0–100 (persen).",
+    "srv.merchant.admin_not_found": "Merchant tidak ditemukan.",
+    "srv.merchant.admin_status_invalid":
+      "Status merchant harus PENDING, APPROVED, REJECTED, atau SUSPENDED.",
+    "srv.merchant.admin_review_status_invalid":
+      "Keputusan verifikasi harus APPROVED, REJECTED, atau SUSPENDED.",
+    "srv.merchant.admin_review_reason_required":
+      "Alasan penolakan wajib diisi.",
     // ---- Dompet / Saldo ----
     "srv.wallet.forbidden_view": "Hanya boleh melihat saldo sendiri.",
     "srv.wallet.topup_forbidden": "Top-up hanya untuk akun sendiri.",
@@ -982,6 +1031,55 @@ export const serverErrorDict = {
       "A T-Food menu item is unknown / no longer active.",
     "srv.food.order_price_mismatch":
       "A T-Food menu price changed — please order again.",
+    // ---- T Merchant (merchant account + portal, Batch A) ----
+    "srv.merchant.owner_name_required": "Owner name is required.",
+    "srv.merchant.phone_invalid":
+      "Phone number is not valid (e.g. 812xxxx or +62812xxxx).",
+    "srv.merchant.email_invalid": "Invalid email.",
+    "srv.merchant.password_too_short": "Password must be at least 8 characters.",
+    "srv.merchant.password_too_long": "Password is too long (max. 128 characters).",
+    "srv.merchant.password_mismatch": "Password confirmation does not match.",
+    "srv.merchant.name_required": "Outlet name is required.",
+    "srv.merchant.name_too_long": "Outlet name max. 120 characters.",
+    "srv.merchant.address_required": "Outlet address is required.",
+    "srv.merchant.telepon_invalid": "Outlet phone number is not valid.",
+    "srv.merchant.location_invalid":
+      "Location point is not valid. Enter a correct latitude and longitude, or leave both empty.",
+    "srv.merchant.bank_required": "Bank name is required.",
+    "srv.merchant.account_number_invalid":
+      "Account number must be 5–30 digits.",
+    "srv.merchant.account_holder_required": "Account holder name is required.",
+    "srv.merchant.phone_not_verified":
+      "Phone number is not verified yet. Request an OTP code and verify it before registering.",
+    "srv.merchant.phone_or_email_taken":
+      "This phone number or email is already registered. Please sign in, or use a different phone/email.",
+    "srv.merchant.photo_invalid": "Outlet photo must be JPG, PNG, or WebP.",
+    "srv.merchant.photo_too_big": "Outlet photo is too large (max 5 MB).",
+    "srv.merchant.photo_not_found": "Outlet photo not found.",
+    "srv.merchant.photo_forbidden":
+      "This outlet photo can only be viewed by its owner or an admin.",
+    "srv.merchant.registered":
+      "Merchant registration received. Waiting for admin verification — we will let you know once approved.",
+    "srv.merchant.signin_failed":
+      "Sign-in failed. Check your phone number and code/password, or register as a merchant first.",
+    "srv.merchant.not_linked":
+      "This account has no registered outlet yet. Please register as a merchant first.",
+    "srv.merchant.use_portal":
+      "This is a merchant account. Sign in through the merchant portal at merchant.tinulung.web.id — request a new code there.",
+    "srv.merchant.not_found": "Merchant not found.",
+    "srv.merchant.status_invalid":
+      "Merchant status must be PENDING, APPROVED, REJECTED, or SUSPENDED.",
+    "srv.merchant.rejection_reason_required":
+      "A rejection reason is required.",
+    "srv.merchant.commission_invalid":
+      "Commission must be a number between 0 and 100 (percent).",
+    "srv.merchant.admin_not_found": "Merchant not found.",
+    "srv.merchant.admin_status_invalid":
+      "Merchant status must be PENDING, APPROVED, REJECTED, or SUSPENDED.",
+    "srv.merchant.admin_review_status_invalid":
+      "Review decision must be APPROVED, REJECTED, or SUSPENDED.",
+    "srv.merchant.admin_review_reason_required":
+      "A rejection reason is required.",
     // ---- Wallet / Saldo ----
     "srv.wallet.forbidden_view": "You can only view your own balance.",
     "srv.wallet.topup_forbidden": "Top-up is only for your own account.",

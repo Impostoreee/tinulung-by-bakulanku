@@ -15,22 +15,27 @@ import { NextResponse } from "next/server";
 //   (landing rekrutmen mitra + jalur masuk/daftar DRIVER, bukan
 //   pelanggan); halaman driver lain (dashboard, dokumen) tetap
 //   terkunci dan butuh sesi driver.
+// - /merchant, /merchant/masuk, /merchant/daftar — portal merchant
+//   T-Food (landing rekrutmen warung + jalur masuk/daftar MERCHANT);
+//   halaman merchant lain tetap terkunci dan butuh sesi merchant.
 // - /admin — halaman PIN admin; halaman admin lain tetap
 //   terkunci untuk tamu.
 // Pengecualian driver/admin di atas disengaja: tanpanya, driver
 // tidak bisa masuk dan Andrea tidak bisa membuka PIN admin.
 //
-// SUBDOMAIN DRIVER (Andrea, 11 Des 2026): seluruh portal driver
-// pindah ke driver.tinulung.web.id — host itu memetakan /X ke
-// rute aplikasi /driver/X (mis. /daftar → /driver/daftar).
-// Di domain utama, /driver/* dialihkan permanen (308) ke
-// subdomain yang sama. Di host preview Vercel, /driver/* tetap
-// jalan seperti biasa supaya bisa diuji sebelum deploy.
+// SUBDOMAIN PORTAL (Andrea, 11 Des 2026): portal driver di
+// driver.tinulung.web.id dan portal merchant T-Food di
+// merchant.tinulung.web.id — host itu memetakan /X ke rute aplikasi
+// /driver/X resp. /merchant/X (mis. /daftar → /driver/daftar).
+// Di domain utama, /driver/* dan /merchant/* dialihkan permanen
+// (308) ke subdomain masing-masing. Di host preview Vercel, kedua
+// awalan itu tetap jalan seperti biasa supaya bisa diuji sebelum
+// deploy.
 // Cookie sesi httpOnly tanpa atribut Domain (lihat
-// app/lib/tinulung-auth.js) bersifat host-only: sesi driver yang
-// dibuat lewat OTP di subdomain berlaku di subdomain itu saja,
+// app/lib/tinulung-auth.js) bersifat host-only: sesi driver/merchant
+// yang dibuat lewat OTP di subdomain berlaku di subdomain itu saja,
 // terpisah dari sesi pelanggan di domain utama — memang begitu
-// maunya, portal driver berdiri sendiri di subdomainnya.
+// maunya, tiap portal berdiri sendiri di subdomainnya.
 //
 // MEKANISME: middleware (Edge) hanya memeriksa KEBERADAAN cookie
 // sesi httpOnly `tinulung_session` (60 menit) ATAU
@@ -59,12 +64,18 @@ const PUBLIC_EXACT = [
   "/driver",
   "/driver/masuk",
   "/driver/daftar",
+  "/merchant",
+  "/merchant/masuk",
+  "/merchant/daftar",
 ];
 const PUBLIC_PREFIX = ["/tanya-jawab", "/lacak"];
 
-// Subdomain khusus portal driver.
-const DRIVER_HOST = "driver.tinulung.web.id";
-// Host produksi yang /driver-nya dialihkan ke subdomain driver.
+// Subdomain khusus portal: host -> awalan rute aplikasi.
+const PORTALS = [
+  { host: "driver.tinulung.web.id", prefix: "/driver" },
+  { host: "merchant.tinulung.web.id", prefix: "/merchant" },
+];
+// Host produksi yang /driver + /merchant-nya dialihkan ke subdomain.
 const MAIN_HOSTS = [
   "tinulung.web.id",
   "www.tinulung.web.id",
@@ -91,18 +102,21 @@ export function middleware(request) {
     .split(":")[0]
     .toLowerCase();
 
-  // --- Portal driver di subdomain sendiri ---
-  if (host === DRIVER_HOST) {
-    // Bentuk lama /driver/... di subdomain diarahkan ke bentuk baru /...
-    // supaya tidak ada dua alamat untuk halaman yang sama.
-    if (pathname === "/driver" || pathname.startsWith("/driver/")) {
+  // --- Portal driver/merchant di subdomain sendiri ---
+  const portal = PORTALS.find((p) => p.host === host);
+  if (portal) {
+    const { prefix } = portal;
+    // Bentuk lama /driver/... (resp. /merchant/...) di subdomain
+    // diarahkan ke bentuk baru /... supaya tidak ada dua alamat
+    // untuk halaman yang sama.
+    if (pathname === prefix || pathname.startsWith(`${prefix}/`)) {
       const url = request.nextUrl.clone();
       url.pathname =
-        pathname === "/driver" ? "/" : pathname.slice("/driver".length);
+        pathname === prefix ? "/" : pathname.slice(prefix.length);
       return NextResponse.redirect(url, 308);
     }
-    // Petakan /X di subdomain ke rute aplikasi /driver/X.
-    const mapped = pathname === "/" ? "/driver" : `/driver${pathname}`;
+    // Petakan /X di subdomain ke rute aplikasi <prefix>/X.
+    const mapped = pathname === "/" ? prefix : `${prefix}${pathname}`;
     if (isPublicPath(mapped) || hasSession(request)) {
       const url = request.nextUrl.clone();
       url.pathname = mapped;
@@ -114,16 +128,21 @@ export function middleware(request) {
     return NextResponse.redirect(login);
   }
 
-  // --- Domain utama: /driver/* pindah permanen ke subdomain ---
-  if (
-    MAIN_HOSTS.includes(host) &&
-    (pathname === "/driver" || pathname.startsWith("/driver/"))
-  ) {
-    const rest = pathname === "/driver" ? "/" : pathname.slice("/driver".length);
-    return NextResponse.redirect(
-      new URL(`https://${DRIVER_HOST}${rest}${request.nextUrl.search}`),
-      308,
+  // --- Domain utama: /driver/* + /merchant/* pindah permanen ---
+  if (MAIN_HOSTS.includes(host)) {
+    const target = PORTALS.find(
+      (p) => pathname === p.prefix || pathname.startsWith(`${p.prefix}/`),
     );
+    if (target) {
+      const rest =
+        pathname === target.prefix
+          ? "/"
+          : pathname.slice(target.prefix.length);
+      return NextResponse.redirect(
+        new URL(`https://${target.host}${rest}${request.nextUrl.search}`),
+        308,
+      );
+    }
   }
 
   // --- Gerbang auth domain utama / preview (perilaku lama) ---

@@ -4,6 +4,11 @@
 // + { user: { id, role, name, email, phone, driver_id } }.
 // Peran: DRIVER bila nomor terdaftar sebagai driver (tinulung_drivers),
 // bila tidak CUSTOMER. Kode hanya sekali pakai; maks 5 percobaan.
+// Akun MERCHANT TIDAK diterbitkan sesi dari jalur pelanggan ini —
+// ditolak 403 dan diarahkan ke portal merchant
+// (merchant.tinulung.web.id, POST /auth/merchant-otp). Pemeriksaan
+// dilakukan SETELAH kode terbukti benar supaya peran nomor orang
+// lain tidak bisa diintip tanpa kode.
 import { ok, fail, readJson, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
@@ -15,12 +20,24 @@ import {
   publicUser,
   requestMeta,
 } from "../../../../../lib/tinulung-auth.js";
+import { query } from "../../../../../lib/tinulung-db.js";
 
 export async function POST(request) {
   const lang = await getServerLang();
   const body = await readJson(request);
   try {
     const { phone } = await verifyOtp(body.phone, body.code);
+    const existing = await query(
+      "SELECT role FROM tinulung_users WHERE phone = $1 LIMIT 1",
+      [phone],
+    );
+    if (existing.rows[0]?.role === "MERCHANT") {
+      return fail(
+        serverErr(lang, "srv.merchant.use_portal"),
+        403,
+        "MERCHANT_PORTAL_REQUIRED",
+      );
+    }
     const { user, driver } = await findOrCreateUserByPhone(
       phone,
       body.name ? String(body.name).trim().slice(0, 80) : null,

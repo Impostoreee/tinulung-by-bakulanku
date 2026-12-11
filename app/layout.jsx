@@ -30,6 +30,10 @@ export default async function RootLayout({ children }) {
     .split(":")[0]
     .toLowerCase();
   const isDriverHost = host === "driver.tinulung.web.id";
+  // Host merchant (Batch A T Merchant, 11 Des 2026): portal merchant
+  // di subdomain merchant.tinulung.web.id juga tampil TANPA chrome
+  // aplikasi, pola yang sama dengan host driver di atas.
+  const isMerchantHost = host === "merchant.tinulung.web.id";
   const NAV = [
     { href: "/beranda", label: t(lang, "common.nav.home"), icon: "⌂" },
     { href: "/pesan-cepat", label: t(lang, "common.nav.quickOrder"), icon: "◎" },
@@ -52,7 +56,7 @@ export default async function RootLayout({ children }) {
         <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
       </head>
       <body>
-        <AppShell nav={NAV} driverHost={isDriverHost} serverTheme={theme}>{children}</AppShell>
+        <AppShell nav={NAV} driverHost={isDriverHost} merchantHost={isMerchantHost} serverTheme={theme}>{children}</AppShell>
       </body>
     </html>
   );
