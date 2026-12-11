@@ -57,7 +57,7 @@ const PAYMENT_VALUE = { Tunai: "Tunai", QRIS: "QRIS", "Saldo Bakulanku": "Saldo"
 const TILE_GROUPS = {
   motor: ["motor", "bike_comfort"],
   hemat: ["hemat", "xl"],
-  dmotor: ["dmotor", "dmobil", "dhemat"],
+  dmotor: ["dmotor", "dmobil", "dhemat", "dpickup", "dbox", "dvan", "dcde", "dcdd", "dfuso"],
   tmart: ["tmart"],
   tshop: ["tshop"],
 };
