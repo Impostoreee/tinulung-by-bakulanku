@@ -148,6 +148,8 @@ export const driverDict = {
     // Masuk dengan kata sandi (11 Des 2026, pilihan tambahan — OTP tetap ada).
     "drv.login.otpMode": "Masuk dengan OTP WhatsApp",
     "drv.login.passwordMode": "Masuk dengan kata sandi",
+    "drv.login.modeOtp": "OTP WhatsApp",
+    "drv.login.modePassword": "Kata sandi",
     "drv.login.identifier": "Email atau nomor HP",
     "drv.login.identifierPh": "nama@email.com atau 0812…",
     "drv.login.password": "Kata sandi",
@@ -630,6 +632,8 @@ export const driverDict = {
     // Password sign-in (11 Dec 2026, additional option — OTP stays).
     "drv.login.otpMode": "Sign in with WhatsApp OTP",
     "drv.login.passwordMode": "Sign in with password",
+    "drv.login.modeOtp": "WhatsApp OTP",
+    "drv.login.modePassword": "Password",
     "drv.login.identifier": "Email or phone number",
     "drv.login.identifierPh": "name@email.com or 0812…",
     "drv.login.password": "Password",

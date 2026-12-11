@@ -169,12 +169,12 @@ export default function DriverMasuk() {
       <h1>{mode === "forgot" ? td("drv.login.resetTitle") : td("drv.login.title")}</h1>
       <p className="lead">{mode === "forgot" ? td("drv.login.resetLead") : td("drv.login.lead")}</p>
       {mode !== "forgot" && (
-        <div className="chips" style={{ marginBottom: "1rem" }}>
-          <button type="button" className={"chip" + (mode === "otp" ? " active" : "")} onClick={() => switchMode("otp")}>
-            {td("drv.login.otpMode")}
+        <div className="drv-seg" role="tablist" aria-label={td("drv.login.title")}>
+          <button type="button" role="tab" aria-selected={mode === "otp"} className={"drv-seg-opt" + (mode === "otp" ? " active" : "")} onClick={() => switchMode("otp")}>
+            {td("drv.login.modeOtp")}
           </button>
-          <button type="button" className={"chip" + (mode === "password" ? " active" : "")} onClick={() => switchMode("password")}>
-            {td("drv.login.passwordMode")}
+          <button type="button" role="tab" aria-selected={mode === "password"} className={"drv-seg-opt" + (mode === "password" ? " active" : "")} onClick={() => switchMode("password")}>
+            {td("drv.login.modePassword")}
           </button>
         </div>
       )}
