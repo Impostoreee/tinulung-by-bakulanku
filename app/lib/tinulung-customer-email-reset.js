@@ -24,6 +24,10 @@ import crypto from "node:crypto";
 import { query, withTransaction } from "./tinulung-db.js";
 import { sendMail } from "./tinulung-mail.js";
 import { RESET_TOKEN_TTL_SECONDS } from "./tinulung-password-reset.js";
+import {
+  checkEmailCodeSendRateLimit,
+  recordEmailCodeSendAttempt,
+} from "./tinulung-auth-rate-limit.js";
 
 export const CUSTOMER_EMAIL_CODE_TTL_SECONDS = 15 * 60; // 15 menit
 export const CUSTOMER_EMAIL_CODE_RESEND_COOLDOWN_SECONDS = 60;
@@ -69,11 +73,16 @@ async function findResettableCustomer(email) {
 
 // Langkah 1 — minta kode reset ke email. Mengembalikan { sent } hanya
 // untuk log internal server; pemanggil menjawab generik.
-export async function requestCustomerEmailResetCode(rawEmail) {
+export async function requestCustomerEmailResetCode(rawEmail, { ip = null } = {}) {
   const email = normalizeEmail(rawEmail);
   if (!email) return { sent: false };
   const user = await findResettableCustomer(email);
   if (!user) return { sent: false };
+  // Batas IP kirim kode email (audit 9): satu IP memutar banyak
+  // email tidak bisa membanjiri kotak masuk orang lain. Kena batas
+  // = sent:false, route tetap menjawab generik (anti-enumerasi).
+  if (await checkEmailCodeSendRateLimit({ ip })) return { sent: false };
+  await recordEmailCodeSendAttempt({ ip });
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
   // Reservasi atomik (kunci advisory per akun): cek 5/jam + cooldown
   // 60 detik + INSERT reservasi kedaluwarsa dalam satu transaksi.

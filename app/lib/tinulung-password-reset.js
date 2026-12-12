@@ -76,11 +76,14 @@ export async function findUserByIdentifier(identifier) {
 // Langkah 1 — minta kode reset. Selalu "berhasil" dari sisi pemanggil:
 // { sent: boolean } hanya untuk log internal server (bukan respons API).
 // Rate limit / cooldown / gagal kirim -> sent: false, tanpa OTP baru.
-export async function requestPasswordReset(identifier) {
+export async function requestPasswordReset(identifier, { ip = null } = {}) {
   const user = await findUserByIdentifier(identifier);
   if (!user || !user.phone) return { sent: false };
   try {
-    await requestOtp(user.phone, "PASSWORD_RESET");
+    // Batas IP kirim OTP (audit 9) ikut ditegakkan di requestOtp;
+    // kena batas = sent:false dan pemanggil tetap menjawab generik
+    // yang sama (anti-enumerasi tidak berubah).
+    await requestOtp(user.phone, "PASSWORD_RESET", { ip });
     return { sent: true, expires_in: OTP_TTL_SECONDS };
   } catch {
     // Rate limit, cooldown, provider belum diatur / gagal kirim:

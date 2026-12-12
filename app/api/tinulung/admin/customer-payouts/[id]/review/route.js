@@ -16,6 +16,7 @@ import {
   fail,
   insertLedger,
   ledgerBalance,
+  lockCustomerWallet,
   dbErrorResponse,
 } from "../../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../../lib/i18n/server";
@@ -75,6 +76,12 @@ export async function POST(request, { params }) {
       }
       if (action === "PAID") {
         const account = `CUSTOMER_WALLET:${payout.customer_id}`;
+        // Kunci Saldo pelanggan sebelum cek (audit 6): tanpa ini
+        // PAID balapan dengan debit order/tip pelanggan yang sama —
+        // keduanya lolos cek saldo lama dan saldo bisa minus.
+        // Sesudah kunci baris payout, sebelum cek; saldo kurang
+        // tetap 409 INSUFFICIENT jujur, status tidak berubah.
+        await lockCustomerWallet(client, payout.customer_id);
         const balance = await ledgerBalance(client, account);
         if (balance < Number(payout.amount)) {
           const e = new Error("CUSTOMER_PAYOUT_INSUFFICIENT");

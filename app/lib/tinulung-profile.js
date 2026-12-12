@@ -56,7 +56,7 @@ function validateName(raw) {
 // OTP_NOT_CONFIGURED) dengan pesan yang sudah aman ditampilkan.
 // Mengembalikan { phone, masked_phone, expires_in } — TIDAK PERNAH
 // mengembalikan kode.
-export async function requestPhoneChangeOtp(userId, rawPhone) {
+export async function requestPhoneChangeOtp(userId, rawPhone, { ip = null } = {}) {
   const phone = normalizePhone(rawPhone);
   if (!phone) {
     throw profileError(
@@ -84,7 +84,7 @@ export async function requestPhoneChangeOtp(userId, rawPhone) {
   if (taken.rows.length > 0) {
     throw profileError("Nomor HP itu sudah dipakai akun lain.", 409, "PHONE_TAKEN");
   }
-  await requestOtp(phone, "PHONE_CHANGE");
+  await requestOtp(phone, "PHONE_CHANGE", { ip });
   return { phone, masked_phone: maskPhone(phone), expires_in: OTP_TTL_SECONDS };
 }
 

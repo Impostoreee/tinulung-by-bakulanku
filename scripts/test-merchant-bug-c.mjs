@@ -109,10 +109,23 @@ ok("kebijakan batas IP kirim OTP: 30/jendela -> kunci 60 menit", () => {
   assert.equal(lockMinutesFor(100, policy.ip), 60);
 });
 
-ok("rute kirim OTP pendaftaran memeriksa + mencatat batas IP", () => {
-  const s = src("app/api/tinulung/auth/otp/registration/request/route.js");
-  assert.ok(s.indexOf("checkOtpSendRateLimit") < s.indexOf("requestOtp(body.phone"));
-  assert.ok(s.indexOf("recordOtpSendAttempt") < s.indexOf("requestOtp(body.phone"));
+ok("batas IP OTP terpusat di requestOtp, rute meneruskan IP (audit 9)", () => {
+  // Sejak audit 9 pemeriksaan + pencatatan batas IP ada di
+  // requestOtp (semua purpose, satu ember 'otp-send'); rute
+  // pendaftaran + login cukup meneruskan clientIp dan TIDAK
+  // memeriksa/mencatat sendiri (jatah tidak terhitung dua kali).
+  const otp = src("app/lib/tinulung-otp.js");
+  const req = otp.slice(otp.indexOf("export async function requestOtp"));
+  assert.ok(req.indexOf("checkOtpSendRateLimit") < req.indexOf("recordOtpSendAttempt"));
+  assert.ok(req.indexOf("recordOtpSendAttempt") < req.indexOf("sendOtp"));
+  for (const route of [
+    "app/api/tinulung/auth/otp/registration/request/route.js",
+    "app/api/tinulung/auth/otp/request/route.js",
+  ]) {
+    const s = src(route);
+    assert.ok(s.includes("clientIp(request)"), route);
+    assert.ok(!s.includes("recordOtpSendAttempt"), route);
+  }
 });
 
 // --- 12 + 15: offset/limit/total/penanda --------------------------

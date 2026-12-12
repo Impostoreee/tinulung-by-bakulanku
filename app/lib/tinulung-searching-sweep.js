@@ -49,6 +49,42 @@ export { SEARCHING_TIMEOUT_MINUTES };
 export const NO_DRIVER_CANCEL_REASON = "NO_DRIVER";
 export const NO_DRIVER_CANCEL_NOTE =
   "Tidak ada driver yang tersedia. Order dibatalkan otomatis; saldo dikembalikan penuh bila sudah dibayar.";
+
+// Kompensasi merchant T-Food (audit 11): order yang warungnya
+// sudah menerima/memasak/menyiapkan (ACCEPTED/PREPARING/READY)
+// lalu tidak dapat driver sampai batas 10 menit dibatalkan
+// seperti tidak-ada-driver biasa (refund pelanggan penuh), TAPI
+// merchant tidak dirugikan diam-diam: pembatalan dicatat untuk
+// kompensasi lewat penanda terstruktur di catatan state log
+// ([KOMPENSASI_MERCHANT:PENDING_REVIEW ...] — bisa dicari admin)
+// + notifikasi ke pemilik warung, dan hasil sweep membawa
+// merchant_compensation. TIDAK ada pembayaran kompensasi yang
+// dikarang di sini: nominal + pembayaran keputusan admin/Andrea,
+// bukan ledger otomatis. Keputusan murni supaya bisa diuji.
+export const MERCHANT_COMPENSATION_STATUSES = ["ACCEPTED", "PREPARING", "READY"];
+export function merchantCompensationPlan(order) {
+  if (
+    !order?.merchant_id ||
+    !MERCHANT_COMPENSATION_STATUSES.includes(order.merchant_status)
+  ) {
+    return null;
+  }
+  const foodTotal =
+    Number(order.merchant_food_total ?? order.merchant_net_amount ?? 0) || 0;
+  return {
+    merchant_id: order.merchant_id,
+    order_id: order.id,
+    merchant_status: order.merchant_status,
+    food_total: foodTotal,
+    status: "PENDING_REVIEW",
+    note:
+      `${NO_DRIVER_CANCEL_NOTE} Warung sudah ${order.merchant_status} ` +
+      `(makanan mungkin sudah dibuat) — dicatat untuk kompensasi merchant, ` +
+      `menunggu tinjauan admin; belum ada pembayaran kompensasi. ` +
+      `[KOMPENSASI_MERCHANT:PENDING_REVIEW merchant_id=${order.merchant_id} ` +
+      `merchant_status=${order.merchant_status} food_total=${foodTotal}]`,
+  };
+}
 // Jeda minimum antar sweep oportunistik per instance serverless.
 export const SEARCHING_SWEEP_THROTTLE_MS = 20_000;
 
@@ -170,16 +206,55 @@ export async function sweepSearchingOrders(
             )`,
           [order.id],
         );
+        const compensation = merchantCompensationPlan(order);
         const result = await cancelOrderInTx(
           client,
           order,
           { id: null, role: "SYSTEM" },
-          { cancelReason: NO_DRIVER_CANCEL_REASON, note: NO_DRIVER_CANCEL_NOTE },
+          {
+            cancelReason: NO_DRIVER_CANCEL_REASON,
+            note: compensation ? compensation.note : NO_DRIVER_CANCEL_NOTE,
+          },
         );
+        if (compensation) {
+          // Beri tahu pemilik warung (best-effort, savepoint
+          // sendiri): gagal notifikasi tidak boleh membatalkan
+          // pembatalan + refund yang sudah tercatat; catatan
+          // kompensasi utama ada di state log di atas.
+          await client.query("SAVEPOINT merchant_compensation_notify");
+          try {
+            await client.query(
+              `INSERT INTO tinulung_notifications (user_id, title, body, type, ref_id)
+               SELECT owner_user_id, $2, $3, 'MERCHANT_COMPENSATION', $4
+                 FROM tinulung_food_merchants
+                WHERE id = $1 AND owner_user_id IS NOT NULL`,
+              [
+                compensation.merchant_id,
+                "Order batal: tidak ada driver",
+                "Order yang sudah diterima warung dibatalkan otomatis karena tidak ada driver. Kerugian makanan dicatat untuk kompensasi dan menunggu tinjauan admin.",
+                order.id,
+              ],
+            );
+            await client.query("RELEASE SAVEPOINT merchant_compensation_notify");
+          } catch (notifyErr) {
+            await client
+              .query("ROLLBACK TO SAVEPOINT merchant_compensation_notify")
+              .catch(() => {});
+            await client
+              .query("RELEASE SAVEPOINT merchant_compensation_notify")
+              .catch(() => {});
+            console.error(
+              "[tinulung] notifikasi kompensasi merchant gagal untuk order",
+              order.id,
+              notifyErr.message,
+            );
+          }
+        }
         cancelled.push({
           order: result.order,
           refunded: result.refunded,
           promo_released: result.promo_released,
+          merchant_compensation: compensation,
         });
       } else {
         const offer = await offerNextCandidate(client, order);

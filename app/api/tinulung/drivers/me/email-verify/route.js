@@ -26,6 +26,7 @@ import {
   requestEmailVerificationCode,
   verifyEmailCode,
 } from "../../../../../lib/tinulung-email-verify.js";
+import { clientIp } from "../../../../../lib/tinulung-auth-rate-limit.js";
 
 const CODE_KEYS = {
   NO_EMAIL: "srv.email.no_email",
@@ -76,7 +77,7 @@ export async function POST(request) {
   const action = String(body.action ?? "").trim().toLowerCase();
   try {
     if (action === "request") {
-      const r = await requestEmailVerificationCode(driver.id);
+      const r = await requestEmailVerificationCode(driver.id, { ip: clientIp(request) });
       return ok({
         email: r.email,
         expires_in: r.expires_in,
