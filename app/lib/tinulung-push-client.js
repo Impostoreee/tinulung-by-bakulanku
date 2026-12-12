@@ -15,8 +15,15 @@
 //   4. pushManager.subscribe({ userVisibleOnly: true,
 //      applicationServerKey: kunci VAPID publik (base64url -> Uint8Array) }).
 //   5. POST /drivers/me/push/subscribe { endpoint, keys: { p256dh, auth } }.
-// Mematikan: pushManager.getSubscription() -> unsubscribe() +
-// POST /drivers/me/push/unsubscribe { endpoint }.
+// Mematikan: POST /drivers/me/push/unsubscribe { endpoint perangkat
+// ini } + pushManager unsubscribe — HANYA langganan perangkat ini,
+// langganan perangkat lain driver yang sama tidak disentuh.
+//
+// Status per perangkat (klaster A poin 5): getPushStatus mengirim
+// endpoint langganan browser INI (?endpoint=...) dan server menjawab
+// subscribed hanya bila endpoint itu terdaftar untuk akun ini —
+// bukan bila perangkat mana pun terdaftar. Tanpa langganan di browser
+// ini, status = belum aktif di perangkat ini walau HP lain aktif.
 import { apiFetch } from "./tinulung-api.js";
 
 export function pushSupported() {
@@ -55,10 +62,29 @@ function arrayBufferToBase64url(buffer) {
     .replace(/=+$/, "");
 }
 
+// Langganan push browser INI (null bila belum ada / tidak didukung).
+async function currentSubscription() {
+  if (!pushSupported()) return null;
+  try {
+    const registration =
+      (await navigator.serviceWorker.getRegistration()) ||
+      (await navigator.serviceWorker.getRegistration("/sw.js"));
+    if (!registration) return null;
+    return await registration.pushManager.getSubscription();
+  } catch {
+    return null;
+  }
+}
+
 export async function getPushStatus(base = "/drivers/me/push") {
-  const r = await apiFetch(`${base}/status`);
+  const subscription = await currentSubscription();
+  const endpoint = subscription?.endpoint || null;
+  const path = endpoint
+    ? `${base}/status?endpoint=${encodeURIComponent(endpoint)}`
+    : `${base}/status`;
+  const r = await apiFetch(path);
   if (!r.ok) throw new Error(r.error || "Gagal memeriksa status notifikasi.");
-  return r.data;
+  return { ...r.data, device_endpoint: endpoint };
 }
 
 export async function enablePush(base = "/drivers/me/push") {
@@ -66,7 +92,9 @@ export async function enablePush(base = "/drivers/me/push") {
   if (Notification.permission === "denied") throw new Error("denied");
   const status = await getPushStatus(base);
   if (!status.configured || !status.public_key) throw new Error("not-configured");
-  if (status.subscribed) return { already: true };
+  // Selalu daftarkan/segarkan langganan perangkat INI (upsert di
+  // server) — status aktif di perangkat lain tidak menghalangi, dan
+  // kunci langganan lama perangkat ini ikut diperbarui.
   const permission = await Notification.requestPermission();
   if (permission !== "granted") throw new Error("denied");
   const registration = await navigator.serviceWorker.register("/sw.js");
@@ -97,22 +125,19 @@ export async function enablePush(base = "/drivers/me/push") {
 
 export async function disablePush(base = "/drivers/me/push") {
   if (!pushSupported()) return { already: true };
-  const registration = await navigator.serviceWorker.getRegistration("/sw.js");
-  const subscription = registration
-    ? await registration.pushManager.getSubscription()
-    : null;
-  if (subscription) {
-    const endpoint = subscription.endpoint;
-    await subscription.unsubscribe().catch(() => {});
+  const subscription = await currentSubscription();
+  // Tidak ada langganan di browser ini = sudah nonaktif di perangkat
+  // ini. JANGAN kirim endpoint kosong: itu dulu menghapus langganan
+  // SEMUA perangkat driver ini.
+  if (!subscription) return { already: true };
+  const endpoint = subscription.endpoint;
+  try {
     await apiFetch(`${base}/unsubscribe`, {
       method: "POST",
       body: { endpoint },
-    }).catch(() => {});
-  } else {
-    await apiFetch(`${base}/unsubscribe`, {
-      method: "POST",
-      body: { endpoint: null },
-    }).catch(() => {});
+    });
+  } finally {
+    await subscription.unsubscribe().catch(() => {});
   }
   return { already: false };
 }
