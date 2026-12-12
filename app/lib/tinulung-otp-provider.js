@@ -219,3 +219,28 @@ export async function sendOtp({ phone, code }) {
   }
   return sendGatewayOtp({ phone, code }, cfg);
 }
+
+// Kirim teks WhatsApp polos (notifikasi kontak lama, audit 10) —
+// HANYA lewat gateway WhatsApp sendiri; template WhatsAppNow hanya
+// bisa mengirim kode OTP, bukan teks bebas, jadi jalur itu tidak
+// dipaksakan. Mengembalikan { ok, channel? , reason? } dan TIDAK
+// pernah mengklaim terkirim bila gateway belum diatur/gagal.
+export async function sendWhatsAppText({ phone, message }) {
+  if (otpProviderName() === "log") return { ok: true, channel: "log" };
+  const cfg = await getWaNowConfig();
+  if (!cfg || !(cfg.gatewayUrl && cfg.gatewayApiKey)) {
+    return { ok: false, reason: "WHATSAPP_TEXT_NOT_CONFIGURED" };
+  }
+  try {
+    const to = String(phone).replace(/\D/g, "");
+    const { res, body } = await fetchJson(`${cfg.gatewayUrl}/api/send.php`, {
+      method: "POST",
+      headers: { "X-API-Key": cfg.gatewayApiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ to, message }),
+    });
+    if (res.ok && body?.ok) return { ok: true, channel: "whatsapp" };
+    return { ok: false, reason: body?.error || body?.message || `HTTP ${res.status}` };
+  } catch (err) {
+    return { ok: false, reason: err.message };
+  }
+}

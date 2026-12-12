@@ -8,7 +8,8 @@
 // dengan konfirmasi, dan tidak boleh sama dengan kata sandi lama.
 // Kata sandi disimpan sebagai hash scrypt di tinulung_users
 // (password_hash — kolom yang sama dengan akun pelanggan); TIDAK ada
-// kolom kata sandi di tinulung_drivers. Sesi aktif tidak dicabut.
+// kolom kata sandi di tinulung_drivers. Sesi LAIN dicabut sesudah
+// ganti kata sandi (audit 10); sesi sekarang tetap hidup.
 import {
   ok,
   fail,
@@ -17,7 +18,7 @@ import {
 } from "../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
-import { getDriver } from "../../../../../lib/tinulung-auth.js";
+import { getDriver, getSession } from "../../../../../lib/tinulung-auth.js";
 import { setDriverPassword } from "../../../../../lib/tinulung-driver-profile.js";
 
 const CODE_KEYS = {
@@ -43,7 +44,9 @@ export async function POST(request) {
   if (!driver) return fail(serverErr(lang, "srv.auth.unauthorized"), 401, "UNAUTHORIZED");
   const body = await readJson(request);
   try {
+    const session = await getSession(request).catch(() => null);
     const r = await setDriverPassword(driver.id, {
+      currentSessionId: session?.session?.id ?? null,
       currentPassword: body.current_password,
       otpCode: body.otp_code,
       password: body.password,
@@ -52,6 +55,9 @@ export async function POST(request) {
     return ok({
       password_set: r.password_set,
       had_password: r.had_password,
+      sessions_revoked: r.sessions_revoked ?? 0,
+      old_contact_notified: r.old_contact_notified ?? false,
+      notification_channels: r.notification_channels ?? [],
       message: serverErr(lang, "srv.driver.password_saved"),
     });
   } catch (err) {

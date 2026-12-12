@@ -33,6 +33,7 @@ import {
   orderAppFee,
 } from "../../../../../lib/tinulung-helpers.js";
 import { getCommissionPercent, resolveServiceKey } from "../../../../../lib/tinulung-fare.js";
+import { DOC_EXPIRY_ELIGIBLE_SQL } from "../../../../../lib/tinulung-doc-expiry.js";
 import {
   commissionDueForOrder,
   driverBalanceGate,
@@ -110,14 +111,14 @@ export async function POST(request, context) {
         const serviceKey = resolveServiceKey(order.service_type, order.variant);
         const docsRes = await client.query(
           `SELECT COUNT(*)::int AS ok_count FROM (
-             SELECT DISTINCT ON (doc_type) doc_type, status, expires_at
+             SELECT DISTINCT ON (doc_type) doc_type, status, expires_at, expiry_grace_until
                FROM tinulung_driver_documents
               WHERE driver_id = $1
               ORDER BY doc_type, created_at DESC
            ) latest
            WHERE latest.doc_type = ANY ($2::text[])
              AND latest.status = 'APPROVED'
-             AND (latest.expires_at IS NULL OR latest.expires_at > now())`,
+             AND ${DOC_EXPIRY_ELIGIBLE_SQL}`,
           [auth.driver.id, REQUIRED_DRIVER_DOCS],
         );
         const tripRes = await client.query(

@@ -3,15 +3,17 @@
 //          semua baris + status TERBARU per jenis + alasan penolakan bila
 //          ada. Sebelumnya TIDAK ADA endpoint ini (driver tidak bisa
 //          melihat status verifikasinya sendiri).
-//   POST — unggah dokumen. Dua bentuk:
-//     (a) multipart/form-data { doc_type, file, expires_at? } — JALUR
-//         UTAMA: file biner (JPG/PNG/WebP/PDF, maks 5 MB) disimpan di
-//         Postgres (backend 'db', lihat app/lib/tinulung-doc-storage.js).
-//         Bukan tautan, bukan localStorage.
-//     (b) JSON { doc_type, file_url, expires_at? } — KOMPAT LAMA untuk
-//         dokumen era tautan eksternal; tetap diterima tapi ditandai
-//         storage_backend 'external' dan halaman driver tidak lagi
-//         memakainya.
+//   POST — unggah dokumen:
+//     (a) multipart/form-data { doc_type, file, expires_at } — SATU-
+//         SATUNYA jalur driver: file biner (JPG/PNG/WebP/PDF, maks
+//         5 MB) disimpan di Postgres (backend 'db'). SIM/STNK WAJIB
+//         expires_at (tanggal kedaluwarsa, tidak boleh lampau; audit
+//         11) — tanpa tanggal / tanggal lampau ditolak 400.
+//     (b) JSON { doc_type, file_url } DIMATIKAN untuk driver (audit
+//         12): tautan eksternal tidak bisa diverifikasi isinya dan
+//         bisa menunjuk file apa pun. Hanya admin yang masih bisa
+//         memakainya; baris lama 'external' tetap bisa DILIHAT admin
+//         (GET di sini + /admin/drivers/[id]/documents + route /file).
 //   Status awal PENDING — admin yang menyetujui/menolak PER DOKUMEN
 //   (POST /admin/drivers/[id]/documents/[docId]/review). Upload ulang
 //   dokumen yang ditolak membuat baris baru; status driver keseluruhan
@@ -24,6 +26,7 @@ import { serverErr, serverErrForMessage } from "../../../../../lib/i18n/server-e
 import { DOC_TYPES } from "../../../../../lib/tinulung-helpers.js";
 import { getSessionUser } from "../../../../../lib/tinulung-auth.js";
 import { query, withTransaction } from "../../../../../lib/tinulung-db.js";
+import { validateDocExpiry } from "../../../../../lib/tinulung-doc-expiry.js";
 import {
   validateDocumentFile,
   saveDocumentFile,
@@ -38,8 +41,8 @@ async function authorize(request, id, lang) {
   // sesi dua kali berurutan di setiap muatan Dokumen (skeleton ±3
   // detik kunjungan pertama, video 12 Des 2026 putaran 3).
   const user = await getSessionUser(request);
-  if (user && user.role === "ADMIN") return { ok: true };
-  if (user && user.role === "DRIVER" && user.driver_id === id) return { ok: true };
+  if (user && user.role === "ADMIN") return { ok: true, role: "ADMIN" };
+  if (user && user.role === "DRIVER" && user.driver_id === id) return { ok: true, role: "DRIVER" };
   return { ok: false };
 }
 
@@ -60,7 +63,7 @@ export async function GET(request, context) {
       ),
       query(
         `SELECT id, driver_id, doc_type, file_url, status, reviewed_by,
-                reviewed_at, expires_at, created_at, updated_at,
+                reviewed_at, expires_at, expiry_grace_until, created_at, updated_at,
                 rejection_reason, file_name, mime_type, file_size_bytes,
                 storage_backend
            FROM tinulung_driver_documents
@@ -132,13 +135,17 @@ export async function POST(request, context) {
         sizeBytes: file.size,
       });
       if (!preCheck.ok) return fail(serverErrForMessage(lang, preCheck.error), 400, "INVALID_FILE");
-      let expiresAt = null;
-      const expiresRaw = form.get("expires_at");
-      if (expiresRaw) {
-        const d = new Date(String(expiresRaw));
-        if (Number.isNaN(d.getTime())) return fail(serverErr(lang, "srv.driver.expires_invalid"), 400, "INVALID_DATE");
-        expiresAt = d.toISOString();
+      const expiry = validateDocExpiry(docType, form.get("expires_at"));
+      if (!expiry.ok) {
+        const key =
+          expiry.code === "EXPIRY_REQUIRED"
+            ? "srv.driver.expires_required"
+            : expiry.code === "EXPIRY_PAST"
+              ? "srv.driver.expires_past"
+              : "srv.driver.expires_invalid";
+        return fail(serverErr(lang, key), 400, expiry.code);
       }
+      const expiresAt = expiry.expiresAt;
       // Isi file WAJIB cocok klaim (magic bytes) — audit 12 Des 2026:
       // validator dulu dipanggil tanpa buffer sehingga HTML/SVG yang
       // diganti nama .jpg lolos. Metadata EXIF (GPS) dibuang, nama
@@ -181,7 +188,10 @@ export async function POST(request, context) {
       );
     }
 
-    // ---- (b) Metadata + tautan eksternal — kompat lama ----
+    // ---- (b) Metadata + tautan eksternal — DIMATIKAN untuk driver ----
+    if (authz.role !== "ADMIN") {
+      return fail(serverErr(lang, "srv.driver.doc_file_upload_required"), 400, "DOC_FILE_UPLOAD_REQUIRED");
+    }
     const body = await readJson(request);
     const docType = String(body.doc_type ?? "").trim().toUpperCase();
     if (!DOC_TYPES.includes(docType)) {
@@ -190,12 +200,17 @@ export async function POST(request, context) {
     if (!body.file_url || typeof body.file_url !== "string") {
       return fail(serverErr(lang, "srv.driver.file_url_required"), 400, "INVALID_BODY");
     }
-    let expiresAt = null;
-    if (body.expires_at) {
-      const d = new Date(body.expires_at);
-      if (Number.isNaN(d.getTime())) return fail(serverErr(lang, "srv.driver.expires_invalid"), 400, "INVALID_DATE");
-      expiresAt = d.toISOString();
+    const expiry = validateDocExpiry(docType, body.expires_at);
+    if (!expiry.ok) {
+      const key =
+        expiry.code === "EXPIRY_REQUIRED"
+          ? "srv.driver.expires_required"
+          : expiry.code === "EXPIRY_PAST"
+            ? "srv.driver.expires_past"
+            : "srv.driver.expires_invalid";
+      return fail(serverErr(lang, key), 400, expiry.code);
     }
+    const expiresAt = expiry.expiresAt;
     const document = await withTransaction(async (client) => {
       const { rows } = await client.query(
         `INSERT INTO tinulung_driver_documents

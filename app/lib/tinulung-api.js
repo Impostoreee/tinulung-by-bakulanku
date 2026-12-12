@@ -33,9 +33,10 @@
 //     vehicle_brand, vehicle_plate } -> { driver }
 //   GET  /drivers?id= — profil driver sendiri
 //   GET+POST /drivers/[id]/documents — GET status dokumen sendiri
-//     (terbaru per jenis + alasan penolakan); POST upload file LANGSUNG
-//     (multipart JPG/PNG/WebP/PDF maks 5 MB, tersimpan di Postgres)
-//     atau metadata JSON { doc_type, file_url } (kompat lama).
+//     (terbaru per jenis + alasan penolakan + masa berlaku); POST
+//     upload file LANGSUNG saja (multipart JPG/PNG/WebP/PDF maks 5 MB,
+//     tersimpan di Postgres; SIM/STNK wajib expires_at tidak lampau).
+//     JSON { doc_type, file_url } dimatikan untuk driver (audit 12).
 //   GET  /drivers/[id]/documents/[docId]/file — unduh file (driver
 //     pemilik / admin saja; bukan URL publik).
 //   GET  /drivers/me/earnings — pendapatan driver dari ledger
@@ -168,6 +169,15 @@ export const TRACK_POLL_MS = 10000;
 // Cookie sesi dikirim otomatis (credentials: "include"). Bila access
 // token habis (401), coba refresh sekali lalu ulangi permintaan.
 export const API_DEFAULT_TIMEOUT_MS = 30000;
+// Body non-GET selalu membawa sinyal perangkat (anti fake-order).
+// Server yang memvalidasi field ketat WAJIB mengizinkan-mengabaikan
+// device_id/device_fingerprint (audit 3: PATCH profil driver dulu
+// menolak ganti email/nomor dari UI karena field ini). Murni supaya
+// kontrak klien-server ini bisa diuji node.
+export function buildApiBody(method, body, signals = {}) {
+  if (body == null) return null;
+  return method === "GET" ? body : { ...signals, ...body };
+}
 async function apiFetchRaw(path, { method = "GET", body = null, pin = null, headers = {}, timeoutMs = API_DEFAULT_TIMEOUT_MS } = {}) {
   // pin: parameter lama (kompat AdminPinGate & halaman /admin) — PIN admin
   // kini ditukar sesi lewat POST /auth/admin; nilainya TIDAK lagi dikirim.
@@ -204,7 +214,7 @@ async function apiFetchRaw(path, { method = "GET", body = null, pin = null, head
         method,
         credentials: "include",
         headers: { "Content-Type": "application/json", ...headers },
-        body: body == null ? null : JSON.stringify(method === "GET" ? body : { ...getDeviceSignals(), ...body }),
+        body: body == null ? null : JSON.stringify(buildApiBody(method, body, getDeviceSignals())),
       }, true);
       return { res, raw, error: null };
     } catch (err) {

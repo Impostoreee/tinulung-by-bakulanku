@@ -258,6 +258,7 @@ export function serializeDriverDocument(row, { driverId = null } = {}) {
     reviewed_by: row.reviewed_by ?? null,
     reviewed_at: row.reviewed_at ?? null,
     expires_at: row.expires_at ?? null,
+    expiry_grace_until: row.expiry_grace_until ?? null,
     created_at: row.created_at ?? null,
     updated_at: row.updated_at ?? null,
   };

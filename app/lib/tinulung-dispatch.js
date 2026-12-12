@@ -1,6 +1,7 @@
 // Logika dispatch Tinulung (pola Kawai0511, implementasi nyata di Postgres).
 // - Kelayakan ketat: driver APPROVED, dokumen KTP+SIM+STNK+FOTO_KENDARAAN+FOTO_WAJAH
-//   semuanya APPROVED dan belum kedaluwarsa.
+//   semuanya APPROVED dan belum kedaluwarsa (SIM/STNK wajib tanggal;
+//   dokumen lama tanpa tanggal hanya selama masa tenggang migrasi 052).
 //   semua APPROVED & belum kedaluwarsa, kendaraan aktif, is_online,
 //   GPS FRESH (last_location_at < 45 detik — selaras heartbeat ONLINE
 //   10 detik, lihat tinulung-driver-presence.js), tidak ada order aktif.
@@ -32,6 +33,7 @@ import {
   REQUIRED_DRIVER_DOCS,
 } from "./tinulung-accept-eligibility.js";
 import { GPS_FRESH_SECONDS, AUTO_OFFLINE_SECONDS } from "./tinulung-driver-presence.js";
+import { DOC_EXPIRY_ELIGIBLE_SQL } from "./tinulung-doc-expiry.js";
 
 export const OFFER_TIMEOUT_SECONDS = 30;
 // Batas pencarian driver: order SEARCHING yang bisa di-dispatch
@@ -169,14 +171,14 @@ async function findEligibleDrivers(client, orderId, serviceKey) {
         )
         AND (
           SELECT COUNT(*) FROM (
-            SELECT DISTINCT ON (doc_type) doc_type, status, expires_at
+            SELECT DISTINCT ON (doc_type) doc_type, status, expires_at, expiry_grace_until
               FROM tinulung_driver_documents
              WHERE driver_id = d.id
              ORDER BY doc_type, created_at DESC
           ) latest
           WHERE latest.doc_type = ANY ($3::text[])
             AND latest.status = 'APPROVED'
-            AND (latest.expires_at IS NULL OR latest.expires_at > now())
+            AND ${DOC_EXPIRY_ELIGIBLE_SQL}
         ) = $4`,
     [orderId, comfortOnly, REQUIRED_DOCS, REQUIRED_DOCS.length, vehicleTypes, xlOnly],
   );

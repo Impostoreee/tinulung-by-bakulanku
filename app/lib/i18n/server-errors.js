@@ -330,7 +330,15 @@ export const serverErrorDict = {
     "srv.driver.file_url_required":
       "file_url wajib diisi (URL file yang sudah diunggah).",
     "srv.driver.expires_invalid":
-      "expires_at tidak valid (format ISO).",
+      "Tanggal kedaluwarsa tidak valid — isi tanggal yang benar.",
+    "srv.driver.expires_required":
+      "Masa berlaku SIM/STNK wajib diisi — masukkan tanggal kedaluwarsanya.",
+    "srv.driver.expires_past":
+      "Masa berlaku sudah lewat — dokumen yang kedaluwarsa tidak bisa dipakai, unggah dokumen yang masih berlaku.",
+    "srv.driver.doc_file_upload_required":
+      "Unggah file dokumennya langsung — tautan file eksternal tidak lagi diterima.",
+    "srv.driver.old_phone_proof_required":
+      "Buktikan nomor lama dulu: masukkan kode verifikasi yang dikirim ke nomor HP lama, atau kata sandi akun.",
     "srv.driver.doc_saved_note":
       "Dokumen tersimpan di server dengan status PENDING, menunggu persetujuan admin.",
     "srv.driver.doc_received_note":
@@ -1153,7 +1161,15 @@ export const serverErrorDict = {
     "srv.driver.file_too_big": "File is too large (max 5 MB).",
     "srv.driver.file_url_required":
       "file_url is required (URL of the already-uploaded file).",
-    "srv.driver.expires_invalid": "expires_at is not valid (ISO format).",
+    "srv.driver.expires_invalid": "The expiry date is not valid — enter a correct date.",
+    "srv.driver.expires_required":
+      "SIM/STNK expiry is required — enter the expiry date.",
+    "srv.driver.expires_past":
+      "That expiry date has passed — an expired document cannot be used, upload a valid one.",
+    "srv.driver.doc_file_upload_required":
+      "Upload the document file directly — external file links are no longer accepted.",
+    "srv.driver.old_phone_proof_required":
+      "Prove the old number first: enter the verification code sent to your old phone number, or your account password.",
     "srv.driver.doc_saved_note":
       "Document saved on the server with status PENDING, waiting for admin approval.",
     "srv.driver.doc_received_note":

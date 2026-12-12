@@ -47,6 +47,7 @@ import {
 import { resolveDriverSession } from "../../lib/tinulung-driver-session";
 import { buildDriverSnapshot, readDriverSnapshot, writeDriverSnapshot } from "../../lib/tinulung-driver-snapshot";
 import { prepareUploadFile, postMultipart } from "../../lib/tinulung-upload-client";
+import { docRequiresExpiry, docExpiryState } from "../../lib/tinulung-doc-expiry";
 
 // Sudut arah (bearing) dari dua titik GPS, derajat 0–359,9 (0 = utara).
 // Dipakai supaya pin driver di peta pelanggan berputar mengikuti arah
@@ -898,6 +899,10 @@ function DriverDashboardInner() {
   const [editPhoneSent, setEditPhoneSent] = useState(false);
   const [editPhoneMsg, setEditPhoneMsg] = useState("");
   const [editPhoneBusy, setEditPhoneBusy] = useState(false);
+  // Bukti nomor lama (audit 10): kode ke nomor lama ATAU kata sandi akun.
+  const [editPhoneOldCode, setEditPhoneOldCode] = useState("");
+  const [editPhoneOldSent, setEditPhoneOldSent] = useState(false);
+  const [editPhonePassword, setEditPhonePassword] = useState("");
   const [editOldPw, setEditOldPw] = useState("");
   const [editNewPw, setEditNewPw] = useState("");
   const [editNewPwConfirm, setEditNewPwConfirm] = useState("");
@@ -1691,6 +1696,9 @@ function DriverDashboardInner() {
     setEditPhoneCode("");
     setEditPhoneSent(false);
     setEditPhoneMsg("");
+    setEditPhoneOldCode("");
+    setEditPhoneOldSent(false);
+    setEditPhonePassword("");
     setEditOldPw("");
     setEditNewPw("");
     setEditNewPwConfirm("");
@@ -1698,6 +1706,13 @@ function DriverDashboardInner() {
     setEditPwSent(false);
     setEditPwMsg("");
     setAccountView("edit");
+  }
+  // Pesan jujur sesudah ganti nomor/email/kata sandi (audit 10):
+  // sesi lain dicabut server; notifikasi kontak lama bisa gagal.
+  function oldContactNote(data) {
+    return data?.old_contact_notified
+      ? ` ${td("drv.account.oldContactNotified")}`
+      : ` ${td("drv.account.oldContactNotifyFailed")}`;
   }
   function editFail(error) {
     return error === "unavailable"
@@ -1738,7 +1753,7 @@ function DriverDashboardInner() {
     if (r.ok) {
       const d = r.data?.driver || {};
       setProfile((p) => ({ ...(p || {}), email: d.email ?? editEmail.trim() }));
-      setEditEmailMsg(td("drv.account.emailSaved"));
+      setEditEmailMsg(td("drv.account.emailSaved") + oldContactNote(r.data));
       setEditEmailSent(false);
       setEditEmailCode("");
       // Email baru belum terbukti milik driver — tampilkan kotak
@@ -1813,6 +1828,23 @@ function DriverDashboardInner() {
       setEditPhoneMsg(editFail(r.error));
     }
   }
+  async function requestEditPhoneOldCode() {
+    if (!driver?.id || editPhoneBusy) return;
+    setEditPhoneBusy(true);
+    setEditPhoneMsg("");
+    const r = await apiFetch("/drivers/me/phone-otp", {
+      method: "POST",
+      headers: driverHeaders(),
+      body: { target: "old" },
+    });
+    setEditPhoneBusy(false);
+    if (r.ok) {
+      setEditPhoneOldSent(true);
+      setEditPhoneMsg(td("drv.account.codeSent"));
+    } else {
+      setEditPhoneMsg(editFail(r.error));
+    }
+  }
   async function saveEditPhone(e) {
     e.preventDefault();
     if (!driver?.id || editPhoneBusy) return;
@@ -1824,6 +1856,8 @@ function DriverDashboardInner() {
       body: {
         phone: editPhone.trim(),
         phone_otp_code: editPhoneCode.replace(/\D/g, ""),
+        phone_old_otp_code: editPhoneOldCode.replace(/\D/g, "") || undefined,
+        current_password: editPhonePassword || undefined,
       },
     });
     setEditPhoneBusy(false);
@@ -1833,9 +1867,12 @@ function DriverDashboardInner() {
       setProfile((p) => ({ ...(p || {}), phone: newPhone }));
       const s = getDriverSession();
       if (s) setDriverSession({ ...s, phone: newPhone });
-      setEditPhoneMsg(td("drv.account.phoneSaved"));
+      setEditPhoneMsg(td("drv.account.phoneSaved") + oldContactNote(r.data));
       setEditPhoneSent(false);
       setEditPhoneCode("");
+      setEditPhoneOldCode("");
+      setEditPhoneOldSent(false);
+      setEditPhonePassword("");
       setEditPhone("");
     } else {
       setEditPhoneMsg(editFail(r.error));
@@ -1874,7 +1911,7 @@ function DriverDashboardInner() {
     });
     setEditPwBusy(false);
     if (r.ok) {
-      setEditPwMsg(td("drv.account.passwordSaved"));
+      setEditPwMsg(td("drv.account.passwordSaved") + oldContactNote(r.data));
       setEditOldPw("");
       setEditNewPw("");
       setEditNewPwConfirm("");
@@ -2646,8 +2683,11 @@ function DriverDashboardInner() {
                 {editPhoneSent && (
                   <div className="field"><label>{td("drv.account.codeLabel")}</label><input value={editPhoneCode} onChange={(e) => setEditPhoneCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" placeholder="123456" /><small style={{ color: "#5b6b8c" }}>{td("drv.account.phoneCodeHint")}</small></div>
                 )}
+                <div className="field"><label>{td("drv.account.phoneOldCodeLabel")}</label><input value={editPhoneOldCode} onChange={(e) => setEditPhoneOldCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" placeholder="123456" /><small style={{ color: "#5b6b8c" }}>{td("drv.account.phoneOldCodeHint")}</small></div>
+                <div className="field"><label>{td("drv.account.phonePasswordLabel")}</label><input type="password" value={editPhonePassword} onChange={(e) => setEditPhonePassword(e.target.value)} autoComplete="current-password" /></div>
                 <p style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
                   <button type="button" className="btn btn-ghost" onClick={requestEditPhoneCode} disabled={editPhoneBusy}>{editPhoneBusy ? td("drv.account.sending") : td("drv.account.phoneSendCode")}</button>
+                  <button type="button" className="btn btn-ghost" onClick={requestEditPhoneOldCode} disabled={editPhoneBusy}>{editPhoneBusy ? td("drv.account.sending") : td("drv.account.phoneOldSendCode")}</button>
                   <button className="btn" type="submit" disabled={editPhoneBusy}>{editPhoneBusy ? td("drv.account.saving") : td("drv.account.phoneSave")}</button>
                 </p>
                 {editPhoneMsg && <p style={{ margin: "0.5rem 0 0" }}>{editPhoneMsg}</p>}
@@ -2729,6 +2769,18 @@ function DriverDashboardInner() {
                     </span>
                   </div>
                 );
+              })}
+              {DRIVER_DOC_TYPES.filter((t) => docRequiresExpiry(t.id)).map((t) => {
+                const doc = docsLatest[t.id];
+                if (!doc) return null;
+                const label = lang === "en" && t.label_en ? t.label_en : t.label;
+                const ex = docExpiryState(doc);
+                const fmt = (d) => d ? new Date(`${d}T00:00:00+07:00`).toLocaleDateString(lang === "en" ? "en-US" : "id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }) : "—";
+                if (ex.state === "expired") return <p className="sheet-hint" role="alert" key={`ex-${t.id}`}>{td("drv.docs.expiredOn", { type: label, date: fmt(ex.expiresAt) })}</p>;
+                if (ex.state === "expiring") return <p className="sheet-hint" role="status" key={`ex-${t.id}`}>{td("drv.docs.expiringSoon", { type: label, days: ex.daysLeft, date: fmt(ex.expiresAt) })}</p>;
+                if (ex.state === "missing") return <p className="sheet-hint" role="status" key={`ex-${t.id}`}>{td("drv.docs.expiryMissing", { type: label, date: fmt(ex.graceUntil) })}</p>;
+                if (ex.state === "missing_expired") return <p className="sheet-hint" role="alert" key={`ex-${t.id}`}>{td("drv.docs.expiryMissingNoGrace", { type: label })}</p>;
+                return null;
               })}
             </>
           ) : accountView === "invite" ? (
