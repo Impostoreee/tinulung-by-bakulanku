@@ -10,13 +10,13 @@
 //   - Rate limit: maks 5x minta kode per jam per nomor; maks 10x
 //     verifikasi gagal per jam per nomor (dihitung dari SUM(attempts)).
 //   - Batas IP kirim (temuan audit 9): SEMUA purpose berbagi ember
-//     'otp-send' yang sama dengan pendaftaran — 30 permintaan kirim
+//     'otp-send' yang sama dengan pendaftaran — 5 permintaan kirim
 //     per jam per IP (hash IP, tabel tinulung_auth_rate_limits),
 //     lalu kunci 60 menit. Sebelumnya hanya REGISTRATION yang
 //     berbatas IP; LOGIN/PASSWORD_RESET/PHONE_CHANGE/EMAIL_CHANGE
 //     bisa diputar banyak nomor dari satu IP untuk membanjiri
-//     WhatsApp nomor orang lain. Ambang 30 longgar untuk IP NAT
-//     bersama (operator seluler), percobaan selama terkunci tidak
+//     WhatsApp nomor orang lain. Ambang 5 per keputusan pemilik
+//     (12 Des 2026 19:45 WIB), percobaan selama terkunci tidak
 //     dicatat jadi kunci tidak diperpanjang serangan, dan pesan
 //     429-nya jujur (RATE_LIMITED + Retry-After). Route WAJIB
 //     meneruskan ip klien (clientIp); tanpa ip dipakai ember

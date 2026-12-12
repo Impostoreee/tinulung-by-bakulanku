@@ -4,7 +4,7 @@
 // 6  Balapan dua debit Saldo pelanggan bersamaan tidak minus
 //    (fake ledger + mutex advisory; jendela balapan dibuka dengan
 //    jeda baca saldo — tanpa kunci bersama kedua debit lolos).
-// 9  Batas IP kirim OTP semua purpose (kebijakan 30/jam/IP +
+// 9  Batas IP kirim OTP semua purpose (kebijakan 5/jam/IP +
 //    struktur rute meneruskan IP ke requestOtp terpusat).
 // 10 Dispatch hanya pihak berhak; driver lain ditolak.
 // 11 Cancel driver = requeue SEARCHING + tawaran driver lain,
@@ -136,13 +136,13 @@ cek("6: admin PAID kunci sebelum cek saldo, kurang = 409 INSUFFICIENT",
 cek("9: purpose OTP lengkap", otp.OTP_PURPOSES,
   ["LOGIN", "PASSWORD_RESET", "PHONE_CHANGE", "EMAIL_CHANGE", "REGISTRATION"]);
 const otpPolicy = rateLimit.RATE_LIMIT_POLICIES["otp-send"];
-cek("9: kebijakan otp-send 30/jam/IP -> kunci 60 menit",
-  [otpPolicy.ip.threshold, rateLimit.lockMinutesFor(29, otpPolicy.ip),
-   rateLimit.lockMinutesFor(30, otpPolicy.ip)],
-  [30, 0, 60]);
+cek("9: kebijakan otp-send 5/jam/IP -> permintaan ke-6 ditolak (kunci 60 menit)",
+  [otpPolicy.ip.threshold, rateLimit.lockMinutesFor(4, otpPolicy.ip),
+   rateLimit.lockMinutesFor(5, otpPolicy.ip)],
+  [5, 0, 60]);
 const emailPolicy = rateLimit.RATE_LIMIT_POLICIES["email-code-send"];
-cek("9: kebijakan email-code-send 30/jam/IP (ember terpisah)",
-  [emailPolicy.ip.threshold, rateLimit.lockMinutesFor(30, emailPolicy.ip)], [30, 60]);
+cek("9: kebijakan email-code-send 5/jam/IP (ember terpisah)",
+  [emailPolicy.ip.threshold, rateLimit.lockMinutesFor(5, emailPolicy.ip)], [5, 60]);
 // IP klien dari header platform; x-forwarded-for entri terakhir.
 const req = (headers) => ({ headers: new Headers(headers) });
 cek("9: clientIp utamakan x-vercel-forwarded-for",

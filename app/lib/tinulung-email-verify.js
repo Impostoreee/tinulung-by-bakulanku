@@ -77,7 +77,7 @@ export async function getEmailVerificationStatus(driverId) {
 // Mengembalikan { email, expires_in } — TIDAK PERNAH mengembalikan kode.
 export async function requestEmailVerificationCode(driverId, { ip = null } = {}) {
   // Batas IP kirim kode email (audit 9, ember 'email-code-send'
-  // 30/jam/IP bersama reset email pelanggan).
+  // 5/jam/IP bersama reset email pelanggan).
   const ipLimited = await checkEmailCodeSendRateLimit({ ip });
   if (ipLimited) {
     const err = emailError(

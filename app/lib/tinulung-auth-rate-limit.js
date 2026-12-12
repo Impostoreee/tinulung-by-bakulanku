@@ -44,7 +44,7 @@ import { serverErr } from "./i18n/server-errors.js";
 //              (ambang IP longgar: banyak pelanggan sah berbagi IP
 //              NAT operator seluler).
 //   admin-pin: IP saja, 5 gagal -> kunci 5,10,20,40, maks 60 menit.
-//   otp-send : IP saja, 30 permintaan kirim kode OTP (SEMUA
+//   otp-send : IP saja, 5 permintaan kirim kode OTP (SEMUA
 //              purpose: login, pendaftaran, reset, ganti nomor/
 //              email — audit 9; sebelumnya hanya pendaftaran)
 //              dalam jendela luruh 60 menit -> kunci 60 menit.
@@ -52,8 +52,9 @@ import { serverErr } from "./i18n/server-errors.js";
 //              purpose tidak menggandakan jatah IP. Batas per
 //              nomor di tinulung-otp.js (5/jam + cooldown) tidak
 //              menghentikan satu IP memutar banyak nomor untuk
-//              membanjiri WhatsApp nomor orang lain; ambang 30
-//              longgar untuk IP NAT bersama, dan percobaan selama
+//              membanjiri WhatsApp nomor orang lain; ambang 5
+//              per keputusan pemilik (12 Des 2026 19:45 WIB),
+//              dan percobaan selama
 //              terkunci tidak dicatat sehingga kunci tidak pernah
 //              diperpanjang serangan. Tabel + hash kunci sama,
 //              tanpa migrasi baru (scope teks bebas).
@@ -70,15 +71,15 @@ export const RATE_LIMIT_POLICIES = {
   },
   "otp-send": {
     account: null,
-    ip: { threshold: 30, baseMinutes: 60, capMinutes: 60 },
+    ip: { threshold: 5, baseMinutes: 60, capMinutes: 60 },
     decayMinutes: 60,
   },
   // Kode via EMAIL (reset pelanggan + verifikasi driver, audit 9):
   // ember terpisah dari otp-send supaya banjir email tidak
-  // mengunci OTP WhatsApp (dan sebaliknya); ambang sama 30/jam/IP.
+  // mengunci OTP WhatsApp (dan sebaliknya); ambang sama 5/jam/IP.
   "email-code-send": {
     account: null,
-    ip: { threshold: 30, baseMinutes: 60, capMinutes: 60 },
+    ip: { threshold: 5, baseMinutes: 60, capMinutes: 60 },
     decayMinutes: 60,
   },
 };
