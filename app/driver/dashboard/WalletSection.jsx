@@ -7,6 +7,7 @@ import {
   isAmountFormatError,
 } from "../../lib/tinulung-rupiah-amount";
 import { createTopupAttempt } from "../../lib/tinulung-topup-attempt";
+import { driverCanTopup } from "../../lib/tinulung-driver-payout-account";
 import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
 
@@ -23,6 +24,9 @@ import { driverDict } from "../../lib/i18n/driver";
 // POST /drivers/me/deposit-topup {amount, idempotency_key} dari
 // saldo akun yang sama, masuk ke Saldo; top up QRIS menyusul.
 // Umpan balik lewat bubble toast dashboard (onNotify).
+// Top up hanya driver APPROVED (poin 3): status dikenal bukan
+// APPROVED -> panel menampilkan catatan jujur dan form mati;
+// server menegakkan aturan yang sama (403 DRIVER_NOT_APPROVED).
 const TOPUP_PRESETS = [10000, 25000, 50000, 100000];
 const TOPUP_MIN = 10000;
 const TOPUP_MAX = 10000000;
@@ -135,7 +139,7 @@ export default function WalletSection({ earnings = null, onTopUp = null, onPayou
 // akun, label NOMINAL TOP UP (RP), input + chip preset, keterangan
 // minimal + pesan merah bila di bawah minimal (tombol mati),
 // tombol pill gradasi "Top up dari Saldo".
-export function TopUpPanel({ earnings = null, onBack = null, onNotify = null, onChanged = null }) {
+export function TopUpPanel({ earnings = null, driverStatus = null, onBack = null, onNotify = null, onChanged = null }) {
   const td = useTd();
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
@@ -166,7 +170,12 @@ export function TopUpPanel({ earnings = null, onBack = null, onNotify = null, on
   const aboveMax = parsed.ok && value > TOPUP_MAX;
   const insufficient =
     accountBalance != null && parsed.ok && value > 0 && value > accountBalance;
+  // Status belum dikenal (null/kosong, data belum termuat): jangan
+  // memblokir palsu — server yang memutuskan. Status dikenal bukan
+  // APPROVED: top up mati dengan catatan jujur.
+  const topupBlocked = Boolean(driverStatus) && !driverCanTopup(driverStatus);
   const canSubmit =
+    !topupBlocked &&
     parsed.ok && value >= TOPUP_MIN && !aboveMax && !insufficient && !busy;
 
   async function submitTopUp() {
@@ -237,6 +246,9 @@ export function TopUpPanel({ earnings = null, onBack = null, onNotify = null, on
       </header>
       <div className="drv2-subscreen-body">
         <p className="drv2-topup-lead">{td("drv.topup.lead")}</p>
+        {topupBlocked && (
+          <p className="drv2-pay-msg">{td("drv.topup.notApproved")}</p>
+        )}
         <div className="drv2-topup-source">
           <span className="drv2-pocket-icon is-wallet" aria-hidden="true">
             <CardIcon />
@@ -257,7 +269,7 @@ export function TopUpPanel({ earnings = null, onBack = null, onNotify = null, on
             inputMode="numeric"
             autoComplete="off"
             aria-invalid={formatError || undefined}
-            disabled={busy}
+            disabled={busy || topupBlocked}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             placeholder={td("drv.topup.amountPh")}
@@ -270,7 +282,7 @@ export function TopUpPanel({ earnings = null, onBack = null, onNotify = null, on
               type="button"
               className={"drv2-topup-preset" + (parsed.ok && value === v ? " on" : "")}
               aria-pressed={parsed.ok && value === v}
-              disabled={busy}
+              disabled={busy || topupBlocked}
               onClick={() => setAmount(String(v))}
             >
               {rupiah(v)}

@@ -295,7 +295,7 @@ export const driverDict = {
     "drv.pay.balance": "Saldo saat ini",
     "drv.pay.amount": "Jumlah penarikan (Rp)",
     "drv.pay.bankName": "Nama bank",
-    "drv.pay.bankNamePh": "Mis. BCA, BRI, DANA",
+    "drv.pay.bankNamePh": "Pilih bank",
     "drv.pay.accountNumber": "Nomor rekening",
     "drv.pay.accountNumberPh": "Mis. 1234567890",
     "drv.pay.accountHolder": "Nama pemilik rekening",
@@ -320,6 +320,29 @@ export const driverDict = {
     "drv.pay.statusRequested": "Menunggu diproses",
     "drv.pay.statusPaid": "Sudah dibayar",
     "drv.pay.statusRejected": "Ditolak",
+    "drv.pay.statusCancelled": "Dibatalkan",
+    "drv.pay.bankChoose": "Pilih bank",
+    "drv.pay.bankInvalid": "Pilih bank dari daftar yang tersedia.",
+    "drv.pay.accountNumberInvalid":
+      "Nomor rekening harus {length} digit angka untuk {bank} — periksa lagi nomornya.",
+    "drv.pay.accountNumberHint": "{length} digit angka",
+    "drv.pay.accountHolderInvalid":
+      "Nama pemilik rekening wajib diisi sesuai nama di rekening (tanpa angka).",
+    "drv.pay.processNote":
+      "Permintaan ini diproses admin secara manual — dana ditransfer setelah admin menyetujui dan menandai dibayar. Belum ada perkiraan waktu yang bisa dijanjikan; statusnya bisa kamu pantau di sini.",
+    "drv.pay.cancel": "Batalkan permintaan",
+    "drv.pay.cancelConfirm":
+      "Batalkan permintaan penarikan {amount}? Jumlah yang tertahan langsung kembali ke saldo efektifmu.",
+    "drv.pay.cancelSuccess":
+      "Permintaan penarikan {amount} dibatalkan — saldo efektifmu kembali utuh.",
+    "drv.pay.cancelFailed": "Pembatalan gagal: {error}",
+    "drv.pay.cancelling": "Membatalkan…",
+    "drv.pay.pendingNote":
+      "Akun drivermu masih menunggu persetujuan — penarikan bisa diajukan setelah akunmu disetujui.",
+    "drv.pay.inactiveNote":
+      "Akun drivermu sedang tidak aktif. Kamu tetap bisa mengajukan penarikan saldo sisa; dana hanya ditransfer setelah admin menyetujui permintaanmu.",
+    "drv.topup.notApproved":
+      "Top up hanya untuk driver yang sudah disetujui. Akunmu belum bisa top up saat ini.",
     "drv.dash.recentTitle": "Mutasi terakhir",
     "drv.dash.noEarnings":
       "Belum ada pendapatan — mutasi akan muncul di sini setelah trip selesai dan dibayar dari Saldo.",
@@ -1107,7 +1130,7 @@ export const driverDict = {
     "drv.pay.balance": "Current balance",
     "drv.pay.amount": "Withdrawal amount (Rp)",
     "drv.pay.bankName": "Bank name",
-    "drv.pay.bankNamePh": "E.g. BCA, BRI, DANA",
+    "drv.pay.bankNamePh": "Choose a bank",
     "drv.pay.accountNumber": "Account number",
     "drv.pay.accountNumberPh": "E.g. 1234567890",
     "drv.pay.accountHolder": "Account holder name",
@@ -1132,6 +1155,29 @@ export const driverDict = {
     "drv.pay.statusRequested": "Awaiting processing",
     "drv.pay.statusPaid": "Paid",
     "drv.pay.statusRejected": "Rejected",
+    "drv.pay.statusCancelled": "Cancelled",
+    "drv.pay.bankChoose": "Choose a bank",
+    "drv.pay.bankInvalid": "Choose a bank from the available list.",
+    "drv.pay.accountNumberInvalid":
+      "The account number must be {length} digits for {bank} — please check it again.",
+    "drv.pay.accountNumberHint": "{length} digits",
+    "drv.pay.accountHolderInvalid":
+      "The account holder name is required, as written on the account (no digits).",
+    "drv.pay.processNote":
+      "This request is processed manually by the admin — funds are transferred after the admin approves and marks it paid. There is no processing time we can honestly promise; you can track its status here.",
+    "drv.pay.cancel": "Cancel request",
+    "drv.pay.cancelConfirm":
+      "Cancel the {amount} payout request? The held amount returns to your effective balance right away.",
+    "drv.pay.cancelSuccess":
+      "The {amount} payout request was cancelled — your effective balance is whole again.",
+    "drv.pay.cancelFailed": "Cancellation failed: {error}",
+    "drv.pay.cancelling": "Cancelling…",
+    "drv.pay.pendingNote":
+      "Your driver account is still awaiting approval — you can request a payout once your account is approved.",
+    "drv.pay.inactiveNote":
+      "Your driver account is currently inactive. You can still request a payout of your remaining balance; funds are only transferred after the admin approves your request.",
+    "drv.topup.notApproved":
+      "Top-ups are only for approved drivers. Your account can't top up right now.",
     "drv.dash.recentTitle": "Recent transactions",
     "drv.dash.noEarnings":
       "No earnings yet — transactions will appear here after a trip is completed and paid from Saldo.",

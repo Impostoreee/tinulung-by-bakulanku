@@ -172,7 +172,7 @@ function ratingText(value, lang) {
   return lang === "en" ? s : s.replace(".", ",");
 }
 
-function EarningsPanel({ earnings, earningsError, trips, td, lang, onBack, onNotify, onRefresh, focusTopUp = 0 }) {
+function EarningsPanel({ earnings, earningsError, trips, td, lang, onBack, onNotify, onRefresh, focusTopUp = 0, driverStatus = null }) {
   // Sub-layar Pendapatan pola pratinjau final: "main" | "topup" |
   // "payout" — Top up Saldo dan Tarik saldo panel tersendiri
   // berpana kembali, bukan seksi inline.
@@ -230,6 +230,7 @@ function EarningsPanel({ earnings, earningsError, trips, td, lang, onBack, onNot
       <div className="drv-earn drv2-earn-panel">
         <TopUpPanel
           earnings={earnings}
+          driverStatus={driverStatus}
           onBack={() => setSubView("main")}
           onNotify={onNotify}
           onChanged={onRefresh}
@@ -1821,6 +1822,7 @@ export default function DriverDashboard() {
           onNotify={showBubble}
           onRefresh={() => driver?.id && loadAll(driver.id)}
           focusTopUp={topUpFocus}
+          driverStatus={driverStatus || profile?.status || null}
         />
       ) : tab === "akun" ? (
         <div className="drv-earn drv2-panel" ref={accountPanelRef}>

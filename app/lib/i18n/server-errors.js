@@ -350,6 +350,19 @@ export const serverErrorDict = {
       "Saldo tidak mencukupi untuk jumlah penarikan ini.",
     "srv.driver.payout_has_active":
       "Kamu masih punya satu permintaan penarikan yang menunggu diproses — tunggu sampai selesai dulu.",
+    "srv.driver.payout_bank_unsupported":
+      "Bank tujuan harus dipilih dari daftar bank yang tersedia.",
+    "srv.driver.payout_account_invalid":
+      "Nomor rekening harus digit angka dengan panjang yang wajar untuk bank itu — periksa lagi nomornya.",
+    "srv.driver.payout_holder_invalid":
+      "Nama pemilik rekening wajib diisi sesuai nama di rekening (tanpa angka).",
+    "srv.driver.payout_not_eligible":
+      "Akun drivermu masih menunggu persetujuan — penarikan bisa diajukan setelah akunmu disetujui.",
+    "srv.driver.payout_not_found": "Permintaan penarikan tidak ditemukan.",
+    "srv.driver.payout_not_cancellable":
+      "Permintaan penarikan ini sudah tidak bisa dibatalkan karena statusnya bukan lagi menunggu diproses.",
+    "srv.driver.topup_not_approved":
+      "Top up hanya untuk driver yang sudah disetujui. Akunmu belum bisa top up saat ini.",
     // ---- Saldo driver dua kantong (11 Des 2026) ----
     "srv.driver.insufficient_balance":
       "Saldo dompet + bonusmu belum cukup untuk mengambil order ini. Top up dompet dulu, lalu coba lagi.",
@@ -1159,6 +1172,19 @@ export const serverErrorDict = {
       "Your balance is not enough for this withdrawal amount.",
     "srv.driver.payout_has_active":
       "You still have one payout request waiting to be processed — wait until it is done first.",
+    "srv.driver.payout_bank_unsupported":
+      "The destination bank must be chosen from the available bank list.",
+    "srv.driver.payout_account_invalid":
+      "The account number must be digits of a reasonable length for that bank — please check it again.",
+    "srv.driver.payout_holder_invalid":
+      "The account holder name is required, as written on the account (no digits).",
+    "srv.driver.payout_not_eligible":
+      "Your driver account is still awaiting approval — you can request a payout once your account is approved.",
+    "srv.driver.payout_not_found": "Payout request not found.",
+    "srv.driver.payout_not_cancellable":
+      "This payout request can no longer be cancelled because it is no longer awaiting processing.",
+    "srv.driver.topup_not_approved":
+      "Top-ups are only for approved drivers. Your account can't top up right now.",
     // ---- Driver balance, two pockets (11 Dec 2026) ----
     "srv.driver.insufficient_balance":
       "Your wallet + bonus balance is not enough to take this order. Top up your wallet first, then try again.",

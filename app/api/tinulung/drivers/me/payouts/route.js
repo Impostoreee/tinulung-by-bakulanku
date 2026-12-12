@@ -19,6 +19,20 @@
 //     di respons). Saldo ledger TIDAK dipotong saat request — baru
 //     dipotong saat admin menandai dibayar (review PAID, debit dari
 //     reserve). Transfer bank dilakukan admin secara manual.
+//   - Rekening (poin 3): bank dari daftar tetap bank Indonesia
+//     umum, nomor hanya digit dengan panjang wajar per bank, nama
+//     pemilik wajib terisi — validasi bersama UI di
+//     tinulung-driver-payout-account.js; yang disimpan label bank
+//     kanonis + nomor digit saja. Nama pemilik TIDAK wajib sama
+//     KTP (keputusan menunggu Andrea).
+//   - Status driver (poin 3): APPROVED normal; SUSPENDED/REJECTED
+//     tetap bisa mengajukan penarikan saldo sisa, pencairan tetap
+//     hanya sesudah admin menyetujui (PAID manual di atas — pilihan
+//     aman sementara, keputusan Andrea menunggu); PENDING belum
+//     bisa (403 PAYOUT_NOT_ELIGIBLE). GET menyertakan driver_status
+//     + can_request_payout/can_topup supaya UI jujur tanpa menebak.
+//   - Pembatalan REQUESTED oleh driver sendiri: endpoint terpisah
+//     POST /drivers/me/payouts/[id]/cancel (poin 4).
 import {
   ok,
   fail,
@@ -37,6 +51,11 @@ import {
   parseRupiahAmount,
   isAmountFormatError,
 } from "../../../../../lib/tinulung-rupiah-amount.js";
+import {
+  validatePayoutBankAccount,
+  driverCanRequestPayout,
+  driverCanTopup,
+} from "../../../../../lib/tinulung-driver-payout-account.js";
 
 export const PAYOUT_MIN = 25000;
 
@@ -53,8 +72,10 @@ function serializePayout(row) {
     admin_note: row.admin_note ?? null,
     requested_at: row.requested_at ?? null,
     reviewed_at: row.reviewed_at ?? null,
+    cancelled_at: row.cancelled_at ?? null,
   };
 }
+
 
 export async function GET(request) {
   const lang = await getServerLang();
@@ -64,7 +85,7 @@ export async function GET(request) {
   const params = new URL(request.url).searchParams;
   const { page, limit, offset } = pagination(params);
   try {
-    const [rowsRes, totalRes, snap, activeRes] = await Promise.all([
+    const [rowsRes, totalRes, snap, activeRes, driverRes] = await Promise.all([
       query(
         `SELECT * FROM tinulung_driver_payouts
           WHERE driver_id = $1
@@ -83,8 +104,12 @@ export async function GET(request) {
           ORDER BY requested_at DESC LIMIT 1`,
         [driverId],
       ),
+      query("SELECT status FROM tinulung_drivers WHERE id = $1 LIMIT 1", [
+        driverId,
+      ]),
     ]);
     const active = activeRes.rows[0] ?? null;
+    const driverStatus = driverRes.rows[0]?.status ?? null;
     return ok({
       payouts: rowsRes.rows.map(serializePayout),
       pagination: pageMeta(page, limit, totalRes.rows[0]?.total ?? 0),
@@ -97,6 +122,9 @@ export async function GET(request) {
       payout_min: PAYOUT_MIN,
       has_active_request: Boolean(active),
       active_payout: active ? serializePayout(active) : null,
+      driver_status: driverStatus,
+      can_request_payout: driverCanRequestPayout(driverStatus),
+      can_topup: driverCanTopup(driverStatus),
     });
   } catch (err) {
     return dbErrorResponse(err, lang);
@@ -119,16 +147,17 @@ export async function POST(request) {
   // apa adanya — Number() lama menerima "1e5" sebagai 100000.
   const parsedAmount = parseRupiahAmount(body?.amount, { min: PAYOUT_MIN });
   const amount = parsedAmount.ok ? parsedAmount.amount : null;
-  const bankName =
-    typeof body?.bank_name === "string" ? body.bank_name.trim() : "";
-  const accountNumber =
-    typeof body?.account_number === "string"
-      ? body.account_number.trim()
-      : "";
-  const accountHolder =
-    typeof body?.account_holder === "string"
-      ? body.account_holder.trim()
-      : "";
+  // Rekening divalidasi modul bersama UI: bank daftar tetap
+  // (bank_code baru atau bank_name lama yang dikenal), nomor digit
+  // saja dengan panjang wajar per bank, nama pemilik wajib.
+  const bankAccount = validatePayoutBankAccount({
+    bank:
+      typeof body?.bank_code === "string" && body.bank_code.trim()
+        ? body.bank_code
+        : body?.bank_name,
+    accountNumber: body?.account_number,
+    accountHolder: body?.account_holder,
+  });
   if (!parsedAmount.ok) {
     return fail(
       serverErr(
@@ -142,12 +171,24 @@ export async function POST(request) {
       { min: PAYOUT_MIN, reason: parsedAmount.code },
     );
   }
-  if (!bankName || !accountNumber || !accountHolder) {
-    return fail(
-      serverErr(lang, "srv.driver.payout_bank_required"),
-      400,
-      "BANK_REQUIRED",
-    );
+  if (!bankAccount.ok) {
+    const messageKey =
+      bankAccount.code === "BANK_NOT_SUPPORTED"
+        ? "srv.driver.payout_bank_unsupported"
+        : bankAccount.code === "ACCOUNT_NUMBER_INVALID"
+          ? "srv.driver.payout_account_invalid"
+          : bankAccount.code === "ACCOUNT_HOLDER_INVALID"
+            ? "srv.driver.payout_holder_invalid"
+            : "srv.driver.payout_bank_required";
+    return fail(serverErr(lang, messageKey), 400, bankAccount.code, {
+      field: bankAccount.field,
+      ...(bankAccount.min_length != null
+        ? {
+            min_length: bankAccount.min_length,
+            max_length: bankAccount.max_length,
+          }
+        : {}),
+    });
   }
   try {
     const result = await withTransaction(async (client) => {
@@ -155,6 +196,17 @@ export async function POST(request) {
       // PAID: cek aktif + saldo efektif + insert tidak balapan
       // dengan request lain maupun perubahan saldo.
       await lockDriverBalance(client, driverId);
+      // Kelayakan status dibaca di dalam transaksi yang sama:
+      // PENDING belum bisa mengajukan; SUSPENDED/REJECTED boleh
+      // mengajukan saldo sisa (cair hanya sesudah admin PAID).
+      const driverRes = await client.query(
+        "SELECT status FROM tinulung_drivers WHERE id = $1 LIMIT 1",
+        [driverId],
+      );
+      const driverStatus = driverRes.rows[0]?.status ?? null;
+      if (!driverCanRequestPayout(driverStatus)) {
+        return { notEligible: true, driverStatus };
+      }
       const snap = await driverBalanceSnapshot(client, driverId);
       const decision = validatePayoutRequest({
         amount,
@@ -168,10 +220,24 @@ export async function POST(request) {
            (driver_id, amount, bank_name, account_number, account_holder)
          VALUES ($1, $2, $3, $4, $5)
          RETURNING *`,
-        [driverId, amount, bankName, accountNumber, accountHolder],
+        [
+          driverId,
+          amount,
+          bankAccount.bank_name,
+          bankAccount.account_number,
+          bankAccount.account_holder,
+        ],
       );
-      return { decision, snap, payout: rows[0] };
+      return { decision, snap, payout: rows[0], driverStatus };
     });
+    if (result.notEligible) {
+      return fail(
+        serverErr(lang, "srv.driver.payout_not_eligible"),
+        403,
+        "PAYOUT_NOT_ELIGIBLE",
+        { driver_status: result.driverStatus },
+      );
+    }
     if (!result.decision.ok) {
       if (result.decision.code === "HAS_ACTIVE_REQUEST") {
         return fail(
@@ -207,6 +273,7 @@ export async function POST(request) {
         payout_reserve: result.decision.payout_reserve,
         effective_wallet: result.decision.effective_wallet,
         withdrawable: result.decision.withdrawable,
+        driver_status: result.driverStatus,
       },
       201,
     );

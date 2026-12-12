@@ -6,6 +6,12 @@ import {
   parseRupiahAmount,
   isAmountFormatError,
 } from "../../lib/tinulung-rupiah-amount";
+import {
+  DRIVER_PAYOUT_BANKS,
+  findPayoutBank,
+  validatePayoutBankAccount,
+  driverCanRequestPayout,
+} from "../../lib/tinulung-driver-payout-account";
 import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
 import { PocketRows } from "./WalletSection";
@@ -23,6 +29,15 @@ import { PocketRows } from "./WalletSection";
 // earnings.withdrawable (= saldo efektif); fallback GET payouts.
 // API: GET/POST /drivers/me/payouts. Umpan balik bubble toast
 // dashboard (onNotify); tanpa onNotify teks inline.
+// Rekening (poin 3): bank dipilih dari daftar tetap, nomor digit
+// saja dengan panjang wajar per bank, nama pemilik wajib —
+// validasi modul bersama server (tinulung-driver-payout-account)
+// ditampilkan inline sebelum kirim. Status driver dari GET:
+// PENDING belum bisa mengajukan (form disembunyikan + catatan
+// jujur); SUSPENDED/REJECTED tetap bisa mengajukan saldo sisa,
+// cair hanya sesudah admin menyetujui. Permintaan REQUESTED bisa
+// dibatalkan driver sendiri (poin 4): tombol batal + catatan
+// proses manual admin tanpa janji waktu; reserve lepas seketika.
 export default function PayoutSection({ earnings = null, onBack = null, onNotify = null }) {
   const { lang } = useLanguage();
   const td = (key, vars) => {
@@ -37,10 +52,12 @@ export default function PayoutSection({ earnings = null, onBack = null, onNotify
   const [down, setDown] = useState(false);
   const [msg, setMsg] = useState("");
   const [amount, setAmount] = useState("");
-  const [bankName, setBankName] = useState("");
+  const [bankCode, setBankCode] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
   const [accountHolder, setAccountHolder] = useState("");
   const [busy, setBusy] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [triedSubmit, setTriedSubmit] = useState(false);
   const busyRef = useRef(false); // kunci sinkron anti klik-ganda
 
   const notify = useCallback(
@@ -87,15 +104,62 @@ export default function PayoutSection({ earnings = null, onBack = null, onNotify
   const parsedAmount = parseRupiahAmount(amount);
   const amountFormatError =
     String(amount).trim() !== "" && isAmountFormatError(parsedAmount);
+  // Status driver dari GET payouts (otoritatif server). Belum
+  // termuat -> null: form tetap tampil, server yang memutuskan.
+  const driverStatus = data?.driver_status ?? null;
+  const canRequest =
+    driverStatus == null ? true : driverCanRequestPayout(driverStatus);
+  const inactiveDriver =
+    driverStatus === "SUSPENDED" || driverStatus === "REJECTED";
+  const activePayout =
+    data?.active_payout ??
+    payouts.find((p) => p.status === "REQUESTED") ??
+    null;
+  // Validasi rekening yang sama persis dengan server.
+  const bankEntry = findPayoutBank(bankCode);
+  const bankAccount = validatePayoutBankAccount({
+    bank: bankCode,
+    accountNumber,
+    accountHolder,
+  });
+  const lengthText = bankEntry
+    ? bankEntry.minLength === bankEntry.maxLength
+      ? String(bankEntry.minLength)
+      : `${bankEntry.minLength}–${bankEntry.maxLength}`
+    : "";
+  const bankError =
+    triedSubmit && !bankAccount.ok && bankAccount.field === "bank"
+      ? td("drv.pay.bankInvalid")
+      : "";
+  const accountError =
+    (triedSubmit || accountNumber.trim() !== "") &&
+    !bankAccount.ok &&
+    bankAccount.field === "account_number" &&
+    bankEntry
+      ? td("drv.pay.accountNumberInvalid", {
+          length: lengthText,
+          bank: bankEntry.label,
+        })
+      : "";
+  const holderError =
+    triedSubmit && !bankAccount.ok && bankAccount.field === "account_holder"
+      ? td("drv.pay.accountHolderInvalid")
+      : "";
 
   const statusLabel = (code) =>
     code === "PAID"
       ? td("drv.pay.statusPaid")
       : code === "REJECTED"
         ? td("drv.pay.statusRejected")
-        : td("drv.pay.statusRequested");
+        : code === "CANCELLED"
+          ? td("drv.pay.statusCancelled")
+          : td("drv.pay.statusRequested");
   const statusClass = (code) =>
-    code === "PAID" ? " ok" : code === "REJECTED" ? " bad" : " warn";
+    code === "PAID"
+      ? " ok"
+      : code === "REJECTED" || code === "CANCELLED"
+        ? " bad"
+        : " warn";
 
   async function submit() {
     if (busyRef.current) return;
@@ -110,15 +174,25 @@ export default function PayoutSection({ earnings = null, onBack = null, onNotify
         notify(td("drv.pay.amountInvalid", { min: rupiah(min) }));
         return;
       }
-      if (!bankName.trim() || !accountNumber.trim() || !accountHolder.trim()) {
-        notify(td("drv.pay.bankRequired"));
+      setTriedSubmit(true);
+      if (!bankAccount.ok) {
+        notify(
+          bankAccount.field === "bank"
+            ? td("drv.pay.bankInvalid")
+            : bankAccount.field === "account_number" && bankEntry
+              ? td("drv.pay.accountNumberInvalid", {
+                  length: lengthText,
+                  bank: bankEntry.label,
+                })
+              : td("drv.pay.accountHolderInvalid"),
+        );
         return;
       }
       if (
         !confirm(
           td("drv.pay.confirm", {
             amount: rupiah(value),
-            bank: bankName.trim(),
+            bank: bankAccount.bank_name,
           }),
         )
       )
@@ -129,17 +203,18 @@ export default function PayoutSection({ earnings = null, onBack = null, onNotify
         method: "POST",
         body: {
           amount: value,
-          bank_name: bankName.trim(),
-          account_number: accountNumber.trim(),
-          account_holder: accountHolder.trim(),
+          bank_code: bankAccount.bank_code,
+          account_number: bankAccount.account_number,
+          account_holder: bankAccount.account_holder,
         },
       });
       if (r.ok) {
         notify(td("drv.pay.success", { amount: rupiah(value) }));
         setAmount("");
-        setBankName("");
+        setBankCode("");
         setAccountNumber("");
         setAccountHolder("");
+        setTriedSubmit(false);
         await load();
       } else {
         notify(
@@ -149,6 +224,47 @@ export default function PayoutSection({ earnings = null, onBack = null, onNotify
     } finally {
       busyRef.current = false;
       setBusy(false);
+    }
+  }
+
+  // Batalkan permintaan REQUESTED sendiri: reserve lepas seketika
+  // di server (saldo efektif kembali), lalu muat ulang angka +
+  // riwayat dari GET supaya yang tampil persis keadaan server.
+  async function cancelActive() {
+    if (!activePayout || busyRef.current) return;
+    busyRef.current = true;
+    try {
+      if (
+        !confirm(
+          td("drv.pay.cancelConfirm", { amount: rupiah(activePayout.amount) }),
+        )
+      )
+        return;
+      setCancelling(true);
+      setMsg("");
+      const r = await apiFetch(
+        `/drivers/me/payouts/${activePayout.id}/cancel`,
+        { method: "POST", body: {} },
+      );
+      if (r.ok) {
+        notify(
+          td("drv.pay.cancelSuccess", { amount: rupiah(activePayout.amount) }),
+        );
+        await load();
+      } else {
+        notify(
+          td("drv.pay.cancelFailed", {
+            error:
+              r.error === "unavailable" ? td("drv.pay.unavailable") : r.error,
+          }),
+        );
+        // Status mungkin sudah berubah di server (mis. baru
+        // diproses admin) — segarkan supaya tampilan jujur.
+        await load();
+      }
+    } finally {
+      busyRef.current = false;
+      setCancelling(false);
     }
   }
 
@@ -183,8 +299,25 @@ export default function PayoutSection({ earnings = null, onBack = null, onNotify
             )}
             <p className="drv2-pay-note">{td("drv.pay.note", { min: rupiah(min) })}</p>
             {msg && <p className="drv2-pay-msg">{msg}</p>}
-            {hasActive && <p className="drv2-pay-msg">{td("drv.pay.hasActive")}</p>}
-            {!hasActive && (
+            {!canRequest && <p className="drv2-pay-msg">{td("drv.pay.pendingNote")}</p>}
+            {inactiveDriver && <p className="drv2-pay-note">{td("drv.pay.inactiveNote")}</p>}
+            {hasActive && (
+              <div className="drv2-pay-active">
+                <p className="drv2-pay-msg">{td("drv.pay.hasActive")}</p>
+                <p className="drv2-pay-note">{td("drv.pay.processNote")}</p>
+                {activePayout && (
+                  <button
+                    type="button"
+                    className="drv2-btn-ghost drv2-btn-block"
+                    disabled={cancelling || busy}
+                    onClick={cancelActive}
+                  >
+                    {cancelling ? td("drv.pay.cancelling") : td("drv.pay.cancel")}
+                  </button>
+                )}
+              </div>
+            )}
+            {!hasActive && canRequest && (
               <div className="drv2-pay-form">
                 <div className="drv2-pay-field">
                   <label htmlFor="drv2-pay-amount">{td("drv.pay.amount")}</label>
@@ -205,15 +338,21 @@ export default function PayoutSection({ earnings = null, onBack = null, onNotify
                 </div>
                 <div className="drv2-pay-field">
                   <label htmlFor="drv2-pay-bank">{td("drv.pay.bankName")}</label>
-                  <input
+                  <select
                     id="drv2-pay-bank"
-                    type="text"
-                    maxLength={100}
-                    value={bankName}
+                    value={bankCode}
                     disabled={busy}
-                    onChange={(e) => setBankName(e.target.value)}
-                    placeholder={td("drv.pay.bankNamePh")}
-                  />
+                    aria-invalid={bankError ? true : undefined}
+                    onChange={(e) => setBankCode(e.target.value)}
+                  >
+                    <option value="">{td("drv.pay.bankChoose")}</option>
+                    {DRIVER_PAYOUT_BANKS.map((b) => (
+                      <option key={b.code} value={b.code}>
+                        {b.label}
+                      </option>
+                    ))}
+                  </select>
+                  {bankError && <p className="drv2-topup-error">{bankError}</p>}
                 </div>
                 <div className="drv2-pay-field">
                   <label htmlFor="drv2-pay-account">{td("drv.pay.accountNumber")}</label>
@@ -221,12 +360,20 @@ export default function PayoutSection({ earnings = null, onBack = null, onNotify
                     id="drv2-pay-account"
                     type="text"
                     inputMode="numeric"
-                    maxLength={50}
+                    autoComplete="off"
+                    maxLength={24}
                     value={accountNumber}
                     disabled={busy}
+                    aria-invalid={accountError ? true : undefined}
                     onChange={(e) => setAccountNumber(e.target.value)}
                     placeholder={td("drv.pay.accountNumberPh")}
                   />
+                  {bankEntry && !accountError && (
+                    <p className="drv2-pay-note">
+                      {td("drv.pay.accountNumberHint", { length: lengthText })}
+                    </p>
+                  )}
+                  {accountError && <p className="drv2-topup-error">{accountError}</p>}
                 </div>
                 <div className="drv2-pay-field">
                   <label htmlFor="drv2-pay-holder">{td("drv.pay.accountHolder")}</label>
@@ -236,9 +383,11 @@ export default function PayoutSection({ earnings = null, onBack = null, onNotify
                     maxLength={100}
                     value={accountHolder}
                     disabled={busy}
+                    aria-invalid={holderError ? true : undefined}
                     onChange={(e) => setAccountHolder(e.target.value)}
                     placeholder={td("drv.pay.accountHolderPh")}
                   />
+                  {holderError && <p className="drv2-topup-error">{holderError}</p>}
                 </div>
                 <button
                   type="button"

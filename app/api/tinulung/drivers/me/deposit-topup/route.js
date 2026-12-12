@@ -13,6 +13,12 @@
 // 409 IDEMPOTENCY_CONFLICT. Replay kunci+jumlah sama -> 200 dengan
 // replayed: true, tanpa debit baru. Atomik satu transaksi
 // (transferCustomerWalletToDriverWallet di tinulung-helpers.js).
+// Status driver (poin 3): top up HANYA driver APPROVED —
+// PENDING/REJECTED/SUSPENDED ditolak 403 DRIVER_NOT_APPROVED
+// supaya tidak mengitari syarat persetujuan. Status dibaca di
+// dalam transaksi yang sama sebelum uang bergerak; replay kunci
+// lama milik driver yang kini tidak APPROVED ikut ditolak (tidak
+// ada debit baru, hasil lama tetap tercatat di ledger).
 import {
   ok,
   fail,
@@ -30,6 +36,7 @@ import {
   DRIVER_TOPUP_MAX,
 } from "../../../../../lib/tinulung-driver-balance.js";
 import { isAmountFormatError } from "../../../../../lib/tinulung-rupiah-amount.js";
+import { driverCanTopup } from "../../../../../lib/tinulung-driver-payout-account.js";
 
 export async function POST(request) {
   const lang = await getServerLang();
@@ -81,14 +88,25 @@ export async function POST(request) {
     if (!userId) {
       return fail(serverErr(lang, "srv.driver.topup_user_missing"), 409, "USER_NOT_LINKED");
     }
-    const result = await withTransaction((client) =>
-      transferCustomerWalletToDriverWallet(client, {
+    const result = await withTransaction(async (client) => {
+      const driverRes = await client.query(
+        "SELECT status FROM tinulung_drivers WHERE id = $1 LIMIT 1",
+        [driverId],
+      );
+      const driverStatus = driverRes.rows[0]?.status ?? null;
+      if (!driverCanTopup(driverStatus)) {
+        const e = new Error("DRIVER_NOT_APPROVED");
+        e.code = "DRIVER_NOT_APPROVED";
+        e.driver_status = driverStatus;
+        throw e;
+      }
+      return transferCustomerWalletToDriverWallet(client, {
         userId,
         driverId,
         amount: validated.amount,
         key: validated.key,
-      }),
-    );
+      });
+    });
     return ok(
       {
         amount: result.amount,
@@ -103,6 +121,11 @@ export async function POST(request) {
       result.replayed ? 200 : 201,
     );
   } catch (err) {
+    if (err.code === "DRIVER_NOT_APPROVED") {
+      return fail(serverErr(lang, "srv.driver.topup_not_approved"), 403, "DRIVER_NOT_APPROVED", {
+        driver_status: err.driver_status ?? null,
+      });
+    }
     if (err.code === "INSUFFICIENT_BALANCE") {
       return fail(serverErr(lang, "srv.driver.topup_insufficient"), 402, "INSUFFICIENT_BALANCE", {
         required: err.required,

@@ -1703,8 +1703,10 @@ html.drv-locked .drv2-sheet-body { overscroll-behavior: contain; -webkit-overflo
 .drv2-pay-form { background: var(--drv2-surface); border-radius: 20px; padding: 16px; margin-top: 14px; box-shadow: 0 6px 18px rgba(23, 48, 110, .07); }
 .drv2-pay-field { margin-bottom: 12px; }
 .drv2-pay-field label { display: block; font-size: 12.5px; font-weight: 800; color: var(--drv2-ink-soft); margin-bottom: 6px; }
-.drv2-pay-field input { width: 100%; box-sizing: border-box; min-height: 48px; border: 1.5px solid var(--drv2-line); border-radius: 14px; background: var(--drv2-surface-soft); color: var(--drv2-ink); font: inherit; font-size: 16px; font-weight: 600; padding: 0 14px; outline: none; }
-.drv2-pay-field input:focus { border-color: var(--drv2-blue); background: #fff; }
+.drv2-pay-field input, .drv2-pay-field select { width: 100%; box-sizing: border-box; min-height: 48px; border: 1.5px solid var(--drv2-line); border-radius: 14px; background: var(--drv2-surface-soft); color: var(--drv2-ink); font: inherit; font-size: 16px; font-weight: 600; padding: 0 14px; outline: none; }
+.drv2-pay-field input:focus, .drv2-pay-field select:focus { border-color: var(--drv2-blue); background: #fff; }
+.drv2-pay-active { margin-top: 4px; }
+.drv2-pay-active .drv2-btn-ghost { margin-top: 12px; }
 .drv2-pay-history { display: flex; align-items: center; gap: 12px; background: var(--drv2-surface); border-radius: 16px; padding: 12px 14px; margin-bottom: 9px; box-shadow: 0 4px 14px rgba(23, 48, 110, .06); }
 .drv2-pay-history-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .drv2-pay-history-amount { font-size: 14.5px; font-weight: 800; color: var(--drv2-ink); font-variant-numeric: tabular-nums; }
