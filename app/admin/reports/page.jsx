@@ -206,6 +206,7 @@ function ReportsBody({ pin }) {
           {daily.length === 0 ? (
             <p className="lead">{t("adm.rep.empty")}</p>
           ) : (
+            <div className="adm-panel" style={{ marginTop: 18 }}>
             <div className="adm-table-wrap">
             <table className="table" style={{ minWidth: 760 }}>
               <thead>
@@ -235,6 +236,7 @@ function ReportsBody({ pin }) {
                 ))}
               </tbody>
             </table>
+            </div>
             </div>
           )}
         </>

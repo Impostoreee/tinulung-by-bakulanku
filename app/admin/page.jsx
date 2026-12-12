@@ -5,7 +5,7 @@ import AdminShell from "../components/AdminShell";
 import ServiceIcon from "../components/ServiceIcon";
 import { RevenueAreaChart, OrdersBarChart, DonutChart, Sparkline } from "../components/AdminCharts";
 import { useLanguage } from "../components/LanguageProvider";
-import { apiFetch } from "../lib/tinulung-api";
+import { apiFetch, formatDateTime } from "../lib/tinulung-api";
 import { rupiah } from "../lib/fares";
 import { tAdmin } from "../lib/i18n/admin";
 
@@ -124,7 +124,7 @@ function OverviewBody({ pin }) {
         <h1>{t("adm.nav.summary")}</h1>
         <p className="adm-page-sub">
           {ov && ov.generated_at
-            ? `${t("adm.ov.updated")} ${new Date(ov.generated_at).toLocaleString(locale)} (WIB)`
+            ? `${t("adm.ov.updated")} ${formatDateTime(ov.generated_at, lang)} (WIB)`
             : t("adm.ov.lead")}
         </p>
         <div className="field" style={{ maxWidth: 180, marginTop: 8, marginBottom: 0 }}>
@@ -165,7 +165,7 @@ function OverviewBody({ pin }) {
           </div>
           <div className="adm-rev-body">
             <div className="adm-rev-chart">
-              <RevenueAreaChart daily={daily} locale={locale} emptyLabel={t("adm.ov.chartEmpty")} tooltipSuffix={t("adm.ov.chartOrdersSuffix")} />
+              <RevenueAreaChart daily={daily} locale={locale} emptyLabel={t("adm.ov.chartEmptyRevenue")} tooltipSuffix={t("adm.ov.chartOrdersSuffix")} />
             </div>
             <div className="adm-rev-side">
               <div className="adm-rev-total">
@@ -206,7 +206,7 @@ function OverviewBody({ pin }) {
                 </div>
               </>
             ) : (
-              <p className="adm-empty">{t("adm.ov.chartEmpty")}</p>
+              <p className="adm-empty">{t("adm.ov.chartEmptyToday")}</p>
             )}
           </div>
           <div className="adm-panel adm-spark">
@@ -223,7 +223,7 @@ function OverviewBody({ pin }) {
                 ) : null}
               </p>
             )}
-            <Sparkline daily={daily} emptyLabel={t("adm.ov.chartEmpty")} />
+            <Sparkline daily={daily} emptyLabel={t("adm.ov.chartEmptyRevenue")} />
           </div>
         </div>
       )}
@@ -235,7 +235,7 @@ function OverviewBody({ pin }) {
             <span className="adm-chip">{t("adm.ov.chartNDays").replace("{days}", String(days))}</span>
           </div>
           <p className="adm-big">{orders7} <small style={{ fontSize: "1rem", fontWeight: 600, color: "var(--muted)" }}>{t("adm.ov.chartOrdersSuffix")}</small></p>
-          <OrdersBarChart daily={daily} locale={locale} emptyLabel={t("adm.ov.chartEmpty")} />
+          <OrdersBarChart daily={daily} locale={locale} emptyLabel={t("adm.ov.chartEmptyOrders")} />
         </div>
       )}
 

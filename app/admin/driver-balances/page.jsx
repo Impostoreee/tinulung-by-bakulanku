@@ -86,7 +86,7 @@ function BalancesBody({ pin }) {
   const visibleDrivers = drivers.filter((d) => {
     const q = search.trim().toLowerCase();
     if (!q) return true;
-    const hay = [d.name, d.id, d.phone, d.vehicle_brand, d.vehicle_plate, d.vehicle_type]
+    const hay = [d.name, d.driver_code, d.id, d.phone, d.vehicle_brand, d.vehicle_plate, d.vehicle_type]
       .filter(Boolean)
       .join(" ")
       .toLowerCase();
@@ -246,7 +246,7 @@ function BalancesBody({ pin }) {
                     }}
                   >
                     <div>
-                      <strong>{d.name || d.id}</strong>{" "}
+                      <strong>{d.name || d.driver_code || t("adm.common.noName")}</strong>{" "}
                       <span className={`doc-badge ${statusClass(d.status)}`}>
                         {statusLabel(d.status)}
                       </span>
@@ -254,11 +254,8 @@ function BalancesBody({ pin }) {
                         {maskPhone(d.phone)}
                         {vehicle ? ` · ${vehicle}` : ""}
                       </div>
-                      <div
-                        className="sheet-hint"
-                        style={{ wordBreak: "break-all" }}
-                      >
-                        {t("adm.bal.idLabel")}: {d.id}
+                      <div className="sheet-hint">
+                        {t("adm.bal.idLabel")}: {d.driver_code || "—"}
                       </div>
                     </div>
                     <div style={{ textAlign: "right" }}>

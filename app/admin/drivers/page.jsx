@@ -250,6 +250,81 @@ function DriversBody({ pin }) {
     );
   }
 
+  // Tabel dokumen driver. Mode readOnly (driver Disetujui): tanpa
+  // tombol review dan tanpa kolom aksi — hanya untuk mengecek ulang
+  // dokumen yang sudah final.
+  function renderDocsTable(d, readOnly) {
+    const docsData = docsByDriver[d.id];
+    if (!docsData) return <p style={{ fontSize: "0.9rem" }}>{t("adm.drv.docsLoading")}</p>;
+    const latest = docsData.latest_by_type || {};
+    const allDocs = docsData.documents || [];
+    return (
+      <>
+        <table className="table adm-doc-table">
+          <thead><tr><th>{t("adm.drv.thDoc")}</th><th>{t("adm.drv.thStatus")}</th><th>{t("adm.drv.thFile")}</th>{!readOnly && <th>{t("adm.drv.thAction")}</th>}</tr></thead>
+          <tbody>
+            {DRIVER_DOC_TYPES.map((docType) => {
+              const doc = latest[docType.id];
+              const isLatest = doc;
+              return (
+                <tr key={docType.id}>
+                  <td>{lang === "en" ? (docType.label_en || docType.label) : docType.label}{docType.optional ? ` ${t("adm.drv.optional")}` : ""}</td>
+                  <td>{doc ? <span className={`doc-badge ${doc.status === "APPROVED" ? "doc-approved" : doc.status === "REJECTED" ? "doc-rejected" : doc.status === "EXPIRED" ? "doc-expired" : "doc-pending"}`}>{docStatusLabel(doc.status)}</span> : t("adm.drv.notUploaded")}</td>
+                  <td style={{ fontSize: "0.9rem" }}>
+                    {doc?.download_url && <a href={doc.download_url} target="_blank" rel="noreferrer">{t("adm.drv.viewFile")}</a>}
+                    {doc?.file_url && !doc?.download_url && <a href={doc.file_url} target="_blank" rel="noreferrer">{t("adm.drv.oldFileLink")}</a>}
+                    {!doc?.download_url && !doc?.file_url && "—"}
+                    {doc?.status === "REJECTED" && doc.rejection_reason && <><br />{t("adm.drv.reason")} {doc.rejection_reason}</>}
+                    {doc?.reviewed_at && <><br /><span style={{ color: "#5b6b8c" }}>{t("adm.drv.reviewedAt")} {formatDateTime(doc.reviewed_at, lang)}</span></>}
+                  </td>
+                  {!readOnly && (
+                    <td>
+                      {isLatest && doc.status !== "APPROVED" && (
+                        <span className="adm-doc-actions" style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap", alignItems: "center" }}>
+                          <button
+                            type="button" className="btn"
+                            disabled={busy === `${d.id}:${doc.id}:APPROVED`}
+                            onClick={() => review(d.id, doc.id, "APPROVED")}
+                          >
+                            {busy === `${d.id}:${doc.id}:APPROVED` ? t("adm.common.saving") : t("adm.drv.approve")}
+                          </button>
+                          <input
+                            type="text"
+                            placeholder={t("adm.drv.rejectPlaceholder")}
+                            value={rejectReason[`${d.id}:${doc.id}`] || ""}
+                            onChange={(e) => setRejectReason((m) => ({ ...m, [`${d.id}:${doc.id}`]: e.target.value }))}
+                          />
+                          <button
+                            type="button" className="btn btn-ghost"
+                            disabled={busy === `${d.id}:${doc.id}:REJECTED`}
+                            onClick={() => review(d.id, doc.id, "REJECTED")}
+                          >
+                            {busy === `${d.id}:${doc.id}:REJECTED` ? t("adm.common.saving") : t("adm.drv.reject")}
+                          </button>
+                          <button
+                            type="button" className="btn btn-ghost"
+                            disabled={busy === `${d.id}:${doc.id}:EXPIRED`}
+                            onClick={() => review(d.id, doc.id, "EXPIRED")}
+                          >
+                            {t("adm.drv.expired")}
+                          </button>
+                        </span>
+                      )}
+                      {isLatest && doc.status === "APPROVED" && <span style={{ fontSize: "0.9rem", color: "#0a7d3b" }}>{t("adm.drv.approvedBadge")}</span>}
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {allDocs.length > Object.keys(latest).length && (
+          <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{t("adm.drv.oldVersions").replace("{n}", String(allDocs.length - Object.keys(latest).length))}</p>
+        )}
+      </>
+    );
+  }
+
   return (
     <>
       <h1>{t("adm.drv.title")}</h1>
@@ -281,13 +356,13 @@ function DriversBody({ pin }) {
       {drivers.map((d) => {
         const docsData = docsByDriver[d.id];
         const latest = docsData?.latest_by_type || {};
-        const allDocs = docsData?.documents || [];
         const allRequiredApproved = DRIVER_DOC_TYPES.filter((docType) => !docType.optional)
           .every((docType) => latest[docType.id]?.status === "APPROVED");
-        // Driver yang sudah disetujui: kartu online saja — tanpa
-        // dropdown dokumen. Yang tampil: status online + terakhir
-        // online (dari last_location_at).
+        // Driver yang sudah disetujui: kartu online sederhana —
+        // dokumennya bisa dicek ulang lewat tombol "Lihat dokumen"
+        // (read-only, tanpa tombol review).
         if (d.status === "APPROVED") {
+          const docsOpen = Boolean(expanded[d.id]);
           return (
             <div className="card" key={d.id} style={{ marginBottom: "1rem" }}>
               <p style={{ margin: 0 }}><strong>{d.name || d.driver_code || "—"}</strong>{d.driver_code ? ` · ${d.driver_code}` : ""} · {maskPhone(d.phone)} · {d.vehicle_brand || ""} {d.vehicle_plate ? `· ${d.vehicle_plate}` : ""} · {categoryLabel(d)} {d.is_online ? (
@@ -298,10 +373,18 @@ function DriversBody({ pin }) {
               <p style={{ fontSize: "0.9rem", margin: "0.25rem 0 0" }}>{t("adm.drv.registered")}: {formatDateTime(d.created_at, lang)} · {t("adm.drv.status")}: {docStatusLabel(d.status || "PENDING")} · {t("adm.drv.rating")}: {d.rating_avg != null ? `${d.rating_avg} (${d.rating_count} ${t("adm.drv.reviews")})` : "—"} · {t("adm.drv.lastOnline")}: {d.last_location_at ? formatDateTime(d.last_location_at, lang) : "—"}</p>
               <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginTop: "0.75rem", alignItems: "center" }}>
                 {renderCategoryControl(d)}
+                <button type="button" className="btn btn-ghost" aria-expanded={docsOpen} onClick={() => toggleExpand(d.id)}>
+                  {docsOpen ? t("adm.drv.hideDocs") : t("adm.drv.viewDocs")}
+                </button>
                 <button type="button" className="btn btn-ghost" disabled={busy === `${d.id}-suspend`} onClick={() => suspend(d.id, d.name)}>
                   {busy === `${d.id}-suspend` ? t("adm.common.saving") : t("adm.drv.suspendBtn")}
                 </button>
               </div>
+              {docsOpen && (
+                <div style={{ borderTop: "1px solid #edf1f8", marginTop: "0.75rem", paddingTop: "0.75rem" }}>
+                  {renderDocsTable(d, true)}
+                </div>
+              )}
             </div>
           );
         }
@@ -322,70 +405,7 @@ function DriversBody({ pin }) {
             </div>
             {isOpen && (
               <div style={{ borderTop: "1px solid #edf1f8", marginTop: "0.75rem", paddingTop: "0.75rem" }}>
-            {!docsData && <p style={{ fontSize: "0.9rem" }}>{t("adm.drv.docsLoading")}</p>}
-            {docsData && (
-              <>
-                <table className="table adm-doc-table">
-                  <thead><tr><th>{t("adm.drv.thDoc")}</th><th>{t("adm.drv.thStatus")}</th><th>{t("adm.drv.thFile")}</th><th>{t("adm.drv.thAction")}</th></tr></thead>
-                  <tbody>
-                    {DRIVER_DOC_TYPES.map((docType) => {
-                      const doc = latest[docType.id];
-                      const isLatest = doc;
-                      return (
-                        <tr key={docType.id}>
-                          <td>{lang === "en" ? (docType.label_en || docType.label) : docType.label}{docType.optional ? ` ${t("adm.drv.optional")}` : ""}</td>
-                          <td>{doc ? <span className={`doc-badge ${doc.status === "APPROVED" ? "doc-approved" : doc.status === "REJECTED" ? "doc-rejected" : doc.status === "EXPIRED" ? "doc-expired" : "doc-pending"}`}>{docStatusLabel(doc.status)}</span> : t("adm.drv.notUploaded")}</td>
-                          <td style={{ fontSize: "0.9rem" }}>
-                            {doc?.download_url && <a href={doc.download_url} target="_blank" rel="noreferrer">{t("adm.drv.viewFile")}</a>}
-                            {doc?.file_url && !doc?.download_url && <a href={doc.file_url} target="_blank" rel="noreferrer">{t("adm.drv.oldFileLink")}</a>}
-                            {!doc?.download_url && !doc?.file_url && "—"}
-                            {doc?.status === "REJECTED" && doc.rejection_reason && <><br />{t("adm.drv.reason")} {doc.rejection_reason}</>}
-                            {doc?.reviewed_at && <><br /><span style={{ color: "#5b6b8c" }}>{t("adm.drv.reviewedAt")} {formatDateTime(doc.reviewed_at, lang)}</span></>}
-                          </td>
-                          <td>
-                            {isLatest && doc.status !== "APPROVED" && (
-                              <span className="adm-doc-actions" style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap", alignItems: "center" }}>
-                                <button
-                                  type="button" className="btn"
-                                  disabled={busy === `${d.id}:${doc.id}:APPROVED`}
-                                  onClick={() => review(d.id, doc.id, "APPROVED")}
-                                >
-                                  {busy === `${d.id}:${doc.id}:APPROVED` ? t("adm.common.saving") : t("adm.drv.approve")}
-                                </button>
-                                <input
-                                  type="text"
-                                  placeholder={t("adm.drv.rejectPlaceholder")}
-                                  value={rejectReason[`${d.id}:${doc.id}`] || ""}
-                                  onChange={(e) => setRejectReason((m) => ({ ...m, [`${d.id}:${doc.id}`]: e.target.value }))}
-                                />
-                                <button
-                                  type="button" className="btn btn-ghost"
-                                  disabled={busy === `${d.id}:${doc.id}:REJECTED`}
-                                  onClick={() => review(d.id, doc.id, "REJECTED")}
-                                >
-                                  {busy === `${d.id}:${doc.id}:REJECTED` ? t("adm.common.saving") : t("adm.drv.reject")}
-                                </button>
-                                <button
-                                  type="button" className="btn btn-ghost"
-                                  disabled={busy === `${d.id}:${doc.id}:EXPIRED`}
-                                  onClick={() => review(d.id, doc.id, "EXPIRED")}
-                                >
-                                  {t("adm.drv.expired")}
-                                </button>
-                              </span>
-                            )}
-                            {isLatest && doc.status === "APPROVED" && <span style={{ fontSize: "0.9rem", color: "#0a7d3b" }}>{t("adm.drv.approvedBadge")}</span>}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-                {allDocs.length > Object.keys(latest).length && (
-                  <p style={{ fontSize: "0.85rem", color: "#5b6b8c" }}>{t("adm.drv.oldVersions").replace("{n}", String(allDocs.length - Object.keys(latest).length))}</p>
-                )}
-              </>
-            )}
+            {renderDocsTable(d, false)}
             {docsData && !allRequiredApproved && (
               <p style={{ fontSize: "0.9rem", color: "#92400e" }}>{t("adm.drv.notAllApproved")}</p>
             )}

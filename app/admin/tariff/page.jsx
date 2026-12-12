@@ -81,6 +81,14 @@ function TariffBody({ pin }) {
     }
   }
 
+  // Tampilan angka tarif dengan pemisah ribuan (titik untuk id, koma
+  // untuk en); saat mengetik, non-digit dibuang dan setRow tetap
+  // menerima digit polos — payload simpan tidak berubah dan nilai
+  // ganjil tersimpan (mis. 2.363) tampil apa adanya.
+  const fmtNum = (v) =>
+    v == null || v === "" ? "" : Number(v).toLocaleString(lang === "en" ? "en-US" : "id-ID");
+  const parseNum = (s) => s.replace(/[^\d]/g, "");
+
   const editable = SERVICES.filter((s) => !s.comingSoon);
 
   return (
@@ -105,15 +113,15 @@ function TariffBody({ pin }) {
             <div className="grid grid-3">
               <div className="field">
                 <label>{t("adm.tar.baseLabel")}</label>
-                <input type="number" min={0} step={1} value={row.base_fare ?? ""} onChange={(e) => setRow(s.id, "base_fare", e.target.value)} />
+                <input type="text" inputMode="numeric" value={fmtNum(row.base_fare)} onChange={(e) => setRow(s.id, "base_fare", parseNum(e.target.value))} />
               </div>
               <div className="field">
                 <label>{t("adm.tar.perKmLabel")}</label>
-                <input type="number" min={0} step={1} value={row.per_km_rate ?? ""} onChange={(e) => setRow(s.id, "per_km_rate", e.target.value)} />
+                <input type="text" inputMode="numeric" value={fmtNum(row.per_km_rate)} onChange={(e) => setRow(s.id, "per_km_rate", parseNum(e.target.value))} />
               </div>
               <div className="field">
                 <label>{t("adm.tar.minLabel")}</label>
-                <input type="number" min={0} step={1} value={row.minimum_fare ?? ""} onChange={(e) => setRow(s.id, "minimum_fare", e.target.value)} placeholder={t("adm.tar.minPlaceholder")} />
+                <input type="text" inputMode="numeric" value={fmtNum(row.minimum_fare)} onChange={(e) => setRow(s.id, "minimum_fare", parseNum(e.target.value))} placeholder={t("adm.tar.minPlaceholder")} />
               </div>
             </div>
             <p>{t("adm.tar.surge")} <strong>{t("adm.tar.surgeValue")}</strong> · {t("adm.tar.commission")} <strong>{s.commission ?? 5}%</strong></p>
@@ -125,7 +133,6 @@ function TariffBody({ pin }) {
           </div>
         );
       })}
-      <p style={{ fontSize: "0.9rem" }}>{t("adm.tar.tfoodNote")}</p>
     </>
   );
 }

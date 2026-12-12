@@ -112,7 +112,7 @@ function CustomersBody({ pin }) {
               }}
             >
               <div>
-                <strong>{c.name || c.email || c.id}</strong>
+                <strong>{c.name || c.email || t("adm.common.noName")}</strong>
                 <div className="sheet-hint">
                   {c.phone || t("adm.cus.noPhone")}
                   {c.email ? ` · ${c.email}` : ""}

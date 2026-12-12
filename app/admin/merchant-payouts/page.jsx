@@ -294,6 +294,11 @@ function MerchantPayoutsBody({ pin }) {
       {msg && <p className="sheet-hint" role="status">{msg}</p>}
 
       {summary && (
+        <p className="sheet-hint" style={{ margin: "0 0 0.75rem" }}>
+          {t("adm.mpay.periodLine", { date: periodEnd ? formatDateOnly(periodEnd, lang) : "—" })}
+        </p>
+      )}
+      {summary && (
         <div className="adm-kpis">
           <div className="adm-kpi">
             <small>{t("adm.mpay.summaryPending")}</small>
@@ -308,10 +313,6 @@ function MerchantPayoutsBody({ pin }) {
           <div className="adm-kpi">
             <small>{t("adm.mpay.summaryFailed")}</small>
             <strong>{summary.failed_count ?? 0}</strong>
-            <p>
-              {t("adm.mpay.summaryPeriodEnd")}{" "}
-              {periodEnd ? formatDateOnly(periodEnd, lang) : "—"}
-            </p>
           </div>
         </div>
       )}
