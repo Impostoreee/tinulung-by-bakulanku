@@ -1,0 +1,14 @@
+import assert from "node:assert";
+import fs from "node:fs";
+const map = fs.readFileSync("app/components/TomTomMap.jsx","utf8");
+const dash = fs.readFileSync("app/driver/dashboard/page.jsx","utf8");
+const hb = fs.readFileSync("app/components/DriverOnlineHeartbeat.jsx","utf8");
+assert.match(map,/selfMarkerRef/);
+assert.match(map,/previewPinElement\("dot"/);
+assert.match(map,/selfMarkerRef\.current\.setLngLat/);
+assert.match(dash,/selfLocation=\{driverPos\}/);
+assert.match(dash,/accuracyCircle=\{accuracyCircle\}/);
+assert.match(dash,/focusPoint=\{focusPoint\}/);
+assert.match(dash,/onLocation=/);
+assert.match(hb,/onLocationRef\.current\?\.\(\{ lat: pos\.coords\.latitude/);
+console.log("test-driver-location-dot: SEMUA LULUS");

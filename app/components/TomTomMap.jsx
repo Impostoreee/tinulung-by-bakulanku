@@ -103,7 +103,7 @@ function accuracyCircleCoords(lat, lon, radiusM) {
 // cameraKey berubah (mis. status trip) — polling posisi driver yang
 // menggambar ulang marker tidak me-reset zoom/geser manual. Tanpa
 // preserveCamera perilaku lama tidak berubah (wizard pemesanan).
-export default function TomTomMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick, fitPadding = 40, onlineDrivers = [], accuracyCircle = null, focusPoint = null, preserveCamera = false, cameraKey = null, oneFingerPan = false, hideControls = false, onMoveEnd = null, refitNonce = null, centerOnce = false, initialCenter = null, initialZoom = null, pinStyle = null }) {
+export default function TomTomMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick, fitPadding = 40, onlineDrivers = [], accuracyCircle = null, focusPoint = null, preserveCamera = false, cameraKey = null, oneFingerPan = false, hideControls = false, onMoveEnd = null, refitNonce = null, centerOnce = false, initialCenter = null, initialZoom = null, pinStyle = null, selfLocation = null }) {
   const { t, lang } = useLanguage();
   const elRef = useRef(null);
   const mapRef = useRef(null);
@@ -125,6 +125,11 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
   // Kunci fit kamera terakhir (preserveCamera): fit hanya bila berubah.
   const fittedKeyRef = useRef(null);
   const centeredOnceRef = useRef(false);
+  // Titik biru lokasi sendiri (Andrea 12 Des 18:18 WIB): marker
+  // persisten terpisah dari marker pickup/dest yang digambar ulang,
+  // supaya tidak hilang saat tab/zoom/geser dan bergerak mengikuti
+  // posisi terbaru (cache/GPS/heartbeat).
+  const selfMarkerRef = useRef(null);
 
   useEffect(() => {
     if (!isTomTomConfigured()) {
@@ -219,6 +224,7 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
       cancelled = true;
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
+      if (selfMarkerRef.current) { selfMarkerRef.current.remove(); selfMarkerRef.current = null; }
       if (map) {
         map.remove();
         map = null;
@@ -278,6 +284,31 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refitNonce, mapReady]);
+
+  // Titik lokasi sendiri: dibuat sekali, lalu setLngLat tiap posisi
+  // berubah. Kamera hanya dipusatkan sekali (centerOnce) supaya
+  // geser/zoom manual driver tidak ditarik ulang.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map || typeof window === "undefined" || !window.maplibregl) return;
+    if (!selfLocation || !Number.isFinite(selfLocation.lat) || !Number.isFinite(selfLocation.lon)) {
+      if (selfMarkerRef.current) { selfMarkerRef.current.remove(); selfMarkerRef.current = null; }
+      return;
+    }
+    if (!selfMarkerRef.current) {
+      selfMarkerRef.current = new window.maplibregl.Marker({
+        element: previewPinElement("dot", selfLocation.label || ""),
+        anchor: "center",
+      }).setLngLat([selfLocation.lon, selfLocation.lat]).addTo(map);
+    } else {
+      selfMarkerRef.current.setLngLat([selfLocation.lon, selfLocation.lat]);
+    }
+    if (centerOnce && !centeredOnceRef.current) {
+      centeredOnceRef.current = true;
+      map.setCenter([selfLocation.lon, selfLocation.lat]);
+      if (map.getZoom() < 14) map.setZoom(14);
+    }
+  }, [selfLocation, mapReady, centerOnce]);
 
   // Gambar marker + rute, lalu pindah/zoom peta ke titik/rute.
   useEffect(() => {

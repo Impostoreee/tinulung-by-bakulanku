@@ -8,7 +8,7 @@ const docsRoute = readFileSync("app/api/tinulung/drivers/[id]/documents/route.js
 // 1 bubble locating: homeOnly, kedaluwarsa maks, dibersihkan saat sukses
 assert.match(dash, /homeOnly: true/);
 assert.match(dash, /sticky \? 35000 : 3000/);
-assert.match(dash, /else clearBubble\(\); \/\/ lokasi didapat/);
+assert.match(dash, /else \{ clearBubble\(\); setFocusNonce\(Date\.now\(\)\); \}/);
 assert.match(dash, /!bubble\.homeOnly \|\| tab === "beranda"/);
 assert.match(dash, /if \(bubbleRef\.current\?\.sticky\) clearBubble\(\);/);
 // 2 kanvas peta memenuhi wadah + resize visual viewport/zoomend

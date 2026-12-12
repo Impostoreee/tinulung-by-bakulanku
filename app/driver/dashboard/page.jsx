@@ -902,11 +902,22 @@ export default function DriverDashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [gps?.lat, gps?.lng],
   );
+  const accuracyCircle = useMemo(
+    () => (gps && Number.isFinite(gps.accuracy) && gps.accuracy > 0
+      ? { lat: gps.lat, lon: gps.lng, radiusM: gps.accuracy }
+      : null),
+    [gps?.lat, gps?.lng, gps?.accuracy],
+  );
+  const focusPoint = useMemo(
+    () => (focusNonce && gps ? { lat: gps.lat, lon: gps.lng, nonce: focusNonce } : null),
+    [focusNonce, gps?.lat, gps?.lng],
+  );
   // Avatar = inisial nama driver (foto wajah belum tersedia di data
   // dashboard; huruf awal selalu ada).
   const avatarInitial = ((profile?.name || driver?.name || "D").trim().charAt(0) || "D").toUpperCase();
   const sendingRef = useRef(false);
   const prevPosRef = useRef(null); // posisi GPS sebelumnya (untuk bearing)
+  const [focusNonce, setFocusNonce] = useState(0); // tombol target: pusatkan peta ke titik lokasi
 
   // Trip aktif = ada order ASSIGNED/ARRIVED/IN_TRIP dan driver ONLINE.
   const tripActive =
@@ -1434,6 +1445,7 @@ export default function DriverDashboard() {
         bearing: d.last_bearing != null ? Number(d.last_bearing) : bearing,
         updated_at: d.last_location_at || new Date().toISOString(),
         freshness: d.freshness || null,
+        accuracy: Number.isFinite(accuracy) ? accuracy : null,
       });
       // Server sumber kebenaran: ONLINE ditahan untuk akun belum
       // APPROVED (online_blocked) — UI tidak mengaku ONLINE.
@@ -1448,14 +1460,15 @@ export default function DriverDashboard() {
       showBubble(td("drv.dash.gpsStillLocating"), { sticky: true, homeOnly: true });
       return;
     }
+    if (gps) setFocusNonce(Date.now()); // pusatkan ke titik yang sudah diketahui
     setLocatingBoth(true);
     showBubble(td("drv.dash.gpsLocating"), { sticky: true, homeOnly: true });
     try {
       const { pos, error } = await readPosition();
       if (!pos) { showBubble(geoErrorBubble(error)); return; }
-      const r = await postLocation(pos.coords.latitude, pos.coords.longitude, online, bearingFromFix(pos));
+      const r = await postLocation(pos.coords.latitude, pos.coords.longitude, online, bearingFromFix(pos), pos.coords.accuracy);
       if (!r.ok) showBubble(td("drv.dash.gpsNotSent"));
-      else clearBubble(); // lokasi didapat: bubble locating selesai
+      else { clearBubble(); setFocusNonce(Date.now()); } // lokasi didapat: pusatkan ke titik biru
     } finally {
       if (bubbleRef.current?.sticky) clearBubble();
       setLocatingBoth(false);
@@ -1500,7 +1513,7 @@ export default function DriverDashboard() {
     const useCached = next && gps && Number.isFinite(gps.lat) && cachedAge >= 0 && cachedAge <= 5 * 60 * 1000;
     if (!useCached) showBubble(td("drv.dash.gpsLocating"), { sticky: true, homeOnly: true });
     try {
-      let lat, lng, bearing;
+      let lat, lng, bearing, accuracy = gps?.accuracy ?? null;
       if (useCached) {
         lat = gps.lat; lng = gps.lng; bearing = gps.bearing ?? null;
       } else {
@@ -1509,9 +1522,9 @@ export default function DriverDashboard() {
           showBubble(geoErrorBubble(error));
           return;
         }
-        lat = pos.coords.latitude; lng = pos.coords.longitude; bearing = bearingFromFix(pos);
+        lat = pos.coords.latitude; lng = pos.coords.longitude; bearing = bearingFromFix(pos); accuracy = pos.coords.accuracy;
       }
-      const r = await postLocation(lat, lng, next, bearing);
+      const r = await postLocation(lat, lng, next, bearing, accuracy);
       if (!r.ok) {
         showBubble(r.error === "timeout" || r.error === "unavailable"
           ? td("drv.dash.onlineNetFail")
@@ -1949,6 +1962,7 @@ export default function DriverDashboard() {
       <DriverOnlineHeartbeat
         driverId={driver?.id}
         expectedOnline={online || hasTrip}
+        onLocation={(loc) => setGps((prev) => ({ ...(prev || {}), ...loc, accuracy: loc.accuracy ?? prev?.accuracy ?? null }))}
         onStatus={(state) => {
           if (state === "auto_offline") {
             // Server menandai offline (GPS berhenti >150 detik):
@@ -1973,7 +1987,7 @@ export default function DriverDashboard() {
       )}
       <div className="drv-stage">
         <div className={"drv-map" + (tab !== "beranda" ? " is-hidden" : "")} aria-hidden={tab !== "beranda" || undefined}>
-          <TomTomMap pickup={driverPos} height="100%" dark={mapDark} oneFingerPan centerOnce hideControls />
+          <TomTomMap selfLocation={driverPos} accuracyCircle={accuracyCircle} focusPoint={focusPoint} height="100%" dark={mapDark} oneFingerPan centerOnce hideControls />
           <div className="drv2-top">
             <button type="button" className="drv2-avatar-btn" onClick={openAccount} aria-label={td("drv.account.title")}>
               <span className="drv2-avatar">

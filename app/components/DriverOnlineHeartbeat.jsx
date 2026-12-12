@@ -36,13 +36,15 @@ import {
 // Tab tersembunyi: tick dilewati (timer browser juga ditahan); bila
 // lama, server auto-offline dan tick berikutnya saat tab terlihat
 // lagi melaporkan "auto_offline".
-export default function DriverOnlineHeartbeat({ driverId, expectedOnline = false, onStatus = null }) {
+export default function DriverOnlineHeartbeat({ driverId, expectedOnline = false, onStatus = null, onLocation = null }) {
   const sendingRef = useRef(false);
   const failCountRef = useRef(0);
   const expectedOnlineRef = useRef(expectedOnline);
   expectedOnlineRef.current = expectedOnline;
   const onStatusRef = useRef(onStatus);
   onStatusRef.current = onStatus;
+  const onLocationRef = useRef(onLocation);
+  onLocationRef.current = onLocation;
 
   useEffect(() => {
     if (!driverId) return undefined;
@@ -96,6 +98,10 @@ export default function DriverOnlineHeartbeat({ driverId, expectedOnline = false
         return;
       }
       failCountRef.current = 0;
+      // Titik biru Beranda mengikuti posisi server terbaru.
+      if (current.last_lat != null && current.last_lng != null) {
+        onLocationRef.current?.({ lat: Number(current.last_lat), lng: Number(current.last_lng), accuracy: null, updated_at: current.last_location_at || null });
+      }
       const state = presenceState({
         expectedOnline: expectedOnlineRef.current,
         serverOnline: current.is_online === true,
@@ -129,6 +135,7 @@ export default function DriverOnlineHeartbeat({ driverId, expectedOnline = false
           body: { lat: pos.coords.latitude, lng: pos.coords.longitude, bearing: null, is_online: true },
         });
         if (!r.ok) throw new Error("location-post-failed");
+        onLocationRef.current?.({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy ?? null, updated_at: new Date().toISOString() });
         failCountRef.current = 0;
         report("ok");
       } catch {
