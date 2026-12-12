@@ -15,9 +15,12 @@ assert.match(map, /renderWorldCopies: false/);
 assert.match(css, /\.drv-stage > \.drv-earn \{ position: absolute/);
 assert.match(dash, /chatsLoading && !chatsLoaded/);
 assert.match(dash, /chatsLoaded && !chatsLoading/);
-// 3 dokumen snapshot + thumbnail eager
+// 3 dokumen snapshot + thumbnail pertama eager prioritas tinggi
+// (performa 12 Des 2026: sisanya lazy + versi ?thumb=144 kecil)
 assert.match(docs, /tinulung-driver-docs-v1/);
-assert.match(docs, /fetchPriority="high"/);
+assert.match(docs, /priority=\{docIndex === 0\}/);
+assert.match(docs, /fetchPriority=\{priority \? "high" : "auto"\}/);
+assert.match(docs, /thumbUrl\(savedDoc\.download_url, 144\)/);
 // 4 snapshot earnings/trips/chats pulih
 const snap = buildDriverSnapshot({ driverId: "d1", online: true, earnings: { earned_today: 5 }, trips: [{ id: 1 }], chats: [] }, 1000);
 const usable = usableDriverSnapshot(snap, "d1", 2000);

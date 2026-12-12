@@ -12,6 +12,7 @@ import { serverErr } from "../../../../../../../lib/i18n/server-errors";
 import { getDriver, getSessionUser, isAdmin } from "../../../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../../../lib/tinulung-db.js";
 import { getDocumentFile, safeFileName } from "../../../../../../../lib/tinulung-doc-storage.js";
+import { makeThumbnail, thumbWidthParam } from "../../../../../../../lib/tinulung-thumb.js";
 
 export async function GET(request, context) {
   const lang = await getServerLang();
@@ -58,13 +59,19 @@ export async function GET(request, context) {
     if (doc.storage_backend === "db") {
       const stored = await getDocumentFile(docId);
       if (!stored) return fail(serverErr(lang, "srv.driver.doc_file_missing"), 404, "FILE_NOT_FOUND");
-      const body = stored.data; // Buffer dari bytea
+      // ?thumb=<lebar>: versi kecil untuk thumbnail/avatar (performa
+      // 12 Des 2026); gagal membuat thumbnail = berkas asli.
+      const thumbW = thumbWidthParam(request);
+      const thumb = thumbW
+        ? await makeThumbnail(stored.data, stored.mime_type, thumbW)
+        : null;
+      const body = thumb ? thumb.data : stored.data; // Buffer dari bytea
       return new Response(body, {
         status: 200,
         headers: {
-          "Content-Type": stored.mime_type || "application/octet-stream",
+          "Content-Type": thumb ? thumb.contentType : stored.mime_type || "application/octet-stream",
           "Content-Disposition": `inline; filename="${safeFileName(stored.file_name)}"`,
-          "Content-Length": String(stored.file_size_bytes),
+          "Content-Length": String(body.length),
           // Cache HANYA di browser pemilik (private), 5 menit:
           // thumbnail Dokumen/avatar tidak diunduh ulang penuh tiap
           // kunjungan (bug video 12 Des 2026: Dokumen lambat), tapi

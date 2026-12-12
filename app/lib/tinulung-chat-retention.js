@@ -238,3 +238,25 @@ export async function purgeExpiredChats(queryFn, { driverId = null, customerId =
   }
   return { purged_order_ids: purged };
 }
+
+// Label sisa waktu retensi untuk UI (dipindah dari OrderChat.jsx,
+// performa 12 Des 2026, supaya dashboard driver bisa memakai label
+// pill daftar Pesan tanpa menarik seluruh komponen chat ke bundle
+// awal; OrderChat sendiri dimuat dinamis saat chat dibuka).
+
+// Sisa waktu sebelum chat terhapus, dari chat_delete_at server.
+// Mengembalikan {h, m} atau null bila tidak ada/sudah lewat.
+export function chatDeleteRemaining(deleteAt, now = Date.now()) {
+  if (!deleteAt) return null;
+  const ms = new Date(deleteAt).getTime() - now;
+  if (!Number.isFinite(ms) || ms <= 0) return null;
+  const totalMin = Math.ceil(ms / 60000);
+  return { h: Math.floor(totalMin / 60), m: totalMin % 60 };
+}
+
+// Label pill daftar Pesan: "Terhapus dalam X jam Y menit".
+export function chatDeleteLabel(deleteAt, td, now = Date.now()) {
+  const r = chatDeleteRemaining(deleteAt, now);
+  if (!r) return null;
+  return r.h > 0 ? td("drv.chat.deleteIn", r) : td("drv.chat.deleteInMin", r);
+}

@@ -162,6 +162,19 @@ function dispatchEvent(conn, ev) {
 // status + driver_location di respons dipakai sebagai catch-up bila
 // outbox belum ada / event terlewat (dedupe oleh state koneksi).
 async function pollOnce(conn) {
+  if (conn.closed || conn.pollInFlight) return;
+  // Tab tersembunyi: jangan polling (performa 12 Des 2026);
+  // startPolling memanggil lagi begitu tab terlihat.
+  if (typeof document !== "undefined" && document.hidden) return;
+  conn.pollInFlight = true;
+  try {
+    await pollOnceInner(conn);
+  } finally {
+    conn.pollInFlight = false;
+  }
+}
+
+async function pollOnceInner(conn) {
   if (conn.closed) return;
   const since = conn.cursor ? `?since=${encodeURIComponent(conn.cursor)}` : "";
   const r = await apiFetch(`/orders/${conn.orderId}/events${since}`);
@@ -217,6 +230,8 @@ function startPolling(conn) {
   setConnState(conn, { transport: "polling", connected: false });
   pollOnce(conn);
   conn.pollTimer = setInterval(() => pollOnce(conn), conn.pollIntervalMs);
+  conn.onVisible = () => { if (!document.hidden) pollOnce(conn); };
+  document.addEventListener("visibilitychange", conn.onVisible);
 }
 
 function stopPolling(conn) {
@@ -224,6 +239,10 @@ function stopPolling(conn) {
   if (conn.pollTimer) {
     clearInterval(conn.pollTimer);
     conn.pollTimer = null;
+  }
+  if (conn.onVisible) {
+    document.removeEventListener("visibilitychange", conn.onVisible);
+    conn.onVisible = null;
   }
 }
 

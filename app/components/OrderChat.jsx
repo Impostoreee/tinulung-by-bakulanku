@@ -5,6 +5,9 @@ import { useTinulungRealtime } from "../lib/tinulung-realtime-client";
 import { useLanguage } from "./LanguageProvider";
 import { moderateChatMessage } from "../lib/tinulung-chat-moderation";
 import { driverDict } from "../lib/i18n/driver";
+import { chatDeleteRemaining } from "../lib/tinulung-chat-retention";
+
+export { chatDeleteLabel, chatDeleteRemaining } from "../lib/tinulung-chat-retention";
 
 // Chat order driver–penumpang. Hanya dipakai saat order ASSIGNED /
 // ARRIVED / IN_TRIP (pemanggil yang memutuskan — komponen ini tidak
@@ -57,23 +60,6 @@ import { driverDict } from "../lib/i18n/driver";
 // retensi dari kamus driver (drv.chat.*) untuk kedua peran supaya
 // bunyinya sama persis; gaya gelembung/composer token pratinjau
 // (.drv2-chat) HANYA peran driver — tampilan customer tidak berubah.
-
-// Sisa waktu sebelum chat terhapus, dari chat_delete_at server.
-// Mengembalikan {h, m} atau null bila tidak ada/sudah lewat.
-export function chatDeleteRemaining(deleteAt, now = Date.now()) {
-  if (!deleteAt) return null;
-  const ms = new Date(deleteAt).getTime() - now;
-  if (!Number.isFinite(ms) || ms <= 0) return null;
-  const totalMin = Math.ceil(ms / 60000);
-  return { h: Math.floor(totalMin / 60), m: totalMin % 60 };
-}
-
-// Label pill daftar Pesan: "Terhapus dalam X jam Y menit".
-export function chatDeleteLabel(deleteAt, td, now = Date.now()) {
-  const r = chatDeleteRemaining(deleteAt, now);
-  if (!r) return null;
-  return r.h > 0 ? td("drv.chat.deleteIn", r) : td("drv.chat.deleteInMin", r);
-}
 
 const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024; // 5 MB
 const ATTACHMENT_MIME_TYPES = [

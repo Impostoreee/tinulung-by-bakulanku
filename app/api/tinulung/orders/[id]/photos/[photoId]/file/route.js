@@ -12,6 +12,7 @@ import {
   getOrderPhotoFile,
   safeFileName,
 } from "../../../../../../../lib/tinulung-doc-storage.js";
+import { makeThumbnail, thumbWidthParam } from "../../../../../../../lib/tinulung-thumb.js";
 
 export async function GET(request, context) {
   const lang = await getServerLang();
@@ -42,15 +43,22 @@ export async function GET(request, context) {
     if (!photo) return fail(serverErr(lang, "srv.order.not_found"), 404, "NOT_FOUND");
     const stored = await getOrderPhotoFile(photoId);
     if (!stored) return fail(serverErr(lang, "srv.order.not_found"), 404, "FILE_NOT_FOUND");
-    const body = stored.data; // Buffer dari bytea
+    // ?thumb=<lebar>: versi kecil untuk thumbnail foto bukti
+    // (performa 12 Des 2026); gagal = berkas asli.
+    const thumbW = thumbWidthParam(request);
+    const thumb = thumbW
+      ? await makeThumbnail(stored.data, stored.mime_type, thumbW)
+      : null;
+    const body = thumb ? thumb.data : stored.data; // Buffer dari bytea
     return new Response(body, {
       status: 200,
       headers: {
-        "Content-Type": stored.mime_type || "application/octet-stream",
+        "Content-Type": thumb ? thumb.contentType : stored.mime_type || "application/octet-stream",
         "Content-Disposition": `inline; filename="${safeFileName(stored.file_name)}"`,
-        "Content-Length": String(stored.file_size_bytes),
-        // Jangan cache di CDN/proxy bersama: file privat per sesi.
-        "Cache-Control": "private, no-store",
+        "Content-Length": String(body.length),
+        // Berkas asli: jangan cache. Thumbnail: cache privat browser
+        // pemilik saja (foto per id tidak berubah), pola dokumen.
+        "Cache-Control": thumb ? "private, max-age=86400, immutable" : "private, no-store",
       },
     });
   } catch (err) {

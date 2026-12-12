@@ -60,11 +60,19 @@ export default function DriverOnlineHeartbeat({ driverId, expectedOnline = false
       return pos || null;
     }
 
+    let tickCount = 0;
     async function tick() {
       // Guard SELURUH tick (bukan hanya POST): pembacaan GPS bisa
       // 20 detik, tick 10 detik berikutnya tidak boleh menumpuk
       // pembacaan/kiriman bersamaan (bug video 12 Des 2026).
       if (cancelled || sendingRef.current) return;
+      // OFFLINE (tidak diharapkan online): cukup cek 1x/menit untuk
+      // menangkap status server yang berubah dari perangkat lain —
+      // sebelumnya GET lokasi 6x/menit selamanya walau OFFLINE
+      // (performa 12 Des 2026). Begitu expectedOnline menyala, tick
+      // berikutnya langsung jalan penuh lagi (watchdog tetap rapat).
+      tickCount += 1;
+      if (!expectedOnlineRef.current && tickCount % 6 !== 1) return;
       if (typeof document !== "undefined" && document.hidden) return;
       sendingRef.current = true;
       try {

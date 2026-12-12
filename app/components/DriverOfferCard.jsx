@@ -226,7 +226,7 @@ export function DriverSheet({ peekHeight = 200, onVisibleHeight, ariaLabel, forc
 // Rating customer hanya tampil bila payload tawaran membawanya
 // (customer_rating/rating_avg) — tidak dikarang. Nomor HP penumpang
 // tidak ditampilkan (hanya nama).
-export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, onTopUp, suppressed = false, bannerOnly = false, onOpenOffer }) {
+export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, onTopUp, suppressed = false, bannerOnly = false, onOpenOffer, active = true }) {
   const { lang } = useLanguage();
   const td = (key, vars) => {
     let s = driverDict[lang]?.[key] ?? driverDict.id[key] ?? key;
@@ -243,18 +243,35 @@ export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, 
   // tawaran yang sama tidak berbunyi lagi; hanya tawaran baru.
   const announcedRef = useRef(new Set());
 
+  // Polling tawaran HANYA saat driver bisa menerima (ONLINE, tanpa
+  // trip aktif — prop active dari dashboard; performa 12 Des 2026).
+  // Sebelumnya 12x/menit terus-menerus termasuk OFFLINE/trip, plus
+  // jam render 4x/detik selamanya. Saat active menyala lagi (toggle
+  // ONLINE / trip selesai) load() langsung jalan, jadi tawaran tetap
+  // cepat masuk. Respons identik tidak memicu render ulang.
+  const offersSigRef = useRef("");
   useEffect(() => {
+    if (!active) return undefined;
     let cancelled = false;
+    let inFlight = false;
     async function load() {
       // Tab tersembunyi: jangan polling; saat kembali terlihat,
       // visibilitychange di bawah langsung memuat + menyinkron timer.
+      if (inFlight) return;
       if (typeof document !== "undefined" && document.hidden) return;
+      inFlight = true;
       const r = await apiFetch("/dispatch/offers", { headers: driverHeaders() });
+      inFlight = false;
       if (cancelled) return;
       if (r.ok) {
+        const list = Array.isArray(r.data?.offers) ? r.data.offers : [];
+        const sig = list
+          .map((o) => `${o.attempt_id}:${o.expires_at ?? ""}:${o.can_accept === false ? 0 : 1}:${o.shortfall ?? ""}`)
+          .join(",");
+        if (sig === offersSigRef.current) return;
+        offersSigRef.current = sig;
         const receivedPerf =
           typeof performance !== "undefined" ? performance.now() : 0;
-        const list = Array.isArray(r.data?.offers) ? r.data.offers : [];
         setOffers(list.map((o) => ({ ...o, _received_perf: receivedPerf })));
         setNowPerf(receivedPerf);
         setNow(Date.now());
@@ -264,19 +281,24 @@ export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, 
     const poll = setInterval(load, 5000);
     const onVisible = () => { if (!document.hidden) load(); };
     document.addEventListener("visibilitychange", onVisible);
-    // Jam 250 ms supaya bar timer menyusut halus; label detikan tetap
-    // per detik (ceil) dan sinkron dengan bar + kedaluwarsa.
+    return () => {
+      cancelled = true;
+      clearInterval(poll);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [active]);
+
+  // Jam 250 ms supaya bar timer menyusut halus — hanya selama ada
+  // tawaran tampil; tanpa tawaran tidak ada render berkala sama sekali.
+  const hasOffers = offers.length > 0;
+  useEffect(() => {
+    if (!active || !hasOffers) return undefined;
     const clock = setInterval(() => {
       setNow(Date.now());
       setNowPerf(typeof performance !== "undefined" ? performance.now() : 0);
     }, 250);
-    return () => {
-      cancelled = true;
-      clearInterval(poll);
-      clearInterval(clock);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, []);
+    return () => clearInterval(clock);
+  }, [active, hasOffers]);
 
   async function respond(offer, action) {
     setBusyId(offer.attempt_id);
@@ -361,9 +383,9 @@ export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [o?.attempt_id, bannerOnly]);
 
-  // Saat trip aktif sheet trip yang tampil; polling tawaran tetap
-  // jalan di latar (komponen tetap terpasang), sheet tawaran disembunyikan.
-  if (!o || suppressed) return null;
+  // Saat trip aktif/OFFLINE sheet tawaran disembunyikan dan polling
+  // berhenti (prop active); tawaran lama tidak ditampilkan basi.
+  if (!o || suppressed || !active) return null;
 
   const totalMs = (Number(o.offer_timeout_seconds) || 30) * 1000;
   const remainMs = Math.max(0, offerRemainMs(o, nowPerf, now));

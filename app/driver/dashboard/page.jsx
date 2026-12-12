@@ -8,15 +8,28 @@ import {
 } from "../../lib/tinulung-api";
 import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
-import OrderChat, { chatDeleteLabel } from "../../components/OrderChat";
+import dynamic from "next/dynamic";
+import { chatDeleteLabel } from "../../lib/tinulung-chat-retention";
+import { thumbUrl } from "../../lib/tinulung-thumb-url";
+import { shrinkImageFile } from "../../lib/tinulung-image-shrink";
 import SosButton from "../../components/SosButton";
 import DriverOfferCard, { DriverSheet, driverShareFor, paymentChipLabel, primeOfferAlert } from "../../components/DriverOfferCard";
 import { FakeOrderWarning, FakeOrderReportButton } from "../../components/FakeOrder";
 import DriverGoodsPriceBox from "../../components/DriverGoodsPriceBox";
-import DriverPushSettings from "../../components/DriverPushSettings";
 import DriverOnlineHeartbeat from "../../components/DriverOnlineHeartbeat";
-import PayoutSection from "./PayoutSection";
-import WalletSection, { TopUpPanel } from "./WalletSection";
+// Seksi tab selain Beranda + chat dimuat dinamis (performa
+// 12 Des 2026): bundle awal dashboard hanya Beranda/peta/tawaran;
+// chunk tab lain di-prefetch saat idle (lihat efek di komponen)
+// supaya pindah tab tetap seketika tanpa membebani muat pertama.
+const LazySkeleton = () => <div className="drv2-lazy-skeleton" aria-hidden="true" />;
+const OrderChat = dynamic(() => import("../../components/OrderChat"), { ssr: false, loading: LazySkeleton });
+const DriverPushSettings = dynamic(() => import("../../components/DriverPushSettings"), { ssr: false, loading: LazySkeleton });
+const PayoutSection = dynamic(() => import("./PayoutSection"), { ssr: false, loading: LazySkeleton });
+const WalletSection = dynamic(() => import("./WalletSection"), { ssr: false, loading: LazySkeleton });
+const TopUpPanel = dynamic(
+  () => import("./WalletSection").then((m) => m.TopUpPanel),
+  { ssr: false, loading: LazySkeleton },
+);
 import TomTomMap from "../../components/TomTomMap";
 import { readPosition } from "../../lib/tinulung-geolocation";
 import {
@@ -32,7 +45,6 @@ import {
 } from "../../lib/tinulung-driver-history";
 import { resolveDriverSession } from "../../lib/tinulung-driver-session";
 import { buildDriverSnapshot, readDriverSnapshot, writeDriverSnapshot } from "../../lib/tinulung-driver-snapshot";
-import QRCode from "qrcode";
 
 // Sudut arah (bearing) dari dua titik GPS, derajat 0–359,9 (0 = utara).
 // Dipakai supaya pin driver di peta pelanggan berputar mengikuti arah
@@ -79,7 +91,9 @@ function OrderPhotoBox({ order, onUploaded, td }) {
     setUploadMsg("");
     const form = new FormData();
     form.append("photo_type", type);
-    form.append("file", file);
+    // Foto kamera dikecilkan dulu (maks 1600px) supaya unggah cepat
+    // di jaringan lambat; gagal mengecilkan = berkas asli.
+    form.append("file", await shrinkImageFile(file));
     let res;
     try {
       res = await fetch(`/api/tinulung/orders/${order.id}/photos`, {
@@ -111,7 +125,7 @@ function OrderPhotoBox({ order, onUploaded, td }) {
         <p style={{ margin: "0 0 0.5rem", fontSize: "0.9rem", color: "#5b6b8c" }}>{td(hintKey)}</p>
         {photo && (
           <p style={{ margin: "0 0 0.5rem" }}>
-            <img src={photo.url} alt={td(titleKey)} className="ord-photo-thumb" />
+            <img src={thumbUrl(photo.url, 240)} alt={td(titleKey)} className="ord-photo-thumb" loading="lazy" decoding="async" />
           </p>
         )}
         <label className="btn btn-ghost" style={{ cursor: busy ? "wait" : "pointer", opacity: busy ? 0.6 : 1 }}>
@@ -811,7 +825,10 @@ export default function DriverDashboard() {
     let cancelled = false;
     setQrDataUrl("");
     setQrError("");
-    QRCode.toDataURL(qrValue, { errorCorrectionLevel: "M", margin: 1, width: 240 })
+    // qrcode dimuat dinamis hanya saat tampilan QR dibuka —
+    // pustakanya tidak ikut bundle awal dashboard.
+    import("qrcode")
+      .then((m) => m.default.toDataURL(qrValue, { errorCorrectionLevel: "M", margin: 1, width: 240 }))
       .then((url) => { if (!cancelled) setQrDataUrl(url); })
       .catch(() => { if (!cancelled) setQrError(td("drv.account.qrFail")); });
     return () => { cancelled = true; };
@@ -1054,11 +1071,12 @@ export default function DriverDashboard() {
       if (docs.data?.driver_status_reason) {
         setProfile((prev) => (prev ? { ...prev, status_reason: docs.data.driver_status_reason } : prev));
       }
-      // Hangatkan cache thumbnail Dokumen selagi di dashboard:
-      // kunjungan Dokumen berikutnya tidak mengunduh 5 foto penuh.
+      // Hangatkan cache thumbnail Dokumen selagi di dashboard
+      // (versi kecil ?thumb=144, bukan foto penuh — performa
+      // 12 Des 2026): kunjungan Dokumen berikutnya seketika.
       Object.values(latest).forEach((d) => {
         if (d?.download_url && String(d.mime_type || "").startsWith("image/")) {
-          const im = new Image(); im.src = d.download_url;
+          const im = new Image(); im.src = thumbUrl(d.download_url, 144);
         }
       });
       const face = latest.FOTO_WAJAH;
@@ -1072,7 +1090,7 @@ export default function DriverDashboard() {
         const img = new Image();
         img.onload = () => setFacePhotoUrl(nextFace);
         img.onerror = () => {};
-        img.src = nextFace;
+        img.src = thumbUrl(nextFace, 160);
         return prev;
       });
     }
@@ -1182,8 +1200,8 @@ export default function DriverDashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [driver?.id, loading, gps]);
 
-  useEffect(() => { if (driver?.id) loadChats(); }, [driver, loadChats]);
-  useEffect(() => { if (tab === "pesan" && driver?.id) loadChats(); }, [tab, driver, loadChats]);
+  useEffect(() => { if (driver?.id) loadChats(); }, [driver?.id, loadChats]);
+  useEffect(() => { if (tab === "pesan" && driver?.id) loadChats(); }, [tab, driver?.id, loadChats]);
 
   // Bunyi tawaran (klaster A poin 5): AudioContext hanya boleh jalan
   // setelah interaksi pertama driver — siapkan pada ketukan pertama
@@ -1192,6 +1210,25 @@ export default function DriverDashboard() {
     const prime = () => primeOfferAlert();
     window.addEventListener("pointerdown", prime, { once: true });
     return () => window.removeEventListener("pointerdown", prime);
+  }, []);
+
+  // Prefetch chunk tab lain saat browser idle (performa 12 Des
+  // 2026): muat pertama fokus Beranda/peta/tawaran, pindah tab
+  // sesudahnya seketika. Dilewati bila hemat data aktif.
+  useEffect(() => {
+    if (navigator.connection?.saveData) return undefined;
+    const load = () => {
+      import("./WalletSection").catch(() => {});
+      import("./PayoutSection").catch(() => {});
+      import("../../components/OrderChat").catch(() => {});
+      import("../../components/DriverPushSettings").catch(() => {});
+    };
+    if ("requestIdleCallback" in window) {
+      const id = window.requestIdleCallback(load, { timeout: 4000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(load, 2500);
+    return () => window.clearTimeout(id);
   }, []);
 
   // Polling status trip aktif di SEMUA tab (klaster A poin 6): tiap
@@ -1232,9 +1269,14 @@ export default function DriverDashboard() {
         loadAll(driver.id);
         return;
       }
-      setActiveOrder((prev) =>
-        prev && prev.id === activeOrderId ? { ...prev, ...full } : prev,
-      );
+      // Respons identik (selain updated_at) tidak me-render ulang
+      // seluruh dashboard tiap 5 detik selama trip.
+      setActiveOrder((prev) => {
+        if (!prev || prev.id !== activeOrderId) return prev;
+        const merged = { ...prev, ...full };
+        const strip = (o) => { const { updated_at, ...rest } = o; return JSON.stringify(rest); };
+        return strip(merged) === strip(prev) ? prev : merged;
+      });
       if (nextStatus !== activeOrderStatus) {
         showBubble(td("drv.dash.statusChanged", { status: statusLabel(nextStatus, lang) }));
       }
@@ -1823,7 +1865,7 @@ export default function DriverDashboard() {
           <div className="drv2-top">
             <button type="button" className="drv2-avatar-btn" onClick={openAccount} aria-label={td("drv.account.title")}>
               <span className="drv2-avatar">
-                {facePhotoUrl ? <img src={facePhotoUrl} alt={profile?.name || td("drv.account.title")} decoding="async" /> : avatarInitial}
+                {facePhotoUrl ? <img src={thumbUrl(facePhotoUrl, 160)} alt={profile?.name || td("drv.account.title")} decoding="async" /> : avatarInitial}
               </span>
             </button>
             <button type="button" className="drv2-earn-chip" onClick={() => setTab("pendapatan")}>
@@ -2208,7 +2250,7 @@ export default function DriverDashboard() {
                 </div>
                 <div className="drv2-acc-profile">
                   <span className="drv2-acc-avatar">
-                    {facePhotoUrl ? <img src={facePhotoUrl} alt={profile?.name || td("drv.account.title")} /> : avatarInitial}
+                    {facePhotoUrl ? <img src={thumbUrl(facePhotoUrl, 160)} alt={profile?.name || td("drv.account.title")} decoding="async" /> : avatarInitial}
                   </span>
                   <div className="drv2-acc-meta">
                     <p className="drv2-acc-name">{profile?.name || driver?.name || "—"}</p>
@@ -2673,6 +2715,7 @@ export default function DriverDashboard() {
             setTopUpFocus((n) => n + 1);
           }}
           suppressed={hasTrip}
+          active={online && !hasTrip}
           bannerOnly={tab !== "beranda"}
           onOpenOffer={() => setTab("beranda")}
         />

@@ -5,6 +5,8 @@ import { apiFetch, fetchMySession, getDriverSession, setDriverSession, DRIVER_DO
 import { useLanguage } from "../../components/LanguageProvider";
 import DriverOnlineHeartbeat from "../../components/DriverOnlineHeartbeat";
 import { driverDict } from "../../lib/i18n/driver";
+import { thumbUrl } from "../../lib/tinulung-thumb-url";
+import { shrinkImageFile } from "../../lib/tinulung-image-shrink";
 import {
   driverStatusLabelKey,
   isDriverAppealStatus,
@@ -92,7 +94,7 @@ function isImageDoc(doc) {
 // menggantikan kontrol bawaan browser yang berbahasa Inggris.
 // Pratinjau: gambar terpilih (object URL) didahulukan, lalu gambar
 // tersimpan dari download_url; PDF tetap tautan "Lihat file".
-function DocFilePicker({ td, typeId, label, file, savedDoc, disabled, onPick }) {
+function DocFilePicker({ td, typeId, label, file, savedDoc, disabled, onPick, priority = false }) {
   const inputId = `drv-doc-file-${typeId}`;
   const [preview, setPreview] = useState("");
   useEffect(() => {
@@ -104,8 +106,11 @@ function DocFilePicker({ td, typeId, label, file, savedDoc, disabled, onPick }) 
     setPreview(url);
     return () => URL.revokeObjectURL(url);
   }, [file]);
+  // Thumbnail versi kecil (?thumb=144 untuk slot 72px retina),
+  // bukan foto penuh s.d. 5 MB (performa 12 Des 2026). Tautan
+  // "Lihat file" tetap membuka berkas asli.
   const savedPreview = !file && savedDoc?.download_url && isImageDoc(savedDoc)
-    ? savedDoc.download_url
+    ? thumbUrl(savedDoc.download_url, 144)
     : "";
   const thumb = preview || savedPreview;
   return (
@@ -113,7 +118,7 @@ function DocFilePicker({ td, typeId, label, file, savedDoc, disabled, onPick }) 
       {(thumb || (savedDoc && isImageDoc(savedDoc))) && (
         <span className="drv2-doc-thumb-wrap" aria-hidden={!thumb || undefined}>
           {thumb ? (
-            <img src={thumb} alt={label} className="drv2-doc-thumb" width="72" height="72" decoding="async" loading="eager" fetchPriority="high" />
+            <img src={thumb} alt={label} className="drv2-doc-thumb" width="72" height="72" decoding="async" loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} />
           ) : (
             <span className="drv2-doc-thumb drv2-doc-thumb-empty" />
           )}
@@ -311,7 +316,9 @@ export default function DriverDokumen() {
     setMsgFor(typeId, "ok", "");
     const form = new FormData();
     form.append("doc_type", typeId);
-    form.append("file", file);
+    // Foto dikecilkan dulu (maks 1600px, teks dokumen tetap
+    // terbaca) supaya unggah cepat; PDF/berkas kecil apa adanya.
+    form.append("file", await shrinkImageFile(file));
     let res;
     try {
       res = await fetch(`/api/tinulung/drivers/${driver.id}/documents`, {
@@ -503,7 +510,7 @@ export default function DriverDokumen() {
       )}
       {loaded && (
       <div className="drv2-docs-list">
-        {DRIVER_DOC_TYPES.map((t) => {
+        {DRIVER_DOC_TYPES.map((t, docIndex) => {
           const file = files[t.id];
           const doc = latest[t.id];
           const status = doc?.status;
@@ -564,6 +571,7 @@ export default function DriverDokumen() {
                     label={label}
                     file={file || null}
                     savedDoc={doc || null}
+                    priority={docIndex === 0}
                     disabled={busy}
                     onPick={(picked) => {
                       setFiles((m) => ({ ...m, [t.id]: picked }));
