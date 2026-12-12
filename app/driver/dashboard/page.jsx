@@ -697,20 +697,34 @@ export default function DriverDashboard() {
   // (bukan bubble 3 detik) supaya status online tidak berbohong.
   const [presenceWarning, setPresenceWarning] = useState(null);
   const bubbleTimerRef = useRef(null);
+  const bubbleRef = useRef(null);
   // Satu bubble pada satu waktu (bug video 12 Des 2026: "Kamu
   // ONLINE" menimpa "Mencari lokasi…" teks dobel). Elemennya stabil
-  // (tanpa key remount) dan isinya DIGANTI, bukan ditumpuk; bubble
-  // "mencari lokasi" bersifat sticky sampai hasil menggantikannya,
-  // bubble hasil hilang sendiri 3 detik. Heartbeat latar tidak
+  // (tanpa key remount) dan isinya DIGANTI, bukan ditumpuk.
+  // Putaran 3: bubble "mencari lokasi" TIDAK sticky tanpa batas —
+  // jalur target yang sukses dulu tidak pernah menggantinya sehingga
+  // menempel selamanya dan ikut tampil di semua tab. Sekarang bubble
+  // locating (homeOnly) hanya tampil di Beranda, dibersihkan begitu
+  // lokasi didapat/gagal, dan kedaluwarsa sendiri maks 35 detik
+  // (di atas timeout GPS terpanjang 10+20 detik) apa pun yang terjadi.
+  // Bubble hasil hilang sendiri 3 detik. Heartbeat latar tidak
   // pernah memanggil ini — hanya ketuk power/target + peristiwa.
-  const showBubble = useCallback((text, { sticky = false } = {}) => {
+  const clearBubble = useCallback(() => {
+    if (bubbleTimerRef.current) clearTimeout(bubbleTimerRef.current);
+    bubbleTimerRef.current = null;
+    bubbleRef.current = null;
+    setBubble(null);
+  }, []);
+  const showBubble = useCallback((text, { sticky = false, homeOnly = false } = {}) => {
     if (!text) return;
     if (bubbleTimerRef.current) clearTimeout(bubbleTimerRef.current);
-    setBubble({ text, sticky });
-    if (!sticky) {
-      bubbleTimerRef.current = setTimeout(() => setBubble(null), 3000);
-    }
-  }, []);
+    const next = { text, sticky, homeOnly };
+    bubbleRef.current = next;
+    setBubble(next);
+    bubbleTimerRef.current = setTimeout(() => {
+      if (bubbleRef.current === next) clearBubble();
+    }, sticky ? 35000 : 3000);
+  }, [clearBubble]);
   // Tinggi sheet tawaran/trip yang terlihat (px) — tombol bulan/
   // target/SOS + bubble mengikuti angka ini.
   const [sheetVisible, setSheetVisible] = useState(0);
@@ -1012,6 +1026,18 @@ export default function DriverDashboard() {
     // tetap inisial.
     if (docs.ok) {
       const latest = docs.data?.latest_by_type || {};
+      // Tulis snapshot Dokumen yang sama dengan halaman /dokumen:
+      // kunjungan pertama ke Dokumen sesudah dashboard tampil
+      // seketika dari data ini, bukan skeleton ±3 detik menunggu
+      // endpoint yang sama dimuat ulang.
+      try {
+        window.localStorage.setItem("tinulung-driver-docs-v1", JSON.stringify({
+          driver_id: String(id), latest,
+          driver_status: docs.data?.driver_status || "",
+          driver_code: docs.data?.driver_code || "",
+          driver_name: docs.data?.driver_name || "", saved_at: Date.now(),
+        }));
+      } catch {}
       setDocsLatest(latest);
       setDriverStatus(docs.data?.driver_status || "");
       // Alasan admin REJECTED/SUSPENDED juga dari respons dokumen
@@ -1308,13 +1334,15 @@ export default function DriverDashboard() {
   async function refreshGps() {
     if (locating) return;
     setLocating(true);
-    showBubble(td("drv.dash.gpsLocating"), { sticky: true });
+    showBubble(td("drv.dash.gpsLocating"), { sticky: true, homeOnly: true });
     try {
       const { pos, error } = await readPosition();
       if (!pos) { showBubble(geoErrorBubble(error)); return; }
       const r = await postLocation(pos.coords.latitude, pos.coords.longitude, online, bearingFromFix(pos));
       if (!r.ok) showBubble(td("drv.dash.gpsNotSent"));
+      else clearBubble(); // lokasi didapat: bubble locating selesai
     } finally {
+      if (bubbleRef.current?.sticky) clearBubble();
       setLocating(false);
     }
   }
@@ -1333,7 +1361,7 @@ export default function DriverDashboard() {
     // getCurrentPosition dipanggil langsung dalam gestur ketuk ini
     // (syarat Safari iOS memunculkan prompt izin lokasi).
     setLocating(true);
-    showBubble(td("drv.dash.gpsLocating"), { sticky: true });
+    showBubble(td("drv.dash.gpsLocating"), { sticky: true, homeOnly: true });
     try {
       const { pos, error } = await readPosition();
       if (!pos) {
@@ -1351,6 +1379,7 @@ export default function DriverDashboard() {
       setPresenceWarning(null);
       showBubble(next ? td("drv.dash.onlineOn") : td("drv.dash.onlineOff"));
     } finally {
+      if (bubbleRef.current?.sticky) clearBubble();
       setLocating(false);
     }
   }
@@ -2648,7 +2677,7 @@ export default function DriverDashboard() {
           </div>
         </div>
       )}
-      {bubble && (
+      {bubble && (!bubble.homeOnly || tab === "beranda") && (
         <div
           className="drv2-bubble"
           role="status"
@@ -2682,7 +2711,7 @@ export default function DriverDashboard() {
             <span className="drv-nav-badge">{totalUnread > 99 ? "99+" : totalUnread}</span>
           )}
         </button>
-        <Link href="/dokumen" className="">
+        <Link href="/dokumen" prefetch className="">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M6 2.5h8L19 8v13.5H6Z" />
             <path d="M13.5 2.5V8H19" />

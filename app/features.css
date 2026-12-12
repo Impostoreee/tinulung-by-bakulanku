@@ -2092,3 +2092,27 @@ html.drv-locked .drv2-sheet-body { overscroll-behavior: contain; -webkit-overflo
 html.drv-scroll main.content { -webkit-overflow-scrolling: auto; }
 .drv2-docs, .drv2-docs-list { transform: translateZ(0); backface-visibility: hidden; }
 .drv2-doc-thumb { width: 72px; height: 72px; object-fit: cover; border-radius: 14px; display: block; background: var(--drv2-surface-soft, #f3f6fa); }
+
+/* Bug video driver putaran 3 (12 Des 2026): bayangan tab, peta
+   menyusut, bubble menempel. Akar bayangan: aturan lama
+   html.drv-locked .drv-earn { -webkit-overflow-scrolling: touch }
+   MENANG spesifisitas atas perbaikan putaran 2, jadi momentum gulir
+   lama Safari sebenarnya masih aktif dan meninggalkan lapisan teks
+   dobel saat gulir/pindah tab. iOS modern sudah momentum tanpa
+   properti lama itu; matikan dengan spesifisitas yang benar. */
+html.drv-locked .drv-earn, html.drv-locked .drv-sheet, html.drv-locked .chat-list,
+html.drv-scroll main.content, html.drv-locked .drv-landing {
+  -webkit-overflow-scrolling: auto;
+}
+/* Panel tab: sederhanakan lapisan — transform/backface putaran 2
+   justru membuat lapisan komposit sendiri yang Safari tinggalkan
+   sebagai bayangan. Panel cukup absolut opak + isolation. */
+.drv-stage > .drv-earn { transform: none; backface-visibility: visible; }
+.drv2-docs, .drv2-docs-list { transform: none; backface-visibility: visible; }
+/* Kanvas peta selalu memenuhi wadah di semua zoom: wadah + peta
+   absolut inset 0, kanvas MapLibre dipaksa 100% (pinch Safari
+   sempat menyusutkannya jadi kotak kecil di tengah). */
+.drv-map .tt-map-wrap { position: absolute; inset: 0; width: 100%; height: 100% !important; }
+.drv-map .tt-map { position: absolute; inset: 0; width: 100%; height: 100%; }
+.drv-map .maplibregl-map { width: 100%; height: 100%; }
+.drv-map canvas.maplibregl-canvas { width: 100% !important; height: 100% !important; display: block; }

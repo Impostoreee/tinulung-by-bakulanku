@@ -22,7 +22,7 @@ import { ok, fail, readJson, serializeDriverDocument, refreshDriverStatus, dbErr
 import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr, serverErrForMessage } from "../../../../../lib/i18n/server-errors";
 import { DOC_TYPES } from "../../../../../lib/tinulung-helpers.js";
-import { getDriver, isAdmin } from "../../../../../lib/tinulung-auth.js";
+import { getSessionUser } from "../../../../../lib/tinulung-auth.js";
 import { query, withTransaction } from "../../../../../lib/tinulung-db.js";
 import {
   validateDocumentFile,
@@ -31,9 +31,12 @@ import {
 } from "../../../../../lib/tinulung-doc-storage.js";
 
 async function authorize(request, id, lang) {
-  const driver = await getDriver(request);
-  if (await isAdmin(request)) return { ok: true };
-  if (driver && driver.id === id) return { ok: true };
+  // Satu query sesi saja: getDriver()+isAdmin() lama menembak query
+  // sesi dua kali berurutan di setiap muatan Dokumen (skeleton ±3
+  // detik kunjungan pertama, video 12 Des 2026 putaran 3).
+  const user = await getSessionUser(request);
+  if (user && user.role === "ADMIN") return { ok: true };
+  if (user && user.role === "DRIVER" && user.driver_id === id) return { ok: true };
   return { ok: false };
 }
 
@@ -45,17 +48,25 @@ export async function GET(request, context) {
     return fail(serverErr(lang, "srv.driver.docs_forbidden_view"), 403, "FORBIDDEN");
   }
   try {
-    const driverRes = await query(
-      "SELECT id, status, status_reason, driver_code, name FROM tinulung_drivers WHERE id = $1 LIMIT 1",
-      [id],
-    );
+    // Paralel + kolom eksplisit (tanpa storage_key): dua round-trip
+    // berurutan ke VPS terasa di kunjungan pertama Dokumen.
+    const [driverRes, { rows }] = await Promise.all([
+      query(
+        "SELECT id, status, status_reason, driver_code, name FROM tinulung_drivers WHERE id = $1 LIMIT 1",
+        [id],
+      ),
+      query(
+        `SELECT id, driver_id, doc_type, file_url, status, reviewed_by,
+                reviewed_at, expires_at, created_at, updated_at,
+                rejection_reason, file_name, mime_type, file_size_bytes,
+                storage_backend
+           FROM tinulung_driver_documents
+          WHERE driver_id = $1
+          ORDER BY created_at DESC`,
+        [id],
+      ),
+    ]);
     if (!driverRes.rows.length) return fail(serverErr(lang, "srv.driver.not_found"), 404, "NOT_FOUND");
-    const { rows } = await query(
-      `SELECT * FROM tinulung_driver_documents
-        WHERE driver_id = $1
-        ORDER BY created_at DESC`,
-      [id],
-    );
     const documents = rows.map((r) => serializeDriverDocument(r));
     const latest = {};
     for (const d of documents) {

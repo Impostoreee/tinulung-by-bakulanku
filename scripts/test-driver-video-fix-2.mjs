@@ -9,7 +9,7 @@ const docs = readFileSync("app/driver/dokumen/page.jsx", "utf8");
 assert.match(dash, /oneFingerPan centerOnce/);
 assert.match(dash, /drv-stage/);
 assert.match(dash, /is-hidden/);
-assert.match(map, /minZoom: 10/);
+assert.match(map, /minZoom: oneFingerPan \? 8 : 10/);
 assert.match(map, /renderWorldCopies: false/);
 // 2 panel absolut opak, pesan loading/empty tidak bersamaan
 assert.match(css, /\.drv-stage > \.drv-earn \{ position: absolute/);

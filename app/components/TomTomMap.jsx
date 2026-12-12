@@ -149,6 +149,32 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
         });
         // Wadah berubah ukuran sesudah layout (sheet/panel): tile
         // harus memenuhi wadah, bukan tertinggal persegi tengah.
+        // Putaran 3 (video Andrea): cubit zoom keluar di Safari
+        // menyusutkan kanvas jadi kotak kecil di tengah — visual
+        // viewport berubah sesaat saat pinch dan ResizeObserver
+        // wadah tidak selalu menangkap pulihnya. Dengarkan juga
+        // visualViewport/orientasi dan periksa sesudah zoomend:
+        // kanvas yang tidak sama ukuran wadah di-resize ulang.
+        const resizeIfMismatch = () => {
+          try {
+            const el = elRef.current;
+            const canvas = map.getCanvas();
+            if (!el || !canvas) return;
+            if (Math.abs(canvas.clientWidth - el.clientWidth) > 1 ||
+                Math.abs(canvas.clientHeight - el.clientHeight) > 1) {
+              map.resize();
+            }
+          } catch { /* peta sudah dilepas */ }
+        };
+        map.on("zoomend", resizeIfMismatch);
+        if (typeof window !== "undefined") {
+          window.addEventListener("orientationchange", resizeIfMismatch);
+          window.visualViewport?.addEventListener("resize", resizeIfMismatch);
+          map.once("remove", () => {
+            window.removeEventListener("orientationchange", resizeIfMismatch);
+            window.visualViewport?.removeEventListener("resize", resizeIfMismatch);
+          });
+        }
         if (typeof ResizeObserver !== "undefined" && elRef.current) {
           const ro = new ResizeObserver(() => { try { map.resize(); } catch { /* peta sudah dilepas */ } });
           ro.observe(elRef.current);

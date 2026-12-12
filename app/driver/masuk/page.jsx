@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch, setDriverSession } from "../../lib/tinulung-api";
@@ -26,6 +26,9 @@ import OtpBoxes from "../../components/OtpBoxes";
 // app/lib/i18n/driver.js, dipakai lewat helper td() di bawah.
 export default function DriverMasuk() {
   const router = useRouter();
+  // Prefetch dashboard selagi driver mengisi form: sesudah login
+  // berhasil tidak menunggu bundle dashboard diunduh.
+  useEffect(() => { router.prefetch("/dashboard"); }, [router]);
   const { lang } = useLanguage();
   const td = (key, vars) => {
     let s = driverDict[lang]?.[key] ?? driverDict.id[key] ?? key;
@@ -79,16 +82,17 @@ export default function DriverMasuk() {
       method: "POST",
       body: { phone: phone.trim(), code },
     });
-    setBusy(false);
+    if (!r.ok || !r.data?.user) setBusy(false);
     if (!r.ok || !r.data?.user) { setError(r.error || td("drv.login.errWrong")); return; }
     const u = r.data.user;
     if (u.role !== "DRIVER" || !u.driver_id) {
+      setBusy(false);
       setError(td("drv.login.errNotDriver"));
       return;
     }
     setDriverSession({ id: u.driver_id, name: u.name || "", phone: u.phone || phone.trim() });
     setMsg(td("drv.login.ok"));
-    setTimeout(() => router.push("/dashboard"), 600);
+    router.push("/dashboard");
   }
 
   async function loginPassword(e) {
@@ -101,16 +105,17 @@ export default function DriverMasuk() {
       method: "POST",
       body: { identifier: identifier.trim(), password },
     });
-    setBusy(false);
+    if (!r.ok || !r.data?.user) setBusy(false);
     if (!r.ok || !r.data?.user) { setError(r.error || td("drv.login.errCredentials")); return; }
     const u = r.data.user;
     if (u.role !== "DRIVER" || !u.driver_id) {
+      setBusy(false);
       setError(td("drv.login.errNotDriver"));
       return;
     }
     setDriverSession({ id: u.driver_id, name: u.name || "", phone: u.phone || "" });
     setMsg(td("drv.login.ok"));
-    setTimeout(() => router.push("/dashboard"), 600);
+    router.push("/dashboard");
   }
 
   async function requestReset(e) {
@@ -188,7 +193,7 @@ export default function DriverMasuk() {
       ) : mode === "otp" ? (
         <form onSubmit={verify} className="card" style={{ maxWidth: 560 }}>
           <div className="field"><label htmlFor="drv-code-0">{td("drv.login.codeLabel", { phone })}</label><OtpBoxes idPrefix="drv-code" value={code} onChange={setCode} disabled={busy} autoFocus /></div>
-          <button className="btn" type="submit" disabled={busy} style={{ width: "100%" }}>{busy ? td("drv.login.checking") : td("drv.login.submit")}</button>
+          <button className="btn" type="submit" disabled={busy} style={{ width: "100%" }}><span key={busy ? "busy" : "idle"}>{busy ? td("drv.login.checking") : td("drv.login.submit")}</span></button>
           <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={() => { setSent(false); setCode(""); }}>{td("drv.login.changeNumber")}</button></p>
           {error && <p>{error}</p>}
           {msg && <p>{msg}</p>}
@@ -197,7 +202,7 @@ export default function DriverMasuk() {
         <form onSubmit={loginPassword} className="card" style={{ maxWidth: 560 }}>
           <div className="field"><label>{td("drv.login.identifier")}</label><input value={identifier} onChange={(e) => setIdentifier(e.target.value)} placeholder={td("drv.login.identifierPh")} autoComplete="username" /></div>
           <div className="field"><label>{td("drv.login.password")}</label><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></div>
-          <button className="btn" type="submit" disabled={busy} style={{ width: "100%" }}>{busy ? td("drv.login.checking") : td("drv.login.passwordSubmit")}</button>
+          <button className="btn" type="submit" disabled={busy} style={{ width: "100%" }}><span key={busy ? "busy" : "idle"}>{busy ? td("drv.login.checking") : td("drv.login.passwordSubmit")}</span></button>
           <p style={{ fontSize: "0.85rem" }}>
             <button type="button" className="btn btn-ghost" onClick={() => switchMode("forgot")}>{td("drv.login.forgot")}</button>
           </p>
@@ -216,7 +221,7 @@ export default function DriverMasuk() {
       ) : resetStep === 2 ? (
         <form onSubmit={verifyReset} className="card" style={{ maxWidth: 560 }}>
           <div className="field"><label htmlFor="drv-reset-0">{td("drv.login.resetCodeLabel")}</label><OtpBoxes idPrefix="drv-reset" value={resetCode} onChange={setResetCode} disabled={busy} autoFocus /></div>
-          <button className="btn" type="submit" disabled={busy} style={{ width: "100%" }}>{busy ? td("drv.login.checking") : td("drv.login.submit")}</button>
+          <button className="btn" type="submit" disabled={busy} style={{ width: "100%" }}><span key={busy ? "busy" : "idle"}>{busy ? td("drv.login.checking") : td("drv.login.submit")}</span></button>
           <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={() => setResetStep(1)}>{td("drv.login.changeNumber")}</button></p>
           {error && <p>{error}</p>}
           {msg && <p>{msg}</p>}
