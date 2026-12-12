@@ -225,6 +225,15 @@ export const driverDict = {
     "drv.dash.gpsAuto":
       "Lokasi dikirim otomatis tiap 10 detik selama trip aktif — pelanggan melihat posisimu langsung di peta.",
     "drv.dash.gpsError": "Lokasi tidak bisa dibaca — izinkan akses lokasi di browser.",
+    "drv.dash.gpsLocating": "Mencari lokasi…",
+    "drv.dash.gpsDenied":
+      "Izin lokasi ditolak untuk situs ini. Buka pengaturan situs di browser (Safari: aA → Pengaturan Situs Web → Lokasi → Izinkan), lalu ketuk power lagi.",
+    "drv.dash.gpsTimeout":
+      "GPS belum dapat sinyal. Matikan mode pesawat, dekati jendela/ruang terbuka, lalu coba lagi.",
+    "drv.dash.gpsUnavailable":
+      "Lokasi belum tersedia. Pastikan layanan lokasi HP menyala dan mode pesawat mati, lalu coba lagi.",
+    "drv.dash.gpsUnsupported":
+      "Browser ini tidak mendukung lokasi. Buka driver.tinulung.web.id di Safari atau Chrome.",
     "drv.dash.gpsNotSent": "Lokasi terbaca, tapi belum terkirim — layanan lokasi belum aktif.",
     "drv.dash.onlineNeedGps":
       "Status ONLINE butuh lokasi GPS — izinkan akses lokasi di browser, lalu coba lagi.",
@@ -325,15 +334,17 @@ export const driverDict = {
     // terakhir, tarik saldo. Kartu statistik kedua = rating (jam
     // online tidak punya sumber data jujur).
     "drv.earn.back": "Kembali ke Beranda",
+    "drv.earn.backToEarnings": "Kembali ke Pendapatan",
     "drv.earn.periodSub": "Total penghasilan periode ini",
     "drv.earn.statCompleted": "Order selesai",
     "drv.earn.statRating": "Rating",
     "drv.earn.ratingNone": "Belum ada",
     "drv.earn.chartTitle": "Penghasilan",
-    "drv.earn.segDay": "Hari",
-    "drv.earn.segWeek": "Minggu",
+    "drv.earn.segDay": "7 Hari",
+    "drv.earn.segWeek": "Mingguan",
     "drv.earn.segMonth": "Bulan",
     "drv.earn.chartNoteDay": "7 hari terakhir",
+    "drv.earn.chartEmpty": "Belum ada pendapatan pada periode ini.",
     "drv.earn.chartNoteWeek": "4 minggu terakhir",
     "drv.earn.chartNoteMonth": "6 bulan terakhir",
     "drv.earn.chartTotal": "Total {amount}",
@@ -510,7 +521,8 @@ export const driverDict = {
     "drv.chat.unknownPassenger": "Penumpang",
     "drv.chat.closedHistory": "Order sudah selesai — riwayat chat hanya bisa dibaca.",
     "drv.chat.intro":
-      "Chat dengan penumpang hanya untuk keperluan order. Kamu bisa melampirkan foto atau dokumen PDF, maksimal 5 MB per file. Dilarang mengirim nomor telepon, kata kotor, ujaran rasis, atau pelecehan. Setelah pesanan selesai, pesan, lampiran, dan kartu percakapan terhapus otomatis dalam 24 jam — nama penumpang tidak tampil lagi di daftar ini.",
+      "Chat hanya untuk keperluan order — dilarang nomor telepon dan kata kotor. Percakapan terhapus 24 jam setelah pesanan selesai.",
+    "drv.chat.retry": "Coba lagi",
     "drv.chat.deleteIn": "Terhapus dalam {h} jam {m} menit",
     "drv.chat.deleteInMin": "Terhapus dalam {m} menit",
     "drv.chat.retentionTitle": "Pesanan selesai — pesan terhapus otomatis dalam 24 jam",
@@ -553,6 +565,9 @@ export const driverDict = {
     "drv.account.accountStatus": "Status akun",
     "drv.account.documents": "Penyerahan dokumen",
     "drv.account.invite": "Ajak teman jadi mitra",
+    "drv.account.inviteLink": "Tautan undanganmu",
+    "drv.account.statusRejectedNote": "Ada dokumen yang ditolak — perbaiki lewat menu Penyerahan dokumen.",
+    "drv.account.statusPendingNote": "Pendaftaranmu menunggu persetujuan admin.",
     "drv.account.checkApp": "Cek aplikasi",
     // Pesan cepat driver di chat order (Andrea, 11 Des 2026).
     "drv.orderchat.quick.1": "Saya menuju titik jemput",
@@ -649,7 +664,8 @@ export const driverDict = {
     "drv.push.offMsg": "Notifikasi tawaran order dimatikan di perangkat ini.",
     "drv.push.failed": "Gagal mengubah notifikasi. Coba lagi.",
     "drv.push.unsupported":
-      "Browser ini tidak mendukung notifikasi push — tawaran order hanya terlihat saat aplikasi terbuka.",
+      "Browser ini tidak mendukung notifikasi push — tawaran order hanya terlihat saat aplikasi terbuka. Di iPhone, tambahkan situs ini ke Layar Utama dulu, lalu buka dari sana.",
+    "drv.push.statusError": "Status notifikasi belum bisa dimuat — periksa jaringanmu, lalu coba lagi.",
     "drv.push.notConfigured":
       "Notifikasi push belum diaktifkan di server Tinulung — tawaran order hanya terlihat saat aplikasi terbuka.",
     "drv.push.denied": "Diblokir",
@@ -1013,6 +1029,15 @@ export const driverDict = {
     "drv.dash.gpsAuto":
       "Location is sent automatically every 10 seconds during an active trip — passengers see your position live on the map.",
     "drv.dash.gpsError": "Location couldn't be read — allow location access in your browser.",
+    "drv.dash.gpsLocating": "Finding your location…",
+    "drv.dash.gpsDenied":
+      "Location permission is denied for this site. Open the browser's site settings (Safari: aA → Website Settings → Location → Allow), then tap power again.",
+    "drv.dash.gpsTimeout":
+      "GPS hasn't got a signal yet. Turn off airplane mode, move near a window or outdoors, then try again.",
+    "drv.dash.gpsUnavailable":
+      "Location isn't available yet. Make sure phone location services are on and airplane mode is off, then try again.",
+    "drv.dash.gpsUnsupported":
+      "This browser doesn't support location. Open driver.tinulung.web.id in Safari or Chrome.",
     "drv.dash.gpsNotSent": "Location was read but not sent yet — the location service isn't active.",
     "drv.dash.onlineNeedGps":
       "ONLINE status needs GPS location — allow location access in your browser, then try again.",
@@ -1113,15 +1138,17 @@ export const driverDict = {
     // second stat card is the rating (online hours have no honest
     // data source).
     "drv.earn.back": "Back to Home",
+    "drv.earn.backToEarnings": "Back to Earnings",
     "drv.earn.periodSub": "Total earnings this period",
     "drv.earn.statCompleted": "Completed orders",
     "drv.earn.statRating": "Rating",
     "drv.earn.ratingNone": "None yet",
     "drv.earn.chartTitle": "Earnings",
-    "drv.earn.segDay": "Day",
-    "drv.earn.segWeek": "Week",
+    "drv.earn.segDay": "7 Days",
+    "drv.earn.segWeek": "Weekly",
     "drv.earn.segMonth": "Month",
     "drv.earn.chartNoteDay": "Last 7 days",
+    "drv.earn.chartEmpty": "No earnings in this period yet.",
     "drv.earn.chartNoteWeek": "Last 4 weeks",
     "drv.earn.chartNoteMonth": "Last 6 months",
     "drv.earn.chartTotal": "Total {amount}",
@@ -1292,7 +1319,8 @@ export const driverDict = {
     "drv.chat.unknownPassenger": "Passenger",
     "drv.chat.closedHistory": "Order is finished — chat history is read-only.",
     "drv.chat.intro":
-      "Chat with passengers is only for order purposes. You can attach photos or PDF documents, up to 5 MB per file. Sending phone numbers, profanity, racist slurs, or harassment is prohibited. Once an order is completed, its messages, attachments, and conversation card are deleted automatically within 24 hours — the passenger's name no longer appears in this list.",
+      "Chat is for order purposes only — no phone numbers or profanity. Conversations are deleted 24 hours after an order completes.",
+    "drv.chat.retry": "Try again",
     "drv.chat.deleteIn": "Deleted in {h}h {m}m",
     "drv.chat.deleteInMin": "Deleted in {m} minutes",
     "drv.chat.retentionTitle": "Order completed — messages are deleted automatically within 24 hours",
@@ -1330,6 +1358,9 @@ export const driverDict = {
     "drv.account.accountStatus": "Account status",
     "drv.account.documents": "Submit documents",
     "drv.account.invite": "Invite a friend to become a partner",
+    "drv.account.inviteLink": "Your invite link",
+    "drv.account.statusRejectedNote": "A document was rejected — fix it via Document submission.",
+    "drv.account.statusPendingNote": "Your registration is waiting for admin approval.",
     "drv.account.checkApp": "Check app",
     // Driver quick messages in the order chat (Andrea, 11 Dec 2026).
     "drv.orderchat.quick.1": "I'm on my way to the pickup point",
@@ -1427,7 +1458,8 @@ export const driverDict = {
     "drv.push.offMsg": "Order offer notifications are off for this device.",
     "drv.push.failed": "Could not change notifications. Try again.",
     "drv.push.unsupported":
-      "This browser does not support push notifications — order offers only appear while the app is open.",
+      "This browser does not support push notifications — order offers only appear while the app is open. On iPhone, add this site to the Home Screen first, then open it from there.",
+    "drv.push.statusError": "Notification status couldn't be loaded — check your network, then try again.",
     "drv.push.notConfigured":
       "Push notifications are not enabled on the Tinulung server yet — order offers only appear while the app is open.",
     "drv.push.denied": "Blocked",

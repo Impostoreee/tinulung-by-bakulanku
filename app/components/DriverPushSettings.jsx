@@ -49,7 +49,8 @@ export default function DriverPushSettings() {
       }
       setState((status.device_subscribed ?? status.subscribed) ? "on" : "off");
     } catch {
-      setState("unsupported");
+      // Gagal jaringan/server BUKAN "tidak didukung" — jujur + coba lagi.
+      setState("error");
     }
   }, []);
 
@@ -97,6 +98,16 @@ export default function DriverPushSettings() {
     return (
       <>
         <p className="sheet-hint" style={{ marginTop: 0 }}>{td("drv.push.unsupported")}</p>
+      </>
+    );
+  }
+  if (state === "error") {
+    return (
+      <>
+        <p className="sheet-hint" style={{ marginTop: 0 }}>{td("drv.push.statusError")}</p>
+        <p style={{ marginTop: "0.5rem" }}>
+          <button type="button" className="btn" onClick={refresh}>{td("drv.chat.retry")}</button>
+        </p>
       </>
     );
   }

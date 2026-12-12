@@ -1588,6 +1588,9 @@ html[data-theme="dark"] .hb-merchant-closed{color:#f97066}
 .drv2-power.on { background: var(--drv2-grad); color: #fff; }
 .drv2-power-dot { position: absolute; right: 1px; bottom: 1px; width: 14px; height: 14px; border-radius: 50%; background: #a7b4c2; border: 2.5px solid #fff; box-sizing: border-box; }
 .drv2-power.on .drv2-power-dot { background: var(--drv2-green); }
+.drv2-power.locating { opacity: .75; cursor: wait; }
+.drv2-power.locating svg { animation: drv2-power-spin 1s linear infinite; }
+@keyframes drv2-power-spin { to { transform: rotate(360deg); } }
 .drv2-round { width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--drv2-surface); color: var(--drv2-ink); cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(10, 42, 94, .2); }
 .drv2-moon { position: absolute; left: 14px; z-index: 6; transition: bottom .32s ease; }
 .drv2-moon.active { background: var(--drv2-blue-deep); color: #fff; }
@@ -1781,7 +1784,7 @@ html.drv-locked .drv2-sheet-body { overscroll-behavior: contain; -webkit-overflo
 
 /* Sub-panel akun (Edit profil/Pengaturan/Status/QR/Perjanjian/
    Bantuan/Ajak teman/Cek aplikasi): token sama, fungsi lama utuh. */
-.drv2-subpanel { padding: max(16px, env(safe-area-inset-top)) 18px 24px; }
+.drv2-subpanel { padding: max(16px, env(safe-area-inset-top)) 18px 96px; }
 .drv2-subpanel-body { margin-top: 16px; }
 .drv2-subpanel .card { background: var(--drv2-surface); border: 0; border-radius: 16px; padding: 16px; box-shadow: 0 4px 14px rgba(23, 48, 110, .06); }
 .drv2-subpanel .field label { font-size: 12.5px; font-weight: 800; color: var(--drv2-ink-soft); }
@@ -2017,3 +2020,17 @@ html.drv-locked .drv2-sheet-body { overscroll-behavior: contain; -webkit-overflo
   .adm-doc-actions .btn { flex: 1 1 auto; min-height: 44px; }
   .adm-doc-actions input { flex: 1 1 100%; max-width: none; min-height: 44px; }
 }
+
+.drv2-retry-btn { min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--drv2-grad, #274ba7); color: #fff; font-weight: 800; cursor: pointer; }
+
+/* Kontras header biru Pendapatan/Akun: teks selalu putih (12 Des 2026) */
+.drv2-earn-hero, .drv2-acc-hero { color: #fff; }
+.drv2-earn-hero-total, .drv2-earn-hero-title, .drv2-earn-hero-sub, .drv2-earn-period,
+.drv2-acc-name, .drv2-acc-id { color: #fff; }
+.drv2-earn-chart-empty { text-align: center; color: var(--drv2-ink-soft, #5b6b8c); font-weight: 700; padding: 28px 12px 8px; margin: 0; }
+
+/* Atribusi peta driver di kiri bawah, tidak tertimpa kolom SOS/target */
+.drv-map .maplibregl-ctrl-bottom-right { right: auto; left: 0; }
+.drv-map .maplibregl-ctrl-attrib { font-size: 10px; }
+
+.drv2-docs-nav { position: sticky; bottom: 0; margin: 24px -18px -24px; }

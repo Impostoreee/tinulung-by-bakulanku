@@ -51,7 +51,7 @@ export async function GET(request) {
               m.attachment_name AS last_attachment_name,
               m.created_at AS last_at,
               (SELECT COUNT(*)::int FROM tinulung_chat_messages
-                WHERE order_id = o.id AND receiver_id = $1 AND is_read = false
+                WHERE order_id = o.id AND receiver_id = $1::text AND is_read = false
               ) AS unread_count
          FROM tinulung_orders o
          JOIN LATERAL (

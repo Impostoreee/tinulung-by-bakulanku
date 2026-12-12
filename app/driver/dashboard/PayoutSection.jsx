@@ -138,7 +138,7 @@ export default function PayoutSection({ earnings = null, onBack = null, onNotify
           type="button"
           className="drv2-subscreen-back"
           onClick={() => onBack && onBack()}
-          aria-label={td("drv.earn.back")}
+          aria-label={td("drv.earn.backToEarnings")}
         >
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M15 5l-7 7 7 7" />

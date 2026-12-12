@@ -144,7 +144,9 @@ export function TopUpPanel({ earnings = null, onBack = null, onNotify = null, on
     earnings?.account_balance != null ? Number(earnings.account_balance) || 0 : null;
   const value = Number(String(amount).replace(/[^0-9]/g, "")) || 0;
   const belowMin = value > 0 && value < TOPUP_MIN;
-  const canSubmit = value >= TOPUP_MIN && !busy;
+  const insufficient =
+    accountBalance != null && value > 0 && value > accountBalance;
+  const canSubmit = value >= TOPUP_MIN && !insufficient && !busy;
 
   async function submitTopUp() {
     if (!canSubmit) return;
@@ -189,7 +191,7 @@ export function TopUpPanel({ earnings = null, onBack = null, onNotify = null, on
           type="button"
           className="drv2-subscreen-back"
           onClick={() => onBack && onBack()}
-          aria-label={td("drv.earn.back")}
+          aria-label={td("drv.earn.backToEarnings")}
         >
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M15 5l-7 7 7 7" />
@@ -240,6 +242,9 @@ export function TopUpPanel({ earnings = null, onBack = null, onNotify = null, on
         <p className="drv2-topup-after">{td("drv.topup.minNote", { min: rupiah(TOPUP_MIN) })}</p>
         {belowMin && (
           <p className="drv2-topup-error">{td("drv.topup.minError", { min: rupiah(TOPUP_MIN) })}</p>
+        )}
+        {insufficient && (
+          <p className="drv2-topup-error">{td("drv.topup.insufficient", { amount: rupiah(value) })}</p>
         )}
         <button
           type="button"

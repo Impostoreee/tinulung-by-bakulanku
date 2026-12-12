@@ -18,6 +18,7 @@ import DriverOnlineHeartbeat from "../../components/DriverOnlineHeartbeat";
 import PayoutSection from "./PayoutSection";
 import WalletSection, { TopUpPanel } from "./WalletSection";
 import TomTomMap from "../../components/TomTomMap";
+import { readPosition } from "../../lib/tinulung-geolocation";
 import QRCode from "qrcode";
 
 // Sudut arah (bearing) dari dua titik GPS, derajat 0–359,9 (0 = utara).
@@ -304,6 +305,9 @@ function EarningsPanel({ earnings, earningsError, trips, td, lang, onBack, onNot
                   </button>
                 ))}
               </div>
+              {barsTotal <= 0 && (
+                <p className="drv2-earn-chart-empty">{td("drv.earn.chartEmpty")}</p>
+              )}
               <div className="drv2-earn-bars">
                 {bars.map((b, i) => {
                   const total = Number(b.total) || 0;
@@ -527,6 +531,7 @@ export default function DriverDashboard() {
   const [profile, setProfile] = useState(null); // {name, vehicle_brand, vehicle_plate}
   const [driverIdInput, setDriverIdInput] = useState("");
   const [online, setOnline] = useState(false);
+  const [locating, setLocating] = useState(false); // mencari GPS (power/target)
   const [gps, setGps] = useState(null); // {lat, lng, bearing, updated_at, freshness}
   // Bubble toast driver (pratinjau 11 Des 2026): SATU posisi tetap —
   // kecil, terpusat di antara tombol bulan dan target, sejajar baris
@@ -570,7 +575,14 @@ export default function DriverDashboard() {
   const [earningsError, setEarningsError] = useState("");
   const [loading, setLoading] = useState(false);
   const [apiDown, setApiDown] = useState(false);
-  const [tab, setTab] = useState("beranda"); // "beranda" (peta) | "pendapatan" | "pesan" | "akun"
+  const [tab, setTab] = useState(() => {
+    // Menu bawah halaman Dokumen menaut ke /dashboard?tab=…
+    if (typeof window !== "undefined") {
+      const t = new URLSearchParams(window.location.search).get("tab");
+      if (["pendapatan", "pesan", "akun"].includes(t)) return t;
+    }
+    return "beranda";
+  }); // "beranda" (peta) | "pendapatan" | "pesan" | "akun"
   const [topUpFocus, setTopUpFocus] = useState(0); // nonce gulir ke top up Pendapatan
   const [mapDark, setMapDark] = useState(false);
   // Tab Pesan: daftar percakapan driver–penumpang (GET /drivers/me/chats)
@@ -583,6 +595,12 @@ export default function DriverDashboard() {
   const totalUnread = chats.reduce((n, c) => n + (c.unread_count || 0), 0);
   // Halaman Akun (ketuk avatar): "menu" | "edit" | "settings" | "status" | "invite" | "checkapp" | "qr" | "agreement" | "help".
   const [accountView, setAccountView] = useState("menu");
+  const accountPanelRef = useRef(null);
+  // Subhalaman Akun (Bantuan/Perjanjian/dst.) selalu dibuka dari atas —
+  // wadah gulir yang sama dipakai menu, posisinya dulu terbawa.
+  useEffect(() => {
+    if (accountPanelRef.current) accountPanelRef.current.scrollTop = 0;
+  }, [accountView, tab]);
   const [facePhotoUrl, setFacePhotoUrl] = useState(null); // FOTO_WAJAH APPROVED terbaru (download_url)
   const [docsLatest, setDocsLatest] = useState({}); // type -> dokumen terbaru (Status akun)
   const [driverStatus, setDriverStatus] = useState("");
@@ -727,7 +745,9 @@ export default function DriverDashboard() {
       setEarnings(earn.data || null);
       setEarningsError("");
     } else {
-      setEarnings(null);
+      // Pertahankan angka lama saat muat ulang gagal — chip
+      // "Hari ini" tidak berkedip jadi "—".
+      setEarnings((prev) => prev);
       setEarningsError(earn.error || "");
     }
     // Foto wajah + status dokumen (halaman Akun): HANYA FOTO_WAJAH
@@ -744,7 +764,19 @@ export default function DriverDashboard() {
       setDocsLatest(latest);
       setDriverStatus(docs.data?.driver_status || "");
       const face = latest.FOTO_WAJAH;
-      setFacePhotoUrl(face?.status === "APPROVED" ? face.download_url : null);
+      const nextFace =
+        face?.status === "APPROVED" ? face.download_url : null;
+      // Avatar stabil: pramuat gambar baru dulu, ganti hanya bila
+      // URL berubah — tidak berkedip inisial/kosong antar muat ulang.
+      setFacePhotoUrl((prev) => {
+        if (prev === nextFace) return prev;
+        if (!nextFace) return null;
+        const img = new Image();
+        img.onload = () => setFacePhotoUrl(nextFace);
+        img.onerror = () => {};
+        img.src = nextFace;
+        return prev;
+      });
     }
   }, []);
 
@@ -923,13 +955,21 @@ export default function DriverDashboard() {
     setDriver({ id });
   }
 
-  function readGeolocation() {
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      return Promise.resolve(null);
-    }
-    return new Promise((resolve) => {
-      navigator.geolocation.getCurrentPosition(resolve, () => resolve(null), { timeout: 8000 });
-    });
+  // Posisi saja (interval trip): null bila gagal.
+  async function readGeolocation() {
+    const { pos } = await readPosition();
+    return pos || null;
+  }
+
+  // Pesan jujur per sebab gagal GPS (12 Des 2026): izin ditolak
+  // per-situs tidak memunculkan prompt lagi, jadi petunjuknya harus
+  // membuka pengaturan situs; timeout/unavailable biasanya GPS
+  // dingin (mode pesawat/dalam ruangan).
+  function geoErrorBubble(error) {
+    if (error === "denied") return td("drv.dash.gpsDenied");
+    if (error === "timeout") return td("drv.dash.gpsTimeout");
+    if (error === "unsupported") return td("drv.dash.gpsUnsupported");
+    return td("drv.dash.gpsUnavailable");
   }
 
   // Bearing dari satu pembacaan GPS: pakai coords.heading bila ada
@@ -973,10 +1013,17 @@ export default function DriverDashboard() {
   }
 
   async function refreshGps() {
-    const pos = await readGeolocation();
-    if (!pos) { showBubble(td("drv.dash.gpsError")); return; }
-    const r = await postLocation(pos.coords.latitude, pos.coords.longitude, online, bearingFromFix(pos));
-    if (!r.ok) showBubble(td("drv.dash.gpsNotSent"));
+    if (locating) return;
+    setLocating(true);
+    showBubble(td("drv.dash.gpsLocating"));
+    try {
+      const { pos, error } = await readPosition();
+      if (!pos) { showBubble(geoErrorBubble(error)); return; }
+      const r = await postLocation(pos.coords.latitude, pos.coords.longitude, online, bearingFromFix(pos));
+      if (!r.ok) showBubble(td("drv.dash.gpsNotSent"));
+    } finally {
+      setLocating(false);
+    }
   }
 
   async function toggleOnline() {
@@ -988,22 +1035,31 @@ export default function DriverDashboard() {
       showBubble(td("drv.home.finishTripFirst"));
       return;
     }
+    if (locating) return;
     const next = !online;
-    const pos = await readGeolocation();
-    if (!pos) {
-      showBubble(td("drv.dash.onlineNeedGps"));
-      return;
+    // getCurrentPosition dipanggil langsung dalam gestur ketuk ini
+    // (syarat Safari iOS memunculkan prompt izin lokasi).
+    setLocating(true);
+    showBubble(td("drv.dash.gpsLocating"));
+    try {
+      const { pos, error } = await readPosition();
+      if (!pos) {
+        showBubble(geoErrorBubble(error));
+        return;
+      }
+      const r = await postLocation(pos.coords.latitude, pos.coords.longitude, next, bearingFromFix(pos));
+      if (!r.ok) {
+        showBubble(r.error === "unavailable"
+          ? td("drv.dash.onlineFail")
+          : td("drv.dash.onlineFailGeneric", { error: r.error }));
+        return;
+      }
+      setOnline(next);
+      setPresenceWarning(null);
+      showBubble(next ? td("drv.dash.onlineOn") : td("drv.dash.onlineOff"));
+    } finally {
+      setLocating(false);
     }
-    const r = await postLocation(pos.coords.latitude, pos.coords.longitude, next, bearingFromFix(pos));
-    if (!r.ok) {
-      showBubble(r.error === "unavailable"
-        ? td("drv.dash.onlineFail")
-        : td("drv.dash.onlineFailGeneric", { error: r.error }));
-      return;
-    }
-    setOnline(next);
-    setPresenceWarning(null);
-    showBubble(next ? td("drv.dash.onlineOn") : td("drv.dash.onlineOff"));
   }
 
   async function updateOrderStatus(nextStatus) {
@@ -1431,8 +1487,10 @@ export default function DriverDashboard() {
             </button>
             <button
               type="button"
-              className={"drv2-power" + (online || hasTrip ? " on" : "")}
+              className={"drv2-power" + (online || hasTrip ? " on" : "") + (locating ? " locating" : "")}
               onClick={toggleOnline}
+              disabled={locating}
+              aria-busy={locating}
               aria-label={online || hasTrip ? td("drv.home.online") : td("drv.home.offline")}
               aria-pressed={online || hasTrip}
             >
@@ -1763,7 +1821,7 @@ export default function DriverDashboard() {
           focusTopUp={topUpFocus}
         />
       ) : tab === "akun" ? (
-        <div className="drv-earn drv2-panel">
+        <div className="drv-earn drv2-panel" ref={accountPanelRef}>
           {accountView === "menu" ? (
             <>
               <header className="drv2-acc-hero">
@@ -1966,7 +2024,7 @@ export default function DriverDashboard() {
                 )}
                 <p style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
                   <button type="button" className="btn btn-ghost" onClick={requestEditEmailCode} disabled={editEmailBusy}>{editEmailBusy ? td("drv.account.sending") : td("drv.account.emailSendCode")}</button>
-                  <button className="btn" type="submit" disabled={editEmailBusy}>{editEmailBusy ? td("drv.account.saving") : td("drv.account.emailSave")}</button>
+                  <button className="btn" type="submit" disabled={editEmailBusy || !editEmailSent || !editEmail.trim() || editEmail.trim().toLowerCase() === String(profile?.email || "").toLowerCase()}>{editEmailBusy ? td("drv.account.saving") : td("drv.account.emailSave")}</button>
                 </p>
                 {editEmailMsg && <p style={{ margin: "0.5rem 0 0" }}>{editEmailMsg}</p>}
               </form>
@@ -2024,13 +2082,10 @@ export default function DriverDashboard() {
               <div className="drv-account-row"><span>{td("drv.account.appVersion")}</span><span>v1.0</span></div>
               <p className="drv-account-section">{td("drv.push.title")}</p>
               <DriverPushSettings />
-              <p style={{ marginTop: "1rem" }}>
-                <button type="button" className="btn btn-ghost drv-account-danger" onClick={logoutDriver}>{td("drv.account.logout")}</button>
-              </p>
             </>
           ) : accountView === "status" ? (
             <>
-              <div className="drv-account-row"><span>{td("drv.account.regStatus")}</span><span>{driverStatus || profile?.status || "—"}</span></div>
+              <div className="drv-account-row"><span>{td("drv.account.regStatus")}</span><span>{td(`drv.docs.reg.${String(driverStatus || profile?.status || "unknown").toLowerCase()}`)}</span></div>
               <div className="drv-account-row"><span>{td("drv.account.rating")}</span><span>{profile?.rating_count > 0 && profile?.rating_avg != null ? `★ ${Number(profile.rating_avg).toFixed(1)} · ${td("drv.account.reviews", { n: profile.rating_count })}` : td("drv.account.noRating")}</span></div>
               <div className="drv-account-row"><span>{td("drv.account.vehicle")}</span><span>{[profile?.vehicle_brand, profile?.vehicle_plate].filter(Boolean).join(" · ") || "—"}</span></div>
               <div className="drv-account-row"><span>{td("drv.account.vehicleClass")}</span><span>{profile?.vehicle_type === "MOBIL"
@@ -2038,9 +2093,9 @@ export default function DriverDashboard() {
                 : profile?.vehicle_type === "MOTOR"
                   ? (profile?.vehicle_category === "comfort" ? td("drv.account.comfort") : td("drv.account.standard"))
                   : td("drv.account.classStandard")}</span></div>
-              {(driverStatus || profile?.status) === "APPROVED" && <p className="sheet-hint">{td("drv.docs.regApproved")}</p>}
-              {(driverStatus || profile?.status) === "REJECTED" && <p className="sheet-hint">{td("drv.docs.regRejected")}</p>}
-              {(driverStatus || profile?.status) === "PENDING" && <p className="sheet-hint">{td("drv.docs.regPending")}</p>}
+              {(driverStatus || profile?.status) === "APPROVED" && <p className="sheet-hint">{td("drv.docs.progressApproved")}</p>}
+              {(driverStatus || profile?.status) === "REJECTED" && <p className="sheet-hint">{td("drv.account.statusRejectedNote")}</p>}
+              {(driverStatus || profile?.status) === "PENDING" && <p className="sheet-hint">{td("drv.account.statusPendingNote")}</p>}
               <p className="drv-account-section">{td("drv.account.docsTitle")}</p>
               {DRIVER_DOC_TYPES.map((t) => {
                 const doc = docsLatest[t.id];
@@ -2087,7 +2142,6 @@ export default function DriverDashboard() {
             </div>
           ) : accountView === "agreement" ? (
             <div className="drv-agreement">
-              <p><span className="drv-draft-badge">{td("drv.account.agreementDraft")}</span></p>
               <p className="sheet-hint" style={{ marginTop: 0 }}>{td("drv.account.agreementDate")}</p>
               <p>{td("drv.account.agreementIntro")}</p>
               {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
@@ -2154,7 +2208,14 @@ export default function DriverDashboard() {
               </div>
               <p className="drv2-msg-intro">{td("drv.chat.intro")}</p>
               {chatsLoading && <p className="drv2-msg-note">{td("drv.chat.loading")}</p>}
-              {chatsError && <p className="drv2-msg-note">{chatsError}</p>}
+              {chatsError && (
+                <>
+                  <p className="drv2-msg-note">{chatsError}</p>
+                  <button type="button" className="drv2-retry-btn" onClick={loadChats}>
+                    {td("drv.chat.retry")}
+                  </button>
+                </>
+              )}
               {!chatsLoading && !chatsError && chats.length === 0 && (
                 <>
                   <p className="drv2-msg-note">{td("drv.chat.empty")}</p>

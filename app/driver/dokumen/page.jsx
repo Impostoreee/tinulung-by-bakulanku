@@ -413,7 +413,8 @@ export default function DriverDokumen() {
         <p className="drv2-docs-rule-title">{td("drv.docs.avatarRuleTitle")}</p>
         <p>{td("drv.docs.avatarRuleNote")}</p>
       </div>
-      {!loaded && <p className="lead">{td("drv.docs.loading")}</p>}
+      {!loaded && <p className="lead" role="status">{td("drv.docs.loading")}</p>}
+      {loaded && (
       <div className="drv2-docs-list">
         {DRIVER_DOC_TYPES.map((t) => {
           const file = files[t.id];
@@ -454,7 +455,6 @@ export default function DriverDokumen() {
               {status ? (
                 <p className="drv2-doc-meta">
                   {td("drv.docs.uploadedAt", { when: formatWib(doc.created_at, lang) })}
-                  {doc.file_name ? ` · ${doc.file_name}` : ""}
                 </p>
               ) : null}
               {status === "REJECTED" && doc.rejection_reason && (
@@ -505,7 +505,25 @@ export default function DriverDokumen() {
           );
         })}
       </div>
-      <p><Link href="/dashboard">{td("drv.docs.toDashboard")}</Link></p>
+      )}
+      <nav className="drv-nav drv2-docs-nav">
+        <Link href="/dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M3 11.5 12 3.5l9 8" /><path d="M5.5 10.5V20h13v-9.5" /></svg>
+          <span>{td("drv.home.tabHome")}</span>
+        </Link>
+        <Link href="/dashboard?tab=pendapatan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="13" rx="2.5" /><path d="M2.5 10h19" /><circle cx="17.5" cy="14.5" r="1.4" fill="currentColor" stroke="none" /></svg>
+          <span>{td("drv.home.tabEarnings")}</span>
+        </Link>
+        <Link href="/dashboard?tab=pesan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>
+          <span>{td("drv.home.tabMessages")}</span>
+        </Link>
+        <Link href="/dokumen" className="on" aria-current="page">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 2.5h8L19 8v13.5H6Z" /><path d="M13.5 2.5V8H19" /><path d="M9 12.5h6M9 16h6" /></svg>
+          <span>{td("drv.home.tabDocs")}</span>
+        </Link>
+      </nav>
     </div>
   );
 }

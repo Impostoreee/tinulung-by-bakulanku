@@ -96,7 +96,7 @@ export async function resolveDriverPasswordLogin(
     const b = await queryFn(
       `SELECT /*dl:by-driver-email*/ u.*, d.id AS _driver_id
          FROM tinulung_drivers d
-         JOIN tinulung_users u ON u.id = d.user_id
+         JOIN tinulung_users u ON u.id::text = d.user_id
         WHERE lower(d.email) = $1
         ORDER BY d.created_at ASC, d.id ASC
         LIMIT 1`,

@@ -152,8 +152,9 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
+    // tt-night selalu visible di bawah tt-day (lihat tomtomMapStyle);
+    // mode gelap cukup menyembunyikan layer terang di atasnya.
     if (map.getLayer("tt-day")) map.setLayoutProperty("tt-day", "visibility", dark ? "none" : "visible");
-    if (map.getLayer("tt-night")) map.setLayoutProperty("tt-night", "visibility", dark ? "visible" : "none");
   }, [dark, mapReady]);
 
   // Akuratkan lokasi: geser/zoom peta ke titik jemput presisi.
