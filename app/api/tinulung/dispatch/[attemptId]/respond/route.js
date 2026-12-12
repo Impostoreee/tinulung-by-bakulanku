@@ -207,7 +207,15 @@ export async function POST(request, context) {
           actor_role: "DRIVER",
           note: "Driver menerima tawaran.",
         });
-        return { data: { result: "ACCEPTED", order: serializeOrder(updated.rows[0]) } };
+        // driverMoney: order ini kini milik driver penerima — sheet
+        // trip awal dari respons accept (temuan audit 5) langsung
+        // membawa talangan T-Food Tunai tanpa menunggu loadAll.
+        return {
+          data: {
+            result: "ACCEPTED",
+            order: serializeOrder(updated.rows[0], { driverMoney: true }),
+          },
+        };
       }
 
       // REJECT -> tawarkan kandidat berikut.

@@ -10,6 +10,11 @@
 // items: [{ nama, qty }], total, note } + merchant_status ikut
 // dikirim supaya kartu tawaran bisa menampilkan nama warung + isi
 // pesanan — tanpa data pelanggan tambahan.
+// Detail pekerjaan (temuan audit 6): store_name, shopping_list,
+// goods_estimate, package_weight_kg, guest_name (nama saja — nomor
+// guest/pelanggan TIDAK dikirim sebelum accept), duration_min, dan
+// merchant_net_amount (talangan T-Food Tunai) ikut supaya driver
+// tahu persis pekerjaannya sebelum menerima.
 // Saldo driver (11 Des 2026): tiap tawaran menyertakan commission_due
 // (total potongan ke Tinulung order itu), driver_wallet, driver_bonus,
 // can_accept, shortfall — gerbang yang sama ditegakkan server saat
@@ -20,7 +25,6 @@
 import {
   ok,
   fail,
-  maskPhone,
   dbErrorResponse,
   driverBalanceSnapshot,
   orderAppFee,
@@ -58,10 +62,12 @@ export async function GET(request) {
     );
     const { rows } = await query(
       `SELECT a.id AS attempt_id, a.expires_at, a.offered_at,
-              o.id AS order_id, o.customer_name, o.customer_phone,
+              o.id AS order_id, o.customer_name, o.guest_name,
               o.service_type, o.variant,
               o.pickup_address, o.destination_address,
-              o.distance_km, o.total_fare, o.payment_method, o.stops,
+              o.distance_km, o.duration_min, o.total_fare, o.payment_method, o.stops,
+              o.store_name, o.shopping_list, o.goods_estimate,
+              o.package_weight_kg, o.scheduled_at,
               o.fare_snapshot, o.merchant_status, o.merchant_net_amount,
               o.merchant_id, o.merchant_food_total,
               o.merchant_commission_percent, o.merchant_commission_amount,
@@ -107,7 +113,15 @@ export async function GET(request) {
         attempt_id: r.attempt_id,
         order_id: r.order_id,
         customer_name: r.customer_name ?? "Penumpang",
-        customer_phone: maskPhone(r.customer_phone),
+        // Nama guest boleh sebelum accept; nomornya tidak pernah.
+        guest_name: r.guest_name ?? null,
+        store_name: r.store_name ?? null,
+        shopping_list: r.shopping_list ?? null,
+        goods_estimate: r.goods_estimate != null ? Number(r.goods_estimate) : null,
+        package_weight_kg:
+          r.package_weight_kg != null ? Number(r.package_weight_kg) : null,
+        scheduled_at: r.scheduled_at ?? null,
+        duration_min: r.duration_min != null ? Number(r.duration_min) : null,
         service_type: r.service_type ?? null,
         variant: r.variant ?? null,
         pickup_address: r.pickup_address ?? null,

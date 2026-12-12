@@ -30,6 +30,18 @@ const nextConfig = {
     return [
       { source: "/t-bike", headers: noCacheHtml },
       { source: "/beranda", headers: noCacheHtml },
+      // HTML rute driver anti-cache Safari (temuan audit 7): di host
+      // driver rute tampil tanpa prefix (/dashboard /dokumen /masuk
+      // /daftar hasil rewrite middleware), di host utama bentuknya
+      // /driver/*. Tanpa ini Safari bisa menyajikan bundle dashboard
+      // lama sesudah deploy (bug ONLINE/sheet yang sudah diperbaiki
+      // terlihat belum berubah di HP driver).
+      { source: "/dashboard", headers: noCacheHtml },
+      { source: "/dokumen", headers: noCacheHtml },
+      { source: "/masuk", headers: noCacheHtml },
+      { source: "/daftar", headers: noCacheHtml },
+      { source: "/driver", headers: noCacheHtml },
+      { source: "/driver/:path*", headers: noCacheHtml },
       { source: "/sw.js", headers: noCacheHtml },
       { source: "/:file(.*\\.(?:png|jpg|jpeg|webp|avif|svg|ico))", headers: publicAsset },
       { source: "/fonts/:file(.*)", headers: publicAsset },
