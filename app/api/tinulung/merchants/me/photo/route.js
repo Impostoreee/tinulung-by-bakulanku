@@ -15,16 +15,22 @@ import {
   merchantPhotoUrl,
   listMenusForMerchant,
 } from "../../../../../lib/tinulung-merchant.js";
-import { requireMerchantPermission } from "../../../../../lib/tinulung-merchant-access.js";
+import { requireMerchantPermission, merchantLockedError } from "../../../../../lib/tinulung-merchant-access.js";
 import {
   validateMerchantPhotoFile,
   saveMerchantPhotoFile,
+  declaredBodyTooLarge,
 } from "../../../../../lib/tinulung-doc-storage.js";
 
 async function handleUpload(request) {
   const lang = await getServerLang();
   const auth = await requireMerchant(request);
   if (auth.error) return auth.error;
+  // Body dinyatakan terlalu besar ditolak sebelum formData()
+  // membaca seluruh unggahan (bug T-Merchant 12 Des 2026).
+  if (declaredBodyTooLarge(request.headers)) {
+    return fail(serverErr(lang, "srv.merchant.photo_too_big"), 400, "INVALID_FILE");
+  }
   let form;
   try {
     form = await request.formData();
@@ -36,20 +42,20 @@ async function handleUpload(request) {
   if (!foto || typeof foto === "string" || foto.size === 0) {
     return fail(serverErr(lang, "srv.merchant.photo_invalid"), 400, "INVALID_FILE");
   }
-  // Baca isi dulu: validator memeriksa magic bytes, bukan hanya
-  // ekstensi/MIME klaim klien. MIME tersimpan = hasil deteksi isi.
-  const buffer = Buffer.from(await foto.arrayBuffer());
-  const fotoCheck = validateMerchantPhotoFile({
+  // Ukuran/jenis dari metadata part diperiksa sebelum isi dibaca;
+  // otorisasi outlet + SUSPENDED juga SEBELUM arrayBuffer() —
+  // unggahan tanpa hak atas outlet ini tidak pernah dibaca isinya.
+  const metaCheck = validateMerchantPhotoFile({
     fileName: foto.name,
     mimeType: foto.type,
     sizeBytes: foto.size,
-    buffer,
+    buffer: null,
   });
-  if (!fotoCheck.ok) {
+  if (!metaCheck.ok) {
     return fail(
       serverErr(
         lang,
-        fotoCheck.code === "PHOTO_TOO_BIG"
+        metaCheck.code === "PHOTO_TOO_BIG"
           ? "srv.merchant.photo_too_big"
           : "srv.merchant.photo_invalid",
       ),
@@ -63,8 +69,29 @@ async function handleUpload(request) {
     );
     if (access.error) return access.error;
     const owned = access.merchant;
-    if (owned.status === "SUSPENDED") {
-      return fail(serverErr(lang, "srv.merchant.suspended_locked"), 403, "SUSPENDED");
+    const locked = merchantLockedError(lang, owned.status);
+    if (locked) return locked;
+    // Baru sekarang isi dibaca: validator memeriksa magic bytes,
+    // bukan hanya ekstensi/MIME klaim klien. MIME tersimpan =
+    // hasil deteksi isi.
+    const buffer = Buffer.from(await foto.arrayBuffer());
+    const fotoCheck = validateMerchantPhotoFile({
+      fileName: foto.name,
+      mimeType: foto.type,
+      sizeBytes: foto.size,
+      buffer,
+    });
+    if (!fotoCheck.ok) {
+      return fail(
+        serverErr(
+          lang,
+          fotoCheck.code === "PHOTO_TOO_BIG"
+            ? "srv.merchant.photo_too_big"
+            : "srv.merchant.photo_invalid",
+        ),
+        400,
+        "INVALID_FILE",
+      );
     }
     const updated = await withTransaction(async (client) => {
       await saveMerchantPhotoFile(client, {

@@ -214,3 +214,7 @@ html:has(.mrc-app),body:has(.mrc-app){overflow-x:hidden;overflow-x:clip}
 .mrc-register-location-msg{margin:0 0 .75rem;font-weight:600;color:#274BA7}
 .mrc-register-coords{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
 @media (max-width:480px){.mrc-register-coords{grid-template-columns:1fr}}
+/* bug T-Merchant C 12 Des 2026: penanda antrean order terpotong
+   (>100) + tombol muat lagi per bagian di /merchant/order. */
+.mrc-order-truncated{background:#EEF4FF;border:1px solid #C9D9F5;border-radius:14px;padding:12px 14px;margin:0 0 16px}
+.mrc-order-truncated small{color:#274BA7;font-weight:700}

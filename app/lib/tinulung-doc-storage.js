@@ -32,6 +32,29 @@ import { query } from "./tinulung-db.js";
 
 export const DOCUMENT_STORAGE_BACKEND = "db";
 export const MAX_DOCUMENT_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
+
+// Batas ukuran BODY multipart satu unggahan foto (perbaikan bug
+// T-Merchant 12 Des 2026): file maks 5 MB + kelonggaran field teks
+// dan pembatas multipart. Route memeriksa Content-Length terhadap
+// batas ini SEBELUM request.formData() membaca/mem-parse seluruh
+// body, dan memeriksa foto.size (metadata part) sebelum
+// foto.arrayBuffer() menyalin isi file ke buffer baru — sejauh
+// platform (Next/Vercel) memungkinkan, unggahan raksasa ditolak
+// tanpa pernah dibaca penuh. Content-Length yang hilang/tidak sah
+// tidak menolak apa pun di sini (chunked tetap jalan); pemeriksaan
+// foto.size sesudah parse tetap menjadi penjaga ukuran file.
+export const MAX_PHOTO_UPLOAD_BODY_BYTES =
+  MAX_DOCUMENT_FILE_BYTES + 256 * 1024;
+
+export function declaredBodyTooLarge(headers, maxBytes = MAX_PHOTO_UPLOAD_BODY_BYTES) {
+  const raw =
+    headers && typeof headers.get === "function"
+      ? headers.get("content-length")
+      : headers?.["content-length"];
+  if (raw == null || raw === "") return false;
+  const declared = Number(raw);
+  return Number.isFinite(declared) && declared > maxBytes;
+}
 export const ALLOWED_DOCUMENT_MIME_TYPES = [
   "image/jpeg",
   "image/png",

@@ -14,8 +14,13 @@
 //      longitude (selain nama, alamat, jam_buka, jam_tutup, aktif).
 // KOMISI MERCHANT = 10% dari harga makanan (keputusan Andrea 11 Des
 // 2026, migrasi 034) — commission_percent per merchant bawaan 10.
-// Komisi + rekening + pemilik TIDAK PERNAH masuk serialisasi publik.
-import { ok, fail, readJson, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
+// Komisi + rekening + pemilik + TELEPON WARUNG TIDAK PERNAH masuk
+// serialisasi publik (bug T-Merchant 12 Des 2026: telepon warung
+// sebelumnya ikut terkirim ke siapa pun). Hasil publik dibatasi
+// ?limit= (bawaan/maks 100) + ?offset= dengan total + penanda
+// terpotong (pagination) dan menu publik per warung maks 200
+// (menus_total/menus_truncated); admin tetap menerima semua.
+import { ok, fail, readJson, dbErrorResponse, offsetLimit, offsetPageMeta } from "../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../lib/i18n/server";
 import { serverErr } from "../../../../lib/i18n/server-errors";
 import { requireAdmin, getSessionUser } from "../../../../lib/tinulung-auth.js";
@@ -39,12 +44,19 @@ import { merchantReviewSummariesByMerchantIds } from "../../../../lib/tinulung-m
 // Serialisasi PUBLIK (pelanggan): tanpa komisi, tanpa rekening,
 // tanpa data pemilik. Hanya merchant yang sedang buka yang sampai
 // ke sini, jadi buka selalu true + status_efektif BUKA.
+const PUBLIC_MERCHANT_LIMIT = 100;
+const PUBLIC_MENU_LIMIT = 200;
+
 function serializePublicMerchant(row, menus, promos = [], reviewSummary = null) {
+  const publicMenus = menus.filter(
+    (m) => m.aktif === true && m.tersedia !== false,
+  );
   return {
     id: row.id,
     nama: row.nama,
     alamat: row.alamat,
-    telepon: row.telepon ?? null,
+    // telepon warung SENGAJA tidak ada di sini (data kontak warung
+    // bukan untuk publik; pemilik/admin melihatnya lewat portal).
     foto_url: row.foto_url ?? null,
     latitude: row.latitude == null ? null : Number(row.latitude),
     longitude: row.longitude == null ? null : Number(row.longitude),
@@ -56,9 +68,9 @@ function serializePublicMerchant(row, menus, promos = [], reviewSummary = null) 
     buka: true,
     status_efektif: { buka: true, alasan: "BUKA" },
     created_at: row.created_at,
-    menus: menus
-      .filter((m) => m.aktif === true && m.tersedia !== false)
-      .map(serializeMenu),
+    menus: publicMenus.slice(0, PUBLIC_MENU_LIMIT).map(serializeMenu),
+    menus_total: publicMenus.length,
+    menus_truncated: publicMenus.length > PUBLIC_MENU_LIMIT,
     // Promo mandiri warung yang sedang berlaku (Batch F Fase 2):
     // badge persen + syarat min/maks untuk wizard; promo terbaik
     // yang memenuhi min diterapkan otomatis di wizard dan
@@ -82,14 +94,27 @@ export async function GET(request) {
     isAdmin = false;
   }
   try {
-    const { rows: merchants } = await query(
-      `SELECT m.*, u.name AS owner_name, u.email AS owner_email,
-              u.phone AS owner_phone
-         FROM tinulung_food_merchants m
-         LEFT JOIN tinulung_users u ON u.id = m.owner_user_id
-        ${isAdmin ? "" : "WHERE m.aktif = true AND m.status = 'APPROVED' "}
-        ORDER BY m.nama ASC`,
-    );
+    // Publik: kolom eksplisit saja — rekening/telepon/data pemilik
+    // tidak pernah ditarik dari DB untuk respons publik.
+    // owner_user_id tetap dibutuhkan penilaian checklist/grandfather
+    // (hanya dipakai server, tidak diserialisasi).
+    const { rows: merchants } = isAdmin
+      ? await query(
+          `SELECT m.*, u.name AS owner_name, u.email AS owner_email,
+                  u.phone AS owner_phone
+             FROM tinulung_food_merchants m
+             LEFT JOIN tinulung_users u ON u.id = m.owner_user_id
+            ORDER BY m.nama ASC`,
+        )
+      : await query(
+          `SELECT m.id, m.owner_user_id, m.nama, m.alamat, m.foto_url,
+                  m.latitude, m.longitude, m.jam_buka, m.jam_tutup,
+                  m.jam_operasional, m.tutup_sementara_sampai,
+                  m.aktif, m.is_open, m.status, m.created_at
+             FROM tinulung_food_merchants m
+            WHERE m.aktif = true AND m.status = 'APPROVED'
+            ORDER BY m.nama ASC`,
+        );
     // Semua menu (termasuk habis/nonaktif) dibutuhkan untuk
     // checklist menu berfoto; yang ditampilkan ke publik disaring
     // di serializePublicMerchant.
@@ -116,6 +141,8 @@ export async function GET(request) {
     }
     if (isAdmin) {
       return ok({
+        total: merchants.length,
+        pagination: offsetPageMeta(0, merchants.length, merchants.length, merchants.length),
         merchants: merchants.map((row) => ({
           ...serializeMerchantWithShop(row, menusByMerchant.get(row.id) || [], {
             admin: true,
@@ -129,19 +156,28 @@ export async function GET(request) {
         })),
       });
     }
+    // Saring yang tampil dulu (checklist + buka efektif dinilai di
+    // server), baru jendela offset/limit diterapkan pada hasil
+    // akhir supaya total/penanda terpotong jujur.
+    const visible = merchants.filter((row) =>
+      tampilKePelanggan(row, menusByMerchant.get(row.id) || [], now),
+    );
+    const { offset, limit } = offsetLimit(
+      new URL(request.url).searchParams,
+      { defaultLimit: PUBLIC_MERCHANT_LIMIT, maxLimit: PUBLIC_MERCHANT_LIMIT },
+    );
+    const page = visible.slice(offset, offset + limit);
     return ok({
-      merchants: merchants
-        .filter((row) =>
-          tampilKePelanggan(row, menusByMerchant.get(row.id) || [], now),
-        )
-        .map((row) =>
-          serializePublicMerchant(
-            row,
-            menusByMerchant.get(row.id) || [],
-            promosByMerchant.get(row.id) || [],
-            reviewsByMerchant.get(String(row.id)) || null,
-          ),
+      total: visible.length,
+      pagination: offsetPageMeta(offset, limit, visible.length, page.length),
+      merchants: page.map((row) =>
+        serializePublicMerchant(
+          row,
+          menusByMerchant.get(row.id) || [],
+          promosByMerchant.get(row.id) || [],
+          reviewsByMerchant.get(String(row.id)) || null,
         ),
+      ),
     });
   } catch (err) {
     return dbErrorResponse(err, lang);

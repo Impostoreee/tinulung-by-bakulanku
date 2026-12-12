@@ -44,6 +44,16 @@ import { serverErr } from "./i18n/server-errors.js";
 //              (ambang IP longgar: banyak pelanggan sah berbagi IP
 //              NAT operator seluler).
 //   admin-pin: IP saja, 5 gagal -> kunci 5,10,20,40, maks 60 menit.
+//   otp-send : IP saja, 30 permintaan kirim kode OTP pendaftaran
+//              dalam jendela luruh 60 menit -> kunci 60 menit
+//              (perbaikan bug T-Merchant 12 Des 2026). Batas per
+//              nomor di tinulung-otp.js (5/jam + cooldown) tidak
+//              menghentikan satu IP memutar banyak nomor untuk
+//              membanjiri WhatsApp nomor orang lain; ambang 30
+//              longgar untuk IP NAT bersama, dan percobaan selama
+//              terkunci tidak dicatat sehingga kunci tidak pernah
+//              diperpanjang serangan. Tabel + hash kunci sama,
+//              tanpa migrasi baru (scope teks bebas).
 export const RATE_LIMIT_POLICIES = {
   password: {
     account: { threshold: 5, baseMinutes: 1, capMinutes: 30 },
@@ -53,6 +63,11 @@ export const RATE_LIMIT_POLICIES = {
   "admin-pin": {
     account: null,
     ip: { threshold: 5, baseMinutes: 5, capMinutes: 60 },
+    decayMinutes: 60,
+  },
+  "otp-send": {
+    account: null,
+    ip: { threshold: 30, baseMinutes: 60, capMinutes: 60 },
     decayMinutes: 60,
   },
 };
@@ -132,7 +147,13 @@ function attemptKeys(scope, accountKey, ip) {
 // Periksa apakah percobaan ini sedang terkunci. Mengembalikan
 // { error } (respons 429 siap kirim, pesan generik id/en tanpa
 // membocorkan keberadaan akun) atau null bila boleh lanjut.
-export async function checkLoginRateLimit({ scope, accountKey = null, ip = null, lang = "id" }) {
+export async function checkLoginRateLimit({
+  scope,
+  accountKey = null,
+  ip = null,
+  lang = "id",
+  messageKey = "srv.auth.too_many_login_attempts",
+}) {
   const keys = attemptKeys(scope, accountKey, ip);
   if (!keys.length) return null;
   let rows;
@@ -154,7 +175,7 @@ export async function checkLoginRateLimit({ scope, accountKey = null, ip = null,
   );
   const minutes = Math.max(1, Math.ceil(retrySeconds / 60));
   const error = fail(
-    serverErr(lang, "srv.auth.too_many_login_attempts", { minutes }),
+    serverErr(lang, messageKey, { minutes }),
     429,
     "RATE_LIMITED",
   );
@@ -224,4 +245,22 @@ export async function recordLoginSuccess({ scope, accountKey = null }) {
     if (isMissingTable(err)) return;
     throw err;
   }
+}
+
+// ---------- Batas IP kirim OTP pendaftaran (scope 'otp-send') ----
+// Setiap permintaan kirim (berhasil, gagal provider, maupun nomor
+// tidak sah) dihitung SATU terhadap ember IP yang sama; pemeriksaan
+// kunci dilakukan SEBELUM kode dibuat/dikirim. Sama seperti login:
+// fail-open bila tabel migrasi 043 belum ada.
+export async function checkOtpSendRateLimit({ ip = null, lang = "id" } = {}) {
+  return checkLoginRateLimit({
+    scope: "otp-send",
+    ip,
+    lang,
+    messageKey: "srv.otp.too_many_requests",
+  });
+}
+
+export async function recordOtpSendAttempt({ ip = null } = {}) {
+  return recordLoginFailure({ scope: "otp-send", ip });
 }
