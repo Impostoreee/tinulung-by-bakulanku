@@ -143,3 +143,126 @@ export function idempotencyKeyForIntent(prev, fingerprint, makeUuid) {
   }
   return { key: makeUuid(), fingerprint, reused: false };
 }
+
+// ---------- Jalur A perbaikan bug T-Merchant (12 Des 2026) ----------
+//
+// #1 QRIS order belum live: settleOrderPayment tidak mengkredit
+//    siapa pun untuk order QRIS (invoice + callback pembayaran
+//    order belum ada), jadi order QRIS = makanan/antar tanpa
+//    bayar. Server menolak payment_method QRIS untuk SEMUA order
+//    (settle-nya nol di semua layanan) sampai invoice+callback
+//    live. Ini TIDAK menyentuh jalur QRIS sah lain di luar order:
+//    tip driver QRIS + top-up Saldo QRIS punya invoice Duitku +
+//    callback sendiri (tinulung-gateway.js) dan tetap jalan.
+//    Nyalakan kembali hanya bersama invoice+callback order.
+export const QRIS_ORDER_PAYMENT_AVAILABLE = false;
+export const ORDER_PAYMENT_METHODS = ["Tunai", "QRIS", "Saldo"];
+export const ORDER_PAYMENT_METHODS_AVAILABLE = QRIS_ORDER_PAYMENT_AVAILABLE
+  ? ORDER_PAYMENT_METHODS
+  : ORDER_PAYMENT_METHODS.filter((m) => m !== "QRIS");
+
+// { ok: true } | { ok: false, reason: "INVALID" | "QRIS_UNAVAILABLE" }
+export function checkOrderPaymentMethod(method) {
+  if (!ORDER_PAYMENT_METHODS.includes(method)) {
+    return { ok: false, reason: "INVALID" };
+  }
+  if (method === "QRIS" && !QRIS_ORDER_PAYMENT_AVAILABLE) {
+    return { ok: false, reason: "QRIS_UNAVAILABLE" };
+  }
+  return { ok: true };
+}
+
+// #3 Batal sesudah dimasak: pelanggan tidak boleh membatalkan
+//    sendiri order T-Food yang sudah diterima warung
+//    (ACCEPTED/PREPARING/READY) — makanan sudah/sedang dibuat,
+//    pembatalan lewat CS/admin. Sebelum ACCEPTED (PENDING /
+//    non-food) perilaku lama. Admin tidak dibatasi fungsi ini.
+export const MERCHANT_ACCEPTED_STATUSES = ["ACCEPTED", "PREPARING", "READY"];
+export function customerCancelBlockedByMerchant(order) {
+  return MERCHANT_ACCEPTED_STATUSES.includes(order?.merchant_status);
+}
+
+// #8 Spam order: batas order aktif per pelanggan + laju pembuatan
+//    order. Ditegakkan di dalam transaksi insert sesudah kunci
+//    baris user (serial per pelanggan), dihitung dari
+//    tinulung_orders sendiri — tanpa tabel/migrasi baru. Order
+//    batal ikut terhitung di jendela laju (spam buat-batal),
+//    replay idempotency tidak (dikembalikan sebelum cek ini).
+//    Angka: 5 order aktif bersamaan (cukup untuk keluarga +
+//    terjadwal), 10 order baru per 10 menit.
+export const MAX_ACTIVE_ORDERS_PER_CUSTOMER = 5;
+export const ORDER_RATE_LIMIT_MAX = 10;
+export const ORDER_RATE_LIMIT_WINDOW_MINUTES = 10;
+export const ACTIVE_ORDER_STATUSES = [
+  "SCHEDULED",
+  "SEARCHING",
+  "ASSIGNED",
+  "ARRIVED",
+  "IN_TRIP",
+];
+
+// { ok: true } | { ok: false, reason: "ACTIVE_LIMIT" | "RATE_LIMIT" }
+export function checkOrderSpam({ activeCount, recentCount } = {}) {
+  if (Number(activeCount) >= MAX_ACTIVE_ORDERS_PER_CUSTOMER) {
+    return { ok: false, reason: "ACTIVE_LIMIT" };
+  }
+  if (Number(recentCount) >= ORDER_RATE_LIMIT_MAX) {
+    return { ok: false, reason: "RATE_LIMIT" };
+  }
+  return { ok: true };
+}
+
+// #8 Batas item/qty/total aman int: kolom uang order
+//    (total_fare, merchant_*, goods_estimate) bertipe int
+//    Postgres (maks 2.147.483.647) — total di atas itu sebelumnya
+//    meledak jadi 500 saat insert. Plafon Rp1 miliar jauh di atas
+//    order warung/antar wajar dan aman untuk semua kolom int +
+//    penjumlahan komponennya. Item: maks 50 menu berbeda, qty
+//    per menu 99 (aturan lama), total qty 500.
+export const MAX_ORDER_TOTAL_RUPIAH = 1_000_000_000;
+export const MAX_FOOD_DISTINCT_ITEMS = 50;
+export const MAX_FOOD_QTY_PER_ITEM = 99;
+export const MAX_FOOD_TOTAL_QTY = 500;
+export const MAX_ORDER_DURATION_MIN = 7 * 24 * 60;
+
+export function isSafeOrderTotalRupiah(value) {
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n >= 0 && n <= MAX_ORDER_TOTAL_RUPIAH;
+}
+
+// Normalisasi item T-Food dari klien: gabung menu_id duplikat
+// (qty dijumlah — duplikat tidak bisa melewati batas per menu),
+// tegakkan batas item/qty. Harga TIDAK dinilai di sini (DB yang
+// menentukan, di route). Hasil { ok: true, items } |
+// { ok: false, reason: "ITEMS_REQUIRED" | "ITEM_INVALID" |
+//   "TOO_MANY_ITEMS" | "QTY_TOO_LARGE" }.
+export function normalizeFoodItems(rawItems) {
+  if (!Array.isArray(rawItems) || rawItems.length === 0) {
+    return { ok: false, reason: "ITEMS_REQUIRED" };
+  }
+  const byMenu = new Map();
+  for (const it of rawItems) {
+    const menuId = String(it?.menu_id ?? "").trim();
+    const qty = Number(it?.qty);
+    if (!menuId || !Number.isInteger(qty) || qty <= 0) {
+      return { ok: false, reason: "ITEM_INVALID" };
+    }
+    byMenu.set(menuId, (byMenu.get(menuId) || 0) + qty);
+  }
+  if (byMenu.size > MAX_FOOD_DISTINCT_ITEMS) {
+    return { ok: false, reason: "TOO_MANY_ITEMS" };
+  }
+  let totalQty = 0;
+  const items = [];
+  for (const [menu_id, qty] of byMenu) {
+    if (qty > MAX_FOOD_QTY_PER_ITEM) {
+      return { ok: false, reason: "QTY_TOO_LARGE" };
+    }
+    totalQty += qty;
+    items.push({ menu_id, qty });
+  }
+  if (totalQty > MAX_FOOD_TOTAL_QTY) {
+    return { ok: false, reason: "QTY_TOO_LARGE" };
+  }
+  return { ok: true, items };
+}

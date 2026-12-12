@@ -324,6 +324,7 @@ export default function MerchantDashboard() {
               ["foto_outlet", tm("mrc.dash.check.photo"), canManageShop ? `/merchant/profil?m=${m.id}` : null],
               ["jam_operasional", tm("mrc.dash.check.hours"), canManageShop ? `/merchant/jam?m=${m.id}` : null],
               ["menu_berfoto", tm("mrc.dash.check.menuPhoto"), `/merchant/menu?m=${m.id}`],
+              ["koordinat", tm("mrc.dash.check.coords"), canManageShop ? `/merchant/profil?m=${m.id}` : null],
             ]
           : [];
         const commission = m.commission_percent == null ? null : Number(m.commission_percent);

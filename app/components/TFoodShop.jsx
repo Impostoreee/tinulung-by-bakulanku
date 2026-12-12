@@ -39,9 +39,12 @@ const CART_KEY = "tinulung-tfood-cart";
 const DEST_KEY = "tinulung-tfood-destination";
 const SERVICE = findServicePublic("tfood");
 // Cara bayar tampil -> nilai server (pola PAYMENT_VALUE QuickOrder).
+// Jalur A #1: QRIS order belum live (invoice+callback belum ada,
+// server menolak) — tampil nonaktif berlabel jujur, bukan bisa
+// dipilih lalu gagal. Nyalakan bersama invoice+callback order.
 const PAYMENTS = [
   { id: "Tunai", value: "Tunai", labelKey: "tfoodshop.payCash", hintKey: "tfoodshop.payCashHint", icon: "cash" },
-  { id: "QRIS", value: "QRIS", labelKey: "tfoodshop.payQris", hintKey: "tfoodshop.payQrisHint", icon: "qr" },
+  { id: "QRIS", value: "QRIS", labelKey: "tfoodshop.payQris", hintKey: "tfoodshop.payQrisUnavailable", icon: "qr", unavailable: true },
   { id: "Saldo Bakulanku", value: "Saldo", labelKey: "tfoodshop.paySaldo", hintKey: "tfoodshop.paySaldoHint", icon: "wallet" },
 ];
 
@@ -754,7 +757,7 @@ export function TFoodCart({ merchantId }) {
     const freshItems = (fresh.merchant.menus || [])
       .filter((m) => (keptItems[m.id] || 0) > 0 && !menuHabis(m))
       .map((m) => ({ menu_id: m.id, nama: m.nama, harga: m.harga, qty: keptItems[m.id] }));
-    const payment = PAYMENTS.find((p) => p.id === pay) || PAYMENTS[0];
+    const payment = PAYMENTS.find((p) => p.id === pay && !p.unavailable) || PAYMENTS[0];
     const body = {
       service_type: SERVICE.id,
       variant: SERVICE.variant,
@@ -983,16 +986,18 @@ export function TFoodCart({ merchantId }) {
               <button
                 key={p.id}
                 type="button"
-                className={`tfs-choice${pay === p.id ? " tfs-choice--on" : ""}`}
-                aria-pressed={pay === p.id}
-                onClick={() => setPay(p.id)}
+                className={`tfs-choice${pay === p.id && !p.unavailable ? " tfs-choice--on" : ""}${p.unavailable ? " tfs-choice--unavailable" : ""}`}
+                aria-pressed={pay === p.id && !p.unavailable}
+                aria-disabled={p.unavailable || undefined}
+                disabled={p.unavailable}
+                onClick={() => { if (!p.unavailable) setPay(p.id); }}
               >
                 <span className="tfs-choice-icon"><Icon name={p.icon} size={18} /></span>
                 <span className="tfs-choice-main">
                   <strong>{tt(p.labelKey)}</strong>
                   <small>{tt(p.hintKey)}</small>
                 </span>
-                {pay === p.id && <Icon name="check" size={18} />}
+                {pay === p.id && !p.unavailable && <Icon name="check" size={18} />}
               </button>
             ))}
           </section>

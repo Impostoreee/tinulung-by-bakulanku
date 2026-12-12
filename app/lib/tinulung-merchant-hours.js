@@ -23,6 +23,14 @@
 // berfoto TIDAK menghalangi tampil (grandfather) — saklar is_open
 // tetap berlaku. Merchant berpemilik wajib lengkap ketiganya dulu
 // baru tampil ke pelanggan (syaratAktivasi).
+//
+// Koordinat warung (Jalur A #2, 12 Des 2026): TIDAK ada
+// grandfather — pickup T-Food dipaksa ke koordinat merchant
+// server-side, jadi warung tanpa koordinat valid tidak bisa
+// dipesan sama sekali (driver tidak tahu titik ambil + ongkir
+// tidak bisa dinilai). Koordinat wajib di checklist aktivasi
+// untuk SEMUA merchant; tanpa koordinat = tidak tampil ke
+// pelanggan + order ditolak.
 
 export const JAM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -128,20 +136,41 @@ function statusJadwal(jam, hari, menit) {
   return menit >= buka ? "BUKA" : "DI_LUAR_JAM";
 }
 
+// Koordinat warung valid? latitude/longitude keduanya angka
+// dalam rentang bumi. String numerik dari DB diterima; null /
+// kosong / NaN = belum ada titik lokasi.
+export function merchantHasValidCoords(merchant) {
+  if (!merchant) return false;
+  const latRaw = merchant.latitude;
+  const lngRaw = merchant.longitude;
+  if (latRaw == null || lngRaw == null) return false;
+  if (String(latRaw).trim() === "" || String(lngRaw).trim() === "") return false;
+  const lat = Number(latRaw);
+  const lng = Number(lngRaw);
+  return (
+    Number.isFinite(lat) && Number.isFinite(lng) &&
+    lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180
+  );
+}
+
 // Checklist syarat tampil ke pelanggan.
 //   merchant: baris merchant (foto_url, jam_operasional,
-//             owner_user_id dipakai)
+//             latitude, longitude, owner_user_id dipakai)
 //   menus:    array menu merchant (aktif, foto_url dipakai)
-// Merchant admin lama (owner_user_id NULL) = grandfather: semua
-// syarat dianggap terpenuhi supaya warung lama tidak hilang dari
-// katalog hanya karena belum punya foto/jadwal/menu berfoto.
+// Merchant admin lama (owner_user_id NULL) = grandfather untuk
+// foto/jadwal/menu berfoto supaya warung lama tidak hilang dari
+// katalog hanya karena belum punya foto/jadwal/menu berfoto —
+// TAPI koordinat tetap wajib untuk semua (pickup dipaksa ke
+// titik merchant; tanpa titik order tidak bisa jalan).
 export function syaratAktivasi(merchant, menus = []) {
+  const koordinat = merchantHasValidCoords(merchant);
   if (!merchant || merchant.owner_user_id == null) {
     return {
       foto_outlet: true,
       jam_operasional: true,
       menu_berfoto: true,
-      lengkap: true,
+      koordinat,
+      lengkap: koordinat,
     };
   }
   const foto_outlet = Boolean(String(merchant.foto_url ?? "").trim());
@@ -153,7 +182,8 @@ export function syaratAktivasi(merchant, menus = []) {
     foto_outlet,
     jam_operasional,
     menu_berfoto,
-    lengkap: foto_outlet && jam_operasional && menu_berfoto,
+    koordinat,
+    lengkap: foto_outlet && jam_operasional && menu_berfoto && koordinat,
   };
 }
 
@@ -190,6 +220,12 @@ export function statusEfektif(merchant, now = new Date(), menus = undefined) {
   }
   if (merchant.is_open !== true) {
     return { buka: false, alasan: "SAKLAR_TUTUP" };
+  }
+  // Tanpa koordinat warung tidak pernah buka efektif (Jalur A #2)
+  // — dinilai juga tanpa menus, supaya tidak ada jalur tampil/
+  // pesan yang melewati checklist.
+  if (!merchantHasValidCoords(merchant)) {
+    return { buka: false, alasan: "BELUM_LENGKAP" };
   }
   if (Array.isArray(menus) && !syaratAktivasi(merchant, menus).lengkap) {
     return { buka: false, alasan: "BELUM_LENGKAP" };

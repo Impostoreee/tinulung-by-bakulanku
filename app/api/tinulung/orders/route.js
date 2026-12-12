@@ -12,6 +12,21 @@
 //    lama): kunci sama + pelanggan sama -> order yang sama
 //    dikembalikan (200, idempotent_replay: true), tanpa potongan
 //    Saldo kedua. Butuh migrasi 042 sebelum deploy.
+//
+// Jalur A perbaikan bug T-Merchant (12 Des 2026):
+// #1 payment QRIS ditolak (invoice+callback order belum live,
+//    settle QRIS nol di semua layanan) — pilih Saldo/Tunai.
+//    Tip/top-up QRIS berinvoice sendiri tidak disentuh.
+// #2 pickup T-Food dipaksa koordinat + alamat merchant dari DB
+//    (pickup klien diabaikan), jarak klaim dicek ulang terhadap
+//    titik merchant; warung tanpa koordinat tidak tampil/tidak
+//    bisa dipesan (checklist koordinat di merchant-hours).
+// #8 batas order aktif + laju order per pelanggan, batas
+//    item/qty/total aman int (400, bukan 500 overflow).
+// #14 insert SELALU dalam transaksi: kunci baris user, cek
+//    idempotency + spam, lalu untuk T-Food baca ulang merchant
+//    + menu FOR UPDATE (harga/status/buka/koordinat/komisi)
+//    di transaksi yang sama sebelum insert.
 import {
   ok,
   fail,
@@ -34,7 +49,10 @@ import { resolveServiceKey, calculateFare, FALLBACK_TARIFFS, APP_FEE } from "../
 import { SERVICES_PUBLIC as SERVICES } from "../../../lib/services-public.js";
 import { findPromo, calculateDiscount } from "../../../lib/promos.js";
 import { validatePromoForUser, recordPromoRedemption } from "../../../lib/tinulung-promos.js";
-import { tampilKePelanggan } from "../../../lib/tinulung-merchant-hours.js";
+import {
+  tampilKePelanggan,
+  merchantHasValidCoords,
+} from "../../../lib/tinulung-merchant-hours.js";
 import { merchantRespondDeadline } from "../../../lib/tinulung-merchant-orders.js";
 import { merchantMoneySnapshot } from "../../../lib/tinulung-merchant-money.js";
 import {
@@ -49,9 +67,20 @@ import {
   straightLineKm,
   checkDistanceClaim,
   isValidIdempotencyKey,
+  checkOrderPaymentMethod,
+  ORDER_PAYMENT_METHODS_AVAILABLE,
+  normalizeFoodItems,
+  checkOrderSpam,
+  ACTIVE_ORDER_STATUSES,
+  ORDER_RATE_LIMIT_WINDOW_MINUTES,
+  MAX_ACTIVE_ORDERS_PER_CUSTOMER,
+  MAX_FOOD_DISTINCT_ITEMS,
+  MAX_FOOD_QTY_PER_ITEM,
+  MAX_FOOD_TOTAL_QTY,
+  MAX_ORDER_TOTAL_RUPIAH,
+  MAX_ORDER_DURATION_MIN,
+  isSafeOrderTotalRupiah,
 } from "../../../lib/tinulung-order-guard.js";
-
-const PAYMENT_METHODS = ["Tunai", "QRIS", "Saldo"];
 
 export async function POST(request) {
   const lang = await getServerLang();
@@ -115,17 +144,29 @@ export async function POST(request) {
     );
   }
   const paymentMethod = String(body.payment_method ?? "").trim();
-  if (!PAYMENT_METHODS.includes(paymentMethod)) {
-    return fail(serverErr(lang, "srv.order.invalid_payment", { methods: PAYMENT_METHODS.join(", ") }), 400, "INVALID_PAYMENT");
+  // Jalur A #1: QRIS order belum live (settle nol) — tolak jujur,
+  // arahkan ke Saldo/Tunai. Metode tak dikenal tetap INVALID.
+  const paymentCheck = checkOrderPaymentMethod(paymentMethod);
+  if (!paymentCheck.ok && paymentCheck.reason === "QRIS_UNAVAILABLE") {
+    return fail(serverErr(lang, "srv.order.qris_unavailable"), 400, "QRIS_UNAVAILABLE");
   }
-  const pickupLat = Number(body.pickup_lat);
-  const pickupLng = Number(body.pickup_lng);
+  if (!paymentCheck.ok) {
+    return fail(serverErr(lang, "srv.order.invalid_payment", { methods: ORDER_PAYMENT_METHODS_AVAILABLE.join(", ") }), 400, "INVALID_PAYMENT");
+  }
+  const isFood = serviceKey === "tfood";
+  // Jalur A #2: pickup T-Food TIDAK diambil dari klien — diisi
+  // dari baris merchant sesudah validasi DB di bawah. Klien lama
+  // yang mengirim pickup apa pun diabaikan; klien yang tidak
+  // mengirim pickup sama sekali juga sah untuk T-Food.
+  let pickupLat = Number(body.pickup_lat);
+  let pickupLng = Number(body.pickup_lng);
+  let pickupAddress = body.pickup_address;
   const destLat = Number(body.destination_lat);
   const destLng = Number(body.destination_lng);
-  if (!isValidLatLng(pickupLat, pickupLng) || !isValidLatLng(destLat, destLng)) {
+  if ((!isFood && !isValidLatLng(pickupLat, pickupLng)) || !isValidLatLng(destLat, destLng)) {
     return fail(serverErr(lang, "srv.order.invalid_location"), 400, "INVALID_LOCATION");
   }
-  if (!body.pickup_address || !body.destination_address) {
+  if ((!isFood && !body.pickup_address) || !body.destination_address) {
     return fail(serverErr(lang, "srv.order.invalid_address"), 400, "INVALID_ADDRESS");
   }
   // Pemberhentian / multi-stop (maks 5, Andrea 11 Des 03:38 WIB):
@@ -145,6 +186,9 @@ export async function POST(request) {
     }
     stops.push({ address: addr, lat, lng });
   }
+  if (isFood && stops.length > 0) {
+    return fail(serverErr(lang, "srv.food.order_stops_not_allowed"), 400, "INVALID_STOPS");
+  }
   const distanceKm = Number(body.distance_km);
   if (!Number.isFinite(distanceKm) || distanceKm <= 0) {
     return fail(serverErr(lang, "srv.order.invalid_distance"), 400, "INVALID_DISTANCE");
@@ -157,12 +201,17 @@ export async function POST(request) {
   // dari jarak klaim yang lolos. Rute server-side (TomTom dengan
   // kunci server terpisah) adalah opsi penguat berikutnya — kunci
   // TomTom klien TIDAK dipakai di server.
-  const straightKm = straightLineKm([
-    { lat: pickupLat, lng: pickupLng },
-    ...stops,
-    { lat: destLat, lng: destLng },
-  ]);
-  if (!checkDistanceClaim(distanceKm, straightKm).ok) {
+  // T-Food: kewajaran jarak dinilai sesudah pickup dipaksa ke
+  // koordinat merchant (di bawah) — klaim jarak dari titik
+  // jemput karangan klien tidak boleh menentukan ongkir.
+  const straightKm = isFood
+    ? null
+    : straightLineKm([
+        { lat: pickupLat, lng: pickupLng },
+        ...stops,
+        { lat: destLat, lng: destLng },
+      ]);
+  if (!isFood && !checkDistanceClaim(distanceKm, straightKm).ok) {
     return fail(
       serverErr(lang, "srv.order.distance_unreasonable"),
       400,
@@ -174,8 +223,8 @@ export async function POST(request) {
   // - T-Mart / T-Shop: nama toko + daftar belanja wajib diisi bebas
   //   (tanpa katalog/merchant yang dikarang); perkiraan harga barang
   //   wajib bila bayar pakai Saldo (ITEM 6, 11 Des 2026 — ditahan di
-  //   muka), opsional bila Tunai/QRIS. Harga barang dibayar pelanggan
-  //   ke driver saat barang diterima (tunai, v1) untuk Tunai/QRIS.
+  //   muka), opsional bila Tunai. Harga barang dibayar pelanggan
+  //   ke driver saat barang diterima (tunai, v1) untuk Tunai.
   const storeName = body.store_name != null ? String(body.store_name).trim() : null;
   const shoppingList = body.shopping_list != null ? String(body.shopping_list).trim() : null;
   const goodsEstimate = body.goods_estimate != null && body.goods_estimate !== ""
@@ -184,10 +233,16 @@ export async function POST(request) {
   if (goodsEstimate != null && (!Number.isFinite(goodsEstimate) || goodsEstimate < 0)) {
     return fail(serverErr(lang, "srv.order.goods_estimate_invalid"), 400, "INVALID_BODY");
   }
+  // Jalur A #8: goods_estimate kolom int — di atas plafon aman
+  // ditolak 400, bukan overflow 500 saat insert/tahan Saldo.
+  if (goodsEstimate != null && !isSafeOrderTotalRupiah(goodsEstimate)) {
+    return fail(serverErr(lang, "srv.order.total_too_large"), 400, "TOTAL_TOO_LARGE");
+  }
   const packageWeightKg = body.package_weight_kg != null && body.package_weight_kg !== ""
     ? Number(body.package_weight_kg)
     : null;
-  if (packageWeightKg != null && (!Number.isFinite(packageWeightKg) || packageWeightKg <= 0)) {
+  // numeric(6,2) di DB: maks 9.999,99 kg — di atas itu 400.
+  if (packageWeightKg != null && (!Number.isFinite(packageWeightKg) || packageWeightKg <= 0 || packageWeightKg > 9999.99)) {
     return fail(serverErr(lang, "srv.order.weight_invalid"), 400, "INVALID_BODY");
   }
   // Batas jarak MAKSIMAL per layanan (DIPUTUSKAN Andrea 11 Des 2026
@@ -222,7 +277,7 @@ export async function POST(request) {
   // Bayar barang di muka (ITEM 6, 11 Des 2026): T-Mart/T-Shop + Saldo
   // WAJIB mengisi perkiraan harga barang (min. Rp1.000) — perkiraan itu
   // ditahan dari Saldo bersama ongkir saat order dibuat
-  // (chargeOrderAtBooking). Tunai/QRIS tidak bisa menahan dana, jadi
+  // (chargeOrderAtBooking). Tunai tidak bisa menahan dana, jadi
   // perkiraan tetap opsional dan harga barang dibayar tunai ke driver
   // seperti sebelumnya (v1).
   const isShoppingService = serviceKey === "tmart" || serviceKey === "tshop";
@@ -238,7 +293,6 @@ export async function POST(request) {
   // T-Food (MVP, ITEM 3): merchant + item wajib; harga TIDAK dipercaya
   // dari klien — divalidasi ke DB di bawah (setelah calculateFare).
   const rawFoodOrder = body.food_order ?? null;
-  const isFood = serviceKey === "tfood";
   let foodOrder = null;
   if (isFood) {
     if (!rawFoodOrder || typeof rawFoodOrder !== "object") {
@@ -248,19 +302,33 @@ export async function POST(request) {
     if (!merchantId) {
       return fail(serverErr(lang, "srv.food.order_merchant_required"), 400, "INVALID_BODY");
     }
-    const rawItems = rawFoodOrder.items;
-    if (!Array.isArray(rawItems) || rawItems.length === 0) {
-      return fail(serverErr(lang, "srv.food.order_items_required"), 400, "INVALID_BODY");
-    }
-    const items = [];
-    for (const it of rawItems) {
-      const menuId = String(it?.menu_id ?? "").trim();
-      const qty = Number(it?.qty);
-      if (!menuId || !Number.isInteger(qty) || qty <= 0 || qty > 99) {
-        return fail(serverErr(lang, "srv.food.order_item_invalid"), 400, "INVALID_BODY");
+    // Jalur A #8: gabung duplikat menu + batas item/qty di
+    // normalizeFoodItems (maks 50 menu, 99/menu, 500 total).
+    const normalized = normalizeFoodItems(rawFoodOrder.items);
+    if (!normalized.ok) {
+      if (normalized.reason === "ITEMS_REQUIRED") {
+        return fail(serverErr(lang, "srv.food.order_items_required"), 400, "INVALID_BODY");
       }
-      items.push({ menu_id: menuId, qty });
+      if (normalized.reason === "TOO_MANY_ITEMS") {
+        return fail(
+          serverErr(lang, "srv.food.order_items_too_many", { max: MAX_FOOD_DISTINCT_ITEMS }),
+          400,
+          "TOO_MANY_ITEMS",
+        );
+      }
+      if (normalized.reason === "QTY_TOO_LARGE") {
+        return fail(
+          serverErr(lang, "srv.food.order_qty_too_large", {
+            maxPerItem: MAX_FOOD_QTY_PER_ITEM,
+            maxTotal: MAX_FOOD_TOTAL_QTY,
+          }),
+          400,
+          "QTY_TOO_LARGE",
+        );
+      }
+      return fail(serverErr(lang, "srv.food.order_item_invalid"), 400, "INVALID_BODY");
     }
+    const items = normalized.items;
     // Catatan untuk warung (opsional, Batch C): trim, maks 200
     // karakter — lebih dari itu ditolak (bukan dipotong diam-diam,
     // catatan alergi tidak boleh terpotong tanpa pelanggan tahu).
@@ -303,7 +371,16 @@ export async function POST(request) {
       merchant_promo_discount: merchantPromoDiscountExpected,
     };
   }
-  const durationMin = body.duration_min != null ? Math.max(1, Math.round(Number(body.duration_min))) : null;
+  // duration_min kolom int: NaN/raksasa sebelumnya bisa jadi 500
+  // saat insert — sekarang 400 jelas (Jalur A #8).
+  let durationMin = null;
+  if (body.duration_min != null && body.duration_min !== "") {
+    const parsedDuration = Math.round(Number(body.duration_min));
+    if (!Number.isFinite(parsedDuration) || parsedDuration < 1 || parsedDuration > MAX_ORDER_DURATION_MIN) {
+      return fail(serverErr(lang, "srv.order.duration_invalid"), 400, "INVALID_BODY");
+    }
+    durationMin = parsedDuration;
+  }
 
   // Order untuk orang lain (guest) + order terjadwal (alur bertahap gaya
   // Uber, 10 Des 2026). Guest: nama & nomor HP harus berpasangan; nomor
@@ -369,7 +446,8 @@ export async function POST(request) {
       return fail(serverErr(lang, "srv.food.order_merchant_inactive"), 400, "INVALID_BODY");
     }
     const { rows: mRows } = await query(
-      `SELECT id, nama, owner_user_id, status, aktif, is_open, foto_url,
+      `SELECT id, nama, alamat, latitude, longitude, owner_user_id,
+              status, aktif, is_open, foto_url,
               jam_operasional, tutup_sementara_sampai, commission_percent
          FROM tinulung_food_merchants WHERE id = $1`,
       [foodOrder.merchant_id],
@@ -386,8 +464,28 @@ export async function POST(request) {
       [foodOrder.merchant_id],
     );
     const nilaiPada = scheduledAt ? new Date(scheduledAt) : new Date();
-    if (!tampilKePelanggan(merchant, menuRows, nilaiPada)) {
+    // tampilKePelanggan kini termasuk checklist koordinat:
+    // warung tanpa titik lokasi tidak bisa dipesan (Jalur A #2).
+    if (!tampilKePelanggan(merchant, menuRows, nilaiPada) || !merchantHasValidCoords(merchant)) {
       return fail(serverErr(lang, "srv.food.merchant_closed"), 400, "MERCHANT_CLOSED");
+    }
+    // Jalur A #2: pickup DIPAKSA titik + alamat merchant dari DB,
+    // apa pun yang dikirim klien. Jarak klaim lalu dicek ulang
+    // terhadap garis lurus merchant -> tujuan, jadi ongkir tidak
+    // bisa dimurahkan dengan titik jemput karangan dekat tujuan.
+    pickupLat = Number(merchant.latitude);
+    pickupLng = Number(merchant.longitude);
+    pickupAddress = String(merchant.alamat ?? "").trim() || merchant.nama;
+    const foodStraightKm = straightLineKm([
+      { lat: pickupLat, lng: pickupLng },
+      { lat: destLat, lng: destLng },
+    ]);
+    if (!checkDistanceClaim(distanceKm, foodStraightKm).ok) {
+      return fail(
+        serverErr(lang, "srv.order.distance_unreasonable"),
+        400,
+        "DISTANCE_UNREASONABLE",
+      );
     }
     const byId = new Map(menuRows.map((m) => [m.id, m]));
     const pricedItems = [];
@@ -399,16 +497,24 @@ export async function POST(request) {
       if (menu.tersedia === false) {
         return fail(serverErr(lang, "srv.food.menu_unavailable"), 400, "MENU_UNAVAILABLE");
       }
+      const harga = Number(menu.harga);
+      if (!Number.isSafeInteger(harga) || harga < 0) {
+        return fail(serverErr(lang, "srv.food.order_item_invalid"), 400, "INVALID_BODY");
+      }
       pricedItems.push({
         menu_id: menu.id,
         nama: menu.nama,
         kategori: menu.kategori,
-        harga: Number(menu.harga),
+        harga,
         qty: it.qty,
-        subtotal: Number(menu.harga) * it.qty,
+        subtotal: harga * it.qty,
       });
     }
     foodTotalBeforeDiscount = pricedItems.reduce((s, it) => s + it.subtotal, 0);
+    // Jalur A #8: total makanan kolom int — plafon aman 400.
+    if (!isSafeOrderTotalRupiah(foodTotalBeforeDiscount)) {
+      return fail(serverErr(lang, "srv.order.total_too_large"), 400, "TOTAL_TOO_LARGE");
+    }
     merchantOwnerUserId = merchant.owner_user_id ?? null;
     // Promo warung (Batch F Fase 2): nilai promo yang diharapkan
     // pelanggan terhadap DB SAAT INI. Harus milik warung ini, sedang
@@ -545,9 +651,14 @@ export async function POST(request) {
       : null,
   };
   const totalFare = (promoApplied ? promoApplied.total_after_discount : fare.total) + APP_FEE + foodTotal;
+  // Jalur A #8: total_fare kolom int — tarif karangan/raksasa
+  // ditolak 400 sebelum insert, bukan overflow 500.
+  if (!Number.isFinite(totalFare) || totalFare < 0 || totalFare > MAX_ORDER_TOTAL_RUPIAH) {
+    return fail(serverErr(lang, "srv.order.total_too_large"), 400, "TOTAL_TOO_LARGE");
+  }
 
-  // Sisip order — dipakai jalur biasa (pool) maupun jalur voucher
-  // (klien transaksi). q = (text, params) => hasil query.
+  // Sisip order di dalam transaksi insert (Jalur A #14).
+  // q = (text, params) => hasil query klien transaksi.
   const insertOrder = async (q) => {
     const { rows } = await q(
       `INSERT INTO tinulung_orders
@@ -571,7 +682,7 @@ export async function POST(request) {
         customer.phone ?? body.customer_phone ?? null,
         FALLBACK_TARIFFS[serviceKey].service_type,
         FALLBACK_TARIFFS[serviceKey].variant,
-        body.pickup_address,
+        pickupAddress,
         pickupLat,
         pickupLng,
         body.destination_address,
@@ -619,75 +730,203 @@ export async function POST(request) {
     return rows[0];
   };
 
+  // Jalur A #14: insert SELALU dalam satu transaksi (sebelumnya
+  // order Tunai tanpa promo disisip lewat pool tanpa transaksi,
+  // jadi validasi food di atas bisa basi sebelum insert).
+  // Urutan kunci: baris user -> merchant -> menu -> promo ->
+  // ledger, konsisten di semua order pelanggan ini.
+  const codedError = (message, status, code) => {
+    const err = new Error(message);
+    err.status = status;
+    err.code = code;
+    return err;
+  };
+  // Baca ulang merchant + menu di transaksi insert (FOR UPDATE):
+  // harga/status/buka/koordinat/komisi yang berubah sejak
+  // pra-cek menghentikan order dengan pesan jelas — harga tidak
+  // berubah diam-diam, warung yang baru tutup tidak menerima
+  // order, pickup tetap titik merchant terbaru yang sama.
+  const revalidateFoodInTx = async (q) => {
+    const { rows: mRows } = await q(
+      `SELECT id, nama, alamat, latitude, longitude, owner_user_id,
+              status, aktif, is_open, foto_url,
+              jam_operasional, tutup_sementara_sampai, commission_percent
+         FROM tinulung_food_merchants WHERE id = $1 FOR UPDATE`,
+      [foodOrder.merchant_id],
+    );
+    const merchant = mRows[0];
+    if (!merchant || merchant.aktif !== true || merchant.status !== "APPROVED") {
+      throw codedError(
+        serverErr(lang, "srv.food.order_merchant_inactive"),
+        400,
+        "INVALID_BODY",
+      );
+    }
+    const { rows: menuRows } = await q(
+      `SELECT id, nama, harga, kategori, aktif, tersedia, foto_url
+         FROM tinulung_food_menus WHERE merchant_id = $1
+         ORDER BY id FOR UPDATE`,
+      [foodOrder.merchant_id],
+    );
+    const nilaiPada = scheduledAt ? new Date(scheduledAt) : new Date();
+    if (!tampilKePelanggan(merchant, menuRows, nilaiPada) || !merchantHasValidCoords(merchant)) {
+      throw codedError(serverErr(lang, "srv.food.merchant_closed"), 400, "MERCHANT_CLOSED");
+    }
+    const txPickupAddress =
+      String(merchant.alamat ?? "").trim() || merchant.nama;
+    if (
+      Number(merchant.latitude) !== pickupLat ||
+      Number(merchant.longitude) !== pickupLng ||
+      txPickupAddress !== pickupAddress
+    ) {
+      throw codedError(serverErr(lang, "srv.order.changed_retry"), 409, "ORDER_CHANGED");
+    }
+    const byId = new Map(menuRows.map((m) => [m.id, m]));
+    let txTotalBefore = 0;
+    for (const it of foodOrder.items) {
+      const menu = byId.get(it.menu_id);
+      if (!menu || menu.aktif !== true) {
+        throw codedError(serverErr(lang, "srv.food.order_item_invalid"), 400, "INVALID_BODY");
+      }
+      if (menu.tersedia === false) {
+        throw codedError(serverErr(lang, "srv.food.menu_unavailable"), 400, "MENU_UNAVAILABLE");
+      }
+      const harga = Number(menu.harga);
+      if (!Number.isSafeInteger(harga) || harga < 0 || harga !== it.harga) {
+        throw codedError(serverErr(lang, "srv.food.order_price_mismatch"), 409, "PRICE_CHANGED");
+      }
+      txTotalBefore += harga * it.qty;
+    }
+    if (txTotalBefore !== foodTotalBeforeDiscount) {
+      throw codedError(serverErr(lang, "srv.food.order_price_mismatch"), 409, "PRICE_CHANGED");
+    }
+    const txMoney = merchantMoneySnapshot({
+      foodTotal,
+      commissionPercent: merchant.commission_percent,
+    });
+    if (
+      !merchantMoney ||
+      txMoney.commissionPercent !== merchantMoney.commissionPercent ||
+      txMoney.commissionAmount !== merchantMoney.commissionAmount ||
+      txMoney.netAmount !== merchantMoney.netAmount
+    ) {
+      throw codedError(serverErr(lang, "srv.order.changed_retry"), 409, "ORDER_CHANGED");
+    }
+    merchantOwnerUserId = merchant.owner_user_id ?? null;
+  };
+
   try {
-    let order;
     const needsCharge = paymentMethod === "Saldo";
-    if (promoApplied || needsCharge || merchantPromo) {
-      // Satu transaksi untuk kombinasi apa pun dari: voucher ongkir
-      // (kunci baris user + cek ulang + catat pemakaian), Saldo
-      // (potong di awal), dan promo warung (klaim kuota atomik).
-      // Gagal di mana pun -> rollback: order tidak dibuat, kuota/
-      // voucher tidak terpakai, saldo tidak terpotong.
-      order = await withTransaction(async (client) => {
-        const q = (text, params) => client.query(text, params);
-        let finalVoucherDiscount = null;
-        if (promoApplied || needsCharge) {
-          await client.query("SELECT id FROM tinulung_users WHERE id = $1 FOR UPDATE", [customer.id]);
-        }
-        if (promoApplied) {
-          const recheck = await validatePromoForUser(q, {
-            userId: customer.id,
-            promoId,
-            serviceKey,
-            totalFare: fare.total,
-          });
-          if (!recheck.ok) {
-            const err = new Error(recheck.error);
-            err.code = recheck.code;
-            err.status = recheck.status;
-            throw err;
-          }
-          // Diskon voucher deterministik dari (voucher, tarif) —
-          // yang dicek ulang hanya kelayakannya, bukan angkanya.
-          finalVoucherDiscount = calculateDiscount(recheck.promo, fare.total).discount;
-        }
-        if (merchantPromo) {
-          // Klaim kuota atomik + syarat final dari baris terbaru:
-          // promo dinonaktifkan/kedaluwarsa/kuota habis sejak
-          // pra-cek, atau syaratnya berubah sampai diskonnya beda
-          // dari pratinjau pelanggan -> 409, rollback (kuota yang
-          // sempat naik ikut batal).
-          const claimed = await claimMerchantPromoQuota(q, merchantPromo.id);
-          const claimedDiscount = claimed
-            ? merchantPromoDiscount(claimed, foodTotalBeforeDiscount)
-            : 0;
-          if (
-            !claimed ||
-            String(claimed.merchant_id) !== String(foodOrder.merchant_id) ||
-            claimedDiscount !== merchantDiscount
-          ) {
-            const err = new Error(
-              serverErr(lang, "srv.food.merchant_promo_unavailable"),
-            );
-            err.code = "PROMO_UNAVAILABLE";
-            err.status = 409;
-            throw err;
-          }
-        }
-        const inserted = await insertOrder(q);
-        if (promoApplied) {
-          await recordPromoRedemption(client, {
-            userId: customer.id,
-            promoId,
-            orderId: inserted.id,
-            discountAmount: finalVoucherDiscount,
-          });
-        }
-        if (needsCharge) await chargeOrderAtBooking(client, inserted, customer.id, totalFare, goodsHold);
-        return inserted;
+    // Satu transaksi untuk kombinasi apa pun dari: batas spam +
+    // revalidasi T-Food, voucher ongkir (cek ulang + catat
+    // pemakaian), Saldo (potong di awal), dan promo warung
+    // (klaim kuota atomik). Gagal di mana pun -> rollback: order
+    // tidak dibuat, kuota/voucher tidak terpakai, saldo tidak
+    // terpotong.
+    const txResult = await withTransaction(async (client) => {
+      const q = (text, params) => client.query(text, params);
+      let finalVoucherDiscount = null;
+      // Kunci baris user selalu: menyerialkan pembuatan order
+      // pelanggan ini, jadi cek spam + idempotency di bawah
+      // tidak bisa dibalap dua POST bersamaan.
+      await client.query("SELECT id FROM tinulung_users WHERE id = $1 FOR UPDATE", [customer.id]);
+      if (idempotencyKey) {
+        const { rows: replayRows } = await q(
+          `SELECT * FROM tinulung_orders
+            WHERE customer_id = $1 AND idempotency_key = $2
+              AND status <> 'CANCELLED'
+            ORDER BY created_at DESC LIMIT 1`,
+          [customer.id, idempotencyKey],
+        );
+        if (replayRows[0]) return { order: replayRows[0], replay: true };
+      }
+      // Jalur A #8: batas order aktif + laju pembuatan, dihitung
+      // dari order pelanggan sendiri di transaksi yang sama.
+      const { rows: spamRows } = await q(
+        `SELECT
+           COUNT(*) FILTER (WHERE status = ANY($2))::int AS active_count,
+           COUNT(*) FILTER (
+             WHERE created_at > now() - ($3 || ' minutes')::interval
+           )::int AS recent_count
+         FROM tinulung_orders WHERE customer_id = $1`,
+        [customer.id, ACTIVE_ORDER_STATUSES, String(ORDER_RATE_LIMIT_WINDOW_MINUTES)],
+      );
+      const spam = checkOrderSpam({
+        activeCount: spamRows[0]?.active_count,
+        recentCount: spamRows[0]?.recent_count,
       });
-    } else {
-      order = await insertOrder(query);
+      if (!spam.ok && spam.reason === "ACTIVE_LIMIT") {
+        throw codedError(
+          serverErr(lang, "srv.order.active_limit", {
+            max: MAX_ACTIVE_ORDERS_PER_CUSTOMER,
+          }),
+          409,
+          "ORDER_ACTIVE_LIMIT",
+        );
+      }
+      if (!spam.ok) {
+        throw codedError(
+          serverErr(lang, "srv.order.rate_limited"),
+          429,
+          "ORDER_RATE_LIMITED",
+        );
+      }
+      if (isFood) await revalidateFoodInTx(q);
+      if (promoApplied) {
+        const recheck = await validatePromoForUser(q, {
+          userId: customer.id,
+          promoId,
+          serviceKey,
+          totalFare: fare.total,
+        });
+        if (!recheck.ok) {
+          const err = new Error(recheck.error);
+          err.code = recheck.code;
+          err.status = recheck.status;
+          throw err;
+        }
+        // Diskon voucher deterministik dari (voucher, tarif) —
+        // yang dicek ulang hanya kelayakannya, bukan angkanya.
+        finalVoucherDiscount = calculateDiscount(recheck.promo, fare.total).discount;
+      }
+      if (merchantPromo) {
+        // Klaim kuota atomik + syarat final dari baris terbaru:
+        // promo dinonaktifkan/kedaluwarsa/kuota habis sejak
+        // pra-cek, atau syaratnya berubah sampai diskonnya beda
+        // dari pratinjau pelanggan -> 409, rollback (kuota yang
+        // sempat naik ikut batal).
+        const claimed = await claimMerchantPromoQuota(q, merchantPromo.id);
+        const claimedDiscount = claimed
+          ? merchantPromoDiscount(claimed, foodTotalBeforeDiscount)
+          : 0;
+        if (
+          !claimed ||
+          String(claimed.merchant_id) !== String(foodOrder.merchant_id) ||
+          claimedDiscount !== merchantDiscount
+        ) {
+          const err = new Error(
+            serverErr(lang, "srv.food.merchant_promo_unavailable"),
+          );
+          err.code = "PROMO_UNAVAILABLE";
+          err.status = 409;
+          throw err;
+        }
+      }
+      const inserted = await insertOrder(q);
+      if (promoApplied) {
+        await recordPromoRedemption(client, {
+          userId: customer.id,
+          promoId,
+          orderId: inserted.id,
+          discountAmount: finalVoucherDiscount,
+        });
+      }
+      if (needsCharge) await chargeOrderAtBooking(client, inserted, customer.id, totalFare, goodsHold);
+      return { order: inserted, replay: false };
+    });
+    const order = txResult.order;
+    if (txResult.replay) {
+      return ok({ order: serializeOrder(order), idempotent_replay: true }, 200);
     }
     await writeStateLog(query, {
       order_id: order.id,
@@ -766,6 +1005,23 @@ export async function POST(request) {
         err.status || 409,
         err.code,
       );
+    }
+    // Error berkode dari transaksi insert (spam, revalidasi
+    // T-Food Jalur A #8/#14): status + pesan jujur apa adanya.
+    if (
+      err &&
+      err.status &&
+      [
+        "ORDER_ACTIVE_LIMIT",
+        "ORDER_RATE_LIMITED",
+        "MERCHANT_CLOSED",
+        "MENU_UNAVAILABLE",
+        "PRICE_CHANGED",
+        "ORDER_CHANGED",
+        "INVALID_BODY",
+      ].includes(err.code)
+    ) {
+      return fail(err.message, err.status, err.code);
     }
     return dbErrorResponse(err, lang);
   }

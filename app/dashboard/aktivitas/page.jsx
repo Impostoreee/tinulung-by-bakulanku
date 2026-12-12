@@ -1131,7 +1131,12 @@ export default function DashboardAktivitas() {
         const open = openId === o.id;
         const active = isTripActive(o.status);
         const completed = o.status === "COMPLETED";
-        const cancellable = o.status === "SCHEDULED" || o.status === "SEARCHING" || o.status === "ASSIGNED" || o.status === "ARRIVED" || o.rawStatus === "Menunggu driver";
+        // Keputusan Andrea 12 Des 2026: sesudah warung menerima
+        // (ACCEPTED/PREPARING/READY) pelanggan tidak bisa batal
+        // sendiri — tombol hilang, catatan hubungi CS tampil
+        // (server menegakkan hal yang sama).
+        const merchantAccepted = ["ACCEPTED", "PREPARING", "READY"].includes(o.merchantStatus);
+        const cancellable = !merchantAccepted && (o.status === "SCHEDULED" || o.status === "SEARCHING" || o.status === "ASSIGNED" || o.status === "ARRIVED" || o.rawStatus === "Menunggu driver");
         const pickup = o.jemputLat != null && o.jemputLon != null ? { lat: o.jemputLat, lon: o.jemputLon, label: o.jemput } : null;
         const dest = o.tujuanLat != null && o.tujuanLon != null ? { lat: o.tujuanLat, lon: o.tujuanLon, label: o.tujuan } : null;
         const againHref = reorderHref(o);
@@ -1174,6 +1179,9 @@ export default function DashboardAktivitas() {
                   ada di sheet Mencari driver — jangan dobel. */}
               {cancellable && !(open && o.status === "SEARCHING" && !isMerchantStage(o)) && (
                 <button type="button" className="act-action act-action--danger" onClick={() => requestCancel(o)}>{t("dash.act.cancelOrder")}</button>
+              )}
+              {merchantAccepted && ["SCHEDULED", "SEARCHING", "ASSIGNED", "ARRIVED"].includes(o.status) && (
+                <span className="act-cancel-cs-note" role="note">{t("dash.act.cancelMerchantAccepted")}</span>
               )}
             </div>
             {open && (

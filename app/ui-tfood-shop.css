@@ -314,3 +314,7 @@ html[data-theme="dark"] .tfs-summary--minus dd { color: #4ade80; }
 }
 html[data-theme="dark"] .tfs-error { color: #fca5a5; }
 .tfs-error a { color: inherit; font-weight: 800; }
+
+/* Jalur A #1: cara bayar belum tersedia (QRIS order). */
+.tfs-choice--unavailable { opacity: .55; cursor: not-allowed; }
+.tfs-choice--unavailable small { font-weight: 600; }

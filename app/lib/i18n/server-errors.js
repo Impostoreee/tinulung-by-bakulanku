@@ -141,6 +141,14 @@ export const serverErrorDict = {
       "service_type/variant tidak dikenal atau belum punya tarif (T-Food masih Segera).",
     "srv.order.invalid_payment":
       "payment_method harus salah satu: {methods}.",
+    "srv.order.qris_unavailable":
+      "Pembayaran QRIS untuk order belum tersedia. Pilih Saldo Bakulanku atau Tunai.",
+    "srv.order.active_limit":
+      "Kamu masih punya {max} order aktif. Selesaikan atau batalkan salah satunya dulu sebelum membuat order baru.",
+    "srv.order.rate_limited":
+      "Terlalu banyak order dibuat dalam waktu singkat. Tunggu beberapa menit, lalu coba lagi.",
+    "srv.order.total_too_large":
+      "Total order terlalu besar untuk diproses. Kurangi jumlah item atau perkiraan harga barang, lalu coba lagi.",
     "srv.order.invalid_location":
       "pickup_lat/lng dan destination_lat/lng wajib angka koordinat valid.",
     "srv.order.invalid_address":
@@ -150,6 +158,7 @@ export const serverErrorDict = {
     "srv.order.invalid_distance":
       "distance_km wajib angka > 0 (dihitung TomTom di klien).",
     "srv.order.goods_estimate_invalid": "goods_estimate harus angka >= 0.",
+    "srv.order.duration_invalid": "duration_min harus angka bulat 1–10080 menit.",
     "srv.order.goods_estimate_required":
       "Perkiraan harga barang wajib diisi bila bayar pakai Saldo (ditahan di muka bersama ongkir).",
     "srv.order.goods_estimate_min":
@@ -199,6 +208,8 @@ export const serverErrorDict = {
     "srv.order.version_conflict_send":
       "Versi order sudah berubah (kirim version {version} terbaru).",
     "srv.order.cannot_cancel": "Order ini tidak bisa dibatalkan.",
+    "srv.order.cannot_cancel_merchant_accepted":
+      "Pesanan sudah diterima warung dan sedang disiapkan, jadi tidak bisa dibatalkan sendiri. Hubungi CS Tinulung untuk bantuan.",
     "srv.order.changed_retry": "Order sudah berubah status (coba lagi).",
     "srv.order.photo_pickup_required":
       "Foto pesanan diambil wajib diunggah dulu sebelum mulai perjalanan (layanan {service}).",
@@ -488,6 +499,12 @@ export const serverErrorDict = {
       "Pilih minimal satu menu T-Food.",
     "srv.food.order_item_invalid":
       "Ada menu T-Food yang tidak dikenal / sudah tidak aktif.",
+    "srv.food.order_items_too_many":
+      "Terlalu banyak menu berbeda dalam satu pesanan (maks. {max} menu). Kurangi item, lalu coba lagi.",
+    "srv.food.order_qty_too_large":
+      "Jumlah pesanan terlalu besar (maks. {maxPerItem} per menu, total {maxTotal} item). Kurangi jumlah, lalu coba lagi.",
+    "srv.food.order_stops_not_allowed":
+      "Order T-Food tidak bisa memakai pemberhentian tambahan — makanan diantar langsung dari warung ke alamat tujuan.",
     "srv.food.order_price_mismatch":
       "Harga menu T-Food berubah — ulangi pemesanan.",
     "srv.food.merchant_closed":
@@ -907,6 +924,14 @@ export const serverErrorDict = {
       "service_type/variant is unknown or has no tariff yet (T-Food is coming soon).",
     "srv.order.invalid_payment":
       "payment_method must be one of: {methods}.",
+    "srv.order.qris_unavailable":
+      "QRIS payment for orders is not available yet. Choose Saldo Bakulanku or Cash.",
+    "srv.order.active_limit":
+      "You still have {max} active orders. Finish or cancel one of them before placing a new order.",
+    "srv.order.rate_limited":
+      "Too many orders placed in a short time. Wait a few minutes, then try again.",
+    "srv.order.total_too_large":
+      "The order total is too large to process. Reduce the item quantities or the estimated goods price, then try again.",
     "srv.order.invalid_location":
       "pickup_lat/lng and destination_lat/lng must be valid coordinates.",
     "srv.order.invalid_address":
@@ -917,6 +942,8 @@ export const serverErrorDict = {
       "distance_km must be a number greater than 0 (calculated by TomTom on the client).",
     "srv.order.goods_estimate_invalid":
       "goods_estimate must be a number >= 0.",
+    "srv.order.duration_invalid":
+      "duration_min must be a whole number of 1–10080 minutes.",
     "srv.order.goods_estimate_required":
       "Estimated goods price is required when paying with Saldo (held in advance together with the delivery fee).",
     "srv.order.goods_estimate_min":
@@ -968,6 +995,8 @@ export const serverErrorDict = {
     "srv.order.version_conflict_send":
       "Order version has changed (send the latest version {version}).",
     "srv.order.cannot_cancel": "This order cannot be cancelled.",
+    "srv.order.cannot_cancel_merchant_accepted":
+      "The outlet has already accepted your order and is preparing it, so it cannot be cancelled by yourself. Contact Tinulung CS for help.",
     "srv.order.changed_retry":
       "Order status has already changed (try again).",
     "srv.order.photo_pickup_required":
@@ -1257,6 +1286,12 @@ export const serverErrorDict = {
       "Choose at least one T-Food menu item.",
     "srv.food.order_item_invalid":
       "A T-Food menu item is unknown / no longer active.",
+    "srv.food.order_items_too_many":
+      "Too many different menu items in one order (max. {max} items). Reduce the items, then try again.",
+    "srv.food.order_qty_too_large":
+      "The order quantity is too large (max. {maxPerItem} per item, {maxTotal} items in total). Reduce the quantity, then try again.",
+    "srv.food.order_stops_not_allowed":
+      "T-Food orders cannot use extra stops — food is delivered straight from the outlet to the destination address.",
     "srv.food.order_price_mismatch":
       "A T-Food menu price changed — please order again.",
     "srv.food.merchant_closed":

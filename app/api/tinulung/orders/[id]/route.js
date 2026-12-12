@@ -72,7 +72,10 @@ import {
   expireMerchantPending,
   isMerchantPendingExpired,
 } from "../../../../lib/tinulung-merchant-orders.js";
-import { checkRoleTransition } from "../../../../lib/tinulung-order-guard.js";
+import {
+  checkRoleTransition,
+  customerCancelBlockedByMerchant,
+} from "../../../../lib/tinulung-order-guard.js";
 import {
   ARRIVED_AUTO_MESSAGE,
   shouldSendArrivedAutoMessage,
@@ -242,6 +245,19 @@ export async function PATCH(request, context) {
         };
       }
       if (toStatus === "CANCELLED") {
+        // Keputusan Andrea 12 Des 2026 (Jalur A #3): pelanggan
+        // tidak batal sendiri sesudah warung menerima order
+        // T-Food (ACCEPTED/PREPARING/READY) — lewat CS/admin
+        // (POST /cancel sebagai admin). Sama seperti POST /cancel.
+        if (actor.role === "CUSTOMER" && customerCancelBlockedByMerchant(order)) {
+          return {
+            error: fail(
+              serverErr(lang, "srv.order.cannot_cancel_merchant_accepted"),
+              409,
+              "MERCHANT_ALREADY_ACCEPTED",
+            ),
+          };
+        }
         // Batal via PATCH: cancelOrderInTx yang sama dengan
         // POST /cancel (refund Saldo + voucher kembali). version
         // wajib cocok — sebelumnya batal melewati cek ini.

@@ -1308,3 +1308,8 @@ html[data-theme="dark"] .qo-locate-status--error { color: #fbbf24; }
 }
 /* Sapuan pola sama: lencana Kalkulator tidak membungkus. */
 .wz-fare-cards .badge, .wz-fare-wrap .badge { white-space: nowrap; flex: none; }
+
+/* Jalur A #1: cara bayar belum tersedia (QRIS order). */
+.wz-step4 .qo-pay-option--unavailable {
+  opacity: .55; cursor: not-allowed; font-weight: 600;
+}

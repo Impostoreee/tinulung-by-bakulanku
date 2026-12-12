@@ -42,7 +42,7 @@ export default function MerchantDaftar() {
   const [form, setForm] = useState({
     owner_name: "", phone: "", email: "",
     password: "", passwordConfirm: "",
-    nama: "", alamat: "", telepon: "",
+    nama: "", alamat: "", telepon: "", latitude: "", longitude: "",
     bank_name: "", account_number: "", account_holder: "",
   });
   const [foto, setFoto] = useState(null);
@@ -57,6 +57,13 @@ export default function MerchantDaftar() {
   const [otpVerified, setOtpVerified] = useState(false);
   const [otpMsg, setOtpMsg] = useState("");
   const [otpBusy, setOtpBusy] = useState(false);
+  // Titik lokasi warung (Jalur A #2): opsional saat daftar, tapi
+  // wajib di checklist aktivasi — tanpa koordinat warung tidak
+  // tampil/tidak bisa dipesan. Diisi lewat GPS perangkat atau
+  // manual; server menyimpan bila diberikan (register route
+  // sudah menerima latitude/longitude tervalidasi).
+  const [locating, setLocating] = useState(false);
+  const [locationMsg, setLocationMsg] = useState("");
   const guard = useSyncGuard();
   const otpGuard = useSyncGuard();
 
@@ -115,6 +122,21 @@ export default function MerchantDaftar() {
     req("alamat"); max("alamat", 500);
     if (f.telepon.trim() && !isValidShopPhone(f.telepon)) {
       errs.telepon = tm("mrc.bugC.shopPhoneInvalid");
+    }
+    // Koordinat: kosong keduanya boleh (dilengkapi di Profil,
+    // checklist menegakkan); terisi harus berpasangan + valid.
+    const latEmpty = !String(f.latitude || "").trim();
+    const lngEmpty = !String(f.longitude || "").trim();
+    const lat = Number(f.latitude);
+    const lng = Number(f.longitude);
+    if (
+      latEmpty !== lngEmpty ||
+      (!latEmpty &&
+        (!Number.isFinite(lat) || !Number.isFinite(lng) ||
+          lat < -90 || lat > 90 || lng < -180 || lng > 180))
+    ) {
+      errs.latitude = tm("mrc.profile.errCoords");
+      errs.longitude = tm("mrc.profile.errCoords");
     }
     return errs;
   }
@@ -184,6 +206,33 @@ export default function MerchantDaftar() {
     }
   }
 
+  function useMyLocation() {
+    if (locating) return;
+    if (!navigator.geolocation) {
+      setLocationMsg(tm("mrc.register.locationFailed"));
+      return;
+    }
+    setLocating(true);
+    setLocationMsg("");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false);
+        setForm((f) => ({
+          ...f,
+          latitude: pos.coords.latitude.toFixed(6),
+          longitude: pos.coords.longitude.toFixed(6),
+        }));
+        setFieldErrors((e) => ({ ...e, latitude: undefined, longitude: undefined }));
+        setLocationMsg(tm("mrc.register.locationDone"));
+      },
+      () => {
+        setLocating(false);
+        setLocationMsg(tm("mrc.register.locationFailed"));
+      },
+      { enableHighAccuracy: true, timeout: 15000 },
+    );
+  }
+
   function set(k, v) {
     setForm((f) => ({ ...f, [k]: v }));
     setFieldErrors((e) => (e[k] ? { ...e, [k]: undefined } : e));
@@ -220,6 +269,10 @@ export default function MerchantDaftar() {
     body.append("nama", form.nama.trim());
     body.append("alamat", form.alamat.trim());
     if (form.telepon.trim()) body.append("telepon", form.telepon.trim());
+    if (form.latitude.trim() && form.longitude.trim()) {
+      body.append("latitude", form.latitude.trim());
+      body.append("longitude", form.longitude.trim());
+    }
     body.append("bank_name", form.bank_name.trim());
     body.append("account_number", accountDigits(form.account_number) || form.account_number.trim());
     body.append("account_holder", form.account_holder.trim());
@@ -297,6 +350,19 @@ export default function MerchantDaftar() {
           tm={tm} id="mrc-daftar-foto" label={tm("mrc.register.shopPhoto")}
           hint={tm("mrc.register.shopPhotoHint")} file={foto} onPick={setFoto}
         />
+
+        <h2 style={sectionTitle}>{tm("mrc.register.locationTitle")}</h2>
+        <p className="mrc-register-location-text">{tm("mrc.register.locationText")}</p>
+        <p style={{ margin: "0 0 0.75rem" }}>
+          <button type="button" className="btn btn-ghost" onClick={useMyLocation} disabled={locating}>
+            {locating ? tm("mrc.register.locating") : tm("mrc.register.useMyLocation")}
+          </button>
+        </p>
+        {locationMsg && <p className="mrc-register-location-msg" role="status">{locationMsg}</p>}
+        <div className="mrc-register-coords">
+          <div className="field"><label htmlFor="mrc-daftar-latitude">{tm("mrc.profile.latitude")}</label><input id="mrc-daftar-latitude" value={form.latitude} aria-invalid={fe("latitude") ? true : undefined} aria-describedby={describedBy("latitude")} onChange={(e) => set("latitude", e.target.value)} placeholder="-7.6298" inputMode="decimal" /><FieldError id="mrc-daftar-latitude-error" error={fe("latitude")} /></div>
+          <div className="field"><label htmlFor="mrc-daftar-longitude">{tm("mrc.profile.longitude")}</label><input id="mrc-daftar-longitude" value={form.longitude} aria-invalid={fe("longitude") ? true : undefined} aria-describedby={describedBy("longitude")} onChange={(e) => set("longitude", e.target.value)} placeholder="111.5239" inputMode="decimal" /><FieldError id="mrc-daftar-longitude-error" error={fe("longitude")} /></div>
+        </div>
 
         <h2 style={sectionTitle}>{tm("mrc.register.bankTitle")}</h2>
         <div className="mrc-warnbox"><b>{tm("mrc.register.accountHolder")}</b> — {tm("mrc.register.ktpWarn")}</div>

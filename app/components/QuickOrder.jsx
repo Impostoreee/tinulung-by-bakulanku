@@ -56,8 +56,12 @@ const CATEGORIES = [
   { id: "makanan", kinds: ["Makanan"] },
 ];
 const PAYMENTS = ["Tunai", "QRIS", "Saldo Bakulanku"];
+// Jalur A #1: QRIS order belum live (invoice+callback belum ada,
+// server menolak payment QRIS) — tampil nonaktif berlabel jujur.
+const PAYMENTS_UNAVAILABLE = new Set(["QRIS"]);
 // Cara bayar yang tampil ke pelanggan -> nilai yang diterima server
-// (POST /api/tinulung/orders hanya menerima "Tunai" | "QRIS" | "Saldo").
+// (POST /api/tinulung/orders menerima "Tunai" | "Saldo"; "QRIS"
+// ditolak QRIS_UNAVAILABLE sampai invoice+callback order live).
 const PAYMENT_VALUE = { Tunai: "Tunai", QRIS: "QRIS", "Saldo Bakulanku": "Saldo" };
 
 // Kelompok layanan per ubin Beranda: ubin yang diklik pelanggan
@@ -654,6 +658,31 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     ? pickBestMerchantPromo(foodPromos, foodSubtotal)
     : null;
   const foodPromoDiscount = foodPromoBest?.discount || 0;
+  // Jalur A #2: pickup T-Food adalah titik warung, bukan titik
+  // jemput pilihan pelanggan (server memaksa koordinat merchant
+  // dan menilai jarak dari sana). Begitu warung dipilih, titik
+  // jemput + labelnya diganti alamat warung supaya rute/ongkir
+  // yang tampil sama dengan yang dinilai server; pemberhentian
+  // tambahan dikosongkan (order makanan antar langsung).
+  const foodMerchantLat = foodMerchant?.latitude == null ? null : Number(foodMerchant.latitude);
+  const foodMerchantLng = foodMerchant?.longitude == null ? null : Number(foodMerchant.longitude);
+  useEffect(() => {
+    if (!isFood || !foodMerchant) return;
+    if (!Number.isFinite(foodMerchantLat) || !Number.isFinite(foodMerchantLng)) return;
+    if (
+      pickupPlace &&
+      Math.abs(pickupPlace.lat - foodMerchantLat) < 1e-9 &&
+      Math.abs(pickupPlace.lon - foodMerchantLng) < 1e-9
+    ) {
+      return;
+    }
+    const label = String(foodMerchant.alamat || "").trim() || foodMerchant.nama || "";
+    pickupTouchedRef.current = true;
+    setPickup(label);
+    setPickupPlace({ label, short: label, lat: foodMerchantLat, lon: foodMerchantLng });
+    setStops([]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isFood, foodMerchant?.id, foodMerchantLat, foodMerchantLng]);
   // Petunjuk min belanja terdekat bila belum ada promo yang berlaku
   // untuk keranjang ini (syaratnya tetap terlihat di badge).
   const foodPromoMinHint = !foodPromoBest && foodSubtotal > 0
@@ -2592,11 +2621,22 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             </div>
             {payOpen && (
               <div className="qo-pay-options wz-pay-options" role="group" aria-label={t("order.payLabel")}>
-                {PAYMENTS.map((p) => (
-                  <button key={p} type="button" className="qo-pay-option" aria-pressed={pay === p} onClick={() => { setPay(p); setPayOpen(false); }}>
-                    {payLabel(p)}
-                  </button>
-                ))}
+                {PAYMENTS.map((p) => {
+                  const unavailable = PAYMENTS_UNAVAILABLE.has(p);
+                  return (
+                    <button
+                      key={p}
+                      type="button"
+                      className={`qo-pay-option${unavailable ? " qo-pay-option--unavailable" : ""}`}
+                      aria-pressed={pay === p && !unavailable}
+                      aria-disabled={unavailable || undefined}
+                      disabled={unavailable}
+                      onClick={() => { if (!unavailable) { setPay(p); setPayOpen(false); } }}
+                    >
+                      {unavailable ? t("order.payQrisUnavailable") : payLabel(p)}
+                    </button>
+                  );
+                })}
               </div>
             )}
             {/* Pengungkapan Saldo: saldo dipotong saat order dibuat,
