@@ -19,6 +19,28 @@ export const SERVICES_PUBLIC = [
     "maxDistanceKm": 300
   },
   {
+    "id": "motor_hemat",
+    "name": "T-Bike",
+    "variant": "Ojek Motor Hemat",
+    "kind": "Penumpang",
+    "desc": "Tier Hemat T-Bike: 10% lebih murah dari Cepat, driver motor standar yang sama.",
+    "desc_en": "T-Bike Hemat tier: 10% cheaper than Cepat, same standard bike drivers.",
+    "meta": "1 penumpang",
+    "maxDistanceKm": 300,
+    "tierOnly": true
+  },
+  {
+    "id": "car_hemat",
+    "name": "T-Car",
+    "variant": "Mobil Hemat Tier",
+    "kind": "Penumpang",
+    "desc": "Tier Hemat T-Car: 10% lebih murah dari Cepat, mobil biasa yang sama.",
+    "desc_en": "T-Car Hemat tier: 10% cheaper than Cepat, same regular cars.",
+    "meta": "Maks. 4 penumpang",
+    "maxDistanceKm": 300,
+    "tierOnly": true
+  },
+  {
     "id": "bike_comfort",
     "name": "T-Bike",
     "variant": "Motor Comfort",

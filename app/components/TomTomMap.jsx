@@ -76,12 +76,15 @@ function accuracyCircleCoords(lat, lon, radiusM) {
 // cameraKey berubah (mis. status trip) — polling posisi driver yang
 // menggambar ulang marker tidak me-reset zoom/geser manual. Tanpa
 // preserveCamera perilaku lama tidak berubah (wizard pemesanan).
-export default function TomTomMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick, fitPadding = 40, onlineDrivers = [], accuracyCircle = null, focusPoint = null, preserveCamera = false, cameraKey = null }) {
+export default function TomTomMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick, fitPadding = 40, onlineDrivers = [], accuracyCircle = null, focusPoint = null, preserveCamera = false, cameraKey = null, oneFingerPan = false, hideControls = false, onMoveEnd = null, refitNonce = null }) {
   const { t, lang } = useLanguage();
   const elRef = useRef(null);
   const mapRef = useRef(null);
   const markersRef = useRef([]);
   const clickRef = useRef(null);
+  const moveEndRef = useRef(null);
+  moveEndRef.current = onMoveEnd;
+  const refitSeenRef = useRef(null);
   clickRef.current = onMapClick;
   const pickRef = useRef(null);
   pickRef.current = pickMode;
@@ -108,14 +111,24 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
           style: tomtomMapStyle(),
           center: [MADIUN_CENTER.lon, MADIUN_CENTER.lat],
           zoom: MADIUN_ZOOM,
-          cooperativeGestures: true,
+          // oneFingerPan (T-Bike/T-Car pratinjau): peta digeser satu
+          // jari seperti aplikasi ojek; pemakai lama tetap dua jari.
+          cooperativeGestures: !oneFingerPan,
           locale: lang === "en" ? undefined : {
             "CooperativeGesturesHandler.WindowsHelpText": "Tekan Ctrl + gulir untuk memperbesar peta",
             "CooperativeGesturesHandler.MacHelpText": "Tekan ⌘ + gulir untuk memperbesar peta",
             "CooperativeGesturesHandler.MobileHelpText": "Gunakan dua jari untuk menggerakkan peta",
           },
         });
-        map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+        if (!hideControls) {
+          map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+        }
+        map.on("moveend", () => {
+          if (moveEndRef.current) {
+            const c = map.getCenter();
+            moveEndRef.current({ lat: c.lat, lng: c.lng });
+          }
+        });
         map.on("click", (e) => {
           if (clickRef.current && pickRef.current) {
             clickRef.current({ lat: e.lngLat.lat, lng: e.lngLat.lng });
@@ -171,6 +184,31 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
       duration: 600,
     });
   }, [focusPoint, mapReady]);
+
+  // Tombol target T-Bike/T-Car: nonce baru = fit ulang seluruh rute
+  // (reset geser manual), tanpa mengubah marker/rute.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map || !refitNonce) return;
+    if (refitSeenRef.current === refitNonce) return;
+    refitSeenRef.current = refitNonce;
+    fittedKeyRef.current = null;
+    const pts = [];
+    if (pickup) pts.push([pickup.lon, pickup.lat]);
+    if (dest) pts.push([dest.lon, dest.lat]);
+    if (route && route.length > 1) route.forEach(([lat, lon]) => pts.push([lon, lat]));
+    if (pts.length >= 2) {
+      const lons = pts.map((p) => p[0]);
+      const lats = pts.map((p) => p[1]);
+      map.fitBounds(
+        [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+        { padding: fitPadding, duration: 500 },
+      );
+    } else if (pts.length === 1) {
+      map.flyTo({ center: pts[0], zoom: 15, duration: 500 });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refitNonce, mapReady]);
 
   // Gambar marker + rute, lalu pindah/zoom peta ke titik/rute.
   useEffect(() => {

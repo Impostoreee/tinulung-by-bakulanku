@@ -368,13 +368,43 @@ export const FALLBACK_TARIFFS = {
   },
 };
 
+// Tier HEMAT T-Bike/T-Car (Andrea 12 Des 2026 12:46 WIB): Hemat
+// 10% lebih murah dari Cepat = 90% tarif perjalanan Cepat, biaya
+// jasa aplikasi Rp2.000 tetap penuh sesudahnya. Layanan turunan
+// server: TIDAK ada baris DB/migrasi — tarifnya selalu dihitung
+// dari tarif Cepat yang berlaku (DB admin atau fallback), jadi
+// perubahan tarif Cepat otomatis diikuti Hemat. Komisi sama 5%
+// (driver 95% dari tarif Hemat penuh sebelum voucher), dispatch
+// kendaraan sama (motor standar / mobil biasa), batas 300 km di
+// katalog publik. Contoh 5 km: T-Bike Cepat Rp16.250 -> Hemat
+// Rp14.625 (+jasa = Rp16.625); T-Car Cepat Rp30.500 -> Hemat
+// Rp27.450 (+jasa = Rp29.450).
+export const DERIVED_TARIFFS = {
+  motor_hemat: {
+    of: "motor",
+    factor: 0.9,
+    service_type: "T-Bike",
+    variant: "Ojek Motor Hemat",
+    service_label: "T-Bike — Hemat",
+  },
+  car_hemat: {
+    of: "hemat",
+    factor: 0.9,
+    service_type: "T-Car",
+    variant: "Mobil Hemat Tier",
+    service_label: "T-Car — Hemat",
+  },
+};
+
 // Terima service_type/variant dari klien ATAU service_key langsung.
 export function resolveServiceKey(service_type, variant) {
   const st = String(service_type ?? "").trim();
   const v = String(variant ?? "").trim();
-  if (FALLBACK_TARIFFS[st]) return st; // klien mengirim service_key langsung
+  if (FALLBACK_TARIFFS[st] || DERIVED_TARIFFS[st]) return st; // klien mengirim service_key langsung
   const byVariant = {
     "Ojek Motor": "motor",
+    "Ojek Motor Hemat": "motor_hemat",
+    "Mobil Hemat Tier": "car_hemat",
     Motor: "motor",
     "Motor Comfort": "bike_comfort",
     Comfort: "bike_comfort",
@@ -418,6 +448,26 @@ export function resolveServiceKey(service_type, variant) {
 }
 
 export async function getTariff(serviceKey) {
+  const derived = DERIVED_TARIFFS[serviceKey];
+  if (derived) {
+    const base = await getTariff(derived.of);
+    if (!base) return null;
+    return {
+      ...base,
+      service_key: serviceKey,
+      service_type: derived.service_type,
+      variant: derived.variant,
+      service_label: derived.service_label,
+      base_fare: Math.round(base.base_fare * derived.factor),
+      per_km_rate: Math.round(base.per_km_rate * derived.factor),
+      per_km_rate_after_tier: Math.round(
+        (base.per_km_rate_after_tier ?? base.per_km_rate) * derived.factor,
+      ),
+      minimum_fare: Math.round((base.minimum_fare ?? base.base_fare) * derived.factor),
+      derived_from: derived.of,
+      derived_factor: derived.factor,
+    };
+  }
   try {
     const { rows } = await query(
       `SELECT service_key, base_fare, per_km_rate, per_minute_rate,
@@ -486,10 +536,20 @@ export async function calculateFare(serviceKey, distanceKm) {
   const tariff = await getTariff(serviceKey);
   if (!tariff) return null;
   const km = Math.max(0, Number(distanceKm) || 0);
-  const total = Math.max(tieredTotal(tariff, km), tariff.minimum_fare);
+  const derived = DERIVED_TARIFFS[serviceKey];
+  let total;
+  if (derived) {
+    // Persis 90% total Cepat (termasuk minimumnya), dibulatkan ke
+    // rupiah — bukan tarif turunan yang dibulatkan per komponen.
+    const baseFare = await calculateFare(derived.of, km);
+    if (!baseFare) return null;
+    total = Math.round(baseFare.total * derived.factor);
+  } else {
+    total = Math.max(tieredTotal(tariff, km), tariff.minimum_fare);
+  }
   const snapshot = {
     service_key: serviceKey,
-    variant: tariff.variant ?? FALLBACK_TARIFFS[serviceKey]?.variant ?? null,
+    variant: tariff.variant ?? DERIVED_TARIFFS[serviceKey]?.variant ?? FALLBACK_TARIFFS[serviceKey]?.variant ?? null,
     base_fare: tariff.base_fare,
     per_km_rate: tariff.per_km_rate,
     tier_threshold_km: tariff.tier_threshold_km ?? 10,

@@ -57,8 +57,8 @@ export function parseLng(value) {
 // Grid layanan 4×2 (Figma 11 Des 2026): ikon pastel per layanan,
 // semua menaut ke tujuan nyata yang sudah ada.
 const SERVICE_GRID = [
-  { key: "bike", label: "T-Bike", icon: "motor", tone: "blue", href: "/pesan-cepat?service=motor", aria: "home.bookBike" },
-  { key: "car", label: "T-Car", icon: "car", tone: "sky", href: "/pesan-cepat?service=hemat", aria: "home.bookCar" },
+  { key: "bike", label: "T-Bike", icon: "motor", tone: "blue", href: "/t-bike", aria: "home.bookBike" },
+  { key: "car", label: "T-Car", icon: "car", tone: "sky", href: "/t-bike?tab=car", aria: "home.bookCar" },
   { key: "delivere", label: "T-Delivere", icon: "box", tone: "violet", href: "/t-delivere", aria: "home.bookDelivere" },
   { key: "food", label: "T-Food", icon: "food", tone: "peach", href: "/t-food", aria: "home.bookFood" },
   { key: "mart", label: "T-Mart", icon: "store", tone: "teal", href: "/pesan-cepat?service=tmart", aria: "home.bookMart" },

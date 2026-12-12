@@ -45,10 +45,10 @@ import ServiceIcon, { PastelServiceIcon } from "../../components/ServiceIcon";
 // Ubin layanan utama — label layanan tidak diterjemahkan (kontrak
 // i18n dashboard); Promo/Poin memakai kunci kamus.
 const MAIN_TILES = [
-  { key: "bike", label: "T-Bike", icon: "motor", tone: "blue", href: "/pesan-cepat?service=motor" },
-  { key: "car", label: "T-Car", icon: "car", tone: "sky", href: "/pesan-cepat?service=hemat" },
+  { key: "bike", label: "T-Bike", icon: "motor", tone: "blue", href: "/t-bike" },
+  { key: "car", label: "T-Car", icon: "car", tone: "sky", href: "/t-bike?tab=car" },
   { key: "delivere", label: "T-Delivere", icon: "box", tone: "violet", href: "/t-delivere" },
-  { key: "food", label: "T-Food", icon: "food", tone: "peach", href: "/pesan-cepat?service=tfood" },
+  { key: "food", label: "T-Food", icon: "food", tone: "peach", href: "/t-food" },
   { key: "mart", label: "T-Mart", icon: "store", tone: "teal", href: "/pesan-cepat?service=tmart" },
   { key: "shop", label: "T-Shop", icon: "bag", tone: "pink", href: "/pesan-cepat?service=tshop" },
   { key: "promo", labelKey: "dash.services.promo", icon: "percent", tone: "yellow", href: "/dashboard/promo" },

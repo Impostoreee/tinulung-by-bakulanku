@@ -12,7 +12,7 @@ const VALID_SERVICES = new Set(["motor", "hemat", "dmotor", "tmart", "tshop", "t
 // Id varian persis dari ?svc= (mis. "bike_comfort" dari "Pesan lagi" di
 // Aktivitas) — harus ada di SERVICES dan tidak comingSoon; bila tidak
 // valid, QuickOrder memakai varian pertama kelompok (atau Hemat).
-const VALID_SVC_IDS = new Set(SERVICES.filter((s) => !s.comingSoon).map((s) => s.id));
+const VALID_SVC_IDS = new Set(SERVICES.filter((s) => !s.comingSoon && !s.tierOnly).map((s) => s.id));
 
 function parseCoord(v) {
   const n = Number(v);

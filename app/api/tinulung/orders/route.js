@@ -45,7 +45,7 @@ import { requireCustomer, isAdmin } from "../../../lib/tinulung-auth.js";
 import { assertDeviceNotBlocked, recordDeviceSignal, normalizeDeviceSignals } from "../../../lib/tinulung-fake-order.js";
 import { clientIp } from "../../../lib/tinulung-auth-rate-limit.js";
 import { query, withTransaction } from "../../../lib/tinulung-db.js";
-import { resolveServiceKey, calculateFare, FALLBACK_TARIFFS, APP_FEE } from "../../../lib/tinulung-fare.js";
+import { resolveServiceKey, calculateFare, FALLBACK_TARIFFS, DERIVED_TARIFFS, APP_FEE } from "../../../lib/tinulung-fare.js";
 import { SERVICES_PUBLIC as SERVICES } from "../../../lib/services-public.js";
 import { findPromo, calculateDiscount } from "../../../lib/promos.js";
 import { validatePromoForUser, recordPromoRedemption } from "../../../lib/tinulung-promos.js";
@@ -680,8 +680,10 @@ export async function POST(request) {
         customer.id,
         customer.name ?? body.customer_name ?? null,
         customer.phone ?? body.customer_phone ?? null,
-        FALLBACK_TARIFFS[serviceKey].service_type,
-        FALLBACK_TARIFFS[serviceKey].variant,
+        // Tier Hemat turunan (motor_hemat/car_hemat) tidak punya
+        // baris FALLBACK_TARIFFS — labelnya dari DERIVED_TARIFFS.
+        (FALLBACK_TARIFFS[serviceKey] ?? DERIVED_TARIFFS[serviceKey]).service_type,
+        (FALLBACK_TARIFFS[serviceKey] ?? DERIVED_TARIFFS[serviceKey]).variant,
         pickupAddress,
         pickupLat,
         pickupLng,

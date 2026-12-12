@@ -14,8 +14,10 @@
 // tanpa filter jenis kendaraan, sama seperti perilaku dispatch lama.
 export const SERVICE_VEHICLE_TYPES = {
   motor: ["MOTOR"],
+  motor_hemat: ["MOTOR"],
   bike_comfort: ["MOTOR"],
   hemat: ["MOBIL"],
+  car_hemat: ["MOBIL"],
   xl: ["MOBIL"],
   dmotor: ["MOTOR"],
   dmobil: ["MOBIL"],

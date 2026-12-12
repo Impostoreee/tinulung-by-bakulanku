@@ -14,6 +14,7 @@ import { tdelivereHomeDict } from "./tdelivere-home";
 import { tdelivereDetailDict } from "./tdelivere-detail";
 import { tdelivereSummaryDict } from "./tdelivere-summary";
 import { tdelivereAppDict } from "./tdelivere-app";
+import { tbikeDict } from "./tbike";
 
 // Kamus gabungan per bahasa: kunci area ditimpa sesuai urutan impor
 // (common terakhir supaya kunci "common.*" selalu menang bila bentrok).
@@ -31,6 +32,7 @@ export const dictionaries = {
     ...tdelivereDetailDict.id,
     ...tdelivereSummaryDict.id,
     ...tdelivereAppDict.id,
+    ...tbikeDict.id,
     ...commonDict.id,
   },
   en: {
@@ -46,6 +48,7 @@ export const dictionaries = {
     ...tdelivereDetailDict.en,
     ...tdelivereSummaryDict.en,
     ...tdelivereAppDict.en,
+    ...tbikeDict.en,
     ...commonDict.en,
   },
 };

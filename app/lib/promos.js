@@ -118,8 +118,10 @@ export const PROMOS = [
 // yang dipakai voucher di atas.
 export const SERVICE_KEY_TO_LABEL = {
   motor: "T-Bike",
+  motor_hemat: "T-Bike",
   bike_comfort: "T-Bike",
   hemat: "T-Car",
+  car_hemat: "T-Car",
   xl: "T-Car",
   dmotor: "T-Delivere",
   dmobil: "T-Delivere",
