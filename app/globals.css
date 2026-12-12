@@ -1834,3 +1834,16 @@ a.hb-mini:hover .hb-mini-icon, button.hb-mini:hover .hb-mini-icon { background: 
   background: #e8f1ff; color: var(--blue1);
   display: flex; align-items: center; justify-content: center; flex: none;
 }
+
+/* viewport-fit=cover seluruh website (Andrea 12 Des 2026
+   18:25 WIB): halaman meluas ke bawah status bar Safari,
+   jadi chrome atas diberi padding safe-area supaya konten
+   tidak tertutup jam/status bar. Header berwarna yang
+   menembus padding .content (Beranda, Profil, Keamanan)
+   ditarik sampai top=0 di file CSS masing-masing. */
+.content { padding-top: calc(1.5rem + env(safe-area-inset-top, 0px)); }
+.topbar { padding-top: calc(0.75rem + env(safe-area-inset-top, 0px)); }
+.sidebar { padding-top: calc(1.25rem + env(safe-area-inset-top, 0px)); }
+@media (max-width: 900px) {
+  .content { padding-top: calc(1rem + env(safe-area-inset-top, 0px)); }
+}

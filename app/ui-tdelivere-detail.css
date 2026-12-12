@@ -656,3 +656,21 @@ html[data-theme="dark"] .tdvd-code-warn { background: rgba(251, 191, 36, .12); }
   color: var(--muted);
 }
 .tdvd-sheet-body { padding-bottom: 1.75rem; }
+
+/* Standar ukuran chip kartu alamat semua layanan (Andrea
+   12 Des 2026 18:22 WIB): kartu pengirim/penerima ikut kecil
+   proporsional standar T-Bike/T-Car — padding 10px 12px,
+   ikon 32px, teks utama 14px, radius kapsul 22px. Isi
+   nama/HP/alamat/catatan tetap utuh, tinggi mengikuti isi. */
+.tdvd-route-cards { gap: .5rem; }
+.tdvd-address-card, .tdvd-address-hit {
+  gap: 11px; padding: 10px 12px; border-radius: 22px;
+}
+.tdvd-address-card--dest { padding: 0; }
+.tdvd-address-icon { width: 32px; height: 32px; }
+.tdvd-address-main { gap: .08rem; }
+.tdvd-address-label { font-size: 11px; }
+.tdvd-address-name { font-size: 14px; line-height: 1.3; }
+.tdvd-address-text { font-size: 13px; line-height: 1.4; }
+.tdvd-address-note { font-size: 12px; }
+.tdvd-address-card > .tdvd-chevron, .tdvd-address-hit > .tdvd-chevron { margin-top: .3rem; }

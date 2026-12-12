@@ -1313,3 +1313,45 @@ html[data-theme="dark"] .qo-locate-status--error { color: #fbbf24; }
 .wz-step4 .qo-pay-option--unavailable {
   opacity: .55; cursor: not-allowed; font-weight: 600;
 }
+
+/* Standar ukuran chip kartu alamat semua layanan (Andrea
+   12 Des 2026 18:22 WIB): sama persis kartu alamat T-Bike/
+   T-Car — tinggi total 62px dua baris, margin samping 12px,
+   padding vertikal 6px, baris 25px, ikon lingkaran 20px,
+   teks 14px elipsis, pill "+ Tambah" 30px, radius kapsul
+   22px. Area sentuh baris/pill diperluas tak terlihat. */
+.wz-step4 .qo-addr-card {
+  left: 12px; right: 12px;
+  top: calc(8px + env(safe-area-inset-top, 0px));
+  min-height: 62px; box-sizing: border-box;
+  padding: 6px 12px; gap: 8px; border-radius: 22px;
+}
+.wz-step4 .qo-addr-row {
+  position: relative;
+  height: 25px; min-height: 25px; padding: 0; gap: 11px;
+  font-size: 14px; line-height: 1.25;
+}
+.wz-step4 .qo-addr-row::after {
+  content: ""; position: absolute; left: 0; right: 0; top: -7px; bottom: -7px;
+}
+.wz-step4 .qo-addr-icon { width: 20px; height: 20px; }
+.wz-step4 .wz-addr-dot::after { width: 8px; height: 8px; }
+.wz-step4 .wz-addr-pin::before { width: 13px; height: 13px; }
+.wz-step4 .wz-addr-pin::after { width: 5px; height: 5px; }
+.wz-step4 .qo-addr-icon--stop {
+  width: 20px; height: 20px; font-size: .625rem;
+}
+.wz-step4 .qo-addr-add {
+  height: 30px; min-height: 30px; padding: 0 11px; gap: 5px;
+  font-size: 13px; font-weight: 600;
+}
+.wz-step4 .qo-addr-add svg {
+  width: 9px; height: 9px; padding: 4.5px;
+}
+.wz-step4 .qo-addr-add::after { inset: -6px 0; }
+/* Ringkasan rute langkah 3 ikut kecil proporsional. */
+.wz-route-mini {
+  padding: 8px 12px; border-radius: 22px;
+}
+.wz-route-mini .qo-route-mini-line { font-size: 14px; }
+.wz-route-mini .qo-route-mini-meta { font-size: 12px; margin-top: 2px; }

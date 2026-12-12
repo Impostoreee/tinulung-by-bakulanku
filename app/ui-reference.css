@@ -200,3 +200,32 @@ html[data-theme="dark"] .ui-handle { background: rgba(148, 170, 220, .4); }
 .wz-all .wz-all-points-mid { font-size: 1rem; letter-spacing: -0.01em; }
 .wz-all .wz-all-points-rule { font-size: .78rem; line-height: 1.35; }
 .wz-all .wz-all-points-cta { padding: .625rem .875rem; font-size: .8125rem; font-weight: 700; }
+
+/* Standar ukuran chip kartu alamat semua layanan (Andrea
+   12 Des 2026 18:22 WIB): kartu rute fondasi sama persis
+   kartu alamat T-Bike/T-Car — tinggi total 62px dua baris,
+   padding vertikal 6px, baris 25px, ikon lingkaran 20px,
+   teks 14px elipsis, pill kecil 30px, radius kapsul 22px. */
+.ui-route-card {
+  min-height: 62px; box-sizing: border-box;
+  padding: 6px 12px; border-radius: 22px;
+}
+.ui-route-row { height: 25px; min-height: 25px; gap: 11px; }
+.ui-route-dot {
+  width: 20px; height: 20px; margin: 0; border-radius: 50%;
+  position: relative;
+}
+.ui-route-dot--to { border-radius: 50%; }
+.ui-route-dot--to::after {
+  content: ""; position: absolute; top: 50%; left: 50%;
+  width: 8px; height: 8px; border-radius: 50%; background: #fff;
+  transform: translate(-50%, -50%);
+}
+.ui-route-text { font-size: 14px; line-height: 1.25; }
+.ui-add-pill {
+  position: relative;
+  min-height: 30px; height: 30px; padding: 0 11px; font-size: 13px;
+}
+.ui-add-pill::after {
+  content: ""; position: absolute; left: 0; right: 0; top: -7px; bottom: -7px;
+}

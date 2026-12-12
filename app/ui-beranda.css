@@ -135,3 +135,31 @@
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   max-width: min(62vw, 17rem);
 }
+
+/* Standar ukuran chip kartu alamat semua layanan (Andrea
+   12 Des 2026 18:22 WIB): baris Akses Cepat ikut kecil
+   proporsional — baris 48px, ubin ikon 36px, teks 14px. */
+.hb-quick .ui-row {
+  min-height: 48px; padding: 6px 12px; gap: 11px;
+}
+.hb-quick .ui-row + .ui-row::before {
+  left: calc(12px + 36px + 11px); right: 12px;
+}
+.hb-quick .ui-tile { width: 36px; height: 36px; border-radius: 12px; }
+.hb-quick .ui-row-title { font-size: 14px; }
+.hb-quick .ui-row-sub { font-size: 12px; }
+
+/* Header biru Beranda sampai bar atas (Andrea 12 Des 2026
+   18:25 WIB): dengan viewport-fit=cover, header ditarik
+   menembus padding .content + safe-area sampai top=0,
+   sapaan tetap di bawah jam/status bar. */
+.hb-head {
+  margin-top: calc(-1.5rem - env(safe-area-inset-top, 0px));
+  padding-top: calc(1.25rem + env(safe-area-inset-top, 0px));
+}
+@media (max-width: 900px) {
+  .hb-head {
+    margin-top: calc(-1rem - env(safe-area-inset-top, 0px));
+    padding-top: calc(1rem + env(safe-area-inset-top, 0px));
+  }
+}

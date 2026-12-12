@@ -414,3 +414,57 @@ html[data-theme="dark"] .tdv-route-pin { color: var(--blue1); }
 @media (prefers-reduced-motion: reduce) {
   .tdv-banner-dot::after { transition: none; }
 }
+
+/* Standar ukuran chip kartu alamat semua layanan (Andrea
+   12 Des 2026 18:22 WIB): kartu Ambil paket/Kirim Beranda +
+   layar lokasi sama persis kartu alamat T-Bike/T-Car —
+   tinggi total 62px dua baris, margin samping 12px, padding
+   vertikal 6px, baris 25px, ikon 20px, teks 14px elipsis,
+   radius kapsul 22px. Label + alamat satu baris supaya
+   tetap 62px; stop tambahan menambah baris 25px. Area
+   sentuh baris/tombol tukar diperluas tak terlihat. */
+.tdv-route-card, .tdv-loc-card {
+  margin-left: 12px; margin-right: 12px;
+  min-height: 62px; box-sizing: border-box;
+  padding: 6px 12px; gap: 8px; border-radius: 22px;
+}
+.tdv-route-row, .tdv-loc-row {
+  position: relative;
+  height: 25px; min-height: 25px; padding: 0; gap: 11px;
+  border-radius: 0;
+}
+.tdv-route-row::after, .tdv-loc-row--button::after {
+  content: ""; position: absolute; left: 0; right: 0; top: -7px; bottom: -7px;
+}
+.tdv-loc-row--stop { height: 25px; min-height: 25px; }
+.tdv-route-main, .tdv-loc-main {
+  flex-direction: row; align-items: baseline; gap: 6px;
+}
+.tdv-route-main small, .tdv-loc-main small {
+  flex: none; font-size: 11px; line-height: 1.25;
+}
+.tdv-route-main strong, .tdv-loc-main strong {
+  flex: 1; min-width: 0; font-size: 14px; line-height: 1.25;
+}
+.tdv-route-main .tdv-loc-sub, .tdv-loc-main .tdv-loc-sub {
+  flex: 1; min-width: 0; font-size: 12px;
+}
+.tdv-route-dot { margin: 0 4px; }
+.tdv-route-line { left: 9px; top: 34px; height: 14px; }
+.tdv-route-line--loc { top: 34px; }
+.tdv-loc-input-wrap { flex: 1; }
+.tdv-loc-input-wrap input {
+  min-height: 25px; height: 25px; font-size: 14px;
+}
+.tdv-loc-clear { width: 30px; height: 30px; }
+.tdv-swap-btn { position: relative; width: 36px; height: 36px; }
+.tdv-swap-btn::after {
+  content: ""; position: absolute; inset: -4px;
+}
+/* Daftar tempat/alamat terakhir ikut kecil proporsional. */
+.tdv-place-row { min-height: 48px; padding: 6px 4px; gap: 11px; }
+.tdv-place-icon { width: 36px; height: 36px; border-radius: 12px; }
+.tdv-place-list li + li .tdv-place-row::before {
+  left: calc(4px + 36px + 11px);
+}
+.tdv-place-main strong { font-size: 14px; }

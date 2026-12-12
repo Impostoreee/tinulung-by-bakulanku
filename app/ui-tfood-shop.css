@@ -318,3 +318,19 @@ html[data-theme="dark"] .tfs-error { color: #fca5a5; }
 /* Jalur A #1: cara bayar belum tersedia (QRIS order). */
 .tfs-choice--unavailable { opacity: .55; cursor: not-allowed; }
 .tfs-choice--unavailable small { font-weight: 600; }
+
+/* Standar ukuran chip kartu alamat semua layanan (Andrea
+   12 Des 2026 18:22 WIB): baris alamat antar keranjang
+   ikut kecil proporsional — ikon 32px, teks 14px, tombol
+   Ubah pill 30px dengan area sentuh efektif 44px. */
+.tfs-dest { gap: 11px; }
+.tfs-dest-icon { width: 32px; height: 32px; border-radius: 50%; }
+.tfs-dest p { font-size: 14px; line-height: 1.35; }
+.tfs-change {
+  position: relative;
+  min-height: 30px; height: 30px; padding: 0 12px; font-size: 13px;
+}
+.tfs-change::after {
+  content: ""; position: absolute; left: 0; right: 0; top: -7px; bottom: -7px;
+}
+.tfs-address { font-size: 13.5px; line-height: 1.4; }

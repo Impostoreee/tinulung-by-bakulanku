@@ -21,6 +21,21 @@ export const metadata = {
   description: "Tinulung by Bakulanku: T-Bike (motor), T-Car (mobil), T-Delivere (antar paket), dan T-Food (pemesanan makanan) untuk Karesidenan Madiun. Pesan lewat dashboard pelanggan.",
 };
 
+// viewport-fit=cover seluruh website (Andrea 12 Des 2026
+// 18:25 WIB): tanpa ini Safari iOS tidak memperluas halaman ke
+// bawah status bar, sehingga header biru Beranda berhenti di
+// bawah jam dan ada pita putih di atasnya. Dengan cover, warna
+// header memenuhi sampai bar atas; konten dijaga tidak tertutup
+// jam lewat padding env(safe-area-inset-top) di chrome/header
+// (globals.css, ui-beranda.css, ui-profil.css, dan header
+// T-Food/T-Delivere/T-Bike yang sudah memakainya).
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#274BA7",
+};
+
 // Kerangka halaman hidup di AppShell (client): /masuk, /daftar,
 // /dashboard/masuk, /dashboard/daftar tampil tanpa chrome
 // aplikasi (tanpa header/sidebar/menu bawah); rute lain memakai
@@ -63,7 +78,6 @@ export default async function RootLayout({ children }) {
             halaman (performa 12 Des 2026). Font hanya diunduh
             halaman yang memakainya (driver/admin). */}
         <link rel="manifest" href="/manifest.webmanifest" />
-        <meta name="theme-color" content="#274BA7" />
       </head>
       <body>
         <AppShell nav={NAV} driverHost={isDriverHost} merchantHost={isMerchantHost} serverTheme={theme}>{children}</AppShell>

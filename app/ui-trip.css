@@ -680,3 +680,41 @@ html[data-theme="dark"] .lc-eta--stale { color: #fbbf24; }
 .sos-numbers-inline a {
   display: inline-flex; align-items: center; min-height: 44px; padding: 0 .15rem;
 }
+
+/* Standar ukuran chip kartu alamat semua layanan (Andrea
+   12 Des 2026 18:22 WIB): kartu alamat trip aktif sama
+   persis kartu alamat T-Bike/T-Car — tinggi total 62px dua
+   baris, margin samping 12px, padding vertikal 6px, baris
+   25px, ikon lingkaran 20px, teks 14px elipsis, radius
+   kapsul 22px. Detail perjalanan selesai-trip ikut rapat. */
+.trip-addr {
+  top: 8px; left: 12px; right: 12px;
+  min-height: 62px; box-sizing: border-box;
+  padding: 6px 12px; border-radius: 22px;
+}
+.trip-addr .ui-route-row {
+  height: 25px; min-height: 25px; gap: 11px;
+}
+.trip-addr .ui-route-row + .ui-route-row::before {
+  left: calc(20px + 11px);
+}
+.trip-addr .ui-route-dot {
+  width: 20px; height: 20px; margin: 0; border-radius: 50%;
+  position: relative;
+}
+.trip-addr .ui-route-dot--to { border-radius: 50%; }
+.trip-addr .ui-route-dot--to::after {
+  content: ""; position: absolute; top: 50%; left: 50%;
+  width: 8px; height: 8px; border-radius: 50%; background: #fff;
+  transform: translate(-50%, -50%);
+}
+.trip-addr .ui-route-text { font-size: 14px; line-height: 1.25; }
+.posttrip .trip-route-row { gap: 11px; }
+.posttrip .trip-route-row + .trip-route-row {
+  margin-top: .5rem; padding-top: .5rem;
+}
+.posttrip .trip-route-row + .trip-route-row::before {
+  left: calc(20px + 11px);
+}
+.posttrip .trip-route-label { font-size: 11px; line-height: 1.3; }
+.posttrip .trip-route-addr { font-size: 14px; line-height: 1.3; }
