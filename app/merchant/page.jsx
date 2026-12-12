@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { getServerLang } from "../lib/i18n/server";
 import { merchantDict } from "../lib/i18n/merchant";
 import { MrcIcon } from "./icons";
@@ -34,7 +35,7 @@ export default async function MerchantLanding() {
   return (
     <div className="mrc-landing">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-        <img src="/tinulung-wordmark.png" alt="Tinulung by Bakulanku" style={{ height: 34, width: "auto" }} />
+        <Image src="/tinulung-wordmark.png" alt="Tinulung by Bakulanku" width={420} height={158} sizes="96px" priority style={{ height: 34, width: "auto" }} />
         <span style={{ fontSize: 13, color: "#98A2B3", fontWeight: 600 }}>v1.0</span>
       </div>
 

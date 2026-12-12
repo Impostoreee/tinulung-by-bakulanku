@@ -488,7 +488,7 @@ export default function DashboardDompet() {
       <section className="ui-card dm-anchor" id="tukar-poin">
         <div className="dm-section-head">
           <span className="ui-tile ui-tile--yellow">
-            <img src="/tinulung-poin.png" alt="Poin Tinulung" width={34} height={34} />
+            <img src="/tinulung-poin.png" alt="Poin Tinulung" width={34} height={34} loading="lazy" decoding="async" />
           </span>
           <h2 className="ui-section-title">{t("dash.wallet.redeem.title")}</h2>
         </div>

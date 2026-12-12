@@ -105,6 +105,22 @@ export default function BerandaHome() {
   const router = useRouter();
   const { lang, t } = useLanguage();
 
+  // Prefetch rute layanan utama saat idle (performa 12 Des 2026):
+  // ketuk ubin terasa langsung karena JS/CSS rute tujuan sudah
+  // disiapkan. Dilewati pada mode hemat data / jaringan 2G.
+  useEffect(() => {
+    const conn = navigator.connection;
+    if (conn?.saveData || /(^|-)2g$/.test(conn?.effectiveType || "")) return undefined;
+    const routes = ["/t-bike", "/t-food", "/t-delivere", "/pesan-cepat"];
+    const run = () => routes.forEach((r) => router.prefetch(r));
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(run, { timeout: 3000 });
+      return () => window.cancelIdleCallback?.(id);
+    }
+    const id = setTimeout(run, 1500);
+    return () => clearTimeout(id);
+  }, [router]);
+
   // --- Sapaan + avatar: nama dari sesi lokal/akun perangkat yang
   // sudah ada (pola Profil); belum masuk -> sapaan umum. ---
   const [firstName, setFirstName] = useState("");
@@ -590,7 +606,7 @@ export default function BerandaHome() {
       {/* 3. Grid layanan 4×2 ikon pastel. */}
       <nav className="hb-grid" aria-label={t("home.services")}>
         {SERVICE_GRID.map((s) => (
-          <Link key={s.key} className="hb-tile" href={s.href} aria-label={t(s.aria)}>
+          <Link key={s.key} className="hb-tile" href={s.href} prefetch aria-label={t(s.aria)}>
             <PastelServiceIcon name={s.icon} tone={s.tone} size={26} />
             <span className="hb-tile-name">{s.label || t(s.labelKey)}</span>
           </Link>

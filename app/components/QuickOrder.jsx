@@ -2730,7 +2730,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                 </span>
                 {!submitting && routeOk && bookPoints > 0 && (
                   <span className="wz-book-points">
-                    <img src="/tinulung-poin.png" alt="" width={16} height={16} aria-hidden="true" />
+                    <img src="/tinulung-poin.png" alt="" width={16} height={16} aria-hidden="true" loading="lazy" decoding="async" />
                     {t("order.orderBtnPointsLine").replace("{points}", bookPoints.toLocaleString(locale))}
                   </span>
                 )}

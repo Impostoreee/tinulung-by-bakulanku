@@ -78,6 +78,7 @@
 // loading yang jujur — jangan pernah menampilkan data palsu.
 
 import { getDeviceSignals } from "./device-signals.js";
+import { apiCacheClear, apiCacheGet, apiCacheSet } from "./api-cache.js";
 
 export const API_BASE = "/api/tinulung";
 
@@ -167,7 +168,7 @@ export const TRACK_POLL_MS = 10000;
 // Cookie sesi dikirim otomatis (credentials: "include"). Bila access
 // token habis (401), coba refresh sekali lalu ulangi permintaan.
 export const API_DEFAULT_TIMEOUT_MS = 30000;
-export async function apiFetch(path, { method = "GET", body = null, pin = null, headers = {}, timeoutMs = API_DEFAULT_TIMEOUT_MS } = {}) {
+async function apiFetchRaw(path, { method = "GET", body = null, pin = null, headers = {}, timeoutMs = API_DEFAULT_TIMEOUT_MS } = {}) {
   // pin: parameter lama (kompat AdminPinGate & halaman /admin) — PIN admin
   // kini ditukar sesi lewat POST /auth/admin; nilainya TIDAK lagi dikirim.
   void pin;
@@ -239,10 +240,73 @@ export async function apiFetch(path, { method = "GET", body = null, pin = null, 
   return { ok: true, status: res.status, data, error: null };
 }
 
+
+// Cache GET bersama antar-rute (performa 12 Des 2026): pindah
+// layanan (Beranda -> T-Bike -> T-Delivere -> Dompet) tidak lagi
+// mengambil ulang saldo/poin/alamat/riwayat yang sama. TTL pendek
+// + stale-while-revalidate untuk data tampilan; /auth/me TTL saja
+// (tanpa SWR) dan bisa dipaksa segar dengan { fresh: true } untuk
+// aksi sensitif. Permintaan GET yang sama yang sedang berjalan
+// digabung jadi satu. Mutasi apa pun (non-GET: order, top-up,
+// tukar poin, ubah profil, login/logout lewat apiFetch)
+// mengosongkan cache sebelum + sesudah jalan.
+const API_CACHE_TTL_MS = [
+  [/^\/auth\/me$/, 30000, false],
+  [/^\/wallet$/, 30000, true],
+  [/^\/points$/, 30000, true],
+  [/^\/places$/, 60000, true],
+  [/^\/rides\/history\?page=1&limit=10$/, 15000, true],
+];
+const apiInFlight = new Map();
+export function invalidateApiCache() {
+  apiCacheClear();
+}
+export async function apiFetch(path, options = {}) {
+  const method = options.method || "GET";
+  if (method !== "GET" || options.body != null) {
+    apiCacheClear();
+    try {
+      return await apiFetchRaw(path, options);
+    } finally {
+      apiCacheClear();
+    }
+  }
+  const rule = API_CACHE_TTL_MS.find(([re]) => re.test(path));
+  if (!options.fresh && rule) {
+    const [, ttl, swr] = rule;
+    const hit = apiCacheGet(path);
+    if (hit) {
+      const age = Date.now() - hit.at;
+      if (age < ttl) return hit.result;
+      if (swr && age < ttl * 4) {
+        // Tampilkan data terakhir, segarkan di latar untuk
+        // kunjungan berikutnya (kegagalan latar diabaikan).
+        if (!apiInFlight.has(path)) {
+          const refresh = apiFetchRaw(path, options)
+            .then((r) => { if (r.ok) apiCacheSet(path, r); return r; })
+            .catch(() => hit.result)
+            .finally(() => apiInFlight.delete(path));
+          apiInFlight.set(path, refresh);
+        }
+        return hit.result;
+      }
+    }
+  }
+  if (apiInFlight.has(path)) return apiInFlight.get(path);
+  const request = apiFetchRaw(path, options)
+    .then((r) => {
+      if (rule && r.ok) apiCacheSet(path, r);
+      return r;
+    })
+    .finally(() => apiInFlight.delete(path));
+  apiInFlight.set(path, request);
+  return request;
+}
+
 // Profil sesi dari server (GET /auth/me) — sumber kebenaran status login.
 // Dipakai halaman yang butuh id driver / peran dari sesi (bukan localStorage).
-export async function fetchMySession() {
-  const r = await apiFetch("/auth/me");
+export async function fetchMySession(fresh = false) {
+  const r = await apiFetch("/auth/me", fresh ? { fresh: true } : {});
   return r.ok ? r.data?.user ?? null : null;
 }
 

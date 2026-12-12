@@ -8,7 +8,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLanguage } from "./LanguageProvider";
-import { t } from "../lib/i18n";
 import { getAccount, getSession, syncSessionFromServer } from "../lib/dashboard";
 import { apiFetch, customerHeaders } from "../lib/tinulung-api";
 import { locatePrecise, readPrecisePickup, routeVia, savePrecisePickup } from "../lib/tomtom";
@@ -48,7 +47,7 @@ function placeOf(p) {
 }
 
 export default function TDelivereApp() {
-  const { lang } = useLanguage();
+  const { lang, t } = useLanguage();
   const router = useRouter();
   const searchParams = useSearchParams();
   const svcParam = searchParams.get("svc");
@@ -152,7 +151,7 @@ export default function TDelivereApp() {
     }
     let cancelled = false;
     setPickupLocating(true);
-    locatePrecise(t(lang, "tdelivere.myLocation")).then((res) => {
+    locatePrecise(t("tdelivere.myLocation")).then((res) => {
       if (cancelled) return;
       setPickupLocating(false);
       if (!res?.place || pickupRef.current || draftDiscardedRef.current) return;
@@ -282,7 +281,7 @@ export default function TDelivereApp() {
     if (autoSwitchedRef.current && selectedService !== preferred && eligibility[preferred]?.ok) {
       autoSwitchedRef.current = false;
       setSelectedService(preferred);
-      setNotice(t(lang, "tdvapp.serviceRestored").replace("{service}", TDV_SERVICES.find((x) => x.id === preferred)?.variant || preferred));
+      setNotice(t("tdvapp.serviceRestored").replace("{service}", TDV_SERVICES.find((x) => x.id === preferred)?.variant || preferred));
       return;
     }
     if (eligibility[selectedService]?.ok) return;
@@ -292,7 +291,7 @@ export default function TDelivereApp() {
     if (cheapest && cheapest.id !== selectedService) {
       autoSwitchedRef.current = true;
       setNotice(
-        t(lang, "tdvapp.serviceSwitched")
+        t("tdvapp.serviceSwitched")
           .replace("{from}", TDV_SERVICES.find((x) => x.id === selectedService)?.variant || selectedService)
           .replace("{to}", cheapest.variant),
       );
@@ -331,7 +330,7 @@ export default function TDelivereApp() {
   useEffect(() => {
     if (paymentMethod === "Saldo" && saldoInsufficient) {
       setPaymentMethod("Tunai");
-      setNotice(t(lang, "tdvapp.saldoInsufficient"));
+      setNotice(t("tdvapp.saldoInsufficient"));
     }
   }, [paymentMethod, saldoInsufficient, lang]);
 
@@ -427,12 +426,12 @@ export default function TDelivereApp() {
       setCreatedOrderId(orderId);
       clearDraft();
       if (result.dispatchError) {
-        setSubmitError(t(lang, "tdvapp.dispatchFailed"));
+        setSubmitError(t("tdvapp.dispatchFailed"));
         return;
       }
       window.location.href = "/dashboard/aktivitas";
     } catch (err) {
-      setSubmitError(err?.message && err.message !== "no-order" ? err.message : t(lang, "tdvapp.orderFailed"));
+      setSubmitError(err?.message && err.message !== "no-order" ? err.message : t("tdvapp.orderFailed"));
     } finally {
       submitLock.current = false;
       setSubmitting(false);
@@ -455,7 +454,7 @@ export default function TDelivereApp() {
       {createdOrderId && submitError ? (
         <div className="tdv-notice" role="alert">
           {submitError}{" "}
-          <a href="/dashboard/aktivitas" style={{ color: "#7dd3fc", fontWeight: 700 }}>{t(lang, "tdvapp.viewActivity")}</a>
+          <a href="/dashboard/aktivitas" style={{ color: "#7dd3fc", fontWeight: 700 }}>{t("tdvapp.viewActivity")}</a>
         </div>
       ) : null}
       {screen === "home" && (
@@ -527,7 +526,7 @@ export default function TDelivereApp() {
           autoOpenSheet={autoSheetRef.current}
           onAutoOpenSheetConsumed={() => { autoSheetRef.current = false; }}
           onContinue={() => {
-            if (!size) { setNotice(t(lang, "tdvapp.needSize")); return; }
+            if (!size) { setNotice(t("tdvapp.needSize")); return; }
             setNotice("");
             setScreen("summary");
           }}
@@ -570,17 +569,17 @@ export default function TDelivereApp() {
             <div className="tdv-sheet-handle" />
             {sheet === "friend" && (
               <>
-                <h2>{t(lang, "tdvapp.friendTitle")}</h2>
-                <p>{t(lang, "tdvapp.friendBody")}</p>
+                <h2>{t("tdvapp.friendTitle")}</h2>
+                <p>{t("tdvapp.friendBody")}</p>
                 <button type="button" className="tdv-sheet-btn" onClick={closeSheet}>
-                  {t(lang, "tdvapp.friendCancel")}
+                  {t("tdvapp.friendCancel")}
                 </button>
               </>
             )}
             {sheet === "draft" && (
               <>
-                <h2>{t(lang, "tdvapp.draftTitle")}</h2>
-                <p>{t(lang, "tdvapp.draftBody")}</p>
+                <h2>{t("tdvapp.draftTitle")}</h2>
+                <p>{t("tdvapp.draftBody")}</p>
                 <button
                   type="button"
                   className="tdv-sheet-btn tdv-sheet-btn--ghost"
@@ -608,7 +607,7 @@ export default function TDelivereApp() {
                     setScreen("home");
                   }}
                 >
-                  {t(lang, "tdvapp.draftNo")}
+                  {t("tdvapp.draftNo")}
                 </button>
                 <button
                   type="button"
@@ -617,29 +616,29 @@ export default function TDelivereApp() {
                     draftDiscardedRef.current = false;
                     saveDraft({ pickup, destination, stops, size, recipient, codeEnabled, selectedService, promoId, paymentMethod });
                     closeSheet();
-                    setNotice(t(lang, "tdvapp.draftSaved"));
+                    setNotice(t("tdvapp.draftSaved"));
                     setScreen("home");
                   }}
                 >
-                  {t(lang, "tdvapp.draftYes")}
+                  {t("tdvapp.draftYes")}
                 </button>
               </>
             )}
             {sheet === "voucher" && (
               <>
-                <h2>{t(lang, "tdvapp.voucherTitle")}</h2>
-                {promoChecking ? <p>{t(lang, "tdvapp.voucherChecking")}</p> : null}
+                <h2>{t("tdvapp.voucherTitle")}</h2>
+                {promoChecking ? <p>{t("tdvapp.voucherChecking")}</p> : null}
                 {voucherItems.map(({ promo, eligible, discount: d, reason }) => (
                   <div key={promo.id} className="tdv-voucher-row">
                     <div>
                       <strong>{lang === "en" ? promo.title_en || promo.title : promo.title}</strong>
                       <span>{lang === "en" ? promo.serviceLabel_en || promo.serviceLabel : promo.serviceLabel}</span>
                       {!eligible && reason ? <span>{reason}</span> : null}
-                      {!eligible && !reason ? <span>{t(lang, "tdvapp.voucherUnavailable")}</span> : null}
+                      {!eligible && !reason ? <span>{t("tdvapp.voucherUnavailable")}</span> : null}
                     </div>
                     {promoId === promo.id ? (
                       <button type="button" className="tdv-sheet-btn tdv-sheet-btn--ghost" onClick={() => setPromoId(null)}>
-                        {t(lang, "tdvapp.voucherRemove")}
+                        {t("tdvapp.voucherRemove")}
                       </button>
                     ) : (
                       <button
@@ -648,13 +647,13 @@ export default function TDelivereApp() {
                         disabled={!eligible}
                         onClick={() => { setPromoId(promo.id); closeSheet(); }}
                       >
-                        {t(lang, "tdvapp.voucherUse")}{eligible && d ? ` · -Rp${d.toLocaleString("id-ID")}` : ""}
+                        {t("tdvapp.voucherUse")}{eligible && d ? ` · -Rp${d.toLocaleString("id-ID")}` : ""}
                       </button>
                     )}
                   </div>
                 ))}
                 <button type="button" className="tdv-sheet-btn tdv-sheet-btn--ghost" onClick={closeSheet}>
-                  {t(lang, "tdvapp.friendCancel")}
+                  {t("tdvapp.friendCancel")}
                 </button>
               </>
             )}

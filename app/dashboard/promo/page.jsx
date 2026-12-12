@@ -231,7 +231,7 @@ export default function DashboardPromo() {
           Gagal dimuat = catatan jujur, bukan angka contoh. */}
       <div className="ui-card prx-points">
         <span className="ui-tile ui-tile--yellow">
-          <img src="/tinulung-poin.png" alt="" width={34} height={34} />
+          <img src="/tinulung-poin.png" alt="" width={34} height={34} loading="lazy" decoding="async" />
         </span>
         <span className="prx-points-main">
           <span className="prx-points-title">{t("dash.promo.points.title")}</span>

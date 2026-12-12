@@ -2,8 +2,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { getSession, getAccount, setSession, writeJSON } from "../../lib/dashboard";
-import { apiFetch, fetchMySession } from "../../lib/tinulung-api";
+import { getSession, getAccount, setSession, syncSessionFromServer, writeJSON } from "../../lib/dashboard";
+import { apiFetch } from "../../lib/tinulung-api";
 import ServiceIcon from "../../components/ServiceIcon";
 import { useLogout } from "../../components/AuthMenu";
 import { useLanguage } from "../../components/LanguageProvider";
@@ -177,8 +177,10 @@ export default function DashboardProfil() {
     setPointsError(false);
     let cancelled = false;
     // Profil dari server (sumber kebenaran); gagal -> tetap
-    // pakai data lokal perangkat.
-    fetchMySession().then((u) => {
+    // pakai data lokal perangkat. Berbagi satu /auth/me dengan
+    // sinkronisasi sesi AppShell (performa 12 Des 2026) — tidak
+    // ada lagi permintaan duplikat di halaman Profil.
+    syncSessionFromServer().then(({ user: u }) => {
       if (cancelled || !u) return;
       setUser({
         name: u.name || acc?.name || s.name || "",

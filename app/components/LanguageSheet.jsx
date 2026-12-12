@@ -1,13 +1,12 @@
 "use client";
 
 import { useLanguage } from "./LanguageProvider";
-import { t } from "../lib/i18n";
 
 // Bottom sheet pilih bahasa — mengikuti pola sheet yang sudah ada
 // (.qo-overlay/.qo-dialog di app/globals.css; gaya .lg-* di
 // app/features.css). Tanpa emoji. (i18n Tinulung, 10 Des 2026)
 export function LanguageSheet({ open, onClose }) {
-  const { lang, setLang } = useLanguage();
+  const { lang, setLang, t } = useLanguage();
 
   if (!open) return null;
 
@@ -30,7 +29,7 @@ export function LanguageSheet({ open, onClose }) {
         aria-label="Bahasa / Language"
         onClick={(e) => e.stopPropagation()}
       >
-        <button type="button" className="qo-dialog-x" onClick={onClose} aria-label={t(lang, "common.close")}>
+        <button type="button" className="qo-dialog-x" onClick={onClose} aria-label={t("common.close")}>
           ✕
         </button>
         <h2 className="lg-title">Bahasa / Language</h2>

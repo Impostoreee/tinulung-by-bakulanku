@@ -226,7 +226,9 @@ export default function TFoodHome() {
   const auth = useTFoodAuthGate();
   const { destination, sheetOpen, openSheet, closeSheet, chooseDestination } =
     useTFoodDestination();
-  const { status, merchants, reload } = useMerchants(auth === "signed-in");
+  // Merchants publik diambil paralel dengan pemeriksaan sesi
+  // (performa 12 Des 2026) — tampilan tetap menunggu auth.
+  const { status, merchants, reload } = useMerchants(true);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState(null);
   const [chip, setChip] = useState("all");
@@ -426,7 +428,9 @@ export function TFoodNearest() {
   const auth = useTFoodAuthGate();
   const { destination, sheetOpen, openSheet, closeSheet, chooseDestination } =
     useTFoodDestination();
-  const { status, merchants, reload } = useMerchants(auth === "signed-in");
+  // Merchants publik diambil paralel dengan pemeriksaan sesi
+  // (performa 12 Des 2026) — tampilan tetap menunggu auth.
+  const { status, merchants, reload } = useMerchants(true);
   const [query, setQuery] = useState("");
   const [chip, setChip] = useState("nearest");
 

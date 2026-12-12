@@ -29,7 +29,8 @@ export default function AdminPinGate({ children }) {
 
   useEffect(() => {
     // Sesi admin masih berlaku? (cookie httpOnly dibaca server.)
-    apiFetch("/auth/me").then((r) => {
+    // Gerbang admin: selalu cek sesi segar, bukan cache.
+    apiFetch("/auth/me", { fresh: true }).then((r) => {
       setLoggedIn(Boolean(r.ok && r.data?.user?.role === "ADMIN"));
       setChecking(false);
     });

@@ -3,6 +3,8 @@
 // tersinkron otomatis dengan saldo toko Bakulanku yang live; jangan klaim
 // sebaliknya di UI. Satu akun / satu nama Google / satu dompet adalah arah
 // yang diputuskan, implementasi sinkron backend menyusul.
+import { apiCacheClear, apiCacheSet } from "./api-cache.js";
+
 export const GOOGLE_CLIENT_ID =
   "984234102176-0ppu0v7o6oqj1olrh0hqed5dj4t5po68.apps.googleusercontent.com";
 
@@ -53,6 +55,8 @@ export function clearAccountCache() {
   }
 }
 export function clearSession() {
+  apiCacheClear();
+  lastSync = null;
   clearAccountCache();
   notifySessionChanged();
 }
@@ -85,6 +89,14 @@ export function setSessionFromUser(user, via = null) {
 }
 
 let syncInFlight = null;
+// Cache sinkronisasi sesi (performa 12 Des 2026): hook sesi jalan
+// tiap pindah rute; hasil "signed-in" yang sama dipakai ulang
+// 30 detik (identitas harus cocok dengan cache tampilan saat ini)
+// supaya /auth/me tidak diambil ulang tiap navigasi. Hasil tamu
+// tidak di-cache (login berikutnya harus langsung terbaca), dan
+// clearSession() mengosongkannya. { force: true } untuk cek paksa.
+let lastSync = null;
+const SYNC_TTL_MS = 30000;
 // Sinkronkan cache lokal dengan sesi server (inspeksi #36/#40):
 // cookie sah tapi cache hilang -> cache diisi dari server (bukan
 // dianggap tamu); access kedaluwarsa -> coba refresh sekali;
@@ -96,7 +108,14 @@ let syncInFlight = null;
 // Titik integrasi BerandaHome/QuickOrder: panggil fungsi ini (atau
 // dengarkan event "tinulung-session-changed") sebelum membaca
 // getSession()/getAccount() untuk sapaan.
-export function syncSessionFromServer() {
+export function syncSessionFromServer({ force = false } = {}) {
+  if (!force && lastSync && Date.now() - lastSync.at < SYNC_TTL_MS) {
+    const s = getSession();
+    const same =
+      (lastSync.user?.id && s?.id === lastSync.user.id) ||
+      (lastSync.user?.email && s?.email === lastSync.user.email);
+    if (same) return Promise.resolve({ status: "signed-in", user: lastSync.user });
+  }
   if (syncInFlight) return syncInFlight;
   syncInFlight = (async () => {
     try {
@@ -117,6 +136,7 @@ export function syncSessionFromServer() {
         }
       }
       if (res.status === 401) {
+        lastSync = null;
         clearSession();
         return { status: "guest", user: null };
       }
@@ -129,6 +149,15 @@ export function syncSessionFromServer() {
       if (user.role === "CUSTOMER" || user.role === "DRIVER") {
         setSessionFromUser(user);
       }
+      lastSync = { at: Date.now(), user };
+      // Bagikan hasil /auth/me ke cache apiFetch supaya halaman
+      // (mis. Profil) tidak mengambilnya ulang (performa 12 Des).
+      apiCacheSet("/auth/me", {
+        ok: true,
+        status: 200,
+        data: { user },
+        error: null,
+      });
       return { status: "signed-in", user };
     } catch {
       return { status: "unknown", user: null };

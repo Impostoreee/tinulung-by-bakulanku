@@ -1,56 +1,16 @@
-// Inti i18n Tinulung — murni, boleh diimpor client maupun server
-// (10 Des 2026). Menggabungkan kamus tiap area; area yang belum ada
-// dibuat subagen paralel (auth, home, order, dashboard, help).
-import { authDict } from "./auth";
-import { homeDict } from "./home";
-import { orderDict } from "./order";
-import { dashboardDict } from "./dashboard";
-import { helpDict } from "./help";
-import { commonDict } from "./common";
-import { tfoodDict } from "./tfood";
-import { tfoodShopDict } from "./tfood-shop";
-import { tfoodPagesDict } from "./tfood-pages";
-import { tdelivereHomeDict } from "./tdelivere-home";
-import { tdelivereDetailDict } from "./tdelivere-detail";
-import { tdelivereSummaryDict } from "./tdelivere-summary";
-import { tdelivereAppDict } from "./tdelivere-app";
-import { tbikeDict } from "./tbike";
+// Inti i18n Tinulung dua bahasa (server + pemakai yang memang
+// butuh dua bahasa). PERFORMA (12 Des 2026): komponen client
+// JANGAN mengimpor berkas ini — kamus English ikut terunduh.
+// Client pelanggan memakai FullLanguageProvider (kamus id statis
+// dari customer-id.js, kamus en dinamis dari customer-en.js);
+// teks lewat useLanguage().t. Berkas ini tetap untuk layout
+// server (label NAV) dan kompatibilitas.
+import { customerIdDict } from "./customer-id.js";
+import { customerEnDict } from "./customer-en.js";
 
-// Kamus gabungan per bahasa: kunci area ditimpa sesuai urutan impor
-// (common terakhir supaya kunci "common.*" selalu menang bila bentrok).
 export const dictionaries = {
-  id: {
-    ...authDict.id,
-    ...homeDict.id,
-    ...orderDict.id,
-    ...dashboardDict.id,
-    ...helpDict.id,
-    ...tfoodDict.id,
-    ...tfoodShopDict.id,
-    ...tfoodPagesDict.id,
-    ...tdelivereHomeDict.id,
-    ...tdelivereDetailDict.id,
-    ...tdelivereSummaryDict.id,
-    ...tdelivereAppDict.id,
-    ...tbikeDict.id,
-    ...commonDict.id,
-  },
-  en: {
-    ...authDict.en,
-    ...homeDict.en,
-    ...orderDict.en,
-    ...dashboardDict.en,
-    ...helpDict.en,
-    ...tfoodDict.en,
-    ...tfoodShopDict.en,
-    ...tfoodPagesDict.en,
-    ...tdelivereHomeDict.en,
-    ...tdelivereDetailDict.en,
-    ...tdelivereSummaryDict.en,
-    ...tdelivereAppDict.en,
-    ...tbikeDict.en,
-    ...commonDict.en,
-  },
+  id: customerIdDict,
+  en: customerEnDict,
 };
 
 // t(lang, key): terjemahan bahasa aktif; fallback ke 'id',

@@ -16,5 +16,13 @@ export const viewport = {
 };
 
 export default function TBikeLayout({ children }) {
-  return children;
+  // Peta layar pertama: preconnect MapLibre CDN + tile TomTom
+  // sejajar unduhan JS (performa 12 Des 2026).
+  return (
+    <>
+      <link rel="preconnect" href="https://cdn.jsdelivr.net" crossOrigin="anonymous" />
+      <link rel="preconnect" href="https://api.tomtom.com" crossOrigin="anonymous" />
+      {children}
+    </>
+  );
 }

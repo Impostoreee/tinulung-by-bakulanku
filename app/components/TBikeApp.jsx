@@ -13,7 +13,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLanguage } from "./LanguageProvider";
 import { useTheme } from "./ThemeProvider";
-import { t } from "../lib/i18n";
 import { getAccount, getSession, syncSessionFromServer } from "../lib/dashboard";
 import { apiFetch, customerHeaders } from "../lib/tinulung-api";
 import {
@@ -123,16 +122,16 @@ function VehicleArt({ kind, body, dark, xl = false }) {
 }
 
 export default function TBikeApp() {
-  const { lang } = useLanguage();
+  const { lang, t } = useLanguage();
   const { theme } = useTheme();
   const dark = theme === "dark";
   const router = useRouter();
   const searchParams = useSearchParams();
   const tt = useCallback((key, vars) => {
-    let s = t(lang, key);
+    let s = t(key);
     if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, String(v));
     return s;
-  }, [lang]);
+  }, [t]);
 
   const svcParam = searchParams.get("svc");
   const tabParam = searchParams.get("tab");
@@ -259,7 +258,7 @@ export default function TBikeApp() {
     }
     let cancelled = false;
     setPickupLocating(true);
-    locatePrecise(t(lang, "tbk.myLocation")).then((res) => {
+    locatePrecise(t("tbk.myLocation")).then((res) => {
       if (cancelled) return;
       setPickupLocating(false);
       if (!res?.place || pickupRef.current) return;

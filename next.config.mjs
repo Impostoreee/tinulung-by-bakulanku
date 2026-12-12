@@ -1,5 +1,13 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Optimasi gambar (performa 12 Des 2026): AVIF/WebP + ukuran
+  // perangkat HP saja (website khusus mobile) supaya next/image
+  // tidak membuat varian desktop besar yang tidak pernah dipakai.
+  images: {
+    formats: ["image/avif", "image/webp"],
+    deviceSizes: [320, 390, 430, 640, 750, 828],
+    imageSizes: [16, 32, 48, 64, 96, 128, 200, 256, 384],
+  },
   async headers() {
     // HTML halaman customer tidak boleh disajikan dari cache HTTP
     // Safari sesudah deploy (Andrea 12 Des 2026 15:31 WIB melihat
@@ -9,10 +17,22 @@ const nextConfig = {
     const noCacheHtml = [
       { key: "Cache-Control", value: "no-cache, must-revalidate" },
     ];
+    // Aset public (logo/ikon/font, performa 12 Des 2026): cache
+    // 1 hari + stale-while-revalidate seminggu. Nama berkas tidak
+    // ber-hash, jadi TIDAK immutable — logo yang diganti tetap
+    // menyusul lewat revalidasi latar. HTML tidak ikut aturan ini.
+    const publicAsset = [
+      {
+        key: "Cache-Control",
+        value: "public, max-age=86400, stale-while-revalidate=604800",
+      },
+    ];
     return [
       { source: "/t-bike", headers: noCacheHtml },
       { source: "/beranda", headers: noCacheHtml },
       { source: "/sw.js", headers: noCacheHtml },
+      { source: "/:file(.*\\.(?:png|jpg|jpeg|webp|avif|svg|ico))", headers: publicAsset },
+      { source: "/fonts/:file(.*)", headers: publicAsset },
     ];
   },
 };

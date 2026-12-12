@@ -185,7 +185,7 @@ export default function DashboardKeamanan() {
       phone: acc?.hp || "",
     });
     let cancelled = false;
-    fetchMySession().then((u) => {
+    fetchMySession(true).then((u) => { // keamanan: cek sesi segar, bukan cache
       if (cancelled || !u) return;
       setUser({
         name: u.name || acc?.name || s.name || "",

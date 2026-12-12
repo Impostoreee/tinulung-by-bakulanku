@@ -4,6 +4,12 @@
 // generateMetadata seperti app/kebijakan-privasi/page.jsx.
 import { getServerLang } from "../../lib/i18n/server";
 import { driverDict } from "../../lib/i18n/driver";
+// CSS chat order (ui-aktivitas), SOS (ui-trip), anti fake-order
+// (ui-fake-order) hanya untuk dashboard driver (performa
+// 12 Des 2026); urutan lama root dipertahankan.
+import "../../ui-aktivitas.css";
+import "../../ui-trip.css";
+import "../../ui-fake-order.css";
 
 export async function generateMetadata() {
   const lang = await getServerLang();

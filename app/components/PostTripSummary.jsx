@@ -544,7 +544,7 @@ export default function PostTripSummary({ order: o, rating, onRated, merchantRev
           </p>
           <p className="trip-points-note">{t("dash.posttrip.pointsNote")}</p>
         </div>
-        <img src="/tinulung-poin.png" alt="Poin Tinulung" width={40} height={40} className="trip-points-img" />
+        <img src="/tinulung-poin.png" alt="Poin Tinulung" width={40} height={40} className="trip-points-img" loading="lazy" decoding="async" />
       </div>
 
       {/* Detail perjalanan */}

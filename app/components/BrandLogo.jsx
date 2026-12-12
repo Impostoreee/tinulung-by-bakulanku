@@ -1,6 +1,6 @@
 import Image from "next/image";
 
-// Logo header Tinulung: wordmark HD (PNG transparan 1722x649) dengan
+// Logo header Tinulung: wordmark (PNG transparan 420x158, ukuran tampil ±110px) dengan
 // titik biru #1B9BFF yang sudah digambar ke dalam aset, tepat setelah
 // huruf "g" — jadi titik biru khas "Tinulung." tetap ada.
 // variant "light" (default): wordmark navy, gambar langsung, untuk
@@ -15,8 +15,9 @@ export default function BrandLogo({ variant = "light", priority = false }) {
     <Image
       src={dark ? "/tinulung-wordmark-white.png" : "/tinulung-wordmark.png"}
       alt="Tinulung by Bakulanku"
-      width={1722}
-      height={649}
+      width={420}
+      height={158}
+      sizes="120px"
       className="brand-img"
       priority={priority}
     />

@@ -1,56 +1,8 @@
-// Kamus umum — dipakai semua area (i18n Tinulung, 10 Des 2026).
-// Kunci datar ber-prefix "common.". JANGAN terjemahkan nama merek:
-// Tinulung, Bakulanku, T-Bike, T-Car, T-Delivere, T-Mart, T-Shop,
-// T-Food, Saldo Bakulanku, Poin Tinulung.
-export const commonDict = {
-  id: {
-    "common.loading": "Memuat…",
-    "common.back": "Kembali",
-    "common.cancel": "Batal",
-    "common.save": "Simpan",
-    "common.continue": "Lanjut",
-    "common.close": "Tutup",
-    "common.search": "Cari",
-    "common.language": "Bahasa",
-    "common.retry": "Coba lagi",
-    "common.error": "Terjadi kesalahan, coba lagi.",
-    "common.all": "Semua",
-    // Label navigasi (dipakai layout.jsx + AppShell.jsx).
-    "common.nav.home": "Beranda",
-    "common.nav.quickOrder": "Pesan Cepat",
-    "common.nav.services": "Layanan",
-    "common.nav.fareCalculator": "Kalkulator Tarif",
-    "common.nav.serviceArea": "Wilayah Layanan",
-    "common.nav.howToOrder": "Cara Pesan",
-    "common.nav.faq": "Tanya Jawab",
-    "common.nav.faqShort": "FAQ",
-    "common.nav.fares": "Tarif",
-    "common.nav.area": "Wilayah",
-    "common.nav.info": "Informasi",
-  },
-  en: {
-    "common.loading": "Loading…",
-    "common.back": "Back",
-    "common.cancel": "Cancel",
-    "common.save": "Save",
-    "common.continue": "Continue",
-    "common.close": "Close",
-    "common.search": "Search",
-    "common.language": "Language",
-    "common.retry": "Try again",
-    "common.error": "Something went wrong, please try again.",
-    "common.all": "All",
-    // Navigation labels (used by layout.jsx + AppShell.jsx).
-    "common.nav.home": "Home",
-    "common.nav.quickOrder": "Quick Order",
-    "common.nav.services": "Services",
-    "common.nav.fareCalculator": "Fare Calculator",
-    "common.nav.serviceArea": "Service Area",
-    "common.nav.howToOrder": "How to Order",
-    "common.nav.faq": "FAQ",
-    "common.nav.faqShort": "FAQ",
-    "common.nav.fares": "Fares",
-    "common.nav.area": "Area",
-    "common.nav.info": "Information",
-  },
-};
+// Kamus common dua bahasa — pembungkus kompatibilitas (performa
+// 12 Des 2026). Isi sebenarnya di common-id.js + common-en.js yang
+// dipisah per bahasa; impor berkas ini hanya untuk pemakai yang
+// memang butuh dua bahasa sekaligus (server / fallback area).
+import { commonId } from "./common-id.js";
+import { commonEn } from "./common-en.js";
+
+export const commonDict = { id: commonId, en: commonEn };

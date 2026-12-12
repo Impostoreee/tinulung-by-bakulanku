@@ -761,8 +761,12 @@ export default function DashboardAktivitas() {
   useEffect(() => {
     if (!hasActiveOrder || !fromApi) return undefined;
     let cancelled = false;
-    const timer = setInterval(async () => {
-      if (pollRunningRef.current) return;
+    // Polling jeda saat tab tersembunyi (performa 12 Des 2026):
+    // interval aktif tetap 10 detik, tapi tidak mengambil data
+    // selama document.hidden; begitu tab terlihat lagi langsung
+    // disegarkan sekali.
+    const poll = async () => {
+      if (document.hidden || pollRunningRef.current) return;
       pollRunningRef.current = true;
       try {
         const r = await apiFetch(`/rides/history?page=1&limit=${PAGE_SIZE}`, {
@@ -806,8 +810,15 @@ export default function DashboardAktivitas() {
       } finally {
         pollRunningRef.current = false;
       }
-    }, 10000);
-    return () => { cancelled = true; clearInterval(timer); };
+    };
+    const timer = setInterval(poll, 10000);
+    const onVisible = () => { if (!document.hidden) poll(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasActiveOrder, fromApi]);
 

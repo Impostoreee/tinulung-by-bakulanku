@@ -1,60 +1,8 @@
-// Kamus perangkai T-Delivere (sheet minta lokasi, draf, voucher,
-// keadaan rute/order) — Andrea 11 Des 2026 23:57 WIB.
-export const tdelivereAppDict = {
-  id: {
-    "tdvapp.friendTitle": "Minta lokasi dari temanmu",
-    "tdvapp.friendBody": "Fitur tautan minta lokasi belum tersedia di Tinulung. Minta temanmu membagikan lokasinya lewat chat, lalu cari alamatnya di kolom lokasi — atau pilih titiknya lewat peta.",
-    "tdvapp.friendCancel": "Tidak jadi",
-    "tdvapp.draftTitle": "Simpan pengiriman ini di draf?",
-    "tdvapp.draftBody": "Draf tersimpan di perangkat ini saja, jadi kamu bisa melanjutkannya nanti dari HP yang sama.",
-    "tdvapp.draftNo": "Gak usah",
-    "tdvapp.draftYes": "Simpan di draf",
-    "tdvapp.draftSaved": "Draf tersimpan di perangkat ini.",
-    "tdvapp.voucherTitle": "Voucher buat kamu",
-    "tdvapp.voucherChecking": "Memeriksa voucher…",
-    "tdvapp.voucherUse": "Pakai",
-    "tdvapp.voucherUsed": "Terpakai",
-    "tdvapp.voucherRemove": "Lepas voucher",
-    "tdvapp.voucherUnavailable": "Tidak tersedia sekarang",
-    "tdvapp.voucherSave": "Hemat",
-    "tdvapp.routeFailed": "Rute belum bisa dihitung. Periksa titik jemput dan tujuan, lalu coba lagi.",
-    "tdvapp.routeRetry": "Coba lagi",
-    "tdvapp.orderFailed": "Pesanan belum bisa dibuat. Coba lagi sebentar lagi.",
-    "tdvapp.dispatchFailed": "Pesananmu sudah dibuat, tapi pencarian driver belum jalan. Lihat di Aktivitas untuk melanjutkannya.",
-    "tdvapp.viewActivity": "Lihat Aktivitas",
-    "tdvapp.needSize": "Pilih ukuran & berat paket dulu ya.",
-    "tdvapp.needService": "Pilih layanan pengiriman dulu ya.",
-    "tdvapp.loading": "Memuat…",
-    "tdvapp.serviceSwitched": "{from} tidak muat untuk paket ini, diganti ke {to}.",
-    "tdvapp.serviceRestored": "Kembali ke {service} karena paketmu muat lagi.",
-    "tdvapp.saldoInsufficient": "Saldo tidak cukup untuk pesanan ini, cara bayar diganti ke Tunai.",
-  },
-  en: {
-    "tdvapp.friendTitle": "Ask a friend for their location",
-    "tdvapp.friendBody": "Location-request links aren't available in Tinulung yet. Ask your friend to share their location in chat, then search for the address — or pick the point on the map.",
-    "tdvapp.friendCancel": "Not now",
-    "tdvapp.draftTitle": "Save this delivery as a draft?",
-    "tdvapp.draftBody": "The draft is saved on this device only, so you can continue it later from the same phone.",
-    "tdvapp.draftNo": "No thanks",
-    "tdvapp.draftYes": "Save draft",
-    "tdvapp.draftSaved": "Draft saved on this device.",
-    "tdvapp.voucherTitle": "Vouchers for you",
-    "tdvapp.voucherChecking": "Checking vouchers…",
-    "tdvapp.voucherUse": "Use",
-    "tdvapp.voucherUsed": "Applied",
-    "tdvapp.voucherRemove": "Remove voucher",
-    "tdvapp.voucherUnavailable": "Not available now",
-    "tdvapp.voucherSave": "Save",
-    "tdvapp.routeFailed": "We couldn't calculate the route yet. Check the pickup and destination points, then try again.",
-    "tdvapp.routeRetry": "Try again",
-    "tdvapp.orderFailed": "We couldn't create the order yet. Please try again shortly.",
-    "tdvapp.dispatchFailed": "Your order was created, but driver search hasn't started. Continue from Activity.",
-    "tdvapp.viewActivity": "View Activity",
-    "tdvapp.needSize": "Please choose the parcel size & weight first.",
-    "tdvapp.needService": "Please choose a delivery service first.",
-    "tdvapp.loading": "Loading…",
-    "tdvapp.serviceSwitched": "{from} doesn't fit this parcel, switched to {to}.",
-    "tdvapp.serviceRestored": "Back to {service} since your parcel fits again.",
-    "tdvapp.saldoInsufficient": "Your balance isn't enough for this order, payment switched to Cash.",
-  },
-};
+// Kamus tdelivere-app dua bahasa — pembungkus kompatibilitas (performa
+// 12 Des 2026). Isi sebenarnya di tdelivere-app-id.js + tdelivere-app-en.js yang
+// dipisah per bahasa; impor berkas ini hanya untuk pemakai yang
+// memang butuh dua bahasa sekaligus (server / fallback area).
+import { tdelivereAppId } from "./tdelivere-app-id.js";
+import { tdelivereAppEn } from "./tdelivere-app-en.js";
+
+export const tdelivereAppDict = { id: tdelivereAppId, en: tdelivereAppEn };

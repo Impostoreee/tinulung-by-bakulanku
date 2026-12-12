@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { getDeviceSignals } from "../lib/device-signals";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import ServiceIcon from "./ServiceIcon";
 import { useLanguage } from "./LanguageProvider";
 import LanguageSheet from "./LanguageSheet";
@@ -357,7 +358,7 @@ function ArtPay() {
 
 function SlideArt({ art, alt }) {
   if (art === "hero") {
-    return <img src="/hero-banner.jpg" alt={alt} className="ao-art-img" />;
+    return <Image src="/hero-banner.jpg" alt={alt} width={800} height={450} sizes="(max-width: 600px) calc(100vw - 40px), 560px" quality={85} priority className="ao-art-img" />;
   }
   if (art === "transport") return <ArtTransport />;
   if (art === "shop") return <ArtShop />;
@@ -1167,9 +1168,13 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
             if (e.key === "Enter" || e.key === " ") dismissSplash();
           }}
         >
-          <img
+          <Image
             src="/tinulung-logo-lockup-white.png"
             alt="Tinulung by Bakulanku"
+            width={547}
+            height={640}
+            sizes="200px"
+            priority
             className="ao-splash-logo"
           />
         </div>
@@ -1243,7 +1248,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
               {msg}
             </p>
           )}
-          <img src="/tinulung-logo-lockup.png" alt="Tinulung by Bakulanku" className="ao-lockup" />
+          <Image src="/tinulung-logo-lockup.png" alt="Tinulung by Bakulanku" width={307} height={360} sizes="72px" className="ao-lockup" />
         </div>
       )}
       {stage === "phone" && (
@@ -1269,7 +1274,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
               </button>
             </span>
           </div>
-          <img src="/tinulung-logo-lockup.png" alt="Tinulung by Bakulanku" className="ao-lockup ao-phone-logo" />
+          <Image src="/tinulung-logo-lockup.png" alt="Tinulung by Bakulanku" width={307} height={360} sizes="72px" loading="eager" className="ao-lockup ao-phone-logo" />
           {!phoneSent ? (
             <>
               <h1 className="ao-phone-title">{t("auth.phone.title")}</h1>
@@ -1391,7 +1396,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
       <button type="button" className="ao-form-back" aria-label={t("auth.common.backToWelcome")} onClick={() => { say(""); setStage("welcome"); }}>
         <ServiceIcon name="back" size={22} />
       </button>
-      <img src="/tinulung-logo-hd.png" alt="Tinulung" className="ao-form-logo" />
+      <Image src="/tinulung-logo-hd.png" alt="Tinulung" width={256} height={256} sizes="68px" loading="eager" className="ao-form-logo" />
       <h1>{isLogin ? t("auth.form.loginTitle") : t("auth.form.signupTitle")}</h1>
       <p className="lead">
         {isLogin

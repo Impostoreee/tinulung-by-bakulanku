@@ -33,12 +33,29 @@ function readStoredLang() {
   return "id";
 }
 
-// translate(lang, key) opsional: FullLanguageProvider menyuntikkan
-// penerjemah kamus lengkap; tanpa itu t() memakai kamus kecil di atas
-// (fallback 'id', lalu key itu sendiri — sama seperti lib/i18n).
-export function LanguageProvider({ translate = null, children }) {
+// translate(lang, key) opsional: penerjemah kamus lengkap.
+// idDict + loadEn (performa 12 Des 2026): FullLanguageProvider
+// menyuntikkan kamus Indonesia statis dan pemuat dinamis kamus
+// English — kamus English hanya diunduh bila bahasa English
+// aktif/dipilih, selama belum termuat t() memakai teks Indonesia
+// (sama seperti kilas awal sebelumnya saat server me-render 'id').
+// Tanpa keduanya t() memakai kamus kecil di atas (fallback 'id',
+// lalu key itu sendiri — sama seperti lib/i18n).
+export function LanguageProvider({ translate = null, idDict = null, loadEn = null, children }) {
   const router = useRouter();
   const [lang, setLangState] = useState("id");
+  const [enDict, setEnDict] = useState(null);
+
+  // Muat kamus English sekali saja saat bahasa English aktif
+  // (pilihan tersimpan atau baru dipilih di sheet bahasa).
+  useEffect(() => {
+    if (lang !== "en" || enDict || !loadEn) return undefined;
+    let cancelled = false;
+    loadEn()
+      .then((dict) => { if (!cancelled && dict) setEnDict(dict); })
+      .catch(() => { /* gagal muat: teks Indonesia tetap tampil */ });
+    return () => { cancelled = true; };
+  }, [lang, enDict, loadEn]);
 
   // Saat mount: localStorage dulu, bila kosong baca cookie,
   // bila kosong tetap 'id'. (Server selalu me-render 'id';
@@ -68,12 +85,17 @@ export function LanguageProvider({ translate = null, children }) {
   const t = useCallback(
     (key) => {
       if (translate) return translate(lang, key);
+      if (idDict) {
+        if (lang === "en" && enDict && enDict[key] !== undefined) return enDict[key];
+        if (idDict[key] !== undefined) return idDict[key];
+        return key;
+      }
       const dict = driverSharedDict[lang] || driverSharedDict.id;
       if (dict && dict[key] !== undefined) return dict[key];
       if (driverSharedDict.id[key] !== undefined) return driverSharedDict.id[key];
       return key;
     },
-    [lang, translate]
+    [lang, translate, idDict, enDict]
   );
 
   return (

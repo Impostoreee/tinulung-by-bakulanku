@@ -88,10 +88,15 @@ export default function OrderMapPanel({
       }
     }
     load();
-    const timer = setInterval(load, 20000);
+    // Jeda saat tab tersembunyi (performa 12 Des 2026); interval
+    // aktif tetap 20 detik, terlihat lagi langsung dimuat ulang.
+    const timer = setInterval(() => { if (!document.hidden) load(); }, 20000);
+    const onVisible = () => { if (!document.hidden) load(); };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [pickupPlace && pickupPlace.lat, pickupPlace && pickupPlace.lon]);
 

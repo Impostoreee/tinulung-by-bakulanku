@@ -1,16 +1,11 @@
 import "./globals.css";
 import "./features.css"; // Blok Promo & Bantuan (dulu di globals.css) — dipisah 10 Des 2026 karena globals.css melewati batas argumen CLI skrip deploy (~96 KB/file).
 import "./ui-reference.css"; // Pola komponen referensi UI untuk semua halaman customer (Andrea 11 Des 2026).
-import "./ui-beranda.css";
-import "./ui-aktivitas.css";
-import "./ui-profil.css";
-import "./ui-wizard.css";
-import "./ui-auth.css";
-import "./ui-trip.css";
-import "./ui-fake-order.css"; // Anti fake-order: peringatan + laporan driver.
-// CSS per segmen (performa 12 Des 2026): ui-merchant, ui-tfood*,
-// ui-tdelivere*, ui-tbike, ui-dompet, ui-promo diimpor layout
-// segmennya masing-masing — portal driver tidak mengunduhnya.
+// CSS per segmen (performa 12 Des 2026): ui-beranda, ui-aktivitas,
+// ui-profil, ui-wizard, ui-auth, ui-trip, ui-fake-order, ui-merchant,
+// ui-tfood*, ui-tdelivere*, ui-tbike, ui-dompet, ui-promo diimpor
+// layout segmen rute yang memakainya saja (urutan cascade lama
+// dipertahankan di tiap segmen) — rute lain tidak mengunduhnya.
 import { headers } from "next/headers";
 import AppShell from "./components/AppShell";
 import { getServerLang, getServerTheme } from "./lib/i18n/server";

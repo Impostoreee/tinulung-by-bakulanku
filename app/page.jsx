@@ -1,6 +1,7 @@
 import { headers, cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import DashboardAuth from "./components/DashboardAuth";
+import "./ui-auth.css"; // Layar sambutan DashboardAuth (performa 12 Des 2026: CSS auth per segmen).
 
 // Halaman awal Tinulung (keputusan Andrea 11 Des 2026 22:23 WIB):
 // menekan link tinulung.web.id diarahkan ke halaman awal/sambutan
