@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import TomTomMap from "./TomTomMap";
 import { apiFetch, customerHeaders } from "../lib/tinulung-api";
 import { useLanguage } from "./LanguageProvider";
@@ -131,7 +131,12 @@ export default function SearchingDriverScreen({
     }
     setConnLost(false);
     const o = r.data.order;
-    setOrder(o);
+    // Server tidak mengirim cancelled_by_me: pertahankan penanda
+    // batal sendiri supaya teks tidak berubah jadi "belum ada
+    // driver" sesudah polling berikutnya.
+    setOrder((prev) => (prev?.cancelled_by_me && !o.cancelled_by_me
+      ? { ...o, cancelled_by_me: true } : o));
+    if (["CANCELLED", "EXPIRED", "REJECTED"].includes(o.status)) doneRef.current = true;
     if (["ASSIGNED", "ARRIVED", "IN_TRIP", "COMPLETED"].includes(o.status)) {
       doneRef.current = true;
       onAssigned?.(o);
@@ -146,8 +151,13 @@ export default function SearchingDriverScreen({
     return () => clearInterval(timer);
   }, [poll]);
 
+  // Teks status berganti tiap 6 detik, tapi TIDAK di tengah
+  // seretan sheet (video 20:22 WIB: teks lama+baru bertumpuk).
+  const draggingRef = useRef(false);
   useEffect(() => {
-    const timer = setInterval(() => setPhase((p) => (p + 1) % 2), 6000);
+    const timer = setInterval(() => {
+      if (!draggingRef.current) setPhase((p) => (p + 1) % 2);
+    }, 6000);
     return () => clearInterval(timer);
   }, []);
 
@@ -175,13 +185,17 @@ export default function SearchingDriverScreen({
   // sheet tidak berhenti melayang di tengah (bug video 20:15 WIB:
   // transform lama memakai delta mentah menggantikan offset peek).
   function onPointerDown(e) {
+    // Ketukan tombol (Batalkan booking dll.) tidak pernah memulai
+    // seretan/pointer-capture sheet — klik Safari tidak tertelan
+    // gesture sheet (Andrea 20:24 WIB: tombol mati di sentuh).
     if (e.target.closest("button")) return;
+    draggingRef.current = true;
     dragRef.current = {
       startY: e.clientY,
       base: expanded ? 0 : peekOffset,
       moved: false,
     };
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* pointer sudah lepas (Safari) */ }
   }
   function onPointerMove(e) {
     const d = dragRef.current;
@@ -191,6 +205,7 @@ export default function SearchingDriverScreen({
     setDragOffset(Math.max(0, Math.min(peekOffset, d.base + dy)));
   }
   function onPointerUp() {
+    draggingRef.current = false;
     const d = dragRef.current;
     dragRef.current = null;
     if (!d) return;
@@ -222,23 +237,24 @@ export default function SearchingDriverScreen({
         ? t("tbk.searchSub1")
         : t("tbk.searchSub2");
 
+  const pickupPoint = useMemo(
+    () => (pickup ? { lat: pickup.lat, lon: pickup.lng, label: pickup.label } : null),
+    [pickup?.lat, pickup?.lng, pickup?.label],
+  );
+
   return (
     <div className={`srch-app${dark ? " srch-dark" : ""}`}>
       <div className="srch-map">
         <TomTomMap
-          pickup={pickup ? { lat: pickup.lat, lon: pickup.lng, label: pickup.label } : null}
+          pickup={pickupPoint}
           dest={null}
           route={null}
           height="100%" dark={dark} hideControls oneFingerPan pinStyle="preview"
-          initialCenter={pickup ? { lat: pickup.lat, lon: pickup.lng } : null}
+          initialCenter={pickupPoint}
           initialZoom={15}
           centerOnce
+          pulsePoint={!ended ? pickupPoint : null}
         />
-        {!ended && (
-          <div className="srch-pulse" aria-hidden="true">
-            <span /><span /><span />
-          </div>
-        )}
       </div>
 
       <div className="srch-top">
@@ -275,6 +291,7 @@ export default function SearchingDriverScreen({
           transition: dragOffset != null ? "none" : "bottom .22s ease",
         }}
         aria-label={t("common.back")}
+        onPointerDown={(e) => e.stopPropagation()}
         onClick={() => onGoHome?.()}
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -305,7 +322,7 @@ export default function SearchingDriverScreen({
           <span className="srch-handle" aria-hidden="true" />
           <span className="srch-status-card">
             <VehicleArt kind={vehicleKind} />
-            <span className="srch-status-text">
+            <span className="srch-status-text" key={`${title}|${sub}`}>
               <strong>{title}</strong>
               <small>{sub}</small>
             </span>
@@ -361,6 +378,7 @@ export default function SearchingDriverScreen({
             <button
               type="button"
               className="srch-cancel-btn"
+              onPointerDown={(e) => e.stopPropagation()}
               onClick={() => { setCancelError(""); setConfirmCancel(true); }}
             >
               {t("tbk.searchCancelBooking")}

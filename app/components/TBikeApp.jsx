@@ -313,27 +313,44 @@ export default function TBikeApp() {
     return () => { cancelled = true; };
   }, [authed]);
 
+  // Kunci pasangan jemput-tujuan dibulatkan 4 desimal (~11 m):
+  // jitter GPS/render tidak memicu hitung ulang rute+fare-quote.
+  // Rute+quote hanya SEKALI per pasangan stabil (video 20:22 WIB:
+  // rute dihitung ulang terus, jarak 36,9 -> 36,5 km, harga
+  // berkedip skeleton, kamera zoom jemput<->rute bergantian).
   const pointsKey = useMemo(() => {
     if (!pickup || !destination) return "";
-    return [pickup, ...stops, destination].map((p) => `${p.lat},${p.lng}`).join(":");
+    return [pickup, ...stops, destination]
+      .map((p) => `${Number(p.lat).toFixed(4)},${Number(p.lng).toFixed(4)}`).join(":");
   }, [pickup, destination, stops]);
+  const loadedKeyRef = useRef("");
+  const loadingKeyRef = useRef("");
+  const hasRouteRef = useRef(false);
 
-  const loadRouteAndQuotes = useCallback(async () => {
-    if (!pickup || !destination) return;
+  const loadRouteAndQuotes = useCallback(async (force = false) => {
+    if (!pickup || !destination || !pointsKey) return;
+    if (!force && (loadedKeyRef.current === pointsKey || loadingKeyRef.current === pointsKey)) return;
+    loadingKeyRef.current = pointsKey;
     const seq = ++routeSeq.current;
-    setRouteState("loading");
-    setQuotesState("loading");
-    setRoute(null);
-    setQuotes({});
-    setFares({});
+    // Harga/jarak yang sudah ada TIDAK dikosongkan: tidak ada
+    // kedipan skeleton selagi hitung ulang di latar.
+    if (!hasRouteRef.current) {
+      setRouteState("loading");
+      setQuotesState("loading");
+    }
     const points = [pickup, ...stops, destination].map((p) => ({ lat: p.lat, lon: p.lng }));
     const r = await routeVia(points).catch(() => null);
     if (routeSeq.current !== seq) return;
+    loadingKeyRef.current = "";
     if (!r) {
-      setRouteState("error");
-      setQuotesState("error");
+      if (!hasRouteRef.current) {
+        setRouteState("error");
+        setQuotesState("error");
+      }
       return;
     }
+    hasRouteRef.current = true;
+    loadedKeyRef.current = pointsKey;
     setRoute({ distanceKm: r.km, durationMin: r.minutes, geometry: r.geometry });
     setRouteState("ok");
     try {
@@ -344,14 +361,17 @@ export default function TBikeApp() {
       setQuotesState("ok");
     } catch {
       if (routeSeq.current !== seq) return;
-      setQuotesState("error");
+      if (!hasRouteRef.current) setQuotesState("error");
     }
-  }, [pickup, destination, stops]);
+  }, [pickup, destination, stops, pointsKey]);
 
   useEffect(() => {
     if (pointsKey) loadRouteAndQuotes();
     else {
       routeSeq.current += 1;
+      loadedKeyRef.current = "";
+      loadingKeyRef.current = "";
+      hasRouteRef.current = false;
       setRoute(null);
       setRouteState("idle");
       setQuotes({});
@@ -593,16 +613,24 @@ export default function TBikeApp() {
   }
 
   function onTarget() {
-    // Akuratkan GPS + reset peta ke rute (pratinjau).
+    // Tombol target = kamera kembali ke seluruh rute SEKALI.
+    // GPS diperbarui diam-diam hanya bila benar-benar berpindah
+    // >75 m dari titik jemput sekarang; jitter GPS tidak mengubah
+    // jemput, tidak menghitung ulang rute, dan tidak ada flyTo
+    // jemput yang bergantian zoom dengan fit rute (20:22 WIB).
     setRefitNonce(Date.now());
     locatePrecise(tt("tbk.myLocation")).then((res) => {
       if (!res?.place) return;
       savePrecisePickup(res.place, res.accuracy);
+      const cur = pickupRef.current;
+      if (cur && distanceMeters(
+        { lat: cur.lat, lon: cur.lng },
+        { lat: res.place.lat, lon: res.place.lon },
+      ) <= 75) return;
       setPickup({
         address: res.place.label || "", label: res.place.short || res.place.label || "",
         lat: res.place.lat, lng: res.place.lon, mine: true, accuracy: res.accuracy,
       });
-      setFocusPoint({ lat: res.place.lat, lon: res.place.lon, nonce: Date.now() });
     }).catch(() => {});
   }
 
@@ -653,7 +681,10 @@ export default function TBikeApp() {
           onEdit={() => { setSearchMode("pickup"); setScreen("search"); }}
           onNote={() => showNotice(tt("tbk.noteUnavailable"))}
           onConfirm={(p) => {
-            setPickup(p);
+            const sameSpot = pickup
+              && Number(pickup.lat).toFixed(4) === Number(p.lat).toFixed(4)
+              && Number(pickup.lng).toFixed(4) === Number(p.lng).toFixed(4);
+            if (!sameSpot) setPickup(p);
             rememberPlace(p);
             if (destination) goService();
             else { setSearchMode("dest"); setScreen("search"); }
@@ -691,7 +722,7 @@ export default function TBikeApp() {
           onSchedule={() => setSheet("schedule")}
           onRemoveSchedule={() => setScheduledAt(null)}
           onMore={() => showNotice(tt("tbk.moreOptions"))}
-          onRetry={loadRouteAndQuotes}
+          onRetry={() => loadRouteAndQuotes(true)}
           onSubmit={onSubmit}
           onViewActivity={() => router.push("/dashboard/aktivitas")}
         />
@@ -853,8 +884,14 @@ function HomeScreen({ tt, lang, dark, tab, firstName, greetKey, hour, pickup, pi
   }
   function onTouchEnd() {
     if (!scrollRef.current) return;
-    scrollRef.current.classList.remove("pulling");
-    scrollRef.current.style.setProperty("--pull", "0px");
+    const el = scrollRef.current;
+    const wasPulling = el.classList.contains("pulling");
+    el.classList.remove("pulling");
+    if (wasPulling) {
+      el.classList.add("pull-settle");
+      setTimeout(() => el.classList.remove("pull-settle"), 480);
+    }
+    el.style.setProperty("--pull", "0px");
     pullRef.current.startY = null;
   }
 
@@ -1499,7 +1536,7 @@ function ServiceScreen(props) {
 
   const priceRow = (svc) => {
     const p = priceFor(svc.id);
-    if (quotesState === "loading" || routeState === "loading") {
+    if (!p && (quotesState === "loading" || routeState === "loading")) {
       return <span className="tbk-price" role="status" aria-label={tt("tbk.calculating")}><span className="tbk-price-skel" /></span>;
     }
     if (!p) return <span className="tbk-price">—</span>;
@@ -1536,25 +1573,42 @@ function ServiceScreen(props) {
     ? (walletBalance != null ? tt("tbk.saldoHint", { balance: formatRupiah(walletBalance) }) : tt("tbk.saldoUnknown"))
     : displayMethod === "QRIS" ? tt("tbk.qrisFooterSub") : tt("tbk.cashFooterSub");
 
+  const mapPickup = useMemo(
+    () => (pickup ? { lat: pickup.lat, lon: pickup.lng, label: pickup.label } : null),
+    [pickup?.lat, pickup?.lng, pickup?.label],
+  );
+  const mapDest = useMemo(
+    () => (destination ? { lat: destination.lat, lon: destination.lng, label: destination.label } : null),
+    [destination?.lat, destination?.lng, destination?.label],
+  );
+  const mapAccuracy = useMemo(
+    () => (pickup?.mine && pickup.accuracy
+      ? { lat: pickup.lat, lon: pickup.lng, radiusM: pickup.accuracy } : null),
+    [pickup?.mine, pickup?.accuracy, pickup?.lat, pickup?.lng],
+  );
+  const mapFitPadding = useMemo(() => {
+    const viewH = typeof window !== "undefined"
+      ? (window.visualViewport?.height || window.innerHeight) : 800;
+    const bottom = footerH + midVisibleH + 57;
+    const top = Math.max(84, Math.min(sheetTop + 58, viewH - bottom - 60));
+    return { top, bottom, left: 54, right: 62 };
+  }, [footerH, midVisibleH, sheetTop]);
+  // Kunci kamera = pasangan jemput-tujuan stabil, BUKAN jarak rute.
+  const mapCameraKey = mapPickup && mapDest
+    ? `${mapPickup.lat.toFixed(4)},${mapPickup.lon.toFixed(4)}>${mapDest.lat.toFixed(4)},${mapDest.lon.toFixed(4)}`
+    : "none";
+
   return (
     <div className="tbk-service">
       <div className="tbk-map-full">
         <TomTomMap
-          pickup={pickup ? { lat: pickup.lat, lon: pickup.lng, label: pickup.label } : null}
-          dest={destination ? { lat: destination.lat, lon: destination.lng, label: destination.label } : null}
+          pickup={mapPickup}
+          dest={mapDest}
           route={route?.geometry || null}
           height="100%" dark={dark} hideControls oneFingerPan preserveCamera pinStyle="preview"
-          cameraKey={route ? `${route.distanceKm}` : "none"}
-          fitPadding={(() => {
-            const viewH = typeof window !== "undefined"
-              ? (window.visualViewport?.height || window.innerHeight) : 800;
-            // Pin tujuan utuh di area peta terlihat di atas sheet
-            // TENGAH: padding bawah = footer + sheet tengah penuh.
-            const bottom = footerH + midVisibleH + 57;
-            const top = Math.max(84, Math.min(sheetTop + 58, viewH - bottom - 60));
-            return { top, bottom, left: 54, right: 62 };
-          })()}
-          accuracyCircle={pickup?.mine && pickup.accuracy ? { lat: pickup.lat, lon: pickup.lng, radiusM: pickup.accuracy } : null}
+          cameraKey={mapCameraKey}
+          fitPadding={mapFitPadding}
+          accuracyCircle={mapAccuracy}
           focusPoint={focusPoint}
           refitNonce={refitNonce || null}
         />

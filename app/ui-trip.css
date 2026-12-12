@@ -151,12 +151,15 @@ html[data-theme="dark"] .bottomnav a.active {
     display: block;
     position: fixed; left: 0; right: 0; bottom: 0;
     z-index: 1190;
-    height: calc(7rem + env(safe-area-inset-bottom));
+    height: calc(6rem + env(safe-area-inset-bottom));
     pointer-events: none;
+    /* Pekat hampir penuh hanya dengan pudar 14px di tepi atas:
+       gradasi semi-transparan panjang membuat kartu/teks yang
+       menggulir di belakangnya terlihat dobel berbayang di
+       Safari (video Andrea 20:22 WIB). */
     background: linear-gradient(to bottom,
       transparent 0,
-      color-mix(in srgb, var(--bg) 72%, transparent) 30%,
-      var(--bg) 56%);
+      var(--bg) 14px);
     /* Tanpa backdrop-filter/mask: di Safari iOS lapisan blur di
        atas konten yang digulir meninggalkan bayangan dobel
        (video Andrea 12 Des 15:17 WIB, Beranda berbayang).

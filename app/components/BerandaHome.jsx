@@ -1,11 +1,11 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import AddressInput from "./AddressInput";
 import ServiceIcon, { PastelServiceIcon } from "./ServiceIcon";
 import { fetchSavedPlaces } from "./savedPlaces";
-import { getSession, getAccount, getBalance } from "../lib/dashboard";
+import { getSession, getAccount, getBalance, setBalance as cacheBalance, syncSessionFromServer } from "../lib/dashboard";
 import { useLanguage } from "./LanguageProvider";
 import { apiFetch, customerHeaders } from "../lib/tinulung-api";
 import { rupiah } from "../lib/services-public";
@@ -17,6 +17,7 @@ import {
   reverseGeocode,
   distanceMeters,
   savePrecisePickup,
+  readPrecisePickup,
 } from "../lib/tomtom";
 
 // Label "ongkir mulai" kartu merchant: total fare-quote server
@@ -131,13 +132,40 @@ export default function BerandaHome() {
   const foodFrom = foodQuote?.available ? foodQuote.total : null;
   const [firstName, setFirstName] = useState("");
   const [greetingKey, setGreetingKey] = useState("home.greetMorning");
-  useEffect(() => {
-    const name = getAccount()?.name || getSession()?.name || "";
-    setFirstName(String(name).trim().split(/\s+/)[0] || "");
+  // Sesi belum pasti: sapaan skeleton, BUKAN sapaan tamu yang lalu
+  // berubah jadi nama (video 20:22 WIB). Cache tampilan dibaca di
+  // useLayoutEffect (sebelum paint pertama sesudah hidrasi)
+  // sehingga pengguna masuk langsung melihat namanya sendiri;
+  // cache kosong tapi cookie sah -> tunggu sinkronisasi server
+  // (berbagi permintaan dengan AppShell) sebelum memutuskan tamu.
+  const [sessionKnown, setSessionKnown] = useState(false);
+  useLayoutEffect(() => {
     const h = new Date().getHours();
     setGreetingKey(
       h < 4 ? "home.greetNight" : h < 11 ? "home.greetMorning" : h < 15 ? "home.greetAfternoon" : h < 19 ? "home.greetEvening" : "home.greetNight"
     );
+    const readName = () => {
+      const name = getAccount()?.name || getSession()?.name || "";
+      const first = String(name).trim().split(/\s+/)[0] || "";
+      if (first) setFirstName(first);
+      return first;
+    };
+    if (readName() || getSession()) {
+      setSessionKnown(true);
+      return undefined;
+    }
+    let cancelled = false;
+    syncSessionFromServer().then(() => {
+      if (cancelled) return;
+      readName();
+      setSessionKnown(true);
+    }).catch(() => { if (!cancelled) setSessionKnown(true); });
+    const onChanged = () => { if (readName()) setSessionKnown(true); };
+    window.addEventListener("tinulung-session-changed", onChanged);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("tinulung-session-changed", onChanged);
+    };
   }, []);
 
   // --- Lokasi header: nama jalan ASLI perangkat (Andrea 11 Des
@@ -161,8 +189,22 @@ export default function BerandaHome() {
   // Keadaan jujur: "locating" -> "Mencari lokasi…"; izin belum
   // diminta/ditolak/GPS gagal -> "Lokasi saya", ketuk = coba
   // lagi. Nama jalan tidak pernah dikarang. ---
-  const [locState, setLocState] = useState("locating"); // locating|ok|idle|error
+  const [locState, setLocState] = useState("idle"); // locating|ok|idle|error
   const [locationLabel, setLocationLabel] = useState("");
+  // Label jalan terakhir dari cache titik presisi tampil sejak
+  // paint pertama; tanpa cache tampil "Lokasi saya" yang stabil
+  // — tidak ada teks "Mencari lokasi…" yang berubah-ubah.
+  useLayoutEffect(() => {
+    const cached = readPrecisePickup(24 * 60 * 60 * 1000);
+    const label = cached?.street || (cached?.geocoded ? cached.short : "");
+    if (label) {
+      hasLabelRef.current = true;
+      setLocationLabel(label);
+      setLocState("ok");
+      if (Number.isFinite(Number(cached.accuracy))) setLocAccuracy(Number(cached.accuracy));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [locAccuracy, setLocAccuracy] = useState(null);
   const stopWatchRef = useRef(null);
   const lastGeocodeRef = useRef(null); // {lat, lon, ts}
@@ -287,7 +329,9 @@ export default function BerandaHome() {
       } catch {}
       if (cancelled || !mountedRef.current) return;
       if (state === "prompt" || state === "denied") {
-        setLocState(state === "denied" ? "error" : "idle");
+        // Label jalan dari cache tetap tampil; status izin tidak
+        // menurunkannya jadi "Lokasi saya".
+        if (!hasLabelRef.current) setLocState(state === "denied" ? "error" : "idle");
         return;
       }
       refreshLocation();
@@ -408,24 +452,60 @@ export default function BerandaHome() {
   const [loggedIn, setLoggedIn] = useState(false);
   const [balance, setBalance] = useState(0);
   const [synced, setSynced] = useState(false);
+  const [walletSettled, setWalletSettled] = useState(false);
+  const [walletNonce, setWalletNonce] = useState(0);
   // null = poin belum termuat/gagal -> jangan tampilkan angka.
   const [points, setPoints] = useState(null);
+  // Saldo + poin tersimpan tampil sejak paint pertama (bukan
+  // "Memuat saldo…" ±3 detik); angka server memperbarui diam-diam.
+  useLayoutEffect(() => {
+    if (!getSession()) return;
+    setLoggedIn(true);
+    setBalance(getBalance());
+    setWalletLoading(false);
+    try {
+      const cachedPoints = Number(localStorage.getItem("tinulung-points"));
+      if (Number.isFinite(cachedPoints) && cachedPoints >= 0
+        && localStorage.getItem("tinulung-points") != null) {
+        setPoints(cachedPoints);
+      }
+    } catch { /* abaikan */ }
+  }, []);
   useEffect(() => {
     if (!getSession()) {
-      setWalletLoading(false);
-      setLoggedIn(false);
-      return;
+      // Cache kosong belum tentu tamu (cookie sah): tunggu
+      // sinkronisasi sesi bersama sebelum menampilkan ajakan masuk.
+      let cancelledGuest = false;
+      syncSessionFromServer().then(() => {
+        if (cancelledGuest) return;
+        if (!getSession()) {
+          setWalletLoading(false);
+          setLoggedIn(false);
+        } else {
+          // Sesi server sah, cache baru terisi: jalankan ulang
+          // efek dompet untuk mengambil saldo/poin asli.
+          setLoggedIn(true);
+          setBalance(getBalance());
+          setWalletLoading(false);
+          setWalletNonce(1);
+        }
+      }).catch(() => {
+        if (!cancelledGuest) { setWalletLoading(false); setLoggedIn(false); }
+      });
+      return () => { cancelledGuest = true; };
     }
     setLoggedIn(true);
     let cancelled = false;
     apiFetch("/wallet", { headers: customerHeaders() }).then((r) => {
       if (cancelled) return;
       setWalletLoading(false);
+      setWalletSettled(true);
       if (r.ok) {
         const d = r.data || {};
         const v = d.balance ?? d.saldo;
         if (typeof v === "number" && v >= 0) {
           setBalance(v);
+          cacheBalance(v);
           setSynced(true);
           return;
         }
@@ -437,12 +517,14 @@ export default function BerandaHome() {
       if (cancelled) return;
       if (r.ok && typeof r.data?.points_balance === "number") {
         setPoints(r.data.points_balance);
+        try { localStorage.setItem("tinulung-points", String(r.data.points_balance)); } catch { /* abaikan */ }
       }
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [walletNonce]);
 
   // --- Jelajahi T-Food: hanya merchant aktif dari API publik ---
   const [merchants, setMerchants] = useState([]);
@@ -511,19 +593,19 @@ export default function BerandaHome() {
             <p className="hb-greet">
               {firstName
                 ? t(greetingKey).replace("{name}", firstName)
-                : t("home.greetGuest")}
+                : sessionKnown
+                  ? t("home.greetGuest")
+                  : <span className="hb-skel hb-skel--greet" aria-hidden="true" />}
             </p>
             <button type="button" className="hb-location" onClick={onLocationTap} aria-label={t("home.locationAria")}>
               <ServiceIcon name="pin" size={16} />
               <span className="hb-location-label">
-                {locState === "locating"
-                  ? t("home.locating")
-                  : locState === "ok"
-                    ? locationLabel +
-                      (locAccuracy > 100
-                        ? ` · ±${Math.round(locAccuracy)} m`
-                        : "")
-                    : t("home.locationMine")}
+                {locState === "ok" && locationLabel
+                  ? locationLabel +
+                    (locAccuracy > 100
+                      ? ` · ±${Math.round(locAccuracy)} m`
+                      : "")
+                  : t("home.locationMine")}
               </span>
               <ServiceIcon name="chevron" size={14} />
             </button>
@@ -565,7 +647,9 @@ export default function BerandaHome() {
               <ServiceIcon name="wallet" size={18} /> {t("home.walletTitle")}
             </p>
             {walletLoading && (
-              <p className="hb-wallet2-balance hb-wallet2-balance--text">{t("home.walletLoading")}</p>
+              <p className="hb-wallet2-balance" role="status" aria-label={t("home.walletLoading")}>
+                <span className="hb-skel hb-skel--balance" aria-hidden="true" />
+              </p>
             )}
             {!walletLoading && !loggedIn && (
               <>
@@ -578,7 +662,7 @@ export default function BerandaHome() {
             {!walletLoading && loggedIn && (
               <>
                 <p className="hb-wallet2-balance">{rupiah(balance)}</p>
-                {!synced && <p className="hb-wallet2-note">{t("home.walletNotSynced")}</p>}
+                {walletSettled && !synced && <p className="hb-wallet2-note">{t("home.walletNotSynced")}</p>}
               </>
             )}
           </div>
@@ -644,6 +728,17 @@ export default function BerandaHome() {
 
       {/* 5. Akses Cepat — alamat tersimpan + tujuan terakhir asli;
           tamu tidak melihat bagian ini. */}
+      {loggedIn && !quickSettled && (
+        <section className="hb-quick" aria-hidden="true">
+          <div className="ui-section-head">
+            <h2 className="ui-section-title">{t("home.quickTitle")}</h2>
+          </div>
+          <div className="ui-card ui-card--flush hb-quick-card hb-quick-skel">
+            <span className="hb-skel hb-skel--row" />
+            <span className="hb-skel hb-skel--row" />
+          </div>
+        </section>
+      )}
       {loggedIn && quickSettled && (
         <section className="hb-quick" aria-label={t("home.quickTitle")}>
           <div className="ui-section-head">

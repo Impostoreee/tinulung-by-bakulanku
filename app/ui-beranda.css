@@ -163,3 +163,16 @@
     padding-top: calc(1rem + env(safe-area-inset-top, 0px));
   }
 }
+
+/* Skeleton Beranda (video 20:22 WIB): sapaan/saldo/Akses Cepat
+   memakai ruang tetap selagi sesi/data belum pasti — tidak ada
+   teks tamu/"Memuat saldo…" yang berubah-ubah dan tidak ada
+   lompatan tata letak saat data asli tiba. */
+.hb-skel {
+  display: inline-block; border-radius: 8px; vertical-align: middle;
+  background: rgba(127, 152, 190, .28);
+}
+.hb-skel--greet { width: 168px; height: 20px; background: rgba(255, 255, 255, .35); }
+.hb-skel--balance { width: 118px; height: 26px; }
+.hb-quick-skel { padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+.hb-skel--row { display: block; width: 72%; height: 28px; }

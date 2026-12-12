@@ -125,7 +125,7 @@ function accuracyCircleCoords(lat, lon, radiusM) {
 // cameraKey berubah (mis. status trip) — polling posisi driver yang
 // menggambar ulang marker tidak me-reset zoom/geser manual. Tanpa
 // preserveCamera perilaku lama tidak berubah (wizard pemesanan).
-export default function TomTomMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick, fitPadding = 40, onlineDrivers = [], accuracyCircle = null, focusPoint = null, preserveCamera = false, cameraKey = null, oneFingerPan = false, hideControls = false, onMoveEnd = null, refitNonce = null, centerOnce = false, initialCenter = null, initialZoom = null, pinStyle = null, selfLocation = null }) {
+export default function TomTomMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick, fitPadding = 40, onlineDrivers = [], accuracyCircle = null, focusPoint = null, preserveCamera = false, cameraKey = null, oneFingerPan = false, hideControls = false, onMoveEnd = null, refitNonce = null, centerOnce = false, initialCenter = null, initialZoom = null, pinStyle = null, selfLocation = null, pulsePoint = null }) {
   const { t, lang } = useLanguage();
   const elRef = useRef(null);
   const mapRef = useRef(null);
@@ -152,6 +152,7 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
   // supaya tidak hilang saat tab/zoom/geser dan bergerak mengikuti
   // posisi terbaru (cache/GPS/heartbeat).
   const selfMarkerRef = useRef(null);
+  const pulseMarkerRef = useRef(null);
 
   useEffect(() => {
     if (!isTomTomConfigured()) {
@@ -247,6 +248,7 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
       if (selfMarkerRef.current) { selfMarkerRef.current.remove(); selfMarkerRef.current = null; }
+      if (pulseMarkerRef.current) { pulseMarkerRef.current.remove(); pulseMarkerRef.current = null; }
       if (map) {
         map.remove();
         map = null;
@@ -367,6 +369,42 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
     }
   }, [selfLocation, mapReady, centerOnce]);
 
+  // Denyut radar mencari driver (video 20:22 WIB): marker MapLibre
+  // di KOORDINAT jemput, bukan lapisan tetap di tengah layar —
+  // saat peta digeser denyut bergerak bersama pin jemput.
+  const pulseKey = pulsePoint && Number.isFinite(Number(pulsePoint.lat)) && Number.isFinite(Number(pulsePoint.lon))
+    ? `${pulsePoint.lat},${pulsePoint.lon}` : "";
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map || typeof window === "undefined" || !window.maplibregl) return;
+    if (!pulseKey) {
+      if (pulseMarkerRef.current) { pulseMarkerRef.current.remove(); pulseMarkerRef.current = null; }
+      return;
+    }
+    const [lat, lon] = pulseKey.split(",").map(Number);
+    if (!pulseMarkerRef.current) {
+      const el = document.createElement("div");
+      el.className = "tt-pulse-marker";
+      el.setAttribute("aria-hidden", "true");
+      el.innerHTML = "<span></span><span></span><span></span>";
+      pulseMarkerRef.current = new window.maplibregl.Marker({ element: el, anchor: "center" })
+        .setLngLat([lon, lat]).addTo(map);
+    } else {
+      pulseMarkerRef.current.setLngLat([lon, lat]);
+    }
+  }, [pulseKey, mapReady]);
+
+  // Kunci nilai untuk efek marker/rute di bawah.
+  const pickupKey = pickup ? `${pickup.lat},${pickup.lon},${pickup.label || ""}` : "";
+  const destKey = dest ? `${dest.lat},${dest.lon},${dest.label || ""}` : "";
+  const routeKey = route && route.length > 1
+    ? `${route.length}:${route[0]}:${route[Math.floor(route.length / 2)]}:${route[route.length - 1]}` : "";
+  const driversKey = (Array.isArray(onlineDrivers) ? onlineDrivers : [])
+    .map((d) => `${d?.lat},${d?.lng},${d?.vehicle_type}`).join(";");
+  const accuracyKey = accuracyCircle
+    ? `${accuracyCircle.lat},${accuracyCircle.lon},${accuracyCircle.radiusM}` : "";
+  const focusNonce = focusPoint?.nonce || null;
+
   // Gambar marker + rute, lalu pindah/zoom peta ke titik/rute.
   useEffect(() => {
     const map = mapRef.current;
@@ -412,7 +450,7 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
     if (dest) {
       const m = new maplibregl.Marker({
         element: pinStyle === "preview" ? previewPinElement("dest", dest.label || t("dash.map.destLabel"))
-          : dotElement("#e11d48", t("dash.map.destLabel")),
+          : dotElement("#1b9bff", t("dash.map.destLabel")),
         anchor: pinStyle === "preview" ? "bottom" : "center",
       })
         .setLngLat([dest.lon, dest.lat])
@@ -456,11 +494,15 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
       && Math.abs(pickup.lat - focusPoint.lat) < 1e-9
       && Math.abs(pickup.lon - focusPoint.lon) < 1e-9
     );
+    // Kunci kamera HANYA pasangan jemput-tujuan + cameraKey:
+    // geometri/jarak rute yang dihitung ulang (36,9 -> 36,5 km)
+    // tidak boleh menarik kamera zoom masuk-keluar (video
+    // 20:22 WIB). Fit pertama memakai kedua pin; rute yang tiba
+    // sesudahnya tidak menggerakkan kamera lagi.
     const fitKey = preserveCamera
       ? [
-          pickup ? `${pickup.lat},${pickup.lon}` : "",
-          dest ? `${dest.lat},${dest.lon}` : "",
-          route && route.length > 1 ? `${route.length}:${route[0]}:${route[route.length - 1]}` : "",
+          pickup ? `${Number(pickup.lat).toFixed(4)},${Number(pickup.lon).toFixed(4)}` : "",
+          dest ? `${Number(dest.lat).toFixed(4)},${Number(dest.lon).toFixed(4)}` : "",
           cameraKey || "",
         ].join("#")
       : null;
@@ -497,7 +539,8 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
     ["tt-self-halo", "tt-self-white", "tt-self-core"].forEach((id) => {
       if (map.getLayer(id)) map.moveLayer(id);
     });
-  }, [pickup, dest, route, mapReady, onlineDrivers, accuracyCircle, focusPoint, preserveCamera, cameraKey, pinStyle]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pickupKey, destKey, routeKey, mapReady, driversKey, accuracyKey, focusNonce, preserveCamera, cameraKey, pinStyle]);
 
   return (
     <div className="tt-map-wrap" style={{ height }}>

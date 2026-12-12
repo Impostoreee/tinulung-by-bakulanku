@@ -437,9 +437,14 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
   // pertama stage sambutan supaya urutannya splash -> sambutan ->
   // masuk seperti pratinjau aplikasi, tanpa sambutan berkedip dulu.
   // ?form=1 / ?stage=phone (niat langsung ke form/nomor HP) tanpa splash.
-  const [splash, setSplash] = useState(
-    initialStage !== "form" && initialStage !== "phone"
-  );
+  const [splash, setSplash] = useState(true);
+  // Sesi belum pasti (video Andrea 20:22 WIB): layar sambutan tamu
+  // TIDAK boleh berkedip menimpa Beranda pengguna yang sudah masuk
+  // hanya karena cek /auth/me + refresh lebih lambat dari timer
+  // splash 1 detik. Splash (skeleton bermerek) ditahan sampai
+  // sinkronisasi sesi selesai; sudah masuk -> langsung /beranda
+  // tanpa sambutan, tamu sungguhan -> splash ditutup lalu sambutan.
+  const [sessionPending, setSessionPending] = useState(true);
   const [showAccountSheet, setShowAccountSheet] = useState(false);
   const [showLangSheet, setShowLangSheet] = useState(false);
   // Akun terakhir dari cache tampilan (localStorage
@@ -699,17 +704,26 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
   const redirecting = useRef(false);
   useEffect(() => {
     let cancelled = false;
+    // Batas tunggu: jaringan sangat lambat tidak boleh mengunci
+    // layar di splash selamanya; lewat 4 detik sambutan tampil,
+    // dan bila sesi ternyata sah sesudah itu tetap dialihkan.
+    const cap = setTimeout(() => { if (!cancelled) setSessionPending(false); }, 4000);
     (async () => {
       // syncSessionFromServer mencoba refresh sah bila access
       // kedaluwarsa (inspeksi #36) dan mengisi cache tampilan dari
       // server; tamu sungguhan membersihkan cache akun lama.
-      const result = await syncSessionFromServer();
-      if (cancelled || result.status !== "signed-in") return;
-      if (result.user?.role !== "CUSTOMER" && result.user?.role !== "DRIVER") return;
-      redirecting.current = true;
-      router.replace("/beranda");
+      const result = await syncSessionFromServer().catch(() => ({ status: "unknown" }));
+      if (cancelled) return;
+      if (result.status === "signed-in"
+        && (result.user?.role === "CUSTOMER" || result.user?.role === "DRIVER")) {
+        redirecting.current = true;
+        router.replace("/beranda");
+        return; // splash tetap menutup sampai pindah halaman
+      }
+      clearTimeout(cap);
+      setSessionPending(false);
     })();
-    return () => { cancelled = true; };
+    return () => { cancelled = true; clearTimeout(cap); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -733,7 +747,14 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
     }
   }
   useEffect(() => {
-    if (!splash) return;
+    if (!splash || sessionPending) return;
+    // Niat langsung ke form/nomor HP (?form=1): tanpa splash,
+    // tapi tetap menunggu sesi pasti di atas supaya pengguna
+    // masuk tidak melihat form tamu berkedip.
+    if (initialStage === "form" || initialStage === "phone") {
+      setSplash(false);
+      return;
+    }
     let shown = false;
     try {
       shown = sessionStorage.getItem("tinulung-splash-shown") === "1";
@@ -742,14 +763,15 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
     }
     if (shown) setSplash(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  // Timer penutup splash, mulai dihitung sejak splash benar-benar tampil.
+  }, [sessionPending]);
+  // Timer penutup splash mulai dihitung hanya sesudah sesi pasti
+  // tamu — bukan sejak mount (akar kilasan sambutan 20:22 WIB).
   useEffect(() => {
-    if (!splash) return;
+    if (!splash || sessionPending) return undefined;
     const t = setTimeout(() => dismissSplash(), 1000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [splash]);
+  }, [splash, sessionPending]);
 
   // Carousel sambutan jalan otomatis tiap 4,5 detik (berhenti saat
   // pindah stage); geser/dots mengubah slide manual.
@@ -1160,7 +1182,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
       {splash && (
         <div
           className="ao-splash"
-          onClick={dismissSplash}
+          onClick={() => { if (!sessionPending) dismissSplash(); }}
           role="button"
           aria-label={t("auth.splash.continue")}
           tabIndex={0}
@@ -1179,7 +1201,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
           />
         </div>
       )}
-      {stage === "welcome" && (
+      {!sessionPending && stage === "welcome" && (
         <div className="ao-wrap">
           <div className="ao-top">
             <button type="button" className="ao-lang" onClick={() => setShowLangSheet(true)} aria-label={t("auth.lang.choose")}>
@@ -1251,7 +1273,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
           <Image src="/tinulung-logo-lockup.png" alt="Tinulung by Bakulanku" width={307} height={360} sizes="72px" className="ao-lockup" />
         </div>
       )}
-      {stage === "phone" && (
+      {!sessionPending && stage === "phone" && (
         <div className="ao-wrap ao-phone">
           <div className="ao-phone-top">
             <button
@@ -1391,7 +1413,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
           )}
         </div>
       )}
-      {stage === "form" && (
+      {!sessionPending && stage === "form" && (
       <>
       <button type="button" className="ao-form-back" aria-label={t("auth.common.backToWelcome")} onClick={() => { say(""); setStage("welcome"); }}>
         <ServiceIcon name="back" size={22} />

@@ -14,29 +14,12 @@
 .srch-map { position: absolute; inset: 0; }
 .srch-map > * { height: 100%; }
 
-/* Denyut radar di sekitar pin jemput (tengah peta). */
-.srch-pulse {
-  position: absolute; left: 50%; top: 46%;
-  width: 0; height: 0; pointer-events: none; z-index: 3;
-}
-.srch-pulse span {
-  position: absolute; left: 0; top: 0;
-  width: 220px; height: 220px; border-radius: 50%;
-  transform: translate(-50%, -50%) scale(.12);
-  background: rgba(27, 155, 255, .30);
-  animation: srch-pulse 2.6s ease-out infinite;
-}
-.srch-pulse span:nth-child(2) { animation-delay: .85s; }
-.srch-pulse span:nth-child(3) { animation-delay: 1.7s; }
-@keyframes srch-pulse {
-  0% { transform: translate(-50%, -50%) scale(.12); opacity: .85; }
-  70% { opacity: .28; }
-  100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
-}
+/* Denyut radar kini marker MapLibre di koordinat jemput
+   (.tt-pulse-marker di globals.css) — bergerak bersama peta,
+   tidak lagi tetap di tengah layar (video 20:22 WIB). */
 @media (prefers-reduced-motion: reduce) {
-  .srch-pulse span { animation: none; opacity: .18; transform: translate(-50%, -50%) scale(.55); }
-  .srch-sheet {
-  z-index: 7; transition: none; }
+  .srch-sheet { transition: none; }
+  .srch-status-text { animation: none; }
 }
 
 .srch-top {
@@ -61,17 +44,18 @@
   content: ""; position: absolute; inset: 6px; border-radius: 50%;
   background: #1B9BFF; border: 2px solid #fff; box-sizing: border-box;
 }
-.srch-addr-ic--to { background: #ffe9ee; }
+.srch-addr-ic--to { background: #e6f4ff; }
 .srch-addr-ic--to::after {
   content: ""; position: absolute; left: 50%; top: 50%;
   width: 9px; height: 9px; border-radius: 2px;
-  background: #e11d48; transform: translate(-50%, -50%) rotate(45deg);
+  background: #1B9BFF; transform: translate(-50%, -50%) rotate(45deg);
 }
 .srch-addr-text {
   flex: 1; min-width: 0; white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis;
 }
 .srch-edit-pill {
+  touch-action: manipulation; pointer-events: auto;
   flex: none; min-height: 44px; padding: 0 14px;
   border-radius: 999px; border: 1px solid var(--srch-line);
   background: var(--srch-card); color: var(--srch-muted);
@@ -85,7 +69,9 @@
 }
 
 .srch-back-chip {
-  position: absolute; z-index: 6; left: 16px;
+  position: absolute; z-index: 8; left: 12px; right: auto; margin: 0;
+  touch-action: manipulation; pointer-events: auto;
+  -webkit-tap-highlight-color: transparent; user-select: none;
   /* Posisi bottom dihitung komponen: tepat di atas tepi sheet. */
   bottom: calc(144px + env(safe-area-inset-bottom));
   width: 44px; height: 44px; border-radius: 50%;
@@ -97,7 +83,6 @@
 .srch-back-chip:active { transform: scale(.95); }
 
 .srch-sheet {
-  z-index: 7;
   position: absolute; z-index: 5; left: 0; right: 0; bottom: 0;
   background: var(--srch-card); color: var(--srch-ink);
   border-radius: 22px 22px 0 0;
@@ -106,7 +91,6 @@
   transform: translate3d(0, calc(100% - 132px - env(safe-area-inset-bottom)), 0);
   transition: transform .22s ease;
   touch-action: none;
-  will-change: transform;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
@@ -128,7 +112,11 @@
   border: 1px solid var(--srch-line); border-radius: 18px;
   padding: 14px 16px; min-height: 76px; box-sizing: border-box;
 }
-.srch-status-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.srch-status-text {
+  display: flex; flex-direction: column; gap: 3px; min-width: 0;
+  animation: srch-status-in .28s ease-out;
+}
+@keyframes srch-status-in { from { opacity: 0; } to { opacity: 1; } }
 .srch-status-text strong { font-size: 16.5px; font-weight: 800; line-height: 1.3; }
 .srch-status-text small { font-size: 13.5px; color: var(--srch-muted); font-weight: 600; }
 
@@ -155,6 +143,8 @@
   font-size: 16px; font-weight: 800;
 }
 .srch-cancel-btn {
+  touch-action: manipulation; pointer-events: auto;
+  -webkit-tap-highlight-color: transparent; user-select: none;
   margin-top: 16px; width: 100%; min-height: 52px;
   border-radius: 999px; border: 0; cursor: pointer;
   background: #ffe9ee; color: #d81e4e;
@@ -191,6 +181,8 @@
 }
 .srch-confirm-actions { display: flex; gap: 12px; margin-top: 22px; }
 .srch-confirm-no, .srch-confirm-yes {
+  touch-action: manipulation; pointer-events: auto;
+  -webkit-tap-highlight-color: transparent; user-select: none;
   flex: 1; min-height: 52px; border-radius: 999px; cursor: pointer;
   font: inherit; font-size: 16px; font-weight: 800;
 }

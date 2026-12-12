@@ -522,6 +522,27 @@ p { color: var(--muted); line-height: 1.5; }
    penuh; tampilan bottom sheet tetap terjaga lewat sudut atas
    membulat + bayangan. */
 .tt-map-wrap { position: relative; overflow: hidden; isolation: isolate; }
+/* Denyut radar mencari driver: marker MapLibre di koordinat
+   jemput (bergerak bersama peta saat digeser), bukan lapisan
+   tetap di tengah layar (video Andrea 20:22 WIB). */
+.tt-pulse-marker { width: 0; height: 0; pointer-events: none; }
+.tt-pulse-marker span {
+  position: absolute; left: 0; top: 0; width: 220px; height: 220px;
+  border-radius: 50%; pointer-events: none;
+  transform: translate(-50%, -50%) scale(.12);
+  background: rgba(27, 155, 255, .30);
+  animation: tt-pulse 2.6s ease-out infinite;
+}
+.tt-pulse-marker span:nth-child(2) { animation-delay: .85s; }
+.tt-pulse-marker span:nth-child(3) { animation-delay: 1.7s; }
+@keyframes tt-pulse {
+  0% { transform: translate(-50%, -50%) scale(.12); opacity: .85; }
+  70% { opacity: .28; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tt-pulse-marker span { animation: none; opacity: .18; transform: translate(-50%, -50%) scale(.55); }
+}
 .tt-map-wrap .tt-map { display: block; width: 100%; border: 0; }
 .tt-loading, .tt-failed { position: absolute; inset: 0; z-index: 400; display: flex; flex-direction: column; gap: 0.6rem; align-items: center; justify-content: center; background: #dfe9f7; color: var(--blue1); font-weight: 600; font-size: 0.95rem; text-align: center; padding: 1rem; }
 .tt-loading .tt-spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid #b9cdf3; border-top-color: var(--blue1); animation: tt-spin 0.8s linear infinite; }
