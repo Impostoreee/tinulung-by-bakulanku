@@ -210,12 +210,20 @@ export function middleware(request) {
   }
 
   // --- Gerbang auth domain utama / preview (perilaku lama) ---
-  if (isPublicPath(pathname)) return NextResponse.next();
-  if (hasSession(request)) return NextResponse.next();
+  // HTML /t-bike + /beranda wajib direvalidasi Safari sesudah
+  // deploy (bundle lama ter-cache = "tidak ada perubahan",
+  // Andrea 12 Des 2026 15:31 WIB). Aset hashed tetap immutable.
+  const noCache = pathname === "/t-bike" || pathname === "/beranda";
+  const withNoCache = (res) => {
+    if (noCache) res.headers.set("Cache-Control", "no-cache, must-revalidate");
+    return res;
+  };
+  if (isPublicPath(pathname)) return withNoCache(NextResponse.next());
+  if (hasSession(request)) return withNoCache(NextResponse.next());
   const url = request.nextUrl.clone();
   url.pathname = "/masuk";
   url.search = "";
-  return NextResponse.redirect(url);
+  return withNoCache(NextResponse.redirect(url));
 }
 
 export const config = {

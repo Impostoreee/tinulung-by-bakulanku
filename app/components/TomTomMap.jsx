@@ -22,6 +22,33 @@ function dotElement(color, label) {
   return el;
 }
 
+// Pin T-Bike/T-Car persis pratinjau: jemput tetes biru tua panah
+// naik + halo, tujuan tetes biru langit titik putih, dot Beranda.
+function previewPinElement(kind, label) {
+  const el = document.createElement("div");
+  el.className = `tt-pin-marker tt-pin-marker--${kind}`;
+  el.setAttribute("title", label || "");
+  if (kind === "dot") {
+    el.innerHTML =
+      '<span style="display:block;width:36px;height:36px;border-radius:50%;background:rgba(27,155,255,.22);position:relative">' +
+      '<span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:19px;height:19px;border-radius:50%;background:#1B9BFF;border:3.5px solid #fff;box-sizing:border-box"></span></span>';
+    return el;
+  }
+  if (kind === "pickup") {
+    el.innerHTML =
+      '<svg width="44" height="46" viewBox="-22 -38 44 46" aria-hidden="true">' +
+      '<circle r="20" fill="rgba(27,155,255,.2)"/>' +
+      '<path d="M0 6C-13-8-15-14-15-21a15 15 0 1 1 30 0c0 7-2 13-15 27Z" fill="#274BA7" stroke="#fff" stroke-width="2.5"/>' +
+      '<path d="M0-28v13m-5-5 5-5 5 5" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    return el;
+  }
+  el.innerHTML =
+    '<svg width="34" height="48" viewBox="-17 -40 34 48" aria-hidden="true">' +
+    '<path d="M0 8C-14-8-16-15-16-23a16 16 0 1 1 32 0c0 8-2 15-16 31Z" fill="#1B9BFF" stroke="#fff" stroke-width="2.5"/>' +
+    '<circle cy="-23" r="6" fill="#fff"/></svg>';
+  return el;
+}
+
 // Ikon kendaraan kecil di peta pelanggan (ala Gojek, Andrea 11 Des
 // 09:39 WIB): lingkaran biru Tinulung 30px berisi ikon kendaraan putih
 // (jalur SVG yang sama dengan ServiceIcon: motor / mobil / truk).
@@ -76,7 +103,7 @@ function accuracyCircleCoords(lat, lon, radiusM) {
 // cameraKey berubah (mis. status trip) — polling posisi driver yang
 // menggambar ulang marker tidak me-reset zoom/geser manual. Tanpa
 // preserveCamera perilaku lama tidak berubah (wizard pemesanan).
-export default function TomTomMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick, fitPadding = 40, onlineDrivers = [], accuracyCircle = null, focusPoint = null, preserveCamera = false, cameraKey = null, oneFingerPan = false, hideControls = false, onMoveEnd = null, refitNonce = null, centerOnce = false }) {
+export default function TomTomMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick, fitPadding = 40, onlineDrivers = [], accuracyCircle = null, focusPoint = null, preserveCamera = false, cameraKey = null, oneFingerPan = false, hideControls = false, onMoveEnd = null, refitNonce = null, centerOnce = false, initialCenter = null, initialZoom = null, pinStyle = null }) {
   const { t, lang } = useLanguage();
   const elRef = useRef(null);
   const mapRef = useRef(null);
@@ -112,8 +139,8 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
         map = new maplibregl.Map({
           container: elRef.current,
           style: tomtomMapStyle(),
-          center: [MADIUN_CENTER.lon, MADIUN_CENTER.lat],
-          zoom: MADIUN_ZOOM,
+          center: initialCenter ? [initialCenter.lon, initialCenter.lat] : [MADIUN_CENTER.lon, MADIUN_CENTER.lat],
+          zoom: initialZoom ?? MADIUN_ZOOM,
           // oneFingerPan (T-Bike/T-Car pratinjau): peta digeser satu
           // jari seperti aplikasi ojek; pemakai lama tetap dua jari.
           cooperativeGestures: !oneFingerPan,
@@ -221,7 +248,7 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
     focusHoldRef.current = focusPoint.nonce;
     map.flyTo({
       center: [focusPoint.lon, focusPoint.lat],
-      zoom: Math.max(map.getZoom(), 16),
+      zoom: Math.min(16, Math.max(map.getZoom(), 15.5)),
       duration: 600,
     });
   }, [focusPoint, mapReady]);
@@ -282,14 +309,23 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
     }
     const bounds = [];
     if (pickup) {
-      const m = new maplibregl.Marker({ element: dotElement("#274ba7", t("dash.map.pickupLabel")), anchor: "center" })
+      const m = new maplibregl.Marker({
+        element: pinStyle === "preview" ? previewPinElement("pickup", pickup.label || t("dash.map.pickupLabel"))
+          : pinStyle === "dot" ? previewPinElement("dot", pickup.label || t("dash.map.pickupLabel"))
+          : dotElement("#274ba7", t("dash.map.pickupLabel")),
+        anchor: pinStyle === "preview" ? "bottom" : "center",
+      })
         .setLngLat([pickup.lon, pickup.lat])
         .addTo(map);
       markersRef.current.push(m);
       bounds.push([pickup.lon, pickup.lat]);
     }
     if (dest) {
-      const m = new maplibregl.Marker({ element: dotElement("#e11d48", t("dash.map.destLabel")), anchor: "center" })
+      const m = new maplibregl.Marker({
+        element: pinStyle === "preview" ? previewPinElement("dest", dest.label || t("dash.map.destLabel"))
+          : dotElement("#e11d48", t("dash.map.destLabel")),
+        anchor: pinStyle === "preview" ? "bottom" : "center",
+      })
         .setLngLat([dest.lon, dest.lat])
         .addTo(map);
       markersRef.current.push(m);
@@ -313,8 +349,14 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
       });
       // Casing putih di bawah garis biru supaya garis rute BIRU terbaca
       // jelas di atas jalan.
-      map.addLayer({ id: "tt-route-casing", type: "line", source: "tt-route", paint: { "line-color": "#ffffff", "line-width": 9, "line-opacity": 0.95 } });
-      map.addLayer({ id: "tt-route-blue", type: "line", source: "tt-route", paint: { "line-color": "#1b9bff", "line-width": 6, "line-opacity": 0.95 } });
+      if (pinStyle === "preview") {
+        // Garis rute pratinjau: biru tua 5px, casing tipis.
+        map.addLayer({ id: "tt-route-casing", type: "line", source: "tt-route", paint: { "line-color": "#ffffff", "line-width": 8, "line-opacity": 0.9 } });
+        map.addLayer({ id: "tt-route-blue", type: "line", source: "tt-route", paint: { "line-color": "#274BA7", "line-width": 5, "line-opacity": 1 } });
+      } else {
+        map.addLayer({ id: "tt-route-casing", type: "line", source: "tt-route", paint: { "line-color": "#ffffff", "line-width": 9, "line-opacity": 0.95 } });
+        map.addLayer({ id: "tt-route-blue", type: "line", source: "tt-route", paint: { "line-color": "#1b9bff", "line-width": 6, "line-opacity": 0.95 } });
+      }
       coords.forEach((p) => bounds.push(p));
     }
     // Kamera ditahan di titik jemput hasil akuratkan lokasi: jangan
@@ -361,7 +403,7 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
       map.setCenter(bounds[0]);
       map.setZoom(14);
     }
-  }, [pickup, dest, route, mapReady, onlineDrivers, accuracyCircle, focusPoint, preserveCamera, cameraKey]);
+  }, [pickup, dest, route, mapReady, onlineDrivers, accuracyCircle, focusPoint, preserveCamera, cameraKey, pinStyle]);
 
   return (
     <div className="tt-map-wrap" style={{ height }}>
