@@ -665,6 +665,33 @@ export const merchantDict = {
       "Jam Selasa–Minggu yang sudah kamu isi akan diganti dengan jam Senin ({monday}).",
     "mrc.bugB.hoursCopyMondayUnset":
       "Atur jam Senin dulu sebelum menyalinnya ke hari lain.",
+    // Perbaikan bug sisa C (12 Des 2026): validasi klien selaras
+    // server, error muat yang jujur + coba lagi, hanya-lihat
+    // STAFF/SUSPENDED.
+    "mrc.bugC.retry": "Coba lagi",
+    "mrc.bugC.required": "Isian ini wajib diisi.",
+    "mrc.bugC.tooLong": "Terlalu panjang — maksimal {max} karakter.",
+    "mrc.bugC.phoneInvalid":
+      "Nomor HP tidak wajar — pakai nomor Indonesia diawali 08 (atau +62) dengan total 10–15 digit.",
+    "mrc.bugC.shopPhoneInvalid":
+      "Telepon warung tidak wajar — pakai nomor HP 08… (10–15 digit) atau telepon rumah berkode area.",
+    "mrc.bugC.accountInvalid":
+      "Nomor rekening harus digit saja, 8–20 digit (spasi/strip pemisah boleh).",
+    "mrc.bugC.bankChoose": "Pilih bank…",
+    "mrc.bugC.bankOther": "Lainnya (ketik nama bank)",
+    "mrc.bugC.bankOtherPh": "cth. Bank Nusantara",
+    "mrc.bugC.bankInvalid": "Pilih bank dari daftar, atau ketik nama bank yang benar (2–100 karakter).",
+    "mrc.bugC.ktpMismatch":
+      "Nama pemilik rekening tidak sama dengan nama pemilik sesuai KTP. Samakan dulu — pendaftaran ditolak bila tidak sama, jadi periksa sebelum minta kode OTP.",
+    "mrc.bugC.passwordTooLong": "Kata sandi maksimal 128 karakter.",
+    "mrc.bugC.passwordMismatch": "Konfirmasi kata sandi tidak sama.",
+    "mrc.bugC.menuPriceInvalid":
+      "Harga harus bilangan bulat Rp0–Rp100.000.000 (tanpa titik/koma).",
+    "mrc.bugC.menuOrderInvalid": "Urutan tampil harus bilangan bulat 0–9999.",
+    "mrc.bugC.promoLoadFailed": "Daftar promo gagal dimuat: {error}",
+    "mrc.bugC.staffLoadFailed": "Daftar staf gagal dimuat: {error}",
+    "mrc.bugC.reviewLoadFailed": "Ulasan gagal dimuat: {error}",
+    "mrc.bugC.reportLoadFailed": "Laporan gagal dimuat: {error}",
   },
   en: {
     // Merchant portal welcome screen (app/merchant/page.jsx —
@@ -1322,5 +1349,32 @@ export const merchantDict = {
       "The Tuesday–Sunday hours you've entered will be replaced with Monday's hours ({monday}).",
     "mrc.bugB.hoursCopyMondayUnset":
       "Set Monday's hours first before copying them to the other days.",
+    // Remaining-bug fix C (12 Dec 2026): client validation aligned
+    // with the server, honest load errors + retry, STAFF/SUSPENDED
+    // view-only.
+    "mrc.bugC.retry": "Try again",
+    "mrc.bugC.required": "This field is required.",
+    "mrc.bugC.tooLong": "Too long — at most {max} characters.",
+    "mrc.bugC.phoneInvalid":
+      "That mobile number doesn't look right — use an Indonesian number starting with 08 (or +62), 10–15 digits in total.",
+    "mrc.bugC.shopPhoneInvalid":
+      "That eatery phone doesn't look right — use an 08… mobile (10–15 digits) or a landline with area code.",
+    "mrc.bugC.accountInvalid":
+      "The account number must be digits only, 8–20 digits (spaces/dashes as separators are fine).",
+    "mrc.bugC.bankChoose": "Choose a bank…",
+    "mrc.bugC.bankOther": "Other (type the bank name)",
+    "mrc.bugC.bankOtherPh": "e.g. Bank Nusantara",
+    "mrc.bugC.bankInvalid": "Choose a bank from the list, or type a valid bank name (2–100 characters).",
+    "mrc.bugC.ktpMismatch":
+      "The account holder name doesn't match the owner's ID-card (KTP) name. Fix it first — registration is rejected when they differ, so check before requesting an OTP code.",
+    "mrc.bugC.passwordTooLong": "Password must be at most 128 characters.",
+    "mrc.bugC.passwordMismatch": "The password confirmation doesn't match.",
+    "mrc.bugC.menuPriceInvalid":
+      "Price must be a whole number between Rp0 and Rp100,000,000 (no separators).",
+    "mrc.bugC.menuOrderInvalid": "Display order must be a whole number from 0 to 9999.",
+    "mrc.bugC.promoLoadFailed": "The promo list failed to load: {error}",
+    "mrc.bugC.staffLoadFailed": "The staff list failed to load: {error}",
+    "mrc.bugC.reviewLoadFailed": "Reviews failed to load: {error}",
+    "mrc.bugC.reportLoadFailed": "The report failed to load: {error}",
   },
 };

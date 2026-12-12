@@ -82,6 +82,11 @@ export async function POST(request) {
       auth, String(body.merchant_id ?? "").trim() || null, lang,
     );
     if (access.error) return access.error;
+    // Outlet SUSPENDED hanya lihat (bug sisa C): undang staf ditolak
+    // 403; GET daftar staf tetap boleh.
+    if (access.merchant.status === "SUSPENDED") {
+      return fail(serverErr(lang, "srv.merchant.suspended_locked"), 403, "SUSPENDED");
+    }
     const outlet = access.merchant;
 
     const { rows: existingRows } = await query(

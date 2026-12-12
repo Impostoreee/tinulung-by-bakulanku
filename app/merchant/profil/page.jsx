@@ -4,7 +4,12 @@ import TomTomMap from "../../components/TomTomMap";
 import {
   useTm, useMerchant, patchMerchant, MerchantNav, MerchantTopBar, MerchantGate, OutletPicker, Msg,
   isSuspended, uploadPhoto, roleAtLeast, accessRole, useSyncGuard, PhotoUploadField,
+  BankSelect, FieldError,
 } from "../merchant-shared";
+import {
+  isValidShopPhone, isValidAccountNumber, isValidBankName,
+  accountHolderMatchesKtp, accountDigits,
+} from "../../lib/tinulung-merchant-ui-logic";
 
 // Profil warung (Batch B T Merchant, 11 Des 2026): nama/alamat/
 // telepon, foto outlet (pratinjau + unggah), titik lokasi lewat
@@ -33,6 +38,7 @@ export default function MerchantProfil() {
   // (termasuk rekening) outlet lama tidak boleh tersimpan ke outlet
   // baru. Reload outlet yang sama tidak menimpa ketikan.
   const [formForId, setFormForId] = useState(null);
+  const [fieldErrors, setFieldErrors] = useState({});
   const [foto, setFoto] = useState(null);
   const [fotoPreview, setFotoPreview] = useState("");
   const guard = useSyncGuard();
@@ -52,8 +58,15 @@ export default function MerchantProfil() {
     }
   }, [m, formForId]);
   const formReady = !!m && !!form && String(formForId) === String(m.id);
+  // Bug sisa C: STAFF (!canManage) hanya lihat — semua input
+  // disabled, sama seperti outlet SUSPENDED (sebelumnya STAFF bisa
+  // mengetik di form yang tombol simpannya mati).
+  const readOnly = suspended || !canManage;
 
-  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const set = (k, v) => {
+    setForm((f) => ({ ...f, [k]: v }));
+    setFieldErrors((e) => (e[k] ? { ...e, [k]: undefined } : e));
+  };
   const lat = form ? Number(form.latitude) : NaN;
   const lon = form ? Number(form.longitude) : NaN;
   const hasCoords = form && form.latitude !== "" && form.longitude !== "" &&
@@ -103,17 +116,46 @@ export default function MerchantProfil() {
 
   async function submit(e) {
     e.preventDefault();
-    if (!m || !form || busy || !formReady) return;
-    if (!form.nama.trim() || !form.alamat.trim()) {
-      setError(tm("mrc.profile.errRequired"));
-      return;
+    if (!m || !form || busy || !formReady || readOnly) return;
+    // Validasi klien selaras server (bug sisa C), error per field.
+    const errs = {};
+    if (!form.nama.trim()) errs.nama = tm("mrc.bugC.required");
+    else if (form.nama.trim().length > 120) errs.nama = tm("mrc.bugC.tooLong", { max: 120 });
+    if (!form.alamat.trim()) errs.alamat = tm("mrc.bugC.required");
+    else if (form.alamat.trim().length > 500) errs.alamat = tm("mrc.bugC.tooLong", { max: 500 });
+    if (form.telepon.trim() && !isValidShopPhone(form.telepon)) {
+      errs.telepon = tm("mrc.bugC.shopPhoneInvalid");
     }
     const latEmpty = String(form.latitude).trim() === "";
     const lonEmpty = String(form.longitude).trim() === "";
     if (latEmpty !== lonEmpty || (!latEmpty && (!hasCoords || lat < -90 || lat > 90 || lon < -180 || lon > 180))) {
-      setError(tm("mrc.profile.errCoords"));
+      errs.latitude = tm("mrc.profile.errCoords");
+      errs.longitude = tm("mrc.profile.errCoords");
+    }
+    if (isOwner) {
+      if (!form.bank_name.trim() || !isValidBankName(form.bank_name)) {
+        errs.bank_name = tm("mrc.bugC.bankInvalid");
+      }
+      if (!form.account_holder.trim()) errs.account_holder = tm("mrc.bugC.required");
+      else if (form.account_holder.trim().length > 100) {
+        errs.account_holder = tm("mrc.bugC.tooLong", { max: 100 });
+      } else if (m.owner_name && !accountHolderMatchesKtp(m.owner_name, form.account_holder)) {
+        errs.account_holder = tm("mrc.bugC.ktpMismatch");
+      }
+      if (form.account_number.trim() && !isValidAccountNumber(form.account_number)) {
+        errs.account_number = tm("mrc.bugC.accountInvalid");
+      }
+    }
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
+      setError(Object.values(errs)[0]);
+      const first = Object.keys(errs)[0];
+      const el = document.getElementById(`mrc-profil-${first}`) ||
+        document.getElementById(`mrc-profil-${first}-other`);
+      if (el) { el.focus(); el.scrollIntoView({ block: "center", behavior: "smooth" }); }
       return;
     }
+    setFieldErrors({});
     const fields = {
       nama: form.nama.trim(),
       alamat: form.alamat.trim(),
@@ -130,7 +172,9 @@ export default function MerchantProfil() {
     }
     // Nomor rekening hanya dikirim bila diisi (mengganti); kosong =
     // tetap nomor lama yang tersamar di server.
-    if (isOwner && form.account_number.trim()) fields.account_number = form.account_number.trim();
+    if (isOwner && form.account_number.trim()) {
+      fields.account_number = accountDigits(form.account_number) || form.account_number.trim();
+    }
     if (!guard.tryLock()) return;
     setBusy("save"); setMsg(""); setError("");
     try {
@@ -174,7 +218,7 @@ export default function MerchantProfil() {
                 <p style={{ margin: "0 0 0.75rem", color: "#5b6b8c" }}>{tm("mrc.profile.noPhoto")}</p>
               )}
               <PhotoUploadField
-                tm={tm} id="mrc-profil-foto" file={foto} disabled={suspended || !canManage}
+                tm={tm} id="mrc-profil-foto" file={foto} disabled={readOnly}
                 hint={tm("mrc.profile.photoHint")}
                 onPick={(f) => {
                   setFoto(f);
@@ -185,19 +229,19 @@ export default function MerchantProfil() {
                   });
                 }}
               />
-              <button type="button" className="btn" disabled={suspended || !canManage || !foto || busy === "foto"} onClick={uploadFoto}>
+              <button type="button" className="btn" disabled={readOnly || !foto || busy === "foto"} onClick={uploadFoto}>
                 {busy === "foto" ? tm("mrc.common.saving") : tm("mrc.profile.photoUpload")}
               </button>
             </div>
 
-            <form onSubmit={submit} className="card">
+            <form onSubmit={submit} className="card" noValidate>
               <h2 style={{ ...sectionTitle, marginTop: 0 }}>{tm("mrc.register.shopTitle")}</h2>
-              <div className="field"><label>{tm("mrc.register.shopName")}</label>
-                <input value={form.nama} disabled={suspended} onChange={(e) => set("nama", e.target.value)} placeholder={tm("mrc.register.shopNamePh")} /></div>
-              <div className="field"><label>{tm("mrc.register.shopAddress")}</label>
-                <textarea value={form.alamat} disabled={suspended} rows={3} onChange={(e) => set("alamat", e.target.value)} placeholder={tm("mrc.register.shopAddressPh")} /></div>
-              <div className="field"><label>{tm("mrc.register.shopPhone")}</label>
-                <input value={form.telepon} disabled={suspended} inputMode="tel" onChange={(e) => set("telepon", e.target.value)} placeholder={tm("mrc.register.shopPhonePh")} /></div>
+              <div className="field"><label htmlFor="mrc-profil-nama">{tm("mrc.register.shopName")}</label>
+                <input id="mrc-profil-nama" value={form.nama} disabled={readOnly} aria-invalid={fieldErrors.nama ? true : undefined} aria-describedby={fieldErrors.nama ? "mrc-profil-nama-error" : undefined} onChange={(e) => set("nama", e.target.value)} placeholder={tm("mrc.register.shopNamePh")} /><FieldError id="mrc-profil-nama-error" error={fieldErrors.nama} /></div>
+              <div className="field"><label htmlFor="mrc-profil-alamat">{tm("mrc.register.shopAddress")}</label>
+                <textarea id="mrc-profil-alamat" value={form.alamat} disabled={readOnly} aria-invalid={fieldErrors.alamat ? true : undefined} aria-describedby={fieldErrors.alamat ? "mrc-profil-alamat-error" : undefined} rows={3} onChange={(e) => set("alamat", e.target.value)} placeholder={tm("mrc.register.shopAddressPh")} /><FieldError id="mrc-profil-alamat-error" error={fieldErrors.alamat} /></div>
+              <div className="field"><label htmlFor="mrc-profil-telepon">{tm("mrc.register.shopPhone")}</label>
+                <input id="mrc-profil-telepon" value={form.telepon} disabled={readOnly} aria-invalid={fieldErrors.telepon ? true : undefined} aria-describedby={fieldErrors.telepon ? "mrc-profil-telepon-error" : undefined} inputMode="tel" onChange={(e) => set("telepon", e.target.value)} placeholder={tm("mrc.register.shopPhonePh")} /><FieldError id="mrc-profil-telepon-error" error={fieldErrors.telepon} /></div>
 
               <h2 style={sectionTitle}>{tm("mrc.profile.locationTitle")}</h2>
               <p style={{ margin: "0 0 0.75rem", color: "#5b6b8c" }}>{tm("mrc.profile.locationText")}</p>
@@ -206,39 +250,39 @@ export default function MerchantProfil() {
                 dest={null}
                 route={null}
                 height={260}
-                pickMode={suspended ? null : "pickup"}
+                pickMode={readOnly ? null : "pickup"}
                 onMapClick={({ lat: la, lng }) =>
                   setForm((f) => ({ ...f, latitude: la.toFixed(6), longitude: lng.toFixed(6) }))}
               />
               <p style={{ margin: "0.75rem 0" }}>
-                <button type="button" className="btn btn-ghost" disabled={suspended || busy === "geo"} onClick={useDeviceLocation}>
+                <button type="button" className="btn btn-ghost" disabled={readOnly || busy === "geo"} onClick={useDeviceLocation}>
                   {busy === "geo" ? tm("mrc.profile.locating") : tm("mrc.profile.useDevice")}
                 </button>
               </p>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
-                <div className="field"><label>{tm("mrc.profile.latitude")}</label>
-                  <input value={form.latitude} disabled={suspended} inputMode="decimal"
-                    onChange={(e) => set("latitude", e.target.value)} placeholder="-7.6298" /></div>
-                <div className="field"><label>{tm("mrc.profile.longitude")}</label>
-                  <input value={form.longitude} disabled={suspended} inputMode="decimal"
-                    onChange={(e) => set("longitude", e.target.value)} placeholder="111.5239" /></div>
+                <div className="field"><label htmlFor="mrc-profil-latitude">{tm("mrc.profile.latitude")}</label>
+                  <input id="mrc-profil-latitude" value={form.latitude} disabled={readOnly} aria-invalid={fieldErrors.latitude ? true : undefined} aria-describedby={fieldErrors.latitude ? "mrc-profil-latitude-error" : undefined} inputMode="decimal"
+                    onChange={(e) => set("latitude", e.target.value)} placeholder="-7.6298" /><FieldError id="mrc-profil-latitude-error" error={fieldErrors.latitude} /></div>
+                <div className="field"><label htmlFor="mrc-profil-longitude">{tm("mrc.profile.longitude")}</label>
+                  <input id="mrc-profil-longitude" value={form.longitude} disabled={readOnly} aria-invalid={fieldErrors.longitude ? true : undefined} aria-describedby={fieldErrors.longitude ? "mrc-profil-longitude-error" : undefined} inputMode="decimal"
+                    onChange={(e) => set("longitude", e.target.value)} placeholder="111.5239" /><FieldError id="mrc-profil-longitude-error" error={fieldErrors.longitude} /></div>
               </div>
               <small style={{ color: "#5b6b8c" }}>{tm("mrc.profile.coordsHint")}</small>
 
               {isOwner && (<>
               <h2 style={sectionTitle}>{tm("mrc.profile.bankTitle")}</h2>
-              <div className="field"><label>{tm("mrc.register.bankName")}</label>
-                <input value={form.bank_name} disabled={suspended} onChange={(e) => set("bank_name", e.target.value)} placeholder={tm("mrc.register.bankNamePh")} /></div>
-              <div className="field"><label>{tm("mrc.profile.accountNumberNew")}</label>
-                <input value={form.account_number} disabled={suspended} inputMode="numeric"
-                  onChange={(e) => set("account_number", e.target.value)} placeholder={masked} autoComplete="off" />
-                <small style={{ color: "#5b6b8c" }}>{tm("mrc.profile.accountNumberHint", { masked })}</small></div>
-              <div className="field"><label>{tm("mrc.register.accountHolder")}</label>
-                <input value={form.account_holder} disabled={suspended} onChange={(e) => set("account_holder", e.target.value)} placeholder={tm("mrc.register.accountHolderPh")} />
-                <small style={{ color: "#5b6b8c" }}>{tm("mrc.register.bankHint")}</small></div>
+              <div className="field"><label htmlFor="mrc-profil-bank_name">{tm("mrc.register.bankName")}</label>
+                <BankSelect tm={tm} id="mrc-profil-bank_name" value={form.bank_name} disabled={readOnly} error={fieldErrors.bank_name} onChange={(v) => set("bank_name", v)} /></div>
+              <div className="field"><label htmlFor="mrc-profil-account_number">{tm("mrc.profile.accountNumberNew")}</label>
+                <input id="mrc-profil-account_number" value={form.account_number} disabled={readOnly} aria-invalid={fieldErrors.account_number ? true : undefined} aria-describedby={fieldErrors.account_number ? "mrc-profil-account_number-error" : undefined} inputMode="numeric"
+                  onChange={(e) => set("account_number", e.target.value.replace(/[^\d\s-]/g, ""))} placeholder={masked} autoComplete="off" />
+                <small style={{ color: "#5b6b8c" }}>{tm("mrc.profile.accountNumberHint", { masked })}</small><FieldError id="mrc-profil-account_number-error" error={fieldErrors.account_number} /></div>
+              <div className="field"><label htmlFor="mrc-profil-account_holder">{tm("mrc.register.accountHolder")}</label>
+                <input id="mrc-profil-account_holder" value={form.account_holder} disabled={readOnly} aria-invalid={fieldErrors.account_holder ? true : undefined} aria-describedby={fieldErrors.account_holder ? "mrc-profil-account_holder-error" : undefined} onChange={(e) => set("account_holder", e.target.value)} placeholder={tm("mrc.register.accountHolderPh")} />
+                <small style={{ color: "#5b6b8c" }}>{tm("mrc.register.bankHint")}</small><FieldError id="mrc-profil-account_holder-error" error={fieldErrors.account_holder} /></div>
               </>)}
 
-              <button type="submit" className="btn" disabled={suspended || !canManage || busy === "save"} style={{ width: "100%" }}>
+              <button type="submit" className="btn" disabled={readOnly || busy === "save"} style={{ width: "100%" }}>
                 {busy === "save" ? tm("mrc.common.saving") : tm("mrc.common.save")}
               </button>
             </form>

@@ -3,8 +3,9 @@ import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "../../lib/tinulung-api";
 import {
   useTm, useMerchant, MerchantNav, MerchantTopBar, MerchantGate, OutletPicker, Msg, accessRole,
-  MerchantConfirm,
+  MerchantConfirm, isSuspended, MerchantLoadError, useLoadSeq, FieldError,
 } from "../merchant-shared";
+import { isValidIndonesianMobile } from "../../lib/tinulung-merchant-ui-logic";
 
 // Staf warung (Batch F Fase 1): pemilik mengundang MANAGER/STAFF per
 // outlet lewat nomor HP (staf masuk dengan OTP WhatsApp, tanpa kata
@@ -16,6 +17,7 @@ export default function MerchantStaf() {
   const state = useMerchant();
   const m = state.merchant;
   const isOwner = m ? accessRole(m) === "OWNER" : false;
+  const suspended = isSuspended(m);
   const merchantId = m?.id || null;
   const [staff, setStaff] = useState(null);
   const [busy, setBusy] = useState("");
@@ -27,31 +29,55 @@ export default function MerchantStaf() {
   // apa adanya supaya salah ketik nomor/peran ketahuan sebelum terkirim.
   const [confirmInvite, setConfirmInvite] = useState(null);
   const [confirmRole, setConfirmRole] = useState(null);
-  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  // Gagal muat dipisah dari error mutasi (bug sisa C).
+  const [loadError, setLoadError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+  const seq = useLoadSeq();
+  const set = (k, v) => {
+    setForm((f) => ({ ...f, [k]: v }));
+    setFieldErrors((e) => (e[k] ? { ...e, [k]: undefined } : e));
+  };
 
   const load = useCallback(async () => {
     if (!merchantId || !isOwner) {
       setStaff([]);
+      setLoadError("");
       return;
     }
+    const token = seq.next();
     const r = await apiFetch(
       `/merchants/me/staff?merchant_id=${encodeURIComponent(merchantId)}`,
     );
-    if (r.ok) setStaff(Array.isArray(r.data?.staff) ? r.data.staff : []);
-    else {
-      setStaff([]);
-      setError(tm("mrc.common.saveFailed", { error: r.error || `HTTP ${r.status}` }));
+    if (!seq.isCurrent(token)) return;
+    if (r.ok) {
+      setStaff(Array.isArray(r.data?.staff) ? r.data.staff : []);
+      setLoadError("");
+    } else {
+      setStaff(null);
+      setLoadError(tm("mrc.bugC.staffLoadFailed", { error: r.error || `HTTP ${r.status}` }));
     }
-  }, [merchantId, isOwner, tm]);
+  }, [merchantId, isOwner, tm, seq]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    setStaff(null); setLoadError(""); setConfirmRevoke(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [merchantId]);
 
   function invite(e) {
     e.preventDefault();
-    if (busy || !merchantId) return;
-    if (!form.name.trim() || !form.phone.trim()) {
-      setError(tm("mrc.staff.errRequired"));
+    if (busy || !merchantId || suspended) return;
+    const errs = {};
+    if (!form.name.trim()) errs.name = tm("mrc.bugC.required");
+    if (!form.phone.trim()) errs.phone = tm("mrc.bugC.required");
+    else if (!isValidIndonesianMobile(form.phone)) errs.phone = tm("mrc.bugC.phoneInvalid");
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
+      setError(Object.values(errs)[0]);
+      const el = document.getElementById(`mrc-staf-${Object.keys(errs)[0]}`);
+      if (el) el.focus();
       return;
     }
+    setFieldErrors({});
     setMsg(""); setError("");
     setConfirmInvite({
       name: form.name.trim(),
@@ -95,7 +121,7 @@ export default function MerchantStaf() {
   }
 
   async function changeRole(person, role) {
-    if (busy || role === person.role) return;
+    if (busy || suspended || role === person.role) return;
     setBusy(`role-${person.id}`); setMsg(""); setError("");
     setConfirmRole(null);
     const r = await apiFetch(`/merchants/me/staff/${person.id}`, {
@@ -113,7 +139,7 @@ export default function MerchantStaf() {
   }
 
   async function revoke(person) {
-    if (busy) return;
+    if (busy || suspended) return;
     setBusy(`revoke-${person.id}`); setMsg(""); setError("");
     const r = await apiFetch(`/merchants/me/staff/${person.id}`, { method: "DELETE" });
     setBusy("");
@@ -136,21 +162,24 @@ export default function MerchantStaf() {
             <OutletPicker tm={tm} merchants={state.merchants} merchant={m} />
             <MerchantNav tm={tm} merchantId={m.id} merchant={m} active="staf" />
             <Msg msg={msg} error={error} />
+            {suspended && <p className="mrc-msg mrc-msg-err">{tm("mrc.common.suspendedNote")}</p>}
             {!isOwner && <p className="mrc-msg mrc-msg-err">{tm("mrc.role.forbidden")}</p>}
 
             {isOwner && (
               <>
-                <form onSubmit={invite} className="card" style={{ marginBottom: "1rem" }}>
+                <form onSubmit={invite} className="card" style={{ marginBottom: "1rem" }} noValidate>
                   <h2 style={{ fontSize: "1.05rem", fontWeight: 800, margin: "0 0 0.75rem" }}>
                     {tm("mrc.staff.inviteTitle")}{m.nama ? ` · ${m.nama}` : ""}
                   </h2>
-                  <div className="field"><label>{tm("mrc.staff.name")}</label>
-                    <input value={form.name} onChange={(e) => set("name", e.target.value)} placeholder={tm("mrc.staff.namePh")} /></div>
-                  <div className="field"><label>{tm("mrc.staff.phone")}</label>
-                    <input value={form.phone} inputMode="tel" onChange={(e) => set("phone", e.target.value)} placeholder="08…" />
-                    <small style={{ color: "#5b6b8c" }}>{tm("mrc.staff.phoneHint")}</small></div>
-                  <div className="field"><label>{tm("mrc.staff.role")}</label>
+                  <div className="field"><label htmlFor="mrc-staf-name">{tm("mrc.staff.name")}</label>
+                    <input id="mrc-staf-name" value={form.name} disabled={suspended} aria-invalid={fieldErrors.name ? true : undefined} aria-describedby={fieldErrors.name ? "mrc-staf-name-error" : undefined} onChange={(e) => set("name", e.target.value)} placeholder={tm("mrc.staff.namePh")} /><FieldError id="mrc-staf-name-error" error={fieldErrors.name} /></div>
+                  <div className="field"><label htmlFor="mrc-staf-phone">{tm("mrc.staff.phone")}</label>
+                    <input id="mrc-staf-phone" value={form.phone} disabled={suspended} aria-invalid={fieldErrors.phone ? true : undefined} aria-describedby={fieldErrors.phone ? "mrc-staf-phone-error" : undefined} inputMode="tel" onChange={(e) => set("phone", e.target.value)} placeholder="08…" />
+                    <small style={{ color: "#5b6b8c" }}>{tm("mrc.staff.phoneHint")}</small><FieldError id="mrc-staf-phone-error" error={fieldErrors.phone} /></div>
+                  <div className="field"><label htmlFor="mrc-staf-role">{tm("mrc.staff.role")}</label>
                     <select
+                      id="mrc-staf-role"
+                      disabled={suspended}
                       value={form.role}
                       onChange={(e) => set("role", e.target.value)}
                       style={{ width: "100%", padding: "0.55rem 0.7rem", border: "1.5px solid #c9d9f5", borderRadius: 12, background: "#fff", fontWeight: 700 }}
@@ -158,7 +187,7 @@ export default function MerchantStaf() {
                       <option value="STAFF">{tm("mrc.role.STAFF")}</option>
                       <option value="MANAGER">{tm("mrc.role.MANAGER")}</option>
                     </select></div>
-                  <button type="submit" className="btn" disabled={busy === "invite"} style={{ width: "100%" }}>
+                  <button type="submit" className="btn" disabled={suspended || busy === "invite"} style={{ width: "100%" }}>
                     {busy === "invite" ? tm("mrc.common.saving") : tm("mrc.staff.invite")}
                   </button>
                 </form>
@@ -167,8 +196,12 @@ export default function MerchantStaf() {
                   <h2 style={{ fontSize: "1.05rem", fontWeight: 800, margin: "0 0 0.5rem" }}>
                     {tm("mrc.staff.listTitle")}
                   </h2>
-                  {staff === null && <p style={{ margin: 0 }}>{tm("mrc.common.loading")}</p>}
-                  {staff !== null && staff.length === 0 && (
+                  {loadError ? (
+                    <MerchantLoadError tm={tm} text={loadError} onRetry={load} />
+                  ) : staff === null ? (
+                    <p style={{ margin: 0 }}>{tm("mrc.common.loading")}</p>
+                  ) : null}
+                  {!loadError && staff !== null && staff.length === 0 && (
                     <p style={{ margin: 0, color: "#5b6b8c" }}>{tm("mrc.staff.empty")}</p>
                   )}
                   {(staff || []).map((person) => (
@@ -182,7 +215,7 @@ export default function MerchantStaf() {
                       <select
                         aria-label={tm("mrc.staff.role")}
                         value={person.role}
-                        disabled={!!busy}
+                        disabled={suspended || !!busy}
                         onChange={(e) => {
                           const role = e.target.value;
                           if (role !== person.role) {
@@ -195,7 +228,7 @@ export default function MerchantStaf() {
                         <option value="MANAGER">{tm("mrc.role.MANAGER")}</option>
                       </select>
                       <button
-                        type="button" className="btn btn-ghost" disabled={!!busy}
+                        type="button" className="btn btn-ghost" disabled={suspended || !!busy}
                         style={{ padding: "0.4rem 0.9rem" }}
                         onClick={() => setConfirmRevoke(person)}
                       >
@@ -207,7 +240,7 @@ export default function MerchantStaf() {
                             {tm("mrc.staff.revokeConfirm", { name: person.name || person.phone || "" })}
                           </p>
                           <div style={{ display: "flex", gap: "0.5rem" }}>
-                            <button type="button" className="btn" disabled={!!busy}
+                            <button type="button" className="btn" disabled={suspended || !!busy}
                               style={{ padding: "0.45rem 1rem" }} onClick={() => revoke(person)}>
                               {busy === `revoke-${person.id}` ? tm("mrc.common.saving") : tm("mrc.staff.revokeYes")}
                             </button>

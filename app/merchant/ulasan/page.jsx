@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "../../lib/tinulung-api";
 import {
   useTm, useMerchant, MerchantNav, MerchantTopBar, MerchantGate, OutletPicker, Msg,
-  roleAtLeast, useLoadSeq, useSyncGuard,
+  roleAtLeast, useLoadSeq, useSyncGuard, isSuspended, MerchantLoadError,
 } from "../merchant-shared";
 
 // Ulasan warung (Batch F Fase 3): ulasan pelanggan outlet terpilih
@@ -38,7 +38,10 @@ export default function MerchantReviews() {
   const { tm, lang } = useTm();
   const state = useMerchant();
   const m = state.merchant;
-  const canReply = m ? roleAtLeast(m, "MANAGER") : false;
+  const suspended = isSuspended(m);
+  // SUSPENDED hanya lihat (bug sisa C): balas ulasan nonaktif di UI,
+  // API reply juga menolak 403.
+  const canReply = m ? roleAtLeast(m, "MANAGER") && !suspended : false;
   const merchantId = m?.id || null;
   const [data, setData] = useState(null); // { rating_avg, rating_count, reviews }
   const [drafts, setDrafts] = useState({});
@@ -46,6 +49,9 @@ export default function MerchantReviews() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
+  // Gagal muat dipisah (bug sisa C): "Belum ada ulasan" tidak boleh
+  // tampil bersamaan error muat.
+  const [loadError, setLoadError] = useState("");
 
   const seq = useLoadSeq();
   const guard = useSyncGuard();
@@ -73,15 +79,16 @@ export default function MerchantReviews() {
           ],
         };
       });
+      setLoadError("");
     } else if (append) {
       // Halaman lama tetap tampil; kegagalan muat lagi tidak
       // mengosongkan daftar yang sudah terbaca.
       setError(r.error || `HTTP ${r.status}`);
     } else {
-      setData({ rating_avg: null, rating_count: 0, reviews: [] });
-      setError(r.error || `HTTP ${r.status}`);
+      setData(null);
+      setLoadError(tm("mrc.bugC.reviewLoadFailed", { error: r.error || `HTTP ${r.status}` }));
     }
-  }, [merchantId, seq]);
+  }, [merchantId, seq, tm]);
 
   async function loadMore() {
     const meta = data?.pagination;
@@ -97,7 +104,7 @@ export default function MerchantReviews() {
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
     seq.invalidate();
-    setData(null); setDrafts({}); setMsg(""); setError("");
+    setData(null); setDrafts({}); setMsg(""); setError(""); setLoadError("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [merchantId]);
 
@@ -150,8 +157,11 @@ export default function MerchantReviews() {
             <OutletPicker tm={tm} merchants={state.merchants} merchant={m} />
             <MerchantNav tm={tm} merchantId={m.id} merchant={m} active="ulasan" />
             <Msg msg={msg} error={error} />
-            {!canReply && <p className="mrc-msg mrc-msg-ok">{tm("mrc.review.staffNote")}</p>}
+            {suspended && <p className="mrc-msg mrc-msg-err">{tm("mrc.common.suspendedNote")}</p>}
+            {!suspended && !canReply && <p className="mrc-msg mrc-msg-ok">{tm("mrc.review.staffNote")}</p>}
+            {loadError && <MerchantLoadError tm={tm} text={loadError} onRetry={load} />}
 
+            {!loadError && (
             <div className="card" style={{ marginBottom: "1rem" }}>
               {data === null ? (
                 <p style={{ margin: 0 }}>{tm("mrc.common.loading")}</p>
@@ -167,6 +177,7 @@ export default function MerchantReviews() {
                 <p style={{ margin: 0, color: "#5b6b8c" }}>{tm("mrc.review.noReviews")}</p>
               )}
             </div>
+            )}
 
             {data !== null && reviews.length > 0 && (
               <div className="card">

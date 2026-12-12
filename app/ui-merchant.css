@@ -185,3 +185,10 @@
 .mrc-bugb-unset span{color:#B54708;font-weight:700;font-size:14px}
 .mrc-bugb-unset .btn{width:auto;padding:9px 16px;font-size:14px}
 .mrc-bugb-todaynote{margin:.35rem 0 0;font-size:13px;line-height:1.5;opacity:.92}
+/* Perbaikan bug sisa C (12 Des 2026): pesan error per field +
+   penanda aria-invalid, error muat dengan tombol coba lagi. */
+.mrc-app .field [aria-invalid="true"]{border-color:#D92D20}
+.mrc-field-error{display:block;color:#D92D20;font-weight:600;margin-top:5px}
+.mrc-load-error{background:#FFF1F0;border:1px solid #FECDCA;color:#D92D20;border-radius:14px;padding:12px 14px;font-size:13.5px;line-height:1.55;margin:0 0 12px}
+.mrc-load-error p{margin:0 0 10px}
+.mrc-load-error .btn{width:auto;padding:10px 22px;font-size:14.5px}

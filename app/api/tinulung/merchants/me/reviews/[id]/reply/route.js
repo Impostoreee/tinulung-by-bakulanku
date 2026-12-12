@@ -4,6 +4,7 @@
 // merchant_id = outlet terpilih; kosong = outlet pertama sesi.
 // Anti-IDOR: ulasan outlet lain -> 404. Balasan kedua -> 409
 // DUPLICATE_REPLY; ulasan tersembunyi admin tidak bisa dibalas.
+// Outlet SUSPENDED ditolak 403 (hanya lihat).
 import { ok, fail, readJson, dbErrorResponse } from "../../../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../../../lib/i18n/server-errors";
@@ -34,6 +35,11 @@ export async function POST(request, { params }) {
       { lang },
     );
     if (access.error) return access.error;
+    // Outlet SUSPENDED hanya lihat (bug sisa C, pola promo/menu):
+    // balas ulasan ditolak 403, GET ulasan tetap boleh.
+    if (access.merchant.status === "SUSPENDED") {
+      return fail(serverErr(lang, "srv.merchant.suspended_locked"), 403, "SUSPENDED");
+    }
     const { id } = await params;
     const result = await replyToMerchantReview(query, {
       reviewId: id,
