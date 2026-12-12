@@ -812,7 +812,7 @@ export default function DriverDashboard() {
   // tidak remount tiap pindah tab: remount panel di atas kanvas
   // WebGL peta membuat Safari menampilkan panel tembus di atas
   // peta sesaat + teks dobel saat gulir (video putaran 4).
-  const [visitedTabs, setVisitedTabs] = useState(() => new Set([tab]));
+  const [visitedTabs, setVisitedTabs] = useState(() => new Set([tab, "pendapatan", "akun", "pesan"]));
   useEffect(() => {
     setVisitedTabs((prev) => (prev.has(tab) ? prev : new Set(prev).add(tab)));
   }, [tab]);
@@ -1431,7 +1431,7 @@ export default function DriverDashboard() {
     return bearing;
   }
 
-  async function postLocation(lat, lng, isOnline, bearing = null) {
+  async function postLocation(lat, lng, isOnline, bearing = null, accuracy = null) {
     // Timeout khusus POST lokasi: fetch menggantung (jaringan/mode
     // pesawat) tidak boleh mengunci tombol power — abort 15 detik,
     // error "timeout" dilaporkan jujur ke pemanggil.
@@ -1473,8 +1473,11 @@ export default function DriverDashboard() {
       const r = await postLocation(pos.coords.latitude, pos.coords.longitude, online, bearingFromFix(pos), pos.coords.accuracy);
       if (!r.ok) showBubble(td("drv.dash.gpsNotSent"));
       else { clearBubble(); setFocusNonce(Date.now()); } // lokasi didapat: pusatkan ke titik biru
+    } catch {
+      showBubble(td("drv.dash.gpsNotSent"));
     } finally {
-      if (bubbleRef.current?.sticky) clearBubble();
+      const b = bubbleRef.current;
+      if (b?.sticky && (b.text === td("drv.dash.gpsLocating") || b.text === td("drv.dash.gpsStillLocating"))) clearBubble();
       setLocatingBoth(false);
     }
   }
@@ -1493,6 +1496,10 @@ export default function DriverDashboard() {
       return;
     }
     const next = !online;
+    // Banner auto-offline tidak menempel: begitu driver menekan
+    // power untuk ONLINE lagi banner hilang (video putaran 5);
+    // kegagalan percobaan dijelaskan bubble sebab, bukan banner lama.
+    if (next) setPresenceWarning((prev) => (prev === "auto_offline" ? null : prev));
     // Akun belum disetujui tidak bisa ONLINE (server menegakkan
     // juga): jelaskan sebabnya + arahkan, bukan bubble ONLINE palsu.
     const knownStatus = driverStatus || profile?.status || "";
@@ -1543,8 +1550,17 @@ export default function DriverDashboard() {
       setOnline(next);
       setPresenceWarning(null);
       showBubble(next ? td("drv.dash.onlineOn") : td("drv.dash.onlineOff"));
+      // Kamera memusat ke titik biru dengan zoom jalanan begitu
+      // ONLINE: titik tidak tertinggal di pojok/terpotong tepi
+      // (video putaran 5).
+      if (next) setFocusNonce(Date.now());
+    } catch {
+      // Tidak ada percobaan diam gagal: pengecualian tak terduga
+      // tetap dijelaskan bubble jujur.
+      showBubble(td("drv.dash.onlineNetFail"));
     } finally {
-      if (bubbleRef.current?.sticky) clearBubble();
+      const b = bubbleRef.current;
+      if (b?.sticky && (b.text === td("drv.dash.gpsLocating") || b.text === td("drv.dash.gpsStillLocating"))) clearBubble();
       setLocatingBoth(false);
     }
   }
@@ -1974,13 +1990,13 @@ export default function DriverDashboard() {
             setOnline(false);
             setPresenceWarning("auto_offline");
           } else if (state === "ok") {
-            setPresenceWarning((prev) => (prev === "auto_offline" ? prev : null));
+            setPresenceWarning(null);
           } else {
             setPresenceWarning(state);
           }
         }}
       />
-      {presenceWarning && (
+      {presenceWarning && !(presenceWarning === "auto_offline" && online) && (
         <div className="drv2-presence-warning" role="alert">
           {presenceWarning === "stale"
             ? td("drv.dash.gpsStaleWarning")
@@ -1991,7 +2007,7 @@ export default function DriverDashboard() {
       )}
       <div className="drv-stage">
         <div className={"drv-map" + (tab !== "beranda" ? " is-hidden" : "")} aria-hidden={tab !== "beranda" || undefined}>
-          <TomTomMap selfLocation={driverPos} accuracyCircle={accuracyCircle} focusPoint={focusPoint} height="100%" dark={mapDark} oneFingerPan centerOnce hideControls />
+          <TomTomMap selfLocation={driverPos} accuracyCircle={accuracyCircle} focusPoint={focusPoint} height="100%" dark={mapDark} oneFingerPan centerOnce hideControls initialZoom={15} />
           <div className="drv2-top">
             <button type="button" className="drv2-avatar-btn" onClick={openAccount} aria-label={td("drv.account.title")}>
               <span className="drv2-avatar">

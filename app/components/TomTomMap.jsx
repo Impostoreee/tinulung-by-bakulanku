@@ -30,8 +30,8 @@ function previewPinElement(kind, label) {
   el.setAttribute("title", label || "");
   if (kind === "dot") {
     el.innerHTML =
-      '<span style="display:block;width:36px;height:36px;border-radius:50%;background:rgba(27,155,255,.22);position:relative">' +
-      '<span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:19px;height:19px;border-radius:50%;background:#1B9BFF;border:3.5px solid #fff;box-sizing:border-box"></span></span>';
+      '<span style="display:block;width:44px;height:44px;border-radius:50%;background:rgba(27,155,255,.25);position:relative">' +
+      '<span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:22px;height:22px;border-radius:50%;background:#1B9BFF;border:4px solid #fff;box-sizing:border-box;box-shadow:0 1px 6px rgba(0,0,0,.35)"></span></span>';
     return el;
   }
   if (kind === "pickup") {
@@ -306,7 +306,7 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
     if (centerOnce && !centeredOnceRef.current) {
       centeredOnceRef.current = true;
       map.setCenter([selfLocation.lon, selfLocation.lat]);
-      if (map.getZoom() < 14) map.setZoom(14);
+      if (map.getZoom() < 15.5) map.setZoom(15.5);
     }
   }, [selfLocation, mapReady, centerOnce]);
 

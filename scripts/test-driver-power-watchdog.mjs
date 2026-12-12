@@ -61,7 +61,7 @@ globalThis.fetch = realFetch;
 const dash = readFileSync("app/driver/dashboard/page.jsx", "utf8");
 assert.doesNotMatch(dash, /disabled=\{locating\}/);
 assert.match(dash, /locatingRef\.current\) \{\n\s+showBubble\(td\("drv\.dash\.gpsStillLocating"\)/);
-assert.equal((dash.match(/gpsStillLocating/g) || []).length, 2, "power + target");
+assert.equal((dash.match(/showBubble\(td\("drv\.dash\.gpsStillLocating"\)/g) || []).length, 2, "power + target");
 assert.match(dash, /timeoutMs: 15000/);
 assert.match(dash, /r\.error === "timeout" \|\| r\.error === "unavailable"[\s\S]{0,80}onlineNetFail/);
 assert.equal((dash.match(/setLocatingBoth\(false\)/g) || []).length, 2, "finally reset locating");

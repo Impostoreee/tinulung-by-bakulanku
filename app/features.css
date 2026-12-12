@@ -2282,3 +2282,10 @@ html.drv-scroll main.content, html.drv-locked .drv-landing {
    ditinggalkan Safari satu frame di bawah panel. Panel tetap
    terpasang (keep-mounted) dengan display toggle dari React. */
 .drv-stage > .drv-map.is-hidden { display: none; }
+
+/* Bug video driver putaran 5 (12 Des 2026): halaman driver
+   (.drv2-page: Dokumen/Masuk/Daftar) tidak punya latar sendiri,
+   jadi peta Beranda tembus terlihat sesaat saat navigasi/transisi.
+   Latar opak penuh layar; panel tab sudah terpasang sejak awal
+   (display toggle satu commit) di dashboard. */
+.drv2-page { background: var(--drv2-surface-soft, #f3f6fa); min-height: 100dvh; }

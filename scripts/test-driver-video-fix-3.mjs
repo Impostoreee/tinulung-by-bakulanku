@@ -10,7 +10,7 @@ assert.match(dash, /homeOnly: true/);
 assert.match(dash, /sticky \? 35000 : 3000/);
 assert.match(dash, /else \{ clearBubble\(\); setFocusNonce\(Date\.now\(\)\); \}/);
 assert.match(dash, /!bubble\.homeOnly \|\| tab === "beranda"/);
-assert.match(dash, /if \(bubbleRef\.current\?\.sticky\) clearBubble\(\);/);
+assert.match(dash, /if \(b\?\.sticky && \(b\.text === td\("drv\.dash\.gpsLocating"\)/); // putaran 5: finally hanya bubble locating
 // 2 kanvas peta memenuhi wadah + resize visual viewport/zoomend
 assert.match(css, /canvas\.maplibregl-canvas \{ width: 100% !important; height: 100% !important;/);
 assert.match(map, /visualViewport\?\.addEventListener\("resize", resizeIfMismatch\)/);
