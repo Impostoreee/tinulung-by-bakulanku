@@ -1,21 +1,26 @@
 // POST /api/tinulung/auth/otp/registration/verify — langkah 2 verifikasi
 // nomor HP saat pendaftaran driver (migrasi 023). Body: { phone, code }.
 // Berhasil -> nomor terbukti milik pendaftar (kode ditandai verified_at,
-// sekali pakai); TIDAK membuat sesi dan TIDAK membuat akun — pembuatan
-// akun tetap di POST /drivers, yang menolak bila tidak ada kode
-// REGISTRATION terverifikasi untuk nomor itu dalam 10 menit terakhir.
+// sekali pakai) + token bukti pendaftaran acak sekali pakai diterbitkan
+// (audit 2, migrasi 052; server hanya menyimpan hash-nya). TIDAK membuat
+// sesi dan TIDAK membuat akun — pembuatan akun tetap di POST /drivers,
+// yang WAJIB menerima registration_token itu dan mengonsumsinya atomik
+// bersama pembuatan driver. Token terikat nomor + purpose REGISTRATION
+// dan kedaluwarsa bersama jendela bukti 10 menit.
 import { ok, fail, readJson, maskPhone, dbErrorResponse } from "../../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../../lib/i18n/server-errors";
-import { verifyOtp } from "../../../../../../lib/tinulung-otp.js";
+import { verifyOtp, OTP_VERIFIED_WINDOW_MINUTES } from "../../../../../../lib/tinulung-otp.js";
 
 export async function POST(request) {
   const lang = await getServerLang();
   const body = await readJson(request);
   try {
-    const { phone } = await verifyOtp(body.phone, body.code, "REGISTRATION");
+    const { phone, registrationToken } = await verifyOtp(body.phone, body.code, "REGISTRATION");
     return ok({
       phone: maskPhone(phone),
+      registration_token: registrationToken,
+      expires_in: OTP_VERIFIED_WINDOW_MINUTES * 60,
       message: serverErr(lang, "srv.driver.phone_verified"),
     });
   } catch (err) {

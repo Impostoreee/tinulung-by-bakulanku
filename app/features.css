@@ -2303,3 +2303,13 @@ html.drv-scroll main.content { background: var(--drv2-surface-soft, #f3f6fa); po
    meninggalkan bayangan teks lama saat pindah tab/gulir (putaran 6):
    matikan untuk panel driver, daftar pendek tidak butuh itu. */
 .drv-home .drv2-earn-order, .drv-home .drv2-chat-row { content-visibility: visible; contain-intrinsic-size: none; }
+/* Klaster TRIP/TAMPILAN audit 6+8 (12 Des 2026): detail pekerjaan di
+   kartu tawaran (ringkas) + sheet trip (lengkap), cap sheet viewport
+   visual sebagai fallback CSS (cap presisi dari visualViewport di JS). */
+.drv2-work { margin: 12px 0; padding: 12px 14px; border-radius: 16px; background: var(--drv2-surface-soft); }
+.drv2-work p { margin: 2px 0; font-size: 14px; }
+.drv2-work-items { list-style: none; margin: 4px 0; padding: 0; }
+.drv2-work-items li { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; padding: 2px 0; }
+.drv2-work-list { white-space: pre-wrap; overflow-wrap: anywhere; }
+.drv2-work-clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.drv2-sheet { max-height: min(calc(100% - 82px), calc(100dvh - 150px)); }

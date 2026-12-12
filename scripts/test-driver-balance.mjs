@@ -35,6 +35,7 @@ function fakeClient() {
     },
     async query(text, params = []) {
       if (text.includes("pg_advisory_xact_lock")) return { rows: [{}], rowCount: 1 };
+      if (text.includes("tinulung_tariff_configurations")) return { rows: [], rowCount: 0 };
       if (text.includes("to_regclass")) return { rows: [{ tbl: "tinulung_driver_payouts" }], rowCount: 1 };
       if (text.includes("FROM tinulung_driver_payouts")) {
         const rows = client.payouts.filter(
@@ -125,7 +126,7 @@ function orderFood(over = {}) {
 {
   const due = bal.commissionDueForOrder(orderBike(), { commissionPct: 5, appFee: 2000 });
   cek("T-Bike 16.250 bagian driver", due.driverShare, 15438);
-  cek("T-Bike potongan 812", due.amount, 812);
+  cek("T-Bike potongan 2.812 (812+jasa)", due.amount, 2812);
   const food = bal.commissionDueForOrder(orderFood(), { commissionPct: 5, appFee: 2000 });
   cek("T-Food Tunai total 5.000+600+2.000", food.amount, 7600);
   cek("T-Food komisi merchant", food.merchantCommission, 5000);
@@ -154,16 +155,16 @@ cek("potong negatif kredit dompet", bal.planCashCommission({ amount: -4400, bonu
   seedBalance(client, "DRIVER_PAYABLE:driver-1", 10000, "seed-wallet");
   const r1 = await helpers.settleOrderPayment(client, orderBike());
   cek("Tunai settled + cash_commission", [r1.settled, r1.cash_commission],
-    [true, { amount: 812, from_bonus: 500, from_wallet: 312 }]);
+    [true, { amount: 2812, from_bonus: 500, from_wallet: 2312 }]);
   cek("Tunai bonus habis dulu", client.balance("DRIVER_BONUS:driver-1"), 0);
-  cek("Tunai dompet terpotong sisa", client.balance("DRIVER_PAYABLE:driver-1"), 9688);
-  cek("Tunai PLATFORM kredit 812", client.balance("PLATFORM"), 812);
+  cek("Tunai dompet terpotong sisa", client.balance("DRIVER_PAYABLE:driver-1"), 7688);
+  cek("Tunai PLATFORM kredit 2812", client.balance("PLATFORM"), 2812);
   const sebelum = client.entries.length;
   const r2 = await helpers.settleOrderPayment(client, orderBike());
   cek("replay Tunai tidak dobel", [r2.settled, r2.reason, client.entries.length, r2.cash_commission],
-    [false, "ALREADY_SETTLED", sebelum, { amount: 812, from_bonus: 500, from_wallet: 312 }]);
+    [false, "ALREADY_SETTLED", sebelum, { amount: 2812, from_bonus: 500, from_wallet: 2312 }]);
   cek("readCashCommission", await helpers.readCashCommission(client, "order-bike-1"),
-    { amount: 812, from_bonus: 500, from_wallet: 312 });
+    { amount: 2812, from_bonus: 500, from_wallet: 2312 });
 }
 
 // ---------- 5. settle Tunai saldo kurang: order tetap selesai ----------
@@ -172,7 +173,7 @@ cek("potong negatif kredit dompet", bal.planCashCommission({ amount: -4400, bonu
   seedBalance(client, "DRIVER_BONUS:driver-1", 100, "seed-bonus");
   const r = await helpers.settleOrderPayment(client, orderBike({ id: "order-bike-2" }));
   cek("Tunai kurang tetap settled", r.settled, true);
-  cek("Tunai kurang dompet minus utang", client.balance("DRIVER_PAYABLE:driver-1"), -712);
+  cek("Tunai kurang dompet minus utang", client.balance("DRIVER_PAYABLE:driver-1"), -2712);
 }
 
 // ---------- 6. settle T-Food Tunai: ganti Batch D, tidak dobel ----------
@@ -311,7 +312,7 @@ cek("reserve negatif dinormalisasi 0",
 // Validasi permintaan tarik baru.
 cek("tarik melebihi saldo efektif ditolak",
   bal.validatePayoutRequest({ amount: 25000, wallet: 30000, payoutReserve: 10000, hasActiveRequest: false }).code,
-  "HAS_ACTIVE_REQUEST");
+  "INSUFFICIENT");
 cek("tarik di atas dompet ditolak INSUFFICIENT",
   bal.validatePayoutRequest({ amount: 40000, wallet: 30000 }).code, "INSUFFICIENT");
 cek("tarik sah me-reserve jumlahnya",
@@ -380,21 +381,21 @@ cek("tarik di bawah min ditolak",
   const r = await helpers.settleOrderPayment(client, orderBike({ id: "order-bike-reserve" }));
   cek("Tunai dengan reserve tetap settled + reserve dilaporkan",
     [r.settled, r.cash_commission, r.payout_reserve],
-    [true, { amount: 812, from_bonus: 0, from_wallet: 812 }, 25000]);
+    [true, { amount: 2812, from_bonus: 0, from_wallet: 2812 }, 25000]);
   cek("dompet mentah turun di bawah reserve",
-    client.balance("DRIVER_PAYABLE:driver-1"), 24688);
+    client.balance("DRIVER_PAYABLE:driver-1"), 22688);
   cek("reserve REQUESTED utuh sesudah potongan",
     client.payouts, [{ driver_id: "driver-1", amount: 25000, status: "REQUESTED" }]);
   const snapBeforePaid = await helpers.driverBalanceSnapshot(client, "driver-1");
   cek("saldo efektif minus = utang potongan, bukan reserve hilang",
-    snapBeforePaid.effective_wallet, -312);
+    snapBeforePaid.effective_wallet, -2312);
   // Admin PAID: debit 25.000 dari reserve + status PAID.
   client.seed({ account: "DRIVER_PAYABLE:driver-1", entry_type: "PAYOUT", ref_type: "PAYOUT", ref_id: "payout-1", debit: 25000, credit: 0, idempotency_key: "payout:payout-1" });
   client.payouts[0].status = "PAID";
   const snapAfterPaid = await helpers.driverBalanceSnapshot(client, "driver-1");
   cek("PAID debit dari reserve: efektif tidak berubah, reserve lepas",
     [snapAfterPaid.wallet, snapAfterPaid.payout_reserve, snapAfterPaid.effective_wallet],
-    [-312, 0, -312]);
+    [-2312, 0, -2312]);
 }
 
 // Migrasi 046: unique index parsial satu REQUESTED aktif.

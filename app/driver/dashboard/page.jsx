@@ -13,7 +13,8 @@ import dynamic from "next/dynamic";
 import { chatDeleteLabel } from "../../lib/tinulung-chat-retention";
 import { thumbUrl } from "../../lib/tinulung-thumb-url";
 import SosButton from "../../components/SosButton";
-import DriverOfferCard, { DriverSheet, driverShareFor, paymentChipLabel, primeOfferAlert } from "../../components/DriverOfferCard";
+import DriverOfferCard, { DriverSheet, WorkDetailBlock, driverShareFor, paymentChipLabel, primeOfferAlert } from "../../components/DriverOfferCard";
+import { powerAction, isTripActiveStatus, clampFloatingBottom } from "../../lib/tinulung-driver-trip";
 import { FakeOrderWarning, FakeOrderReportButton } from "../../components/FakeOrder";
 import DriverGoodsPriceBox from "../../components/DriverGoodsPriceBox";
 import DriverOnlineHeartbeat from "../../components/DriverOnlineHeartbeat";
@@ -47,6 +48,7 @@ import {
 import { resolveDriverSession } from "../../lib/tinulung-driver-session";
 import { buildDriverSnapshot, readDriverSnapshot, writeDriverSnapshot } from "../../lib/tinulung-driver-snapshot";
 import { prepareUploadFile, postMultipart } from "../../lib/tinulung-upload-client";
+import { docRequiresExpiry, docExpiryState } from "../../lib/tinulung-doc-expiry";
 
 // Sudut arah (bearing) dari dua titik GPS, derajat 0–359,9 (0 = utara).
 // Dipakai supaya pin driver di peta pelanggan berputar mengikuti arah
@@ -781,9 +783,32 @@ function DriverDashboardInner() {
     }
     apply();
   }, [clearBubble]);
-  // Tinggi sheet tawaran/trip yang terlihat (px) — tombol bulan/
-  // target/SOS + bubble mengikuti angka ini.
-  const [sheetVisible, setSheetVisible] = useState(0);
+  // Tinggi sheet yang terlihat (px) — TERPISAH per sheet (temuan
+  // audit 8): sheet trip dan sheet tawaran bisa tampil bersamaan
+  // (ringkasan selesai + tawaran baru); satu state bersama membuat
+  // laporan tinggi yang satu menimpa yang lain (termasuk laporan 0
+  // saat sheet tawaran lepas) dan tombol melayang mengikuti sheet
+  // yang salah. Tombol bulan/target/SOS + bubble mengikuti yang
+  // TERTINGGI.
+  const [tripSheetVisible, setTripSheetVisible] = useState(0);
+  const [offerSheetVisible, setOfferSheetVisible] = useState(0);
+  const sheetVisible = Math.max(tripSheetVisible, offerSheetVisible);
+  // Tinggi viewport visual (Safari toolbar/keyboard) untuk menjepit
+  // tombol melayang supaya tidak keluar layar atas.
+  const [visualHeight, setVisualHeight] = useState(0);
+  useEffect(() => {
+    const apply = () =>
+      setVisualHeight(window.visualViewport?.height || window.innerHeight || 0);
+    apply();
+    window.visualViewport?.addEventListener("resize", apply);
+    window.addEventListener("resize", apply);
+    window.addEventListener("orientationchange", apply);
+    return () => {
+      window.visualViewport?.removeEventListener("resize", apply);
+      window.removeEventListener("resize", apply);
+      window.removeEventListener("orientationchange", apply);
+    };
+  }, []);
   const [sosOpen, setSosOpen] = useState(false);
   const [sheetFullKey, setSheetFullKey] = useState(0);
   // Ringkasan selesai: snapshot order saat transisi COMPLETED berhasil
@@ -898,6 +923,10 @@ function DriverDashboardInner() {
   const [editPhoneSent, setEditPhoneSent] = useState(false);
   const [editPhoneMsg, setEditPhoneMsg] = useState("");
   const [editPhoneBusy, setEditPhoneBusy] = useState(false);
+  // Bukti nomor lama (audit 10): kode ke nomor lama ATAU kata sandi akun.
+  const [editPhoneOldCode, setEditPhoneOldCode] = useState("");
+  const [editPhoneOldSent, setEditPhoneOldSent] = useState(false);
+  const [editPhonePassword, setEditPhonePassword] = useState("");
   const [editOldPw, setEditOldPw] = useState("");
   const [editNewPw, setEditNewPw] = useState("");
   const [editNewPwConfirm, setEditNewPwConfirm] = useState("");
@@ -932,18 +961,22 @@ function DriverDashboardInner() {
   // dashboard; huruf awal selalu ada).
   const avatarInitial = ((profile?.name || driver?.name || "D").trim().charAt(0) || "D").toUpperCase();
   const sendingRef = useRef(false);
+  // Cermin online untuk loop lokasi trip: loop bergantung trip aktif
+  // (temuan audit 4), status online dibaca dari ref supaya loop tidak
+  // restart tiap toggle dan tidak mengaku online saat driver offline.
+  const onlineRef = useRef(false);
+  onlineRef.current = online;
+  // Order yang baru diterima dari respons accept (temuan audit 5):
+  // {id, at} — loadAll yang balapan/gagal sesaat tidak boleh
+  // menghapus sheet trip yang sudah tampil dari respons accept.
+  const acceptedRef = useRef(null);
   const prevPosRef = useRef(null); // posisi GPS sebelumnya (untuk bearing)
 
-  // Trip aktif = ada order ASSIGNED/ARRIVED/IN_TRIP dan driver ONLINE.
-  const tripActive =
-    online &&
-    activeOrder &&
-    ["ASSIGNED", "ARRIVED", "IN_TRIP"].includes((activeOrder.status || "").toUpperCase());
-  // Trip berjalan (tanpa syarat ONLINE) — mengunci Go Offline.
-  const hasTrip = Boolean(
-    activeOrder &&
-    ["ASSIGNED", "ARRIVED", "IN_TRIP"].includes((activeOrder.status || "").toUpperCase()),
-  );
+  // Trip berjalan = order ASSIGNED/ARRIVED/IN_TRIP, TANPA syarat
+  // ONLINE (temuan audit 4): driver bisa ter-OFFLINE di tengah trip;
+  // trip tetap berjalan, loop lokasi tetap jalan, dan power bisa
+  // menyalakan ONLINE lagi — yang dilarang hanya Go Offline.
+  const hasTrip = Boolean(activeOrder && isTripActiveStatus(activeOrder.status));
 
   // Muat halaman riwayat trip berikutnya (poin 7).
   const loadMoreTrips = useCallback(async () => {
@@ -1061,7 +1094,22 @@ function DriverDashboardInner() {
     if (rides.ok) {
       const list = Array.isArray(rides.data) ? rides.data : rides.data?.rides || [];
       const active = list.find((o) => ["SEARCHING", "ASSIGNED", "ARRIVED", "IN_TRIP"].includes((o.status || "").toUpperCase()));
-      setActiveOrder(active || null);
+      if (active) {
+        setActiveOrder(active);
+      } else {
+        // Daftar tanpa order aktif TIDAK menghapus order yang baru
+        // saja diterima (<2 menit): respons loadAll bisa balapan
+        // dengan accept. Polling trip 5 detik yang memutuskan
+        // pembatalan/selesai secara jujur.
+        setActiveOrder((prev) => {
+          const acc = acceptedRef.current;
+          if (
+            prev && acc && prev.id === acc.id &&
+            Date.now() - acc.at < 120000 && isTripActiveStatus(prev.status)
+          ) return prev;
+          return null;
+        });
+      }
       if (!completedRides.ok) {
         // Cadangan jujur: yang sudah termuat saja, tanpa tombol
         // Muat lagi (meta tidak diketahui).
@@ -1151,6 +1199,9 @@ function DriverDashboardInner() {
         return prev;
       });
     }
+    // Pemanggil accept memakai ini untuk polling pemulihan bila
+    // daftar trip gagal dimuat sesaat sesudah accept.
+    return rides.ok;
   }, []);
 
   useEffect(() => {
@@ -1380,7 +1431,11 @@ function DriverDashboardInner() {
   // lokasi browser + dashboard tetap terbuka. Satu pengiriman dalam satu
   // waktu (guard sendingRef) supaya tidak menumpuk.
   useEffect(() => {
-    if (!tripActive || !driver?.id) return;
+    // Bergantung trip aktif, bukan ONLINE (temuan audit 4): driver
+    // yang ter-OFFLINE di tengah trip tetap mengirim lokasi ke
+    // pelanggan; is_online mengikuti status sebenarnya (ref) —
+    // loop tidak menyalakan ONLINE diam-diam, itu tugas tombol power.
+    if (!hasTrip || !driver?.id) return;
     let cancelled = false;
     const timer = setInterval(async () => {
       if (cancelled || sendingRef.current) return;
@@ -1391,7 +1446,7 @@ function DriverDashboardInner() {
         await postLocation(
           pos.coords.latitude,
           pos.coords.longitude,
-          true,
+          onlineRef.current,
           bearingFromFix(pos),
         );
       } finally {
@@ -1403,7 +1458,7 @@ function DriverDashboardInner() {
       clearInterval(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tripActive, driver?.id]);
+  }, [hasTrip, driver?.id]);
 
   // Posisi saja (interval trip): null bila gagal.
   async function readGeolocation() {
@@ -1503,9 +1558,10 @@ function DriverDashboardInner() {
   async function toggleOnline() {
     primeOfferAlert();
     if (!driver?.id) return;
-    // Saat trip aktif driver tidak bisa Go Offline (pratinjau
-    // 11 Des 2026): ikon power tetap Online, ketukan hanya bubble.
-    if (hasTrip) {
+    // Selama trip hanya OFFLINE dilarang (temuan audit 4): online +
+    // trip -> bubble jujur; OFFLINE + trip -> ketukan ini menyalakan
+    // ONLINE lagi (jalur go-online biasa di bawah).
+    if (powerAction({ online, hasTrip }) === "blocked-offline") {
       showBubble(td("drv.home.finishTripFirst"));
       return;
     }
@@ -1592,6 +1648,43 @@ function DriverDashboardInner() {
       setLocatingBoth(false);
     }
   }
+
+  // Jawaban tawaran (temuan audit 5): ACCEPT memakai order dari
+  // respons accept sebagai keadaan awal dashboard — sheet trip
+  // tampil SEKETIKA dan tetap tampil walau loadAll gagal sesaat
+  // (dulu onRespond hanya loadAll; gagal = tidak ada sheet padahal
+  // order sudah ASSIGNED ke driver ini). Sesudah itu loadAll +
+  // polling pemulihan terbatas (tiap 5 detik, maks 6x) sampai daftar
+  // trip server terbaca; polling trip 5 detik yang sudah ada
+  // menyegarkan detail order aktifnya.
+  const recoverTimerRef = useRef(null);
+  function handleOfferRespond(data) {
+    const result = String(data?.result || "").toUpperCase();
+    const order = data?.order || null;
+    if (!driver?.id) return;
+    if (result === "ACCEPTED" && order?.id) {
+      acceptedRef.current = { id: order.id, at: Date.now() };
+      setCompletedOrder(null);
+      setActiveOrder({ ...order, status: order.status || "ASSIGNED" });
+      setOnline(true); // accept hanya lolos saat ONLINE di server
+      setPresenceWarning(null);
+      setTab("beranda");
+      let tries = 0;
+      const recover = async () => {
+        const okRides = await loadAll(driver.id);
+        tries += 1;
+        if (!okRides && tries < 6) {
+          recoverTimerRef.current = setTimeout(recover, 5000);
+        }
+      };
+      recover();
+      return;
+    }
+    loadAll(driver.id);
+  }
+  useEffect(() => () => {
+    if (recoverTimerRef.current) clearTimeout(recoverTimerRef.current);
+  }, []);
 
   const stageBusyRef = useRef(false);
   const [stageBusy, setStageBusy] = useState(false);
@@ -1691,6 +1784,9 @@ function DriverDashboardInner() {
     setEditPhoneCode("");
     setEditPhoneSent(false);
     setEditPhoneMsg("");
+    setEditPhoneOldCode("");
+    setEditPhoneOldSent(false);
+    setEditPhonePassword("");
     setEditOldPw("");
     setEditNewPw("");
     setEditNewPwConfirm("");
@@ -1698,6 +1794,13 @@ function DriverDashboardInner() {
     setEditPwSent(false);
     setEditPwMsg("");
     setAccountView("edit");
+  }
+  // Pesan jujur sesudah ganti nomor/email/kata sandi (audit 10):
+  // sesi lain dicabut server; notifikasi kontak lama bisa gagal.
+  function oldContactNote(data) {
+    return data?.old_contact_notified
+      ? ` ${td("drv.account.oldContactNotified")}`
+      : ` ${td("drv.account.oldContactNotifyFailed")}`;
   }
   function editFail(error) {
     return error === "unavailable"
@@ -1738,7 +1841,7 @@ function DriverDashboardInner() {
     if (r.ok) {
       const d = r.data?.driver || {};
       setProfile((p) => ({ ...(p || {}), email: d.email ?? editEmail.trim() }));
-      setEditEmailMsg(td("drv.account.emailSaved"));
+      setEditEmailMsg(td("drv.account.emailSaved") + oldContactNote(r.data));
       setEditEmailSent(false);
       setEditEmailCode("");
       // Email baru belum terbukti milik driver — tampilkan kotak
@@ -1813,6 +1916,23 @@ function DriverDashboardInner() {
       setEditPhoneMsg(editFail(r.error));
     }
   }
+  async function requestEditPhoneOldCode() {
+    if (!driver?.id || editPhoneBusy) return;
+    setEditPhoneBusy(true);
+    setEditPhoneMsg("");
+    const r = await apiFetch("/drivers/me/phone-otp", {
+      method: "POST",
+      headers: driverHeaders(),
+      body: { target: "old" },
+    });
+    setEditPhoneBusy(false);
+    if (r.ok) {
+      setEditPhoneOldSent(true);
+      setEditPhoneMsg(td("drv.account.codeSent"));
+    } else {
+      setEditPhoneMsg(editFail(r.error));
+    }
+  }
   async function saveEditPhone(e) {
     e.preventDefault();
     if (!driver?.id || editPhoneBusy) return;
@@ -1824,6 +1944,8 @@ function DriverDashboardInner() {
       body: {
         phone: editPhone.trim(),
         phone_otp_code: editPhoneCode.replace(/\D/g, ""),
+        phone_old_otp_code: editPhoneOldCode.replace(/\D/g, "") || undefined,
+        current_password: editPhonePassword || undefined,
       },
     });
     setEditPhoneBusy(false);
@@ -1833,9 +1955,12 @@ function DriverDashboardInner() {
       setProfile((p) => ({ ...(p || {}), phone: newPhone }));
       const s = getDriverSession();
       if (s) setDriverSession({ ...s, phone: newPhone });
-      setEditPhoneMsg(td("drv.account.phoneSaved"));
+      setEditPhoneMsg(td("drv.account.phoneSaved") + oldContactNote(r.data));
       setEditPhoneSent(false);
       setEditPhoneCode("");
+      setEditPhoneOldCode("");
+      setEditPhoneOldSent(false);
+      setEditPhonePassword("");
       setEditPhone("");
     } else {
       setEditPhoneMsg(editFail(r.error));
@@ -1874,7 +1999,7 @@ function DriverDashboardInner() {
     });
     setEditPwBusy(false);
     if (r.ok) {
-      setEditPwMsg(td("drv.account.passwordSaved"));
+      setEditPwMsg(td("drv.account.passwordSaved") + oldContactNote(r.data));
       setEditOldPw("");
       setEditNewPw("");
       setEditNewPwConfirm("");
@@ -2054,11 +2179,11 @@ function DriverDashboardInner() {
             </button>
             <button
               type="button"
-              className={"drv2-power" + (online || hasTrip ? " on" : "") + (locating ? " locating" : "")}
+              className={"drv2-power" + (online ? " on" : "") + (locating ? " locating" : "")}
               onClick={toggleOnline}
               aria-busy={locating}
-              aria-label={online || hasTrip ? td("drv.home.online") : td("drv.home.offline")}
-              aria-pressed={online || hasTrip}
+              aria-label={online ? td("drv.home.online") : td("drv.home.offline")}
+              aria-pressed={online}
             >
               <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
                 <path d="M12 3v8" />
@@ -2073,7 +2198,7 @@ function DriverDashboardInner() {
           <button
             type="button"
             className={"drv2-round drv2-moon" + (mapDark ? " active" : "")}
-            style={{ bottom: sheetVisible + 12 }}
+            style={{ bottom: clampFloatingBottom({ desired: sheetVisible + 12, containerHeight: visualHeight - 68, ownHeight: 48 }) }}
             onClick={() => setMapDark(!mapDark)}
             aria-label={mapDark ? td("drv.home.mapLight") : td("drv.home.mapDark")}
           >
@@ -2088,7 +2213,7 @@ function DriverDashboardInner() {
               </svg>
             )}
           </button>
-          <div className="drv2-right-col" style={{ bottom: sheetVisible + 12 }}>
+          <div className="drv2-right-col" style={{ bottom: clampFloatingBottom({ desired: sheetVisible + 12, containerHeight: visualHeight - 68, ownHeight: 108 }) }}>
             <button
               type="button"
               className="drv2-sos-tri"
@@ -2113,7 +2238,7 @@ function DriverDashboardInner() {
           {sheetOrder && (
             <DriverSheet
               peekHeight={sheetStatus === "COMPLETED" ? 252 : 214}
-              onVisibleHeight={setSheetVisible}
+              onVisibleHeight={setTripSheetVisible}
               ariaLabel={td("drv.trip.sheetLabel")}
               forceFullKey={sheetFullKey}
               head={sheetStatus === "COMPLETED" ? (
@@ -2128,11 +2253,11 @@ function DriverDashboardInner() {
                 <>
                   <div className="drv2-customer-row">
                     <span className="drv2-customer-avatar" aria-hidden="true">
-                      {((sheetOrder.customer_name || "P").trim().charAt(0) || "P").toUpperCase()}
+                      {(((sheetOrder.guest_name || sheetOrder.customer_name || "P")).trim().charAt(0) || "P").toUpperCase()}
                     </span>
                     <span className="drv2-customer-main">
                       <span className="drv2-customer-name">
-                        {sheetOrder.customer_name || td("drv.chat.unknownPassenger")}
+                        {sheetOrder.guest_name || sheetOrder.customer_name || td("drv.chat.unknownPassenger")}
                       </span>
                       <span className="drv2-customer-sub">
                         {sheetPayLabel ? td("drv.trip.passengerPay", { pay: sheetPayLabel }) : td("drv.chat.unknownPassenger")}
@@ -2273,6 +2398,13 @@ function DriverDashboardInner() {
                 {sheetMinutes != null && <span className="drv2-chip">{td("drv.offer.minutes", { n: sheetMinutes })}</span>}
                 {sheetPayLabel && <span className="drv2-chip drv2-chip-pay">{sheetPayLabel}</span>}
               </div>
+
+              {/* Detail pekerjaan lengkap semua layanan (temuan
+                  audit 6): item/catatan/toko/berat/guest. Talangan
+                  T-Food Tunai ditampilkan kotak uang di bawah. */}
+              {sheetStatus !== "COMPLETED" && (
+                <WorkDetailBlock order={sheetOrder} td={td} lang={lang} showCashAdvance={false} />
+              )}
 
               <div className="drv2-fare-rows">
                 <p>
@@ -2646,8 +2778,11 @@ function DriverDashboardInner() {
                 {editPhoneSent && (
                   <div className="field"><label>{td("drv.account.codeLabel")}</label><input value={editPhoneCode} onChange={(e) => setEditPhoneCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" placeholder="123456" /><small style={{ color: "#5b6b8c" }}>{td("drv.account.phoneCodeHint")}</small></div>
                 )}
+                <div className="field"><label>{td("drv.account.phoneOldCodeLabel")}</label><input value={editPhoneOldCode} onChange={(e) => setEditPhoneOldCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" placeholder="123456" /><small style={{ color: "#5b6b8c" }}>{td("drv.account.phoneOldCodeHint")}</small></div>
+                <div className="field"><label>{td("drv.account.phonePasswordLabel")}</label><input type="password" value={editPhonePassword} onChange={(e) => setEditPhonePassword(e.target.value)} autoComplete="current-password" /></div>
                 <p style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
                   <button type="button" className="btn btn-ghost" onClick={requestEditPhoneCode} disabled={editPhoneBusy}>{editPhoneBusy ? td("drv.account.sending") : td("drv.account.phoneSendCode")}</button>
+                  <button type="button" className="btn btn-ghost" onClick={requestEditPhoneOldCode} disabled={editPhoneBusy}>{editPhoneBusy ? td("drv.account.sending") : td("drv.account.phoneOldSendCode")}</button>
                   <button className="btn" type="submit" disabled={editPhoneBusy}>{editPhoneBusy ? td("drv.account.saving") : td("drv.account.phoneSave")}</button>
                 </p>
                 {editPhoneMsg && <p style={{ margin: "0.5rem 0 0" }}>{editPhoneMsg}</p>}
@@ -2729,6 +2864,18 @@ function DriverDashboardInner() {
                     </span>
                   </div>
                 );
+              })}
+              {DRIVER_DOC_TYPES.filter((t) => docRequiresExpiry(t.id)).map((t) => {
+                const doc = docsLatest[t.id];
+                if (!doc) return null;
+                const label = lang === "en" && t.label_en ? t.label_en : t.label;
+                const ex = docExpiryState(doc);
+                const fmt = (d) => d ? new Date(`${d}T00:00:00+07:00`).toLocaleDateString(lang === "en" ? "en-US" : "id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }) : "—";
+                if (ex.state === "expired") return <p className="sheet-hint" role="alert" key={`ex-${t.id}`}>{td("drv.docs.expiredOn", { type: label, date: fmt(ex.expiresAt) })}</p>;
+                if (ex.state === "expiring") return <p className="sheet-hint" role="status" key={`ex-${t.id}`}>{td("drv.docs.expiringSoon", { type: label, days: ex.daysLeft, date: fmt(ex.expiresAt) })}</p>;
+                if (ex.state === "missing") return <p className="sheet-hint" role="status" key={`ex-${t.id}`}>{td("drv.docs.expiryMissing", { type: label, date: fmt(ex.graceUntil) })}</p>;
+                if (ex.state === "missing_expired") return <p className="sheet-hint" role="alert" key={`ex-${t.id}`}>{td("drv.docs.expiryMissingNoGrace", { type: label })}</p>;
+                return null;
               })}
             </>
           ) : accountView === "invite" ? (
@@ -2884,9 +3031,9 @@ function DriverDashboardInner() {
           menekan tawaran baru (sheet tawaran di atas ringkasan). */}
       <div className="drv2-offer-global">
         <DriverOfferCard
-          onRespond={() => loadAll(driver.id)}
+          onRespond={handleOfferRespond}
           onBubble={showBubble}
-          onVisibleHeight={setSheetVisible}
+          onVisibleHeight={setOfferSheetVisible}
           onTopUp={() => {
             setTab("pendapatan");
             setTopUpFocus((n) => n + 1);
@@ -2941,7 +3088,7 @@ function DriverDashboardInner() {
         <div
           className="drv2-bubble"
           role="status"
-          style={{ bottom: `calc(var(--drv2-nav-h) + ${tab === "beranda" ? sheetVisible : 0}px + 12px)` }}
+          style={{ bottom: `calc(var(--drv2-nav-h) + ${tab === "beranda" ? clampFloatingBottom({ desired: sheetVisible + 12, containerHeight: visualHeight - 68, ownHeight: 44 }) : 12}px)` }}
         >
           <span>{bubble.text}</span>
         </div>

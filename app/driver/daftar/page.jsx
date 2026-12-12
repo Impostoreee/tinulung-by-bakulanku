@@ -35,10 +35,16 @@ export default function DriverDaftar() {
   // Verifikasi OTP pendaftaran (11 Des 2026, Andrea): nomor HP HARUS
   // terbukti milik pendaftar sebelum akun + kata sandi dibuat — tutup
   // celah daftar pakai nomor HP orang lain. Server (POST /drivers)
-  // menolak bila tidak ada kode REGISTRATION terverifikasi.
+  // menolak tanpa token bukti sekali pakai dari verifikasi ini
+  // (audit 2) — bukti nomor saja tidak lagi cukup.
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState("");
   const [otpVerified, setOtpVerified] = useState(false);
+  // Token bukti pendaftaran sekali pakai (audit 2): diterbitkan server
+  // saat OTP terverifikasi, terikat nomor ini, wajib dikirim bersama
+  // formulir daftar dan dikonsumsi atomik saat driver dibuat. Hanya
+  // di memori halaman — tidak disimpan ke localStorage.
+  const [registrationToken, setRegistrationToken] = useState("");
   // Bukti verifikasi server hanya berlaku 10 menit
   // (OTP_VERIFIED_WINDOW_MINUTES): tampilkan hitung mundurnya dan
   // kedaluwarsakan tampilan sendiri — sebelumnya driver mengisi
@@ -83,6 +89,7 @@ export default function DriverDaftar() {
   useEffect(() => {
     if (otpVerified && otpVerifiedUntil > 0 && verifiedLeft <= 0) {
       setOtpVerified(false);
+      setRegistrationToken("");
       setOtpVerifiedUntil(0);
       setOtpSent(false);
       setOtpCode("");
@@ -109,6 +116,7 @@ export default function DriverDaftar() {
   // tidak berlaku untuk nomor baru, wajib OTP ulang.
   function resetOtp() {
     setOtpVerified(false);
+    setRegistrationToken("");
     setOtpVerifiedUntil(0);
     setOtpSent(false);
     setOtpCode("");
@@ -179,10 +187,12 @@ export default function DriverDaftar() {
       body: { phone: normalizePhoneInput(form.phone), code: otpCode.replace(/\D/g, "") },
     });
     setOtpVerifying(false);
-    if (r.ok) {
+    if (r.ok && r.data?.registration_token) {
       setOtpVerified(true);
+      setRegistrationToken(String(r.data.registration_token));
       setNowMs(Date.now());
-      setOtpVerifiedUntil(Date.now() + 10 * 60 * 1000);
+      const expiresIn = Number(r.data?.expires_in) > 0 ? Number(r.data.expires_in) : 600;
+      setOtpVerifiedUntil(Date.now() + expiresIn * 1000);
       setOtpMsg(td("drv.register.phoneVerified"));
     } else {
       setOtpMsg(r.error === "unavailable" ? td("drv.register.errUnavailable") : td("drv.register.errFailed", { error: r.error }));
@@ -225,7 +235,7 @@ export default function DriverDaftar() {
       setError(td("drv.register.errPassword"));
       return;
     }
-    if (!otpVerified) {
+    if (!otpVerified || !registrationToken) {
       setError(td("drv.register.errPhoneNotVerified"));
       return;
     }
@@ -246,6 +256,7 @@ export default function DriverDaftar() {
         vehicle_plate: form.plate.trim().toUpperCase(),
         password: form.password,
         password_confirm: form.passwordConfirm,
+        registration_token: registrationToken,
       },
     });
     setSending(false);
@@ -275,6 +286,7 @@ export default function DriverDaftar() {
       // Bukti verifikasi kedaluwarsa di server: buka lagi kotak OTP
       // supaya driver bisa minta kode baru tanpa mengulang form.
       setOtpVerified(false);
+      setRegistrationToken("");
       setOtpVerifiedUntil(0);
       setOtpSent(false);
       setOtpCode("");

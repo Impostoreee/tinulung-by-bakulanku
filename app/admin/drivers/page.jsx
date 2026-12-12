@@ -4,6 +4,7 @@ import AdminShell from "../../components/AdminShell";
 import { useLanguage } from "../../components/LanguageProvider";
 import { apiFetch, formatDateTime, maskPhone, DRIVER_DOC_TYPES } from "../../lib/tinulung-api";
 import { tAdmin } from "../../lib/i18n/admin";
+import { docRequiresExpiry, normalizeDocExpiryDate, jakartaToday } from "../../lib/tinulung-doc-expiry";
 
 // Admin — verifikasi driver PER DOKUMEN (migrasi 004).
 // Daftar hanya menampilkan kartu ringkas per driver (nama, HP,
@@ -57,6 +58,7 @@ function DriversBody({ pin }) {
   const [apiDown, setApiDown] = useState(false);
   const [busy, setBusy] = useState("");
   const [rejectReason, setRejectReason] = useState({});
+  const [expiryValue, setExpiryValue] = useState({}); // `${driverId}:${docId}` -> tanggal
   const [catValue, setCatValue] = useState({});
   const [msg, setMsg] = useState("");
 
@@ -118,9 +120,17 @@ function DriversBody({ pin }) {
 
   useEffect(() => { load(); }, [load]);
 
-  async function review(driverId, docId, status) {
+  async function review(driverId, docId, status, docType, currentExpiry) {
     const key = `${driverId}:${docId}:${status}`;
     const reason = (rejectReason[`${driverId}:${docId}`] || "").trim();
+    // SIM/STNK tidak bisa disetujui tanpa masa berlaku sah (audit 11)
+    // — server menegakkan yang sama; admin mengisi tanggalnya di sini
+    // bila dokumen lama belum punya tanggal.
+    const expiry = expiryValue[`${driverId}:${docId}`] || normalizeDocExpiryDate(currentExpiry) || "";
+    if (status === "APPROVED" && docRequiresExpiry(docType) && (!expiry || expiry < jakartaToday())) {
+      setMsg(t("adm.drv.expiryMissing"));
+      return;
+    }
     if (status === "REJECTED" && reason.length < 3) {
       setMsg(t("adm.drv.rejectRequired"));
       return;
@@ -128,7 +138,7 @@ function DriversBody({ pin }) {
     setBusy(key);
     setMsg("");
     const r = await apiFetch(`/admin/drivers/${driverId}/documents/${docId}/review`, {
-      method: "POST", pin, body: { status, reason: status === "REJECTED" ? reason : undefined },
+      method: "POST", pin, body: { status, reason: status === "REJECTED" ? reason : undefined, expires_at: status === "APPROVED" && expiry ? expiry : undefined },
     });
     setBusy("");
     if (r.ok) {
@@ -276,15 +286,25 @@ function DriversBody({ pin }) {
                     {!doc?.download_url && !doc?.file_url && "—"}
                     {doc?.status === "REJECTED" && doc.rejection_reason && <><br />{t("adm.drv.reason")} {doc.rejection_reason}</>}
                     {doc?.reviewed_at && <><br /><span style={{ color: "#5b6b8c" }}>{t("adm.drv.reviewedAt")} {formatDateTime(doc.reviewed_at, lang)}</span></>}
+                    {doc && docRequiresExpiry(docType.id) && <><br /><span style={{ color: "#5b6b8c" }}>{t("adm.drv.expiryLabel")}: {normalizeDocExpiryDate(doc.expires_at) || t("adm.drv.expiryMissing")}</span></>}
                   </td>
                   {!readOnly && (
                     <td>
                       {isLatest && doc.status !== "APPROVED" && (
                         <span className="adm-doc-actions" style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap", alignItems: "center" }}>
+                          {docRequiresExpiry(docType.id) && (
+                            <input
+                              type="date"
+                              aria-label={t("adm.drv.expiryLabel")}
+                              min={jakartaToday()}
+                              value={expiryValue[`${d.id}:${doc.id}`] ?? normalizeDocExpiryDate(doc.expires_at) ?? ""}
+                              onChange={(e) => setExpiryValue((m) => ({ ...m, [`${d.id}:${doc.id}`]: e.target.value }))}
+                            />
+                          )}
                           <button
                             type="button" className="btn"
                             disabled={busy === `${d.id}:${doc.id}:APPROVED`}
-                            onClick={() => review(d.id, doc.id, "APPROVED")}
+                            onClick={() => review(d.id, doc.id, "APPROVED", docType.id, doc.expires_at)}
                           >
                             {busy === `${d.id}:${doc.id}:APPROVED` ? t("adm.common.saving") : t("adm.drv.approve")}
                           </button>

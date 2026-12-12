@@ -45,7 +45,8 @@ import { requireCustomer, isAdmin } from "../../../lib/tinulung-auth.js";
 import { assertDeviceNotBlocked, recordDeviceSignal, normalizeDeviceSignals } from "../../../lib/tinulung-fake-order.js";
 import { clientIp } from "../../../lib/tinulung-auth-rate-limit.js";
 import { query, withTransaction } from "../../../lib/tinulung-db.js";
-import { resolveServiceKey, calculateFare, FALLBACK_TARIFFS, DERIVED_TARIFFS, APP_FEE } from "../../../lib/tinulung-fare.js";
+import { resolveServiceKey, calculateFare, FALLBACK_TARIFFS, DERIVED_TARIFFS, APP_FEE, getCommissionPercent } from "../../../lib/tinulung-fare.js";
+import { commissionDueForOrder } from "../../../lib/tinulung-driver-balance.js";
 import { SERVICES_PUBLIC as SERVICES } from "../../../lib/services-public.js";
 import { findPromo, calculateDiscount } from "../../../lib/promos.js";
 import { validatePromoForUser, recordPromoRedemption } from "../../../lib/tinulung-promos.js";
@@ -651,6 +652,30 @@ export async function POST(request) {
       : null,
   };
   const totalFare = (promoApplied ? promoApplied.total_after_discount : fare.total) + APP_FEE + foodTotal;
+  // Snapshot uang final (audit kritis 13): persen komisi, bagian
+  // driver, potongan Tunai dibekukan saat order dibuat.
+  {
+    const commissionPct = await getCommissionPercent(serviceKey);
+    const due = commissionDueForOrder(
+      { total_fare: totalFare, fare_snapshot: snapshot, merchant_id: isFood ? foodOrder.merchant_id : null,
+        merchant_food_total: merchantMoney ? merchantMoney.foodTotal : null,
+        merchant_commission_percent: merchantMoney ? merchantMoney.commissionPercent : null,
+        merchant_commission_amount: merchantMoney ? merchantMoney.commissionAmount : null,
+        merchant_net_amount: merchantMoney ? merchantMoney.netAmount : null },
+      { commissionPct, appFee: APP_FEE },
+    );
+    snapshot.money = {
+      commission_percent: commissionPct,
+      driver_share: due.driverShare,
+      commission_due: due.amount,
+      ride_commission: due.rideCommission,
+      merchant_commission: due.merchantCommission,
+      merchant_net: due.merchantNet,
+      merchant_id: due.merchantId,
+      app_fee: APP_FEE,
+      is_food: due.isFood,
+    };
+  }
   // Jalur A #8: total_fare kolom int — tarif karangan/raksasa
   // ditolak 400 sebelum insert, bukan overflow 500.
   if (!Number.isFinite(totalFare) || totalFare < 0 || totalFare > MAX_ORDER_TOTAL_RUPIAH) {

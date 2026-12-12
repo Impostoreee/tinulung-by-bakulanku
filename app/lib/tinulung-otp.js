@@ -247,6 +247,45 @@ export async function consumeVerifiedOtp(rawPhone, purpose, client = null) {
   );
   return rowCount ?? 0;
 }
+// Token bukti pendaftaran (audit 2): acak 32 byte base64url, hanya
+// HASH-nya yang disimpan (proof_token_hash, migrasi 052). Token
+// terikat baris OTP itu sendiri — nomor + purpose REGISTRATION —
+// dan hanya berlaku selama jendela bukti terverifikasi (expires_at).
+export function isRegistrationProofToken(raw) {
+  return typeof raw === "string" && /^[A-Za-z0-9_-]{43}$/.test(raw.trim());
+}
+
+export function registrationProofTokenHash(raw) {
+  return sha256Hex(String(raw ?? "").trim());
+}
+
+// Konsumsi token bukti pendaftaran SECARA ATOMIK di dalam transaksi
+// pemanggil (pembuatan driver): satu UPDATE bersyarat — token cocok,
+// nomor cocok, purpose REGISTRATION, sudah terverifikasi, belum
+// kedaluwarsa, belum pernah dikonsumsi. Mengembalikan true hanya
+// untuk pemenang; pemakaian ulang / token nomor lain / kedaluwarsa
+// mengembalikan false dan pemanggil WAJIB membatalkan transaksinya.
+// Konsumsi juga menghabiskan bukti hasRecentVerifiedOtp baris itu
+// (expires_at = now()) supaya jalur merchant tidak memakai sisa bukti
+// yang sama untuk pendaftaran kedua.
+export async function consumeRegistrationProof(client, { phone: rawPhone, token }) {
+  const phone = normalizePhone(rawPhone);
+  if (!phone || !isRegistrationProofToken(token)) return false;
+  const { rows } = await client.query(
+    `UPDATE tinulung_otp_codes
+        SET proof_consumed_at = now(), expires_at = now()
+      WHERE proof_token_hash = $1
+        AND phone = $2
+        AND purpose = 'REGISTRATION'
+        AND verified_at IS NOT NULL
+        AND proof_consumed_at IS NULL
+        AND expires_at > now()
+      RETURNING id`,
+    [registrationProofTokenHash(token), phone],
+  );
+  return rows.length > 0;
+}
+
 export async function verifyOtp(rawPhone, rawCode, purpose = "LOGIN") {
   if (!OTP_PURPOSES.includes(purpose)) {
     throw otpError("Purpose OTP tidak dikenal.", 400, "INVALID_PURPOSE");
@@ -300,19 +339,30 @@ export async function verifyOtp(rawPhone, rawCode, purpose = "LOGIN") {
     // (OTP_VERIFIED_WINDOW_MINUTES sejak verify) — kode sendiri
     // tetap tidak bisa diverifikasi ulang (verified_at terisi),
     // dan consume/kedaluwarsa sesudah ini mematikan buktinya.
+    // Audit 2: purpose REGISTRATION menerbitkan token bukti sekali
+    // pakai dalam UPDATE yang sama — token hanya lahir bila verify
+    // benar-benar menang, dan tidak ada jendela token tanpa verified.
+    const proofToken =
+      purpose === "REGISTRATION" ? crypto.randomBytes(32).toString("base64url") : null;
     const used = await client.query(
       `UPDATE tinulung_otp_codes
           SET verified_at = now(),
-              expires_at = now() + ($2 || ' minutes')::interval
+              expires_at = now() + ($2 || ' minutes')::interval,
+              proof_token_hash = $3,
+              proof_consumed_at = NULL
         WHERE id = $1 AND verified_at IS NULL AND expires_at > now()
         RETURNING id`,
-      [session.id, String(OTP_VERIFIED_WINDOW_MINUTES)],
+      [
+        session.id,
+        String(OTP_VERIFIED_WINDOW_MINUTES),
+        proofToken ? registrationProofTokenHash(proofToken) : null,
+      ],
     );
     if (used.rows.length === 0) {
       return { error: otpError("Belum ada kode aktif. Minta kode baru.", 400, "NO_ACTIVE_CODE") };
     }
-    return { phone };
+    return { phone, registrationToken: proofToken };
   });
   if (result.error) throw result.error;
-  return { phone: result.phone };
+  return { phone: result.phone, registrationToken: result.registrationToken ?? null };
 }

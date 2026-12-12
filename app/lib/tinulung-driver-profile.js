@@ -14,10 +14,14 @@
 // login OTP, login kata sandi, dan login email tetap satu akun.
 //
 //   1. Nomor HP berubah -> WAJIB OTP ke nomor BARU (purpose
-//      'PHONE_CHANGE', migrasi 015 — pola yang sama dengan ubah profil
-//      pelanggan). Kode benar -> nomor baru tersimpan di KEDUA tabel +
+//      'PHONE_CHANGE', migrasi 015) DAN bukti nomor LAMA: OTP ke nomor
+//      lama ATAU kata sandi akun (audit 10 — sesi yang dibajak tidak
+//      cukup untuk memindahkan identitas login ke nomor penyerang).
+//      Kode benar -> nomor baru tersimpan di KEDUA tabel +
 //      phone_verified = true. Nomor yang belum terverifikasi TIDAK
-//      PERNAH tersimpan.
+//      PERNAH tersimpan. Kontak lama (nomor lama + email) dinotifikasi
+//      lewat jalur existing (gateway WA teks / email Resend) dan
+//      kegagalannya dilaporkan jujur, bukan diklaim terkirim.
 //   2. Email berubah -> WAJIB OTP ke nomor HP SEKARANG (purpose
 //      'EMAIL_CHANGE', migrasi 021). Kode membuktikan PEMILIK AKUN
 //      menyetujui pergantian — BUKAN bukti kepemilikan alamat email
@@ -29,8 +33,10 @@
 //   3. Kata sandi dibuat/diganti -> verifikasi dengan kata sandi LAMA
 //      (bila sudah ada) ATAU kode OTP ke nomor HP sekarang (purpose
 //      'PASSWORD_RESET' — alur yang sama dengan lupa kata sandi).
-//      Sesi aktif TIDAK dicabut (driver tetap masuk); alur lupa kata
-//      sandi publik tetap mencabut semua sesi (tinulung-password-reset.js).
+//   Sesudah ganti nomor/email/kata sandi, sesi LAIN dicabut (audit
+//      10); sesi yang sedang dipakai tetap hidup supaya driver tidak
+//      terlempar keluar di tengah Edit Profil. Alur lupa kata sandi
+//      publik tetap mencabut semua sesi (tinulung-password-reset.js).
 //
 // Keamanan:
 //   - Hanya driver pemilik profil (driver_id dari sesi server).
@@ -51,6 +57,8 @@ import { query, withTransaction } from "./tinulung-db.js";
 import { normalizePhone, maskPhone } from "./tinulung-helpers.js";
 import { hashPassword, verifyPassword, findOrCreateUserByPhone } from "./tinulung-auth.js";
 import { requestOtp, verifyOtp, OTP_TTL_SECONDS } from "./tinulung-otp.js";
+import { sendMail } from "./tinulung-mail.js";
+import { sendWhatsAppText } from "./tinulung-otp-provider.js";
 import {
   MIN_PASSWORD_LENGTH,
   MAX_PASSWORD_LENGTH,
@@ -63,6 +71,50 @@ function profileError(message, status, code) {
   err.status = status;
   err.code = code;
   return err;
+}
+
+
+// Cabut semua sesi LAIN milik user ini (audit 10), di dalam transaksi
+// pemanggil. Sesi sekarang (currentSessionId) dipertahankan; bila id
+// sesi sekarang tidak diketahui, semua sesi dicabut — lebih aman
+// daripada membiarkan sesi penyerang hidup.
+async function revokeOtherSessions(client, userId, currentSessionId) {
+  if (!userId) return 0;
+  const { rowCount } = await client.query(
+    `UPDATE tinulung_sessions
+        SET revoked_at = now()
+      WHERE user_id = $1 AND revoked_at IS NULL
+        AND ($2::uuid IS NULL OR id <> $2)`,
+    [userId, currentSessionId ?? null],
+  );
+  return rowCount ?? 0;
+}
+
+// Notifikasi kontak lama lewat jalur existing: email Resend
+// (tinulung-mail.js) dan/atau teks WhatsApp gateway sendiri
+// (tinulung-otp-provider.js). Best-effort SESUDAH perubahan
+// ter-commit; hasil jujur dikembalikan ke route/UI — kegagalan tidak
+// pernah dilaporkan sebagai terkirim.
+async function notifyOldContact({ email, phone, subject, text }) {
+  // Paralel: dua jalur masing-masing bisa 15 detik, berurutan bisa
+  // menabrak timeout klien 30 detik.
+  const attempts = [];
+  if (email) {
+    attempts.push(
+      sendMail({ to: email, subject, text })
+        .then((r) => (r.ok ? "email" : null))
+        .catch(() => null),
+    );
+  }
+  if (phone) {
+    attempts.push(
+      sendWhatsAppText({ phone, message: text })
+        .then((r) => (r.ok ? "whatsapp" : null))
+        .catch(() => null),
+    );
+  }
+  const channels = (await Promise.all(attempts)).filter(Boolean);
+  return { notified: channels.length > 0, channels };
 }
 
 async function loadDriver(driverId) {
@@ -156,9 +208,25 @@ export async function requestDriverPhoneChangeOtp(driverId, rawPhone, { ip = nul
   return { phone, masked_phone: maskPhone(phone), expires_in: OTP_TTL_SECONDS };
 }
 
-// Langkah 2 — terapkan nomor HP baru (OTP PHONE_CHANGE wajib).
+// Langkah 1b — minta kode bukti ke nomor HP LAMA (audit 10).
+// Alternatifnya kata sandi akun saat menerapkan perubahan.
+export async function requestDriverPhoneChangeOldOtp(driverId, { ip = null } = {}) {
+  const driver = await loadDriver(driverId);
+  if (!driver.phone) {
+    throw profileError(
+      "Akun ini belum punya nomor HP terdaftar untuk menerima kode verifikasi.",
+      400,
+      "NO_PHONE",
+    );
+  }
+  await requestOtp(driver.phone, "PHONE_CHANGE", { ip });
+  return { masked_phone: maskPhone(driver.phone), expires_in: OTP_TTL_SECONDS };
+}
+
+// Langkah 2 — terapkan nomor HP baru: OTP nomor BARU wajib + bukti
+// nomor lama (OTP nomor lama ATAU kata sandi akun, audit 10).
 // Mengembalikan baris tinulung_drivers yang sudah diperbarui.
-export async function applyDriverPhoneChange(driverId, { phone, otpCode }) {
+export async function applyDriverPhoneChange(driverId, { phone, otpCode, oldOtpCode, currentPassword, currentSessionId = null }) {
   const driver = await loadDriver(driverId);
   const newPhone = normalizePhone(phone);
   if (!newPhone) {
@@ -179,9 +247,36 @@ export async function applyDriverPhoneChange(driverId, { phone, otpCode }) {
       "OTP_REQUIRED",
     );
   }
+  // Bukti nomor lama (audit 10): kata sandi akun ATAU OTP nomor lama.
+  // Kata sandi diperiksa SEBELUM OTP mana pun dikonsumsi, supaya kata
+  // sandi salah tidak membakar kode nomor baru.
+  const oldCode = String(oldOtpCode ?? "").replace(/\D/g, "");
+  const pw = String(currentPassword ?? "");
+  if (pw) {
+    const user = await loadLinkedUser(driver);
+    if (!user?.password_hash || !verifyPassword(pw, user.password_hash)) {
+      throw profileError("Kata sandi akun salah.", 401, "WRONG_CURRENT_PASSWORD");
+    }
+  } else if (oldCode.length !== 6) {
+    throw profileError(
+      "Buktikan nomor lama dulu: masukkan kode verifikasi yang dikirim ke nomor HP lama, atau kata sandi akun.",
+      400,
+      "OLD_PHONE_PROOF_REQUIRED",
+    );
+  }
+  if (!driver.phone) {
+    throw profileError(
+      "Akun ini belum punya nomor HP terdaftar untuk menerima kode verifikasi.",
+      400,
+      "NO_PHONE",
+    );
+  }
   // verifyOtp melempar INVALID_BODY / NO_ACTIVE_CODE / WRONG_CODE /
   // RATE_LIMITED dengan pesan yang sudah aman ditampilkan.
   await verifyOtp(newPhone, code, "PHONE_CHANGE");
+  if (!pw) {
+    await verifyOtp(driver.phone, oldCode, "PHONE_CHANGE");
+  }
   try {
     const updated = await withTransaction(async (client) => {
       const takenDriver = await client.query(
@@ -215,9 +310,23 @@ export async function applyDriverPhoneChange(driverId, { phone, otpCode }) {
           [driver.user_id, newPhone],
         );
       }
-      return rows[0];
+      const sessionsRevoked = await revokeOtherSessions(
+        client, driver.user_id, currentSessionId,
+      );
+      return { driver: rows[0], sessionsRevoked };
     });
-    return updated;
+    const notice = await notifyOldContact({
+      email: driver.email || null,
+      phone: driver.phone,
+      subject: "Nomor HP akun Tinulung kamu diganti",
+      text: `Nomor HP akun driver Tinulung kamu baru saja diganti ke ${maskPhone(newPhone)}. Sesi di perangkat lain sudah dikeluarkan. Bila ini bukan kamu, segera hubungi CS Tinulung (cs@tinulung.web.id).`,
+    });
+    return {
+      driver: updated.driver,
+      sessions_revoked: updated.sessionsRevoked,
+      old_contact_notified: notice.notified,
+      notification_channels: notice.channels,
+    };
   } catch (err) {
     if (err && err.code === "PHONE_TAKEN") throw err;
     if (err && err.code === "23505") {
@@ -266,7 +375,7 @@ export async function requestDriverEmailChangeOtp(driverId, rawEmail, { ip = nul
 // Langkah 2 — terapkan email baru (OTP EMAIL_CHANGE wajib, kode dikirim
 // ke nomor HP sekarang). Mengembalikan baris tinulung_drivers yang
 // sudah diperbarui.
-export async function applyDriverEmailChange(driverId, { email, otpCode }) {
+export async function applyDriverEmailChange(driverId, { email, otpCode, currentSessionId = null }) {
   const driver = await loadDriver(driverId);
   const newEmail = validateEmail(email);
   if (driver.email && driver.email.toLowerCase() === newEmail) {
@@ -323,9 +432,25 @@ export async function applyDriverEmailChange(driverId, { email, otpCode }) {
           [driver.user_id, newEmail],
         );
       }
-      return rows[0];
+      const sessionsRevoked = await revokeOtherSessions(
+        client, driver.user_id, currentSessionId,
+      );
+      return { driver: rows[0], sessionsRevoked };
     });
-    return updated;
+    // Notifikasi kontak lama: email lama bila ada; bila belum ada
+    // email lama, teks WhatsApp ke nomor HP sekarang.
+    const notice = await notifyOldContact({
+      email: driver.email || null,
+      phone: driver.email ? null : driver.phone,
+      subject: "Email akun Tinulung kamu diganti",
+      text: `Email akun driver Tinulung kamu baru saja diganti ke ${newEmail}. Sesi di perangkat lain sudah dikeluarkan. Bila ini bukan kamu, segera hubungi CS Tinulung (cs@tinulung.web.id).`,
+    });
+    return {
+      driver: updated.driver,
+      sessions_revoked: updated.sessionsRevoked,
+      old_contact_notified: notice.notified,
+      notification_channels: notice.channels,
+    };
   } catch (err) {
     if (err && err.code === "EMAIL_TAKEN") throw err;
     if (err && err.code === "23505") {
@@ -355,8 +480,9 @@ export async function requestDriverPasswordOtp(driverId, { ip = null } = {}) {
 // Buat/ganti kata sandi driver. Verifikasi: kata sandi lama (bila driver
 // sudah punya kata sandi) ATAU kode OTP yang dikirim ke nomor HP
 // sekarang. Salah satu wajib diisi. Sesi aktif tidak dicabut.
-// Mengembalikan { password_set: true, had_password: boolean }.
-export async function setDriverPassword(driverId, { currentPassword, otpCode, password, passwordConfirm }) {
+// Mengembalikan { password_set, had_password, sessions_revoked,
+// old_contact_notified, notification_channels }.
+export async function setDriverPassword(driverId, { currentPassword, otpCode, password, passwordConfirm, currentSessionId = null }) {
   const driver = await loadDriver(driverId);
   const user = await loadLinkedUser(driver);
   if (!user) {
@@ -393,11 +519,26 @@ export async function setDriverPassword(driverId, { currentPassword, otpCode, pa
       "VERIFICATION_REQUIRED",
     );
   }
-  await query(
-    "UPDATE tinulung_users SET password_hash = $1, updated_at = now() WHERE id = $2",
-    [hashPassword(newPw), user.id],
-  );
-  return { password_set: true, had_password: Boolean(oldHash) };
+  const sessionsRevoked = await withTransaction(async (client) => {
+    await client.query(
+      "UPDATE tinulung_users SET password_hash = $1, updated_at = now() WHERE id = $2",
+      [hashPassword(newPw), user.id],
+    );
+    return revokeOtherSessions(client, user.id, currentSessionId);
+  });
+  const notice = await notifyOldContact({
+    email: driver.email || user.email || null,
+    phone: driver.phone || null,
+    subject: "Kata sandi akun Tinulung kamu diganti",
+    text: "Kata sandi akun driver Tinulung kamu baru saja diganti. Sesi di perangkat lain sudah dikeluarkan. Bila ini bukan kamu, segera hubungi CS Tinulung (cs@tinulung.web.id).",
+  });
+  return {
+    password_set: true,
+    had_password: Boolean(oldHash),
+    sessions_revoked: sessionsRevoked,
+    old_contact_notified: notice.notified,
+    notification_channels: notice.channels,
+  };
 }
 
 // ---------- Akun login saat pendaftaran ----------

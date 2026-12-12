@@ -7,6 +7,7 @@ import DriverOnlineHeartbeat from "../../components/DriverOnlineHeartbeat";
 import DriverBottomNav from "../../components/DriverBottomNav";
 import { driverDict } from "../../lib/i18n/driver";
 import { thumbUrl } from "../../lib/tinulung-thumb-url";
+import { docRequiresExpiry, docExpiryState, jakartaToday } from "../../lib/tinulung-doc-expiry";
 import { prepareUploadFile, postMultipart } from "../../lib/tinulung-upload-client";
 import {
   driverStatusLabelKey,
@@ -177,6 +178,7 @@ export default function DriverDokumen() {
   const [sessionState, setSessionState] = useState("checking");
   const [driver, setDriver] = useState(null);
   const [files, setFiles] = useState({}); // type -> File
+  const [expiryDates, setExpiryDates] = useState({}); // type -> 'YYYY-MM-DD' (SIM/STNK wajib)
   const [latest, setLatest] = useState({}); // type -> dokumen terbaru dari server
   const [driverStatus, setDriverStatus] = useState("");
   // Alasan admin REJECTED/SUSPENDED (migrasi 051) + nama untuk
@@ -325,6 +327,19 @@ export default function DriverDokumen() {
       setMsgFor(typeId, "err", td("drv.docs.noFile"));
       return;
     }
+    // SIM/STNK wajib tanggal kedaluwarsa tidak lampau (audit 11) —
+    // server menegakkan yang sama, ini hanya umpan balik cepat.
+    const expiryDate = expiryDates[typeId] || "";
+    if (docRequiresExpiry(typeId)) {
+      if (!expiryDate) {
+        setMsgFor(typeId, "err", td("drv.docs.expiryRequired", { type: label }));
+        return;
+      }
+      if (expiryDate < jakartaToday()) {
+        setMsgFor(typeId, "err", td("drv.docs.expiryPast", { type: label }));
+        return;
+      }
+    }
     // Driver APPROVED unggah ulang dokumen wajib: status turun
     // menunggu verifikasi + offline selama ditinjau — konfirmasi
     // dulu, jangan langsung unggah (poin 5). Batal = file tetap
@@ -360,6 +375,7 @@ export default function DriverDokumen() {
     const form = new FormData();
     form.append("doc_type", typeId);
     form.append("file", prepared.file);
+    if (expiryDate) form.append("expires_at", expiryDate);
     let res;
     let raw = null;
     try {
@@ -385,6 +401,7 @@ export default function DriverDokumen() {
       };
       setLatest((m) => ({ ...m, [typeId]: doc }));
       setFiles((m) => ({ ...m, [typeId]: null }));
+      setExpiryDates((m) => ({ ...m, [typeId]: "" }));
       setMsgFor(typeId, "ok", td("drv.docs.saved", { type: label }));
       // Refresh status lengkap di latar (status pendaftaran, dsb.).
       loadStatus(driver.id);
@@ -598,6 +615,16 @@ export default function DriverDokumen() {
               {status === "EXPIRED" && (
                 <p className="drv2-doc-expired">{td("drv.docs.expiredNote")}</p>
               )}
+              {doc && docRequiresExpiry(t.id) && (() => {
+                const ex = docExpiryState(doc);
+                const fmt = (d) => d ? new Date(`${d}T00:00:00+07:00`).toLocaleDateString(lang === "en" ? "en-US" : "id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }) : "—";
+                if (ex.state === "expired") return <p className="drv2-doc-expired" role="alert">{td("drv.docs.expiredOn", { type: label, date: fmt(ex.expiresAt) })}</p>;
+                if (ex.state === "expiring") return <p className="drv2-doc-expired" role="status">{td("drv.docs.expiringSoon", { type: label, days: ex.daysLeft, date: fmt(ex.expiresAt) })}</p>;
+                if (ex.state === "missing") return <p className="drv2-doc-expired" role="status">{td("drv.docs.expiryMissing", { type: label, date: fmt(ex.graceUntil) })}</p>;
+                if (ex.state === "missing_expired") return <p className="drv2-doc-expired" role="alert">{td("drv.docs.expiryMissingNoGrace", { type: label })}</p>;
+                if (ex.expiresAt) return <p className="drv2-doc-meta">{td("drv.docs.expiresOn", { date: fmt(ex.expiresAt) })}</p>;
+                return null;
+              })()}
               {doc?.download_url && (
                 <p className="drv2-doc-view"><a href={doc.download_url} target="_blank" rel="noreferrer">{td("drv.docs.viewFile")}</a></p>
               )}
@@ -620,10 +647,24 @@ export default function DriverDokumen() {
                     }}
                   />
                 </div>
+                {docRequiresExpiry(t.id) && (
+                  <div className="field">
+                    <label htmlFor={`drv-doc-expiry-${t.id}`}>{td("drv.docs.expiryLabel", { type: label })}</label>
+                    <input
+                      id={`drv-doc-expiry-${t.id}`}
+                      type="date"
+                      min={jakartaToday()}
+                      value={expiryDates[t.id] || ""}
+                      disabled={busy}
+                      onChange={(e) => setExpiryDates((m) => ({ ...m, [t.id]: e.target.value }))}
+                    />
+                    <small style={{ color: "#5b6b8c" }}>{td("drv.docs.expiryHint", { type: label })}</small>
+                  </div>
+                )}
                 <button
                   type="button"
                   className="btn drv2-doc-upload-btn"
-                  disabled={busy || !file}
+                  disabled={busy || !file || (docRequiresExpiry(t.id) && !expiryDates[t.id])}
                   onClick={() => submit(t)}
                 >
                   {busy ? td("drv.docs.uploading") : status ? td("drv.docs.reupload") : td("drv.docs.upload")}

@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { rupiah, SERVICES_PUBLIC, APP_FEE } from "../lib/services-public";
-import { apiFetch, driverHeaders } from "../lib/tinulung-api";
+import { apiFetch, driverHeaders, formatDateTime } from "../lib/tinulung-api";
 import { useLanguage } from "./LanguageProvider";
 import { driverDict } from "../lib/i18n/driver";
 import { FakeOrderWarning } from "./FakeOrder";
+import { sheetCapPx, clampSheetHeight, workDetail, hasWorkDetail } from "../lib/tinulung-driver-trip";
 
 // Bagian driver dari satu order/tawaran — cermin rumus server
 // splitDriverShare() di app/lib/tinulung-fare.js: (100 − komisi)%
@@ -122,6 +123,25 @@ export function DriverSheet({ peekHeight = 200, onVisibleHeight, ariaLabel, forc
   const [snap, setSnap] = useState("full");
   const [fullHeight, setFullHeight] = useState(0);
   const [dragHeight, setDragHeight] = useState(null); // tinggi saat menyeret
+  // Cap viewport VISUAL (temuan audit 8): toolbar/keyboard Safari
+  // mengecilkan visualViewport tanpa mengubah layout — sheet dan
+  // tinggi yang dilaporkan ke induk (tombol bulan/target/SOS/bubble
+  // mengikuti angka ini) tidak boleh melewati cap, selain itu tombol
+  // melayang terdorong keluar layar atas.
+  const [capPx, setCapPx] = useState(Infinity);
+  useEffect(() => {
+    const apply = () =>
+      setCapPx(sheetCapPx(window.visualViewport?.height || window.innerHeight));
+    apply();
+    window.visualViewport?.addEventListener("resize", apply);
+    window.addEventListener("resize", apply);
+    window.addEventListener("orientationchange", apply);
+    return () => {
+      window.visualViewport?.removeEventListener("resize", apply);
+      window.removeEventListener("resize", apply);
+      window.removeEventListener("orientationchange", apply);
+    };
+  }, []);
   const sheetRef = useRef(null);
   const bodyRef = useRef(null);
   // Induk bisa memaksa sheet penuh (mis. tombol Chat ditekan).
@@ -146,9 +166,14 @@ export function DriverSheet({ peekHeight = 200, onVisibleHeight, ariaLabel, forc
     return () => ro.disconnect();
   }, []);
 
-  const peek = Math.min(peekHeight, fullHeight || peekHeight);
-  const height =
+  const cappedFull = Math.min(fullHeight, capPx);
+  const peek = Math.min(peekHeight, cappedFull || peekHeight, capPx);
+  const rawHeight =
     dragHeight != null ? dragHeight : snap === "peek" ? peek : fullHeight;
+  const height =
+    fullHeight > 0
+      ? clampSheetHeight({ height: rawHeight, peek, cap: capPx })
+      : rawHeight;
 
   useEffect(() => {
     if (onVisibleHeight) onVisibleHeight(Math.max(0, height));
@@ -169,7 +194,9 @@ export function DriverSheet({ peekHeight = 200, onVisibleHeight, ariaLabel, forc
     const dy = e.clientY - d.startY;
     if (Math.abs(dy) > 6) d.moved = true;
     if (d.moved) {
-      setDragHeight(Math.min(fullHeight, Math.max(peek, d.startHeight - dy)));
+      setDragHeight(
+        clampSheetHeight({ height: d.startHeight - dy, peek, cap: Math.min(fullHeight, capPx) }),
+      );
     }
   }
   function onPointerUp() {
@@ -182,7 +209,7 @@ export function DriverSheet({ peekHeight = 200, onVisibleHeight, ariaLabel, forc
       setDragHeight(null);
       return;
     }
-    setSnap(dragHeight != null && dragHeight < (fullHeight + peek) / 2 ? "peek" : "full");
+    setSnap(dragHeight != null && dragHeight < (cappedFull + peek) / 2 ? "peek" : "full");
     setDragHeight(null);
   }
 
@@ -192,6 +219,7 @@ export function DriverSheet({ peekHeight = 200, onVisibleHeight, ariaLabel, forc
       className={"drv2-sheet" + (snap === "peek" && dragHeight == null ? " is-peek" : "") + (dragHeight != null ? " is-dragging" : "")}
       style={{
         height: fullHeight > 0 ? `${height}px` : undefined,
+        maxHeight: Number.isFinite(capPx) ? `${capPx}px` : undefined,
         transition: dragHeight != null ? "none" : undefined,
       }}
       aria-label={ariaLabel}
@@ -218,6 +246,71 @@ export function DriverSheet({ peekHeight = 200, onVisibleHeight, ariaLabel, forc
       <div className="drv2-sheet-body" ref={bodyRef}>{children}</div>
       {foot && <div className="drv2-sheet-foot">{foot}</div>}
     </section>
+  );
+}
+
+// Detail pekerjaan (temuan audit 6): nama toko/warung, daftar
+// belanja/item, berat paket, nama guest, catatan, talangan T-Food
+// Tunai. compact=true di kartu tawaran (ringkasan sebelum accept —
+// tanpa nomor HP siapa pun, harga item tidak ditampilkan);
+// compact=false di sheet trip sesudah accept (item lengkap dengan
+// harga/subtotal bila payload membawanya, daftar belanja utuh).
+// showCashAdvance=false di sheet trip karena kotak uang T-Food Tunai
+// di sana sudah menampilkan talangan + tunai diterima lebih lengkap.
+export function WorkDetailBlock({ order, td, lang, compact = false, showCashAdvance = true }) {
+  const d = workDetail(order);
+  if (!hasWorkDetail(d)) return null;
+  const kgText =
+    d.packageWeightKg != null
+      ? lang === "en"
+        ? String(d.packageWeightKg)
+        : String(d.packageWeightKg).replace(".", ",")
+      : null;
+  const itemsLine = d.foodItems.map((it) => `${it.qty}× ${it.nama}`).join(", ");
+  return (
+    <div className={"drv2-work" + (compact ? " is-compact" : "")}>
+      <p className="drv2-food-title">{td("drv.work.title")}</p>
+      {d.guestName && <p>{td("drv.work.guest", { name: d.guestName })}</p>}
+      {d.scheduledAt && (
+        <p>{td("drv.work.scheduled", { when: formatDateTime(d.scheduledAt, lang) })}</p>
+      )}
+      {d.merchantName && <p>{td("drv.offer.foodAt", { merchant: d.merchantName })}</p>}
+      {d.storeName && <p>{td("drv.work.store", { store: d.storeName })}</p>}
+      {d.foodItems.length > 0 &&
+        (compact ? (
+          <p>{td("drv.offer.foodItems", { items: itemsLine })}</p>
+        ) : (
+          <ul className="drv2-work-items">
+            {d.foodItems.map((it, i) => (
+              <li key={i}>
+                <span>{it.qty}× {it.nama}</span>
+                {(it.subtotal != null || it.harga != null) && (
+                  <span>{rupiah(it.subtotal ?? it.harga * it.qty)}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        ))}
+      {d.shoppingList && (
+        <p className={compact ? "drv2-work-clamp" : "drv2-work-list"}>
+          {td("drv.work.shoppingList", { list: d.shoppingList })}
+        </p>
+      )}
+      {d.goodsEstimate != null && (
+        <p>{td("drv.work.goodsEstimate", { amount: rupiah(d.goodsEstimate) })}</p>
+      )}
+      {!compact && d.goodsActual != null && (
+        <p>{td("drv.work.goodsActual", { amount: rupiah(d.goodsActual) })}</p>
+      )}
+      {kgText != null && <p>{td("drv.work.packageWeight", { kg: kgText })}</p>}
+      {d.foodNote && <p>{td("drv.work.foodNote", { note: d.foodNote })}</p>}
+      {d.foodTotal != null && d.foodTotal > 0 && (
+        <p>{td("drv.work.foodTotal", { amount: rupiah(d.foodTotal) })}</p>
+      )}
+      {showCashAdvance && d.cashAdvance != null && (
+        <p><strong>{td("drv.work.cashAdvance", { amount: rupiah(d.cashAdvance) })}</strong></p>
+      )}
+    </div>
   );
 }
 
@@ -509,28 +602,8 @@ export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, 
         </>
       )}
     >
-      <p className="drv2-customer">{o.customer_name || td("drv.chat.unknownPassenger")}</p>
-      {o.food_order && (() => {
-        const merchantName =
-          o.food_order.merchant_nama || o.food_order.merchant_name || o.food_order.nama || null;
-        const itemsText = (Array.isArray(o.food_order.items) ? o.food_order.items : [])
-          .map((it) => {
-            const nama = it?.nama || it?.name || "";
-            if (!nama) return null;
-            const qty = Number(it?.qty ?? it?.quantity ?? 1);
-            return `${Number.isFinite(qty) && qty > 0 ? Math.round(qty) : 1}× ${nama}`;
-          })
-          .filter(Boolean)
-          .join(", ");
-        if (!merchantName && !itemsText) return null;
-        return (
-          <div className="drv2-food">
-            <p className="drv2-food-title">{td("drv.offer.foodTitle")}</p>
-            {merchantName && <p>{td("drv.offer.foodAt", { merchant: merchantName })}</p>}
-            {itemsText && <p>{td("drv.offer.foodItems", { items: itemsText })}</p>}
-          </div>
-        );
-      })()}
+      <p className="drv2-customer">{o.guest_name || o.customer_name || td("drv.chat.unknownPassenger")}</p>
+      <WorkDetailBlock order={o} td={td} lang={lang} compact />
       <div className="drv2-route">
         <div className="drv2-route-row">
           <span className="drv2-dot-pickup" aria-hidden="true" />
