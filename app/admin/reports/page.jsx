@@ -206,7 +206,8 @@ function ReportsBody({ pin }) {
           {daily.length === 0 ? (
             <p className="lead">{t("adm.rep.empty")}</p>
           ) : (
-            <table className="table">
+            <div className="adm-table-wrap">
+            <table className="table" style={{ minWidth: 760 }}>
               <thead>
                 <tr>
                   <th>{t("adm.rep.date")}</th>
@@ -234,6 +235,7 @@ function ReportsBody({ pin }) {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </>
       ) : null}

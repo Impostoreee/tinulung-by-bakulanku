@@ -235,8 +235,8 @@ function MerchantPayoutsBody({ pin }) {
         {orders.length === 0 ? (
           <p className="lead">{t("adm.mpay.statementEmpty")}</p>
         ) : (
-          <div style={{ overflowX: "auto" }}>
-            <table className="table">
+          <div className="adm-table-wrap">
+            <table className="table" style={{ minWidth: 680 }}>
               <thead>
                 <tr>
                   <th>{t("adm.mpay.stOrder")}</th>

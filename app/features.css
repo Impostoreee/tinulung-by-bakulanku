@@ -1990,3 +1990,30 @@ html.drv-locked .drv2-sheet-body { overscroll-behavior: contain; -webkit-overflo
 .drv2-error-card p { font-size: 14.5px; line-height: 1.55; color: #5b6b80; margin: 0 0 14px; }
 .drv2-error .drv2-btn-primary { --drv2-grad: linear-gradient(120deg, #274ba7 0%, #1b9bff 100%); background: var(--drv2-grad); }
 .drv2-error .drv2-btn-ghost { --drv2-line: #e2eaf2; --drv2-surface: #fff; --drv2-ink: #10233f; }
+/* ===== Admin mobile anti-melebar (Andrea 12 Des 2026) =====
+   Screenshot HP Andrea di halaman Verifikasi driver: tabel dokumen
+   melebar melebihi layar (kolom terpotong, halaman bisa digeser
+   kiri-kanan, tombol Setujui/Tolak/Kedaluwarsa sebagian keluar
+   layar) + tautan file UUID sangat panjang. Perbaikan:
+   (1) konten admin tidak pernah memaksa pan horizontal halaman,
+   (2) tabel lebar bergeser DI DALAM kartunya (.adm-table-wrap),
+   (3) tabel dokumen driver bertumpuk per dokumen di HP/tablet. */
+.adm-content { min-width: 0; overflow-x: clip; overflow-wrap: anywhere; }
+.adm-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+.adm-table-wrap .table { min-width: 560px; }
+.adm-doc-actions input { max-width: 200px; }
+@media (max-width: 860px) {
+  .adm-doc-table, .adm-doc-table tbody { display: block; }
+  .adm-doc-table thead { display: none; }
+  .adm-doc-table tr {
+    display: flex; flex-wrap: wrap; align-items: center;
+    column-gap: 0.6rem; row-gap: 0.4rem;
+    padding: 0.75rem 0; border-bottom: 1px solid var(--line);
+  }
+  .adm-doc-table td { display: block; border-bottom: none; padding: 0; min-width: 0; }
+  .adm-doc-table td:nth-child(1) { font-weight: 700; }
+  .adm-doc-table td:nth-child(3), .adm-doc-table td:nth-child(4) { flex-basis: 100%; }
+  .adm-doc-actions { width: 100%; }
+  .adm-doc-actions .btn { flex: 1 1 auto; min-height: 44px; }
+  .adm-doc-actions input { flex: 1 1 100%; max-width: none; min-height: 44px; }
+}

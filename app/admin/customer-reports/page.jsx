@@ -99,7 +99,8 @@ function ReportsBody({ pin }) {
       ) : !reports || reports.length === 0 ? (
         <p className="lead">Belum ada laporan.</p>
       ) : (
-        <table className="table">
+        <div className="adm-table-wrap">
+        <table className="table" style={{ minWidth: 640 }}>
           <thead>
             <tr>
               <th>Tanggal</th>
@@ -146,6 +147,7 @@ function ReportsBody({ pin }) {
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </div>
   );

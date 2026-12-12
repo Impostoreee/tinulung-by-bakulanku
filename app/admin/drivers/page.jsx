@@ -320,7 +320,7 @@ function DriversBody({ pin }) {
             {!docsData && <p style={{ fontSize: "0.9rem" }}>{t("adm.drv.docsLoading")}</p>}
             {docsData && (
               <>
-                <table className="table">
+                <table className="table adm-doc-table">
                   <thead><tr><th>{t("adm.drv.thDoc")}</th><th>{t("adm.drv.thStatus")}</th><th>{t("adm.drv.thFile")}</th><th>{t("adm.drv.thAction")}</th></tr></thead>
                   <tbody>
                     {DRIVER_DOC_TYPES.map((docType) => {
@@ -331,7 +331,7 @@ function DriversBody({ pin }) {
                           <td>{lang === "en" ? (docType.label_en || docType.label) : docType.label}{docType.optional ? ` ${t("adm.drv.optional")}` : ""}</td>
                           <td>{doc ? <span className={`doc-badge ${doc.status === "APPROVED" ? "doc-approved" : doc.status === "REJECTED" ? "doc-rejected" : doc.status === "EXPIRED" ? "doc-expired" : "doc-pending"}`}>{docStatusLabel(doc.status)}</span> : t("adm.drv.notUploaded")}</td>
                           <td style={{ fontSize: "0.9rem" }}>
-                            {doc?.download_url && <a href={doc.download_url} target="_blank" rel="noreferrer">{t("adm.drv.viewFile")}{doc.file_name ? ` (${doc.file_name})` : ""}</a>}
+                            {doc?.download_url && <a href={doc.download_url} target="_blank" rel="noreferrer">{t("adm.drv.viewFile")}</a>}
                             {doc?.file_url && !doc?.download_url && <a href={doc.file_url} target="_blank" rel="noreferrer">{t("adm.drv.oldFileLink")}</a>}
                             {!doc?.download_url && !doc?.file_url && "—"}
                             {doc?.status === "REJECTED" && doc.rejection_reason && <><br />{t("adm.drv.reason")} {doc.rejection_reason}</>}
@@ -339,7 +339,7 @@ function DriversBody({ pin }) {
                           </td>
                           <td>
                             {isLatest && doc.status !== "APPROVED" && (
-                              <span style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap", alignItems: "center" }}>
+                              <span className="adm-doc-actions" style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap", alignItems: "center" }}>
                                 <button
                                   type="button" className="btn"
                                   disabled={busy === `${d.id}:${doc.id}:APPROVED`}
@@ -352,7 +352,6 @@ function DriversBody({ pin }) {
                                   placeholder={t("adm.drv.rejectPlaceholder")}
                                   value={rejectReason[`${d.id}:${doc.id}`] || ""}
                                   onChange={(e) => setRejectReason((m) => ({ ...m, [`${d.id}:${doc.id}`]: e.target.value }))}
-                                  style={{ maxWidth: 200 }}
                                 />
                                 <button
                                   type="button" className="btn btn-ghost"

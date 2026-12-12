@@ -231,7 +231,8 @@ function BalancesBody({ pin }) {
                         ) : (entriesByMerchant[m.id] || []).length === 0 ? (
                           <p className="lead">{t("adm.mbal.entriesEmpty")}</p>
                         ) : (
-                          <table className="table" style={{ marginTop: "0.5rem" }}>
+                          <div className="adm-table-wrap" style={{ marginTop: "0.5rem" }}>
+                          <table className="table">
                             <thead>
                               <tr>
                                 <th>{t("adm.mbal.entryDate")}</th>
@@ -291,6 +292,7 @@ function BalancesBody({ pin }) {
                               ))}
                             </tbody>
                           </table>
+                          </div>
                         ))}
                     </div>
                   </div>
