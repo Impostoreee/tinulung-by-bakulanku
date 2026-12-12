@@ -92,26 +92,66 @@ const GUEST_OK_PREFIXES = [
   "/ketentuan-layanan", "/kebijakan-privasi", "/tanya-jawab",
   "/lacak", "/driver", "/merchant", "/admin",
 ];
+// Subdomain portal (middleware.js memetakan /X di host ini ke
+// /driver/X resp. /merchant/X, jadi pathname mentah di portal
+// TIDAK berawalan /driver|/merchant — mis. /dokumen di
+// driver.tinulung.web.id). Tanpa kesadaran host, 401 di portal
+// menghapus cache 'tinulung-driver' dan mengarahkan ke /masuk
+// pelanggan (inspeksi 12 Des 2026: reload /dokumen kehilangan
+// identitas driver). Host harus sama persis dengan PORTALS di
+// middleware.js.
+const PORTAL_HOSTS = ["driver.tinulung.web.id", "merchant.tinulung.web.id"];
+const CUSTOMER_CACHE_KEYS = [
+  "tinulung-session", "tinulung-account", "tinulung-wallet",
+  "tinulung-orders", "tinulung-mutations",
+];
+// Rencana penanganan 401 (murni, supaya bisa diuji node):
+//   - portal (subdomain portal, atau path /driver|/merchant di
+//     host lain/pratinjau): cache driver/merchant TIDAK dihapus
+//     (cache tampilan {id,name} + cabang merchant — bukan bukti
+//     login; sumber kebenaran sesi tetap cookie + /auth/me) dan
+//     TIDAK diarahkan ke /masuk pelanggan; layar masuk portal
+//     yang menangani. Cache pelanggan tetap dibersihkan.
+//   - domain utama: perilaku lama persis — semua cache termasuk
+//     'tinulung-driver' dibersihkan, rute terlindungi diarahkan
+//     ke /masuk, rute publik (GUEST_OK) tidak diarahkan.
+export function sessionExpiredPlan(hostname, pathname) {
+  const host = String(hostname ?? "").toLowerCase();
+  const path = String(pathname ?? "/");
+  const portal =
+    PORTAL_HOSTS.includes(host) ||
+    path === "/driver" || path.startsWith("/driver/") ||
+    path === "/merchant" || path.startsWith("/merchant/");
+  const guestOk = GUEST_OK_PREFIXES.some(
+    (prefix) => path === prefix || path.startsWith(`${prefix}/`),
+  );
+  return {
+    portal,
+    clearKeys: portal
+      ? [...CUSTOMER_CACHE_KEYS]
+      : [...CUSTOMER_CACHE_KEYS, "tinulung-driver"],
+    redirectTo: !portal && !guestOk ? "/masuk" : null,
+  };
+}
 let expiredRedirectDone = false;
 function handleSessionExpired() {
+  let plan;
   try {
-    for (const key of [
-      "tinulung-session", "tinulung-account", "tinulung-wallet",
-      "tinulung-orders", "tinulung-mutations", "tinulung-driver",
-    ]) {
+    plan = sessionExpiredPlan(window.location.hostname, window.location.pathname);
+  } catch {
+    plan = sessionExpiredPlan("", "/");
+  }
+  try {
+    for (const key of plan.clearKeys) {
       localStorage.removeItem(key);
     }
     window.dispatchEvent(new Event("tinulung-session-changed"));
     window.dispatchEvent(new Event("tinulung-session-expired"));
   } catch { /* abaikan */ }
   try {
-    const pathname = window.location.pathname;
-    const guestOk = GUEST_OK_PREFIXES.some(
-      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
-    );
-    if (!guestOk && !expiredRedirectDone) {
+    if (plan.redirectTo && !expiredRedirectDone) {
       expiredRedirectDone = true;
-      window.location.replace("/masuk");
+      window.location.replace(plan.redirectTo);
     }
   } catch { /* abaikan */ }
 }

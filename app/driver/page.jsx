@@ -1,6 +1,15 @@
 import Link from "next/link";
+import Image from "next/image";
 import { getServerLang } from "../lib/i18n/server";
 import { driverDict } from "../lib/i18n/driver";
+
+// Judul tab halaman awal driver (inspeksi 12 Des 2026) — pola
+// generateMetadata server seperti app/kebijakan-privasi/page.jsx.
+export async function generateMetadata() {
+  const lang = await getServerLang();
+  const d = driverDict[lang] || driverDict.id;
+  return { title: d["drv.landing.title"] };
+}
 
 // Layar sambutan portal driver — gaya GoPartner, identitas Tinulung.
 // (Andrea, 11 Des 2026): background PUTIH, logo di pojok kiri atas,
@@ -30,12 +39,19 @@ export default async function DriverLanding() {
     >
       <div style={{ width: "100%", maxWidth: 560, margin: "0 auto", display: "flex", flexDirection: "column", flex: 1 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <img src="/t-driver-logo-hd.png" alt="T Driver by Bakulanku" style={{ height: 40, width: "auto" }} />
+          {/* next/image + width/height asli aset (inspeksi desktop
+              12 Des 2026: logo/hero kosong). Asetnya ada & valid di
+              public/, tapi <img> polos tanpa dimensi membuat area
+              hero runtuh 0px sampai gambar selesai dimuat, dan logo
+              PNG 2434×791 (±614 KB) untuk slot setinggi 40px lambat
+              tampil. next/image menyajikan varian seukuran slot dan
+              memesan kotak aspek sejak render pertama. */}
+          <Image src="/t-driver-logo-hd.png" alt="T Driver by Bakulanku" width={2434} height={791} priority style={{ height: 40, width: "auto" }} />
           <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "#5b6b80" }}>v1.0</span>
         </div>
 
-        <div style={{ marginTop: "1.25rem", borderRadius: 24, overflow: "hidden" }}>
-          <img src="/driver-welcome-illustration.webp" alt="Mitra driver Tinulung" style={{ display: "block", width: "100%" }} />
+        <div style={{ marginTop: "1.25rem", borderRadius: 24, overflow: "hidden", aspectRatio: "960 / 640", background: "#e8f3fe" }}>
+          <Image src="/driver-welcome-illustration.webp" alt="Mitra driver Tinulung" width={960} height={640} priority style={{ display: "block", width: "100%", height: "auto" }} />
         </div>
 
         <h1 style={{ fontSize: "1.5rem", lineHeight: 1.3, fontWeight: 800, color: "#10233f", margin: "1.5rem 0 0" }}>

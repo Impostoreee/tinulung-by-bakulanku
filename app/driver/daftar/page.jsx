@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch, setDriverSession } from "../../lib/tinulung-api";
@@ -40,7 +40,63 @@ export default function DriverDaftar() {
   const [otpCode, setOtpCode] = useState("");
   const [otpVerified, setOtpVerified] = useState(false);
   const [otpMsg, setOtpMsg] = useState("");
-  const [otpBusy, setOtpBusy] = useState(false);
+  // Busy dipisah per tombol (inspeksi 12 Des 2026): tombol kirim dan
+  // tombol verifikasi tidak lagi sama-sama berlabel "Mengirim…".
+  const [otpSending, setOtpSending] = useState(false);
+  const [otpVerifying, setOtpVerifying] = useState(false);
+  const otpBusy = otpSending || otpVerifying;
+  // Konfirmasi tujuan + hitung mundur (inspeksi 12 Des 2026). Respons
+  // sukses POST /auth/otp/registration/request berisi phone tersamar
+  // server (maskPhone) + expires_in (300 dtk); cooldown kirim ulang
+  // TIDAK ada di respons sukses — aturannya di server
+  // OTP_RESEND_COOLDOWN_SECONDS = 60 (app/lib/tinulung-otp.js), jadi
+  // hitung mundur klien mulai dari 60. Bila server menolak cooldown
+  // (429), sisa tunggu dibaca dari pesan server ("Tunggu X detik…").
+  const [otpSentTo, setOtpSentTo] = useState("");
+  const [otpCooldownUntil, setOtpCooldownUntil] = useState(0);
+  const [otpExpiresAt, setOtpExpiresAt] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  // Transisi sesudah pendaftaran sukses: keadaan "memindahkan" yang
+  // terlihat + tombol lanjut manual, bukan jeda diam (inspeksi
+  // 12 Des 2026).
+  const [redirectingTo, setRedirectingTo] = useState("");
+
+  const cooldownLeft = Math.max(0, Math.ceil((otpCooldownUntil - nowMs) / 1000));
+  const expiryLeft = Math.max(0, Math.ceil((otpExpiresAt - nowMs) / 1000));
+  const otpExpired = otpSent && !otpVerified && otpExpiresAt > 0 && expiryLeft <= 0;
+
+  // Detak 500 ms hanya selama ada hitung mundur yang berjalan.
+  useEffect(() => {
+    if (otpCooldownUntil <= Date.now() && otpExpiresAt <= Date.now()) return;
+    const t = setInterval(() => setNowMs(Date.now()), 500);
+    return () => clearInterval(t);
+  }, [otpCooldownUntil, otpExpiresAt]);
+
+  function maskPhoneLocal(p) {
+    // Format sama dengan maskPhone server: +62xxx****1234.
+    const digits = normalizePhoneInput(p).replace(/\D/g, "");
+    if (digits.length < 8) return "****";
+    return `+${digits.slice(0, 5)}****${digits.slice(-4)}`;
+  }
+
+  function formatCountdown(totalSeconds) {
+    const m = Math.floor(totalSeconds / 60);
+    const s = totalSeconds % 60;
+    return `${m}:${String(s).padStart(2, "0")}`;
+  }
+
+  // Batalkan seluruh keadaan OTP (ganti nomor sesudah terverifikasi
+  // maupun mengubah nomor sesudah kode terkirim): verifikasi lama
+  // tidak berlaku untuk nomor baru, wajib OTP ulang.
+  function resetOtp() {
+    setOtpVerified(false);
+    setOtpSent(false);
+    setOtpCode("");
+    setOtpMsg("");
+    setOtpSentTo("");
+    setOtpCooldownUntil(0);
+    setOtpExpiresAt(0);
+  }
 
   function normalizePhoneInput(p) {
     const digits = String(p || "").replace(/[^0-9]/g, "");
@@ -50,39 +106,59 @@ export default function DriverDaftar() {
   }
 
   async function requestRegOtp() {
-    if (otpBusy) return;
+    if (otpBusy || cooldownLeft > 0) return;
     if (!validPhone(form.phone)) {
       setOtpMsg(td("drv.register.errPhone"));
       return;
     }
-    setOtpBusy(true);
+    setOtpSending(true);
     setOtpMsg("");
     const r = await apiFetch("/auth/otp/registration/request", {
       method: "POST",
       body: { phone: normalizePhoneInput(form.phone) },
     });
-    setOtpBusy(false);
+    setOtpSending(false);
     if (r.ok) {
+      const now = Date.now();
+      setNowMs(now);
       setOtpSent(true);
-      setOtpMsg(td("drv.register.otpSent"));
+      setOtpCode("");
+      // Nomor tujuan tersamar dari server; cadangan masker lokal
+      // dengan format yang sama bila field tidak ada.
+      setOtpSentTo(r.data?.phone || maskPhoneLocal(form.phone));
+      // Masa berlaku dari expires_in server (300 dtk); cooldown 60
+      // dtk sesuai OTP_RESEND_COOLDOWN_SECONDS di server.
+      const expiresIn = Number(r.data?.expires_in) > 0 ? Number(r.data.expires_in) : 300;
+      setOtpExpiresAt(now + expiresIn * 1000);
+      setOtpCooldownUntil(now + 60 * 1000);
+      setOtpMsg("");
     } else {
+      // Cooldown server (429): kunci tombol selama sisa tunggu yang
+      // disebut pesan server, supaya hitung mundur klien jujur.
+      if (r.status === 429) {
+        const m = /(\d+)\s*(detik|second)/i.exec(String(r.error || ""));
+        const wait = m ? Math.min(60, Math.max(1, Number(m[1]))) : 60;
+        const now = Date.now();
+        setNowMs(now);
+        setOtpCooldownUntil(now + wait * 1000);
+      }
       setOtpMsg(r.error === "unavailable" ? td("drv.register.errUnavailable") : td("drv.register.errFailed", { error: r.error }));
     }
   }
 
   async function verifyRegOtp() {
-    if (otpBusy) return;
+    if (otpBusy || otpExpired) return;
     if (otpCode.replace(/\D/g, "").length !== 6) {
       setOtpMsg(td("drv.register.errOtpCode"));
       return;
     }
-    setOtpBusy(true);
+    setOtpVerifying(true);
     setOtpMsg("");
     const r = await apiFetch("/auth/otp/registration/verify", {
       method: "POST",
       body: { phone: normalizePhoneInput(form.phone), code: otpCode.replace(/\D/g, "") },
     });
-    setOtpBusy(false);
+    setOtpVerifying(false);
     if (r.ok) {
       setOtpVerified(true);
       setOtpMsg(td("drv.register.phoneVerified"));
@@ -108,6 +184,7 @@ export default function DriverDaftar() {
 
   async function submit(e) {
     e.preventDefault();
+    if (sending || redirectingTo) return;
     setError("");
     setMsg("");
     if (!form.name.trim() || !form.phone.trim() || !form.vehicle_brand.trim() || !form.plate.trim()) {
@@ -158,11 +235,19 @@ export default function DriverDaftar() {
       const next = r.data?.session_created === false ? "/masuk" : "/dokumen";
       if (d.id) {
         setDriverSession({ id: d.id, name: d.name || form.name.trim(), phone: d.phone || phone });
-        setMsg(td("drv.register.okWithId") + (note ? ` ${note}` : ""));
-        setTimeout(() => router.push(next), note ? 3000 : 800);
+      }
+      // Transisi jelas (inspeksi 12 Des 2026): pesan sukses +
+      // keadaan "memindahkan" langsung terlihat, tombol kirim
+      // terkunci, dan ada tombol Lanjut sekarang. Tanpa
+      // password_note langsung pindah; dengan note beri 3 detik
+      // supaya note terbaca — tetap dengan indikator + tombol
+      // lanjut manual, bukan jeda diam.
+      setMsg(td(d.id ? "drv.register.okWithId" : "drv.register.okNoId") + (note ? ` ${note}` : ""));
+      setRedirectingTo(next);
+      if (note) {
+        setTimeout(() => router.push(next), 3000);
       } else {
-        setMsg(td("drv.register.okNoId") + (note ? ` ${note}` : ""));
-        setTimeout(() => router.push(next), note ? 3000 : 800);
+        router.push(next);
       }
     } else if (r.error === "unavailable") {
       setError(td("drv.register.errUnavailable"));
@@ -178,21 +263,45 @@ export default function DriverDaftar() {
       <DriverPromoBanner style={{ maxWidth: 560, margin: "0 0 1rem" }} />
       <form onSubmit={submit} className="card" style={{ maxWidth: 560 }}>
         <div className="field"><label>{td("drv.register.name")}</label><input value={form.name} onChange={(e) => set("name", e.target.value)} placeholder={td("drv.register.namePh")} /></div>
-        <div className="field"><label>{td("drv.register.phone")}</label><input value={form.phone} onChange={(e) => { set("phone", e.target.value); if (otpVerified) { setOtpVerified(false); setOtpSent(false); setOtpCode(""); setOtpMsg(""); } }} placeholder="+62…" inputMode="tel" /><small style={{ color: "#5b6b8c" }}>{td("drv.register.phoneHint")}</small></div>
+        {/* Nomor terkunci sesudah terverifikasi (inspeksi 12 Des
+            2026): satu-satunya jalan mengubahnya tombol Ganti nomor
+            di kotak verifikasi, yang membatalkan verifikasi secara
+            jelas. Mengubah nomor sesudah kode terkirim (belum
+            terverifikasi) juga membatalkan kode itu. */}
+        <div className="field"><label>{td("drv.register.phone")}</label><input value={form.phone} disabled={otpVerified || sending || Boolean(redirectingTo)} onChange={(e) => { set("phone", e.target.value); if (otpSent || otpVerified) resetOtp(); }} placeholder="+62…" inputMode="tel" /><small style={{ color: "#5b6b8c" }}>{otpVerified ? td("drv.register.phoneLockedHint") : td("drv.register.phoneHint")}</small></div>
         <div className="field" style={{ background: "#f2f6fd", border: "1px solid #dbe6f7", borderRadius: 12, padding: "0.75rem" }}>
           <label>{td("drv.register.phoneVerify")}</label>
           {otpVerified ? (
-            <p style={{ margin: "0.25rem 0 0" }}>✓ {td("drv.register.phoneVerified")}</p>
+            <>
+              <p style={{ margin: "0.25rem 0 0" }}>✓ {td("drv.register.phoneVerified")}</p>
+              <p style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", margin: "0.5rem 0 0" }}>
+                <button type="button" className="btn btn-ghost" onClick={resetOtp} disabled={sending || Boolean(redirectingTo)}>{td("drv.register.changeNumber")}</button>
+              </p>
+            </>
           ) : (
             <>
-              <p style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", margin: "0.25rem 0 0" }}>
-                <button type="button" className="btn btn-ghost" onClick={requestRegOtp} disabled={otpBusy}>{otpBusy ? td("drv.register.sending") : td("drv.register.sendOtp")}</button>
+              {otpSent && otpSentTo && (
+                <p style={{ margin: "0.25rem 0 0" }} role="status">
+                  {td("drv.register.otpSentTo", { phone: otpSentTo })}{" "}
+                  {otpExpired ? td("drv.register.otpExpired") : td("drv.register.otpExpiresIn", { time: formatCountdown(expiryLeft) })}
+                </p>
+              )}
+              <p style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", margin: "0.5rem 0 0" }}>
+                <button type="button" className="btn btn-ghost" onClick={requestRegOtp} disabled={otpBusy || cooldownLeft > 0}>
+                  {otpSending
+                    ? td("drv.register.sending")
+                    : cooldownLeft > 0
+                      ? td("drv.register.resendIn", { seconds: cooldownLeft })
+                      : otpSent
+                        ? td("drv.register.resendOtp")
+                        : td("drv.register.sendOtp")}
+                </button>
               </p>
               {otpSent && (
                 <div style={{ marginTop: "0.5rem" }}>
-                  <input value={otpCode} onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" placeholder="123456" />
+                  <input value={otpCode} onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" placeholder="123456" disabled={otpVerifying || otpExpired} />
                   <p style={{ display: "flex", gap: "0.5rem", margin: "0.5rem 0 0" }}>
-                    <button type="button" className="btn" onClick={verifyRegOtp} disabled={otpBusy}>{otpBusy ? td("drv.register.sending") : td("drv.register.verifyOtp")}</button>
+                    <button type="button" className="btn" onClick={verifyRegOtp} disabled={otpBusy || otpExpired}>{otpVerifying ? td("drv.register.verifying") : td("drv.register.verifyOtp")}</button>
                   </p>
                 </div>
               )}
@@ -245,8 +354,19 @@ export default function DriverDaftar() {
         )}
         <div className="field"><label>{td("drv.register.brand")}</label><input value={form.vehicle_brand} onChange={(e) => set("vehicle_brand", e.target.value)} placeholder={td("drv.register.brandPh")} /></div>
         <div className="field"><label>{td("drv.register.plate")}</label><input value={form.plate} onChange={(e) => set("plate", e.target.value.toUpperCase())} placeholder={td("drv.register.platePh")} /></div>
-        <button className="btn" type="submit" disabled={sending} style={{ width: "100%" }}>{sending ? td("drv.register.sending") : td("drv.register.submit")}</button>
-        {msg && <p>{msg}</p>}
+        <button className="btn" type="submit" disabled={sending || Boolean(redirectingTo)} style={{ width: "100%" }}>
+          {redirectingTo
+            ? td(redirectingTo === "/dokumen" ? "drv.register.redirectingDocs" : "drv.register.redirectingLogin")
+            : sending
+              ? td("drv.register.sending")
+              : td("drv.register.submit")}
+        </button>
+        {msg && <p role="status">{msg}</p>}
+        {redirectingTo && (
+          <p style={{ display: "flex", gap: "0.5rem", margin: "0.5rem 0 0" }}>
+            <button type="button" className="btn btn-ghost" onClick={() => router.push(redirectingTo)}>{td("drv.register.continueNow")}</button>
+          </p>
+        )}
         {error && <p>{error}</p>}
       </form>
       <p><Link href="/">{td("drv.register.back")}</Link></p>

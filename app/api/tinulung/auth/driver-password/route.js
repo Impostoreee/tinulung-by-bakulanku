@@ -6,9 +6,13 @@
 // Syarat: akun berperan DRIVER, punya password_hash, dan nomor HP sudah
 // terverifikasi (phone_verified = true — sejak pendaftaran driver
 // mewajibkan OTP, flag ini langsung true saat daftar; akun lama yang
-// belum terverifikasi tetap harus login OTP dulu). Sesi yang
-// diterbitkan SAMA dengan sesi login OTP (cookie
-// httpOnly + driver_id). Gagal login selalu menjawab generik
+// belum terverifikasi tetap harus login OTP dulu). Identifier email
+// diresolusi lewat tinulung_users.email DAN tinulung_drivers.email
+// (email pendaftaran yang tidak tersalin ke akun login karena sudah
+// dipakai akun pelanggan lama — lihat tinulung-driver-login.js),
+// jadi kata sandi pendaftaran bisa dipakai masuk dengan email
+// maupun nomor HP. Sesi yang diterbitkan SAMA dengan sesi login OTP
+// (cookie httpOnly + driver_id). Gagal login selalu menjawab generik
 // INVALID_CREDENTIALS (anti-enumerasi), kecuali akun yang ditemukan
 // ternyata bukan driver (403 DRIVER_NOT_LINKED).
 // Rate limit per akun + IP sama dengan login kata sandi pelanggan
@@ -22,7 +26,6 @@ import {
   publicUser,
   requestMeta,
   verifyPasswordOrDummy,
-  PASSWORD_MAX_LENGTH,
 } from "../../../../lib/tinulung-auth.js";
 import {
   checkLoginRateLimit,
@@ -31,7 +34,7 @@ import {
   normalizeLoginIdentifier,
   clientIp,
 } from "../../../../lib/tinulung-auth-rate-limit.js";
-import { findUserByIdentifier } from "../../../../lib/tinulung-password-reset.js";
+import { resolveDriverPasswordLogin } from "../../../../lib/tinulung-driver-login.js";
 import { query } from "../../../../lib/tinulung-db.js";
 import { normalizeDeviceSignals, assertDeviceNotBlocked } from "../../../../lib/tinulung-fake-order.js";
 
@@ -53,22 +56,27 @@ export async function POST(request) {
       lang,
     });
     if (limited) return limited.error;
-    const user = await findUserByIdentifier(identifier);
+    // Resolusi identitas + verifikasi kata sandi (email lewat
+    // users.email maupun drivers.email; HP lewat users.phone).
     // Jawaban generik untuk semua kegagalan kredensial (anti-enumerasi):
     // akun tidak ada, bukan driver, belum punya kata sandi, nomor belum
     // terverifikasi, atau kata sandi salah — semuanya 401 yang sama.
     // verifyPasswordOrDummy menyamakan waktu respons (scrypt tetap
-    // jalan walau akun tidak ada / belum punya kata sandi).
-    const passwordOk =
-      password.length <= PASSWORD_MAX_LENGTH &&
-      verifyPasswordOrDummy(password, user?.password_hash);
-    if (!user || user.role !== "DRIVER" || !user.phone_verified || !passwordOk) {
+    // jalan walau akun tidak ada / belum punya kata sandi; batas
+    // 128 karakter ditegakkan di dalam verifyPassword).
+    const resolved = await resolveDriverPasswordLogin(identifier, password, {
+      verify: verifyPasswordOrDummy,
+    });
+    if (!resolved) {
       await recordLoginFailure({ scope: "password", accountKey, ip });
       return fail(serverErr(lang, "srv.auth.invalid_credentials"), 401, "INVALID_CREDENTIALS");
     }
+    const { user } = resolved;
     await recordLoginSuccess({ scope: "password", accountKey });
-    let driver = null;
-    if (user.id) {
+    // Resolusi lewat drivers.email sudah tahu baris drivernya;
+    // jalur lain cari seperti sebelumnya (user_id, lalu nomor HP).
+    let driver = resolved.driverId ? { id: resolved.driverId } : null;
+    if (!driver && user.id) {
       const byUser = await query(
         "SELECT * FROM tinulung_drivers WHERE user_id = $1 ORDER BY created_at ASC, id ASC LIMIT 1",
         [user.id],
