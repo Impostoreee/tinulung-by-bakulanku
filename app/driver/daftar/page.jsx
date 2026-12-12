@@ -257,9 +257,15 @@ export default function DriverDaftar() {
   }
 
   return (
-    <div className="drv2-page">
-      <h1>{td("drv.register.title")}</h1>
-      <p className="lead">{td("drv.register.lead")}</p>
+    <div className="drv2-page drv2-auth">
+      <div className="drv2-auth-hero">
+        <Link href="/masuk" className="drv2-auth-back" aria-label={td("drv.register.backToLogin")}>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5" /><path d="m11 6-6 6 6 6" /></svg>
+        </Link>
+        <h1>{td("drv.register.title")}</h1>
+        <p>{td("drv.register.lead")}</p>
+      </div>
+      <div className="drv2-auth-body">
       <DriverPromoBanner style={{ maxWidth: 560, margin: "0 0 1rem" }} />
       <form onSubmit={submit} className="card" style={{ maxWidth: 560 }}>
         <div className="field"><label>{td("drv.register.name")}</label><input value={form.name} onChange={(e) => set("name", e.target.value)} placeholder={td("drv.register.namePh")} /></div>
@@ -369,7 +375,8 @@ export default function DriverDaftar() {
         )}
         {error && <p>{error}</p>}
       </form>
-      <p><Link href="/">{td("drv.register.back")}</Link></p>
+      <p className="drv2-auth-alt"><Link href="/">{td("drv.register.back")}</Link></p>
+      </div>
     </div>
   );
 }

@@ -70,7 +70,8 @@ export const driverDict = {
     "drv.landing.note.cta": "Daftar sekarang",
 
     // Pendaftaran driver (app/driver/daftar/page.jsx).
-    "drv.register.title": "Daftar jadi driver",
+    "drv.register.title": "Daftar jadi mitra",
+    "drv.register.backToLogin": "Kembali ke Masuk",
     "drv.register.lead":
       "Isi data dirimu dan kendaraanmu. Setelah ini kamu akan diminta mengunggah dokumen (KTP, SIM, STNK, foto kendaraan, foto wajah).",
     "drv.register.name": "Nama lengkap",
@@ -516,7 +517,8 @@ export const driverDict = {
     "drv.error.reload": "Muat ulang halaman",
     "drv.trip.toPickup": "Menuju titik jemput",
     "drv.trip.arrivedTitle": "Sudah sampai di titik jemput",
-    "drv.trip.onTrip": "Mengantar ke tujuan",
+    "drv.trip.onTrip": "Mengantar penumpang",
+    "drv.trip.passengerPay": "Penumpang · {pay}",
     "drv.trip.searchingTitle": "Mencari driver",
     "drv.trip.arrivedBubble": "Sudah sampai — saya sampaikan ke penumpang.",
     "drv.trip.arrivedBtn": "Saya sudah sampai",
@@ -554,6 +556,8 @@ export const driverDict = {
     "drv.trip.cancelFailed": "Pembatalan gagal: {error}",
     "drv.trip.cancelUnavailable": "Pembatalan belum bisa dikirim — coba lagi sebentar lagi.",
     "drv.trip.passengerCancelled": "Order dibatalkan penumpang.",
+    "drv.sos.title": "Kirim sinyal SOS?",
+    "drv.sos.desc": "Sinyal darurat beserta lokasimu saat ini akan dikirim ke CS Tinulung. Untuk keadaan yang mengancam keselamatan, telepon darurat 112.",
     "drv.sos.close": "Tutup",
 
     // Tab Pesan di home driver (11 Des 2026): daftar percakapan
@@ -935,7 +939,8 @@ export const driverDict = {
     "drv.landing.note.cta": "Register now",
 
     // Driver registration (app/driver/daftar/page.jsx).
-    "drv.register.title": "Register as a driver",
+    "drv.register.title": "Register as a partner",
+    "drv.register.backToLogin": "Back to sign in",
     "drv.register.lead":
       "Fill in your details and your vehicle. After this you'll be asked to upload documents (KTP, SIM, STNK, vehicle photo, face photo).",
     "drv.register.name": "Full name",
@@ -1381,6 +1386,7 @@ export const driverDict = {
     "drv.trip.toPickup": "Heading to pickup",
     "drv.trip.arrivedTitle": "Arrived at pickup",
     "drv.trip.onTrip": "Taking passenger to destination",
+    "drv.trip.passengerPay": "Passenger · {pay}",
     "drv.trip.searchingTitle": "Finding a driver",
     "drv.trip.arrivedBubble": "You've arrived — we've let the passenger know.",
     "drv.trip.arrivedBtn": "I've arrived",
@@ -1418,6 +1424,8 @@ export const driverDict = {
     "drv.trip.cancelFailed": "Cancellation failed: {error}",
     "drv.trip.cancelUnavailable": "Cancellation could not be sent yet — try again shortly.",
     "drv.trip.passengerCancelled": "Order cancelled by the passenger.",
+    "drv.sos.title": "Send an SOS signal?",
+    "drv.sos.desc": "An emergency signal with your current location will be sent to Tinulung CS. For life-threatening emergencies, call 112.",
     "drv.sos.close": "Close",
 
     "drv.chat.title": "Messages",

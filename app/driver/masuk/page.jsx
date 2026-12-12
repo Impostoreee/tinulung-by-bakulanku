@@ -170,14 +170,18 @@ export default function DriverMasuk() {
   }
 
   return (
-    <div className="drv2-page">
-      <h1>{mode === "forgot" ? td("drv.login.resetTitle") : td("drv.login.title")}</h1>
-      <p className="lead">{mode === "forgot" ? td("drv.login.resetLead") : td("drv.login.lead")}</p>
+    <div className="drv2-page drv2-auth">
+      <div className="drv2-auth-hero">
+        <h1>{mode === "forgot" ? td("drv.login.resetTitle") : td("drv.login.title")}</h1>
+        <p>{mode === "forgot" ? td("drv.login.resetLead") : td("drv.login.lead")}</p>
+      </div>
+      <div className="drv2-auth-body">
       {mode !== "forgot" && (
         <div className="drv-seg" role="tablist" aria-label={td("drv.login.title")}>
           <button type="button" role="tab" aria-selected={mode === "otp"} className={"drv-seg-opt" + (mode === "otp" ? " active" : "")} onClick={() => switchMode("otp")}>
             {td("drv.login.modeOtp")}
           </button>
+          <span className="drv-seg-divider" aria-hidden="true" />
           <button type="button" role="tab" aria-selected={mode === "password"} className={"drv-seg-opt" + (mode === "password" ? " active" : "")} onClick={() => switchMode("password")}>
             {td("drv.login.modePassword")}
           </button>
@@ -240,8 +244,9 @@ export default function DriverMasuk() {
           <button type="button" className="btn" style={{ width: "100%" }} onClick={() => switchMode("password")}>{td("drv.login.passwordMode")}</button>
         </div>
       )}
-      <p>{td("drv.login.notRegistered")} <Link href="/daftar">{td("drv.login.registerHere")}</Link></p>
-      <p><Link href="/">{td("drv.login.back")}</Link></p>
+      <p className="drv2-auth-alt">{td("drv.login.notRegistered")} <Link href="/daftar">{td("drv.login.registerHere")}</Link></p>
+      <p className="drv2-auth-alt"><Link href="/">{td("drv.login.back")}</Link></p>
+      </div>
     </div>
   );
 }

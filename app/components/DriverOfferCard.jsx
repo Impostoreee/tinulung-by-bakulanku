@@ -104,45 +104,59 @@ export function paymentChipLabel(method, td) {
   return method;
 }
 
-// Sheet bawah driver yang bisa digeser (pratinjau driver 11 Des 2026):
-// dua snap — penuh dan ringkas (peekHeight px terlihat: pegangan +
-// tarif/judul tahap + aksi utama). Ketuk pegangan = toggle snap;
-// seretan mengikuti jari (pointer events), lepas = snap terdekat.
-// Tinggi terlihat dilaporkan ke induk lewat onVisibleHeight supaya
-// tombol bulan/target/SOS + bubble toast mengikuti sheet.
-export function DriverSheet({ peekHeight = 200, onVisibleHeight, ariaLabel, forceFullKey = 0, children }) {
+// Sheet bawah driver yang bisa digeser — pola pratinjau persis
+// (audit paritas 12 Des 2026): tinggi sheet yang berubah antara
+// PENUH (semua isi) dan RINGKAS (peekHeight px: pegangan + kepala
+// sheet + kaki berisi tombol aksi utama tetap terlihat; bagian
+// tengah menyusut dan bisa digulir sendiri saat penuh). Bukan lagi
+// translateY yang menyembunyikan tombol aksi di bawah layar saat
+// ringkas. Ketuk pegangan = toggle snap; seretan mengikuti jari
+// (pointer events), lepas = snap terdekat/searah lemparan. Tinggi
+// terlihat dilaporkan ke induk lewat onVisibleHeight supaya tombol
+// bulan/target/SOS + bubble toast mengikuti sheet.
+export function DriverSheet({ peekHeight = 200, onVisibleHeight, ariaLabel, forceFullKey = 0, head = null, foot = null, children }) {
   const [snap, setSnap] = useState("full");
-  const [height, setHeight] = useState(0);
-  const [dragY, setDragY] = useState(null); // translateY saat menyeret
+  const [fullHeight, setFullHeight] = useState(0);
+  const [dragHeight, setDragHeight] = useState(null); // tinggi saat menyeret
   const sheetRef = useRef(null);
+  const bodyRef = useRef(null);
   // Induk bisa memaksa sheet penuh (mis. tombol Chat ditekan).
   useEffect(() => { if (forceFullKey > 0) setSnap("full"); }, [forceFullKey]);
-  const dragRef = useRef(null); // {startY, startTranslate, moved}
+  const dragRef = useRef(null); // {startY, startHeight, moved}
 
+  // Tinggi penuh = tinggi alami isi (kepala + badan + kaki + padding),
+  // dibatasi CSS max-height sheet. Diukur dari scrollHeight badan
+  // supaya tetap benar saat sheet sedang ringkas/terpotong.
   useEffect(() => {
     const el = sheetRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => setHeight(el.offsetHeight));
+    const body = bodyRef.current;
+    if (!el || !body || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const fixed = el.offsetHeight - body.offsetHeight;
+      setFullHeight(fixed + body.scrollHeight);
+    };
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
-    setHeight(el.offsetHeight);
+    ro.observe(body);
+    measure();
     return () => ro.disconnect();
   }, []);
 
-  const maxTranslate = Math.max(0, height - peekHeight);
-  const translate =
-    dragY != null ? dragY : snap === "peek" ? maxTranslate : 0;
+  const peek = Math.min(peekHeight, fullHeight || peekHeight);
+  const height =
+    dragHeight != null ? dragHeight : snap === "peek" ? peek : fullHeight;
 
   useEffect(() => {
-    if (onVisibleHeight) onVisibleHeight(Math.max(0, height - translate));
+    if (onVisibleHeight) onVisibleHeight(Math.max(0, height));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [height, translate]);
+  }, [height]);
 
   useEffect(() => () => { if (onVisibleHeight) onVisibleHeight(0); },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []);
 
   function onPointerDown(e) {
-    dragRef.current = { startY: e.clientY, startTranslate: translate, moved: false };
+    dragRef.current = { startY: e.clientY, startHeight: height, moved: false };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   }
   function onPointerMove(e) {
@@ -151,7 +165,7 @@ export function DriverSheet({ peekHeight = 200, onVisibleHeight, ariaLabel, forc
     const dy = e.clientY - d.startY;
     if (Math.abs(dy) > 6) d.moved = true;
     if (d.moved) {
-      setDragY(Math.min(maxTranslate, Math.max(0, d.startTranslate + dy)));
+      setDragHeight(Math.min(fullHeight, Math.max(peek, d.startHeight - dy)));
     }
   }
   function onPointerUp() {
@@ -161,20 +175,20 @@ export function DriverSheet({ peekHeight = 200, onVisibleHeight, ariaLabel, forc
     if (!d.moved) {
       // Ketuk pegangan: toggle ringkas/penuh.
       setSnap((s) => (s === "full" ? "peek" : "full"));
-      setDragY(null);
+      setDragHeight(null);
       return;
     }
-    setSnap(dragY != null && dragY > maxTranslate / 2 ? "peek" : "full");
-    setDragY(null);
+    setSnap(dragHeight != null && dragHeight < (fullHeight + peek) / 2 ? "peek" : "full");
+    setDragHeight(null);
   }
 
   return (
     <section
       ref={sheetRef}
-      className={"drv2-sheet" + (snap === "peek" && dragY == null ? " is-peek" : "")}
+      className={"drv2-sheet" + (snap === "peek" && dragHeight == null ? " is-peek" : "") + (dragHeight != null ? " is-dragging" : "")}
       style={{
-        transform: `translateY(${translate}px)`,
-        transition: dragY != null ? "none" : undefined,
+        height: fullHeight > 0 ? `${height}px` : undefined,
+        transition: dragHeight != null ? "none" : undefined,
       }}
       aria-label={ariaLabel}
     >
@@ -196,7 +210,9 @@ export function DriverSheet({ peekHeight = 200, onVisibleHeight, ariaLabel, forc
       >
         <span className="drv2-handle" aria-hidden="true" />
       </div>
-      <div className="drv2-sheet-body">{children}</div>
+      {head && <div className="drv2-sheet-head">{head}</div>}
+      <div className="drv2-sheet-body" ref={bodyRef}>{children}</div>
+      {foot && <div className="drv2-sheet-foot">{foot}</div>}
     </section>
   );
 }
@@ -399,62 +415,65 @@ export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, 
     );
   }
 
+  // Urutan isi persis pratinjau: kepala (label + rating, tarif besar,
+  // bar timer) → badan (rute, chip layanan, catatan potongan/saldo)
+  // → kaki (Tolak + Terima). Kaki tetap terlihat saat sheet ringkas.
   return (
-    <DriverSheet peekHeight={canAccept ? 248 : 316} onVisibleHeight={onVisibleHeight} ariaLabel={td("drv.offer.sheetLabel")}>
-      <div className="drv2-offer-head">
-        <span className="drv2-share-label">{td("drv.offer.yourShare")}</span>
-        {rating != null && (
-          <span className="drv2-rating-pill">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
-              <path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9L12 2.6Z" />
-            </svg>
-            {(lang === "en" ? rating.toFixed(1) : rating.toFixed(1).replace(".", ","))}
-          </span>
-        )}
-        {live.length > 1 && (
-          <span className="drv2-more-pill">{td("drv.offer.more", { n: live.length - 1 })}</span>
-        )}
-      </div>
-      <p className="drv2-share-amount">{share != null ? rupiah(share) : "—"}</p>
-      {commission != null && (
-        <p className="drv2-offer-balance">
-          <span>{td("drv.offer.commission", { amount: rupiah(commission) })}</span>
-          <span className={"drv2-offer-balance-status" + (canAccept ? " ok" : " bad")}>
-            {canAccept
-              ? td("drv.offer.balanceOk")
-              : td("drv.offer.insufficient", { amount: rupiah(shortfall) })}
-          </span>
-        </p>
+    <DriverSheet
+      peekHeight={canAccept ? 196 : 262}
+      onVisibleHeight={onVisibleHeight}
+      ariaLabel={td("drv.offer.sheetLabel")}
+      head={(
+        <>
+          <div className="drv2-offer-head">
+            <span className="drv2-share-label">{td("drv.offer.yourShare")}</span>
+            {rating != null && (
+              <span className="drv2-rating-pill">
+                <span className="drv2-rating-star" aria-hidden="true">★</span>
+                {(lang === "en" ? rating.toFixed(1) : rating.toFixed(1).replace(".", ","))}
+              </span>
+            )}
+            {live.length > 1 && (
+              <span className="drv2-more-pill">{td("drv.offer.more", { n: live.length - 1 })}</span>
+            )}
+          </div>
+          <p className="drv2-share-amount">{share != null ? rupiah(share) : "—"}</p>
+          <div className="drv2-timer" aria-hidden="true">
+            <span style={{ width: `${barPct}%` }} />
+          </div>
+        </>
       )}
-      <div className="drv2-timer" aria-hidden="true">
-        <span style={{ width: `${barPct}%` }} />
-      </div>
-      <div className="drv2-actions">
-        <button
-          type="button"
-          className="drv2-btn-reject"
-          disabled={busyId === o.attempt_id}
-          onClick={() => respond(o, "REJECT")}
-        >
-          {td("drv.offer.reject")}
-        </button>
-        <button
-          type="button"
-          className={"drv2-btn-accept" + (canAccept ? "" : " is-locked")}
-          disabled={busyId === o.attempt_id || !canAccept}
-          aria-disabled={!canAccept}
-          onClick={() => respond(o, "ACCEPT")}
-        >
-          {td("drv.offer.accept", { sec: secondsLeft })}
-        </button>
-      </div>
-      {!canAccept && (
-        <div className="drv2-offer-topup">
-          <button type="button" className="drv2-offer-topup-btn" onClick={() => onTopUp && onTopUp()}>
-            {td("drv.offer.topUp")}
-          </button>
-        </div>
+      foot={(
+        <>
+          <div className="drv2-actions">
+            <button
+              type="button"
+              className="drv2-btn-reject"
+              disabled={busyId === o.attempt_id}
+              onClick={() => respond(o, "REJECT")}
+            >
+              {td("drv.offer.reject")}
+            </button>
+            <button
+              type="button"
+              className={"drv2-btn-accept" + (canAccept ? "" : " is-locked")}
+              disabled={busyId === o.attempt_id || !canAccept}
+              aria-disabled={!canAccept}
+              onClick={() => respond(o, "ACCEPT")}
+            >
+              {td("drv.offer.accept", { sec: secondsLeft })}
+            </button>
+          </div>
+          {!canAccept && (
+            <div className="drv2-offer-topup">
+              <button type="button" className="drv2-offer-topup-btn" onClick={() => onTopUp && onTopUp()}>
+                {td("drv.offer.topUp")}
+              </button>
+            </div>
+          )}
+        </>
       )}
+    >
       <p className="drv2-customer">{o.customer_name || td("drv.chat.unknownPassenger")}</p>
       {o.food_order && (() => {
         const merchantName =
@@ -497,7 +516,7 @@ export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, 
           ))}
         <div className="drv2-route-row">
           <span className="drv2-pin-dest" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
               <path d="M12 22s7.5-6.1 7.5-12A7.5 7.5 0 1 0 4.5 10C4.5 15.9 12 22 12 22Zm0-9.5a2.8 2.8 0 1 1 0-5.6 2.8 2.8 0 0 1 0 5.6Z" />
             </svg>
           </span>
@@ -516,6 +535,16 @@ export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, 
         {minutes != null && <span className="drv2-chip">{td("drv.offer.minutes", { n: minutes })}</span>}
         {payLabel && <span className="drv2-chip drv2-chip-pay">{payLabel}</span>}
       </div>
+      {commission != null && (
+        <p className={"drv2-offer-wallet" + (canAccept ? " ok" : " bad")}>
+          <span>{td("drv.offer.commission", { amount: rupiah(commission) })}</span>
+          <span className="drv2-offer-balance-status">
+            {canAccept
+              ? td("drv.offer.balanceOk")
+              : td("drv.offer.insufficient", { amount: rupiah(shortfall) })}
+          </span>
+        </p>
+      )}
     </DriverSheet>
   );
 }

@@ -2116,3 +2116,126 @@ html.drv-scroll main.content, html.drv-locked .drv-landing {
 .drv-map .tt-map { position: absolute; inset: 0; width: 100%; height: 100%; }
 .drv-map .maplibregl-map { width: 100%; height: 100%; }
 .drv-map canvas.maplibregl-canvas { width: 100% !important; height: 100% !important; display: block; }
+
+/* ===== Paritas pratinjau driver (audit 12 Des 2026) =====
+   Nilai disamakan persis dengan artifact pratinjau-home-driver:
+   bayangan rgba(23,48,110,…), radius, ukuran, dan animasi
+   .34s cubic-bezier(.32,.72,.28,1). Keputusan Andrea sesudah
+   pratinjau (kantong saldo besar, top up besar, banner promo
+   hanya Daftar, menu bawah 4 item, power kanan atas + SOS
+   segitiga, Beranda tanpa kartu bawah) tidak diubah di sini. */
+/* Bilah atas Beranda */
+.drv2-top { top: max(14px, env(safe-area-inset-top)); }
+.drv2-avatar-btn { background: var(--drv2-surface); border-radius: 50%; box-shadow: 0 6px 18px rgba(23, 48, 110, .22); display: grid; place-items: center; }
+.drv2-avatar { box-shadow: none; }
+.drv2-earn-chip { box-shadow: 0 6px 18px rgba(23, 48, 110, .2); white-space: nowrap; }
+.drv2-earn-amount { letter-spacing: -.01em; }
+.drv2-power { box-shadow: 0 6px 18px rgba(23, 48, 110, .22); transition: background .25s, color .25s, transform .15s; }
+.drv2-power.on { box-shadow: 0 10px 24px rgba(27, 155, 255, .5); }
+.drv2-power:active, .drv2-sos-tri:active { transform: scale(.94); }
+.drv2-round { box-shadow: 0 6px 18px rgba(23, 48, 110, .22); }
+.drv2-sos-tri { filter: drop-shadow(0 6px 12px rgba(229, 72, 77, .45)); transition: transform .15s; }
+.drv2-bubble { line-height: 1.3; box-shadow: 0 10px 22px rgba(10, 42, 94, .32); }
+/* Sheet tawaran/trip: tinggi berubah (kepala+badan+kaki) */
+.drv2-sheet { max-height: calc(100% - 82px); transition: height .34s cubic-bezier(.32, .72, .28, 1); }
+.drv2-sheet.is-dragging { transition: none; }
+.drv2-handle-zone { height: 28px; margin: -6px 0 2px; padding: 0; align-items: center; touch-action: pan-x pinch-zoom; }
+.drv2-sheet-head { flex: none; }
+.drv2-sheet-body { flex: 0 1 auto; scrollbar-width: none; }
+.drv2-sheet-body::-webkit-scrollbar { display: none; }
+.drv2-sheet.is-peek .drv2-sheet-body { overflow: hidden; }
+.drv2-sheet-foot { flex: none; margin-top: 15px; }
+.drv2-offer-head { justify-content: space-between; gap: 10px; }
+.drv2-rating-pill { gap: 5px; font-size: 13px; padding: 6px 12px; background: rgba(232, 147, 12, .16); color: #8a5a00; }
+.drv2-rating-star { color: var(--drv2-amber); }
+.drv2-share-amount { line-height: 1.05; margin: 2px 0 4px; }
+.drv2-timer { margin: 12px 0 0; }
+.drv2-customer { margin: 0 0 10px; }
+.drv2-route { margin: 0; display: grid; gap: 10px; }
+.drv2-route-row { gap: 11px; padding-bottom: 0; align-items: flex-start; }
+.drv2-route-row:not(:last-child)::before { left: 10px; top: 22px; bottom: -8px; border-left: 2.5px dotted #b9c9dc; }
+.drv2-dot-pickup, .drv2-dot-stop { width: 11px; height: 11px; margin: 3px 0 0 5px; }
+.drv2-pin-dest { width: 22px; margin-top: 1px; }
+.drv2-route-label { font-size: 12px; font-weight: 600; }
+.drv2-route-addr { line-height: 1.3; }
+.drv2-chips { gap: 7px; margin-top: 10px; }
+.drv2-chip { background: rgba(27, 155, 255, .13); color: var(--drv2-blue-dark); }
+.drv2-chip-pay { background: rgba(31, 170, 85, .14); color: #0c7a3e; }
+.drv2-offer-wallet { margin: 12px 0 0; border-radius: 14px; padding: 11px 13px; font-size: 12.5px; font-weight: 700; line-height: 1.55; display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.drv2-offer-wallet.ok { color: #0c5c30; background: rgba(31, 170, 85, .12); border: 1px solid rgba(31, 170, 85, .35); }
+.drv2-offer-wallet.bad { color: #7f1d20; background: #fdecec; border: 1.5px solid var(--drv2-red); }
+.drv2-btn-primary, .drv2-btn-accept { box-shadow: 0 10px 22px rgba(27, 155, 255, .38); transition: transform .12s, background .2s; }
+.drv2-btn-ghost, .drv2-btn-reject, .drv2-btn-navy { transition: transform .12s, background .2s; }
+.drv2-btn-primary:active, .drv2-btn-accept:active, .drv2-btn-ghost:active, .drv2-btn-reject:active, .drv2-btn-navy:active { transform: scale(.97); }
+.drv2-actions .drv2-btn-navy { flex: 1; }
+.drv2-actions .drv2-btn-primary { flex: 1.6; }
+.drv2-customer-row { margin: 0 0 13px; gap: 11px; }
+.drv2-customer-avatar { font-size: 16px; background: linear-gradient(135deg, #38bdf8, var(--drv2-blue)); }
+.drv2-customer-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.drv2-customer-name { flex: none; line-height: 1.25; }
+.drv2-customer-sub { font-size: 12px; color: var(--drv2-ink-soft); font-weight: 600; }
+.drv2-chat-pill { display: inline-flex; align-items: center; gap: 7px; padding: 9px 14px; background: rgba(27, 155, 255, .1); }
+.drv2-stage-title { letter-spacing: -.01em; margin-bottom: 4px; }
+.drv2-done-head { text-align: center; }
+.drv2-done-ic { width: 58px; height: 58px; margin: 0 auto 10px; border-radius: 50%; background: rgba(31, 170, 85, .14); color: var(--drv2-green); display: grid; place-items: center; }
+.drv2-done-gain { font-size: 22px; font-weight: 800; color: var(--drv2-green); margin: 2px 0 0; font-variant-numeric: tabular-nums; }
+.drv2-done-note { text-align: center; }
+/* SOS: bottom sheet pratinjau */
+.drv2-sos-overlay { background: rgba(8, 18, 36, .55); padding: 0; z-index: 40; }
+.drv2-sos-card { border-radius: 26px 26px 0 0; padding: 20px 20px calc(18px + env(safe-area-inset-bottom)); box-shadow: 0 -12px 34px rgba(10, 42, 94, .3); }
+.drv2-sos-ic { width: 56px; height: 56px; border-radius: 50%; background: rgba(229, 72, 77, .13); color: var(--drv2-red); display: grid; place-items: center; margin-bottom: 12px; }
+.drv2-sos-title { margin: 0 0 6px; font-size: 20px; font-weight: 800; color: var(--drv2-red); }
+.drv2-sos-desc { margin: 0 0 16px; font-size: 13.5px; line-height: 1.55; color: var(--drv2-ink-soft); font-weight: 600; }
+.drv2-sos-card .sos-box { margin-top: 0; display: grid; gap: 10px; }
+.drv2-sos-card .sos-btn { width: 100%; min-height: 50px; border-radius: 999px; background: var(--drv2-red); color: #fff; font: inherit; font-size: 15px; font-weight: 800; letter-spacing: .07em; box-shadow: 0 8px 18px rgba(229, 72, 77, .35); border: 0; cursor: pointer; }
+.drv2-sos-card .sos-confirm, .drv2-sos-card .sos-sent { border-radius: 16px; padding: 14px; font-size: 13.5px; line-height: 1.55; }
+.drv2-sos-card .sos-actions { display: grid; gap: 10px; margin-top: 12px; }
+.drv2-sos-card .btn-ghost { width: 100%; min-height: 50px; border-radius: 999px; border: 2px solid var(--drv2-line); background: var(--drv2-surface); color: var(--drv2-ink); font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+.drv2-sos-card .drv2-btn-block { margin-top: 10px; }
+/* Menu bawah pratinjau */
+.drv-home .drv-nav, .drv2-docs-nav { padding: 6px 10px calc(8px + env(safe-area-inset-bottom)); }
+.drv-home .drv-nav button, .drv-home .drv-nav a, .drv2-docs-nav a { gap: 3px; border-radius: 14px; padding: 0; }
+.drv-home .drv-nav-badge { top: 6px; right: calc(50% - 22px); background: var(--drv2-red); border: 2px solid var(--drv2-surface); box-sizing: border-box; font-size: 10.5px; }
+/* Panel Pendapatan/Akun/Pesan */
+.drv2-earn-hero, .drv2-acc-hero { background: var(--drv2-grad); }
+.drv2-earn-hero-total { line-height: 1.1; margin-top: 10px; }
+.drv2-earn-stat, .drv2-acc-stat { position: relative; z-index: 2; }
+.drv2-earn-stats, .drv2-acc-stats { position: relative; z-index: 2; }
+.drv2-earn-chart-card h3, .drv2-earn-h3 { margin-bottom: 12px; }
+.drv2-earn-seg { margin-bottom: 16px; }
+.drv2-earn-seg-btn { transition: background .2s, color .2s; }
+.drv2-earn-seg-btn.on { box-shadow: 0 6px 14px rgba(27, 155, 255, .35); }
+.drv2-earn-bars { padding-top: 6px; margin-top: 0; }
+.drv2-earn-bar { transition: height .45s cubic-bezier(.32, .72, .28, 1); }
+.drv2-earn-order-title { white-space: normal; }
+.drv2-acc-rating-pill { font-size: 13px; }
+.drv2-menu-item { padding: 13px 14px; }
+.drv2-chat-row { align-items: center; }
+.drv2-chat-avatar { font-size: 18px; }
+.drv2-chat-unread { min-width: 20px; height: 20px; margin-top: 5px; }
+.drv2-chat .chat-msg { max-width: 78%; }
+.drv2-chat .chat-theirs { background: #fff; border-bottom-left-radius: 6px; box-shadow: 0 2px 8px rgba(10, 42, 94, .06); }
+.drv2-chat .chat-mine { border-bottom-right-radius: 6px; }
+.drv2-chat .chat-list { background: #f3f6fa; border-radius: 14px; padding: 12px; }
+.drv2-chat .act-send { width: 42px; height: 42px; box-shadow: 0 6px 14px rgba(27, 110, 240, .35); }
+.drv2-chat .act-attach { width: 42px; height: 42px; color: #5b6b80; }
+.drv2-chat .chat-form input.act-chat-input, .drv2-chat .chat-form > input { min-height: 42px; border: 0; background: #f3f6fa; font-weight: 400; }
+/* Masuk/Daftar: hero gradasi + seg + label pratinjau */
+.drv2-auth-hero { background: linear-gradient(135deg, var(--drv2-blue) 0%, var(--drv2-blue-deep) 100%); color: #fff; margin: -1.5rem -1.25rem 18px; padding: max(26px, env(safe-area-inset-top)) 22px 22px; }
+@media (max-width: 900px) { .drv2-auth-hero { margin: -1rem -1rem 18px; } }
+.drv2-auth-hero h1 { color: #fff; margin: 0; }
+.drv2-auth-hero p { margin: 6px 0 0; font-size: 13.5px; line-height: 1.5; opacity: .88; font-weight: 600; }
+.drv2-auth-back { width: 44px; height: 44px; border-radius: 50%; background: rgba(255, 255, 255, .22); color: #fff; display: grid; place-items: center; margin-bottom: 14px; text-decoration: none; }
+.drv2-auth-body { max-width: 560px; }
+.drv2-auth .card { border-radius: 20px; }
+.drv2-auth .field label { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 6px; display: block; }
+.drv2-auth .field input, .drv2-auth .field select, .drv2-auth .field textarea { min-height: 48px; background: var(--drv2-surface); font-weight: 400; }
+.drv2-auth .drv-seg { display: flex; gap: 0; align-items: stretch; background: var(--drv2-surface); border: 1.5px solid var(--drv2-line); border-radius: 999px; padding: 0; margin-bottom: 18px; overflow: hidden; max-width: 560px; }
+.drv2-auth .drv-seg-opt { flex: 1; min-height: 48px; border-radius: 0; font-size: 13.5px; color: var(--drv2-ink); transition: background .2s, color .2s; }
+.drv2-auth .drv-seg-opt.active { background: linear-gradient(135deg, var(--drv2-blue-dark) 0%, var(--drv2-blue) 100%); color: #fff; box-shadow: 0 6px 16px rgba(27, 110, 240, .35); }
+.drv-seg-divider { width: 1.5px; flex: none; background: var(--drv2-line); margin: 9px 0; }
+.drv2-auth-alt { text-align: center; margin: 16px 0 0; font-size: 13.5px; color: var(--drv2-ink-soft); font-weight: 600; }
+.drv2-auth-alt a { color: var(--drv2-blue-dark); font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .drv2-sheet, .drv2-earn-bar, .drv2-power, .drv2-sos-tri { transition: none; }
+}

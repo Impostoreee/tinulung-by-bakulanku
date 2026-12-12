@@ -1896,108 +1896,121 @@ export default function DriverDashboard() {
 
           {sheetOrder && (
             <DriverSheet
-              peekHeight={sheetStatus === "COMPLETED" ? 228 : 156}
+              peekHeight={sheetStatus === "COMPLETED" ? 252 : 214}
               onVisibleHeight={setSheetVisible}
               ariaLabel={td("drv.trip.sheetLabel")}
               forceFullKey={sheetFullKey}
-            >
-              <h2 className="drv2-stage-title">{stageTitle}</h2>
-              {sheetStatus === "ASSIGNED" && (
-                <button type="button" className="drv2-btn-primary drv2-btn-block" onClick={() => updateOrderStatus("ARRIVED")}>
-                  {td("drv.trip.arrivedBtn")}
-                </button>
-              )}
-              {sheetStatus === "ARRIVED" && (
-                <button
-                  type="button"
-                  className="drv2-btn-primary drv2-btn-block"
-                  disabled={startLocked}
-                  onClick={() => updateOrderStatus("IN_TRIP")}
-                >
-                  {orderIsPassenger(sheetOrder.service_type) ? td("drv.dash.withPassenger") : td("drv.trip.startBtn")}
-                </button>
-              )}
-              {sheetStatus === "IN_TRIP" && (
-                <button
-                  type="button"
-                  className="drv2-btn-primary drv2-btn-block"
-                  disabled={completeLocked}
-                  onClick={() => updateOrderStatus("COMPLETED")}
-                >
-                  {td("drv.dash.completeTrip")}
-                </button>
-              )}
-              {["ASSIGNED", "ARRIVED"].includes(sheetStatus) && (
-                <button
-                  type="button"
-                  className="drv2-cancel-btn"
-                  onClick={() => { setCancelError(""); setCancelOpen(true); }}
-                >
-                  {td("drv.trip.cancelBtn")}
-                </button>
-              )}
-              {sheetStatus === "COMPLETED" && (
+              head={sheetStatus === "COMPLETED" ? (
+                <div className="drv2-done-head">
+                  <span className="drv2-done-ic" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 12.5 10 18 19.5 6.5" /></svg>
+                  </span>
+                  <h2 className="drv2-stage-title">{stageTitle}</h2>
+                  <p className="drv2-done-gain">{sheetShare != null ? `+${rupiah(sheetShare)}` : "—"}</p>
+                </div>
+              ) : (
                 <>
-                  <p className="drv2-share-label">{td("drv.offer.yourShare")}</p>
-                  <p className="drv2-share-amount">{sheetShare != null ? rupiah(sheetShare) : "—"}</p>
-                  {(() => {
-                    // Potongan pada ringkasan selesai: Tunai diambil
-                    // dari Saldo bonus dulu baru Saldo
-                    // (cash_commission dari respons complete);
-                    // Saldo/QRIS sudah termasuk pembayaran pelanggan.
-                    const cc = sheetOrder.cash_commission;
-                    const pay = String(sheetOrder.payment_method || "").trim().toLowerCase();
-                    let text = null;
-                    if (cc && Number(cc.amount) > 0) {
-                      const fromBonus = Number(cc.from_bonus) || 0;
-                      const fromWallet = Number(cc.from_wallet) || 0;
-                      text =
-                        fromBonus > 0 && fromWallet > 0
-                          ? td("drv.trip.cashCommissionBoth", {
-                              amount: rupiah(cc.amount),
-                              bonus: rupiah(fromBonus),
-                              wallet: rupiah(fromWallet),
-                            })
-                          : fromBonus > 0
-                            ? td("drv.trip.cashCommissionBonus", { amount: rupiah(cc.amount) })
-                            : fromWallet > 0
-                              ? td("drv.trip.cashCommissionWallet", { amount: rupiah(cc.amount) })
-                              : td("drv.trip.cashCommissionGeneric", { amount: rupiah(cc.amount) });
-                    } else if (pay === "saldo" || pay === "balance" || pay === "wallet" || pay === "qris") {
-                      text = td("drv.trip.prepaidCommission");
-                    }
-                    return text ? <p className="drv2-note drv2-commission-note">{text}</p> : null;
-                  })()}
-                  <button type="button" className="drv2-btn-primary drv2-btn-block" onClick={() => setCompletedOrder(null)}>
-                    {td("drv.trip.backHome")}
-                  </button>
+                  <div className="drv2-customer-row">
+                    <span className="drv2-customer-avatar" aria-hidden="true">
+                      {((sheetOrder.customer_name || "P").trim().charAt(0) || "P").toUpperCase()}
+                    </span>
+                    <span className="drv2-customer-main">
+                      <span className="drv2-customer-name">
+                        {sheetOrder.customer_name || td("drv.chat.unknownPassenger")}
+                      </span>
+                      <span className="drv2-customer-sub">
+                        {sheetPayLabel ? td("drv.trip.passengerPay", { pay: sheetPayLabel }) : td("drv.chat.unknownPassenger")}
+                      </span>
+                    </span>
+                    {["ASSIGNED", "ARRIVED", "IN_TRIP"].includes(sheetStatus) && (
+                      <button
+                        type="button"
+                        className="drv2-chat-pill"
+                        onClick={() => {
+                          setSheetFullKey((k) => k + 1);
+                          setTimeout(() => {
+                            document.getElementById("drv-trip-chat")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                          }, 360);
+                        }}
+                      >
+                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2.2-2.9A8 8 0 1 1 21 12Z" /></svg>
+                        {td("drv.trip.chat")}
+                      </button>
+                    )}
+                  </div>
+                  <h2 className="drv2-stage-title">{stageTitle}</h2>
                 </>
               )}
+              foot={(
+                <div className="drv2-actions">
+                  {sheetStatus !== "COMPLETED" && navHref && (
+                    <a className="drv2-btn-navy" href={navHref} target="_blank" rel="noreferrer">
+                      {td("drv.trip.navigation")}
+                    </a>
+                  )}
+                  {sheetStatus === "ASSIGNED" && (
+                    <button type="button" className="drv2-btn-primary" onClick={() => updateOrderStatus("ARRIVED")}>
+                      {td("drv.trip.arrivedBtn")}
+                    </button>
+                  )}
+                  {sheetStatus === "ARRIVED" && (
+                    <button
+                      type="button"
+                      className="drv2-btn-primary"
+                      disabled={startLocked}
+                      onClick={() => updateOrderStatus("IN_TRIP")}
+                    >
+                      {orderIsPassenger(sheetOrder.service_type) ? td("drv.dash.withPassenger") : td("drv.trip.startBtn")}
+                    </button>
+                  )}
+                  {sheetStatus === "IN_TRIP" && (
+                    <button
+                      type="button"
+                      className="drv2-btn-primary"
+                      disabled={completeLocked}
+                      onClick={() => updateOrderStatus("COMPLETED")}
+                    >
+                      {td("drv.dash.completeTrip")}
+                    </button>
+                  )}
+                  {sheetStatus === "COMPLETED" && (
+                    <button type="button" className="drv2-btn-primary" onClick={() => setCompletedOrder(null)}>
+                      {td("drv.trip.backHome")}
+                    </button>
+                  )}
+                </div>
+              )}
+            >
+              {sheetStatus === "COMPLETED" && (() => {
+                // Potongan pada ringkasan selesai: Tunai diambil
+                // dari Saldo bonus dulu baru Saldo
+                // (cash_commission dari respons complete);
+                // Saldo/QRIS sudah termasuk pembayaran pelanggan.
+                const cc = sheetOrder.cash_commission;
+                const pay = String(sheetOrder.payment_method || "").trim().toLowerCase();
+                let text = null;
+                if (cc && Number(cc.amount) > 0) {
+                  const fromBonus = Number(cc.from_bonus) || 0;
+                  const fromWallet = Number(cc.from_wallet) || 0;
+                  text =
+                    fromBonus > 0 && fromWallet > 0
+                      ? td("drv.trip.cashCommissionBoth", {
+                          amount: rupiah(cc.amount),
+                          bonus: rupiah(fromBonus),
+                          wallet: rupiah(fromWallet),
+                        })
+                      : fromBonus > 0
+                        ? td("drv.trip.cashCommissionBonus", { amount: rupiah(cc.amount) })
+                        : fromWallet > 0
+                          ? td("drv.trip.cashCommissionWallet", { amount: rupiah(cc.amount) })
+                          : td("drv.trip.cashCommissionGeneric", { amount: rupiah(cc.amount) });
+                } else if (pay === "saldo" || pay === "balance" || pay === "wallet" || pay === "qris") {
+                  text = td("drv.trip.prepaidCommission");
+                }
+                return text ? <p className="drv2-note drv2-commission-note drv2-done-note">{text}</p> : null;
+              })()}
               {startLocked && <p className="drv2-note">{td("drv.dash.photoNeedPickup")}</p>}
               {completeLocked && <p className="drv2-note">{td("drv.dash.photoNeedDelivery")}</p>}
-
-              <div className="drv2-customer-row">
-                <span className="drv2-customer-avatar" aria-hidden="true">
-                  {((sheetOrder.customer_name || "P").trim().charAt(0) || "P").toUpperCase()}
-                </span>
-                <span className="drv2-customer-name">
-                  {sheetOrder.customer_name || td("drv.chat.unknownPassenger")}
-                </span>
-                {["ASSIGNED", "ARRIVED", "IN_TRIP"].includes(sheetStatus) && (
-                  <button
-                    type="button"
-                    className="drv2-chat-pill"
-                    onClick={() => {
-                      setSheetFullKey((k) => k + 1);
-                      setTimeout(() => {
-                        document.getElementById("drv-trip-chat")?.scrollIntoView({ behavior: "smooth", block: "start" });
-                      }, 360);
-                    }}
-                  >
-                    {td("drv.trip.chat")}
-                  </button>
-                )}
-              </div>
 
               <div className="drv2-route">
                 <div className="drv2-route-row">
@@ -2058,10 +2071,14 @@ export default function DriverDashboard() {
                 )}
               </div>
 
-              {["ASSIGNED", "ARRIVED", "IN_TRIP"].includes(sheetStatus) && navHref && (
-                <a className="drv2-btn-navy drv2-btn-block" href={navHref} target="_blank" rel="noreferrer">
-                  {td("drv.trip.navigation")}
-                </a>
+              {["ASSIGNED", "ARRIVED"].includes(sheetStatus) && (
+                <button
+                  type="button"
+                  className="drv2-cancel-btn"
+                  onClick={() => { setCancelError(""); setCancelOpen(true); }}
+                >
+                  {td("drv.trip.cancelBtn")}
+                </button>
               )}
 
               {/* Uang order T-Food Tunai (Batch D T Merchant): talangan
@@ -2145,6 +2162,11 @@ export default function DriverDashboard() {
           {sosOpen && (
             <div className="drv2-sos-overlay" role="dialog" aria-modal="true" aria-label={td("drv.home.sosBtn")}>
               <div className="drv2-sos-card">
+                <span className="drv2-sos-ic" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="29" height="29" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 18v-6a5 5 0 0 1 10 0v6" /><path d="M3 21h18" /><path d="M12 2v1.6M4.8 4.8l1.1 1.1M19.2 4.8l-1.1 1.1" /></svg>
+                </span>
+                <h2 className="drv2-sos-title">{td("drv.sos.title")}</h2>
+                <p className="drv2-sos-desc">{td("drv.sos.desc")}</p>
                 <SosButton
                   orderId={hasTrip ? activeOrder.id : null}
                   role="driver"
@@ -2707,22 +2729,23 @@ export default function DriverDashboard() {
       <nav className="drv-nav">
         <button type="button" className={tab === "beranda" ? "on" : ""} onClick={() => setTab("beranda")}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
-            <path d="M3 11.5 12 3.5l9 8" />
-            <path d="M5.5 10.5V20h13v-9.5" />
+            <path d="M3 11.5 12 4l9 7.5" />
+            <path d="M5.5 10v9.5h13V10" />
           </svg>
           <span>{td("drv.home.tabHome")}</span>
         </button>
         <button type="button" className={tab === "pendapatan" ? "on" : ""} onClick={() => setTab("pendapatan")}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
-            <rect x="2.5" y="6" width="19" height="13" rx="2.5" />
-            <path d="M2.5 10h19" />
-            <circle cx="17.5" cy="14.5" r="1.4" fill="currentColor" stroke="none" />
+            <rect x="3" y="6" width="18" height="13" rx="2.5" />
+            <path d="M3 10.5h18" />
+            <path d="M7 15h4" />
           </svg>
           <span>{td("drv.home.tabEarnings")}</span>
         </button>
         <button type="button" className={tab === "pesan" ? "on" : ""} onClick={() => setTab("pesan")}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+            <path d="M21 12a8 8 0 0 1-8 8H4l2.2-2.9A8 8 0 1 1 21 12Z" />
+            <path d="M8.5 11h7M8.5 14h4" />
           </svg>
           <span>{td("drv.home.tabMessages")}</span>
           {totalUnread > 0 && (
@@ -2731,8 +2754,8 @@ export default function DriverDashboard() {
         </button>
         <Link href="/dokumen" prefetch className="">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M6 2.5h8L19 8v13.5H6Z" />
-            <path d="M13.5 2.5V8H19" />
+            <path d="M6 3h9l4 4v14H6z" />
+            <path d="M15 3v4h4" />
             <path d="M9 12.5h6M9 16h6" />
           </svg>
           <span>{td("drv.home.tabDocs")}</span>
