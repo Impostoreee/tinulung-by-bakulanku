@@ -1464,17 +1464,23 @@ export default function DriverDashboard() {
       showBubble(td("drv.dash.gpsStillLocating"), { sticky: true, homeOnly: true });
       return;
     }
-    if (gps) setFocusNonce(Date.now()); // pusatkan ke titik yang sudah diketahui
+    // Posisi sudah diketahui (putaran 6, video Andrea 18:44 WIB):
+    // tombol target memusatkan peta SEKETIKA dan GPS segar dibaca
+    // SENYAP di latar — bubble "Mencari lokasi..." tidak muncul
+    // lagi sesudah ONLINE berhasil/berulang tiap pembaruan lokasi.
+    // Bubble mencari hanya bila belum ada posisi sama sekali.
+    const known = Boolean(gps && Number.isFinite(gps.lat) && Number.isFinite(gps.lng));
+    if (known) setFocusNonce(Date.now()); // pusatkan ke titik yang sudah diketahui
     setLocatingBoth(true);
-    showBubble(td("drv.dash.gpsLocating"), { sticky: true, homeOnly: true });
+    if (!known) showBubble(td("drv.dash.gpsLocating"), { sticky: true, homeOnly: true });
     try {
       const { pos, error } = await readPosition();
-      if (!pos) { showBubble(geoErrorBubble(error)); return; }
+      if (!pos) { if (!known) showBubble(geoErrorBubble(error)); return; }
       const r = await postLocation(pos.coords.latitude, pos.coords.longitude, online, bearingFromFix(pos), pos.coords.accuracy);
-      if (!r.ok) showBubble(td("drv.dash.gpsNotSent"));
+      if (!r.ok) { if (!known) showBubble(td("drv.dash.gpsNotSent")); }
       else { clearBubble(); setFocusNonce(Date.now()); } // lokasi didapat: pusatkan ke titik biru
     } catch {
-      showBubble(td("drv.dash.gpsNotSent"));
+      if (!known) showBubble(td("drv.dash.gpsNotSent"));
     } finally {
       const b = bubbleRef.current;
       if (b?.sticky && (b.text === td("drv.dash.gpsLocating") || b.text === td("drv.dash.gpsStillLocating"))) clearBubble();

@@ -2289,3 +2289,15 @@ html.drv-scroll main.content, html.drv-locked .drv-landing {
    Latar opak penuh layar; panel tab sudah terpasang sejak awal
    (display toggle satu commit) di dashboard. */
 .drv2-page { background: var(--drv2-surface-soft, #f3f6fa); min-height: 100dvh; }
+
+/* Bug video driver putaran 6 (12 Des 2026): transisi Pesan<->Dokumen
+   tumpang tindih teks dobel sesaat. Dokumen rute terpisah di dalam
+   main.content transparan, jadi lapisan dashboard lama tembus di
+   Safari sampai halaman baru terkomposit penuh. Pembungkus rute
+   driver kini opak + lapisan sendiri penuh layar. */
+html.drv-scroll main.content { background: var(--drv2-surface-soft, #f3f6fa); position: relative; z-index: 1; isolation: isolate; min-height: 100dvh; }
+.drv2-page { position: relative; z-index: 1; isolation: isolate; }
+/* content-visibility pada baris Pesan/Pendapatan membuat Safari
+   meninggalkan bayangan teks lama saat pindah tab/gulir (putaran 6):
+   matikan untuk panel driver, daftar pendek tidak butuh itu. */
+.drv-home .drv2-earn-order, .drv-home .drv2-chat-row { content-visibility: visible; contain-intrinsic-size: none; }

@@ -80,8 +80,8 @@ export function tomtomMapStyle() {
     // ubinnya masih diunduh.
     layers: [
       { id: "tt-bg", type: "background", paint: { "background-color": "#e8eef7" } },
-      { id: "tt-night", type: "raster", source: "tt-night", layout: { visibility: "none" } },
-      { id: "tt-day", type: "raster", source: "tt-day" },
+      { id: "tt-night", type: "raster", source: "tt-night", layout: { visibility: "none" }, paint: { "raster-fade-duration": 0 } },
+      { id: "tt-day", type: "raster", source: "tt-day", paint: { "raster-fade-duration": 0 } },
     ],
   };
 }

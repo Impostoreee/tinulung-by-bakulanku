@@ -29,6 +29,10 @@ function previewPinElement(kind, label) {
   el.className = `tt-pin-marker tt-pin-marker--${kind}`;
   el.setAttribute("title", label || "");
   if (kind === "dot") {
+    el.style.width = "44px";
+    el.style.height = "44px";
+    el.style.zIndex = "5";
+    el.style.pointerEvents = "none";
     el.innerHTML =
       '<span style="display:block;width:44px;height:44px;border-radius:50%;background:rgba(27,155,255,.25);position:relative">' +
       '<span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:22px;height:22px;border-radius:50%;background:#1B9BFF;border:4px solid #fff;box-sizing:border-box;box-shadow:0 1px 6px rgba(0,0,0,.35)"></span></span>';
@@ -285,13 +289,39 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refitNonce, mapReady]);
 
-  // Titik lokasi sendiri: dibuat sekali, lalu setLngLat tiap posisi
-  // berubah. Kamera hanya dipusatkan sekali (centerOnce) supaya
-  // geser/zoom manual driver tidak ditarik ulang.
+  // Titik lokasi sendiri (putaran 6, video Andrea 18:44 WIB): yang
+  // tampil di HP hanya lingkaran akurasi mungil — marker DOM 44px
+  // tidak terlihat di Safari walau elemennya benar (terbukti render
+  // lokal MapLibre). Titik kini DIGAMBAR peta sendiri sebagai layer
+  // GeoJSON circle (radius piksel layar, tidak menyusut saat zoom):
+  // halo 22px + cincin putih 13px + inti biru 10px, selalu di atas
+  // lingkaran akurasi. Marker DOM dipertahankan sebagai lapis kedua
+  // seukuran sama. Kamera hanya dipusatkan sekali (centerOnce).
   useEffect(() => {
     const map = mapRef.current;
     if (!mapReady || !map || typeof window === "undefined" || !window.maplibregl) return;
-    if (!selfLocation || !Number.isFinite(selfLocation.lat) || !Number.isFinite(selfLocation.lon)) {
+    const valid = selfLocation && Number.isFinite(Number(selfLocation.lat)) && Number.isFinite(Number(selfLocation.lon));
+    const data = valid
+      ? { type: "Feature", geometry: { type: "Point", coordinates: [Number(selfLocation.lon), Number(selfLocation.lat)] } }
+      : { type: "FeatureCollection", features: [] };
+    try {
+      if (map.getSource("tt-self")) {
+        map.getSource("tt-self").setData(data);
+      } else {
+        map.addSource("tt-self", { type: "geojson", data });
+      }
+      if (!map.getLayer("tt-self-halo")) {
+        map.addLayer({ id: "tt-self-halo", type: "circle", source: "tt-self", paint: { "circle-radius": 22, "circle-color": "#1b9bff", "circle-opacity": 0.28 } });
+        map.addLayer({ id: "tt-self-white", type: "circle", source: "tt-self", paint: { "circle-radius": 13, "circle-color": "#ffffff", "circle-opacity": 1 } });
+        map.addLayer({ id: "tt-self-core", type: "circle", source: "tt-self", paint: { "circle-radius": 10, "circle-color": "#1b9bff", "circle-opacity": 1, "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 } });
+      }
+      // Selalu paling atas: lingkaran akurasi yang digambar ulang
+      // efek marker tidak boleh menutup titik lokasi.
+      ["tt-self-halo", "tt-self-white", "tt-self-core"].forEach((id) => {
+        if (map.getLayer(id)) map.moveLayer(id);
+      });
+    } catch { /* style belum siap: efek berikutnya memasang lagi */ }
+    if (!valid) {
       if (selfMarkerRef.current) { selfMarkerRef.current.remove(); selfMarkerRef.current = null; }
       return;
     }
@@ -299,13 +329,13 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
       selfMarkerRef.current = new window.maplibregl.Marker({
         element: previewPinElement("dot", selfLocation.label || ""),
         anchor: "center",
-      }).setLngLat([selfLocation.lon, selfLocation.lat]).addTo(map);
+      }).setLngLat([Number(selfLocation.lon), Number(selfLocation.lat)]).addTo(map);
     } else {
-      selfMarkerRef.current.setLngLat([selfLocation.lon, selfLocation.lat]);
+      selfMarkerRef.current.setLngLat([Number(selfLocation.lon), Number(selfLocation.lat)]);
     }
     if (centerOnce && !centeredOnceRef.current) {
       centeredOnceRef.current = true;
-      map.setCenter([selfLocation.lon, selfLocation.lat]);
+      map.setCenter([Number(selfLocation.lon), Number(selfLocation.lat)]);
       if (map.getZoom() < 15.5) map.setZoom(15.5);
     }
   }, [selfLocation, mapReady, centerOnce]);
@@ -435,6 +465,11 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
       map.setCenter(bounds[0]);
       map.setZoom(14);
     }
+    // Titik lokasi sendiri selalu di atas lingkaran akurasi/rute
+    // yang baru digambar ulang di efek ini (putaran 6).
+    ["tt-self-halo", "tt-self-white", "tt-self-core"].forEach((id) => {
+      if (map.getLayer(id)) map.moveLayer(id);
+    });
   }, [pickup, dest, route, mapReady, onlineDrivers, accuracyCircle, focusPoint, preserveCamera, cameraKey, pinStyle]);
 
   return (
