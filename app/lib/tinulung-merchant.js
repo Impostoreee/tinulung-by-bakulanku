@@ -385,7 +385,10 @@ export async function getMenuWithMerchant(menuId) {
 // Validasi isian PATCH outlet pemilik. Hanya field yang ADA di body
 // yang diubah. Mengembalikan { value: { kolom: nilai } } siap
 // UPDATE, atau { error: { key, code, status } }.
-export function validateMerchantUpdate(body) {
+// `now` bisa disuntik untuk uji; tutup_sementara_sampai yang sudah
+// lewat (<= now) ditolak 400 — sebelumnya diterima diam-diam dan
+// warung langsung buka lagi tanpa merchant sadar (bug sisa B).
+export function validateMerchantUpdate(body, { now = new Date() } = {}) {
   const value = {};
   const ada = (key) => Object.prototype.hasOwnProperty.call(body, key);
 
@@ -457,7 +460,8 @@ export function validateMerchantUpdate(body) {
       value.tutup_sementara_sampai = null;
     } else {
       const sampai = new Date(String(body.tutup_sementara_sampai));
-      if (Number.isNaN(sampai.getTime())) {
+      const nowMs = (now instanceof Date ? now : new Date(now)).getTime();
+      if (Number.isNaN(sampai.getTime()) || sampai.getTime() <= nowMs) {
         return fieldError("srv.merchant.tutup_sementara_invalid", "INVALID_BODY");
       }
       value.tutup_sementara_sampai = sampai.toISOString();

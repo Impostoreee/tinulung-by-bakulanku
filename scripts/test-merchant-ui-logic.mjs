@@ -7,6 +7,8 @@ import {
   actionablePendingCount,
   createLoadSeq,
   createSyncGuard,
+  jakartaTomorrow8am,
+  merchantSwitchAction,
   RESPOND_WINDOW_MS,
 } from "../app/lib/tinulung-merchant-ui-logic.js";
 
@@ -78,6 +80,40 @@ ok("guard sinkron: ketukan kedua pada tick sama ditolak", () => {
   assert.equal(g.tryLock(), false);
   g.unlock();
   assert.equal(g.tryLock(), true);
+});
+
+ok("besok 08.00 Asia/Jakarta, bukan zona perangkat", () => {
+  // 12 Des 20.00 WIB -> 13 Des 08.00 WIB = 13 Des 01.00 UTC.
+  assert.equal(
+    jakartaTomorrow8am(new Date("2026-12-12T13:00:00.000Z")).toISOString(),
+    "2026-12-13T01:00:00.000Z",
+  );
+  // 12 Des 01.00 WIB (perangkat zona AS masih 11 Des) -> tetap
+  // besok menurut Jakarta: 13 Des 08.00 WIB.
+  assert.equal(
+    jakartaTomorrow8am(new Date("2026-12-11T18:00:00.000Z")).toISOString(),
+    "2026-12-13T01:00:00.000Z",
+  );
+  // Lewat tengah malam Jakarta: 13 Des 00.30 WIB -> 14 Des 08.00 WIB.
+  assert.equal(
+    jakartaTomorrow8am(new Date("2026-12-12T17:30:00.000Z")).toISOString(),
+    "2026-12-14T01:00:00.000Z",
+  );
+  // Batas tahun: 31 Des 23.00 WIB -> 1 Jan 08.00 WIB.
+  assert.equal(
+    jakartaTomorrow8am(new Date("2026-12-31T16:00:00.000Z")).toISOString(),
+    "2027-01-01T01:00:00.000Z",
+  );
+});
+
+ok("aksi saklar mengikuti status efektif, bukan is_open mentah", () => {
+  assert.equal(merchantSwitchAction({ isOpenNow: true, alasan: "BUKA", isOpen: true, canManageShop: false }), "close");
+  assert.equal(merchantSwitchAction({ isOpenNow: false, alasan: "SAKLAR_TUTUP", isOpen: false, canManageShop: false }), "open");
+  assert.equal(merchantSwitchAction({ isOpenNow: false, alasan: "TUTUP_SEMENTARA", isOpen: true, canManageShop: true }), "cancel-temp");
+  assert.equal(merchantSwitchAction({ isOpenNow: false, alasan: "TUTUP_SEMENTARA", isOpen: true, canManageShop: false }), "temp-locked");
+  assert.equal(merchantSwitchAction({ isOpenNow: false, alasan: "DI_LUAR_JAM", isOpen: true, canManageShop: true }), "explain");
+  assert.equal(merchantSwitchAction({ isOpenNow: false, alasan: "LIBUR", isOpen: true, canManageShop: true }), "explain");
+  assert.equal(merchantSwitchAction({ isOpenNow: false, alasan: "BELUM_DISETUJUI", isOpen: false, canManageShop: true }), "prepare");
 });
 
 console.log(`\nSEMUA LULUS (${passed} cek)`);

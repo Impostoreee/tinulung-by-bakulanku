@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch, formatDateTime } from "../../lib/tinulung-api";
@@ -9,6 +9,9 @@ import {
   usePendingOrderBadge, useLoadSeq, useSyncGuard, MerchantConfirm,
 } from "../merchant-shared";
 import { MrcIcon } from "../icons";
+import {
+  jakartaTomorrow8am, merchantSwitchAction,
+} from "../../lib/tinulung-merchant-ui-logic";
 
 // Dashboard merchant (Batch A status verifikasi + Batch B kelola
 // warung, 11 Des 2026): kartu verifikasi PENDING/APPROVED/REJECTED/
@@ -81,6 +84,45 @@ export default function MerchantDashboard() {
   // hanya order yang bisa direspons, sama seperti halaman lain.
   const pendingCount = usePendingOrderBadge(activeMerchantId);
   const [tempReason, setTempReason] = useState("");
+  // Polling status berkala (bug sisa B): status efektif berubah
+  // sendiri (tutup sementara berakhir, masuk/keluar jam operasional,
+  // libur berganti) tanpa merchant menyentuh apa pun — tanpa polling
+  // dashboard menampilkan status basi sampai dimuat ulang manual.
+  // Hasil polling hanya menimpa kartu status (polledMerchant);
+  // kegagalan sesaat diabaikan supaya dashboard tidak kosong, dan
+  // polling berhenti saat tab sembunyi (langsung segar lagi saat
+  // tab terlihat kembali).
+  const [polledMerchant, setPolledMerchant] = useState(null);
+  const busyRef = useRef("");
+  busyRef.current = busy;
+  useEffect(() => {
+    setPolledMerchant(null);
+    if (!activeMerchantId) return undefined;
+    let cancelled = false;
+    const poll = async () => {
+      if (busyRef.current) return;
+      if (typeof document !== "undefined" && document.hidden) return;
+      const r = await apiFetch("/merchants/me");
+      if (cancelled || busyRef.current || !r.ok) return;
+      const fresh = (Array.isArray(r.data?.merchants) ? r.data.merchants : [])
+        .find((x) => String(x.id) === String(activeMerchantId));
+      if (fresh) setPolledMerchant(fresh);
+    };
+    const t = setInterval(poll, 25000);
+    const onVisible = () => {
+      if (typeof document === "undefined" || !document.hidden) poll();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [activeMerchantId]);
+  const displayMerchant =
+    polledMerchant && String(polledMerchant.id) === String(activeMerchantId)
+      ? polledMerchant
+      : state.merchant;
 
   async function mutate(key, merchantId, fields, okText) {
     if (busy || !guard.tryLock()) return;
@@ -90,6 +132,7 @@ export default function MerchantDashboard() {
       if (r.ok) {
         setMsg(okText);
         setCloseConfirm(null);
+        setPolledMerchant(null);
         await state.reload();
       } else {
         setError(tm("mrc.common.saveFailed", { error: r.error || `HTTP ${r.status}` }));
@@ -104,10 +147,8 @@ export default function MerchantDashboard() {
     const now = new Date();
     if (choice === "1h") return new Date(now.getTime() + 60 * 60 * 1000);
     if (choice === "3h") return new Date(now.getTime() + 3 * 60 * 60 * 1000);
-    const besok = new Date(now);
-    besok.setDate(besok.getDate() + 1);
-    besok.setHours(8, 0, 0, 0);
-    return besok;
+    // Besok 08.00 Asia/Jakarta, bukan zona perangkat (bug sisa B).
+    return jakartaTomorrow8am(now);
   }
 
   async function logout() {
@@ -228,9 +269,18 @@ export default function MerchantDashboard() {
                 <p style={{ margin: "0 0 0.25rem", fontWeight: 800, fontSize: "1.6rem", color: "#274BA7" }}>
                   {formatRupiah(balanceInfo.balance)}
                 </p>
-                <p style={{ margin: "0 0 0.5rem", fontWeight: 700, color: "#146c2e" }}>
-                  {tm("mrc.dash.balanceToday", { amount: formatRupiah(balanceInfo.today_in) })}
+                <p style={{ margin: "0 0 0.5rem", fontWeight: 700, color: balanceInfo.today_in < 0 ? "#9b1c1c" : "#146c2e" }}>
+                  {balanceInfo.today_in < 0
+                    ? tm("mrc.bugB.todayNetAmount", {
+                        amount: `−${formatRupiah(Math.abs(balanceInfo.today_in))}`,
+                      })
+                    : tm("mrc.dash.balanceToday", { amount: formatRupiah(balanceInfo.today_in) })}
                 </p>
+                {balanceInfo.today_in < 0 && (
+                  <p style={{ margin: "0 0 0.5rem", color: "#5b6b8c", fontSize: "0.9rem" }}>
+                    {tm("mrc.bugB.todayNetNote")}
+                  </p>
+                )}
               </>
             )}
             <p style={{ margin: "0 0 0.75rem", color: "#5b6b8c" }}>{tm("mrc.dash.balanceText")}</p>
@@ -243,7 +293,7 @@ export default function MerchantDashboard() {
         </div>
       )}
 
-      {!state.loading && !state.error && state.merchant && [state.merchant].map((m) => {
+      {!state.loading && !state.error && state.merchant && displayMerchant && [displayMerchant].map((m) => {
         const status = String(m.status || "").toUpperCase();
         const style = STATUS_STYLE[status] || { bg: "#f2f6fd", border: "#dbe6f7", color: "#274BA7" };
         const statusLabel =
@@ -314,17 +364,65 @@ export default function MerchantDashboard() {
                     {isOpenNow ? tm("mrc.dash.openNow") : tm("mrc.dash.closedNow")}
                   </p>
                   <p style={{ margin: "0.3rem 0 0", opacity: 0.92 }}>{alasanText}</p>
+                  {/* Saklar manual menyala tapi efektif tutup (tutup
+                      sementara/di luar jam/libur): jelaskan supaya
+                      saklar mati di kanan tidak membingungkan. */}
+                  {!!m.is_open && !isOpenNow && (
+                    <p className="mrc-bugb-darknote">
+                      {tm("mrc.bugB.manualOnButClosed", { reason: alasanText })}
+                    </p>
+                  )}
                   {m.nama && <p style={{ margin: "0.3rem 0 0", fontWeight: 700 }}>{m.nama}</p>}
                 </div>
-                <Switch
-                  checked={!!m.is_open}
-                  disabled={suspended || !!busy}
-                  label={tm("mrc.dash.switchLabel")}
-                  onChange={(v) => {
-                    if (!v) { setCloseConfirm(m); return; }
-                    mutate(`switch-${m.id}`, m.id, { is_open: true }, tm("mrc.dash.switchOn"));
-                  }}
-                />
+                {/* Saklar mencerminkan status EFEKTIF (bug sisa B),
+                    bukan is_open mentah: tidak hijau saat tutup
+                    sementara/di luar jam. Label Buka/Tutup di bawah
+                    saklar + alasan di kiri. */}
+                <div className="mrc-bugb-switchwrap">
+                  <Switch
+                    checked={isOpenNow}
+                    disabled={suspended || !!busy}
+                    label={tm("mrc.bugB.switchEffectiveLabel", {
+                      status: isOpenNow ? tm("mrc.bugB.switchOpen") : tm("mrc.bugB.switchClosed"),
+                    })}
+                    onChange={() => {
+                      const action = merchantSwitchAction({
+                        isOpenNow, alasan, isOpen: !!m.is_open, canManageShop,
+                      });
+                      if (action === "close") { setCloseConfirm(m); return; }
+                      if (action === "open") {
+                        mutate(`switch-${m.id}`, m.id, { is_open: true }, tm("mrc.dash.switchOn"));
+                        return;
+                      }
+                      if (action === "cancel-temp") {
+                        mutate(
+                          `switch-${m.id}`, m.id,
+                          { is_open: true, tutup_sementara_sampai: null, tutup_sementara_alasan: null },
+                          tm("mrc.dash.tempCancelled"),
+                        );
+                        return;
+                      }
+                      if (action === "temp-locked") {
+                        setError(tm("mrc.bugB.tempCancelNeedsManager"));
+                        return;
+                      }
+                      if (action === "prepare") {
+                        mutate(
+                          `switch-${m.id}`, m.id, { is_open: true },
+                          tm("mrc.bugB.switchPrepared", { reason: alasanText }),
+                        );
+                        return;
+                      }
+                      // explain: saklar sudah menyala, tutup karena
+                      // jam/libur/syarat — tidak ada yang diubah.
+                      setMsg(tm("mrc.bugB.cannotOpenNow", { reason: alasanText }));
+                      setError("");
+                    }}
+                  />
+                  <span className="mrc-bugb-switchlabel">
+                    {isOpenNow ? tm("mrc.bugB.switchOpen") : tm("mrc.bugB.switchClosed")}
+                  </span>
+                </div>
               </div>
             </div>
 

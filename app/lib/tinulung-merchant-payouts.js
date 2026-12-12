@@ -550,6 +550,56 @@ export async function getPayoutForPeriod(client, merchantId, periodEnd) {
   return rows[0] ?? null;
 }
 
+// Payout terkait tanggal statement (bug sisa B): tanggal pilihan
+// bisa jatuh DI TENGAH periode payout PENDING/PAID (mis. saldo
+// tertahan beberapa hari lalu cair sebagai satu periode). Payout
+// yang mencakup tanggal itu (period_start <= tanggal <=
+// period_end) adalah payout terkaitnya — bukan hanya yang berakhir
+// persis di tanggal itu — supaya kredit tanggal tersebut tidak
+// tampil "tertahan" padahal sudah terjadwal/sudah cair. Tanpa
+// payout pencakup, jatuh ke aturan lama getPayoutForPeriod
+// (termasuk FAILED yang berakhir di tanggal itu untuk ditampilkan).
+// Ini murni pilihan tampilan/hitungan baca; aturan generate/review
+// payout dan ledger tidak berubah.
+export async function getPayoutCoveringDate(client, merchantId, date) {
+  const { rows } = await client.query(
+    `/*mp:payout-covering-date*/ SELECT * FROM tinulung_merchant_payouts
+      WHERE merchant_id = $1
+        AND ((status IN ('PENDING', 'PAID')
+              AND period_start_date <= $2::date
+              AND period_end_date >= $2::date)
+             OR period_end_date = $2::date)
+      ORDER BY CASE
+                 WHEN status IN ('PENDING', 'PAID')
+                      AND period_start_date <= $2::date
+                      AND period_end_date >= $2::date THEN 0
+                 WHEN status = 'PENDING' THEN 1
+                 WHEN status = 'PAID' THEN 2
+                 ELSE 3
+               END,
+               period_end_date DESC, created_at DESC
+      LIMIT 1`,
+    [merchantId, date],
+  );
+  return rows[0] ?? null;
+}
+
+// Hitungan tertahan statement (murni, bisa diuji tanpa DB):
+// payout_amount hanya dari payout terkait PENDING/PAID (FAILED =
+// belum cair, jumlahnya tetap tertahan); held tidak pernah negatif
+// (kredit statement s.d. tanggal pilihan bisa lebih kecil dari
+// amount payout pencakup yang mencakup hari sesudahnya juga).
+export function statementPayoutHeld(creditedNet, payout) {
+  const payoutAmount =
+    payout && ["PENDING", "PAID"].includes(payout.status)
+      ? num(payout.amount)
+      : 0;
+  return {
+    payout_amount: payoutAmount,
+    held_amount: Math.max(0, num(creditedNet) - payoutAmount),
+  };
+}
+
 function isCashMethod(paymentMethod) {
   return ["tunai", "cash"].includes(String(paymentMethod ?? "").trim().toLowerCase());
 }
@@ -562,12 +612,15 @@ function isCashMethod(paymentMethod) {
 // eligible/payout). Tunai ditampilkan terpisah (cash_net) dan tidak
 // masuk payout_amount/held_amount.
 //   totals.payout_amount = amount payout terkait PENDING/PAID (0 bila
-//     belum ada / FAILED).
+//     belum ada / FAILED). Payout terkait = payout yang mencakup
+//     tanggal pilihan (bug sisa B), jadi tanggal di tengah periode
+//     PAID menampilkan jumlah cair periode itu, bukan 0.
 //   totals.held_amount   = credited_net statement yang belum
 //     terjadwal (di bawah minimum / rekening belum lengkap / belum
 //     digenerate / FAILED), tidak pernah negatif.
-// period_start mengikuti payout terkait bila ada; bila tidak, sama
-// seperti generate (hari sesudah payout terakhir / kredit pertama).
+// period_start mengikuti payout terkait bila ada (order ditampilkan
+// period_start..tanggal pilihan); bila tidak, sama seperti generate
+// (hari sesudah payout terakhir / kredit pertama).
 export async function buildMerchantStatement(
   client,
   { merchantId, periodEnd, admin = false } = {},
@@ -575,7 +628,7 @@ export async function buildMerchantStatement(
   if (!isValidDateStr(periodEnd)) {
     throw payoutError("INVALID_DATE", "Tanggal statement tidak valid.");
   }
-  const payout = await getPayoutForPeriod(client, merchantId, periodEnd);
+  const payout = await getPayoutCoveringDate(client, merchantId, periodEnd);
   let periodStart;
   if (payout) {
     periodStart = dateStrOrNull(payout.period_start_date) || periodEnd;
@@ -654,13 +707,10 @@ export async function buildMerchantStatement(
       .filter((o) => o.is_cash)
       .reduce((s, o) => s + o.net_amount, 0),
     credited_net: orders.reduce((s, o) => s + o.credited_amount, 0),
-    payout_amount:
-      payout && ["PENDING", "PAID"].includes(payout.status)
-        ? num(payout.amount)
-        : 0,
+    payout_amount: 0,
     held_amount: 0,
   };
-  totals.held_amount = Math.max(0, totals.credited_net - totals.payout_amount);
+  Object.assign(totals, statementPayoutHeld(totals.credited_net, payout));
   return {
     merchant_id: merchantId,
     date: periodEnd,
