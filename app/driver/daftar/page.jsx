@@ -267,9 +267,9 @@ export default function DriverDaftar() {
       setMsg(td(d.id ? "drv.register.okWithId" : "drv.register.okNoId") + (note ? ` ${note}` : ""));
       setRedirectingTo(next);
       if (note) {
-        setTimeout(() => router.push(next), 3000);
+        setTimeout(() => window.location.replace(next), 3000);
       } else {
-        router.push(next);
+        window.location.replace(next);
       }
     } else if (r.data?.code === "PHONE_NOT_VERIFIED" || /PHONE_NOT_VERIFIED/.test(String(r.error || ""))) {
       // Bukti verifikasi kedaluwarsa di server: buka lagi kotak OTP
@@ -406,7 +406,7 @@ export default function DriverDaftar() {
         {msg && <p role="status">{msg}</p>}
         {redirectingTo && (
           <p style={{ display: "flex", gap: "0.5rem", margin: "0.5rem 0 0" }}>
-            <button type="button" className="btn btn-ghost" onClick={() => router.push(redirectingTo)}>{td("drv.register.continueNow")}</button>
+            <button type="button" className="btn btn-ghost" onClick={() => window.location.replace(redirectingTo)}>{td("drv.register.continueNow")}</button>
           </p>
         )}
         {error && <p>{error}</p>}

@@ -2263,3 +2263,22 @@ html.drv-scroll main.content, html.drv-locked .drv-landing {
 @keyframes drv2-skeleton-slide { from { background-position: 120% 0; } to { background-position: -80% 0; } }
 @media (prefers-reduced-motion: reduce) { .drv2-lazy-skeleton { animation: none; } }
 .drv2-earn-order, .drv2-chat-row { content-visibility: auto; contain-intrinsic-size: auto 64px; }
+
+/* Bug video driver putaran 4 (12 Des 2026): hero Masuk/Daftar,
+   seg tab, panel tab, bubble. */
+/* Subjudul hero gelap di atas biru: aturan global p{color:muted}
+   mengalahkan warna warisan hero. Warna eksplisit putih penuh +
+   gradasi mulai dari biru gelap supaya kontras cukup. */
+.drv2-auth-hero { background: linear-gradient(135deg, var(--drv2-blue-dark, #274ba7) 0%, var(--drv2-blue-deep, #17306e) 100%); }
+.drv2-auth-hero p { color: #fff; opacity: 1; }
+/* Seg tab Masuk: sekat tengah tegas, label tidak aktif redup
+   jelas beda dari aktif putih di gradasi. */
+.drv2-auth .drv-seg { border-color: #c3d2e8; }
+.drv2-auth .drv-seg-opt { color: #5b6b80; font-weight: 800; }
+.drv2-auth .drv-seg-opt.active { color: #fff; }
+.drv-seg-divider { width: 2px; background: #c3d2e8; margin: 7px 0; }
+/* Peta benar-benar hilang dari komposit saat tab lain (display
+   none, bukan visibility): kanvas WebGL visibility:hidden masih
+   ditinggalkan Safari satu frame di bawah panel. Panel tetap
+   terpasang (keep-mounted) dengan display toggle dari React. */
+.drv-stage > .drv-map.is-hidden { display: none; }

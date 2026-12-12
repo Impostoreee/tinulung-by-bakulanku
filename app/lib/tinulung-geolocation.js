@@ -42,6 +42,20 @@ export function isCoarseFix(pos) {
   const a = fixAccuracyMeters(pos);
   return a == null || a > GEO_COARSE_ACCURACY_METERS;
 }
+// Fix cache yang masih segar (<=60 detik, sama dengan maximumAge
+// percobaan pertama) diterima apa adanya walau kasar: menunggu
+// akurasi tinggi di mode pesawat/dalam ruangan makan ±12 detik
+// "Mencari lokasi..." sebelum ONLINE (video 12 Des 2026 putaran
+// 4). Ketepatan diperbaiki heartbeat berikutnya di latar.
+export const GEO_FRESH_FIX_MS = 60000;
+export function fixAgeMs(pos, now = Date.now()) {
+  const t = Number(pos?.timestamp);
+  return Number.isFinite(t) && t > 0 ? Math.max(0, now - t) : null;
+}
+export function isFreshFix(pos, now = Date.now()) {
+  const age = fixAgeMs(pos, now);
+  return age != null && age <= GEO_FRESH_FIX_MS;
+}
 export function pickMoreAccurate(a, b) {
   const aa = fixAccuracyMeters(a) ?? Infinity;
   const bb = fixAccuracyMeters(b) ?? Infinity;
@@ -79,7 +93,7 @@ export function readPosition(geolocation, { watchdogMs = GEO_WATCHDOG_MS } = {})
     // titik yang meleset ratusan meter dan dispatch salah jarak.
     // Fix kasar -> coba akurasi tinggi; hasil yang lebih akurat
     // menang, gagal = fix pertama tetap dipakai (tidak lebih buruk).
-    if (first.pos && !isCoarseFix(first.pos)) return first;
+    if (first.pos && (!isCoarseFix(first.pos) || isFreshFix(first.pos))) return first;
     const second = await attempt(GEO_ATTEMPTS[1]);
     if (second.pos && first.pos) {
       return { pos: pickMoreAccurate(first.pos, second.pos) };

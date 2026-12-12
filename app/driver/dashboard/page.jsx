@@ -222,7 +222,8 @@ function HistoryLoadMore({ busy, error, td, onClick }) {
   );
 }
 
-function EarningsPanel({ earnings, earningsError, trips, tripsMeta = null, onLoadMoreTrips = null, tripsLoadingMore = false, tripsLoadMoreError = false, td, lang, onBack, onNotify, onRefresh, focusTopUp = 0, driverStatus = null }) {
+function EarningsPanel({ earnings, earningsError, trips, tripsMeta = null, onLoadMoreTrips = null, tripsLoadingMore = false, tripsLoadMoreError = false, td, lang, onBack, onNotify, onRefresh, focusTopUp = 0, driverStatus = null, hidden = false }) {
+  const panelStyle = hidden ? { display: "none" } : undefined;
   // Sub-layar Pendapatan pola pratinjau final: "main" | "topup" |
   // "payout" — Top up Saldo dan Tarik saldo panel tersendiri
   // berpana kembali, bukan seksi inline.
@@ -344,7 +345,7 @@ function EarningsPanel({ earnings, earningsError, trips, tripsMeta = null, onLoa
 
   if (subView === "topup")
     return (
-      <div className="drv-earn drv2-earn-panel">
+      <div className="drv-earn drv2-earn-panel" style={panelStyle}>
         <TopUpPanel
           earnings={earnings}
           driverStatus={driverStatus}
@@ -356,7 +357,7 @@ function EarningsPanel({ earnings, earningsError, trips, tripsMeta = null, onLoa
     );
   if (subView === "payout")
     return (
-      <div className="drv-earn drv2-earn-panel">
+      <div className="drv-earn drv2-earn-panel" style={panelStyle}>
         <PayoutSection
           earnings={earnings}
           onBack={() => setSubView("main")}
@@ -366,7 +367,7 @@ function EarningsPanel({ earnings, earningsError, trips, tripsMeta = null, onLoa
     );
 
   return (
-    <div className="drv-earn drv2-earn-panel">
+    <div className="drv-earn drv2-earn-panel" style={panelStyle}>
       <header className="drv2-earn-hero">
         <div className="drv2-earn-hero-top">
           <button type="button" className="drv2-earn-back" onClick={onBack} aria-label={td("drv.earn.back")}>
@@ -746,11 +747,24 @@ export default function DriverDashboard() {
     if (!text) return;
     if (bubbleTimerRef.current) clearTimeout(bubbleTimerRef.current);
     const next = { text, sticky, homeOnly };
-    bubbleRef.current = next;
-    setBubble(next);
-    bubbleTimerRef.current = setTimeout(() => {
-      if (bubbleRef.current === next) clearBubble();
-    }, sticky ? 35000 : 3000);
+    const apply = () => {
+      bubbleRef.current = next;
+      setBubble(next);
+      bubbleTimerRef.current = setTimeout(() => {
+        if (bubbleRef.current === next) clearBubble();
+      }, sticky ? 35000 : 3000);
+    };
+    // Bubble hasil mengganti bubble sticky ("Mencari lokasi..." ->
+    // "Kamu ONLINE"): kosongkan dulu satu frame supaya Safari
+    // tidak meninggalkan bayangan teks lama saat lebar berubah
+    // (teks dobel sesaat, video putaran 4).
+    if (!sticky && bubbleRef.current?.sticky) {
+      bubbleRef.current = null;
+      setBubble(null);
+      requestAnimationFrame(apply);
+      return;
+    }
+    apply();
   }, [clearBubble]);
   // Tinggi sheet tawaran/trip yang terlihat (px) — tombol bulan/
   // target/SOS + bubble mengikuti angka ini.
@@ -794,6 +808,14 @@ export default function DriverDashboard() {
     }
     return "beranda";
   }); // "beranda" (peta) | "pendapatan" | "pesan" | "akun"
+  // Panel tab yang pernah dibuka TETAP terpasang (display toggle),
+  // tidak remount tiap pindah tab: remount panel di atas kanvas
+  // WebGL peta membuat Safari menampilkan panel tembus di atas
+  // peta sesaat + teks dobel saat gulir (video putaran 4).
+  const [visitedTabs, setVisitedTabs] = useState(() => new Set([tab]));
+  useEffect(() => {
+    setVisitedTabs((prev) => (prev.has(tab) ? prev : new Set(prev).add(tab)));
+  }, [tab]);
   const [topUpFocus, setTopUpFocus] = useState(0); // nonce gulir ke top up Pendapatan
   const [mapDark, setMapDark] = useState(false);
   // Tab Pesan: daftar percakapan driver–penumpang (GET /drivers/me/chats)
@@ -1470,14 +1492,26 @@ export default function DriverDashboard() {
     // getCurrentPosition dipanggil langsung dalam gestur ketuk ini
     // (syarat Safari iOS memunculkan prompt izin lokasi).
     setLocatingBoth(true);
-    showBubble(td("drv.dash.gpsLocating"), { sticky: true, homeOnly: true });
+    // Posisi cache terakhir <=5 menit cukup untuk ONLINE seketika
+    // (video putaran 4: "Mencari lokasi..." ±12 detik di mode
+    // pesawat); GPS segar menyusul di latar lewat heartbeat.
+    // Tanpa cache wajar tetap baca GPS dan jujur bila gagal.
+    const cachedAge = gps?.updated_at ? Date.now() - new Date(gps.updated_at).getTime() : Infinity;
+    const useCached = next && gps && Number.isFinite(gps.lat) && cachedAge >= 0 && cachedAge <= 5 * 60 * 1000;
+    if (!useCached) showBubble(td("drv.dash.gpsLocating"), { sticky: true, homeOnly: true });
     try {
-      const { pos, error } = await readPosition();
-      if (!pos) {
-        showBubble(geoErrorBubble(error));
-        return;
+      let lat, lng, bearing;
+      if (useCached) {
+        lat = gps.lat; lng = gps.lng; bearing = gps.bearing ?? null;
+      } else {
+        const { pos, error } = await readPosition();
+        if (!pos) {
+          showBubble(geoErrorBubble(error));
+          return;
+        }
+        lat = pos.coords.latitude; lng = pos.coords.longitude; bearing = bearingFromFix(pos);
       }
-      const r = await postLocation(pos.coords.latitude, pos.coords.longitude, next, bearingFromFix(pos));
+      const r = await postLocation(lat, lng, next, bearing);
       if (!r.ok) {
         showBubble(r.error === "timeout" || r.error === "unavailable"
           ? td("drv.dash.onlineNetFail")
@@ -2300,8 +2334,9 @@ export default function DriverDashboard() {
             </div>
           )}
         </div>
-      {tab === "pendapatan" ? (
+      {visitedTabs.has("pendapatan") && (
         <EarningsPanel
+          hidden={tab !== "pendapatan"}
           earnings={earnings}
           earningsError={earningsError}
           trips={trips}
@@ -2317,8 +2352,9 @@ export default function DriverDashboard() {
           focusTopUp={topUpFocus}
           driverStatus={driverStatus || profile?.status || null}
         />
-      ) : tab === "akun" ? (
-        <div className="drv-earn drv2-panel" ref={accountPanelRef}>
+      )}
+      {visitedTabs.has("akun") && (
+        <div className="drv-earn drv2-panel" ref={accountPanelRef} style={tab !== "akun" ? { display: "none" } : undefined}>
           {accountView === "menu" ? (
             <>
               <header className="drv2-acc-hero">
@@ -2702,8 +2738,9 @@ export default function DriverDashboard() {
             </div>
           )}
         </div>
-      ) : tab === "pesan" ? (
-        <div className="drv-earn drv2-panel drv2-msg-panel">
+      )}
+      {visitedTabs.has("pesan") && (
+        <div className="drv-earn drv2-panel drv2-msg-panel" style={tab !== "pesan" ? { display: "none" } : undefined}>
           {openChat ? (
             <>
               <div className="drv2-panel-head drv2-chat-open-head">
@@ -2776,7 +2813,7 @@ export default function DriverDashboard() {
             </>
           )}
         </div>
-      ) : null}
+      )}
       </div>
       {/* Tawaran order GLOBAL semua tab (klaster A poin 6): polling
           jalan di Beranda/Pendapatan/Pesan/Akun; di tab selain
@@ -2844,7 +2881,7 @@ export default function DriverDashboard() {
           role="status"
           style={{ bottom: `calc(var(--drv2-nav-h) + ${tab === "beranda" ? sheetVisible : 0}px + 12px)` }}
         >
-          <span key={bubble.text}>{bubble.text}</span>
+          <span>{bubble.text}</span>
         </div>
       )}
       <nav className="drv-nav">

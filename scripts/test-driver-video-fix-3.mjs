@@ -18,10 +18,11 @@ assert.match(map, /map\.on\("zoomend", resizeIfMismatch\)/);
 // 3 momentum lama mati dengan spesifisitas benar, panel tanpa transform
 assert.match(css, /html\.drv-locked \.drv-earn, html\.drv-locked \.drv-sheet, html\.drv-locked \.chat-list,\nhtml\.drv-scroll main\.content, html\.drv-locked \.drv-landing \{\n  -webkit-overflow-scrolling: auto;/);
 assert.match(css, /\.drv-stage > \.drv-earn \{ transform: none;/);
-// 4 login: label ber-key, tanpa jeda 600ms, prefetch dashboard
+// 4 login: label ber-key, tanpa jeda 600ms; prefetch dashboard
+// DILARANG sejak putaran 4 (cache pengalihan tamu -> kembali form)
 assert.match(masuk, /<span key=\{busy \? "busy" : "idle"\}>/);
 assert.doesNotMatch(masuk, /setTimeout\(\(\) => router\.push\("\/dashboard"\), 600\)/);
-assert.match(masuk, /router\.prefetch\("\/dashboard"\)/);
+assert.doesNotMatch(masuk, /router\.prefetch\("\/dashboard"\)/);
 // 5 dokumen: snapshot ditulis dashboard, satu query sesi, query paralel
 assert.match(dash, /tinulung-driver-docs-v1/);
 assert.match(docsRoute, /getSessionUser\(request\)/);

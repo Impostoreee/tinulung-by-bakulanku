@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { apiFetch, setDriverSession } from "../../lib/tinulung-api";
 import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
@@ -25,10 +24,14 @@ import OtpBoxes from "../../components/OtpBoxes";
 // Dua bahasa (10 Des 2026, i18n batch kedua): kamus drv.* di
 // app/lib/i18n/driver.js, dipakai lewat helper td() di bawah.
 export default function DriverMasuk() {
-  const router = useRouter();
-  // Prefetch dashboard selagi driver mengisi form: sesudah login
-  // berhasil tidak menunggu bundle dashboard diunduh.
-  useEffect(() => { router.prefetch("/dashboard"); }, [router]);
+  // JANGAN prefetch /dashboard sebelum login (bug video 12 Des
+  // 2026 putaran 4): middleware mengalihkan tamu ke /masuk dan
+  // hasil pengalihan itu tersimpan di router cache Next — sesudah
+  // login sukses router.push("/dashboard") memakai cache lama dan
+  // halaman KEMBALI ke form OTP kosong, driver harus login dua
+  // kali. Navigasi sesudah login memakai muat penuh
+  // (location.replace) supaya cookie sesi baru selalu terbaca
+  // middleware dan cache pengalihan tidak pernah dipakai.
   const { lang } = useLanguage();
   const td = (key, vars) => {
     let s = driverDict[lang]?.[key] ?? driverDict.id[key] ?? key;
@@ -118,7 +121,7 @@ export default function DriverMasuk() {
     }
     setDriverSession({ id: u.driver_id, name: u.name || "", phone: u.phone || phone.trim() });
     setMsg(td("drv.login.ok"));
-    router.push("/dashboard");
+    window.location.replace("/dashboard");
   }
 
   async function loginPassword(e) {
@@ -141,7 +144,7 @@ export default function DriverMasuk() {
     }
     setDriverSession({ id: u.driver_id, name: u.name || "", phone: u.phone || "" });
     setMsg(td("drv.login.ok"));
-    router.push("/dashboard");
+    window.location.replace("/dashboard");
   }
 
   async function requestReset(e) {
