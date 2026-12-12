@@ -50,6 +50,7 @@ export default function MerchantPromo() {
   const canManage = m ? roleAtLeast(m, "MANAGER") : false;
   const merchantId = m?.id || null;
   const [promos, setPromos] = useState(null);
+  const [promosTruncated, setPromosTruncated] = useState(null);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
@@ -66,9 +67,14 @@ export default function MerchantPromo() {
     const r = await apiFetch(
       `/merchants/me/promos?merchant_id=${encodeURIComponent(merchantId)}`,
     );
-    if (r.ok) setPromos(Array.isArray(r.data?.promos) ? r.data.promos : []);
-    else {
+    if (r.ok) {
+      setPromos(Array.isArray(r.data?.promos) ? r.data.promos : []);
+      setPromosTruncated(
+        r.data?.truncated ? Number(r.data?.limit) || 100 : null,
+      );
+    } else {
       setPromos([]);
+      setPromosTruncated(null);
       setError(tm("mrc.common.saveFailed", { error: r.error || `HTTP ${r.status}` }));
     }
   }, [merchantId, canManage, tm]);
@@ -247,6 +253,11 @@ export default function MerchantPromo() {
                   {promos === null && <p style={{ margin: 0 }}>{tm("mrc.common.loading")}</p>}
                   {promos !== null && promos.length === 0 && (
                     <p style={{ margin: 0, color: "#5b6b8c" }}>{tm("mrc.promo.empty")}</p>
+                  )}
+                  {promosTruncated != null && (
+                    <p className="mrc-load-more-note">
+                      {tm("mrc.bugA.promoTruncated", { limit: promosTruncated })}
+                    </p>
                   )}
                   {(promos || []).map((promo) => (
                     <div key={promo.id} className="mrc-promo-row">

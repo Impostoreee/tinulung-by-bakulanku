@@ -559,6 +559,10 @@ export const serverErrorDict = {
     "srv.merchant.staff_not_found": "Staf tidak ditemukan.",
     "srv.merchant.staff_invited":
       "Staf ditambahkan. Ia masuk portal merchant dengan kode OTP WhatsApp ke nomornya.",
+    "srv.merchant.staff_role_changed":
+      "Nomor ini sudah staf outlet ini — perannya diubah sesuai undangan terbaru.",
+    "srv.merchant.staff_already":
+      "Nomor ini sudah staf outlet ini dengan peran yang sama — tidak ada perubahan.",
     // ---- Promo mandiri merchant (Batch F Fase 2) ----
     "srv.merchant.promo_not_found": "Promo tidak ditemukan.",
     "srv.merchant.promo_name_required": "Nama promo wajib diisi.",
@@ -1301,6 +1305,10 @@ export const serverErrorDict = {
     "srv.merchant.staff_not_found": "Staff member not found.",
     "srv.merchant.staff_invited":
       "Staff member added. They sign in to the merchant portal with a WhatsApp OTP code sent to their number.",
+    "srv.merchant.staff_role_changed":
+      "This number is already staff at this outlet — their role was changed to the newly invited role.",
+    "srv.merchant.staff_already":
+      "This number is already staff at this outlet with the same role — nothing changed.",
     // ---- Merchant self-service promos (Batch F Phase 2) ----
     "srv.merchant.promo_not_found": "Promo not found.",
     "srv.merchant.promo_name_required": "Promo name is required.",

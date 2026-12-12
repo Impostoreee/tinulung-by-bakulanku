@@ -36,10 +36,14 @@ async function handleUpload(request) {
   if (!foto || typeof foto === "string" || foto.size === 0) {
     return fail(serverErr(lang, "srv.merchant.photo_invalid"), 400, "INVALID_FILE");
   }
+  // Baca isi dulu: validator memeriksa magic bytes, bukan hanya
+  // ekstensi/MIME klaim klien. MIME tersimpan = hasil deteksi isi.
+  const buffer = Buffer.from(await foto.arrayBuffer());
   const fotoCheck = validateMerchantPhotoFile({
     fileName: foto.name,
     mimeType: foto.type,
     sizeBytes: foto.size,
+    buffer,
   });
   if (!fotoCheck.ok) {
     return fail(
@@ -62,12 +66,11 @@ async function handleUpload(request) {
     if (owned.status === "SUSPENDED") {
       return fail(serverErr(lang, "srv.merchant.suspended_locked"), 403, "SUSPENDED");
     }
-    const buffer = Buffer.from(await foto.arrayBuffer());
     const updated = await withTransaction(async (client) => {
       await saveMerchantPhotoFile(client, {
         merchantId: owned.id,
         fileName: foto.name,
-        mimeType: foto.type,
+        mimeType: fotoCheck.detectedMime,
         buffer,
       });
       const { rows } = await client.query(

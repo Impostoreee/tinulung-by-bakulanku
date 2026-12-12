@@ -279,12 +279,25 @@ function fakeDb() {
             .reduce((s, p) => s + p.amount, 0);
           return { rows: [{ pending_total: total }] };
         }
-        case "merchant-payouts":
+        case "merchant-payouts": {
+          const limit = params[1] ?? 50;
+          const offset = params[2] ?? 0;
           return {
             rows: db.payouts
               .filter((p) => p.merchant_id === params[0])
               .sort((a, b) => b.period_end_date.localeCompare(a.period_end_date))
+              .slice(offset, offset + limit)
               .map((p) => ({ ...p })),
+          };
+        }
+        case "merchant-payouts-count":
+          return {
+            rows: [
+              {
+                total: db.payouts.filter((p) => p.merchant_id === params[0])
+                  .length,
+              },
+            ],
           };
         case "admin-list": {
           const status = params[0];

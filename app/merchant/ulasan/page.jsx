@@ -43,24 +43,57 @@ export default function MerchantReviews() {
   const [data, setData] = useState(null); // { rating_avg, rating_count, reviews }
   const [drafts, setDrafts] = useState({});
   const [busy, setBusy] = useState("");
+  const [loadingMore, setLoadingMore] = useState(false);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
 
   const seq = useLoadSeq();
   const guard = useSyncGuard();
-  const load = useCallback(async () => {
+  // API ulasan memakai page/limit (pagination helper) + meta total:
+  // halaman berikutnya dimuat tombol "Muat lagi", bukan terpotong 50.
+  const load = useCallback(async (page = 1, append = false) => {
     if (!merchantId) return;
     const token = seq.next();
     const r = await apiFetch(
-      `/merchants/me/reviews?merchant_id=${encodeURIComponent(merchantId)}&limit=50`,
+      `/merchants/me/reviews?merchant_id=${encodeURIComponent(merchantId)}&limit=50&page=${page}`,
     );
     if (!seq.isCurrent(token)) return; // ulasan outlet lama, buang
-    if (r.ok) setData(r.data || null);
-    else {
+    if (r.ok) {
+      const pageReviews = Array.isArray(r.data?.reviews) ? r.data.reviews : [];
+      setData((prev) => {
+        if (!append || !prev) return r.data || null;
+        const prevReviews = Array.isArray(prev.reviews) ? prev.reviews : [];
+        return {
+          ...r.data,
+          reviews: [
+            ...prevReviews,
+            ...pageReviews.filter(
+              (rev) => !prevReviews.some((old) => String(old.id) === String(rev.id)),
+            ),
+          ],
+        };
+      });
+    } else if (append) {
+      // Halaman lama tetap tampil; kegagalan muat lagi tidak
+      // mengosongkan daftar yang sudah terbaca.
+      setError(r.error || `HTTP ${r.status}`);
+    } else {
       setData({ rating_avg: null, rating_count: 0, reviews: [] });
       setError(r.error || `HTTP ${r.status}`);
     }
   }, [merchantId, seq]);
+
+  async function loadMore() {
+    const meta = data?.pagination;
+    if (loadingMore || !meta || meta.page >= meta.total_pages) return;
+    setLoadingMore(true);
+    setError("");
+    try {
+      await load(meta.page + 1, true);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
     seq.invalidate();
@@ -80,10 +113,25 @@ export default function MerchantReviews() {
       if (r.ok) {
         setMsg(tm("mrc.review.replySent"));
         setDrafts((d) => ({ ...d, [review.id]: "" }));
+        // Perbarui ulasan ini di tempat: memuat ulang halaman pertama
+        // akan membuang halaman "Muat lagi" yang sudah terbuka.
+        // Nama pelanggan dipertahankan dari daftar (respons balas
+        // mengirim customer_name null).
+        setData((prev) =>
+          prev
+            ? {
+                ...prev,
+                reviews: (prev.reviews || []).map((rev) =>
+                  String(rev.id) === String(review.id)
+                    ? { ...rev, reply: r.data?.review?.reply ?? reply }
+                    : rev,
+                ),
+              }
+            : prev,
+        );
       } else {
         setError(r.error || `HTTP ${r.status}`);
       }
-      await load();
     } finally {
       setBusy("");
       guard.unlock();
@@ -196,6 +244,24 @@ export default function MerchantReviews() {
                     )}
                   </div>
                 ))}
+              </div>
+            )}
+            {data?.pagination && data.pagination.page < data.pagination.total_pages && (
+              <div className="mrc-load-more">
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  disabled={loadingMore}
+                  onClick={loadMore}
+                >
+                  {loadingMore ? tm("mrc.bugA.loadingMore") : tm("mrc.bugA.loadMore")}
+                </button>
+                <small>
+                  {tm("mrc.bugA.showingOf", {
+                    shown: reviews.length,
+                    total: data.pagination.total,
+                  })}
+                </small>
               </div>
             )}
           </div>

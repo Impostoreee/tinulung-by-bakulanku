@@ -157,7 +157,12 @@ export default function MerchantCabang() {
                 </div>
                 <div className="field"><label>{tm("mrc.branch.photo")}</label>
                   <input type="file" accept="image/jpeg,image/png,image/webp"
-                    onChange={(e) => setFoto(e.target.files?.[0] || null)} />
+                    onChange={(e) => {
+                      const picked = e.target.files?.[0] || null;
+                      e.target.value = "";
+                      setFoto(picked);
+                    }}
+                    onCancel={(e) => { e.target.value = ""; setFoto(null); }} />
                   <small style={{ color: "#5b6b8c" }}>{tm("mrc.profile.photoHint")}</small></div>
 
                 <label className="mrc-check-row">

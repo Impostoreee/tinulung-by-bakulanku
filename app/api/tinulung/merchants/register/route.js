@@ -76,11 +76,16 @@ export async function POST(request) {
   // Foto outlet opsional; part file kosong dari browser = tidak ada foto.
   const foto = form.get("foto");
   let fotoBuffer = null;
+  let fotoMime = null;
   if (foto && typeof foto !== "string" && foto.size > 0) {
+    // Baca isi dulu: validator memeriksa magic bytes, bukan hanya
+    // ekstensi/MIME klaim klien. MIME tersimpan = hasil deteksi isi.
+    fotoBuffer = Buffer.from(await foto.arrayBuffer());
     const fotoCheck = validateMerchantPhotoFile({
       fileName: foto.name,
       mimeType: foto.type,
       sizeBytes: foto.size,
+      buffer: fotoBuffer,
     });
     if (!fotoCheck.ok) {
       return fail(
@@ -94,7 +99,7 @@ export async function POST(request) {
         "INVALID_FILE",
       );
     }
-    fotoBuffer = Buffer.from(await foto.arrayBuffer());
+    fotoMime = fotoCheck.detectedMime;
   }
 
   try {
@@ -158,7 +163,7 @@ export async function POST(request) {
         await saveMerchantPhotoFile(client, {
           merchantId: merchant.id,
           fileName: foto.name,
-          mimeType: foto.type,
+          mimeType: fotoMime,
           buffer: fotoBuffer,
         });
         const { rows: updated } = await client.query(

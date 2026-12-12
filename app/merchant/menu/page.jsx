@@ -67,7 +67,13 @@ export default function MerchantMenu() {
 
   function pickFoto(file) {
     setFoto(file || null);
-    if (file) setFotoPreview(URL.createObjectURL(file));
+    setFotoPreview((prev) => {
+      if (prev.startsWith("blob:")) URL.revokeObjectURL(prev);
+      // Batal/tidak memilih: pratinjau file lama tidak boleh
+      // tertinggal — kembali ke foto menu tersimpan (bila ada).
+      if (!file) return editing && editing !== "new" ? editing.foto_url || "" : "";
+      return URL.createObjectURL(file);
+    });
   }
 
   async function toggleTersedia(item, v) {
@@ -193,7 +199,12 @@ export default function MerchantMenu() {
                       style={{ display: "block", width: "100%", maxHeight: 220, objectFit: "cover", borderRadius: 16, marginBottom: "0.5rem" }} />
                   )}
                   <input type="file" accept="image/jpeg,image/png,image/webp" disabled={suspended}
-                    onChange={(e) => pickFoto(e.target.files?.[0])} />
+                    onChange={(e) => {
+                      const picked = e.target.files?.[0] || null;
+                      e.target.value = "";
+                      pickFoto(picked);
+                    }}
+                    onCancel={(e) => { e.target.value = ""; pickFoto(null); }} />
                   <small style={{ color: "#5b6b8c" }}>{tm("mrc.menu.photoHint")}</small>
                   {foto && <small>{tm("mrc.menu.photoChosen", { name: foto.name, kb: Math.max(1, Math.round(foto.size / 1024)) })}</small>}</div>
                 <div className="field"><label>{tm("mrc.menu.order")}</label>

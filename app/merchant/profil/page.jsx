@@ -178,8 +178,11 @@ export default function MerchantProfil() {
                 hint={tm("mrc.profile.photoHint")}
                 onPick={(f) => {
                   setFoto(f);
-                  if (f) setFotoPreview(URL.createObjectURL(f));
-                  else setFotoPreview(m.foto_url || "");
+                  setFotoPreview((prev) => {
+                    if (prev.startsWith("blob:")) URL.revokeObjectURL(prev);
+                    // Batal memilih: kembali ke foto tersimpan server.
+                    return f ? URL.createObjectURL(f) : m.foto_url || "";
+                  });
                 }}
               />
               <button type="button" className="btn" disabled={suspended || !canManage || !foto || busy === "foto"} onClick={uploadFoto}>

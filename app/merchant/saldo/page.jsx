@@ -55,23 +55,30 @@ export default function MerchantBalance() {
   const [payoutError, setPayoutError] = useState("");
   const [stmtDate, setStmtDate] = useState("");
   const [stmtLoading, setStmtLoading] = useState(false);
+  const [loadingMoreEntries, setLoadingMoreEntries] = useState(false);
+  const [loadingMorePayouts, setLoadingMorePayouts] = useState(false);
 
   const isOwner = m ? accessRole(m) === "OWNER" : false;
-  const seq = useLoadSeq();
+  // Token urutan terpisah per sumber: muat saldo dan pencairan jalan
+  // bersamaan, token bersama membuat salah satunya selalu dibuang.
+  const balanceSeq = useLoadSeq();
+  const payoutSeq = useLoadSeq();
   // Ganti outlet: kosongkan angka lama (bug A3).
   useEffect(() => {
-    seq.invalidate();
+    balanceSeq.invalidate();
+    payoutSeq.invalidate();
     setData(null); setPayout(null);
     setLoadError(""); setPayoutError(""); setStmtDate("");
+    setLoadingMoreEntries(false); setLoadingMorePayouts(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [merchantId]);
-  const load = useCallback(async () => {
+  const load = useCallback(async (offset = 0, append = false) => {
     if (!merchantId || !isOwner) return;
-    const token = seq.next();
+    const token = balanceSeq.next();
     const r = await apiFetch(
-      `/merchants/me/balance?merchant_id=${encodeURIComponent(merchantId)}`,
+      `/merchants/me/balance?merchant_id=${encodeURIComponent(merchantId)}&limit=50&offset=${offset}`,
     );
-    if (!seq.isCurrent(token)) return;
+    if (!balanceSeq.isCurrent(token)) return;
     if (r.status === 401) {
       router.replace("/merchant/masuk");
       return;
@@ -80,24 +87,50 @@ export default function MerchantBalance() {
       setLoadError(r.error || `HTTP ${r.status}`);
       return;
     }
-    setData({
-      balance: Number(r.data?.balance) || 0,
-      today_in: Number(r.data?.today_in) || 0,
-      entries: Array.isArray(r.data?.entries) ? r.data.entries : [],
+    const pageEntries = Array.isArray(r.data?.entries) ? r.data.entries : [];
+    setData((prev) => {
+      const entries = append && prev
+        ? [
+            ...prev.entries,
+            ...pageEntries.filter(
+              (e) => !prev.entries.some((old) => String(old.id) === String(e.id)),
+            ),
+          ]
+        : pageEntries;
+      return {
+        balance: Number(r.data?.balance) || 0,
+        today_in: Number(r.data?.today_in) || 0,
+        entries,
+        entries_pagination: r.data?.entries_pagination || null,
+      };
     });
     setLoadError("");
-  }, [merchantId, router, isOwner, seq]);
+  }, [merchantId, router, isOwner, balanceSeq]);
+
+  async function loadMoreEntries() {
+    if (loadingMoreEntries || !data?.entries_pagination?.has_more) return;
+    setLoadingMoreEntries(true);
+    try {
+      await load(data.entries.length, true);
+    } finally {
+      setLoadingMoreEntries(false);
+    }
+  }
 
   // Tanpa date: statement tanggal bawaan dari API (mengisi input
   // tanggal). Dengan date: statement tanggal pilihan merchant.
   const loadPayouts = useCallback(
-    async (date) => {
+    async (date, offset = 0, append = false) => {
       if (!merchantId || !isOwner) return;
-      const token = seq.next();
-      const qs = new URLSearchParams({ merchant_id: merchantId });
+      const token = payoutSeq.next();
+      const qs = new URLSearchParams({
+        merchant_id: merchantId,
+        limit: "50",
+        offset: String(offset),
+      });
       if (date) qs.set("date", date);
       const r = await apiFetch(`/merchants/me/payouts?${qs.toString()}`);
-      if (!seq.isCurrent(token)) return;
+      if (!payoutSeq.isCurrent(token)) return;
       if (r.status === 401) {
         router.replace("/merchant/masuk");
         return;
@@ -106,13 +139,40 @@ export default function MerchantBalance() {
         setPayoutError(r.error || `HTTP ${r.status}`);
         return;
       }
-      setPayout(r.data || {});
+      setPayout((prev) => {
+        if (!append || !prev) return r.data || {};
+        const prevPayouts = Array.isArray(prev.payouts) ? prev.payouts : [];
+        const pagePayouts = Array.isArray(r.data?.payouts) ? r.data.payouts : [];
+        return {
+          ...r.data,
+          payouts: [
+            ...prevPayouts,
+            ...pagePayouts.filter(
+              (p) => !prevPayouts.some((old) => String(old.id) === String(p.id)),
+            ),
+          ],
+        };
+      });
       setPayoutError("");
       const apiDate = r.data?.statement?.date;
       if (apiDate) setStmtDate((prev) => prev || String(apiDate).slice(0, 10));
     },
-    [merchantId, router, isOwner, seq],
+    [merchantId, router, isOwner, payoutSeq],
   );
+
+  async function loadMorePayouts() {
+    if (loadingMorePayouts || !payout?.payouts_pagination?.has_more) return;
+    setLoadingMorePayouts(true);
+    try {
+      await loadPayouts(
+        stmtDate || undefined,
+        Array.isArray(payout.payouts) ? payout.payouts.length : 0,
+        true,
+      );
+    } finally {
+      setLoadingMorePayouts(false);
+    }
+  }
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => { loadPayouts(); }, [loadPayouts]);
@@ -393,6 +453,24 @@ export default function MerchantBalance() {
                 ) : (
                   payoutHistory.map(payoutCard)
                 )}
+                {payout.payouts_pagination?.has_more && (
+                  <div className="mrc-load-more">
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      disabled={loadingMorePayouts}
+                      onClick={loadMorePayouts}
+                    >
+                      {loadingMorePayouts ? tm("mrc.bugA.loadingMore") : tm("mrc.bugA.loadMore")}
+                    </button>
+                    <small>
+                      {tm("mrc.bugA.showingOf", {
+                        shown: payoutHistory.length,
+                        total: payout.payouts_pagination.total,
+                      })}
+                    </small>
+                  </div>
+                )}
 
                 <h2 style={{ fontSize: "1.15rem", fontWeight: 800, margin: "1rem 0 0.75rem" }}>
                   {tm("mrc.payout.statementTitle")}
@@ -503,6 +581,24 @@ export default function MerchantBalance() {
                   </div>
                 ) : (
                   data.entries.map(entryCard)
+                )}
+                {data.entries_pagination?.has_more && (
+                  <div className="mrc-load-more">
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      disabled={loadingMoreEntries}
+                      onClick={loadMoreEntries}
+                    >
+                      {loadingMoreEntries ? tm("mrc.bugA.loadingMore") : tm("mrc.bugA.loadMore")}
+                    </button>
+                    <small>
+                      {tm("mrc.bugA.showingOf", {
+                        shown: data.entries.length,
+                        total: data.entries_pagination.total,
+                      })}
+                    </small>
+                  </div>
                 )}
               </>
             )}

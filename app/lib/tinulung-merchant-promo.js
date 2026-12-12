@@ -292,13 +292,25 @@ export function merchantPromoSnapshot(promo, discountAmount) {
 
 // ---------- query DB (queryFn wajib dari pemanggil) ----------
 
-// Semua promo satu outlet untuk portal (terbaru dulu).
-export async function listMerchantPromos(queryFn, merchantId) {
+// Promo satu outlet untuk portal (terbaru dulu), dibatasi limit
+// (bawaan 100) supaya daftar tidak tumbuh tanpa batas. Pemanggil
+// yang butuh penanda terpotong meminta limit+1 lalu memotongnya.
+export const MERCHANT_PROMO_LIST_LIMIT = 100;
+export async function listMerchantPromos(
+  queryFn,
+  merchantId,
+  { limit = MERCHANT_PROMO_LIST_LIMIT } = {},
+) {
+  const pageLimit = Math.min(
+    MERCHANT_PROMO_LIST_LIMIT + 1,
+    Math.max(1, Math.trunc(Number(limit)) || MERCHANT_PROMO_LIST_LIMIT),
+  );
   const { rows } = await queryFn(
     `/*mpromo:list*/ SELECT * FROM tinulung_merchant_promos
       WHERE merchant_id = $1
-      ORDER BY created_at DESC`,
-    [merchantId],
+      ORDER BY created_at DESC, id DESC
+      LIMIT $2`,
+    [merchantId, pageLimit],
   );
   return rows;
 }

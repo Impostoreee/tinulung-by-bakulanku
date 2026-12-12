@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "../../lib/tinulung-api";
 import {
   useTm, useMerchant, MerchantNav, MerchantTopBar, MerchantGate, OutletPicker, Msg, accessRole,
+  MerchantConfirm,
 } from "../merchant-shared";
 
 // Staf warung (Batch F Fase 1): pemilik mengundang MANAGER/STAFF per
@@ -22,6 +23,10 @@ export default function MerchantStaf() {
   const [error, setError] = useState("");
   const [form, setForm] = useState({ name: "", phone: "", role: "STAFF" });
   const [confirmRevoke, setConfirmRevoke] = useState(null);
+  // Konfirmasi sebelum undang/ubah peran: nomor + peran ditampilkan
+  // apa adanya supaya salah ketik nomor/peran ketahuan sebelum terkirim.
+  const [confirmInvite, setConfirmInvite] = useState(null);
+  const [confirmRole, setConfirmRole] = useState(null);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
   const load = useCallback(async () => {
@@ -40,26 +45,48 @@ export default function MerchantStaf() {
   }, [merchantId, isOwner, tm]);
   useEffect(() => { load(); }, [load]);
 
-  async function invite(e) {
+  function invite(e) {
     e.preventDefault();
     if (busy || !merchantId) return;
     if (!form.name.trim() || !form.phone.trim()) {
       setError(tm("mrc.staff.errRequired"));
       return;
     }
+    setMsg(""); setError("");
+    setConfirmInvite({
+      name: form.name.trim(),
+      phone: form.phone.trim(),
+      role: form.role,
+    });
+  }
+
+  async function doInvite() {
+    const snapshot = confirmInvite;
+    if (!snapshot || busy || !merchantId) return;
     setBusy("invite"); setMsg(""); setError("");
     const r = await apiFetch("/merchants/me/staff", {
       method: "POST",
       body: {
         merchant_id: merchantId,
-        name: form.name.trim(),
-        phone: form.phone.trim(),
-        role: form.role,
+        name: snapshot.name,
+        phone: snapshot.phone,
+        role: snapshot.role,
       },
     });
     setBusy("");
+    setConfirmInvite(null);
     if (r.ok) {
-      setMsg(r.data?.message || tm("mrc.staff.invited"));
+      // Pesan jujur sesuai penanda server: staf baru, peran berubah
+      // (undangan ulang), atau tidak ada perubahan.
+      setMsg(
+        r.data?.created
+          ? tm("mrc.bugA.staffCreated")
+          : r.data?.role_changed
+            ? tm("mrc.bugA.staffRoleChanged")
+            : r.data && "created" in r.data
+              ? tm("mrc.bugA.staffAlready")
+              : r.data?.message || tm("mrc.staff.invited"),
+      );
       setForm({ name: "", phone: "", role: "STAFF" });
       await load();
     } else {
@@ -70,6 +97,7 @@ export default function MerchantStaf() {
   async function changeRole(person, role) {
     if (busy || role === person.role) return;
     setBusy(`role-${person.id}`); setMsg(""); setError("");
+    setConfirmRole(null);
     const r = await apiFetch(`/merchants/me/staff/${person.id}`, {
       method: "PATCH",
       body: { role },
@@ -155,7 +183,13 @@ export default function MerchantStaf() {
                         aria-label={tm("mrc.staff.role")}
                         value={person.role}
                         disabled={!!busy}
-                        onChange={(e) => changeRole(person, e.target.value)}
+                        onChange={(e) => {
+                          const role = e.target.value;
+                          if (role !== person.role) {
+                            setMsg(""); setError("");
+                            setConfirmRole({ person, role });
+                          }
+                        }}
                       >
                         <option value="STAFF">{tm("mrc.role.STAFF")}</option>
                         <option value="MANAGER">{tm("mrc.role.MANAGER")}</option>
@@ -188,6 +222,41 @@ export default function MerchantStaf() {
                   ))}
                 </div>
               </>
+            )}
+            {confirmInvite && (
+              <MerchantConfirm
+                tm={tm}
+                title={tm("mrc.bugA.staffInviteConfirmTitle")}
+                text={tm("mrc.bugA.staffInviteConfirm", {
+                  name: confirmInvite.name,
+                  phone: confirmInvite.phone,
+                  role: tm(`mrc.role.${confirmInvite.role}`),
+                })}
+                confirmLabel={busy === "invite" ? tm("mrc.common.saving") : tm("mrc.bugA.staffInviteYes")}
+                busy={busy === "invite"}
+                onConfirm={doInvite}
+                onCancel={() => setConfirmInvite(null)}
+              />
+            )}
+            {confirmRole && (
+              <MerchantConfirm
+                tm={tm}
+                title={tm("mrc.bugA.staffRoleConfirmTitle")}
+                text={tm("mrc.bugA.staffRoleConfirm", {
+                  name: confirmRole.person.name || "—",
+                  phone: confirmRole.person.phone || "",
+                  from: tm(`mrc.role.${confirmRole.person.role}`),
+                  to: tm(`mrc.role.${confirmRole.role}`),
+                })}
+                confirmLabel={
+                  busy === `role-${confirmRole.person.id}`
+                    ? tm("mrc.common.saving")
+                    : tm("mrc.bugA.staffRoleYes")
+                }
+                busy={busy === `role-${confirmRole.person.id}`}
+                onConfirm={() => changeRole(confirmRole.person, confirmRole.role)}
+                onCancel={() => setConfirmRole(null)}
+              />
             )}
           </div>
         )}

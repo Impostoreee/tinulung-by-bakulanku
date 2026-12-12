@@ -285,7 +285,21 @@ export function PhotoUploadField({ tm, label, hint, file, previewUrl, disabled, 
       <input
         id={inputId} type="file" accept="image/jpeg,image/png,image/webp"
         disabled={disabled} className="mrc-file-hidden"
-        onChange={(e) => onPick(e.target.files?.[0] || null)}
+        onChange={(e) => {
+          const picked = e.target.files?.[0] || null;
+          // Kosongkan nilai input supaya memilih file yang sama lagi
+          // tetap memicu onChange, dan pilihan lama tidak tertinggal
+          // di input saat pemilih dibatalkan.
+          e.target.value = "";
+          onPick(picked);
+        }}
+        onCancel={(e) => {
+          // Batal memilih: pilihan + pratinjau lama dibersihkan
+          // (pratinjau server lewat previewUrl tetap tampil karena
+          // foto itu memang masih tersimpan).
+          e.target.value = "";
+          onPick(null);
+        }}
       />
       <label
         htmlFor={disabled ? undefined : inputId}

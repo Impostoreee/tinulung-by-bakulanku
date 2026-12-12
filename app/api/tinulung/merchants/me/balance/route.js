@@ -13,7 +13,10 @@
 //              tunai di warung).
 //   today_in = kredit bersih hari ini (Asia/Jakarta) dari ledger
 //              yang sama: SUM(credit - debit) entri hari ini.
-//   entries  = gabungan terbaru dulu, maks 50:
+//   entries  = gabungan terbaru dulu, satu halaman (query
+//              ?limit= bawaan 50 maks 100 & ?offset= bawaan 0):
+//              entries_pagination { limit, offset, total, has_more }
+//              menyertai supaya batas halaman tidak senyap.
 //     - mutasi ledger MERCHANT_PAYABLE (kind SALDO_CREDIT, atau
 //       SALDO_DEBIT bila amount negatif — mis. pencairan Batch E),
 //       amount = credit - debit, dilengkapi rincian order asal
@@ -38,6 +41,23 @@ import { listAccessibleMerchants } from "../../../../../lib/tinulung-merchant-ac
 import { parseFoodOrder } from "../../../../../lib/tinulung-merchant-orders.js";
 
 const ENTRY_LIMIT = 50;
+const ENTRY_LIMIT_MAX = 100;
+const ENTRY_OFFSET_MAX = 10000;
+
+// limit/offset dari query, dijepit ke rentang wajar (nilai rusak =
+// bawaan). Bukan aturan uang — hanya ukuran halaman riwayat.
+function entryPagination(params) {
+  const rawLimit = parseInt(params.get("limit") || "", 10);
+  const rawOffset = parseInt(params.get("offset") || "", 10);
+  return {
+    limit: Number.isFinite(rawLimit)
+      ? Math.min(ENTRY_LIMIT_MAX, Math.max(1, rawLimit))
+      : ENTRY_LIMIT,
+    offset: Number.isFinite(rawOffset)
+      ? Math.min(ENTRY_OFFSET_MAX, Math.max(0, rawOffset))
+      : 0,
+  };
+}
 const DEFAULT_COMMISSION_PERCENT = 10;
 
 function numOrNull(v) {
@@ -76,7 +96,9 @@ export async function GET(request) {
   const lang = await getServerLang();
   const auth = await requireMerchant(request);
   if (auth.error) return auth.error;
-  const merchantIdParam = new URL(request.url).searchParams.get("merchant_id");
+  const params = new URL(request.url).searchParams;
+  const merchantIdParam = params.get("merchant_id");
+  const { limit, offset } = entryPagination(params);
   try {
     const accessible = await listAccessibleMerchants(auth.user);
     const owned = accessible.filter((m) => m.access_role === "OWNER");
@@ -94,11 +116,22 @@ export async function GET(request) {
     }
     const merchantIds = selected.map((m) => m.id);
     if (merchantIds.length === 0) {
-      return ok({ merchant_id: null, balance: 0, today_in: 0, entries: [] });
+      return ok({
+        merchant_id: null,
+        balance: 0,
+        today_in: 0,
+        entries: [],
+        entries_pagination: { limit, offset, total: 0, has_more: false },
+      });
     }
     const accounts = merchantIds.map((id) => `MERCHANT_PAYABLE:${id}`);
 
-    const [summaryRes, ledgerRes, cashRes] = await Promise.all([
+    // Halaman gabungan dua sumber: ambil offset+limit+1 teratas dari
+    // TIAP sumber (cukup untuk halaman ini + penanda has_more),
+    // gabung-urutkan, lalu potong offset..offset+limit. Total =
+    // hitungan kedua sumber.
+    const fetchLimit = offset + limit + 1;
+    const [summaryRes, ledgerRes, cashRes, ledgerCountRes, cashCountRes] = await Promise.all([
       query(
         `SELECT
            COALESCE(SUM(credit - debit), 0)::bigint AS balance,
@@ -121,9 +154,9 @@ export async function GET(request) {
              ON o.id::text = le.ref_id
             AND o.merchant_id = ANY ($2::uuid[])
           WHERE le.account = ANY ($1::text[])
-          ORDER BY le.created_at DESC
+          ORDER BY le.created_at DESC, le.id DESC
           LIMIT $3`,
-        [accounts, merchantIds, ENTRY_LIMIT],
+        [accounts, merchantIds, fetchLimit],
       ),
       query(
         `SELECT id, payment_method, merchant_food_total,
@@ -133,9 +166,23 @@ export async function GET(request) {
           WHERE merchant_id = ANY ($1::uuid[])
             AND status = 'COMPLETED'
             AND lower(COALESCE(payment_method, '')) IN ('tunai', 'cash')
-          ORDER BY updated_at DESC
+          ORDER BY updated_at DESC, id DESC
           LIMIT $2`,
-        [merchantIds, ENTRY_LIMIT],
+        [merchantIds, fetchLimit],
+      ),
+      query(
+        `SELECT COUNT(*)::bigint AS total
+           FROM tinulung_ledger_entries
+          WHERE account = ANY ($1::text[])`,
+        [accounts],
+      ),
+      query(
+        `SELECT COUNT(*)::bigint AS total
+           FROM tinulung_orders
+          WHERE merchant_id = ANY ($1::uuid[])
+            AND status = 'COMPLETED'
+            AND lower(COALESCE(payment_method, '')) IN ('tunai', 'cash')`,
+        [merchantIds],
       ),
     ]);
 
@@ -170,19 +217,29 @@ export async function GET(request) {
       amount: 0,
     }));
 
-    const entries = [...ledgerEntries, ...cashEntries]
-      .sort((a, b) => {
-        const ta = a.created_at ? new Date(a.created_at).getTime() : 0;
-        const tb = b.created_at ? new Date(b.created_at).getTime() : 0;
-        return tb - ta;
-      })
-      .slice(0, ENTRY_LIMIT);
+    const merged = [...ledgerEntries, ...cashEntries].sort((a, b) => {
+      const ta = a.created_at ? new Date(a.created_at).getTime() : 0;
+      const tb = b.created_at ? new Date(b.created_at).getTime() : 0;
+      if (tb !== ta) return tb - ta;
+      // Seri waktu sama: urutan stabil antarhalaman (id menurun).
+      return String(b.id).localeCompare(String(a.id));
+    });
+    const entries = merged.slice(offset, offset + limit);
+    const total =
+      Number(ledgerCountRes.rows[0]?.total ?? 0) +
+      Number(cashCountRes.rows[0]?.total ?? 0);
 
     return ok({
       merchant_id: merchantIdParam || null,
       balance: Number(summaryRes.rows[0]?.balance ?? 0),
       today_in: Number(summaryRes.rows[0]?.today_in ?? 0),
       entries,
+      entries_pagination: {
+        limit,
+        offset,
+        total,
+        has_more: offset + entries.length < total,
+      },
     });
   } catch (err) {
     return dbErrorResponse(err, lang);

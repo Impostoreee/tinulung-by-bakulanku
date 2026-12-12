@@ -690,8 +690,23 @@ export async function buildMerchantStatement(
 export async function getMerchantPayoutSummary(
   client,
   merchant,
-  { date = jakartaYesterday(), now = new Date() } = {},
+  {
+    date = jakartaYesterday(),
+    now = new Date(),
+    // Halaman riwayat pencairan saja (bukan aturan uang/payout):
+    // bawaan 50 seperti sebelumnya, maks 100 per halaman.
+    payoutsLimit = 50,
+    payoutsOffset = 0,
+  } = {},
 ) {
+  const pageLimit = Math.min(
+    100,
+    Math.max(1, Math.trunc(Number(payoutsLimit)) || 50),
+  );
+  const pageOffset = Math.min(
+    10000,
+    Math.max(0, Math.trunc(Number(payoutsOffset)) || 0),
+  );
   const periodEnd = jakartaYesterday(now);
   const account = merchantPayableAccount(merchant.id);
   const balance = await ledgerBalance(client, account);
@@ -721,10 +736,17 @@ export async function getMerchantPayoutSummary(
   const payoutsRes = await client.query(
     `/*mp:merchant-payouts*/ SELECT * FROM tinulung_merchant_payouts
       WHERE merchant_id = $1
-      ORDER BY period_end_date DESC, created_at DESC
-      LIMIT 50`,
+      ORDER BY period_end_date DESC, created_at DESC, id DESC
+      LIMIT $2 OFFSET $3`,
+    [merchant.id, pageLimit, pageOffset],
+  );
+  const payoutsCountRes = await client.query(
+    `/*mp:merchant-payouts-count*/ SELECT COUNT(*)::bigint AS total
+       FROM tinulung_merchant_payouts
+      WHERE merchant_id = $1`,
     [merchant.id],
   );
+  const payoutsTotal = num(payoutsCountRes.rows[0]?.total);
   const statement = await buildMerchantStatement(client, {
     merchantId: merchant.id,
     periodEnd: date,
@@ -752,6 +774,12 @@ export async function getMerchantPayoutSummary(
       reason,
     },
     payouts: payoutsRes.rows.map(serializeMerchantPayoutForMerchant),
+    payouts_pagination: {
+      limit: pageLimit,
+      offset: pageOffset,
+      total: payoutsTotal,
+      has_more: pageOffset + payoutsRes.rows.length < payoutsTotal,
+    },
     statement,
   };
 }

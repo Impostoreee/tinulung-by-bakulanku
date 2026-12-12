@@ -4,6 +4,9 @@
 //   ?merchant_id= satu outlet (tanpa itu outlet pertama/utama sesi)
 //   ?date=YYYY-MM-DD tanggal statement (bawaan kemarin Asia/Jakarta;
 //     tidak boleh masa depan)
+//   ?limit=&offset= halaman riwayat pencairan (bawaan 50/0, maks
+//     100) — respons membawa payouts_pagination {limit, offset,
+//     total, has_more} supaya batas 50 tidak senyap.
 // KHUSUS OWNER (Batch F): MANAGER/STAFF outlet itu ditolak 403,
 // outlet tanpa akses 404. Tanpa merchant_id dipakai outlet pertama
 // MILIK sesi. SUSPENDED tetap boleh melihat (pencairannya tetap
@@ -87,6 +90,7 @@ export async function GET(request) {
           reason: "NONE",
         },
         payouts: [],
+        payouts_pagination: { limit: 50, offset: 0, total: 0, has_more: false },
         statement: {
           merchant_id: null,
           date,
@@ -109,6 +113,8 @@ export async function GET(request) {
     }
     const summary = await getMerchantPayoutSummary({ query }, merchant, {
       date,
+      payoutsLimit: parseInt(params.get("limit") || "", 10) || 50,
+      payoutsOffset: parseInt(params.get("offset") || "", 10) || 0,
     });
     return ok(summary);
   } catch (err) {

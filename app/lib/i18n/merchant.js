@@ -518,6 +518,21 @@ export const merchantDict = {
     "mrc.staff.revoked": "Akses staf dicabut.",
     "mrc.staff.roleSaved": "Peran staf diubah.",
     "mrc.staff.errRequired": "Nama dan nomor HP staf wajib diisi.",
+    // Bug sisa A: konfirmasi undang/ubah peran staf, pesan jujur
+    // undangan ulang, tombol muat lagi daftar panjang, promo terpotong.
+    "mrc.bugA.staffInviteConfirmTitle": "Undang staf ini?",
+    "mrc.bugA.staffInviteConfirm": "Undang {name} ({phone}) sebagai {role} di outlet ini? Ia masuk portal merchant dengan kode OTP WhatsApp ke nomor itu. Bila nomor ini sudah staf outlet ini, perannya akan diubah menjadi {role}.",
+    "mrc.bugA.staffInviteYes": "Ya, undang",
+    "mrc.bugA.staffRoleConfirmTitle": "Ubah peran staf?",
+    "mrc.bugA.staffRoleConfirm": "Ubah peran {name} ({phone}) dari {from} menjadi {to}? Hak aksesnya berubah seketika.",
+    "mrc.bugA.staffRoleYes": "Ya, ubah peran",
+    "mrc.bugA.staffCreated": "Staf ditambahkan. Ia masuk dengan kode OTP WhatsApp ke nomornya.",
+    "mrc.bugA.staffRoleChanged": "Nomor ini sudah staf outlet ini — perannya diubah sesuai undangan terbaru, bukan staf baru.",
+    "mrc.bugA.staffAlready": "Nomor ini sudah staf outlet ini dengan peran yang sama — tidak ada perubahan.",
+    "mrc.bugA.loadMore": "Muat lagi",
+    "mrc.bugA.loadingMore": "Memuat lagi…",
+    "mrc.bugA.showingOf": "Menampilkan {shown} dari {total}",
+    "mrc.bugA.promoTruncated": "Daftar promo dipotong di {limit} promo terbaru. Promo yang lebih lama tidak ditampilkan di sini.",
     // Promo mandiri warung (Batch F Fase 2).
     "mrc.nav.promo": "Promo",
     "mrc.promo.title": "Promo warung",
@@ -1117,6 +1132,21 @@ export const merchantDict = {
     "mrc.staff.revoked": "Staff access revoked.",
     "mrc.staff.roleSaved": "Staff role updated.",
     "mrc.staff.errRequired": "Staff name and phone number are required.",
+    // Remaining bug A: staff invite/role-change confirmation, honest
+    // re-invite message, load-more for long lists, truncated promos.
+    "mrc.bugA.staffInviteConfirmTitle": "Invite this staff member?",
+    "mrc.bugA.staffInviteConfirm": "Invite {name} ({phone}) as {role} at this outlet? They sign in to the merchant portal with a WhatsApp OTP code to that number. If this number is already staff at this outlet, their role will be changed to {role}.",
+    "mrc.bugA.staffInviteYes": "Yes, invite",
+    "mrc.bugA.staffRoleConfirmTitle": "Change staff role?",
+    "mrc.bugA.staffRoleConfirm": "Change {name}'s ({phone}) role from {from} to {to}? Their access changes immediately.",
+    "mrc.bugA.staffRoleYes": "Yes, change role",
+    "mrc.bugA.staffCreated": "Staff member added. They sign in with a WhatsApp OTP code to their number.",
+    "mrc.bugA.staffRoleChanged": "This number is already staff at this outlet — their role was changed to the newly invited role, not a new staff member.",
+    "mrc.bugA.staffAlready": "This number is already staff at this outlet with the same role — nothing changed.",
+    "mrc.bugA.loadMore": "Load more",
+    "mrc.bugA.loadingMore": "Loading more…",
+    "mrc.bugA.showingOf": "Showing {shown} of {total}",
+    "mrc.bugA.promoTruncated": "The promo list is cut off at the {limit} most recent promos. Older promos are not shown here.",
     // Eatery self-service promos (Batch F Phase 2).
     "mrc.nav.promo": "Promos",
     "mrc.promo.title": "Eatery promos",

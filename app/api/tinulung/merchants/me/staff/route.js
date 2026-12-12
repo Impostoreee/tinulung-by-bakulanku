@@ -12,7 +12,12 @@
 //        (sudah staf aktif = perannya diperbarui).
 //      - Nomor pelanggan/driver/admin: 409 (satu nomor satu peran).
 //      - Nomor pemilik outlet itu sendiri: 409 (sudah akses penuh).
-//      Respons 201 { staff, created_account, message }.
+//      Respons { staff, created, role_changed, created_account,
+//      message }: created=true hanya bila akses staf baru dibuat,
+//      role_changed=true bila undangan ulang mengubah peran staf
+//      aktif yang sudah ada; keduanya false = sudah staf dengan
+//      peran sama (tidak ada yang berubah). Status 201 bila created,
+//      selain itu 200 — pesan tidak lagi selalu "staf ditambahkan".
 import { ok, fail, readJson, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
@@ -117,6 +122,19 @@ export async function POST(request) {
         user = rows[0];
         createdAccount = true;
       }
+      // Keadaan akses aktif SEBELUM grant, di transaksi yang sama,
+      // supaya penanda created/role_changed jujur (undangan ulang
+      // bukan "staf baru").
+      let previousRole = null;
+      if (!createdAccount) {
+        const { rows: prevRows } = await client.query(
+          `SELECT role FROM tinulung_merchant_staff
+            WHERE merchant_id = $1 AND user_id = $2 AND status = 'ACTIVE'
+            LIMIT 1`,
+          [outlet.id, user.id],
+        );
+        previousRole = prevRows[0]?.role ?? null;
+      }
       const grant = await grantMerchantStaffAccess(
         {
           merchantId: outlet.id,
@@ -126,7 +144,13 @@ export async function POST(request) {
         },
         { queryFn },
       );
-      return { user, grant, createdAccount };
+      return {
+        user,
+        grant,
+        createdAccount,
+        created: previousRole === null,
+        roleChanged: previousRole !== null && previousRole !== v.role,
+      };
     });
 
     return ok(
@@ -137,10 +161,19 @@ export async function POST(request) {
           user_phone: result.user.phone,
           user_email: result.user.email,
         }),
+        created: result.created,
+        role_changed: result.roleChanged,
         created_account: result.createdAccount,
-        message: serverErr(lang, "srv.merchant.staff_invited"),
+        message: serverErr(
+          lang,
+          result.created
+            ? "srv.merchant.staff_invited"
+            : result.roleChanged
+              ? "srv.merchant.staff_role_changed"
+              : "srv.merchant.staff_already",
+        ),
       },
-      201,
+      result.created ? 201 : 200,
     );
   } catch (err) {
     // Balapan undangan bersamaan nomor yang sama: indeks unik phone.

@@ -2,7 +2,10 @@
 //      satu outlet (Batch F Fase 2, MANAGER+ lewat izin promo.manage;
 //      STAFF 403). merchant_id kosong = outlet pertama yang bisa
 //      diakses sesi. Anti-IDOR: outlet tanpa akses -> 404.
-//      Respons { merchant_id, role, promos: [...] }.
+//      Respons { merchant_id, role, promos: [...], limit, truncated,
+//      has_more }: daftar dibatasi 100 promo terbaru; truncated/
+//      has_more=true bila masih ada promo lebih lama yang tidak
+//      ditampilkan (batas tidak senyap).
 // POST /api/tinulung/merchants/me/promos — buat promo outlet itu.
 //      Body { merchant_id?, nama, persen_diskon (1-90), min_belanja?,
 //      maks_diskon? (null = tanpa batas), mulai_at, selesai_at,
@@ -20,6 +23,7 @@ import {
   validateMerchantPromoInput,
   serializeMerchantPromo,
   listMerchantPromos,
+  MERCHANT_PROMO_LIST_LIMIT,
 } from "../../../../../lib/tinulung-merchant-promo.js";
 
 export async function GET(request) {
@@ -32,11 +36,19 @@ export async function GET(request) {
       auth.user, merchantId || null, "promo.manage", { lang },
     );
     if (access.error) return access.error;
-    const promos = await listMerchantPromos(query, access.merchant.id);
+    // Minta satu lebih banyak dari batas untuk penanda terpotong.
+    const rows = await listMerchantPromos(query, access.merchant.id, {
+      limit: MERCHANT_PROMO_LIST_LIMIT + 1,
+    });
+    const truncated = rows.length > MERCHANT_PROMO_LIST_LIMIT;
+    const promos = rows.slice(0, MERCHANT_PROMO_LIST_LIMIT);
     return ok({
       merchant_id: access.merchant.id,
       role: access.role,
       promos: promos.map((row) => serializeMerchantPromo(row)),
+      limit: MERCHANT_PROMO_LIST_LIMIT,
+      truncated,
+      has_more: truncated,
     });
   } catch (err) {
     return dbErrorResponse(err, lang);

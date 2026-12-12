@@ -29,6 +29,7 @@ import {
 } from "../../../../../../lib/tinulung-merchant-access.js";
 import {
   validateMerchantPhotoFile,
+  detectFileMimeType,
   safeFileName,
 } from "../../../../../../lib/tinulung-doc-storage.js";
 
@@ -70,10 +71,15 @@ export async function GET(request, context) {
         "FILE_NOT_FOUND",
       );
     }
+    // Content-Type dari deteksi isi file (baris lama bisa menyimpan
+    // MIME klaim yang salah); isi tak dikenal tidak disajikan sebagai
+    // gambar. nosniff: browser tidak menebak jenis lain.
+    const detectedMime = detectFileMimeType(stored.data);
     return new Response(stored.data, {
       status: 200,
       headers: {
-        "Content-Type": stored.mime_type || "application/octet-stream",
+        "Content-Type": detectedMime || "application/octet-stream",
+        "X-Content-Type-Options": "nosniff",
         "Content-Disposition": `inline; filename="${safeFileName(stored.file_name)}"`,
         "Content-Length": String(stored.file_size_bytes),
         "Cache-Control": isPublic ? "public, max-age=300" : "private, no-store",
@@ -101,10 +107,14 @@ async function handleUpload(request, context) {
   if (!foto || typeof foto === "string" || foto.size === 0) {
     return fail(serverErr(lang, "srv.food.menu_photo_invalid"), 400, "INVALID_FILE");
   }
+  // Baca isi dulu: validator memeriksa magic bytes, bukan hanya
+  // ekstensi/MIME klaim klien. MIME tersimpan = hasil deteksi isi.
+  const buffer = Buffer.from(await foto.arrayBuffer());
   const fotoCheck = validateMerchantPhotoFile({
     fileName: foto.name,
     mimeType: foto.type,
     sizeBytes: foto.size,
+    buffer,
   });
   if (!fotoCheck.ok) {
     return fail(
@@ -131,12 +141,11 @@ async function handleUpload(request, context) {
     if (user.role === "MERCHANT" && found.merchant.status === "SUSPENDED") {
       return fail(serverErr(lang, "srv.merchant.suspended_locked"), 403, "SUSPENDED");
     }
-    const buffer = Buffer.from(await foto.arrayBuffer());
     const updated = await withTransaction(async (client) => {
       await saveMenuPhotoFile(client, {
         menuId: found.menu.id,
         fileName: foto.name,
-        mimeType: foto.type,
+        mimeType: fotoCheck.detectedMime,
         buffer,
       });
       const { rows } = await client.query(

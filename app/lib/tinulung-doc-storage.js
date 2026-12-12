@@ -24,7 +24,9 @@
 //   backend 'db' adalah satu-satunya yang dipakai; route upload
 //   menolak backend lain dengan 503.
 //
-// Aturan file: JPG/PNG/WebP/PDF, maks 5 MB per file. Nama file
+// Aturan file: JPG/PNG/WebP/PDF, maks 5 MB per file; bila buffer
+// diberikan validator juga memeriksa magic bytes isi file (klaim
+// ekstensi/MIME klien saja tidak dipercaya). Nama file
 // dibersihkan (tanpa path) sebelum disimpan/dikirim ke header.
 import { query } from "./tinulung-db.js";
 
@@ -38,34 +40,112 @@ export const ALLOWED_DOCUMENT_MIME_TYPES = [
 ];
 export const ALLOWED_DOCUMENT_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "pdf"];
 
-// Validasi file sebelum disimpan. Mengembalikan { ok: true } atau
-// { ok: false, error } (pesan Indonesia, siap dikirim ke klien).
-export function validateDocumentFile({ fileName, mimeType, sizeBytes }) {
-  const name = String(fileName || "").trim();
-  if (!name) return { ok: false, error: "Nama file wajib diisi." };
-  const ext = name.split(".").pop()?.toLowerCase();
-  if (!ext || !ALLOWED_DOCUMENT_EXTENSIONS.includes(ext)) {
-    return {
-      ok: false,
-      error: "Jenis file tidak didukung. Pakai JPG, PNG, WebP, atau PDF.",
-    };
+// Deteksi jenis file dari magic bytes isi (bukan klaim ekstensi/
+// MIME klien yang bisa dipalsukan, mis. HTML/SVG diganti nama .jpg).
+// buffer: Buffer/Uint8Array/ArrayBuffer. null = tidak dikenal/kurang
+// panjang. Hanya format yang memang diterima validator di bawah.
+const EXTENSION_MIME_TYPES = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  pdf: "application/pdf",
+};
+
+export function detectFileMimeType(buffer) {
+  if (!buffer) return null;
+  const bytes =
+    buffer instanceof Uint8Array
+      ? buffer
+      : buffer instanceof ArrayBuffer
+        ? new Uint8Array(buffer)
+        : null;
+  if (!bytes || bytes.length < 3) return null;
+  const startsWith = (sig, offset = 0) =>
+    sig.every((b, i) => bytes[offset + i] === b);
+  const ascii = (text, offset = 0) =>
+    startsWith([...text].map((c) => c.charCodeAt(0)), offset);
+  // JPEG: FF D8 FF
+  if (startsWith([0xff, 0xd8, 0xff])) return "image/jpeg";
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    bytes.length >= 8 &&
+    startsWith([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+  ) {
+    return "image/png";
   }
-  if (!ALLOWED_DOCUMENT_MIME_TYPES.includes(mimeType)) {
-    return {
-      ok: false,
-      error: "Jenis file tidak didukung. Pakai JPG, PNG, WebP, atau PDF.",
-    };
+  // WebP: "RIFF" + 4 byte ukuran + "WEBP"
+  if (bytes.length >= 12 && ascii("RIFF") && ascii("WEBP", 8)) {
+    return "image/webp";
+  }
+  // PDF: "%PDF-"
+  if (bytes.length >= 5 && ascii("%PDF-")) return "application/pdf";
+  return null;
+}
+
+// Inti validasi bersama dokumen/foto: ekstensi + MIME klaim + ukuran,
+// dan bila buffer diberikan, isi file WAJIB cocok dengan klaim
+// (ekstensi, MIME klaim, dan magic bytes harus jenis yang sama).
+// Tanpa buffer perilaku lama dipertahankan (pemanggil lama yang
+// belum membaca isi file), detectedMime = null. Dengan buffer,
+// detectedMime = hasil deteksi isi — simpan MIME ini, bukan klaim.
+function validateFileCore({
+  fileName,
+  mimeType,
+  sizeBytes,
+  buffer,
+  allowedExtensions,
+  allowedMimeTypes,
+  invalidError,
+  emptyError,
+  tooBigError,
+}) {
+  const name = String(fileName || "").trim();
+  if (!name) return { ok: false, error: "Nama file wajib diisi.", detectedMime: null };
+  const ext = name.split(".").pop()?.toLowerCase();
+  if (!ext || !allowedExtensions.includes(ext)) {
+    return { ok: false, error: invalidError, detectedMime: null };
+  }
+  if (!allowedMimeTypes.includes(mimeType)) {
+    return { ok: false, error: invalidError, detectedMime: null };
   }
   if (!Number.isFinite(sizeBytes) || sizeBytes <= 0) {
-    return { ok: false, error: "File kosong / tidak terbaca." };
+    return { ok: false, error: emptyError, detectedMime: null };
   }
   if (sizeBytes > MAX_DOCUMENT_FILE_BYTES) {
-    return {
-      ok: false,
-      error: `File terlalu besar (maks ${MAX_DOCUMENT_FILE_BYTES / (1024 * 1024)} MB).`,
-    };
+    return { ok: false, error: tooBigError, detectedMime: null };
   }
-  return { ok: true };
+  if (buffer != null) {
+    const detectedMime = detectFileMimeType(buffer);
+    if (
+      !detectedMime ||
+      detectedMime !== mimeType ||
+      EXTENSION_MIME_TYPES[ext] !== detectedMime ||
+      !allowedMimeTypes.includes(detectedMime)
+    ) {
+      return { ok: false, error: invalidError, detectedMime };
+    }
+    return { ok: true, detectedMime };
+  }
+  return { ok: true, detectedMime: null };
+}
+
+// Validasi file sebelum disimpan. Mengembalikan { ok: true,
+// detectedMime } atau { ok: false, error, detectedMime } (pesan
+// Indonesia, siap dikirim ke klien). buffer opsional: bila ada, isi
+// file diperiksa magic bytes-nya (JPG/PNG/WebP/PDF).
+export function validateDocumentFile({ fileName, mimeType, sizeBytes, buffer }) {
+  return validateFileCore({
+    fileName,
+    mimeType,
+    sizeBytes,
+    buffer,
+    allowedExtensions: ALLOWED_DOCUMENT_EXTENSIONS,
+    allowedMimeTypes: ALLOWED_DOCUMENT_MIME_TYPES,
+    invalidError: "Jenis file tidak didukung. Pakai JPG, PNG, WebP, atau PDF.",
+    emptyError: "File kosong / tidak terbaca.",
+    tooBigError: `File terlalu besar (maks ${MAX_DOCUMENT_FILE_BYTES / (1024 * 1024)} MB).`,
+  });
 }
 
 // Nama file aman untuk disimpan + dikirim di header Content-Disposition:
@@ -129,32 +209,18 @@ export const ALLOWED_ORDER_PHOTO_MIME_TYPES = [
 ];
 export const ALLOWED_ORDER_PHOTO_EXTENSIONS = ["jpg", "jpeg", "png", "webp"];
 
-export function validateOrderPhotoFile({ fileName, mimeType, sizeBytes }) {
-  const name = String(fileName || "").trim();
-  if (!name) return { ok: false, error: "Nama file wajib diisi." };
-  const ext = name.split(".").pop()?.toLowerCase();
-  if (!ext || !ALLOWED_ORDER_PHOTO_EXTENSIONS.includes(ext)) {
-    return {
-      ok: false,
-      error: "Foto harus JPG, PNG, atau WebP.",
-    };
-  }
-  if (!ALLOWED_ORDER_PHOTO_MIME_TYPES.includes(mimeType)) {
-    return {
-      ok: false,
-      error: "Foto harus JPG, PNG, atau WebP.",
-    };
-  }
-  if (!Number.isFinite(sizeBytes) || sizeBytes <= 0) {
-    return { ok: false, error: "File kosong / tidak terbaca." };
-  }
-  if (sizeBytes > MAX_DOCUMENT_FILE_BYTES) {
-    return {
-      ok: false,
-      error: `Foto terlalu besar (maks ${MAX_DOCUMENT_FILE_BYTES / (1024 * 1024)} MB).`,
-    };
-  }
-  return { ok: true };
+export function validateOrderPhotoFile({ fileName, mimeType, sizeBytes, buffer }) {
+  return validateFileCore({
+    fileName,
+    mimeType,
+    sizeBytes,
+    buffer,
+    allowedExtensions: ALLOWED_ORDER_PHOTO_EXTENSIONS,
+    allowedMimeTypes: ALLOWED_ORDER_PHOTO_MIME_TYPES,
+    invalidError: "Foto harus JPG, PNG, atau WebP.",
+    emptyError: "File kosong / tidak terbaca.",
+    tooBigError: `Foto terlalu besar (maks ${MAX_DOCUMENT_FILE_BYTES / (1024 * 1024)} MB).`,
+  });
 }
 
 // Simpan isi foto bukti (backend 'db'). client = klien transaksi pg.
@@ -196,8 +262,8 @@ export async function getOrderPhotoFile(photoId) {
 export const ALLOWED_CHAT_ATTACHMENT_MIME_TYPES = ALLOWED_DOCUMENT_MIME_TYPES;
 export const ALLOWED_CHAT_ATTACHMENT_EXTENSIONS = ALLOWED_DOCUMENT_EXTENSIONS;
 
-export function validateChatAttachmentFile({ fileName, mimeType, sizeBytes }) {
-  return validateDocumentFile({ fileName, mimeType, sizeBytes });
+export function validateChatAttachmentFile({ fileName, mimeType, sizeBytes, buffer }) {
+  return validateDocumentFile({ fileName, mimeType, sizeBytes, buffer });
 }
 
 // Simpan isi lampiran chat (backend 'db'). client = klien transaksi pg.
@@ -229,8 +295,8 @@ export async function getChatAttachmentFile(messageId) {
 // (JPG/PNG/WebP, maks 5 MB — validator foto order dipakai ulang).
 // Dibaca lewat GET /api/tinulung/food/merchants/[id]/photo: publik
 // hanya bila merchant APPROVED + aktif, selain itu pemilik/admin.
-export function validateMerchantPhotoFile({ fileName, mimeType, sizeBytes }) {
-  const check = validateOrderPhotoFile({ fileName, mimeType, sizeBytes });
+export function validateMerchantPhotoFile({ fileName, mimeType, sizeBytes, buffer }) {
+  const check = validateOrderPhotoFile({ fileName, mimeType, sizeBytes, buffer });
   if (check.ok) return check;
   return {
     ...check,

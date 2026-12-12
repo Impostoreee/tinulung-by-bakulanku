@@ -12,6 +12,7 @@ import { query } from "../../../../../../lib/tinulung-db.js";
 import { resolveMerchantAccess } from "../../../../../../lib/tinulung-merchant-access.js";
 import {
   getMerchantPhotoFile,
+  detectFileMimeType,
   safeFileName,
 } from "../../../../../../lib/tinulung-doc-storage.js";
 
@@ -54,10 +55,15 @@ export async function GET(request, context) {
     if (!stored) {
       return fail(serverErr(lang, "srv.merchant.photo_not_found"), 404, "FILE_NOT_FOUND");
     }
+    // Content-Type dari deteksi isi file (baris lama bisa menyimpan
+    // MIME klaim yang salah); isi tak dikenal tidak disajikan sebagai
+    // gambar. nosniff: browser tidak menebak jenis lain.
+    const detectedMime = detectFileMimeType(stored.data);
     return new Response(stored.data, {
       status: 200,
       headers: {
-        "Content-Type": stored.mime_type || "application/octet-stream",
+        "Content-Type": detectedMime || "application/octet-stream",
+        "X-Content-Type-Options": "nosniff",
         "Content-Disposition": `inline; filename="${safeFileName(stored.file_name)}"`,
         "Content-Length": String(stored.file_size_bytes),
         // Foto publik boleh di-cache sebentar; foto non-publik tidak
