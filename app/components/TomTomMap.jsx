@@ -117,7 +117,7 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
           // oneFingerPan (T-Bike/T-Car pratinjau): peta digeser satu
           // jari seperti aplikasi ojek; pemakai lama tetap dua jari.
           cooperativeGestures: !oneFingerPan,
-          minZoom: 10,
+          minZoom: oneFingerPan ? 8 : 10,
           maxZoom: 18,
           renderWorldCopies: false,
           fadeDuration: 0,

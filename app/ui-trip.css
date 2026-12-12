@@ -155,12 +155,12 @@ html[data-theme="dark"] .bottomnav a.active {
     pointer-events: none;
     background: linear-gradient(to bottom,
       transparent 0,
-      color-mix(in srgb, var(--bg) 55%, transparent) 34%,
-      var(--bg) 62%);
-    backdrop-filter: blur(14px) saturate(1.4);
-    -webkit-backdrop-filter: blur(14px) saturate(1.4);
-    mask-image: linear-gradient(to bottom, transparent 0, #000 42%);
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 42%);
+      color-mix(in srgb, var(--bg) 72%, transparent) 30%,
+      var(--bg) 56%);
+    /* Tanpa backdrop-filter/mask: di Safari iOS lapisan blur di
+       atas konten yang digulir meninggalkan bayangan dobel
+       (video Andrea 12 Des 15:17 WIB, Beranda berbayang).
+       Gradasi pekat saja tetap menutup tulisan belakang. */
   }
 }
 /* Tanpa dukungan blur / pengguna mengurangi transparansi:

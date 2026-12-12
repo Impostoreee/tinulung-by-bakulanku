@@ -137,8 +137,33 @@ export default function TBikeApp() {
   const showNotice = useCallback((msg) => {
     setNotice(msg);
     clearTimeout(noticeTimer.current);
-    noticeTimer.current = setTimeout(() => setNotice(""), 4200);
+    noticeTimer.current = setTimeout(() => setNotice(""), 2000);
   }, []);
+
+  // Tinggi area terlihat Safari iOS (toolbar bawah): 100dvh/fixed
+  // inset:0 bisa lebih tinggi dari yang terlihat sehingga footer
+  // tertutup toolbar (video Andrea 12 Des 15:17 WIB). Pakai
+  // visualViewport sebagai --tbk-vh dan perbarui saat toolbar
+  // muncul/hilang atau orientasi berubah.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const apply = () => {
+      const h = vv ? vv.height : window.innerHeight;
+      document.documentElement.style.setProperty("--tbk-vh", `${Math.round(h)}px`);
+    };
+    apply();
+    vv?.addEventListener("resize", apply);
+    window.addEventListener("resize", apply);
+    window.addEventListener("orientationchange", apply);
+    return () => {
+      vv?.removeEventListener("resize", apply);
+      window.removeEventListener("resize", apply);
+      window.removeEventListener("orientationchange", apply);
+      document.documentElement.style.removeProperty("--tbk-vh");
+    };
+  }, []);
+  // Layar berganti: nolkan geseran horizontal sisa Safari.
+  useEffect(() => { window.scrollTo(0, 0); }, [screen]);
 
   // Auth-gate customer pola T-Food/T-Delivere.
   useEffect(() => {
@@ -751,7 +776,7 @@ function HomeScreen({ tt, lang, dark, tab, firstName, greetKey, hour, pickup, pi
           <div className="tbk-home-map-inner">
             <TomTomMap
               pickup={pickup ? { lat: pickup.lat, lon: pickup.lng, label: pickup.label } : null}
-              dest={null} route={null} height={150} dark={dark} hideControls oneFingerPan
+              dest={null} route={null} height={132} dark={dark} hideControls oneFingerPan
               accuracyCircle={pickup?.mine && pickup.accuracy ? { lat: pickup.lat, lon: pickup.lng, radiusM: pickup.accuracy } : null}
             />
           </div>
@@ -1070,7 +1095,14 @@ function ServiceScreen(props) {
     const headH = card1Ref.current?.offsetTop
       ?? m?.headH ?? (16 + (tabsRef.current?.offsetHeight || 52));
     const peekVisible = headH + card1H * 0.62;
-    const midVisible = headH + card1H + 12 + card2H * 0.45;
+    // Ruang nyata antara bawah kartu alamat dan atas footer.
+    // Di Safari toolbar membuat ruang ini pendek: posisi tengah
+    // dibatasi ruang itu supaya CEPAT+HEMAT utuh di atas footer
+    // (bukan tertutup footer) dan tepi sheet tidak naik menimpa
+    // kartu alamat.
+    const vh = sheetTopRef.current + H;
+    const avail = Math.max(180, vh - footerH - sheetTopRef.current - 54);
+    const midVisible = Math.min(headH + card1H + 12 + card2H * 0.45, avail);
     // Posisi atas = tinggi isi nyata (tab+kartu+keterangan tarif
     // menempel di atas footer), bukan setinggi layar: tidak ada
     // ruang putih kosong dan peta tetap terlihat di atas sheet.
@@ -1080,7 +1112,8 @@ function ServiceScreen(props) {
     // Sheet meluncur di belakang footer: yang terlihat di atas
     // footer = (H - footerH) - translateY.
     const aboveFooter = Math.max(0, H - footerH);
-    const full = Math.max(0, aboveFooter - contentH);
+    const fullVisible = Math.min(contentH, Math.max(avail + 54, headH + card1H));
+    const full = Math.max(0, aboveFooter - fullVisible);
     const mid = Math.max(full, aboveFooter - midVisible);
     const peek = Math.max(mid, aboveFooter - peekVisible);
     return { full, mid, peek, midVisible };
@@ -1091,7 +1124,7 @@ function ServiceScreen(props) {
     if (!sheet) return;
     posRef.current = y;
     sheet.style.transition = animate ? "transform .22s cubic-bezier(.22,1,.36,1)" : "none";
-    sheet.style.transform = `translateY(${y}px)`;
+    sheet.style.transform = `translate3d(0, ${y}px, 0)`;
     // Chip kembali/Ganti tipe trip/target berhenti di atas sheet:
     // memudar + tidak bisa diklik saat tepi sheet naik melewatinya,
     // supaya tidak menimpa label tab dan tidak mencuri seretan.
@@ -1128,7 +1161,7 @@ function ServiceScreen(props) {
         startX: touch.clientX, startY: touch.clientY,
         startPos: posRef.current ?? detents().mid,
         lastY: touch.clientY, lastT: performance.now(), velocity: 0,
-        moved: false,
+        moved: false, detents: detents(),
       };
     }
     function onMove(e) {
@@ -1144,7 +1177,7 @@ function ServiceScreen(props) {
       g.moved = true;
       if (g.axis === "y") {
         e.preventDefault();
-        const d = detents();
+        const d = g.detents || detents();
         const y = Math.min(d.peek, Math.max(d.full, g.startPos + dy)); // batas keras, tanpa karet
         const now = performance.now();
         if (now > g.lastT) g.velocity = (touch.clientY - g.lastY) / (now - g.lastT);
@@ -1172,7 +1205,7 @@ function ServiceScreen(props) {
         return;
       }
       if (g.axis !== "y") return;
-      const d = detents();
+      const d = g.detents || detents();
       const y = posRef.current ?? d.mid;
       let target = "mid";
       if (g.velocity < -0.45) target = y > d.mid ? "mid" : "full";
@@ -1200,7 +1233,7 @@ function ServiceScreen(props) {
   const priceRow = (svc) => {
     const p = priceFor(svc.id);
     if (quotesState === "loading" || routeState === "loading") {
-      return <span className="tbk-price tbk-price--loading">{tt("tbk.calculating")}</span>;
+      return <span className="tbk-price" role="status" aria-label={tt("tbk.calculating")}><span className="tbk-price-skel" /></span>;
     }
     if (!p) return <span className="tbk-price">—</span>;
     return (
@@ -1230,7 +1263,22 @@ function ServiceScreen(props) {
           route={route?.geometry || null}
           height="100%" dark={dark} hideControls oneFingerPan preserveCamera
           cameraKey={route ? `${route.distanceKm}` : "none"}
-          fitPadding={{ top: sheetTop + 64, bottom: footerH + midVisibleH + 18, left: 44, right: 44 }}
+          fitPadding={(() => {
+            // Padding lama (atas kartu alamat + bawah sheet tengah)
+            // jumlahnya melebihi tinggi layar Safari -> fitBounds
+            // zoom sejawa. Batasi jumlah padding vertikal supaya
+            // rute mengisi area peta yang terlihat.
+            const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+            let top = sheetTop + 58;
+            let bottom = footerH + Math.min(midVisibleH, 210) + 14;
+            const maxPad = Math.max(220, vh - 240);
+            if (top + bottom > maxPad) {
+              const scale = maxPad / (top + bottom);
+              top = Math.round(top * scale);
+              bottom = Math.round(bottom * scale);
+            }
+            return { top, bottom, left: 38, right: 38 };
+          })()}
           accuracyCircle={pickup?.mine && pickup.accuracy ? { lat: pickup.lat, lon: pickup.lng, radiusM: pickup.accuracy } : null}
           focusPoint={focusPoint}
           refitNonce={refitNonce || null}
