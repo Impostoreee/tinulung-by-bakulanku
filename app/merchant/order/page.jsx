@@ -31,6 +31,11 @@ import {
 // localStorage perangkat ini). Hitung mundur batas respons memakai
 // selisih server_now vs jam perangkat supaya tidak meleset.
 const PREP_CHOICES = [10, 15, 20, 30];
+// Antrean >100 (bug T-Merchant 12 Des 2026): tiap bagian dimuat
+// per jendela 100; "Muat lagi" menaikkan jendela bagian itu dan
+// polling berikutnya mempertahankan jendela yang sudah dibuka.
+const ORDER_PAGE_SIZE = 100;
+const ORDER_WINDOW_MAX = 1000;
 const REJECT_REASONS = ["MENU_HABIS", "WARUNG_TUTUP", "TERLALU_RAMAI", "LAINNYA"];
 const SOUND_KEY = "tinulung-merchant-order-sound";
 
@@ -58,7 +63,11 @@ export default function MerchantOrders() {
   const m = state.merchant;
   const suspended = isSuspended(m);
 
-  const [data, setData] = useState(null); // { pending, active, history }
+  const [data, setData] = useState(null); // { pending, active, history, pagination }
+  const [shownLimits, setShownLimits] = useState({
+    pending: ORDER_PAGE_SIZE, active: ORDER_PAGE_SIZE, history: ORDER_PAGE_SIZE,
+  });
+  const [loadingMore, setLoadingMore] = useState(""); // bagian | ""
   const [loadError, setLoadError] = useState("");
   const [pollError, setPollError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
@@ -78,6 +87,8 @@ export default function MerchantOrders() {
   const guard = useSyncGuard();
 
   const dataRef = useRef(null);
+  const shownLimitsRef = useRef(shownLimits);
+  shownLimitsRef.current = shownLimits;
   const offsetRef = useRef(0); // server_now - jam perangkat (ms)
   const seenPendingRef = useRef(new Set());
   const firstLoadRef = useRef(true);
@@ -159,6 +170,10 @@ export default function MerchantOrders() {
     seq.invalidate();
     dataRef.current = null;
     setData(null);
+    setShownLimits({
+      pending: ORDER_PAGE_SIZE, active: ORDER_PAGE_SIZE, history: ORDER_PAGE_SIZE,
+    });
+    setLoadingMore("");
     setLoadError(""); setPollError(""); setMsg(""); setError("");
     setRejectOpen(null); setReadyConfirm(null);
     seenPendingRef.current = new Set();
@@ -168,8 +183,10 @@ export default function MerchantOrders() {
   const load = useCallback(async () => {
     if (!merchantId) return;
     const token = seq.next();
+    const lim = shownLimitsRef.current;
     const r = await apiFetch(
-      `/merchants/me/orders?merchant_id=${encodeURIComponent(merchantId)}`,
+      `/merchants/me/orders?merchant_id=${encodeURIComponent(merchantId)}` +
+        `&pending_limit=${lim.pending}&active_limit=${lim.active}&history_limit=${lim.history}`,
     );
     if (!seq.isCurrent(token)) return; // respons basi, buang
     if (r.status === 401) {
@@ -198,7 +215,11 @@ export default function MerchantOrders() {
     }
     firstLoadRef.current = false;
 
-    const next = { pending, active, history };
+    const next = {
+      pending, active, history,
+      pagination: r.data?.pagination || null,
+      counts: r.data?.counts || null,
+    };
     dataRef.current = next;
     setData(next);
     setLoadError("");
@@ -250,6 +271,24 @@ export default function MerchantOrders() {
     setRefreshing(true);
     await load();
     setRefreshing(false);
+  }
+
+  async function loadMore(section) {
+    if (loadingMore) return;
+    const nextLimit = Math.min(
+      ORDER_WINDOW_MAX,
+      (shownLimitsRef.current[section] || ORDER_PAGE_SIZE) + ORDER_PAGE_SIZE,
+    );
+    if (nextLimit === shownLimitsRef.current[section]) return;
+    const next = { ...shownLimitsRef.current, [section]: nextLimit };
+    shownLimitsRef.current = next;
+    setShownLimits(next);
+    setLoadingMore(section);
+    try {
+      await load();
+    } finally {
+      setLoadingMore("");
+    }
   }
 
   // --- aksi ----------------------------------------------------------
@@ -629,12 +668,17 @@ export default function MerchantOrders() {
   }
 
   function sectionBlock(titleKey, orders, emptyKey, section) {
+    const meta = data?.pagination?.[section] || null;
+    const total = meta?.total ?? orders.length;
+    const truncated = meta?.truncated === true;
+    const canLoadMore =
+      truncated && (shownLimits[section] || ORDER_PAGE_SIZE) < ORDER_WINDOW_MAX;
     return (
       <>
         <h2 style={{ fontSize: "1.15rem", fontWeight: 800, margin: "1.25rem 0 0.75rem" }}>
           {tm(titleKey)}
-          {section === "pending" && orders.length > 0 && (
-            <span className="mrc-badge">{orders.length}</span>
+          {section === "pending" && total > 0 && (
+            <span className="mrc-badge">{total}</span>
           )}
         </h2>
         {orders.length === 0 ? (
@@ -643,6 +687,25 @@ export default function MerchantOrders() {
           </div>
         ) : (
           orders.map((o) => orderCard(o, section))
+        )}
+        {truncated && (
+          <div className="mrc-load-more mrc-order-truncated">
+            <small role="status">
+              {tm("mrc.order.showingCount", { shown: orders.length, total })}
+            </small>
+            {canLoadMore && (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={loadingMore === section}
+                onClick={() => loadMore(section)}
+              >
+                {loadingMore === section
+                  ? tm("mrc.order.loadingMore")
+                  : tm("mrc.order.loadMore")}
+              </button>
+            )}
+          </div>
         )}
       </>
     );

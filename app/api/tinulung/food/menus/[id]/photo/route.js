@@ -31,6 +31,7 @@ import {
   validateMerchantPhotoFile,
   detectFileMimeType,
   safeFileName,
+  declaredBodyTooLarge,
 } from "../../../../../../lib/tinulung-doc-storage.js";
 
 // Peran sesi di outlet menu ini: "ADMIN", access_role merchant
@@ -97,6 +98,9 @@ async function handleUpload(request, context) {
   if (!user || (user.role !== "MERCHANT" && user.role !== "ADMIN")) {
     return fail(serverErr(lang, "srv.food.menu_photo_forbidden"), 403, "FORBIDDEN");
   }
+  if (declaredBodyTooLarge(request.headers)) {
+    return fail(serverErr(lang, "srv.food.menu_photo_too_big"), 400, "INVALID_FILE");
+  }
   let form;
   try {
     form = await request.formData();
@@ -107,20 +111,19 @@ async function handleUpload(request, context) {
   if (!foto || typeof foto === "string" || foto.size === 0) {
     return fail(serverErr(lang, "srv.food.menu_photo_invalid"), 400, "INVALID_FILE");
   }
-  // Baca isi dulu: validator memeriksa magic bytes, bukan hanya
-  // ekstensi/MIME klaim klien. MIME tersimpan = hasil deteksi isi.
-  const buffer = Buffer.from(await foto.arrayBuffer());
-  const fotoCheck = validateMerchantPhotoFile({
+  // Metadata dulu; otorisasi outlet menu ini (anti-IDOR, peran
+  // MANAGER+, SUSPENDED) SEBELUM isi file dibaca ke buffer.
+  const metaCheck = validateMerchantPhotoFile({
     fileName: foto.name,
     mimeType: foto.type,
     sizeBytes: foto.size,
-    buffer,
+    buffer: null,
   });
-  if (!fotoCheck.ok) {
+  if (!metaCheck.ok) {
     return fail(
       serverErr(
         lang,
-        fotoCheck.code === "PHOTO_TOO_BIG"
+        metaCheck.code === "PHOTO_TOO_BIG"
           ? "srv.food.menu_photo_too_big"
           : "srv.food.menu_photo_invalid",
       ),
@@ -140,6 +143,27 @@ async function handleUpload(request, context) {
     }
     if (user.role === "MERCHANT" && found.merchant.status === "SUSPENDED") {
       return fail(serverErr(lang, "srv.merchant.suspended_locked"), 403, "SUSPENDED");
+    }
+    // Baru sekarang isi dibaca: magic bytes diperiksa validator,
+    // MIME tersimpan = hasil deteksi isi.
+    const buffer = Buffer.from(await foto.arrayBuffer());
+    const fotoCheck = validateMerchantPhotoFile({
+      fileName: foto.name,
+      mimeType: foto.type,
+      sizeBytes: foto.size,
+      buffer,
+    });
+    if (!fotoCheck.ok) {
+      return fail(
+        serverErr(
+          lang,
+          fotoCheck.code === "PHOTO_TOO_BIG"
+            ? "srv.food.menu_photo_too_big"
+            : "srv.food.menu_photo_invalid",
+        ),
+        400,
+        "INVALID_FILE",
+      );
     }
     const updated = await withTransaction(async (client) => {
       await saveMenuPhotoFile(client, {

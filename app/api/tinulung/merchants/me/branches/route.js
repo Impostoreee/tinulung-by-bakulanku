@@ -32,12 +32,16 @@ import {
 import {
   validateMerchantPhotoFile,
   saveMerchantPhotoFile,
+  declaredBodyTooLarge,
 } from "../../../../../lib/tinulung-doc-storage.js";
 
 export async function POST(request) {
   const lang = await getServerLang();
   const auth = await requireMerchant(request);
   if (auth.error) return auth.error;
+  if (declaredBodyTooLarge(request.headers)) {
+    return fail(serverErr(lang, "srv.merchant.photo_too_big"), 400, "INVALID_FILE");
+  }
   let form;
   try {
     form = await request.formData();
@@ -68,23 +72,23 @@ export async function POST(request) {
   const v = check.value;
 
   const foto = form.get("foto");
+  const hasFoto = Boolean(foto && typeof foto !== "string" && foto.size > 0);
   let fotoBuffer = null;
   let fotoMime = null;
-  if (foto && typeof foto !== "string" && foto.size > 0) {
-    // Baca isi dulu: validator memeriksa magic bytes, bukan hanya
-    // ekstensi/MIME klaim klien. MIME tersimpan = hasil deteksi isi.
-    fotoBuffer = Buffer.from(await foto.arrayBuffer());
-    const fotoCheck = validateMerchantPhotoFile({
+  if (hasFoto) {
+    // Metadata dulu (ukuran/jenis klaim) — isi file baru dibaca
+    // sesudah otorisasi outlet induk di bawah lolos.
+    const metaCheck = validateMerchantPhotoFile({
       fileName: foto.name,
       mimeType: foto.type,
       sizeBytes: foto.size,
-      buffer: fotoBuffer,
+      buffer: null,
     });
-    if (!fotoCheck.ok) {
+    if (!metaCheck.ok) {
       return fail(
         serverErr(
           lang,
-          fotoCheck.code === "PHOTO_TOO_BIG"
+          metaCheck.code === "PHOTO_TOO_BIG"
             ? "srv.merchant.photo_too_big"
             : "srv.merchant.photo_invalid",
         ),
@@ -92,7 +96,6 @@ export async function POST(request) {
         "INVALID_FILE",
       );
     }
-    fotoMime = fotoCheck.detectedMime;
   }
 
   try {
@@ -140,6 +143,29 @@ export async function POST(request) {
         400,
         "ACCOUNT_HOLDER_MISMATCH_KTP",
       );
+    }
+
+    if (hasFoto) {
+      fotoBuffer = Buffer.from(await foto.arrayBuffer());
+      const fotoCheck = validateMerchantPhotoFile({
+        fileName: foto.name,
+        mimeType: foto.type,
+        sizeBytes: foto.size,
+        buffer: fotoBuffer,
+      });
+      if (!fotoCheck.ok) {
+        return fail(
+          serverErr(
+            lang,
+            fotoCheck.code === "PHOTO_TOO_BIG"
+              ? "srv.merchant.photo_too_big"
+              : "srv.merchant.photo_invalid",
+          ),
+          400,
+          "INVALID_FILE",
+        );
+      }
+      fotoMime = fotoCheck.detectedMime;
     }
 
     const jamOperasional = v.copyHours

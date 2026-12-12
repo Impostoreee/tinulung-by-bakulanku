@@ -22,7 +22,7 @@ import {
   publicUser,
   requestMeta,
 } from "../../../../lib/tinulung-auth.js";
-import { hasRecentVerifiedOtp } from "../../../../lib/tinulung-otp.js";
+import { hasRecentVerifiedOtp, consumeVerifiedOtp } from "../../../../lib/tinulung-otp.js";
 import { assertDeviceNotBlocked, normalizeDeviceSignals } from "../../../../lib/tinulung-fake-order.js";
 import { query, withTransaction } from "../../../../lib/tinulung-db.js";
 import {
@@ -34,6 +34,7 @@ import {
 import {
   validateMerchantPhotoFile,
   saveMerchantPhotoFile,
+  declaredBodyTooLarge,
 } from "../../../../lib/tinulung-doc-storage.js";
 
 export async function POST(request) {
@@ -41,6 +42,13 @@ export async function POST(request) {
   const contentType = request.headers.get("content-type") || "";
   if (!contentType.includes("multipart/form-data")) {
     return fail(serverErr(lang, "srv.merchant.name_required"), 400, "INVALID_BODY");
+  }
+  // Ukuran body dinyatakan klien diperiksa SEBELUM formData()
+  // membaca/mem-parse seluruh unggahan (bug T-Merchant 12 Des
+  // 2026): body jauh di atas batas foto 5 MB + field teks ditolak
+  // tanpa pernah dibaca penuh, sejauh platform memungkinkan.
+  if (declaredBodyTooLarge(request.headers)) {
+    return fail(serverErr(lang, "srv.merchant.photo_too_big"), 400, "INVALID_FILE");
   }
   let form;
   try {
@@ -73,34 +81,9 @@ export async function POST(request) {
   const v = check.value;
   try { await assertDeviceNotBlocked(request, { device_id: text("device_id"), device_fingerprint: text("device_fingerprint") }); } catch (err) { return dbErrorResponse(err, lang); }
 
-  // Foto outlet opsional; part file kosong dari browser = tidak ada foto.
   const foto = form.get("foto");
   let fotoBuffer = null;
   let fotoMime = null;
-  if (foto && typeof foto !== "string" && foto.size > 0) {
-    // Baca isi dulu: validator memeriksa magic bytes, bukan hanya
-    // ekstensi/MIME klaim klien. MIME tersimpan = hasil deteksi isi.
-    fotoBuffer = Buffer.from(await foto.arrayBuffer());
-    const fotoCheck = validateMerchantPhotoFile({
-      fileName: foto.name,
-      mimeType: foto.type,
-      sizeBytes: foto.size,
-      buffer: fotoBuffer,
-    });
-    if (!fotoCheck.ok) {
-      return fail(
-        serverErr(
-          lang,
-          fotoCheck.code === "PHOTO_TOO_BIG"
-            ? "srv.merchant.photo_too_big"
-            : "srv.merchant.photo_invalid",
-        ),
-        400,
-        "INVALID_FILE",
-      );
-    }
-    fotoMime = fotoCheck.detectedMime;
-  }
 
   try {
     // OTP pendaftaran wajib (pola driver): nomor harus sudah
@@ -128,8 +111,66 @@ export async function POST(request) {
       );
     }
 
+    // Foto outlet opsional diproses SESUDAH OTP terbukti milik
+    // pendaftar (dan nomor/email bebas) — unggahan dari nomor yang
+    // belum terverifikasi tidak pernah dibaca isinya. Ukuran dari
+    // metadata part diperiksa sebelum arrayBuffer() menyalin isi
+    // file; magic bytes tetap diperiksa validator sesudahnya.
+    // Part file kosong dari browser = tidak ada foto.
+    if (foto && typeof foto !== "string" && foto.size > 0) {
+      const metaCheck = validateMerchantPhotoFile({
+        fileName: foto.name,
+        mimeType: foto.type,
+        sizeBytes: foto.size,
+        buffer: null,
+      });
+      if (!metaCheck.ok) {
+        return fail(
+          serverErr(
+            lang,
+            metaCheck.code === "PHOTO_TOO_BIG"
+              ? "srv.merchant.photo_too_big"
+              : "srv.merchant.photo_invalid",
+          ),
+          400,
+          "INVALID_FILE",
+        );
+      }
+      fotoBuffer = Buffer.from(await foto.arrayBuffer());
+      const fotoCheck = validateMerchantPhotoFile({
+        fileName: foto.name,
+        mimeType: foto.type,
+        sizeBytes: foto.size,
+        buffer: fotoBuffer,
+      });
+      if (!fotoCheck.ok) {
+        return fail(
+          serverErr(
+            lang,
+            fotoCheck.code === "PHOTO_TOO_BIG"
+              ? "srv.merchant.photo_too_big"
+              : "srv.merchant.photo_invalid",
+          ),
+          400,
+          "INVALID_FILE",
+        );
+      }
+      fotoMime = fotoCheck.detectedMime;
+    }
+
     const meta = requestMeta(request);
     const result = await withTransaction(async (client) => {
+      // Klaim bukti OTP REGISTRATION sekali-pakai di dalam
+      // transaksi yang sama: consume hanya mengenai baris yang
+      // masih berlaku; 0 baris = bukti sudah di-consume/
+      // kedaluwarsa (mis. balapan dua pendaftaran) -> batalkan
+      // seluruh transaksi, akun tidak dibuat.
+      const consumed = await consumeVerifiedOtp(v.phone, "REGISTRATION", client);
+      if (consumed === 0) {
+        const err = new Error("PHONE_NOT_VERIFIED");
+        err.code = "PHONE_NOT_VERIFIED";
+        throw err;
+      }
       const { rows: userRows } = await client.query(
         `INSERT INTO tinulung_users
            (role, name, email, phone, password_hash, phone_verified)
@@ -173,14 +214,6 @@ export async function POST(request) {
         );
         merchant = updated[0];
       }
-      // Habiskan kode REGISTRATION (pola consumeVerifiedOtp, di dalam
-      // transaksi yang sama) — kode tidak bisa dipakai daftar kedua.
-      await client.query(
-        `UPDATE tinulung_otp_codes SET expires_at = now()
-          WHERE phone = $1 AND purpose = 'REGISTRATION'
-            AND verified_at IS NOT NULL`,
-        [v.phone],
-      );
       const tokens = await createSession(
         {
           userId: user.id,
@@ -209,6 +242,13 @@ export async function POST(request) {
     );
     return attachSessionCookies(res, result.tokens);
   } catch (err) {
+    if (err.code === "PHONE_NOT_VERIFIED") {
+      return fail(
+        serverErr(lang, "srv.merchant.phone_not_verified"),
+        400,
+        "PHONE_NOT_VERIFIED",
+      );
+    }
     // Balapan pendaftaran bersamaan: indeks unik phone/email (002).
     if (err.code === "23505") {
       return fail(

@@ -403,6 +403,9 @@ export const merchantDict = {
     "mrc.order.markReady": "Siap diambil driver",
     "mrc.order.readyWaiting": "Makanan siap. Driver akan mengambilnya di warungmu.",
     "mrc.order.rejectReasonShown": "Alasan tolak: {reason}",
+    "mrc.order.showingCount": "Menampilkan {shown} dari {total} order — masih ada yang belum tampil.",
+    "mrc.order.loadMore": "Muat lagi",
+    "mrc.order.loadingMore": "Memuat…",
 
     // Batch D: saldo merchant + label uang order (dashboard,
     // /merchant/saldo, /merchant/order). Komisi BOLEH tampil di
@@ -1087,6 +1090,9 @@ export const merchantDict = {
     "mrc.order.markReady": "Ready for driver pickup",
     "mrc.order.readyWaiting": "The food is ready. The driver will pick it up at your eatery.",
     "mrc.order.rejectReasonShown": "Rejection reason: {reason}",
+    "mrc.order.showingCount": "Showing {shown} of {total} orders — more are not shown yet.",
+    "mrc.order.loadMore": "Load more",
+    "mrc.order.loadingMore": "Loading…",
 
     // Batch D: merchant balance + order money labels (dashboard,
     // /merchant/saldo, /merchant/order). Commission MAY be shown in

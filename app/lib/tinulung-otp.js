@@ -36,6 +36,16 @@ export const OTP_RESEND_COOLDOWN_SECONDS = 60;
 export const OTP_MAX_REQUESTS_PER_HOUR = 5;
 export const OTP_MAX_ATTEMPTS = 5;
 export const OTP_MAX_VERIFY_FAILURES_PER_HOUR = 10;
+// Jendela bukti "nomor sudah terverifikasi" sesudah verify berhasil
+// (langkah pembuatan akun adalah panggilan terpisah). Saat verify
+// berhasil expires_at digeser ke now()+jendela ini, dan
+// hasRecentVerifiedOtp MENEGAKKAN expires_at > now() — jadi consume
+// (expires_at = now()) benar-benar menghabiskan bukti itu, bukan
+// hanya catatan yang diabaikan pemeriksaan berikutnya (perbaikan
+// bug T-Merchant 12 Des 2026: sebelumnya kode REGISTRATION yang
+// sudah di-consume tetap lolos hasRecentVerifiedOtp selama 10
+// menit sejak verified_at).
+export const OTP_VERIFIED_WINDOW_MINUTES = 10;
 export const OTP_PURPOSES = ["LOGIN", "PASSWORD_RESET", "PHONE_CHANGE", "EMAIL_CHANGE", "REGISTRATION"];
 
 // Purpose membedakan kode login, kode reset kata sandi (migrasi 007),
@@ -156,13 +166,19 @@ export async function requestOtp(rawPhone, purpose = "LOGIN") {
 // 'PASSWORD_RESET' / 'PHONE_CHANGE' / 'EMAIL_CHANGE' / 'REGISTRATION').
 
 // Apakah nomor ini punya kode purpose yang SUDAH terverifikasi dalam
-// window menit terakhir? Dipakai pendaftaran driver: POST /drivers
-// menolak bila tidak ada kode REGISTRATION terverifikasi untuk nomor
-// itu (11 Des 2026 — tutup celah daftar pakai nomor orang lain).
-// Kode yang sudah terverifikasi tetap "berlaku" selama window, supaya
-// langkah verifikasi (verify) dan langkah pembuatan akun (POST) bisa
-// berupa dua panggilan terpisah.
-export async function hasRecentVerifiedOtp(rawPhone, purpose, windowMinutes = 10) {
+// window menit terakhir DAN belum kedaluwarsa/di-consume? Dipakai
+// pendaftaran driver + merchant: POST menolak bila tidak ada kode
+// REGISTRATION terverifikasi untuk nomor itu (11 Des 2026 — tutup
+// celah daftar pakai nomor orang lain). Bukti terverifikasi berlaku
+// selama window sejak verify (expires_at digeser saat verify),
+// supaya langkah verifikasi dan langkah pembuatan akun bisa berupa
+// dua panggilan terpisah; sesudah consume/kedaluwarsa bukti itu
+// mati sungguhan (expires_at > now() ditegakkan di sini).
+export async function hasRecentVerifiedOtp(
+  rawPhone,
+  purpose,
+  windowMinutes = OTP_VERIFIED_WINDOW_MINUTES,
+) {
   if (!OTP_PURPOSES.includes(purpose)) return false;
   const phone = normalizePhone(rawPhone);
   if (!phone) return false;
@@ -171,24 +187,32 @@ export async function hasRecentVerifiedOtp(rawPhone, purpose, windowMinutes = 10
       WHERE phone = $1 AND purpose = $2
         AND verified_at IS NOT NULL
         AND verified_at > now() - ($3 || ' minutes')::interval
+        AND expires_at > now()
       LIMIT 1`,
     [phone, purpose, String(windowMinutes)],
   );
   return rows.length > 0;
 }
 
-// Habiskan kode purpose yang sudah terverifikasi untuk nomor ini
-// (dipakai setelah pendaftaran berhasil — kode tidak bisa dipakai
-// untuk pendaftaran kedua dengan nomor yang sama).
-export async function consumeVerifiedOtp(rawPhone, purpose) {
-  if (!OTP_PURPOSES.includes(purpose)) return;
+// Habiskan bukti purpose yang sudah terverifikasi untuk nomor ini
+// (dipakai setelah pendaftaran berhasil — bukti tidak bisa dipakai
+// untuk pendaftaran kedua dengan nomor yang sama). Hanya baris
+// yang masih berlaku yang dihabiskan; mengembalikan jumlah baris
+// yang benar-benar ter-consume (0 = tidak ada bukti aktif, mis.
+// sudah di-consume/kedaluwarsa). `client` opsional = klien
+// transaksi pemanggil supaya consume atomik bersama pembuatan akun.
+export async function consumeVerifiedOtp(rawPhone, purpose, client = null) {
+  if (!OTP_PURPOSES.includes(purpose)) return 0;
   const phone = normalizePhone(rawPhone);
-  if (!phone) return;
-  await query(
+  if (!phone) return 0;
+  const run = client ? client.query.bind(client) : query;
+  const { rowCount } = await run(
     `UPDATE tinulung_otp_codes SET expires_at = now()
-      WHERE phone = $1 AND purpose = $2 AND verified_at IS NOT NULL`,
+      WHERE phone = $1 AND purpose = $2 AND verified_at IS NOT NULL
+        AND expires_at > now()`,
     [phone, purpose],
   );
+  return rowCount ?? 0;
 }
 export async function verifyOtp(rawPhone, rawCode, purpose = "LOGIN") {
   if (!OTP_PURPOSES.includes(purpose)) {
@@ -239,11 +263,17 @@ export async function verifyOtp(rawPhone, rawCode, purpose = "LOGIN") {
       return { error: otpError("Kode salah. Periksa lagi kode yang kamu terima.", 401, "WRONG_CODE") };
     }
     // Sekali pakai bersyarat: hanya baris yang belum terverifikasi.
+    // expires_at digeser menjadi akhir jendela bukti terverifikasi
+    // (OTP_VERIFIED_WINDOW_MINUTES sejak verify) — kode sendiri
+    // tetap tidak bisa diverifikasi ulang (verified_at terisi),
+    // dan consume/kedaluwarsa sesudah ini mematikan buktinya.
     const used = await client.query(
-      `UPDATE tinulung_otp_codes SET verified_at = now()
+      `UPDATE tinulung_otp_codes
+          SET verified_at = now(),
+              expires_at = now() + ($2 || ' minutes')::interval
         WHERE id = $1 AND verified_at IS NULL AND expires_at > now()
         RETURNING id`,
-      [session.id],
+      [session.id, String(OTP_VERIFIED_WINDOW_MINUTES)],
     );
     if (used.rows.length === 0) {
       return { error: otpError("Belum ada kode aktif. Minta kode baru.", 400, "NO_ACTIVE_CODE") };

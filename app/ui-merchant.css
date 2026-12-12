@@ -206,3 +206,7 @@
    membatasi aturan html/body hanya halaman merchant. */
 html:has(.mrc-app),body:has(.mrc-app){overflow-x:hidden;overflow-x:clip}
 .mrc-app img{max-width:100%}
+/* bug T-Merchant C 12 Des 2026: penanda antrean order terpotong
+   (>100) + tombol muat lagi per bagian di /merchant/order. */
+.mrc-order-truncated{background:#EEF4FF;border:1px solid #C9D9F5;border-radius:14px;padding:12px 14px;margin:0 0 16px}
+.mrc-order-truncated small{color:#274BA7;font-weight:700}

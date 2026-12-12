@@ -81,6 +81,54 @@ export function pageMeta(page, limit, total) {
   return { page, limit, total, total_pages: Math.max(1, Math.ceil(total / limit)) };
 }
 
+// Paginasi offset/limit (antrean order merchant + katalog publik
+// T-Food, perbaikan bug T-Merchant 12 Des 2026): hasil SELALU
+// dibatasi limit dan respons membawa total + penanda terpotong,
+// supaya klien tahu masih ada baris di luar jendela ini dan bisa
+// memuat halaman berikutnya. Nilai rusak/negatif jatuh ke bawaan,
+// limit dibatasi maxLimit — parameter klien tidak pernah bisa
+// meminta hasil tanpa batas. `prefix` membaca "<prefix>_offset" /
+// "<prefix>_limit" lebih dulu (per bagian antrean), lalu jatuh ke
+// offset/limit umum.
+export function offsetLimit(
+  searchParams,
+  { defaultLimit = 100, maxLimit = 100, prefix = null } = {},
+) {
+  const pick = (name) => {
+    if (prefix) {
+      const prefixed = searchParams.get(`${prefix}_${name}`);
+      if (prefixed != null && prefixed !== "") return prefixed;
+    }
+    return searchParams.get(name);
+  };
+  const rawLimit = parseInt(pick("limit") || "", 10);
+  const limit = Number.isFinite(rawLimit)
+    ? Math.min(maxLimit, Math.max(1, rawLimit))
+    : Math.min(maxLimit, Math.max(1, defaultLimit));
+  const rawOffset = parseInt(pick("offset") || "", 10);
+  const offset = Number.isFinite(rawOffset) ? Math.max(0, rawOffset) : 0;
+  return { offset, limit };
+}
+
+// Meta satu jendela offset/limit: total = seluruh baris yang cocok
+// (bukan hanya yang terkirim), truncated/has_more = masih ada baris
+// sesudah jendela ini, next_offset = offset halaman berikutnya
+// (null bila sudah habis).
+export function offsetPageMeta(offset, limit, total, returned) {
+  const safeTotal = Math.max(0, Number(total) || 0);
+  const safeReturned = Math.max(0, Number(returned) || 0);
+  const hasMore = offset + safeReturned < safeTotal;
+  return {
+    offset,
+    limit,
+    total: safeTotal,
+    returned: safeReturned,
+    truncated: hasMore,
+    has_more: hasMore,
+    next_offset: hasMore ? offset + safeReturned : null,
+  };
+}
+
 // ---------- masking & geo ----------
 // +6281234560987 -> +62812****0987 (dipakai di semua respons ke pihak lain).
 export function maskPhone(phone) {
