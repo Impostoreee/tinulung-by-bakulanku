@@ -85,6 +85,8 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
   const moveEndRef = useRef(null);
   moveEndRef.current = onMoveEnd;
   const refitSeenRef = useRef(null);
+  const fitPaddingRef = useRef(fitPadding);
+  fitPaddingRef.current = fitPadding;
   clickRef.current = onMapClick;
   const pickRef = useRef(null);
   pickRef.current = pickMode;
@@ -136,9 +138,17 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
         });
         map.on("load", () => {
           if (cancelled) return;
+          map.resize();
           setStatus("ready");
           setMapReady(true);
         });
+        // Wadah berubah ukuran sesudah layout (sheet/panel): tile
+        // harus memenuhi wadah, bukan tertinggal persegi tengah.
+        if (typeof ResizeObserver !== "undefined" && elRef.current) {
+          const ro = new ResizeObserver(() => { try { map.resize(); } catch { /* peta sudah dilepas */ } });
+          ro.observe(elRef.current);
+          map.once("remove", () => ro.disconnect());
+        }
         map.on("error", () => {
           if (!cancelled) setStatus("failed");
         });
@@ -202,7 +212,7 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
       const lats = pts.map((p) => p[1]);
       map.fitBounds(
         [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
-        { padding: fitPadding, duration: 500 },
+        { padding: fitPaddingRef.current, duration: 500 },
       );
     } else if (pts.length === 1) {
       map.flyTo({ center: pts[0], zoom: 15, duration: 500 });
@@ -309,7 +319,7 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
         // wizard memberi ruang lebih di atas (kartu alamat) dan bawah
         // (sheet) serta kanan (kontrol zoom), supaya rute dan pin
         // tidak tersembunyi di balik panel. Default 40 di semua sisi.
-        { padding: fitPadding }
+        { padding: fitPaddingRef.current }
       );
     } else if (bounds.length === 1) {
       if (preserveCamera) fittedKeyRef.current = fitKey;

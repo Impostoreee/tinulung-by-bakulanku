@@ -137,7 +137,7 @@ export default function TBikeApp() {
   const showNotice = useCallback((msg) => {
     setNotice(msg);
     clearTimeout(noticeTimer.current);
-    noticeTimer.current = setTimeout(() => setNotice(""), 2600);
+    noticeTimer.current = setTimeout(() => setNotice(""), 4200);
   }, []);
 
   // Auth-gate customer pola T-Food/T-Delivere.
@@ -298,12 +298,32 @@ export default function TBikeApp() {
   }, [promoId, fare, promoApplies]);
 
   const saldoInsufficient = walletBalance != null && total != null && walletBalance < total;
+  const saldoNoticePending = useRef(false);
   useEffect(() => {
     if (paymentMethod === "Saldo" && saldoInsufficient) {
       setPaymentMethod("Tunai");
+      // Toast pola T-Delivere: jangan berubah diam-diam. Bila layar
+      // layanan belum tampil, antrekan sampai layar itu tampil.
+      if (screen === "service") showNotice(tt("tbk.saldoSwitched"));
+      else saldoNoticePending.current = true;
+    }
+  }, [paymentMethod, saldoInsufficient, showNotice, tt, screen]);
+  useEffect(() => {
+    if (screen === "service" && saldoNoticePending.current) {
+      saldoNoticePending.current = false;
       showNotice(tt("tbk.saldoSwitched"));
     }
-  }, [paymentMethod, saldoInsufficient, showNotice, tt]);
+  }, [screen, showNotice, tt]);
+
+  const bestVoucher = fare == null ? null : PROMOS
+    .filter((p) => !p.badge && promoAppliesToService(p, selectedService) && promoMeetsMinOrder(p, fare))
+    .map((p) => ({ promo: p, d: calculateDiscount(p, fare).discount }))
+    .sort((a, b) => b.d - a.d)[0] || null;
+  const voucherPillLabel = promoApplies
+    ? `-${formatRupiah(discount)}`
+    : bestVoucher
+      ? (lang === "en" ? bestVoucher.promo.title_en || bestVoucher.promo.title : bestVoucher.promo.title)
+      : tt("tbk.voucher");
 
   function priceFor(serviceId) {
     const f = fares[serviceId];
@@ -525,7 +545,8 @@ export default function TBikeApp() {
           tabSkeleton={tabSkeleton}
           priceFor={priceFor}
           total={total} discount={discount} pointsEarn={pointsEarn}
-          paymentMethod={paymentMethod}
+          paymentMethod={paymentMethod} walletBalance={walletBalance}
+          voucherPillLabel={voucherPillLabel}
           promoApplied={promoApplies ? appliedPromo : null}
           scheduledAt={scheduledAt}
           submitting={submitting} submitError={submitError} createdOrderId={createdOrderId}
@@ -647,44 +668,73 @@ function HomeScreen({ tt, lang, dark, tab, firstName, greetKey, hour, pickup, pi
     pullRef.current.startY = null;
   }
 
+  const mapLabel = pickupLocating && !pickup
+    ? tt("tbk.locating")
+    : pickup
+      ? ((pickup.label || pickup.address) === tt("tbk.myLocation")
+        ? tt("tbk.myLocation")
+        : `${tt("tbk.myLocation")} · ${pickup.label || pickup.address}`)
+      : tt("tbk.setPickup");
+
   return (
     <div className="tbk-home" ref={scrollRef} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
       <header className={`tbk-hero${night ? " tbk-hero--night" : ""}`}>
-        <button type="button" className="tbk-chip-back tbk-chip-back--onhero" onClick={onBack} aria-label={tt("tbk.back")}>
+        <button type="button" className="tbk-chip-back tbk-chip-back--onhero tbk-hero-back" onClick={onBack} aria-label={tt("tbk.back")}>
           <Icon name="back" size={20} />
         </button>
         <div className="tbk-hero-text">
-          <p className="tbk-hero-greet">{tt(greetKey, { name: firstName })}</p>
-          <h1>{tt("tbk.wantGo", { name: firstName })}</h1>
-          <p className="tbk-hero-campaign">
+          <h1 className="tbk-hero-greet">{tt(greetKey, { name: firstName })}</h1>
+          <p className="tbk-hero-sub">{tt("tbk.checkHemat", { service: tab === "car" ? "T-Car" : "T-Bike" })}</p>
+        </div>
+        <div className="tbk-hero-campaign" aria-hidden="true">
+          <svg className="tbk-hero-art" viewBox="0 0 220 140">
+            {night
+              ? <><circle cx="192" cy="24" r="14" fill="#fde68a" /><circle cx="185" cy="19" r="12" fill="#1e3a8a" /></>
+              : <><circle cx="192" cy="24" r="16" fill="#fbbf24" /><circle cx="192" cy="24" r="22" fill="rgba(251,191,36,.28)" /></>}
+            <ellipse cx="52" cy="26" rx="24" ry="8" fill="rgba(255,255,255,.75)" />
+            <ellipse cx="72" cy="20" rx="16" ry="7" fill="rgba(255,255,255,.9)" />
+            <g fill="rgba(18,39,94,.38)">
+              <rect x="118" y="46" width="18" height="58" rx="2" />
+              <rect x="140" y="34" width="22" height="70" rx="2" />
+              <rect x="166" y="52" width="16" height="52" rx="2" />
+              <rect x="186" y="42" width="20" height="62" rx="2" />
+            </g>
+            <g fill="#fde68a">
+              <rect x="145" y="42" width="4" height="5" /><rect x="154" y="42" width="4" height="5" />
+              <rect x="145" y="54" width="4" height="5" /><rect x="123" y="54" width="4" height="5" />
+              <rect x="191" y="52" width="4" height="5" /><rect x="200" y="64" width="4" height="5" />
+            </g>
+            <path d="M0 112 Q70 94 140 106 T220 102 V140 H0 Z" fill="rgba(255,255,255,.20)" />
+            <path d="M0 124 Q80 108 220 118" fill="none" stroke="rgba(255,255,255,.65)" strokeWidth="3" strokeDasharray="12 9" strokeLinecap="round" />
+            {tab === "car" ? (
+              <g>
+                <path d="M34 104c2-16 12-24 30-26l14-16c3-4 8-6 13-6h34c6 0 10 2 14 6l16 16c16 2 26 10 28 26l1 8H33Z" fill="#ffffff" />
+                <path d="M84 64h36l13 14H72Z" fill="#7dd3fc" />
+                <path d="M104 64v14" stroke="#ffffff" strokeWidth="4" />
+                <rect x="40" y="88" width="18" height="7" rx="3.5" fill="#fbbf24" />
+                <rect x="160" y="88" width="18" height="7" rx="3.5" fill="#fbbf24" />
+                <circle cx="66" cy="112" r="13" fill="#10203f" /><circle cx="66" cy="112" r="6" fill="#e2e8f0" />
+                <circle cx="152" cy="112" r="13" fill="#10203f" /><circle cx="152" cy="112" r="6" fill="#e2e8f0" />
+              </g>
+            ) : (
+              <g>
+                <circle cx="58" cy="110" r="17" fill="none" stroke="#10203f" strokeWidth="7" />
+                <circle cx="162" cy="110" r="17" fill="none" stroke="#10203f" strokeWidth="7" />
+                <path d="M58 110h42l18-34h26l18 34" fill="none" stroke="#ffffff" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M100 110 84 76h-14" fill="none" stroke="#fbbf24" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
+                <circle cx="104" cy="34" r="13" fill="#fbbf24" />
+                <path d="M92 34a12 12 0 0 1 24 0Z" fill="#ffffff" />
+                <path d="M102 47l-12 28 26 12 10 23" fill="none" stroke="#ffffff" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M104 56l30 12 12 8" fill="none" stroke="#ffffff" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
+              </g>
+            )}
+          </svg>
+          <p className="tbk-campaign-text">
             <span>{tt("tbk.campaign")}</span>
             <strong>{tab === "car" ? "t-car" : "t-bike"}</strong>
             <span>{tt("tbk.campaignSub")}</span>
           </p>
         </div>
-        <svg className="tbk-hero-art" viewBox="0 0 220 130" aria-hidden="true">
-          {night
-            ? <><circle cx="186" cy="26" r="13" fill="#fde68a" /><circle cx="180" cy="22" r="11" fill="#1e3a8a" /></>
-            : <circle cx="186" cy="26" r="15" fill="#fbbf24" />}
-          <circle cx="30" cy="30" r="3" fill="#bae6fd" />
-          <circle cx="58" cy="18" r="2.4" fill="#bae6fd" />
-          <path d="M0 108 Q60 88 120 104 T220 100 V130 H0 Z" fill="rgba(255,255,255,.16)" />
-          {tab === "car" ? (
-            <g fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M52 96h116M66 96l12-26a10 10 0 0 1 9-6h40a10 10 0 0 1 9 6l12 26" />
-              <circle cx="78" cy="100" r="10" fill="#274ba7" />
-              <circle cx="142" cy="100" r="10" fill="#274ba7" />
-            </g>
-          ) : (
-            <g fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="62" cy="98" r="15" />
-              <circle cx="158" cy="98" r="15" />
-              <path d="M77 98h44l14-30h-18M96 66 80 98M128 66l16 18h14" />
-              <circle cx="112" cy="38" r="10" fill="#fff" stroke="none" />
-              <path d="M108 48l-8 20M100 68l18 8" />
-            </g>
-          )}
-        </svg>
       </header>
 
       <button type="button" className="tbk-home-voucher" onClick={onVoucher}>
@@ -696,48 +746,50 @@ function HomeScreen({ tt, lang, dark, tab, firstName, greetKey, hour, pickup, pi
         <Icon name="chevron" size={18} />
       </button>
 
-      <div className="tbk-home-map" onClick={onSetPickup} role="button" tabIndex={0} aria-label={tt("tbk.setPickup")}>
-        <div className="tbk-home-map-inner">
-          <TomTomMap
-            pickup={pickup ? { lat: pickup.lat, lon: pickup.lng, label: pickup.label } : null}
-            dest={null} route={null} height={150} dark={dark} hideControls oneFingerPan
-            accuracyCircle={pickup?.mine && pickup.accuracy ? { lat: pickup.lat, lon: pickup.lng, radiusM: pickup.accuracy } : null}
-          />
+      <main className="tbk-main-card">
+        <div className="tbk-home-map" onClick={onSetPickup} role="button" tabIndex={0} aria-label={tt("tbk.setPickup")}>
+          <div className="tbk-home-map-inner">
+            <TomTomMap
+              pickup={pickup ? { lat: pickup.lat, lon: pickup.lng, label: pickup.label } : null}
+              dest={null} route={null} height={150} dark={dark} hideControls oneFingerPan
+              accuracyCircle={pickup?.mine && pickup.accuracy ? { lat: pickup.lat, lon: pickup.lng, radiusM: pickup.accuracy } : null}
+            />
+          </div>
+          <span className="tbk-home-map-label">
+            <Icon name="pin" size={15} />
+            <span>{mapLabel}</span>
+          </span>
         </div>
-        <span className="tbk-home-map-label">
-          <Icon name="pin" size={15} />
-          {pickupLocating && !pickup ? tt("tbk.locating") : pickup ? `${tt("tbk.myLocation")} · ${pickup.label || pickup.address}` : tt("tbk.setPickup")}
-        </span>
-      </div>
 
-      <button type="button" className="tbk-search-pill" onClick={onSearch}>
-        <Icon name="search" size={20} />
-        <span>{tt("tbk.searchDest")}</span>
-      </button>
-
-      <div className="tbk-save-chips">
-        <button type="button" onClick={() => onSaveChip("Rumah")}>
-          <Icon name="home" size={17} /> {homePlace ? tt("tbk.savedHome") : tt("tbk.saveHome")}
+        <button type="button" className="tbk-search-pill" onClick={onSearch}>
+          <Icon name="search" size={20} />
+          <span>{tt("tbk.searchDest")}</span>
         </button>
-        <button type="button" onClick={() => onSaveChip("Kantor")}>
-          <Icon name="briefcase" size={17} /> {officePlace ? tt("tbk.savedOffice") : tt("tbk.saveOffice")}
-        </button>
-      </div>
 
-      <section className="tbk-recent">
-        <h2>{tt("tbk.recentTitle")}</h2>
-        {recentPlaces.length === 0 ? (
-          <p className="tbk-recent-empty">{tt("tbk.recentEmpty")}</p>
-        ) : recentPlaces.slice(0, 5).map((p, i) => (
-          <button type="button" key={`${p.address}-${i}`} className="tbk-recent-row" onClick={() => onPickRecent(p)}>
-            <span className="tbk-recent-icon"><Icon name="clock" size={18} /></span>
-            <span className="tbk-recent-body">
-              <strong>{(p.label || p.address).split(",")[0]}</strong>
-              <small>{p.address}</small>
-            </span>
+        <div className="tbk-save-chips">
+          <button type="button" onClick={() => onSaveChip("Rumah")}>
+            <Icon name="home" size={17} /> {homePlace ? tt("tbk.savedHome") : tt("tbk.saveHome")}
           </button>
-        ))}
-      </section>
+          <button type="button" onClick={() => onSaveChip("Kantor")}>
+            <Icon name="briefcase" size={17} /> {officePlace ? tt("tbk.savedOffice") : tt("tbk.saveOffice")}
+          </button>
+        </div>
+
+        <section className="tbk-recent">
+          <h2>{tt("tbk.recentTitle")}</h2>
+          {recentPlaces.length === 0 ? (
+            <p className="tbk-recent-empty">{tt("tbk.recentEmpty")}</p>
+          ) : recentPlaces.slice(0, 5).map((p, i) => (
+            <button type="button" key={`${p.address}-${i}`} className="tbk-recent-row" onClick={() => onPickRecent(p)}>
+              <span className="tbk-recent-icon"><Icon name="clock" size={18} /></span>
+              <span className="tbk-recent-body">
+                <strong>{(p.label || p.address).split(",")[0]}</strong>
+                <small>{p.address}</small>
+              </span>
+            </button>
+          ))}
+        </section>
+      </main>
     </div>
   );
 }
@@ -846,15 +898,34 @@ function SetPickupScreen({ tt, dark, pickup, pickupLocating, onBack, onConfirm }
   const [center, setCenter] = useState(pickup ? { lat: pickup.lat, lng: pickup.lng } : null);
   const [label, setLabel] = useState(pickup?.label || pickup?.address || "");
   const [address, setAddress] = useState(pickup?.address || "");
-  const [focusNonce] = useState(() => Date.now());
+  const [focusNonce, setFocusNonce] = useState(() => Date.now());
   const timerRef = useRef(null);
+  const geocodedForRef = useRef("");
+  const movedRef = useRef(false);
 
+  const applyReverse = useCallback((lat, lng) => {
+    const key = `${lat.toFixed(5)},${lng.toFixed(5)}`;
+    if (geocodedForRef.current === key) return;
+    geocodedForRef.current = key;
+    reverseGeocode(lat, lng).then((r) => {
+      if (!r) return;
+      setLabel(r.short || r.label || "");
+      setAddress(r.label || "");
+    }).catch(() => {});
+  }, []);
+
+  // Titik GPS siap (mount atau baru tiba): tombol langsung aktif dan
+  // nama jalan dicari saat itu juga — tanpa wajib menggeser peta.
   useEffect(() => {
-    if (pickup && !center) {
-      setCenter({ lat: pickup.lat, lng: pickup.lng });
-      setLabel(pickup.label || pickup.address || "");
-      setAddress(pickup.address || "");
+    if (!pickup || movedRef.current) return;
+    setCenter({ lat: pickup.lat, lng: pickup.lng });
+    if (pickup.label && pickup.label !== tt("tbk.myLocation")) {
+      setLabel(pickup.label);
+      setAddress(pickup.address || pickup.label);
+    } else {
+      applyReverse(pickup.lat, pickup.lng);
     }
+    setFocusNonce(Date.now());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pickup]);
 
@@ -862,21 +933,19 @@ function SetPickupScreen({ tt, dark, pickup, pickupLocating, onBack, onConfirm }
     setCenter(c);
     clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => {
-      reverseGeocode(c.lat, c.lng).then((r) => {
-        if (!r) return;
-        setLabel(r.short || r.label || "");
-        setAddress(r.label || "");
-      }).catch(() => {});
+      movedRef.current = true;
+      applyReverse(c.lat, c.lng);
     }, 450);
   }
 
+  const shownLabel = label && label !== tt("tbk.myLocation") ? label : "";
   return (
     <div className="tbk-setpickup">
       <div className="tbk-map-full">
         <TomTomMap
           pickup={null} dest={null} route={null} height="100%" dark={dark}
           hideControls oneFingerPan preserveCamera cameraKey="setpickup"
-          focusPoint={pickup ? { lat: pickup.lat, lon: pickup.lng, nonce: focusNonce } : null}
+          focusPoint={center ? { lat: center.lat, lon: center.lng, nonce: focusNonce } : null}
           accuracyCircle={pickup?.mine && pickup.accuracy ? { lat: pickup.lat, lon: pickup.lng, radiusM: pickup.accuracy } : null}
           onMoveEnd={onMoveEnd}
         />
@@ -893,15 +962,15 @@ function SetPickupScreen({ tt, dark, pickup, pickupLocating, onBack, onConfirm }
         <div className="tbk-setpickup-card">
           <span className="tbk-dot-green" />
           <span className="tbk-setpickup-body">
-            <strong>{pickupLocating && !label ? tt("tbk.locating") : label || tt("tbk.myLocation")}</strong>
-            <small>{address || label}</small>
+            <strong>{shownLabel || (pickupLocating && !center ? tt("tbk.locating") : tt("tbk.myLocation"))}</strong>
+            <small>{address && address !== shownLabel ? address : shownLabel || tt("tbk.myLocation")}</small>
           </span>
         </div>
         <button
           type="button" className="tbk-cta" disabled={!center}
           onClick={() => center && onConfirm({
-            address: address || label || tt("tbk.myLocation"),
-            label: label || address || tt("tbk.myLocation"),
+            address: address || shownLabel || tt("tbk.myLocation"),
+            label: shownLabel || address || tt("tbk.myLocation"),
             lat: center.lat, lng: center.lng,
             mine: Boolean(pickup?.mine && Math.abs(center.lat - pickup.lat) < 1e-6 && Math.abs(center.lng - pickup.lng) < 1e-6),
             accuracy: pickup?.accuracy ?? null,
@@ -923,7 +992,7 @@ function ServiceScreen(props) {
   const {
     tt, lang, dark, tab, pickup, destination, stops, route, routeState, quotesState,
     selectedService, onSelectService, onSwitchTab, tabSkeleton, priceFor,
-    total, discount, pointsEarn, paymentMethod, promoApplied, scheduledAt,
+    total, discount, pointsEarn, paymentMethod, walletBalance, voucherPillLabel, promoApplied, scheduledAt,
     submitting, submitError, createdOrderId, tooFar, refitNonce, focusPoint,
     onBack, onEditPickup, onEditDest, onAddStop, onRemoveStop, onSplit, onTarget,
     onPayment, onVoucher, onSchedule, onRetry, onSubmit, onViewActivity,
@@ -934,6 +1003,11 @@ function ServiceScreen(props) {
   const card1Ref = useRef(null);
   const card2Ref = useRef(null);
   const tabsRef = useRef(null);
+  const tariffRef = useRef(null);
+  const chipsRef = useRef(null);
+  const sheetTopRef = useRef(190);
+  const measuredRef = useRef(null);
+  const [midVisibleH, setMidVisibleH] = useState(330);
   const [sheetTop, setSheetTop] = useState(190);
   const [footerH, setFooterH] = useState(142);
   const footerRef = useRef(null);
@@ -950,7 +1024,11 @@ function ServiceScreen(props) {
   useEffect(() => {
     const el = topRef.current;
     if (!el) return undefined;
-    const measure = () => setSheetTop(el.getBoundingClientRect().bottom + 10);
+    const measure = () => {
+      const v = el.getBoundingClientRect().bottom + 10;
+      sheetTopRef.current = v;
+      setSheetTop(v);
+    };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
@@ -972,19 +1050,40 @@ function ServiceScreen(props) {
     const sheet = sheetRef.current;
     if (!sheet) return { full: 0, mid: 200, peek: 380 };
     const H = sheet.offsetHeight;
-    const tabsH = tabsRef.current?.offsetHeight || 52;
-    const card1H = card1Ref.current?.offsetHeight || 150;
-    const card2H = card2Ref.current?.offsetHeight || 76;
-    const peekVisible = 16 + tabsH + card1H * 0.62;
-    const midVisible = 16 + tabsH + card1H + 12 + card2H * 0.5;
+    // Selama skeleton ganti tab kartu tidak ada di DOM: pakai
+    // ukuran terakhir yang valid supaya sheet tidak melompat.
+    if (card1Ref.current && card2Ref.current) {
+      measuredRef.current = {
+        headH: card1Ref.current.offsetTop,
+        card1H: card1Ref.current.offsetHeight,
+        card2H: card2Ref.current.offsetHeight,
+        contentH: tariffRef.current
+          ? tariffRef.current.offsetTop + tariffRef.current.offsetHeight
+          : null,
+      };
+    }
+    const m = measuredRef.current;
+    const card1H = card1Ref.current?.offsetHeight || m?.card1H || 150;
+    const card2H = card2Ref.current?.offsetHeight || m?.card2H || 76;
+    // offsetTop kartu pertama = tinggi nyata handle+tab+margin di
+    // atasnya, jadi CEPAT+HEMAT utuh di posisi tengah (pratinjau).
+    const headH = card1Ref.current?.offsetTop
+      ?? m?.headH ?? (16 + (tabsRef.current?.offsetHeight || 52));
+    const peekVisible = headH + card1H * 0.62;
+    const midVisible = headH + card1H + 12 + card2H * 0.45;
+    // Posisi atas = tinggi isi nyata (tab+kartu+keterangan tarif
+    // menempel di atas footer), bukan setinggi layar: tidak ada
+    // ruang putih kosong dan peta tetap terlihat di atas sheet.
+    const contentH = tariffRef.current
+      ? tariffRef.current.offsetTop + tariffRef.current.offsetHeight
+      : m?.contentH || headH + card1H + 12 + card2H + 52;
     // Sheet meluncur di belakang footer: yang terlihat di atas
     // footer = (H - footerH) - translateY.
     const aboveFooter = Math.max(0, H - footerH);
-    return {
-      full: 0,
-      mid: Math.max(0, aboveFooter - midVisible),
-      peek: Math.max(0, aboveFooter - peekVisible),
-    };
+    const full = Math.max(0, aboveFooter - contentH);
+    const mid = Math.max(full, aboveFooter - midVisible);
+    const peek = Math.max(mid, aboveFooter - peekVisible);
+    return { full, mid, peek, midVisible };
   }, [footerH]);
 
   const applyPos = useCallback((y, animate) => {
@@ -993,7 +1092,22 @@ function ServiceScreen(props) {
     posRef.current = y;
     sheet.style.transition = animate ? "transform .22s cubic-bezier(.22,1,.36,1)" : "none";
     sheet.style.transform = `translateY(${y}px)`;
+    // Chip kembali/Ganti tipe trip/target berhenti di atas sheet:
+    // memudar + tidak bisa diklik saat tepi sheet naik melewatinya,
+    // supaya tidak menimpa label tab dan tidak mencuri seretan.
+    const chips = chipsRef.current;
+    if (chips) {
+      const edge = sheetTopRef.current + y;
+      const hidden = edge < sheetTopRef.current + 60;
+      chips.style.opacity = hidden ? "0" : "1";
+      chips.style.pointerEvents = hidden ? "none" : "auto";
+    }
   }, []);
+
+  useEffect(() => {
+    const d = detents();
+    if (d.midVisible) setMidVisibleH(Math.round(d.midVisible));
+  }, [detents, tab, tabSkeleton, sheetTop]);
 
   // Posisi awal tengah + sesuaikan saat tab/ukuran berubah (hanya
   // saat menetap, tidak di tengah seretan).
@@ -1098,7 +1212,11 @@ function ServiceScreen(props) {
   };
 
   const eta = route?.durationMin != null ? tt("tbk.minutes", { min: route.durationMin }) : "";
-  const orderDisabled = submitting || Boolean(createdOrderId) || total == null || tooFar || routeState !== "ok";
+  // Label awal tidak menjanjikan Saldo sebelum saldo diketahui cukup.
+  const displayMethod = paymentMethod === "Saldo"
+    && (walletBalance == null || (total != null && walletBalance < total)) ? "Tunai" : paymentMethod;
+  const orderDisabled = submitting || Boolean(createdOrderId) || total == null || tooFar || routeState !== "ok"
+    || (paymentMethod === "Saldo" && walletBalance == null);
   const scheduledLabel = scheduledAt
     ? scheduledAt.toLocaleString(lang === "en" ? "en-GB" : "id-ID", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
     : "";
@@ -1112,7 +1230,7 @@ function ServiceScreen(props) {
           route={route?.geometry || null}
           height="100%" dark={dark} hideControls oneFingerPan preserveCamera
           cameraKey={route ? `${route.distanceKm}` : "none"}
-          fitPadding={{ top: sheetTop + 30, bottom: 430, left: 44, right: 44 }}
+          fitPadding={{ top: sheetTop + 64, bottom: footerH + midVisibleH + 18, left: 44, right: 44 }}
           accuracyCircle={pickup?.mine && pickup.accuracy ? { lat: pickup.lat, lon: pickup.lng, radiusM: pickup.accuracy } : null}
           focusPoint={focusPoint}
           refitNonce={refitNonce || null}
@@ -1121,7 +1239,7 @@ function ServiceScreen(props) {
       <div className="tbk-map-dim" aria-hidden="true" />
 
       <div className="tbk-topblock" ref={topRef}>
-        <div className="tbk-addr-card">
+        <div className={`tbk-addr-card${stops.length < MAX_STOPS ? " has-add" : ""}`}>
           <button type="button" className="tbk-addr-row" onClick={onEditPickup}>
             <span className="tbk-dot-green" />
             <span className="tbk-addr-text">{pickup?.label || pickup?.address || tt("tbk.myLocation")}</span>
@@ -1154,7 +1272,7 @@ function ServiceScreen(props) {
         )}
       </div>
 
-      <div className="tbk-map-chips" style={{ top: sheetTop + 8 }}>
+      <div className="tbk-map-chips" ref={chipsRef} style={{ top: sheetTop + 8 }}>
         <button type="button" className="tbk-chip-back" onClick={onBack} aria-label={tt("tbk.back")}><Icon name="back" size={20} /></button>
         <button type="button" className="tbk-trip-chip" onClick={() => onSwitchTab(tab === "bike" ? "car" : "bike")}>
           {tt("tbk.changeTrip")}
@@ -1227,13 +1345,13 @@ function ServiceScreen(props) {
               <span className="tbk-svc-vehicle"><Icon name={tab === "bike" ? "bike" : "car"} size={28} /></span>
               <span className="tbk-tier-body">
                 <strong>{tab === "bike" ? tt("tbk.comfort") : tt("tbk.xl")}</strong>
-                <small>{tab === "bike" ? tt("tbk.comfortDesc") : tt("tbk.xlDesc")}{eta ? ` · ${eta}` : ""}</small>
+                <small>{tab === "bike" ? tt("tbk.comfortDesc") : tt("tbk.xlDesc")}</small>
               </span>
               {priceRow(second)}
             </button>
           </>
         )}
-        <p className="tbk-tariff-note">{tt("tbk.tariffNote")}</p>
+        <p className="tbk-tariff-note" ref={tariffRef}>{tt("tbk.tariffNote")}</p>
       </section>
 
       <footer className="tbk-footer" ref={footerRef}>
@@ -1252,15 +1370,13 @@ function ServiceScreen(props) {
         )}
         <div className="tbk-footer-row">
           <button type="button" className="tbk-pay-cell" onClick={onPayment}>
-            <Icon name={paymentMethod === "Saldo" ? "wallet" : paymentMethod === "QRIS" ? "qr" : "cash"} size={20} />
-            <span>{paymentMethod === "Saldo" ? tt("tbk.paySaldo") : paymentMethod === "QRIS" ? tt("tbk.payQris") : tt("tbk.payTunai")}</span>
+            <Icon name={displayMethod === "Saldo" ? "wallet" : displayMethod === "QRIS" ? "qr" : "cash"} size={20} />
+            <span>{displayMethod === "Saldo" ? tt("tbk.paySaldo") : displayMethod === "QRIS" ? tt("tbk.payQris") : tt("tbk.payTunai")}</span>
             <Icon name="chevron" size={15} />
           </button>
           <button type="button" className={`tbk-voucher-pill${promoApplied ? " on" : ""}`} onClick={onVoucher}>
             <Icon name="ticket" size={17} />
-            <span>{promoApplied
-              ? `-${formatRupiah(discount)}`
-              : tt("tbk.voucherUpTo")}</span>
+            <span>{voucherPillLabel}</span>
           </button>
         </div>
         <div className="tbk-order-row">
