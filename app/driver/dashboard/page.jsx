@@ -17,6 +17,7 @@ import DriverOfferCard, { DriverSheet, driverShareFor, paymentChipLabel, primeOf
 import { FakeOrderWarning, FakeOrderReportButton } from "../../components/FakeOrder";
 import DriverGoodsPriceBox from "../../components/DriverGoodsPriceBox";
 import DriverOnlineHeartbeat from "../../components/DriverOnlineHeartbeat";
+import DriverBottomNav from "../../components/DriverBottomNav";
 // Seksi tab selain Beranda + chat dimuat dinamis (performa
 // 12 Des 2026): bundle awal dashboard hanya Beranda/peta/tawaran;
 // chunk tab lain di-prefetch saat idle (lihat efek di komponen)
@@ -2945,41 +2946,7 @@ function DriverDashboardInner() {
           <span>{bubble.text}</span>
         </div>
       )}
-      <nav className="drv-nav">
-        <button type="button" className={tab === "beranda" ? "on" : ""} onClick={() => setTab("beranda")}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
-            <path d="M3 11.5 12 4l9 7.5" />
-            <path d="M5.5 10v9.5h13V10" />
-          </svg>
-          <span>{td("drv.home.tabHome")}</span>
-        </button>
-        <button type="button" className={tab === "pendapatan" ? "on" : ""} onClick={() => setTab("pendapatan")}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
-            <rect x="3" y="6" width="18" height="13" rx="2.5" />
-            <path d="M3 10.5h18" />
-            <path d="M7 15h4" />
-          </svg>
-          <span>{td("drv.home.tabEarnings")}</span>
-        </button>
-        <button type="button" className={tab === "pesan" ? "on" : ""} onClick={() => setTab("pesan")}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M21 12a8 8 0 0 1-8 8H4l2.2-2.9A8 8 0 1 1 21 12Z" />
-            <path d="M8.5 11h7M8.5 14h4" />
-          </svg>
-          <span>{td("drv.home.tabMessages")}</span>
-          {totalUnread > 0 && (
-            <span className="drv-nav-badge">{totalUnread > 99 ? "99+" : totalUnread}</span>
-          )}
-        </button>
-        <Link href="/dokumen" prefetch className="">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M6 3h9l4 4v14H6z" />
-            <path d="M15 3v4h4" />
-            <path d="M9 12.5h6M9 16h6" />
-          </svg>
-          <span>{td("drv.home.tabDocs")}</span>
-        </Link>
-      </nav>
+      <DriverBottomNav td={td} active={tab} onTab={setTab} unread={totalUnread} />
     </div>
   );
 }

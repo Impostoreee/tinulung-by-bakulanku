@@ -24,7 +24,13 @@ const dash = read("app/driver/dashboard/page.jsx");
 check("trip: baris penumpang + sub pembayaran di kepala", dash.includes("drv2-customer-sub") && dash.includes("drv.trip.passengerPay"));
 check("trip: kaki Navigasi + tombol tahap", dash.includes('className="drv2-btn-navy"') && dash.includes("drv2-done-gain"));
 check("SOS: ikon + judul + deskripsi pratinjau", dash.includes("drv2-sos-ic") && dash.includes("drv.sos.title"));
-check("menu bawah ikon pratinjau (chat bergaris)", dash.includes("M8.5 11h7M8.5 14h4"));
+// Menu bawah kini komponen bersama DriverBottomNav (12 Des 19:31 WIB:
+// salinan Dokumen beda ikon) — ikon pratinjau diperiksa di sana, dan
+// dashboard + Dokumen wajib memakai komponen yang sama.
+const bottomNav = read("app/components/DriverBottomNav.jsx");
+check("menu bawah ikon pratinjau (chat bergaris)", bottomNav.includes("M8.5 11h7M8.5 14h4")
+  && dash.includes("<DriverBottomNav")
+  && read("app/driver/dokumen/page.jsx").includes("<DriverBottomNav"));
 
 for (const p of ["app/driver/masuk/page.jsx", "app/driver/daftar/page.jsx"]) {
   const s = read(p);

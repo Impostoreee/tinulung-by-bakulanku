@@ -2213,7 +2213,7 @@ html.drv-scroll main.content, html.drv-locked .drv-landing {
 /* Menu bawah pratinjau */
 .drv-home .drv-nav, .drv2-docs-nav { padding: 6px 10px calc(8px + env(safe-area-inset-bottom)); }
 .drv-home .drv-nav button, .drv-home .drv-nav a, .drv2-docs-nav a { gap: 3px; border-radius: 14px; padding: 0; }
-.drv-home .drv-nav-badge { top: 6px; right: calc(50% - 22px); background: var(--drv2-red); border: 2px solid var(--drv2-surface); box-sizing: border-box; font-size: 10.5px; }
+.drv-home .drv-nav-badge, .drv2-docs-nav .drv-nav-badge { top: 6px; right: calc(50% - 22px); background: var(--drv2-red); border: 2px solid var(--drv2-surface); box-sizing: border-box; font-size: 10.5px; }
 /* Panel Pendapatan/Akun/Pesan */
 .drv2-earn-hero, .drv2-acc-hero { background: var(--drv2-grad); }
 .drv2-earn-hero-total { line-height: 1.1; margin-top: 10px; }

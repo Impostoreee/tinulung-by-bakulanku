@@ -4,6 +4,7 @@ import Link from "next/link";
 import { apiFetch, fetchMySession, getDriverSession, setDriverSession, DRIVER_DOC_TYPES, driverHeaders } from "../../lib/tinulung-api";
 import { useLanguage } from "../../components/LanguageProvider";
 import DriverOnlineHeartbeat from "../../components/DriverOnlineHeartbeat";
+import DriverBottomNav from "../../components/DriverBottomNav";
 import { driverDict } from "../../lib/i18n/driver";
 import { thumbUrl } from "../../lib/tinulung-thumb-url";
 import { prepareUploadFile, postMultipart } from "../../lib/tinulung-upload-client";
@@ -188,6 +189,9 @@ export default function DriverDokumen() {
   // Pesan per-seksi: { [typeId]: { kind: "ok"|"err", text } }.
   const [sectionMsg, setSectionMsg] = useState({});
   const [copied, setCopied] = useState(false);
+  // Badge belum dibaca menu bawah (komponen bersama DriverBottomNav):
+  // sama seperti dashboard, dari daftar percakapan yang sama.
+  const [unread, setUnread] = useState(0);
   const sessionCheckedRef = useRef(false);
 
   const loadStatus = useCallback(async (driverId) => {
@@ -287,6 +291,15 @@ export default function DriverDokumen() {
       }
     })();
     loadVehicleType(driver.id);
+    // Badge Pesan menu bawah: hitungan belum dibaca yang sama dengan
+    // dashboard (GET /drivers/me/chats). Gagal = badge tidak tampil,
+    // bukan angka karangan.
+    (async () => {
+      const r = await apiFetch("/drivers/me/chats", { headers: driverHeaders() });
+      if (cancelled || !r.ok) return;
+      const list = Array.isArray(r.data) ? r.data : r.data?.chats || [];
+      setUnread(list.reduce((n, c) => n + (c.unread_count || 0), 0));
+    })();
     return () => { cancelled = true; };
   }, [sessionState, driver, loadStatus, loadVehicleType]);
 
@@ -612,24 +625,7 @@ export default function DriverDokumen() {
         })}
       </div>
       )}
-      <nav className="drv-nav drv2-docs-nav">
-        <Link href="/dashboard">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M3 11.5 12 3.5l9 8" /><path d="M5.5 10.5V20h13v-9.5" /></svg>
-          <span>{td("drv.home.tabHome")}</span>
-        </Link>
-        <Link href="/dashboard?tab=pendapatan">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="13" rx="2.5" /><path d="M2.5 10h19" /><circle cx="17.5" cy="14.5" r="1.4" fill="currentColor" stroke="none" /></svg>
-          <span>{td("drv.home.tabEarnings")}</span>
-        </Link>
-        <Link href="/dashboard?tab=pesan">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>
-          <span>{td("drv.home.tabMessages")}</span>
-        </Link>
-        <Link href="/dokumen" className="on" aria-current="page">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 2.5h8L19 8v13.5H6Z" /><path d="M13.5 2.5V8H19" /><path d="M9 12.5h6M9 16h6" /></svg>
-          <span>{td("drv.home.tabDocs")}</span>
-        </Link>
-      </nav>
+      <DriverBottomNav td={td} active="dokumen" unread={unread} className="drv2-docs-nav" />
     </div>
   );
 }
