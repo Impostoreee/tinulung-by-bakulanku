@@ -353,8 +353,11 @@ export async function findOrCreateUserByPhone(phone, name = null) {
         AND (email IS NOT NULL OR password_hash IS NOT NULL)`,
     [phone],
   );
+  // Deterministik bila (sebelum migrasi 045) ada baris driver dobel
+  // untuk nomor yang sama: yang paling dulu terdaftar yang dipakai,
+  // bukan baris acak tergantung rencana query.
   const driverRes = await query(
-    "SELECT * FROM tinulung_drivers WHERE phone = $1 LIMIT 1",
+    "SELECT * FROM tinulung_drivers WHERE phone = $1 ORDER BY created_at ASC, id ASC LIMIT 1",
     [phone],
   );
   const driver = driverRes.rows[0] ?? null;

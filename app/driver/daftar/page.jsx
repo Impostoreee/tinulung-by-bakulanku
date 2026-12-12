@@ -8,7 +8,11 @@ import { driverDict } from "../../lib/i18n/driver";
 import DriverPromoBanner from "../DriverPromoBanner";
 
 // Formulir pendaftaran driver. POST /api/tinulung/drivers.
-// Sukses → simpan sesi driver (id) di localStorage, lanjut ke /dokumen.
+// Sukses → server langsung membuat sesi DRIVER (cookie httpOnly,
+// OTP pendaftaran sudah membuktikan nomor) + cache id di
+// localStorage, lanjut ke /dokumen tanpa masuk ulang. Bila server
+// gagal membuat sesi (session_created false), arahkan ke /masuk
+// untuk masuk dengan OTP — jangan ke /dokumen yang terkunci.
 // Dua bahasa (10 Des 2026, i18n batch kedua): kamus drv.* di
 // app/lib/i18n/driver.js, dipakai lewat helper td() di bawah.
 export default function DriverDaftar() {
@@ -149,13 +153,16 @@ export default function DriverDaftar() {
     if (r.ok) {
       const d = r.data?.driver || r.data || {};
       const note = r.data?.password_note;
+      // Sesi cookie dibuat server saat daftar; hanya lanjut ke
+      // /dokumen bila sesi benar-benar ada, selain itu ke /masuk.
+      const next = r.data?.session_created === false ? "/masuk" : "/dokumen";
       if (d.id) {
-        setDriverSession({ id: d.id, name: form.name.trim(), phone });
+        setDriverSession({ id: d.id, name: d.name || form.name.trim(), phone: d.phone || phone });
         setMsg(td("drv.register.okWithId") + (note ? ` ${note}` : ""));
-        setTimeout(() => router.push("/dokumen"), note ? 3000 : 800);
+        setTimeout(() => router.push(next), note ? 3000 : 800);
       } else {
         setMsg(td("drv.register.okNoId") + (note ? ` ${note}` : ""));
-        setTimeout(() => router.push("/dokumen"), note ? 3000 : 800);
+        setTimeout(() => router.push(next), note ? 3000 : 800);
       }
     } else if (r.error === "unavailable") {
       setError(td("drv.register.errUnavailable"));

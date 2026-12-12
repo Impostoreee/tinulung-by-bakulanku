@@ -268,6 +268,8 @@ export const serverErrorDict = {
       "vehicle_brand dan vehicle_plate wajib diisi.",
     "srv.driver.phone_duplicate":
       "Nomor HP sudah terdaftar sebagai driver.",
+    "srv.driver.phone_merchant_account":
+      "Nomor HP ini sudah terdaftar sebagai akun merchant Tinulung, jadi tidak bisa dipakai mendaftar sebagai driver. Pakai nomor HP lain atau hubungi CS Tinulung.",
     "srv.driver.registered_note":
       "Pendaftaran diterima. Status PENDING — menunggu verifikasi admin dan dokumen.",
     "srv.driver.id_required": "Parameter id wajib diisi.",
@@ -1016,6 +1018,8 @@ export const serverErrorDict = {
       "vehicle_brand and vehicle_plate are required.",
     "srv.driver.phone_duplicate":
       "Phone number is already registered as a driver.",
+    "srv.driver.phone_merchant_account":
+      "This phone number is already registered as a Tinulung merchant account, so it cannot be used to register as a driver. Use a different phone number or contact Tinulung support.",
     "srv.driver.registered_note":
       "Registration received. Status is PENDING — waiting for admin verification and documents.",
     "srv.driver.id_required": "The id parameter is required.",
