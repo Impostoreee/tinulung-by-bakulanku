@@ -64,6 +64,10 @@ html[data-theme="dark"] button.pf-row:hover { background: var(--surface-muted); 
 html[data-theme="dark"] .pf-row-icon { color: var(--muted); }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; overscroll-behavior: none; }
+/* Latar html mengikuti tema: Safari mengambil warna tepi atas
+   dari latar html/body — tanpa ini tepi atas bisa navy gelap di
+   tema terang (Andrea 12 Des 2026 19:54 WIB). */
+html { background: var(--bg); }
 /* Font dasar = font sistem ala pratinjau aplikasi (referensi
    Flutter memakai 'SF Pro'/'SF-Pro-Display'/'SF Pro Text';
    Andrea 11 Des 2026 18:23 WIB: "fontnya juga beda"). Di

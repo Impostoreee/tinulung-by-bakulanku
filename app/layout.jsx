@@ -9,7 +9,7 @@ import "./ui-reference.css"; // Pola komponen referensi UI untuk semua halaman c
 import { headers } from "next/headers";
 import AppShell from "./components/AppShell";
 import { getServerLang, getServerTheme } from "./lib/i18n/server";
-import { themeColorFor } from "./lib/theme-color";
+import { BLUE_HEADER_PREFIXES, THEME_COLORS, themeColorFor } from "./lib/theme-color";
 import { t } from "./lib/i18n";
 
 export const metadata = {
@@ -25,11 +25,14 @@ export const metadata = {
 // jam lewat padding env(safe-area-inset-top) di chrome/header
 // (globals.css, ui-beranda.css, ui-profil.css, dan header
 // T-Food/T-Delivere/T-Bike yang sudah memakainya).
-// themeColor mengikuti tema tersimpan (cookie) sejak render
-// pertama (Andrea 12 Des 2026 19:50 WIB): terang biru header
-// #274BA7, malam latar malam #0a111c — tanpa kilasan warna
-// salah. Ganti tema di Pengaturan memperbarui meta langsung
-// lewat ThemeProvider.
+// themeColor menyatu dengan header yang tampil (Andrea
+// 12 Des 2026 19:50-19:54 WIB): segmen berheader gradasi biru
+// menimpa viewport-nya sendiri dengan #274BA7 di kedua tema;
+// halaman biasa mengikuti latar tema. Skrip inline di <head>
+// menyinkronkan tema efektif (localStorage) ke data-theme,
+// cookie, dan meta SEBELUM paint pertama — Safari mengunci
+// warna bar dari muat pertama, jadi meta yang baru dibetulkan
+// sesudah mount tidak cukup (bar navy di atas header biru).
 export async function generateViewport() {
   const theme = await getServerTheme();
   return {
@@ -82,6 +85,11 @@ export default async function RootLayout({ children }) {
             halaman (performa 12 Des 2026). Font hanya diunduh
             halaman yang memakainya (driver/admin). */}
         <link rel="manifest" href="/manifest.webmanifest" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem("tinulung-theme");if(t!=="light"&&t!=="dark"){var m=document.cookie.match(/(?:^|; )tinulung-theme=([^;]*)/);t=m?decodeURIComponent(m[1]):"light";if(t!=="light"&&t!=="dark")t="light";}document.documentElement.dataset.theme=t;document.cookie="tinulung-theme="+t+"; path=/; max-age=31536000";var blue=${JSON.stringify(BLUE_HEADER_PREFIXES)};var path=location.pathname;var isBlue=blue.some(function(p){return path===p||path.indexOf(p+"/")===0;});var color=isBlue?"${THEME_COLORS.headerBlue}":(t==="dark"?"${THEME_COLORS.dark}":"${THEME_COLORS.light}");var metas=document.querySelectorAll('meta[name="theme-color"]');var meta=metas[0];for(var i=1;i<metas.length;i++)metas[i].remove();if(!meta){meta=document.createElement("meta");meta.setAttribute("name","theme-color");document.head.appendChild(meta);}meta.setAttribute("content",color);}catch(e){}})();`,
+          }}
+        />
       </head>
       <body>
         <AppShell nav={NAV} driverHost={isDriverHost} merchantHost={isMerchantHost} serverTheme={theme}>{children}</AppShell>

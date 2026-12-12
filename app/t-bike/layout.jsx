@@ -13,6 +13,7 @@ export const viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  themeColor: "#274BA7",
 };
 
 export default function TBikeLayout({ children }) {

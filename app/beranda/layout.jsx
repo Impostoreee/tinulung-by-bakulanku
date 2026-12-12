@@ -9,3 +9,12 @@ import "../ui-trip.css";
 export default function BerandaLayout({ children }) {
   return children;
 }
+
+// Header gradasi biru di kedua tema: bar browser #274BA7 sejak
+// render pertama, menyatu dengan header (Andrea 19:54 WIB).
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#274BA7",
+};
