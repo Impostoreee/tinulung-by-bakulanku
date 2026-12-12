@@ -2,8 +2,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "../../lib/tinulung-api";
 import {
-  useTm, useMerchant, MerchantNav, MerchantTopBar, MerchantGate, OutletPicker, Msg,
-  formatRupiah, roleAtLeast,
+  useTm, useMerchant, MerchantNav, MerchantTopBar, MerchantGate, OutletPicker,
+  formatRupiah, roleAtLeast, MerchantLoadError, useLoadSeq,
 } from "../merchant-shared";
 
 // Laporan penjualan merchant (Batch F Fase 3): MANAGER+ outlet
@@ -40,25 +40,29 @@ export default function MerchantReports() {
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const seq = useLoadSeq();
 
   const load = useCallback(async () => {
     if (!merchantId || !canView) {
       setReport(null);
       return;
     }
+    const token = seq.next();
     setLoading(true);
     const r = await apiFetch(
       `/merchants/me/reports?merchant_id=${encodeURIComponent(merchantId)}&range=${range}`,
     );
+    if (!seq.isCurrent(token)) return; // rentang/outlet lama, buang
     setLoading(false);
     if (r.ok) {
       setReport(r.data?.report || null);
       setError("");
     } else {
       setReport(null);
-      setError(r.error || `HTTP ${r.status}`);
+      // Label sesuai konteks (bug sisa C), bukan error mentah saja.
+      setError(tm("mrc.bugC.reportLoadFailed", { error: r.error || `HTTP ${r.status}` }));
     }
-  }, [merchantId, canView, range]);
+  }, [merchantId, canView, range, seq, tm]);
   useEffect(() => { load(); }, [load]);
 
   const summary = report?.summary || null;
@@ -88,7 +92,6 @@ export default function MerchantReports() {
           <div style={{ maxWidth: 560 }}>
             <OutletPicker tm={tm} merchants={state.merchants} merchant={m} />
             <MerchantNav tm={tm} merchantId={m.id} merchant={m} active="laporan" />
-            <Msg msg="" error={error} />
             {!canView && <p className="mrc-msg mrc-msg-err">{tm("mrc.role.forbidden")}</p>}
 
             {canView && (
@@ -110,6 +113,9 @@ export default function MerchantReports() {
                   </a>
                 </div>
 
+                {error && !loading && (
+                  <MerchantLoadError tm={tm} text={error} onRetry={load} />
+                )}
                 {loading && !report && <p>{tm("mrc.common.loading")}</p>}
 
                 {report && summary && (

@@ -91,3 +91,136 @@ export function createSyncGuard() {
     },
   };
 }
+
+// ---------- validasi klien form merchant (bug sisa C, 12 Des 2026) ----------
+// Selaras batas server (validateMerchantRegistration /
+// validateMerchantUpdate / validateBranchInput / validateMenuInput
+// di tinulung-merchant.js + tinulung-merchant-access.js), dengan
+// aturan wajar yang lebih ketat untuk HP + rekening sesuai audit:
+// HP Indonesia 08 + total 10-15 digit, rekening digit saja 8-20.
+// Server tetap penentu akhir; ini hanya mencegah kiriman yang pasti
+// ditolak / OTP terbuang untuk data yang tidak akan lolos.
+
+// Normalisasi nama identitas — SALINAN persis normalizeIdentityName
+// server (tinulung-merchant.js tidak bisa diimpor klien karena
+// menarik tinulung-db). Bila aturan server berubah, ubah keduanya.
+export function normalizeIdentityName(name) {
+  return String(name ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+export function accountHolderMatchesKtp(ownerName, accountHolder) {
+  const a = normalizeIdentityName(ownerName);
+  const b = normalizeIdentityName(accountHolder);
+  return a !== "" && a === b;
+}
+
+// Bentuk lokal 08… dari isian +62…/62…/08… (spasi/strip/titik/
+// kurung diabaikan). null bila ada karakter lain atau awalan asing.
+export function localMobileDigits(value) {
+  const raw = String(value ?? "").trim().replace(/[\s\-().]/g, "");
+  if (!/^\+?\d+$/.test(raw)) return null;
+  if (raw.startsWith("+62")) return `0${raw.slice(3)}`;
+  if (raw.startsWith("62")) return `0${raw.slice(2)}`;
+  if (raw.startsWith("08")) return raw;
+  return null;
+}
+
+// HP Indonesia wajar: diawali 08, total 10-15 digit.
+export function isValidIndonesianMobile(value) {
+  const local = localMobileDigits(value);
+  return local != null && /^08\d{8,13}$/.test(local);
+}
+
+// Telepon warung (tampil, bukan login): HP seperti di atas ATAU
+// telepon rumah berkode area (02x/03x/…/09x, total 9-15 digit) —
+// server cleanTelepon menerima keduanya.
+export function isValidShopPhone(value) {
+  if (isValidIndonesianMobile(value)) return true;
+  const digits = String(value ?? "").trim().replace(/[\s\-().]/g, "");
+  return /^0[2-79]\d{7,13}$/.test(digits);
+}
+
+// Nomor rekening: digit saja (spasi/strip pemisah boleh), 8-20 digit.
+export function accountDigits(value) {
+  const raw = String(value ?? "").trim();
+  if (!/^[\d\s-]+$/.test(raw)) return null;
+  return raw.replace(/[\s-]/g, "");
+}
+
+export function isValidAccountNumber(value) {
+  const digits = accountDigits(value);
+  return digits != null && /^\d{8,20}$/.test(digits);
+}
+
+// Bank umum Indonesia untuk daftar pilihan; di luar ini pemilik
+// memilih "Lainnya" dan mengetik nama banknya (divalidasi di bawah).
+export const MERCHANT_BANKS = [
+  "BCA",
+  "BRI",
+  "BNI",
+  "Bank Mandiri",
+  "BSI",
+  "CIMB Niaga",
+  "Danamon",
+  "Permata Bank",
+  "OCBC",
+  "Panin Bank",
+  "Maybank",
+  "BTN",
+  "Bank Jago",
+  "SeaBank",
+  "blu by BCA Digital",
+  "Bank Mega",
+  "Bank Muamalat",
+  "BJB",
+  "Bank DKI",
+  "Bank Jatim",
+  "Bank Jateng",
+];
+
+// Nama bank bebas ("Lainnya"): 2-100 karakter, mulai huruf, hanya
+// huruf/angka/spasi dan . & ' ( ) - — dan bukan kata "lainnya" itu
+// sendiri (itu pilihan daftar, bukan nama bank).
+export function isValidBankName(value) {
+  const name = String(value ?? "").trim();
+  if (name.length < 2 || name.length > 100) return false;
+  if (/^(lainnya|other)$/i.test(name)) return false;
+  return /^[\p{L}][\p{L}\p{N} .&'()-]*$/u.test(name);
+}
+
+// Batas menu server (validateMenuInput): nama wajib maks 120,
+// harga bilangan bulat 0..Rp100 jt, kategori maks 60, deskripsi
+// maks 1000, urutan bilangan bulat 0..9999 (kosong = 0).
+export const MENU_HARGA_MAKS = 100_000_000;
+
+export function validateMenuClient(form) {
+  const errors = {};
+  const nama = String(form?.nama ?? "").trim();
+  if (!nama) errors.nama = "required";
+  else if (nama.length > 120) errors.nama = "too_long";
+
+  const hargaRaw = String(form?.harga ?? "").trim();
+  if (!hargaRaw) errors.harga = "required";
+  else if (!/^\d+$/.test(hargaRaw) || Number(hargaRaw) > MENU_HARGA_MAKS) {
+    errors.harga = "invalid";
+  }
+
+  if (String(form?.kategori ?? "").trim().length > 60) {
+    errors.kategori = "too_long";
+  }
+  if (String(form?.deskripsi ?? "").trim().length > 1000) {
+    errors.deskripsi = "too_long";
+  }
+
+  const urutanRaw = String(form?.urutan ?? "").trim();
+  if (urutanRaw && (!/^\d+$/.test(urutanRaw) || Number(urutanRaw) > 9999)) {
+    errors.urutan = "invalid";
+  }
+  return errors;
+}

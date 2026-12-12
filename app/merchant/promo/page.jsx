@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "../../lib/tinulung-api";
 import {
   useTm, useMerchant, MerchantNav, MerchantTopBar, MerchantGate, OutletPicker, Msg,
-  Switch, formatRupiah, roleAtLeast,
+  Switch, formatRupiah, roleAtLeast, isSuspended, MerchantLoadError, useLoadSeq,
 } from "../merchant-shared";
 
 // Promo mandiri warung (Batch F Fase 2): MANAGER+ outlet terpilih
@@ -48,6 +48,7 @@ export default function MerchantPromo() {
   const state = useMerchant();
   const m = state.merchant;
   const canManage = m ? roleAtLeast(m, "MANAGER") : false;
+  const suspended = isSuspended(m);
   const merchantId = m?.id || null;
   const [promos, setPromos] = useState(null);
   const [busy, setBusy] = useState("");
@@ -56,28 +57,40 @@ export default function MerchantPromo() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  // Gagal muat dipisah dari error mutasi (bug sisa C): daftar kosong
+  // "Belum ada promo" tidak boleh tampil bersamaan error muat.
+  const [loadError, setLoadError] = useState("");
+  const seq = useLoadSeq();
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
   const load = useCallback(async () => {
     if (!merchantId || !canManage) {
       setPromos([]);
+      setLoadError("");
       return;
     }
+    const token = seq.next();
     const r = await apiFetch(
       `/merchants/me/promos?merchant_id=${encodeURIComponent(merchantId)}`,
     );
-    if (r.ok) setPromos(Array.isArray(r.data?.promos) ? r.data.promos : []);
-    else {
-      setPromos([]);
-      setError(tm("mrc.common.saveFailed", { error: r.error || `HTTP ${r.status}` }));
+    if (!seq.isCurrent(token)) return;
+    if (r.ok) {
+      setPromos(Array.isArray(r.data?.promos) ? r.data.promos : []);
+      setLoadError("");
+    } else {
+      setPromos(null);
+      setLoadError(tm("mrc.bugC.promoLoadFailed", { error: r.error || `HTTP ${r.status}` }));
     }
-  }, [merchantId, canManage, tm]);
+  }, [merchantId, canManage, tm, seq]);
   useEffect(() => { load(); }, [load]);
   // Ganti outlet: form + konfirmasi lama tidak ikut terbawa.
   useEffect(() => {
     setForm(EMPTY_FORM);
     setEditingId(null);
     setConfirmDelete(null);
+    setPromos(null);
+    setLoadError("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [merchantId]);
 
   function startEdit(promo) {
@@ -102,7 +115,7 @@ export default function MerchantPromo() {
 
   async function submit(e) {
     e.preventDefault();
-    if (busy || !merchantId) return;
+    if (busy || !merchantId || suspended) return;
     if (!form.nama.trim() || form.persen_diskon === "" || !form.mulai_at || !form.selesai_at) {
       setError(tm("mrc.promo.errRequired"));
       return;
@@ -135,7 +148,7 @@ export default function MerchantPromo() {
   }
 
   async function toggleActive(promo, aktif) {
-    if (busy) return;
+    if (busy || suspended) return;
     setBusy(`toggle-${promo.id}`); setMsg(""); setError("");
     const r = await apiFetch(`/merchants/me/promos/${promo.id}`, {
       method: "PATCH",
@@ -152,7 +165,7 @@ export default function MerchantPromo() {
   }
 
   async function remove(promo) {
-    if (busy) return;
+    if (busy || suspended) return;
     setBusy(`delete-${promo.id}`); setMsg(""); setError("");
     const r = await apiFetch(`/merchants/me/promos/${promo.id}`, { method: "DELETE" });
     setBusy("");
@@ -182,6 +195,7 @@ export default function MerchantPromo() {
             <OutletPicker tm={tm} merchants={state.merchants} merchant={m} />
             <MerchantNav tm={tm} merchantId={m.id} merchant={m} active="promo" />
             <Msg msg={msg} error={error} />
+            {suspended && <p className="mrc-msg mrc-msg-err">{tm("mrc.common.suspendedNote")}</p>}
             {!canManage && <p className="mrc-msg mrc-msg-err">{tm("mrc.role.forbidden")}</p>}
 
             {canManage && (
@@ -191,43 +205,43 @@ export default function MerchantPromo() {
                     {tm(editingId ? "mrc.promo.editTitle" : "mrc.promo.createTitle")}
                     {m.nama ? ` · ${m.nama}` : ""}
                   </h2>
-                  <div className="field"><label>{tm("mrc.promo.name")}</label>
-                    <input value={form.nama} maxLength={120}
+                  <div className="field"><label htmlFor="mrc-promo-nama">{tm("mrc.promo.name")}</label>
+                    <input id="mrc-promo-nama" disabled={suspended} value={form.nama} maxLength={120}
                       onChange={(e) => set("nama", e.target.value)}
                       placeholder={tm("mrc.promo.namePh")} /></div>
-                  <div className="field"><label>{tm("mrc.promo.percent")}</label>
-                    <input value={form.persen_diskon} type="number" min="1" max="90" step="1"
+                  <div className="field"><label htmlFor="mrc-promo-persen_diskon">{tm("mrc.promo.percent")}</label>
+                    <input id="mrc-promo-persen_diskon" disabled={suspended} value={form.persen_diskon} type="number" min="1" max="90" step="1"
                       inputMode="numeric"
                       onChange={(e) => set("persen_diskon", e.target.value)} />
                     <small style={{ color: "#5b6b8c" }}>{tm("mrc.promo.percentHint")}</small></div>
-                  <div className="field"><label>{tm("mrc.promo.minSpend")}</label>
-                    <input value={form.min_belanja} type="number" min="0" step="1"
+                  <div className="field"><label htmlFor="mrc-promo-min_belanja">{tm("mrc.promo.minSpend")}</label>
+                    <input id="mrc-promo-min_belanja" disabled={suspended} value={form.min_belanja} type="number" min="0" step="1"
                       inputMode="numeric"
                       onChange={(e) => set("min_belanja", e.target.value)} />
                     <small style={{ color: "#5b6b8c" }}>{tm("mrc.promo.minSpendHint")}</small></div>
-                  <div className="field"><label>{tm("mrc.promo.maxDiscount")}</label>
-                    <input value={form.maks_diskon} type="number" min="1" step="1"
+                  <div className="field"><label htmlFor="mrc-promo-maks_diskon">{tm("mrc.promo.maxDiscount")}</label>
+                    <input id="mrc-promo-maks_diskon" disabled={suspended} value={form.maks_diskon} type="number" min="1" step="1"
                       inputMode="numeric"
                       onChange={(e) => set("maks_diskon", e.target.value)} />
                     <small style={{ color: "#5b6b8c" }}>{tm("mrc.promo.maxDiscountHint")}</small></div>
-                  <div className="field"><label>{tm("mrc.promo.startsAt")}</label>
-                    <input value={form.mulai_at} type="datetime-local" style={inputStyle}
+                  <div className="field"><label htmlFor="mrc-promo-mulai_at">{tm("mrc.promo.startsAt")}</label>
+                    <input id="mrc-promo-mulai_at" disabled={suspended} value={form.mulai_at} type="datetime-local" style={inputStyle}
                       onChange={(e) => set("mulai_at", e.target.value)} /></div>
-                  <div className="field"><label>{tm("mrc.promo.endsAt")}</label>
-                    <input value={form.selesai_at} type="datetime-local" style={inputStyle}
+                  <div className="field"><label htmlFor="mrc-promo-selesai_at">{tm("mrc.promo.endsAt")}</label>
+                    <input id="mrc-promo-selesai_at" disabled={suspended} value={form.selesai_at} type="datetime-local" style={inputStyle}
                       onChange={(e) => set("selesai_at", e.target.value)} />
                     <small style={{ color: "#5b6b8c" }}>{tm("mrc.promo.periodHint")}</small></div>
-                  <div className="field"><label>{tm("mrc.promo.quota")}</label>
-                    <input value={form.kuota} type="number" min="1" step="1"
+                  <div className="field"><label htmlFor="mrc-promo-kuota">{tm("mrc.promo.quota")}</label>
+                    <input id="mrc-promo-kuota" disabled={suspended} value={form.kuota} type="number" min="1" step="1"
                       inputMode="numeric"
                       onChange={(e) => set("kuota", e.target.value)} />
                     <small style={{ color: "#5b6b8c" }}>{tm("mrc.promo.quotaHint")}</small></div>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "0.5rem 0 0.9rem" }}>
                     <span style={{ fontWeight: 700 }}>{tm("mrc.promo.active")}</span>
-                    <Switch checked={form.aktif} label={tm("mrc.promo.active")}
+                    <Switch checked={form.aktif} disabled={suspended} label={tm("mrc.promo.active")}
                       onChange={(v) => set("aktif", v)} />
                   </div>
-                  <button type="submit" className="btn" disabled={busy === "save"} style={{ width: "100%" }}>
+                  <button type="submit" className="btn" disabled={suspended || busy === "save"} style={{ width: "100%" }}>
                     {busy === "save"
                       ? tm("mrc.common.saving")
                       : tm(editingId ? "mrc.promo.save" : "mrc.promo.create")}
@@ -244,8 +258,12 @@ export default function MerchantPromo() {
                   <h2 style={{ fontSize: "1.05rem", fontWeight: 800, margin: "0 0 0.5rem" }}>
                     {tm("mrc.promo.listTitle")}
                   </h2>
-                  {promos === null && <p style={{ margin: 0 }}>{tm("mrc.common.loading")}</p>}
-                  {promos !== null && promos.length === 0 && (
+                  {loadError ? (
+                    <MerchantLoadError tm={tm} text={loadError} onRetry={load} />
+                  ) : promos === null ? (
+                    <p style={{ margin: 0 }}>{tm("mrc.common.loading")}</p>
+                  ) : null}
+                  {!loadError && promos !== null && promos.length === 0 && (
                     <p style={{ margin: 0, color: "#5b6b8c" }}>{tm("mrc.promo.empty")}</p>
                   )}
                   {(promos || []).map((promo) => (
@@ -257,7 +275,7 @@ export default function MerchantPromo() {
                         </span>
                         <Switch
                           checked={promo.aktif === true}
-                          disabled={!!busy}
+                          disabled={suspended || !!busy}
                           label={`${tm("mrc.promo.active")} ${promo.nama}`}
                           onChange={(v) => toggleActive(promo, v)}
                         />
@@ -285,11 +303,11 @@ export default function MerchantPromo() {
                             })}
                       </p>
                       <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.55rem" }}>
-                        <button type="button" className="btn btn-ghost" disabled={!!busy}
+                        <button type="button" className="btn btn-ghost" disabled={suspended || !!busy}
                           style={{ padding: "0.4rem 0.9rem" }} onClick={() => startEdit(promo)}>
                           {tm("mrc.promo.edit")}
                         </button>
-                        <button type="button" className="btn btn-ghost" disabled={!!busy}
+                        <button type="button" className="btn btn-ghost" disabled={suspended || !!busy}
                           style={{ padding: "0.4rem 0.9rem" }} onClick={() => setConfirmDelete(promo)}>
                           {tm("mrc.promo.delete")}
                         </button>
@@ -300,7 +318,7 @@ export default function MerchantPromo() {
                             {tm("mrc.promo.deleteConfirm", { name: promo.nama })}
                           </p>
                           <div style={{ display: "flex", gap: "0.5rem" }}>
-                            <button type="button" className="btn" disabled={!!busy}
+                            <button type="button" className="btn" disabled={suspended || !!busy}
                               style={{ padding: "0.45rem 1rem" }} onClick={() => remove(promo)}>
                               {busy === `delete-${promo.id}` ? tm("mrc.common.saving") : tm("mrc.promo.deleteYes")}
                             </button>

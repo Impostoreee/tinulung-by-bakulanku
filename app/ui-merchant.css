@@ -169,3 +169,10 @@
 .mrc-upload-disabled{opacity:.5;pointer-events:none}
 .mrc-photo-preview{display:block;width:100%;max-height:240px;object-fit:cover;border-radius:16px;margin-bottom:10px}
 .mrc-respond-later{background:#EEF4FF;color:#274BA7;border-radius:12px;padding:9px 12px;font-weight:700;margin:10px 0 0}
+/* Perbaikan bug sisa C (12 Des 2026): pesan error per field +
+   penanda aria-invalid, error muat dengan tombol coba lagi. */
+.mrc-app .field [aria-invalid="true"]{border-color:#D92D20}
+.mrc-field-error{display:block;color:#D92D20;font-weight:600;margin-top:5px}
+.mrc-load-error{background:#FFF1F0;border:1px solid #FECDCA;color:#D92D20;border-radius:14px;padding:12px 14px;font-size:13.5px;line-height:1.55;margin:0 0 12px}
+.mrc-load-error p{margin:0 0 10px}
+.mrc-load-error .btn{width:auto;padding:10px 22px;font-size:14.5px}

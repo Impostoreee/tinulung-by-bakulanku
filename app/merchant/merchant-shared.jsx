@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { apiFetch } from "../lib/tinulung-api";
 import {
-  actionablePendingCount, createLoadSeq, createSyncGuard,
+  actionablePendingCount, createLoadSeq, createSyncGuard, MERCHANT_BANKS,
 } from "../lib/tinulung-merchant-ui-logic";
 import { useLanguage } from "../components/LanguageProvider";
 import { merchantDict } from "../lib/i18n/merchant";
@@ -513,6 +513,88 @@ export function MerchantPushSettings({ tm }) {
       )}
       {busy && <p style={{ margin: "0.5rem 0 0", color: "#5b6b8c" }}>{tm("mrc.push.busy")}</p>}
       {msg && <p style={{ margin: "0.5rem 0 0", fontWeight: 600 }}>{msg}</p>}
+    </div>
+  );
+}
+
+// Pesan error satu field (bug sisa C): ditautkan ke input lewat
+// aria-describedby + aria-invalid di pemanggil, bukan hanya pesan
+// umum di atas form.
+export function FieldError({ id, error }) {
+  if (!error) return null;
+  return (
+    <small id={id} className="mrc-field-error" role="alert">
+      {error}
+    </small>
+  );
+}
+
+// Pilihan bank umum Indonesia + "Lainnya" ketik sendiri (bug sisa
+// C). Nilai yang keluar tetap nama bank teks (kontrak server tidak
+// berubah); nama lama di luar daftar tampil sebagai Lainnya dengan
+// teksnya utuh. error = pesan field (aria-invalid + describedby).
+export function BankSelect({ tm, id, value, onChange, disabled, error }) {
+  const known = MERCHANT_BANKS.includes(value);
+  const [otherMode, setOtherMode] = useState(!!value && !known);
+  useEffect(() => {
+    if (value && !MERCHANT_BANKS.includes(value)) setOtherMode(true);
+    else if (value) setOtherMode(false);
+  }, [value]);
+  const selectValue = known ? value : otherMode ? "__other__" : "";
+  const errId = error ? `${id}-error` : undefined;
+  return (
+    <>
+      <select
+        id={id}
+        value={selectValue}
+        disabled={disabled}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={errId}
+        onChange={(e) => {
+          const v = e.target.value;
+          if (v === "__other__") {
+            setOtherMode(true);
+            onChange("");
+          } else {
+            setOtherMode(false);
+            onChange(v);
+          }
+        }}
+      >
+        <option value="">{tm("mrc.bugC.bankChoose")}</option>
+        {MERCHANT_BANKS.map((bank) => (
+          <option key={bank} value={bank}>{bank}</option>
+        ))}
+        <option value="__other__">{tm("mrc.bugC.bankOther")}</option>
+      </select>
+      {otherMode && (
+        <input
+          id={`${id}-other`}
+          value={known ? "" : value || ""}
+          disabled={disabled}
+          aria-label={tm("mrc.bugC.bankOther")}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={errId}
+          placeholder={tm("mrc.bugC.bankOtherPh")}
+          style={{ marginTop: "0.5rem" }}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
+      <FieldError id={errId} error={error} />
+    </>
+  );
+}
+
+// Error gagal muat yang jujur (bug sisa C): label sesuai konteks +
+// tombol Coba lagi; daftar kosong "Belum ada…" tidak ditampilkan
+// bersamaan karena pemanggil hanya merender ini saat muat gagal.
+export function MerchantLoadError({ tm, text, onRetry, busy }) {
+  return (
+    <div className="mrc-load-error" role="alert">
+      <p>{text}</p>
+      <button type="button" className="btn" disabled={busy} onClick={onRetry}>
+        {tm("mrc.bugC.retry")}
+      </button>
     </div>
   );
 }

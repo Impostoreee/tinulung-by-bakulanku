@@ -6,6 +6,7 @@
 //        seketika: akses dicek ke tabel pada setiap request, jadi
 //        request berikutnya staf itu langsung ditolak.
 //        Respons { revoked: true, staff }.
+// Outlet SUSPENDED ditolak 403 (hanya lihat, bug sisa C).
 // Anti-IDOR: baris staf outlet yang bukan milik sesi -> 404 (sama
 // seperti tidak ada); sudah dicabut -> 404.
 import { ok, fail, readJson, dbErrorResponse } from "../../../../../../lib/tinulung-helpers.js";
@@ -49,6 +50,11 @@ export async function PATCH(request, context) {
     if (!row) {
       return fail(serverErr(lang, "srv.merchant.staff_not_found"), 404, "NOT_FOUND");
     }
+    // Outlet SUSPENDED hanya lihat (bug sisa C) — dicek SESUDAH
+    // kepemilikan supaya bukan-pemilik tetap 404 (anti-IDOR).
+    if (row.merchant_status === "SUSPENDED") {
+      return fail(serverErr(lang, "srv.merchant.suspended_locked"), 403, "SUSPENDED");
+    }
     const updated = await updateMerchantStaffRole(row.id, role);
     if (!updated) {
       return fail(serverErr(lang, "srv.merchant.staff_not_found"), 404, "NOT_FOUND");
@@ -75,6 +81,9 @@ export async function DELETE(request, context) {
     const row = await ownedActiveStaff(auth, id);
     if (!row) {
       return fail(serverErr(lang, "srv.merchant.staff_not_found"), 404, "NOT_FOUND");
+    }
+    if (row.merchant_status === "SUSPENDED") {
+      return fail(serverErr(lang, "srv.merchant.suspended_locked"), 403, "SUSPENDED");
     }
     const revoked = await revokeMerchantStaffAccess(row.id, auth.user.id);
     if (!revoked) {

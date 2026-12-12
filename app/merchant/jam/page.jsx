@@ -19,6 +19,10 @@ export default function MerchantJam() {
   const state = useMerchant();
   const m = state.merchant;
   const suspended = isSuspended(m);
+  const canManage = m ? roleAtLeast(m, "MANAGER") : false;
+  // Bug sisa C: STAFF (!canManage) hanya lihat — input jam disabled,
+  // sama seperti SUSPENDED.
+  const readOnly = suspended || !canManage;
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
@@ -50,7 +54,7 @@ export default function MerchantJam() {
 
   async function submit(e) {
     e.preventDefault();
-    if (!m || !days || busy || !daysReady) return;
+    if (!m || !days || busy || !daysReady || readOnly) return;
     for (const d of DAYS) {
       const v = days[d];
       if (v && (!v.buka || !v.tutup)) {
@@ -84,7 +88,7 @@ export default function MerchantJam() {
             <OutletPicker tm={tm} merchants={state.merchants} merchant={m} />
             <MerchantNav tm={tm} merchantId={m.id} merchant={m} active="jam" />
             {suspended && <p className="mrc-msg mrc-msg-err">{tm("mrc.common.suspendedNote")}</p>}
-            {!roleAtLeast(m, "MANAGER") && (
+            {!canManage && (
               <p className="mrc-msg mrc-msg-err">{tm("mrc.role.forbidden")}</p>
             )}
             <Msg msg={msg} error={error} />
@@ -100,7 +104,7 @@ export default function MerchantJam() {
                       <span style={{ fontWeight: 800 }}>{tm(`mrc.hours.day.${d}`)}</span>
                       <label style={{ display: "flex", alignItems: "center", gap: "0.45rem", fontWeight: 600 }}>
                         <input
-                          type="checkbox" checked={libur} disabled={suspended}
+                          type="checkbox" checked={libur} disabled={readOnly}
                           onChange={(e) => setDay(d, e.target.checked ? null : { ...DEFAULT_DAY })}
                           style={{ width: 20, height: 20, accentColor: "#274BA7" }}
                         />
@@ -111,13 +115,13 @@ export default function MerchantJam() {
                       <>
                         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem", marginTop: "0.5rem" }}>
                           <div className="field" style={{ marginBottom: 0 }}>
-                            <label>{tm("mrc.hours.open")}</label>
-                            <input type="time" value={v.buka} disabled={suspended}
+                            <label htmlFor={`mrc-jam-${d}-buka`}>{tm("mrc.hours.open")}</label>
+                            <input id={`mrc-jam-${d}-buka`} type="time" value={v.buka} disabled={readOnly}
                               onChange={(e) => setDay(d, { ...v, buka: e.target.value })} />
                           </div>
                           <div className="field" style={{ marginBottom: 0 }}>
-                            <label>{tm("mrc.hours.close")}</label>
-                            <input type="time" value={v.tutup} disabled={suspended}
+                            <label htmlFor={`mrc-jam-${d}-tutup`}>{tm("mrc.hours.close")}</label>
+                            <input id={`mrc-jam-${d}-tutup`} type="time" value={v.tutup} disabled={readOnly}
                               onChange={(e) => setDay(d, { ...v, tutup: e.target.value })} />
                           </div>
                         </div>
@@ -134,13 +138,13 @@ export default function MerchantJam() {
               })}
               <p style={{ margin: "0.9rem 0" }}>
                 <button
-                  type="button" className="btn btn-ghost" disabled={suspended}
+                  type="button" className="btn btn-ghost" disabled={readOnly}
                   onClick={() => setDays(Object.fromEntries(DAYS.map((d) => [d, days["1"] ? { ...days["1"] } : null])))}
                 >
                   {tm("mrc.hours.copyMonday")}
                 </button>
               </p>
-              <button type="submit" className="btn" disabled={suspended || busy || !roleAtLeast(m, "MANAGER")} style={{ width: "100%" }}>
+              <button type="submit" className="btn" disabled={readOnly || busy} style={{ width: "100%" }}>
                 {busy ? tm("mrc.common.saving") : tm("mrc.common.save")}
               </button>
             </form>
