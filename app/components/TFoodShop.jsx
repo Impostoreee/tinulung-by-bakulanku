@@ -31,6 +31,7 @@ import { idempotencyKeyForIntent } from "../lib/tinulung-order-guard";
 import { fetchFareQuotes, quoteKey } from "../lib/fare-quote-client";
 import { routeVia, geocodeAddress, locateMe, distanceMeters } from "../lib/tomtom";
 import { fetchSavedPlaces } from "./savedPlaces";
+import SearchingDriverScreen from "./SearchingDriverScreen";
 import { useLanguage } from "./LanguageProvider";
 import { tfoodShopDict } from "../lib/i18n/tfood-shop";
 import "../ui-tfood-shop.css";
@@ -270,6 +271,26 @@ export function TFoodShop({ merchantId }) {
     updateCart({ ...cart, items });
   };
 
+  if (searchingOrder) {
+    return (
+      <SearchingDriverScreen
+        orderId={searchingOrder.id}
+        pickup={merchantLat != null && merchantLng != null
+          ? { label: merchant?.nama || merchant?.alamat || "", lat: merchantLat, lng: merchantLng }
+          : dest}
+        destination={dest}
+        chipLabel={merchant?.nama ? `T-Food \u00b7 ${merchant.nama}` : "T-Food"}
+        vehicleKind="food"
+        paymentLabel={pay}
+        total={searchingOrder.total}
+        appFee={APP_FEE}
+        merchantStage
+        onAssigned={(o) => { window.location.href = `/dashboard/aktivitas?order=${encodeURIComponent(o.id)}`; }}
+        onGoHome={() => { window.location.href = "/beranda"; }}
+      />
+    );
+  }
+
   if (authed !== true || status === "loading" || !cart) {
     return <main className="tfs-page"><p className="tfs-loading" role="status">{tt("tfoodshop.loading")}</p></main>;
   }
@@ -495,6 +516,7 @@ export function TFoodCart({ merchantId }) {
   const [destReady, setDestReady] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pay, setPay] = useState("Tunai");
+  const [searchingOrder, setSearchingOrder] = useState(null);
   const [promoId, setPromoId] = useState(null);
   const [err, setErr] = useState("");
   const [needsLogin, setNeedsLogin] = useState(false);
@@ -828,7 +850,9 @@ export function TFoodCart({ merchantId }) {
     // dispatch (tahap merchant dulu) — langsung ke Aktivitas.
     setCreated(true);
     try { sessionStorage.removeItem(CART_KEY); } catch { /* abaikan */ }
-    window.location.href = "/dashboard/aktivitas";
+    // Sesudah order: tetap di peta (tahap warung -> cari driver)
+    // pola video Andrea 20:05 WIB — BUKAN ke Aktivitas.
+    setSearchingOrder({ id: res.data.order.id, total: res.data.order.total_fare ?? grandTotal });
   }
 
   if (authed !== true || status === "loading" || cart === null || !destReady) {

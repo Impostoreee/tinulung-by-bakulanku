@@ -16,6 +16,7 @@ import { useLanguage } from "./LanguageProvider";
 import OrderMapPanel from "./OrderMapPanel";
 import AddressInput from "./AddressInput";
 import ScheduleSheet from "./ScheduleSheet";
+import SearchingDriverScreen from "./SearchingDriverScreen";
 import ServiceIcon, { PastelServiceIcon } from "./ServiceIcon";
 
 // Katalog publik tanpa rumus tarif (temuan audit 8): konstanta
@@ -594,6 +595,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   const idemRef = useRef(null);
   const submitLockRef = useRef(false);
   const [createdOrder, setCreatedOrder] = useState(null);
+  const [searchingOrder, setSearchingOrder] = useState(null); // layar mencari driver pola video
   const [retryingDispatch, setRetryingDispatch] = useState(false);
   // Alamat tersimpan untuk saran langkah 1 (hanya bila ada sesi).
   const [savedPlaces, setSavedPlaces] = useState([]);
@@ -1613,7 +1615,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     // Aktivitas seperti order biasa; tahap warung tampil di sana.
     if (svcId === "tfood") {
       finish();
-      window.location.href = "/dashboard/aktivitas";
+      setSearchingOrder({ id: orderId, merchantStage: true, total: res.data?.order?.total_fare ?? null });
       return;
     }
     // Order biasa: cari driver, lalu arahkan ke layar tunggu SEARCHING.
@@ -1631,7 +1633,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
       setErr(`${friendlyError(disp, t)}${t("order.dispatchFailedSuffix")}`);
       return;
     }
-    window.location.href = "/dashboard/aktivitas";
+    setSearchingOrder({ id: orderId, merchantStage: false, total: res.data?.order?.total_fare ?? null });
   }
 
   // Coba dispatch lagi untuk order yang SUDAH tercipta (panel
@@ -1648,7 +1650,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
       setErr(`${friendlyError(disp, t)}${t("order.dispatchFailedSuffix")}`);
       return;
     }
-    window.location.href = "/dashboard/aktivitas";
+    setSearchingOrder({ id: createdOrder.id, merchantStage: false, total: createdOrder.total ?? null });
   }
 
   // ---- Navigasi langkah ----
@@ -1811,6 +1813,25 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           </button>
         </div>
       </div>
+    );
+  }
+
+  if (searchingOrder) {
+    return (
+      <SearchingDriverScreen
+        orderId={searchingOrder.id}
+        pickup={pickupPlace ? { label: pickupPlace.label || pickup, lat: pickupPlace.lat, lng: pickupPlace.lon } : null}
+        destination={destPlace ? { label: destPlace.label || dest, lat: destPlace.lat, lng: destPlace.lon } : null}
+        chipLabel={`${svc.name} \u00b7 ${svc.variant}`}
+        vehicleKind={svcId === "tfood" ? "food" : svc.kind === "Delivery" || svc.kind === "Belanja" ? "package" : svcId === "hemat" || svcId === "xl" ? "car" : "motor"}
+        paymentLabel={pay}
+        total={searchingOrder.total ?? bookTotal}
+        discount={promoDiscount}
+        appFee={APP_FEE}
+        merchantStage={searchingOrder.merchantStage}
+        onAssigned={(o) => { window.location.href = `/dashboard/aktivitas?order=${encodeURIComponent(o.id)}`; }}
+        onGoHome={() => { window.location.href = "/beranda"; }}
+      />
     );
   }
 

@@ -17,6 +17,7 @@ import TDelivereHome from "./TDelivereHome";
 import TDelivereLocation from "./TDelivereLocation";
 import TDelivereDetail from "./TDelivereDetail";
 import TDelivereSummary from "./TDelivereSummary";
+import SearchingDriverScreen from "./SearchingDriverScreen";
 import {
   TDV_SERVICES,
   eligibleServices,
@@ -53,7 +54,8 @@ export default function TDelivereApp() {
   const svcParam = searchParams.get("svc");
 
   const [authed, setAuthed] = useState(null);
-  const [screen, setScreen] = useState("home"); // home|pickup|destination|stop|detail|summary
+  const [screen, setScreen] = useState("home");
+  const [searching, setSearching] = useState(null); // home|pickup|destination|stop|detail|summary
   const [pickup, setPickup] = useState(null);
   const [destination, setDestination] = useState(null);
   const [stops, setStops] = useState([]);
@@ -444,11 +446,10 @@ export default function TDelivereApp() {
       if (!orderId) throw new Error("no-order");
       setCreatedOrderId(orderId);
       clearDraft();
-      if (result.dispatchError) {
-        setSubmitError(t("tdvapp.dispatchFailed"));
-        return;
-      }
-      window.location.href = "/dashboard/aktivitas";
+      // Sesudah order: tetap di peta mencari driver pola video
+      // (Andrea 20:05 WIB) — BUKAN diarahkan ke Aktivitas.
+      setSearching({ orderId, dispatchFailed: Boolean(result.dispatchError) });
+      setScreen("searching");
     } catch (err) {
       setSubmitError(err?.message && err.message !== "no-order" ? err.message : t("tdvapp.orderFailed"));
     } finally {
@@ -466,6 +467,30 @@ export default function TDelivereApp() {
   const voucherInfo = appliedPromo && promoApplies
     ? { label: lang === "en" ? appliedPromo.title_en || appliedPromo.title : appliedPromo.title, sub: `-${discount.toLocaleString("id-ID")}` }
     : null;
+
+  if (screen === "searching" && searching) {
+    const svc = TDV_SERVICES.find((x) => x.id === selectedService);
+    return (
+      <SearchingDriverScreen
+        orderId={searching.orderId}
+        pickup={pickup}
+        destination={destination}
+        chipLabel={svc ? `T-Delivere \u00b7 ${svc.name || svc.variant || ""}` : "T-Delivere"}
+        vehicleKind="package"
+        paymentLabel={paymentMethod}
+        total={total}
+        discount={discount}
+        appFee={APP_FEE}
+        dispatchFailed={searching.dispatchFailed}
+        onRetryDispatch={async () => {
+          const r = await apiFetch("/dispatch", { method: "POST", headers: customerHeaders(), body: { order_id: searching.orderId } }).catch(() => null);
+          if (r?.ok) setSearching((prev) => ({ ...prev, dispatchFailed: false }));
+        }}
+        onAssigned={(o) => router.push(`/dashboard/aktivitas?order=${encodeURIComponent(o.id)}`)}
+        onGoHome={() => router.push("/beranda")}
+      />
+    );
+  }
 
   return (
     <div className="tdv-app">

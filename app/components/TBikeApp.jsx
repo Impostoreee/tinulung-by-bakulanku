@@ -22,6 +22,7 @@ import {
 import { PROMOS, findPromo, promoAppliesToService, promoMeetsMinOrder, calculateDiscount } from "../lib/promos";
 import { fetchSavedPlaces } from "./savedPlaces";
 import TomTomMap from "./TomTomMap";
+import SearchingDriverScreen from "./SearchingDriverScreen";
 import {
   TBK_SERVICES, findTbkService, servicesForTab, fetchTbkQuotes,
   submitTbkOrder, loadTbkRecentPlaces, saveTbkRecentPlace,
@@ -170,6 +171,7 @@ export default function TBikeApp() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [createdOrderId, setCreatedOrderId] = useState(null);
+  const [searching, setSearching] = useState(null); // {orderId, dispatchFailed}
   const [tabSkeleton, setTabSkeleton] = useState(false);
   const [refitNonce, setRefitNonce] = useState(0);
   const [focusPoint, setFocusPoint] = useState(null);
@@ -573,12 +575,15 @@ export default function TBikeApp() {
       const orderId = result?.order?.id;
       if (!orderId) throw new Error("no-order");
       setCreatedOrderId(orderId);
-      if (result.dispatchError) {
-        setSubmitError(tt("tbk.dispatchFailed"));
+      if (result.scheduled) {
+        showNotice(tt("tbk.scheduledDone"));
+        router.push("/dashboard/aktivitas");
         return;
       }
-      if (result.scheduled) showNotice(tt("tbk.scheduledDone"));
-      router.push("/dashboard/aktivitas");
+      // Sesudah order: tetap di peta mencari driver pola video
+      // (Andrea 20:05 WIB) — BUKAN diarahkan ke Aktivitas.
+      setSearching({ orderId, dispatchFailed: Boolean(result.dispatchError) });
+      setScreen("searching");
     } catch (err) {
       setSubmitError(err?.message && err.message !== "no-order" ? err.message : tt("tbk.orderFailed"));
     } finally {
@@ -689,6 +694,31 @@ export default function TBikeApp() {
           onRetry={loadRouteAndQuotes}
           onSubmit={onSubmit}
           onViewActivity={() => router.push("/dashboard/aktivitas")}
+        />
+      )}
+
+      {screen === "searching" && searching && (
+        <SearchingDriverScreen
+          orderId={searching.orderId}
+          pickup={pickup}
+          destination={destination}
+          chipLabel={tab === "car"
+            ? (selectedService === "xl" ? lang === "en" ? "T-Car XL \u00b7 6 passengers" : "T-Car XL \u00b7 6 penumpang" : lang === "en" ? "T-Car \u00b7 4 passengers" : "T-Car \u00b7 4 penumpang")
+            : (selectedService === "bike_comfort" ? "T-Bike Comfort" : "T-Bike")}
+          vehicleKind={tab === "car" ? "car" : "motor"}
+          paymentLabel={paymentMethod}
+          total={total}
+          discount={discount}
+          appFee={APP_FEE}
+          points={pointsEarn}
+          dark={dark}
+          dispatchFailed={searching.dispatchFailed}
+          onRetryDispatch={async () => {
+            const r = await apiFetch("/dispatch", { method: "POST", headers: customerHeaders(), body: { order_id: searching.orderId } }).catch(() => null);
+            if (r?.ok) setSearching((prev) => ({ ...prev, dispatchFailed: false }));
+          }}
+          onAssigned={(o) => router.push(`/dashboard/aktivitas?order=${encodeURIComponent(o.id)}`)}
+          onGoHome={() => router.push("/beranda")}
         />
       )}
 
