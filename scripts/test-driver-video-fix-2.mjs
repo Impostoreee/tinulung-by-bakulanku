@@ -27,7 +27,7 @@ const usable = usableDriverSnapshot(snap, "d1", 2000);
 assert.equal(usable.earnings.earned_today, 5);
 assert.equal(usable.trips.length, 1);
 assert.deepEqual(usable.chats, []);
-// 6 bubble tanpa transform, teks ber-key
+// 6 bubble tanpa transform, teks tanpa remount (putaran 4)
 assert.match(css, /\.drv2-bubble \{ left: 0; right: 0;/);
-assert.match(dash, /<span key=\{bubble\.text\}>/);
+assert.match(dash, /<span>\{bubble\.text\}<\/span>/);
 console.log("test-driver-video-fix-2: SEMUA LULUS");
