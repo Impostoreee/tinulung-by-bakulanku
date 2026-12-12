@@ -75,6 +75,8 @@ function Icon({ name, size = 20 }) {
     note: <path fill="currentColor" stroke="none" transform="translate(-1.5 -1) scale(.96)" d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 5v2h8V8Zm0 4v2h6v-2Zm11 5.5a3.5 3.5 0 1 1-3.5 3.5A3.5 3.5 0 0 1 18 17.5Zm.7 1.8h-1.4v-1.4h-1.4v1.4h-1.4v1.4h1.4v1.4h1.4v-1.4h1.4Z" />,
     bookmark: <path fill="currentColor" stroke="none" d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.2L5 21V4a1 1 0 0 1 1-1Z" />,
     person: <g fill="currentColor" stroke="none"><circle cx="12" cy="8" r="4.2" /><path d="M3.5 21c.8-4.2 4.2-6.5 8.5-6.5s7.7 2.3 8.5 6.5Z" /></g>,
+    people: <g fill="currentColor" stroke="none"><circle cx="9" cy="8.5" r="3.6" /><path d="M1.8 20c.7-3.6 3.6-5.6 7.2-5.6s6.5 2 7.2 5.6Z" /><circle cx="17.2" cy="9.5" r="3" /><path d="M16.4 14.7c2.9.3 5 2.1 5.6 5.3h-4.6c-.2-2.1-.6-3.9-1-5.3Z" /></g>,
+    chevronUp: <path d="m5 15 7-7 7 7" />,
     doc: <path fill="currentColor" stroke="none" d="M4 3h13l4 4v14H4Zm2 4v2h9V7Zm0 4v2h12v-2Zm0 4v2h8v-2Z" />,
     arrowRight: <path d="M4 12h15m-6-7 7 7-7 7" />,
   };
@@ -678,6 +680,7 @@ export default function TBikeApp() {
           onAddStop={() => { if (stops.length < MAX_STOPS) { setSearchMode("stop"); setScreen("search"); } }}
           onRemoveStop={(i) => setStops((prev) => prev.filter((_, j) => j !== i))}
           onSplit={() => setSheet("split")}
+          onTripType={() => setSheet("triptype")}
           onTarget={onTarget}
           onPayment={() => setSheet("payment")}
           onVoucher={openVoucher}
@@ -725,6 +728,9 @@ export default function TBikeApp() {
           onSet={(d) => { setScheduledAt(d); setSheet(null); }}
           onRemove={() => { setScheduledAt(null); setSheet(null); }}
         />
+      )}
+      {sheet === "triptype" && (
+        <TripTypeSheet tt={tt} onClose={() => setSheet(null)} />
       )}
       {sheet === "split" && (
         <div className="tbk-scrim" onClick={() => setSheet(null)}>
@@ -1208,7 +1214,7 @@ function ServiceScreen(props) {
     selectedService, onSelectService, onSwitchTab, tabSkeleton, priceFor,
     total, discount, pointsEarn, paymentMethod, walletBalance, voucherPillLabel, promoApplied, scheduledAt,
     submitting, submitError, createdOrderId, tooFar, refitNonce, focusPoint,
-    onBack, onEditPickup, onEditDest, onAddStop, onRemoveStop, onSplit, onTarget,
+    onBack, onEditPickup, onEditDest, onAddStop, onRemoveStop, onSplit, onTripType, onTarget,
     onPayment, onVoucher, onSchedule, onRemoveSchedule, onMore, onRetry, onSubmit, onViewActivity,
   } = props;
 
@@ -1217,6 +1223,8 @@ function ServiceScreen(props) {
   const card1Ref = useRef(null);
   const card2Ref = useRef(null);
   const tabsRef = useRef(null);
+  const dragRef = useRef(null);
+  const scrollRef = useRef(null);
   const tariffRef = useRef(null);
   const chipsRef = useRef(null);
   const dimRef = useRef(null);
@@ -1224,6 +1232,7 @@ function ServiceScreen(props) {
   const measuredRef = useRef(null);
   const [midVisibleH, setMidVisibleH] = useState(330);
   const [sheetTop, setSheetTop] = useState(190);
+  const [contentH, setContentH] = useState(null);
   const [footerH, setFooterH] = useState(142);
   const [vh, setVh] = useState(844);
   useEffect(() => {
@@ -1272,9 +1281,33 @@ function ServiceScreen(props) {
     return () => ro.disconnect();
   }, [scheduledAt, submitError]);
 
+  // Tinggi isi nyata sheet (handle+tab+kartu+catatan tarif).
+  // Sheet TIDAK boleh setinggi ruang alamat->footer: di layar
+  // tinggi isi lebih pendek dari ruangnya dan sisa ruang harus
+  // tetap peta terlihat, bukan putih kosong (laporan Andrea
+  // 12 Des 18:04 WIB). Diukur dari anak-anak scroll karena
+  // scrollHeight ikut tinggi sheet yang sedang terpasang.
+  useLayoutEffect(() => {
+    const drag = dragRef.current;
+    const tabs = tabsRef.current;
+    const scroll = scrollRef.current;
+    const tariff = tariffRef.current;
+    if (!drag || !tabs || !scroll || !tariff) return;
+    const cs = getComputedStyle(scroll);
+    let h = drag.offsetHeight + tabs.offsetHeight + tariff.offsetHeight
+      + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    for (const child of scroll.children) {
+      const ccs = getComputedStyle(child);
+      h += child.offsetHeight + parseFloat(ccs.marginTop) + parseFloat(ccs.marginBottom);
+    }
+    h = Math.ceil(h);
+    setContentH((prev) => (prev != null && Math.abs(prev - h) <= 1 ? prev : h));
+  });
+
   // Geometri sheet persis pratinjau: dasar sheet menempel footer,
-  // tinggi = ruang bawah kartu alamat sampai footer, posisi atas
-  // transform 0, tengah terlihat 38,5% tinggi layar, peek 20,5%.
+  // tinggi = min(tinggi isi nyata, ruang bawah kartu alamat
+  // sampai footer), posisi atas transform 0, tengah CEPAT+HEMAT
+  // utuh + kartu kedua terpotong, peek tab+awal kartu.
   const detents = useCallback(() => {
     const sheet = sheetRef.current;
     if (!sheet) return { full: 0, mid: 200, peek: 380, midVisible: 325 };
@@ -1283,11 +1316,19 @@ function ServiceScreen(props) {
     const fullVisible = sheetH / H;
     const half = Math.min(0.385, Math.max(0.16, fullVisible - 0.07));
     const peekFrac = Math.min(0.205, Math.max(0.10, half - 0.07));
-    const midVisible = half * H;
+    // Tengah: minimal sampai dasar kartu CEPAT/HEMAT + intipan
+    // kartu kedua, walau 38,5% layar lebih pendek dari itu.
+    const card1 = card1Ref.current;
+    const midNeeded = card1 ? card1.offsetTop + card1.offsetHeight + 34 : 0;
+    const midVisible = Math.min(
+      Math.max(120, sheetH - 48),
+      Math.max(half * H, midNeeded),
+    );
+    const peekVisible = Math.max(90, Math.min(midVisible - 70, peekFrac * H));
     return {
       full: 0,
       mid: Math.max(0, sheetH - midVisible),
-      peek: Math.max(0, sheetH - peekFrac * H),
+      peek: Math.max(0, sheetH - peekVisible),
       midVisible,
     };
   }, [footerH]);
@@ -1323,7 +1364,7 @@ function ServiceScreen(props) {
   useEffect(() => {
     const d = detents();
     if (d.midVisible) setMidVisibleH(Math.round(d.midVisible));
-  }, [detents, tab, tabSkeleton, sheetTop]);
+  }, [detents, tab, tabSkeleton, sheetTop, contentH]);
 
   // Posisi awal tengah + sesuaikan saat tab/ukuran berubah (hanya
   // saat menetap, tidak di tengah seretan).
@@ -1331,7 +1372,7 @@ function ServiceScreen(props) {
     if (gestureRef.current?.active) return;
     const d = detents();
     applyPos(d[detentRef.current] ?? d.mid, false);
-  }, [detents, sheetTop, tab, tabSkeleton, applyPos]);
+  }, [detents, sheetTop, tab, tabSkeleton, applyPos, contentH]);
 
   useEffect(() => {
     const sheet = sheetRef.current;
@@ -1453,9 +1494,12 @@ function ServiceScreen(props) {
     })
     : "";
 
-  const sheetH = Math.max(180, vh - footerH - sheetTop);
-  const compactClass = sheetH < 358 ? " tbk-sheet--xxcompact"
-    : sheetH < 395 ? " tbk-sheet--xcompact" : sheetH < 445 ? " tbk-sheet--compact" : "";
+  const sheetAvail = Math.max(180, vh - footerH - sheetTop);
+  // Tinggi sheet = isi nyata, dibatasi ruang tersedia; bila isi
+  // lebih tinggi dari ruang, isi digulir di dalam sheet.
+  const sheetH = contentH ? Math.min(sheetAvail, Math.max(180, contentH)) : sheetAvail;
+  const compactClass = sheetAvail < 358 ? " tbk-sheet--xxcompact"
+    : sheetAvail < 395 ? " tbk-sheet--xcompact" : sheetAvail < 445 ? " tbk-sheet--compact" : "";
   const distChip = route?.distanceKm != null
     ? `${route.distanceKm.toFixed(1).replace(".", ",")} km` : null;
   const saldoInsufficient = walletBalance != null && total != null && walletBalance < total;
@@ -1529,7 +1573,7 @@ function ServiceScreen(props) {
         style={{ bottom: footerH + midVisibleH + 13 }}
       >
         <button type="button" className="tbk-chip-back" onClick={onBack} aria-label={tt("tbk.back")}><Icon name="back" size={21} /></button>
-        <button type="button" className="tbk-trip-chip" onClick={() => onSwitchTab(tab === "bike" ? "car" : "bike")}>
+        <button type="button" className="tbk-trip-chip" onClick={onTripType}>
           <Icon name="sparkle" size={16} /> {tt("tbk.changeTrip")}
         </button>
         <button type="button" className="tbk-chip-back tbk-target-chip" onClick={onTarget} aria-label={tt("tbk.target")}>
@@ -1542,7 +1586,7 @@ function ServiceScreen(props) {
         style={{ bottom: footerH, height: sheetH }} aria-label={tab === "bike" ? "T-Bike" : "T-Car"}
       >
         <div
-          className="tbk-drag-zone" role="button" tabIndex={0}
+          className="tbk-drag-zone" ref={dragRef} role="button" tabIndex={0}
           aria-label={tt("tbk.changeTrip")} onClick={toggleSheet}
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleSheet(); } }}
         >
@@ -1559,7 +1603,7 @@ function ServiceScreen(props) {
           </button>
         </div>
 
-        <div className="tbk-sheet-scroll">
+        <div className="tbk-sheet-scroll" ref={scrollRef}>
           {routeState === "error" && (
             <div className="tbk-route-error">
               <p>{tt("tbk.routeFailed")}</p>
@@ -1796,6 +1840,115 @@ function VoucherPage({ tt, lang, tab, selectedService, entries, promoId, checkin
 }
 
 // ---------- Sheet metode pembayaran ----------
+// ---------- Sheet Pilih tipe perjalanan (chip Ganti tipe trip) ----------
+// Pola foto referensi Andrea 12 Des 18:05 WIB, biru Tinulung.
+// Personal tipe aktif sungguhan; Bisnis/Akun Keluarga belum ada
+// infrastrukturnya -> Aktifkan membuka keterangan jujur di sheet.
+function TripTypeSheet({ tt, onClose }) {
+  const [expanded, setExpanded] = useState(true);
+  const [unavailable, setUnavailable] = useState(false);
+  const sheetRef = useRef(null);
+  const dragRef = useRef(null);
+
+  function onTouchStart(e) {
+    dragRef.current = { y: e.touches[0].clientY, dy: 0 };
+  }
+  function onTouchMove(e) {
+    const g = dragRef.current;
+    if (!g) return;
+    g.dy = Math.max(0, e.touches[0].clientY - g.y);
+    const el = sheetRef.current;
+    if (el) {
+      el.style.animation = "none";
+      el.style.transition = "none";
+      el.style.transform = `translate3d(0, ${g.dy}px, 0)`;
+    }
+  }
+  function onTouchEnd() {
+    const g = dragRef.current;
+    dragRef.current = null;
+    if (!g) return;
+    if (g.dy > 90) { onClose(); return; }
+    const el = sheetRef.current;
+    if (el) {
+      el.style.transition = "transform .22s cubic-bezier(.22,1,.36,1)";
+      el.style.transform = "translate3d(0, 0, 0)";
+    }
+  }
+
+  return (
+    <div className="tbk-scrim" onClick={onClose}>
+      <div
+        className="tbk-sheet tbk-tt-sheet" ref={sheetRef}
+        role="dialog" aria-modal="true" aria-label={tt("tbk.tripTypeTitle")}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div
+          className="tbk-tt-drag"
+          onTouchStart={onTouchStart} onTouchMove={onTouchMove}
+          onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}
+        >
+          <div className="tbk-grab"><div className="tbk-handle" /></div>
+          <h2 className="tbk-tt-title">{tt("tbk.tripTypeTitle")}</h2>
+        </div>
+        <div className="tbk-tt-body">
+          <div className="tbk-tt-card">
+            <button
+              type="button" className="tbk-tt-card-head"
+              aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}
+            >
+              <b>{tt("tbk.myTrips")}</b>
+              <span className={`tbk-tt-chev${expanded ? "" : " down"}`}>
+                <Icon name="chevronUp" size={20} />
+              </span>
+            </button>
+            {expanded && (
+              <>
+                <div className="tbk-tt-row" role="radio" aria-checked="true">
+                  <span className="tbk-tt-ic"><Icon name="person" size={22} /></span>
+                  <span className="tbk-tt-row-txt">{tt("tbk.personalMain")}</span>
+                  <span className="tbk-radio tbk-tt-radio-on" aria-hidden="true" />
+                </div>
+                <div className="tbk-tt-row">
+                  <span className="tbk-tt-ic"><Icon name="briefcase" size={22} /></span>
+                  <span className="tbk-tt-row-txt">{tt("tbk.business")}</span>
+                  <button type="button" className="tbk-tt-activate" onClick={() => setUnavailable(true)}>
+                    {tt("tbk.activate")}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+          <div className="tbk-tt-card">
+            <div className="tbk-tt-family-head">
+              <span className="tbk-tt-ic"><Icon name="people" size={24} /></span>
+              <b>{tt("tbk.familyAccount")}</b>
+              <span className="tbk-tt-new">{tt("tbk.newBadge")}</span>
+            </div>
+            <div className="tbk-tt-family-row">
+              <p>{tt("tbk.familyDesc")}</p>
+              <button type="button" className="tbk-tt-activate" onClick={() => setUnavailable(true)}>
+                {tt("tbk.activate")}
+              </button>
+            </div>
+          </div>
+          {unavailable && (
+            <p className="tbk-tt-unavailable" role="status">{tt("tbk.tripTypeUnavailable")}</p>
+          )}
+        </div>
+        <div className="tbk-tt-actions">
+          <button type="button" className="tbk-tt-btn tbk-tt-btn--ghost" onClick={onClose}>
+            {tt("tbk.cancelShort")}
+          </button>
+          <button type="button" className="tbk-tt-btn" onClick={onClose}>
+            {tt("tbk.saveContinue")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function PaymentSheet({ tt, paymentMethod, primaryPayment, walletBalance, pointsBalance, saldoInsufficient, onClose, onSelect, onMakePrimary, onTopUp }) {
   const [revealed, setRevealed] = useState(null);
   const touchRef = useRef(null);
