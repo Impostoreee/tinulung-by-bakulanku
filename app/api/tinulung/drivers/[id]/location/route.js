@@ -24,6 +24,10 @@ import { getSessionUser } from "../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../lib/tinulung-db.js";
 import { sweepStaleOnlineDrivers } from "../../../../../lib/tinulung-dispatch.js";
 import { gpsFreshness } from "../../../../../lib/tinulung-driver-presence.js";
+import {
+  DRIVER_LOCATION_UPDATE_SQL,
+  driverLocationResponse,
+} from "../../../../../lib/tinulung-driver-location.js";
 import { publishOrderEvent } from "../../../../../lib/tinulung-realtime.js";
 
 export function freshnessOf(lastLocationAt) {
@@ -57,23 +61,9 @@ export async function POST(request, context) {
     : null;
   const isOnline = body.is_online === true;
   try {
-    const { rows } = await query(
-      `UPDATE tinulung_drivers
-          SET last_lat = $1, last_lng = $2, last_location_at = now(),
-              last_bearing = CASE WHEN $3::numeric IS NULL THEN last_bearing ELSE $3::numeric END,
-              is_online = $4,
-              last_idle_at = CASE
-                WHEN $4 = true AND (is_online = false OR last_idle_at IS NULL)
-                     AND NOT EXISTS (
-                       SELECT 1 FROM tinulung_orders o
-                        WHERE o.driver_id = tinulung_drivers.id
-                          AND o.status IN ('ASSIGNED','ARRIVED','IN_TRIP'))
-                THEN now() ELSE last_idle_at END,
-              updated_at = now()
-        WHERE id = $5
-        RETURNING *`,
-      [lat, lng, bearing, isOnline, id],
-    );
+    const { rows } = await query(DRIVER_LOCATION_UPDATE_SQL, [
+      lat, lng, bearing, isOnline, id,
+    ]);
     if (!rows.length) return fail(serverErr(lang, "srv.driver.not_found"), 404, "NOT_FOUND");
     const d = rows[0];
     // Teruskan posisi ke pelanggan order aktif driver ini lewat realtime
@@ -104,16 +94,10 @@ export async function POST(request, context) {
     } catch {
       /* publish realtime gagal -> posisi tetap tersimpan di DB */
     }
-    return ok({
-      driver_id: d.id,
-      is_online: d.is_online,
-      auto_offline: swept.length > 0,
-      last_lat: d.last_lat,
-      last_lng: d.last_lng,
-      last_bearing: d.last_bearing != null ? Number(d.last_bearing) : null,
-      last_location_at: d.last_location_at,
-      ...freshnessOf(d.last_location_at),
-    });
+    // Lokasi baru saja diperbarui segar: auto_offline jujur false
+    // (sweep auto-offline hanya di GET). Dulu di sini tertulis
+    // `swept.length` padahal swept tidak ada di POST -> 500 selalu.
+    return ok(driverLocationResponse(d));
   } catch (err) {
     return dbErrorResponse(err, lang);
   }
@@ -135,16 +119,7 @@ export async function GET(request, context) {
     );
     if (!rows.length) return fail(serverErr(lang, "srv.driver.not_found"), 404, "NOT_FOUND");
     const d = rows[0];
-    return ok({
-      driver_id: d.id,
-      is_online: d.is_online,
-      auto_offline: swept.length > 0,
-      last_lat: d.last_lat,
-      last_lng: d.last_lng,
-      last_bearing: d.last_bearing != null ? Number(d.last_bearing) : null,
-      last_location_at: d.last_location_at,
-      ...freshnessOf(d.last_location_at),
-    });
+    return ok(driverLocationResponse(d, { autoOffline: swept.length > 0 }));
   } catch (err) {
     return dbErrorResponse(err, lang);
   }
