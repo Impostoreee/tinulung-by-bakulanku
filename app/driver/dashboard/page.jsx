@@ -31,6 +31,7 @@ import {
   ledgerEntryLabelKey,
 } from "../../lib/tinulung-driver-history";
 import { resolveDriverSession } from "../../lib/tinulung-driver-session";
+import { buildDriverSnapshot, readDriverSnapshot, writeDriverSnapshot } from "../../lib/tinulung-driver-snapshot";
 import QRCode from "qrcode";
 
 // Sudut arah (bearing) dari dua titik GPS, derajat 0–359,9 (0 = utara).
@@ -679,22 +680,36 @@ export default function DriverDashboard() {
   const [sessionState, setSessionState] = useState("checking");
   const sessionCheckedRef = useRef(false);
   const [online, setOnline] = useState(false);
+  // Snapshot Beranda terakhir (bug video 12 Des 2026): kembali dari
+  // Dokumen = remount; tanpa ini online/avatar/chip/gps reset ke
+  // kosong sampai loadAll selesai. Diisi dari localStorage begitu
+  // sesi driver diketahui, ditimpa data server sesudahnya.
+  const [lastEarnedToday, setLastEarnedToday] = useState(null);
+  const snapshotAppliedRef = useRef(false);
   const [locating, setLocating] = useState(false); // mencari GPS (power/target)
   const [gps, setGps] = useState(null); // {lat, lng, bearing, updated_at, freshness}
   // Bubble toast driver (pratinjau 11 Des 2026): SATU posisi tetap —
   // kecil, terpusat di antara tombol bulan dan target, sejajar baris
   // tombol itu, mengikuti sheet tawaran/trip, hilang sendiri.
-  const [bubble, setBubble] = useState(null); // {text, key}
+  const [bubble, setBubble] = useState(null); // {text, sticky} — SATU elemen, diganti isinya
   // Peringatan kehadiran GPS (klaster C poin 4): "stale" | "failing" |
   // "auto_offline" | null — dari DriverOnlineHeartbeat. Banner menetap
   // (bukan bubble 3 detik) supaya status online tidak berbohong.
   const [presenceWarning, setPresenceWarning] = useState(null);
   const bubbleTimerRef = useRef(null);
-  const showBubble = useCallback((text) => {
+  // Satu bubble pada satu waktu (bug video 12 Des 2026: "Kamu
+  // ONLINE" menimpa "Mencari lokasi…" teks dobel). Elemennya stabil
+  // (tanpa key remount) dan isinya DIGANTI, bukan ditumpuk; bubble
+  // "mencari lokasi" bersifat sticky sampai hasil menggantikannya,
+  // bubble hasil hilang sendiri 3 detik. Heartbeat latar tidak
+  // pernah memanggil ini — hanya ketuk power/target + peristiwa.
+  const showBubble = useCallback((text, { sticky = false } = {}) => {
     if (!text) return;
-    setBubble({ text, key: Date.now() });
     if (bubbleTimerRef.current) clearTimeout(bubbleTimerRef.current);
-    bubbleTimerRef.current = setTimeout(() => setBubble(null), 3000);
+    setBubble({ text, sticky });
+    if (!sticky) {
+      bubbleTimerRef.current = setTimeout(() => setBubble(null), 3000);
+    }
   }, []);
   // Tinggi sheet tawaran/trip yang terlihat (px) — tombol bulan/
   // target/SOS + bubble mengikuti angka ini.
@@ -892,20 +907,21 @@ export default function DriverDashboard() {
   const loadAll = useCallback(async (id) => {
     setLoading(true);
     const headers = driverHeaders();
-    const [me, loc, rides, earn, docs, completedRides] = await Promise.all([
-      apiFetch(`/drivers?id=${encodeURIComponent(id)}`, { headers }),
-      apiFetch(`/drivers/${id}/location`, { headers }),
-      apiFetch("/rides/history", { headers }),
-      apiFetch("/drivers/me/earnings", { headers }),
-      apiFetch(`/drivers/${id}/documents`, { headers }),
-      // Riwayat trip khusus COMPLETED berpaginasi (poin 7): halaman
-      // pertama di sini, berikutnya lewat tombol Muat lagi — tidak
-      // lagi terpotong campuran status di 20 baris pertama.
-      apiFetch("/rides/history?status=COMPLETED&page=1&limit=20", { headers }),
-    ]);
+    // Semua endpoint ditembak paralel, tapi status online + lokasi
+    // diterapkan begitu responsnya tiba — TIDAK menunggu earnings/
+    // dokumen yang lambat (bug video 12 Des 2026: kembali dari
+    // Dokumen terlihat OFFLINE + chip "—" sampai semuanya selesai).
+    const meP = apiFetch(`/drivers?id=${encodeURIComponent(id)}`, { headers });
+    const locP = apiFetch(`/drivers/${id}/location`, { headers });
+    const ridesP = apiFetch("/rides/history", { headers });
+    const earnP = apiFetch("/drivers/me/earnings", { headers });
+    const docsP = apiFetch(`/drivers/${id}/documents`, { headers });
+    // Riwayat trip khusus COMPLETED berpaginasi (poin 7): halaman
+    // pertama di sini, berikutnya lewat tombol Muat lagi — tidak
+    // lagi terpotong campuran status di 20 baris pertama.
+    const completedP = apiFetch("/rides/history?status=COMPLETED&page=1&limit=20", { headers });
+    const [me, loc] = await Promise.all([meP, locP]);
     setLoading(false);
-    if (me.ok || loc.ok || rides.ok || earn.ok) setApiDown(false);
-    else setApiDown(true);
     if (me.ok) {
       const d = me.data?.driver || me.data || {};
       if (typeof d.is_online === "boolean") setOnline(d.is_online);
@@ -940,6 +956,9 @@ export default function DriverDashboard() {
       }
       if (typeof l.is_online === "boolean") setOnline(l.is_online);
     }
+    const [rides, earn, docs, completedRides] = await Promise.all([ridesP, earnP, docsP, completedP]);
+    if (me.ok || loc.ok || rides.ok || earn.ok) setApiDown(false);
+    else setApiDown(true);
     if (rides.ok) {
       const list = Array.isArray(rides.data) ? rides.data : rides.data?.rides || [];
       const active = list.find((o) => ["SEARCHING", "ASSIGNED", "ARRIVED", "IN_TRIP"].includes((o.status || "").toUpperCase()));
@@ -972,6 +991,7 @@ export default function DriverDashboard() {
     // Pendapatan dari ledger DRIVER_PAYABLE (bukan kolom saldo).
     if (earn.ok) {
       setEarnings(earn.data || null);
+      if (earn.data?.earned_today != null) setLastEarnedToday(Number(earn.data.earned_today));
       setEarningsError("");
     } else {
       // Pertahankan angka lama saat muat ulang gagal — chip
@@ -1015,8 +1035,38 @@ export default function DriverDashboard() {
   }, []);
 
   useEffect(() => {
-    if (driver?.id) loadAll(driver.id);
+    if (!driver?.id) return;
+    if (!snapshotAppliedRef.current) {
+      snapshotAppliedRef.current = true;
+      const snap = readDriverSnapshot(driver.id);
+      if (snap) {
+        if (snap.online) setOnline(true);
+        if (snap.gps) {
+          setGps(snap.gps);
+          prevPosRef.current = { lat: snap.gps.lat, lng: snap.gps.lng };
+          noGpsBubbleRef.current = true; // gps ada: jangan bubble "lokasi belum tersedia"
+        }
+        if (snap.earned_today != null) setLastEarnedToday(snap.earned_today);
+        if (snap.face_photo_url) setFacePhotoUrl(snap.face_photo_url);
+        if (snap.name) setProfile((prev) => prev || { name: snap.name });
+      }
+    }
+    loadAll(driver.id);
   }, [driver, loadAll]);
+
+  // Simpan snapshot tiap keadaan Beranda berubah (online/gps/chip/
+  // avatar/nama) supaya kunjungan berikutnya terhidrasi seketika.
+  useEffect(() => {
+    if (!driver?.id || !snapshotAppliedRef.current) return;
+    writeDriverSnapshot(buildDriverSnapshot({
+      driverId: driver.id,
+      online,
+      gps,
+      earnedToday: earnings?.earned_today ?? lastEarnedToday,
+      facePhotoUrl,
+      name: profile?.name || driver?.name || null,
+    }));
+  }, [driver?.id, online, gps, earnings?.earned_today, lastEarnedToday, facePhotoUrl, profile?.name, driver?.name]);
 
   // Trip aktif untuk keperluan telepon: status saja (tanpa syarat
   // ONLINE — driver bisa saja OFFLINE sesaat di tengah trip).
@@ -1241,7 +1291,7 @@ export default function DriverDashboard() {
   async function refreshGps() {
     if (locating) return;
     setLocating(true);
-    showBubble(td("drv.dash.gpsLocating"));
+    showBubble(td("drv.dash.gpsLocating"), { sticky: true });
     try {
       const { pos, error } = await readPosition();
       if (!pos) { showBubble(geoErrorBubble(error)); return; }
@@ -1266,7 +1316,7 @@ export default function DriverDashboard() {
     // getCurrentPosition dipanggil langsung dalam gestur ketuk ini
     // (syarat Safari iOS memunculkan prompt izin lokasi).
     setLocating(true);
-    showBubble(td("drv.dash.gpsLocating"));
+    showBubble(td("drv.dash.gpsLocating"), { sticky: true });
     try {
       const { pos, error } = await readPosition();
       if (!pos) {
@@ -1708,14 +1758,14 @@ export default function DriverDashboard() {
           <div className="drv2-top">
             <button type="button" className="drv2-avatar-btn" onClick={openAccount} aria-label={td("drv.account.title")}>
               <span className="drv2-avatar">
-                {facePhotoUrl ? <img src={facePhotoUrl} alt={profile?.name || td("drv.account.title")} /> : avatarInitial}
+                {facePhotoUrl ? <img src={facePhotoUrl} alt={profile?.name || td("drv.account.title")} decoding="async" /> : avatarInitial}
               </span>
             </button>
             <button type="button" className="drv2-earn-chip" onClick={() => setTab("pendapatan")}>
-              {earnings ? (
+              {earnings || lastEarnedToday != null ? (
                 <>
                   <span className="drv2-earn-label">{td("drv.dash.today")}</span>
-                  <span className="drv2-earn-amount">{rupiah(earnings.earned_today ?? 0)}</span>
+                  <span className="drv2-earn-amount">{rupiah(earnings?.earned_today ?? lastEarnedToday ?? 0)}</span>
                 </>
               ) : (
                 <span className="drv2-earn-label">{td("drv.home.todayUnknown")}</span>
@@ -2582,7 +2632,6 @@ export default function DriverDashboard() {
       )}
       {bubble && (
         <div
-          key={bubble.key}
           className="drv2-bubble"
           role="status"
           style={{ bottom: `calc(var(--drv2-nav-h) + ${tab === "beranda" ? sheetVisible : 0}px + 12px)` }}

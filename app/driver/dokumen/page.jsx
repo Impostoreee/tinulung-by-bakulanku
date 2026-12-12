@@ -110,9 +110,13 @@ function DocFilePicker({ td, typeId, label, file, savedDoc, disabled, onPick }) 
   const thumb = preview || savedPreview;
   return (
     <div className="drv2-doc-picker">
-      {thumb && (
-        <span className="drv2-doc-thumb-wrap">
-          <img src={thumb} alt={label} className="drv2-doc-thumb" />
+      {(thumb || (savedDoc && isImageDoc(savedDoc))) && (
+        <span className="drv2-doc-thumb-wrap" aria-hidden={!thumb || undefined}>
+          {thumb ? (
+            <img src={thumb} alt={label} className="drv2-doc-thumb" width="72" height="72" decoding="async" />
+          ) : (
+            <span className="drv2-doc-thumb drv2-doc-thumb-empty" />
+          )}
         </span>
       )}
       <div className="drv2-doc-picker-main">
@@ -399,7 +403,7 @@ export default function DriverDokumen() {
           menyapu driver yang sedang ONLINE. Tick-nya membaca status
           server dulu dan hanya mengirim lokasi bila memang ONLINE,
           jadi aman dipasang tanpa tahu status lokal. */}
-      <DriverOnlineHeartbeat driverId={driver.id} />
+      <DriverOnlineHeartbeat driverId={driver.id} expectedOnline />
       {head("/dashboard", "drv.earn.back")}
       <p className="lead">{td("drv.docs.lead")}</p>
       <p className="drv2-doc-id">
@@ -466,7 +470,17 @@ export default function DriverDokumen() {
         <p className="drv2-docs-rule-title">{td("drv.docs.avatarRuleTitle")}</p>
         <p>{td("drv.docs.avatarRuleNote")}</p>
       </div>
-      {!loaded && <p className="lead" role="status">{td("drv.docs.loading")}</p>}
+      {!loaded && (
+        <div className="drv2-docs-list" role="status" aria-label={td("drv.docs.loading")}>
+          {DRIVER_DOC_TYPES.map((t) => (
+            <div className="drv2-doc-row drv2-doc-skeleton" key={t.id} aria-hidden="true">
+              <span className="drv2-doc-skel-line wide" />
+              <span className="drv2-doc-skel-line" />
+              <span className="drv2-doc-skel-thumb" />
+            </div>
+          ))}
+        </div>
+      )}
       {loaded && (
       <div className="drv2-docs-list">
         {DRIVER_DOC_TYPES.map((t) => {

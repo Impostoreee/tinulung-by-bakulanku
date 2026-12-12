@@ -2046,3 +2046,31 @@ html.drv-locked .drv2-sheet-body { overscroll-behavior: contain; -webkit-overflo
 .drv2-docs-nav a { font-size: 11.5px; font-weight: 700; color: var(--drv2-ink-soft); justify-content: center; }
 .drv2-docs-nav .on { color: var(--drv2-blue); }
 .drv2-docs-nav svg { width: 24px; height: 24px; }
+
+/* Bug video driver 12 Des 2026: bubble satu lapis, panel tab tidak
+   berbayang, atribusi peta tidak tertutup, skeleton Dokumen. */
+/* Bubble: elemen stabil, latar opak, tanpa transisi posisi yang
+   meninggalkan bayangan teks lama di Safari saat isi diganti. */
+.drv2-bubble { transform: translate3d(-50%, 0, 0); transition: none; isolation: isolate; }
+.drv2-presence-warning { isolation: isolate; }
+/* Panel tab (Pendapatan/Pesan/Akun) opak + lapisan sendiri di atas
+   kanvas peta: pindah tab/gulir tidak menampilkan lapisan lama
+   berbayang/dobel di Safari. */
+.drv-home .drv-earn { position: relative; z-index: 2; isolation: isolate; background: var(--drv2-surface-soft, #f3f6fa); overscroll-behavior: contain; }
+.drv-home .drv-map { z-index: 0; isolation: isolate; }
+.drv-home .drv-nav { position: relative; z-index: 3; }
+/* Atribusi TomTom/MapLibre di atas tombol bulan, tidak terpotong
+   tertutup tombol/bubble di baris bawah peta. */
+.drv-map .maplibregl-ctrl-bottom-left,
+.drv-map .maplibregl-ctrl-bottom-right { bottom: 72px; left: 8px; right: auto; }
+.drv-map .maplibregl-ctrl-attrib { background: rgba(255,255,255,.82); border-radius: 6px; padding: 1px 6px; }
+/* Thumbnail Dokumen: kotak 72px selalu dipesan sebelum gambar
+   termuat, tata letak tidak bergeser. */
+.drv2-doc-thumb-wrap { width: 72px; height: 72px; flex: none; display: block; }
+.drv2-doc-thumb-empty { display: block; background: var(--drv2-surface-soft, #f3f6fa); }
+/* Skeleton daftar Dokumen selagi status dimuat: tinggi baris tetap,
+   bukan teks saja lalu isi melompat. */
+.drv2-doc-skeleton { display: flex; flex-direction: column; gap: 10px; min-height: 132px; box-sizing: border-box; }
+.drv2-doc-skel-line { display: block; width: 55%; height: 14px; border-radius: 7px; background: var(--drv2-line, #e2eaf2); }
+.drv2-doc-skel-line.wide { width: 78%; height: 18px; }
+.drv2-doc-skel-thumb { display: block; width: 72px; height: 72px; border-radius: 14px; background: var(--drv2-surface-soft, #f3f6fa); border: 1px solid var(--drv2-line, #e2eaf2); }

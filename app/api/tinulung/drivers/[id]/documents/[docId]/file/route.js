@@ -65,8 +65,11 @@ export async function GET(request, context) {
           "Content-Type": stored.mime_type || "application/octet-stream",
           "Content-Disposition": `inline; filename="${safeFileName(stored.file_name)}"`,
           "Content-Length": String(stored.file_size_bytes),
-          // Jangan cache di CDN/proxy bersama: file privat per sesi.
-          "Cache-Control": "private, no-store",
+          // Cache HANYA di browser pemilik (private), 5 menit:
+          // thumbnail Dokumen/avatar tidak diunduh ulang penuh tiap
+          // kunjungan (bug video 12 Des 2026: Dokumen lambat), tapi
+          // tidak pernah masuk cache CDN/proxy bersama.
+          "Cache-Control": "private, max-age=300, must-revalidate",
         },
       });
     }

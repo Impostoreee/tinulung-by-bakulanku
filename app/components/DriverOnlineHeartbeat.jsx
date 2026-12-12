@@ -61,8 +61,20 @@ export default function DriverOnlineHeartbeat({ driverId, expectedOnline = false
     }
 
     async function tick() {
+      // Guard SELURUH tick (bukan hanya POST): pembacaan GPS bisa
+      // 20 detik, tick 10 detik berikutnya tidak boleh menumpuk
+      // pembacaan/kiriman bersamaan (bug video 12 Des 2026).
       if (cancelled || sendingRef.current) return;
       if (typeof document !== "undefined" && document.hidden) return;
+      sendingRef.current = true;
+      try {
+        await tickInner();
+      } finally {
+        sendingRef.current = false;
+      }
+    }
+
+    async function tickInner() {
       let current = null;
       try {
         const r = await apiFetch(`/drivers/${driverId}/location`, { headers: driverHeaders() });
@@ -102,7 +114,6 @@ export default function DriverOnlineHeartbeat({ driverId, expectedOnline = false
         report(state);
         return;
       }
-      sendingRef.current = true;
       try {
         const r = await apiFetch(`/drivers/${driverId}/location`, {
           method: "POST",
@@ -116,8 +127,6 @@ export default function DriverOnlineHeartbeat({ driverId, expectedOnline = false
         failCountRef.current += 1;
         if (failCountRef.current >= HEARTBEAT_FAIL_WARN_AFTER) report("failing");
         else report(state);
-      } finally {
-        sendingRef.current = false;
       }
     }
 
