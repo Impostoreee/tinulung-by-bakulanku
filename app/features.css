@@ -1881,7 +1881,35 @@ html.drv-locked .drv2-sheet-body { overscroll-behavior: contain; -webkit-overflo
 .drv2-doc-view { margin: 8px 0 0; font-size: 13px; }
 .drv2-doc-upload { margin-top: 12px; }
 .drv2-doc-upload .field { margin-bottom: 10px; }
-.drv2-doc-upload input[type="file"] { padding: 10px 14px; }
+/* ID driver kecil + salin (inspeksi 12 Des 2026). */
+.drv2-doc-id { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin: 0 0 12px; font-size: 12.5px; font-weight: 700; color: var(--drv2-ink-soft); }
+.drv2-doc-id code { font-family: inherit; font-weight: 800; color: var(--drv2-ink); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.drv2-doc-copy { min-height: 44px; padding: 0 16px; border: 1.5px solid var(--drv2-line); border-radius: 999px; background: var(--drv2-surface); color: var(--drv2-blue-dark); font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; }
+.drv2-doc-signin { width: 100%; min-height: 50px; box-sizing: border-box; background: var(--drv2-grad); font-weight: 800; }
+/* Progres dokumen wajib. */
+.drv2-doc-progress { background: var(--drv2-surface); border-radius: 16px; padding: 13px 14px; margin: 0 0 12px; box-shadow: 0 4px 14px rgba(23, 48, 110, .06); }
+.drv2-doc-progress-text { margin: 0 0 9px; font-size: 13.5px; font-weight: 800; color: var(--drv2-ink); line-height: 1.5; }
+.drv2-doc-progress-bar { height: 8px; border-radius: 999px; background: var(--drv2-line); overflow: hidden; }
+.drv2-doc-progress-bar span { display: block; height: 100%; border-radius: 999px; background: var(--drv2-grad); transition: width .3s ease; }
+/* Pemilih file: input tersembunyi tapi tetap bisa difokus keyboard;
+   tombol label "Pilih foto" menggantikan kontrol bawaan Inggris. */
+.drv2-doc-picker { display: flex; align-items: flex-start; gap: 12px; margin-top: 8px; }
+.drv2-doc-picker-main { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.drv2-doc-file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.drv2-doc-pick { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px; box-sizing: border-box; border: 1.5px solid var(--drv2-blue); border-radius: 999px; background: var(--drv2-surface); color: var(--drv2-blue-dark); font-size: 14px; font-weight: 800; cursor: pointer; }
+.drv2-doc-file-input:focus-visible + .drv2-doc-pick { outline: 3px solid rgba(27, 155, 255, .45); outline-offset: 2px; }
+.drv2-doc-pick.is-disabled { border-color: var(--drv2-line); background: var(--drv2-surface-soft); color: var(--drv2-ink-soft); cursor: not-allowed; }
+.drv2-doc-thumb-wrap { flex: none; }
+.drv2-doc-thumb { display: block; width: 72px; height: 72px; object-fit: cover; border-radius: 14px; border: 1px solid var(--drv2-line); background: var(--drv2-surface-soft); }
+.drv2-doc-chosen { font-size: 12px; font-weight: 600; color: var(--drv2-ink-soft); line-height: 1.5; overflow-wrap: anywhere; }
+/* Tombol unggah: gradasi biru saat aktif, abu jelas saat nonaktif
+   (bukan gradasi terang yang terlihat bisa ditekan). */
+.drv2-doc-upload-btn { width: 100%; min-height: 50px; box-sizing: border-box; background: var(--drv2-grad); font-weight: 800; }
+.drv2-doc-upload-btn:disabled { background: #c3cedb; color: #5b6b80; opacity: 1; box-shadow: none; cursor: not-allowed; }
+/* Umpan balik per-seksi, terlihat tanpa gulir ke atas. */
+.drv2-doc-msg { margin: 10px 0 0; padding: 11px 13px; border-radius: 14px; font-size: 13px; font-weight: 700; line-height: 1.55; }
+.drv2-doc-msg.ok { background: rgba(31, 170, 85, .12); color: #0c7a3e; }
+.drv2-doc-msg.err { background: rgba(229, 72, 77, .1); color: #b3262c; }
 
 /* ===== Saldo driver dua kantong (11 Des 2026) =====
    Banner promo kuning krem (landing/masuk/daftar), potongan +

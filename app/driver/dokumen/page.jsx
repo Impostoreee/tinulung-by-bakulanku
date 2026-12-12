@@ -1,7 +1,7 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { apiFetch, getDriverSession, setDriverSession, DRIVER_DOC_TYPES, driverHeaders, formatDateTime } from "../../lib/tinulung-api";
+import { apiFetch, fetchMySession, getDriverSession, setDriverSession, DRIVER_DOC_TYPES, driverHeaders } from "../../lib/tinulung-api";
 import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
 
@@ -16,13 +16,29 @@ import { driverDict } from "../../lib/i18n/driver";
 //     per jenis + alasan penolakan bila ditolak. Upload ulang dokumen
 //     yang ditolak membuat statusnya PENDING lagi.
 //   Unduh: tautan download_url (route /file, butuh sesi) untuk melihat
-//     file yang sudah tersimpan.
+//     file yang sudah tersimpan; gambar juga tampil sebagai thumbnail.
 //
-// Dua bahasa (10 Des 2026, i18n batch kedua): kamus drv.* di
-// app/lib/i18n/driver.js lewat helper td(); label/catatan tiap jenis
-// dokumen memakai field label_en/note_en dari DRIVER_DOC_TYPES bila
-// bahasa aktif English; tanggal lewat formatDateTime(..., lang).
-// Ikon kotak per jenis dokumen (gaya pratinjau Paket C).
+// Sesi (inspeksi 12 Des 2026): halaman TIDAK bergantung hanya pada
+// cache localStorage. Cache ada -> langsung tampil (tanpa kedip);
+// cache kosong -> sesi server diambil lewat fetchMySession()
+// (user.driver_id) dan cache dipulihkan. Benar-benar tidak ada sesi
+// -> ajakan masuk (/masuk), BUKAN form ketik ID manual. ID driver
+// ditampilkan kecil + bisa disalin supaya driver tahu ID-nya.
+//
+// Sesudah unggah sukses, badge seksi berubah SEKETIKA dari dokumen di
+// respons server dan pesan sukses tampil DI SEKSI itu (terlihat tanpa
+// gulir ke atas); status lengkap tetap di-refresh di latar. Input
+// file direset supaya nama file lama hilang.
+//
+// Keterangan SIM menyesuaikan vehicle_type driver. GET .../documents
+// BELUM mengirim vehicle_type (hanya driver_status + latest_by_type),
+// jadi jenis kendaraan dibaca dari GET /drivers?id= — jalur yang sama
+// dengan dashboard. Bila belum terbaca, catatan gabungan lama dipakai
+// (tidak mengklaim SIM yang salah).
+//
+// Dua bahasa: kamus drv.docs.* di app/lib/i18n/driver.js lewat td();
+// label tiap jenis dari DRIVER_DOC_TYPES (label/label_en); cap waktu
+// dokumen selalu zona WIB (Asia/Jakarta), bukan zona perangkat.
 const DOC_ICONS = {
   KTP: (<><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><circle cx="8" cy="11" r="2.2" /><path d="M5.2 16.4c.7-1.4 4.9-1.4 5.6 0M14 9.5h4.5M14 13h4.5" /></>),
   SIM: (<><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><circle cx="8" cy="11" r="2.2" /><path d="M14 9.5h4.5M14 13h4.5M5.5 16.5h13" /></>),
@@ -33,12 +49,110 @@ const DOC_ICONS = {
 };
 const DOC_ICON_FALLBACK = (<><path d="M6 2.5h8L19 8v13.5H6Z" /><path d="M13.5 2.5V8H19" /></>);
 
-const STATUS_LABEL_KEY = {
+// Enum server -> kunci label ramah. Enum tak dikenal TIDAK ditampilkan
+// mentah (mis. "PENDING"); jatuh ke label "dalam proses".
+const DOC_STATUS_LABEL_KEY = {
   PENDING: "drv.docs.status.pending",
   APPROVED: "drv.docs.status.approved",
   REJECTED: "drv.docs.status.rejected",
   EXPIRED: "drv.docs.status.expired",
 };
+const REG_STATUS_LABEL_KEY = {
+  PENDING: "drv.docs.reg.pending",
+  APPROVED: "drv.docs.reg.approved",
+  REJECTED: "drv.docs.reg.rejected",
+  SUSPENDED: "drv.docs.reg.suspended",
+};
+
+const REQUIRED_TYPES = DRIVER_DOC_TYPES.filter((t) => !t.optional);
+
+// Cap waktu unggah selalu WIB, apa pun zona perangkat driver.
+function formatWib(iso, lang) {
+  if (!iso) return "—";
+  try {
+    const s = new Date(iso).toLocaleString(lang === "en" ? "en-US" : "id-ID", {
+      timeZone: "Asia/Jakarta",
+      day: "numeric", month: "short", year: "numeric",
+      hour: "2-digit", minute: "2-digit",
+    });
+    return `${s} WIB`;
+  } catch {
+    return String(iso);
+  }
+}
+
+function isImageDoc(doc) {
+  if (!doc) return false;
+  if (doc.mime_type) return String(doc.mime_type).startsWith("image/");
+  return /\.(jpe?g|png|webp)$/i.test(doc.file_name || "");
+}
+
+// Pemilih file satu seksi: input asli tersembunyi tapi tetap bisa
+// difokus keyboard; tombol label Bahasa Indonesia ("Pilih foto")
+// menggantikan kontrol bawaan browser yang berbahasa Inggris.
+// Pratinjau: gambar terpilih (object URL) didahulukan, lalu gambar
+// tersimpan dari download_url; PDF tetap tautan "Lihat file".
+function DocFilePicker({ td, typeId, label, file, savedDoc, disabled, onPick }) {
+  const inputId = `drv-doc-file-${typeId}`;
+  const [preview, setPreview] = useState("");
+  useEffect(() => {
+    if (!file || !String(file.type || "").startsWith("image/")) {
+      setPreview("");
+      return undefined;
+    }
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  const savedPreview = !file && savedDoc?.download_url && isImageDoc(savedDoc)
+    ? savedDoc.download_url
+    : "";
+  const thumb = preview || savedPreview;
+  return (
+    <div className="drv2-doc-picker">
+      {thumb && (
+        <span className="drv2-doc-thumb-wrap">
+          <img src={thumb} alt={label} className="drv2-doc-thumb" />
+        </span>
+      )}
+      <div className="drv2-doc-picker-main">
+        <input
+          id={inputId}
+          type="file"
+          accept="image/*,.pdf"
+          disabled={disabled}
+          className="drv2-doc-file-input"
+          onChange={(e) => {
+            const picked = e.target.files?.[0] || null;
+            // Reset nilai input: memilih file yang sama lagi tetap
+            // memicu onChange dan nama file lama tidak tertinggal.
+            e.target.value = "";
+            onPick(picked);
+          }}
+          onCancel={(e) => {
+            e.target.value = "";
+            onPick(null);
+          }}
+        />
+        <label
+          htmlFor={disabled ? undefined : inputId}
+          className={`drv2-doc-pick${disabled ? " is-disabled" : ""}`}
+          aria-disabled={disabled || undefined}
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 8h3l2-2.5h6L17 8h3v11H4Z" /><circle cx="12" cy="13" r="3.2" />
+          </svg>
+          {file ? td("drv.docs.changePhoto") : td("drv.docs.choosePhoto")}
+        </label>
+        {file && (
+          <small className="drv2-doc-chosen">
+            {td("drv.docs.chosen", { name: file.name, kb: Math.max(1, Math.round(file.size / 1024)) })}
+          </small>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function DriverDokumen() {
   const { lang } = useLanguage();
@@ -47,49 +161,109 @@ export default function DriverDokumen() {
     if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
     return s;
   };
+  // "checking" (memulihkan sesi server, jangan kedip form/ajakan),
+  // "none" (tidak ada sesi), "ready".
+  const [sessionState, setSessionState] = useState("checking");
   const [driver, setDriver] = useState(null);
-  const [driverIdInput, setDriverIdInput] = useState("");
   const [files, setFiles] = useState({}); // type -> File
   const [latest, setLatest] = useState({}); // type -> dokumen terbaru dari server
   const [driverStatus, setDriverStatus] = useState("");
+  const [vehicleType, setVehicleType] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [sending, setSending] = useState(null);
-  const [msg, setMsg] = useState("");
-
-  useEffect(() => {
-    const s = getDriverSession();
-    if (s) setDriver(s);
-  }, []);
+  // Pesan per-seksi: { [typeId]: { kind: "ok"|"err", text } }.
+  const [sectionMsg, setSectionMsg] = useState({});
+  const [copied, setCopied] = useState(false);
+  const sessionCheckedRef = useRef(false);
 
   const loadStatus = useCallback(async (driverId) => {
     const r = await apiFetch(`/drivers/${driverId}/documents`, { headers: driverHeaders() });
-    setLoaded(true);
     if (r.ok) {
       setLatest(r.data?.latest_by_type || {});
       setDriverStatus(r.data?.driver_status || "");
+      // Bila API kelak mengirim vehicle_type di sini, pakai itu.
+      if (r.data?.vehicle_type) setVehicleType(String(r.data.vehicle_type).toUpperCase());
+      setLoaded(true);
+      return true;
+    }
+    setLoaded(true);
+    return false;
+  }, []);
+
+  // Jenis kendaraan untuk keterangan SIM (jalur dashboard yang sama).
+  const loadVehicleType = useCallback(async (driverId) => {
+    const r = await apiFetch(`/drivers?id=${encodeURIComponent(driverId)}`, { headers: driverHeaders() });
+    if (r.ok) {
+      const d = r.data?.driver || r.data || {};
+      if (d.vehicle_type) setVehicleType(String(d.vehicle_type).toUpperCase());
     }
   }, []);
 
+  // Pulihkan sesi: cache dulu (tampil seketika), lalu cocokkan dengan
+  // sesi server di latar. Cache kosong -> tunggu sesi server sebelum
+  // memutuskan menampilkan ajakan masuk.
   useEffect(() => {
-    if (driver?.id) loadStatus(driver.id);
-  }, [driver, loadStatus]);
+    if (sessionCheckedRef.current) return;
+    sessionCheckedRef.current = true;
+    const cache = getDriverSession();
+    if (cache?.id) {
+      setDriver(cache);
+      setSessionState("ready");
+    }
+    (async () => {
+      const user = await fetchMySession().catch(() => null);
+      if (user?.driver_id) {
+        if (user.driver_id !== cache?.id) {
+          const restored = { id: user.driver_id, name: user.name || cache?.name || null };
+          setDriverSession(restored);
+          setDriver(restored);
+        }
+        setSessionState("ready");
+      } else if (!cache?.id) {
+        setSessionState("none");
+      }
+      // Cache ada tapi sesi server kosong: biarkan halaman tampil;
+      // loadStatus yang gagal 401/403 akan menurunkan ke ajakan masuk.
+    })();
+  }, []);
 
-  function saveDriverId(e) {
-    e.preventDefault();
-    const id = driverIdInput.trim();
-    if (!id) return;
-    setDriverSession({ id });
-    setDriver({ id });
+  useEffect(() => {
+    if (sessionState !== "ready" || !driver?.id) return;
+    let cancelled = false;
+    (async () => {
+      const ok = await loadStatus(driver.id);
+      if (!ok && !cancelled) {
+        // Cache mungkin basi (sesi berakhir / driver lain): periksa
+        // sesi server sekali lagi sebelum menyerah.
+        const user = await fetchMySession().catch(() => null);
+        if (cancelled) return;
+        if (user?.driver_id && user.driver_id !== driver.id) {
+          const restored = { id: user.driver_id, name: user.name || null };
+          setDriverSession(restored);
+          setDriver(restored);
+        } else if (!user?.driver_id) {
+          setSessionState("none");
+        }
+      }
+    })();
+    loadVehicleType(driver.id);
+    return () => { cancelled = true; };
+  }, [sessionState, driver, loadStatus, loadVehicleType]);
+
+  function setMsgFor(typeId, kind, text) {
+    setSectionMsg((m) => ({ ...m, [typeId]: text ? { kind, text } : null }));
   }
 
-  async function submit(typeId) {
+  async function submit(t) {
+    const typeId = t.id;
+    const label = lang === "en" && t.label_en ? t.label_en : t.label;
     const file = files[typeId];
     if (!file) {
-      setMsg(td("drv.docs.noFile"));
+      setMsgFor(typeId, "err", td("drv.docs.noFile"));
       return;
     }
     setSending(typeId);
-    setMsg("");
+    setMsgFor(typeId, "ok", "");
     const form = new FormData();
     form.append("doc_type", typeId);
     form.append("file", file);
@@ -102,20 +276,43 @@ export default function DriverDokumen() {
       });
     } catch {
       setSending(null);
-      setMsg(td("drv.docs.sendFail"));
+      setMsgFor(typeId, "err", td("drv.docs.sendFail"));
       return;
     }
     let raw = null;
     try { raw = await res.json(); } catch { raw = null; }
     setSending(null);
     if (res.ok && raw?.ok) {
-      setMsg(td("drv.docs.saved", { type: typeId }));
+      // Badge + meta seksi berubah seketika dari respons server,
+      // tanpa menunggu refresh status selesai.
+      const doc = raw.data?.document || {
+        doc_type: typeId,
+        status: "PENDING",
+        file_name: file.name,
+        mime_type: file.type,
+        created_at: new Date().toISOString(),
+        download_url: null,
+      };
+      setLatest((m) => ({ ...m, [typeId]: doc }));
       setFiles((m) => ({ ...m, [typeId]: null }));
+      setMsgFor(typeId, "ok", td("drv.docs.saved", { type: label }));
+      // Refresh status lengkap di latar (status pendaftaran, dsb.).
       loadStatus(driver.id);
     } else if (res.status === 401) {
-      setMsg(td("drv.docs.sessionExpired"));
+      setMsgFor(typeId, "err", td("drv.docs.sessionExpired"));
     } else {
-      setMsg(td("drv.docs.uploadFailed", { error: raw?.error || `HTTP ${res.status}` }));
+      setMsgFor(typeId, "err", td("drv.docs.uploadFailed", { error: raw?.error || `HTTP ${res.status}` }));
+    }
+  }
+
+  async function copyDriverId() {
+    try {
+      await navigator.clipboard.writeText(String(driver.id));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard ditolak browser: ID tetap bisa dipilih manual
+      // (user-select: all di CSS).
     }
   }
 
@@ -124,50 +321,115 @@ export default function DriverDokumen() {
       <path d="M15 5l-7 7 7 7" />
     </svg>
   );
+  const head = (backHref, backLabelKey) => (
+    <div className="drv2-docs-head">
+      <Link href={backHref} className="drv2-back" aria-label={td(backLabelKey)}>{backArrow}</Link>
+      <h2 className="drv2-docs-title">{td("drv.docs.title")}</h2>
+    </div>
+  );
 
-  if (!driver) {
+  if (sessionState === "checking") {
     return (
       <div className="drv2-page drv2-docs">
-        <div className="drv2-docs-head">
-          <Link href="/" className="drv2-back" aria-label={td("drv.login.back")}>{backArrow}</Link>
-          <h2 className="drv2-docs-title">{td("drv.docs.title")}</h2>
-        </div>
-        <p className="lead">{td("drv.docs.enterIdLead")}</p>
-        <form onSubmit={saveDriverId} className="card" style={{ maxWidth: 480 }}>
-          <div className="field"><label>{td("drv.docs.idLabel")}</label><input value={driverIdInput} onChange={(e) => setDriverIdInput(e.target.value)} placeholder={td("drv.docs.idPh")} /></div>
-          <button className="btn" type="submit">{td("drv.docs.continue")}</button>
-        </form>
+        {head("/", "drv.login.back")}
+        <p className="lead" role="status">{td("drv.docs.sessionLoading")}</p>
+      </div>
+    );
+  }
+
+  if (sessionState === "none" || !driver?.id) {
+    return (
+      <div className="drv2-page drv2-docs">
+        {head("/", "drv.login.back")}
+        <p className="lead">{td("drv.docs.signInLead")}</p>
+        <p>
+          <Link href="/masuk" className="btn drv2-doc-signin">{td("drv.docs.signIn")}</Link>
+        </p>
         <p>{td("drv.docs.notRegistered")} <Link href="/daftar">{td("drv.docs.registerHere")}</Link></p>
       </div>
     );
   }
 
+  // Progres dokumen wajib: terunggah = status PENDING/APPROVED
+  // (ditolak/kedaluwarsa harus diunggah ulang, tidak dihitung).
+  const uploadedCount = REQUIRED_TYPES.filter((t) => {
+    const s = latest[t.id]?.status;
+    return s === "PENDING" || s === "APPROVED";
+  }).length;
+  const approvedCount = REQUIRED_TYPES.filter((t) => latest[t.id]?.status === "APPROVED").length;
+  const allUploaded = uploadedCount === REQUIRED_TYPES.length;
+  const allApproved = approvedCount === REQUIRED_TYPES.length;
+
+  const regSuffix = driverStatus === "APPROVED"
+    ? td("drv.docs.regApproved")
+    : driverStatus === "REJECTED"
+      ? td("drv.docs.regRejected")
+      : driverStatus === "SUSPENDED"
+        ? td("drv.docs.regSuspended")
+        : allUploaded
+          ? td("drv.docs.regPending")
+          : td("drv.docs.regPendingUpload");
+
   return (
     <div className="drv2-page drv2-docs">
-      <div className="drv2-docs-head">
-        <Link href="/dashboard" className="drv2-back" aria-label={td("drv.earn.back")}>{backArrow}</Link>
-        <h2 className="drv2-docs-title">{td("drv.docs.title")}</h2>
-      </div>
+      {head("/dashboard", "drv.earn.back")}
       <p className="lead">{td("drv.docs.lead")}</p>
+      <p className="drv2-doc-id">
+        <span>{td("drv.docs.idLabel")}:</span>
+        <code>{driver.id}</code>
+        <button type="button" className="drv2-doc-copy" onClick={copyDriverId}>
+          {copied ? td("drv.docs.copied") : td("drv.docs.copyId")}
+        </button>
+      </p>
       {driverStatus && (
         <p className="drv2-docs-status">
-          {td("drv.docs.regStatus")} <strong>{driverStatus}</strong>
-          {driverStatus === "APPROVED" ? td("drv.docs.regApproved") : driverStatus === "REJECTED" ? td("drv.docs.regRejected") : td("drv.docs.regPending")}
+          {td("drv.docs.regStatus")}{" "}
+          <strong>{td(REG_STATUS_LABEL_KEY[driverStatus] || "drv.docs.reg.unknown")}</strong>
+          {regSuffix}
         </p>
+      )}
+      {loaded && (
+        <div className="drv2-doc-progress">
+          <p className="drv2-doc-progress-text" role="status">
+            {allApproved
+              ? td("drv.docs.progressApproved")
+              : allUploaded
+                ? td("drv.docs.progressAll")
+                : td("drv.docs.progress", { done: uploadedCount, total: REQUIRED_TYPES.length })}
+          </p>
+          <div
+            className="drv2-doc-progress-bar"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={REQUIRED_TYPES.length}
+            aria-valuenow={uploadedCount}
+            aria-label={td("drv.docs.progress", { done: uploadedCount, total: REQUIRED_TYPES.length })}
+          >
+            <span style={{ width: `${(uploadedCount / REQUIRED_TYPES.length) * 100}%` }} />
+          </div>
+        </div>
       )}
       <div className="drv2-docs-rule">
         <p className="drv2-docs-rule-title">{td("drv.docs.avatarRuleTitle")}</p>
         <p>{td("drv.docs.avatarRuleNote")}</p>
       </div>
       {!loaded && <p className="lead">{td("drv.docs.loading")}</p>}
-      {msg && <p className="drv2-docs-status">{msg}</p>}
       <div className="drv2-docs-list">
         {DRIVER_DOC_TYPES.map((t) => {
           const file = files[t.id];
           const doc = latest[t.id];
           const status = doc?.status;
           const label = lang === "en" && t.label_en ? t.label_en : t.label;
-          const note = lang === "en" && t.note_en ? t.note_en : t.note;
+          let note = lang === "en" && t.note_en ? t.note_en : t.note;
+          if (t.id === "SIM" && vehicleType) {
+            note = vehicleType === "MOTOR"
+              ? td("drv.docs.simNoteMotor")
+              : vehicleType === "MOBIL"
+                ? td("drv.docs.simNoteCar")
+                : td("drv.docs.simNoteOther");
+          }
+          const msg = sectionMsg[t.id];
+          const busy = sending === t.id;
           return (
             <div className="drv2-doc-row" key={t.id}>
               <div className="drv2-doc-head">
@@ -185,13 +447,14 @@ export default function DriverDokumen() {
                 </span>
                 <span className={`drv2-doc-chip ${status === "APPROVED" ? "ok" : status === "PENDING" ? "warn" : status ? "bad" : "blue"}`}>
                   {status
-                    ? (STATUS_LABEL_KEY[status] ? td(STATUS_LABEL_KEY[status]) : status)
+                    ? td(DOC_STATUS_LABEL_KEY[status] || "drv.docs.status.unknown")
                     : td("drv.account.notUploaded")}
                 </span>
               </div>
               {status ? (
                 <p className="drv2-doc-meta">
-                  {formatDateTime(doc.created_at, lang)}{doc.file_name ? ` · ${doc.file_name}` : ""}
+                  {td("drv.docs.uploadedAt", { when: formatWib(doc.created_at, lang) })}
+                  {doc.file_name ? ` · ${doc.file_name}` : ""}
                 </p>
               ) : null}
               {status === "REJECTED" && doc.rejection_reason && (
@@ -205,25 +468,38 @@ export default function DriverDokumen() {
               )}
               <div className="drv2-doc-upload">
                 <div className="field">
-                  <label>{status ? td("drv.docs.reuploadLabel") : td("drv.docs.uploadLabel")}</label>
-                  <input
-                    type="file"
-                    accept="image/*,.pdf"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) setFiles((m) => ({ ...m, [t.id]: f }));
+                  <label htmlFor={`drv-doc-file-${t.id}`}>
+                    {status ? td("drv.docs.reuploadLabel") : td("drv.docs.uploadLabel")}
+                  </label>
+                  <DocFilePicker
+                    td={td}
+                    typeId={t.id}
+                    label={label}
+                    file={file || null}
+                    savedDoc={doc || null}
+                    disabled={busy}
+                    onPick={(picked) => {
+                      setFiles((m) => ({ ...m, [t.id]: picked }));
+                      if (picked) setMsgFor(t.id, "ok", "");
                     }}
                   />
-                  {file && <small style={{ color: "#5b6b80" }}>{td("drv.docs.chosen", { name: file.name, kb: Math.round(file.size / 1024) })}</small>}
                 </div>
                 <button
                   type="button"
-                  className="btn"
-                  disabled={sending === t.id || !file}
-                  onClick={() => submit(t.id)}
+                  className="btn drv2-doc-upload-btn"
+                  disabled={busy || !file}
+                  onClick={() => submit(t)}
                 >
-                  {sending === t.id ? td("drv.docs.uploading") : status ? td("drv.docs.reupload") : td("drv.docs.upload")}
+                  {busy ? td("drv.docs.uploading") : status ? td("drv.docs.reupload") : td("drv.docs.upload")}
                 </button>
+                {msg && (
+                  <p
+                    className={`drv2-doc-msg ${msg.kind}`}
+                    role={msg.kind === "err" ? "alert" : "status"}
+                  >
+                    {msg.text}
+                  </p>
+                )}
               </div>
             </div>
           );
