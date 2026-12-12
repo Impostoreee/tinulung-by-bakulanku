@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { rupiah, orderNeedsPhotos, orderIsPassenger } from "../../lib/fares";
 import {
@@ -683,7 +684,20 @@ function pctText(value, lang) {
 // Dua bahasa (10 Des 2026, i18n batch kedua): kamus drv.* di
 // app/lib/i18n/driver.js lewat helper td(); bahasa aktif diteruskan ke
 // statusLabel()/formatDateTime() dari tinulung-api.
+// Tab awal dari URL dibaca useSearchParams (tersedia di SSR):
+// sebelumnya window.location hanya di klien, server merender
+// Beranda/peta lalu hidrasi melompat ke Pesan — transisi
+// Dokumen->Pesan tumpang tindih rusak (Andrea 19:24 WIB).
 export default function DriverDashboard() {
+  return (
+    <Suspense fallback={<div className="drv2-page" aria-busy="true" />}>
+      <DriverDashboardInner />
+    </Suspense>
+  );
+}
+
+function DriverDashboardInner() {
+  const searchParams = useSearchParams();
   const { lang } = useLanguage();
   const td = (key, vars) => {
     let s = driverDict[lang]?.[key] ?? driverDict.id[key] ?? key;
@@ -801,12 +815,8 @@ export default function DriverDashboard() {
   const [loading, setLoading] = useState(false);
   const [apiDown, setApiDown] = useState(false);
   const [tab, setTab] = useState(() => {
-    // Menu bawah halaman Dokumen menaut ke /dashboard?tab=…
-    if (typeof window !== "undefined") {
-      const t = new URLSearchParams(window.location.search).get("tab");
-      if (["pendapatan", "pesan", "akun"].includes(t)) return t;
-    }
-    return "beranda";
+    const t = searchParams.get("tab");
+    return ["pendapatan", "pesan", "akun"].includes(t) ? t : "beranda";
   }); // "beranda" (peta) | "pendapatan" | "pesan" | "akun"
   // Panel tab yang pernah dibuka TETAP terpasang (display toggle),
   // tidak remount tiap pindah tab: remount panel di atas kanvas
@@ -1443,7 +1453,7 @@ export default function DriverDashboard() {
     });
     if (r.ok) {
       const d = r.data || {};
-      setGps({
+      if (lat != null && lng != null) setGps({
         lat,
         lng,
         bearing: d.last_bearing != null ? Number(d.last_bearing) : bearing,
@@ -1451,6 +1461,7 @@ export default function DriverDashboard() {
         freshness: d.freshness || null,
         accuracy: Number.isFinite(accuracy) ? accuracy : null,
       });
+      else if (d.last_lat != null) setGps((prev) => prev || { lat: Number(d.last_lat), lng: Number(d.last_lng), updated_at: d.last_location_at });
       // Server sumber kebenaran: ONLINE ditahan untuk akun belum
       // APPROVED (online_blocked) — UI tidak mengaku ONLINE.
       setOnline(d.is_online === true);
@@ -1527,11 +1538,15 @@ export default function DriverDashboard() {
     // pesawat); GPS segar menyusul di latar lewat heartbeat.
     // Tanpa cache wajar tetap baca GPS dan jujur bila gagal.
     const cachedAge = gps?.updated_at ? Date.now() - new Date(gps.updated_at).getTime() : Infinity;
-    const useCached = next && gps && Number.isFinite(gps.lat) && cachedAge >= 0 && cachedAge <= 5 * 60 * 1000;
+    // OFFLINE tidak butuh GPS segar: pakai posisi terakhir apa pun
+    // umurnya, atau tanpa koordinat sama sekali (server menerima).
+    const useCached = gps && Number.isFinite(gps.lat) && (!next || (cachedAge >= 0 && cachedAge <= 5 * 60 * 1000));
     if (!useCached) showBubble(td("drv.dash.gpsLocating"), { sticky: true, homeOnly: true });
     try {
-      let lat, lng, bearing, accuracy = gps?.accuracy ?? null;
-      if (useCached) {
+      let lat = null, lng = null, bearing = null, accuracy = gps?.accuracy ?? null;
+      if (!next && !useCached) {
+        // Tanpa posisi diketahui pun OFFLINE jalan (koordinat kosong).
+      } else if (useCached) {
         lat = gps.lat; lng = gps.lng; bearing = gps.bearing ?? null;
       } else {
         const { pos, error } = await readPosition();
@@ -1541,11 +1556,17 @@ export default function DriverDashboard() {
         }
         lat = pos.coords.latitude; lng = pos.coords.longitude; bearing = bearingFromFix(pos); accuracy = pos.coords.accuracy;
       }
-      const r = await postLocation(lat, lng, next, bearing, accuracy);
+      let r = await postLocation(lat, lng, next, bearing, accuracy);
+      // Server sibuk sesaat (503 DB penuh/500): coba sekali lagi
+      // otomatis sesudah jeda pendek — sekali tekan tetap berhasil.
+      if (!r.ok && (r.status === 503 || r.status >= 500)) {
+        await new Promise((res) => setTimeout(res, 1500));
+        r = await postLocation(lat, lng, next, bearing, accuracy);
+      }
       if (!r.ok) {
         showBubble(r.error === "timeout" || r.error === "unavailable"
           ? td("drv.dash.onlineNetFail")
-          : td("drv.dash.onlineFailGeneric", { error: r.error }));
+          : td("drv.dash.onlineFailGeneric"));
         return;
       }
       if (next && r.data?.online_blocked) {

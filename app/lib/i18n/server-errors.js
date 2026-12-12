@@ -828,6 +828,7 @@ export const serverErrorDict = {
       "Layanan masuk sedang bermasalah, coba lagi sebentar lagi.",
     "srv.common.csrf_forbidden":
       "Permintaan ditolak karena berasal dari situs lain. Muat ulang halaman Tinulung lalu coba lagi.",
+    "srv.common.db_busy": "Server sedang sibuk, coba lagi sebentar lagi.",
     "srv.common.internal": "Kesalahan server.",
   },
   en: {
@@ -1656,6 +1657,7 @@ export const serverErrorDict = {
       "Sign-in service is having trouble, please try again shortly.",
     "srv.common.csrf_forbidden":
       "Request rejected because it came from another site. Reload the Tinulung page and try again.",
+    "srv.common.db_busy": "Server is busy, please try again shortly.",
     "srv.common.internal": "Server error.",
   },
 };

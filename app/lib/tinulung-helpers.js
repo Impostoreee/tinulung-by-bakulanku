@@ -54,6 +54,12 @@ export function dbErrorResponse(err, lang = "id") {
       "DB_NOT_CONFIGURED",
     );
   }
+  // DB penuh/sibuk (53300 slot habis, 57P03 starting up, 08006
+  // koneksi putus): 503 jujur bisa dicoba lagi, bukan 500 mentah.
+  if (err && ["53300", "57P03", "08006", "08001", "08004"].includes(String(err.code))) {
+    console.error("[tinulung] db busy", err.code);
+    return fail(serverErr(lang, "srv.common.db_busy"), 503, "DB_BUSY");
+  }
   console.error("[tinulung]", err);
   return fail(serverErr(lang, "srv.common.internal"), 500, "INTERNAL");
 }

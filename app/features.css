@@ -1749,6 +1749,8 @@ html.drv-locked .drv2-sheet-body { overscroll-behavior: contain; -webkit-overflo
   --drv2-green: #1faa55; --drv2-amber: #e8930c; --drv2-red: #e5484d;
   font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   color: var(--drv2-ink);
+  background: var(--drv2-surface-soft);
+  min-height: 100dvh;
 }
 .drv2-page input, .drv2-page select, .drv2-page textarea { font-size: 16px; font-family: inherit; }
 .drv2-page h1 { font-size: 24px; font-weight: 800; letter-spacing: -.01em; color: var(--drv2-ink); }

@@ -44,14 +44,19 @@ async function authorize(request, id) {
 export async function POST(request, context) {
   const lang = await getServerLang();
   const { id } = await context.params;
-  if (!(await authorize(request, id))) {
-    return fail(serverErr(lang, "srv.driver.location_forbidden_update"), 403, "FORBIDDEN");
-  }
   const body = await readJson(request);
+  const isOnlineReq = body.is_online === true;
   const lat = Number(body.lat);
   const lng = Number(body.lng);
-  if (!isValidLatLng(lat, lng)) {
+  // OFFLINE tidak butuh GPS: koordinat boleh kosong (driver di dalam
+  // ruangan/mode pesawat tetap bisa mematikan status sekali tekan).
+  const hasCoords = body.lat != null && body.lng != null && isValidLatLng(lat, lng);
+  if (isOnlineReq && !hasCoords) {
     return fail(serverErr(lang, "srv.driver.location_invalid"), 400, "INVALID_LOCATION");
+  }
+  try {
+  if (!(await authorize(request, id))) {
+    return fail(serverErr(lang, "srv.driver.location_forbidden_update"), 403, "FORBIDDEN");
   }
   // Bearing opsional: 0–359,9 derajat. Nilai di luar itu diabaikan
   // (bukan error) supaya klien lama tanpa bearing tetap jalan.
@@ -59,11 +64,13 @@ export async function POST(request, context) {
   const bearing = Number.isFinite(bearingRaw) && bearingRaw >= 0 && bearingRaw < 360
     ? Math.round(bearingRaw * 10) / 10
     : null;
-  const isOnline = body.is_online === true;
-  try {
-    const { rows } = await query(DRIVER_LOCATION_UPDATE_SQL, [
-      lat, lng, bearing, isOnline, id,
-    ]);
+  const isOnline = isOnlineReq;
+    const { rows } = hasCoords
+      ? await query(DRIVER_LOCATION_UPDATE_SQL, [lat, lng, bearing, isOnline, id])
+      : await query(
+          "UPDATE tinulung_drivers SET is_online = false, updated_at = now() WHERE id = $1::uuid RETURNING *",
+          [id],
+        );
     if (!rows.length) return fail(serverErr(lang, "srv.driver.not_found"), 404, "NOT_FOUND");
     const d = rows[0];
     // Teruskan posisi ke pelanggan order aktif driver ini lewat realtime
@@ -72,8 +79,8 @@ export async function POST(request, context) {
     // tetap dibaca pelanggan dari detail order / /events bila WS mati.
     const locationPayload = {
       driver_id: d.id,
-      lat,
-      lng,
+      lat: hasCoords ? lat : d.last_lat,
+      lng: hasCoords ? lng : d.last_lng,
       bearing: d.last_bearing != null ? Number(d.last_bearing) : null,
       updated_at: d.last_location_at,
       ...freshnessOf(d.last_location_at),

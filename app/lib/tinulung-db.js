@@ -24,7 +24,11 @@ function getPool() {
   } catch {
     ssl = { rejectUnauthorized: false };
   }
-  pool = new Pool({ connectionString: url, ssl, max: 10 });
+  // Serverless: banyak instance hidup bersamaan, tiap instance pool
+  // sendiri. max 10/instance menghabiskan max_connections VPS (100)
+  // -> 53300 "remaining connection slots" 12 Des 19:23 WIB, POST
+  // lokasi OFFLINE Andrea 500. Pool kecil + idle cepat lepas.
+  pool = new Pool({ connectionString: url, ssl, max: 2, idleTimeoutMillis: 5000, connectionTimeoutMillis: 5000 });
   pool.on("error", (err) => console.error("[tinulung-db] pool error", err.message));
   return pool;
 }
