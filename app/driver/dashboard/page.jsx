@@ -895,6 +895,11 @@ export default function DriverDashboard() {
   const [editPwMsg, setEditPwMsg] = useState("");
   const [editPwBusy, setEditPwBusy] = useState(false);
   const [inviteMsg, setInviteMsg] = useState("");
+  // Tombol target: pusatkan peta ke titik lokasi. WAJIB dideklarasikan
+  // sebelum useMemo focusPoint di bawah — memakainya sebelum deklarasi
+  // (TDZ) membuat seluruh dashboard crash di error boundary (12 Des
+  // 18:27 WIB, log Vercel: Cannot access 'cm' before initialization).
+  const [focusNonce, setFocusNonce] = useState(0);
   // Posisi driver untuk pin di peta (useMemo supaya objeknya stabil —
   // TomTomMap menggambar ulang marker tiap objek pickup berubah).
   const driverPos = useMemo(
@@ -917,7 +922,6 @@ export default function DriverDashboard() {
   const avatarInitial = ((profile?.name || driver?.name || "D").trim().charAt(0) || "D").toUpperCase();
   const sendingRef = useRef(false);
   const prevPosRef = useRef(null); // posisi GPS sebelumnya (untuk bearing)
-  const [focusNonce, setFocusNonce] = useState(0); // tombol target: pusatkan peta ke titik lokasi
 
   // Trip aktif = ada order ASSIGNED/ARRIVED/IN_TRIP dan driver ONLINE.
   const tripActive =
