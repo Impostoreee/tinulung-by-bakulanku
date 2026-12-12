@@ -532,6 +532,10 @@ export default function DriverDashboard() {
   // kecil, terpusat di antara tombol bulan dan target, sejajar baris
   // tombol itu, mengikuti sheet tawaran/trip, hilang sendiri.
   const [bubble, setBubble] = useState(null); // {text, key}
+  // Peringatan kehadiran GPS (klaster C poin 4): "stale" | "failing" |
+  // "auto_offline" | null — dari DriverOnlineHeartbeat. Banner menetap
+  // (bukan bubble 3 detik) supaya status online tidak berbohong.
+  const [presenceWarning, setPresenceWarning] = useState(null);
   const bubbleTimerRef = useRef(null);
   const showBubble = useCallback((text) => {
     if (!text) return;
@@ -925,6 +929,7 @@ export default function DriverDashboard() {
       return;
     }
     setOnline(next);
+    setPresenceWarning(null);
     showBubble(next ? td("drv.dash.onlineOn") : td("drv.dash.onlineOff"));
   }
 
@@ -1267,10 +1272,35 @@ export default function DriverDashboard() {
 
   return (
     <div className="drv-home">
-      {/* Heartbeat lokasi saat ONLINE tanpa trip (11 Des 2026): kirim
-          lokasi tiap 30 detik supaya ikon driver tidak hilang dari peta
-          pelanggan setelah 5 menit. Return null, tanpa UI. */}
-      <DriverOnlineHeartbeat driverId={driver?.id} />
+      {/* Heartbeat lokasi saat ONLINE (klaster C poin 4): tick 10
+          detik selaras jendela dispatch 45 detik; melaporkan lokasi
+          basi / heartbeat gagal / auto-offline server ke banner di
+          bawah. Return null, tanpa UI sendiri. */}
+      <DriverOnlineHeartbeat
+        driverId={driver?.id}
+        expectedOnline={online || hasTrip}
+        onStatus={(state) => {
+          if (state === "auto_offline") {
+            // Server menandai offline (GPS berhenti >150 detik):
+            // UI mengaku offline, driver bisa ONLINE lagi manual.
+            setOnline(false);
+            setPresenceWarning("auto_offline");
+          } else if (state === "ok") {
+            setPresenceWarning((prev) => (prev === "auto_offline" ? prev : null));
+          } else {
+            setPresenceWarning(state);
+          }
+        }}
+      />
+      {presenceWarning && (
+        <div className="drv2-presence-warning" role="alert">
+          {presenceWarning === "stale"
+            ? td("drv.dash.gpsStaleWarning")
+            : presenceWarning === "failing"
+              ? td("drv.dash.heartbeatFailingWarning")
+              : td("drv.dash.autoOfflineWarning")}
+        </div>
+      )}
       {tab === "beranda" ? (
         <div className="drv-map">
           <TomTomMap pickup={driverPos} height="100%" dark={mapDark} />

@@ -20,6 +20,7 @@ import {
   driverTopupKeys,
   DRIVER_PROMO_AMOUNT,
 } from "./tinulung-driver-balance.js";
+import { gpsFreshness } from "./tinulung-driver-presence.js";
 
 // ---------- respons ----------
 export function ok(data, status = 200) {
@@ -601,17 +602,15 @@ export function authorizeOrderParty(user, order) {
   return { allowed: false, role: null };
 }
 
-// Kesegaran GPS (acuan Kawai bagian J + dispatch): FRESH < 15 detik,
-// STALE < 5 menit, EXPIRED >= 5 menit. Dihitung dari last_location_at —
-// TIDAK disimpan sebagai kolom (nilai tersimpan akan basi); yang
-// disimpan di DB hanya posisi + stempel waktunya (tinulung_drivers
-// last_lat/last_lng/last_location_at).
+// Kesegaran GPS (acuan Kawai bagian J + dispatch): FRESH < 45 detik
+// (selaras heartbeat ONLINE 10 detik — klaster C poin 4), STALE < 5
+// menit, EXPIRED >= 5 menit. Angka hidup di tinulung-driver-presence.js
+// supaya server dan klien tidak berbeda. Dihitung dari
+// last_location_at — TIDAK disimpan sebagai kolom (nilai tersimpan
+// akan basi); yang disimpan di DB hanya posisi + stempel waktunya
+// (tinulung_drivers last_lat/last_lng/last_location_at).
 export function gpsFreshnessOf(lastLocationAt) {
-  if (!lastLocationAt) return { freshness: "EXPIRED", gps_age_seconds: null };
-  const age = Math.max(0, Math.round((Date.now() - new Date(lastLocationAt).getTime()) / 1000));
-  if (age < 15) return { freshness: "FRESH", gps_age_seconds: age };
-  if (age < 300) return { freshness: "STALE", gps_age_seconds: age };
-  return { freshness: "EXPIRED", gps_age_seconds: age };
+  return gpsFreshness(lastLocationAt);
 }
 
 // Payload driver_location untuk respons ke pelanggan/driver/admin:
@@ -638,9 +637,13 @@ export const ORDER_TRANSITIONS = {
   // CANCELLED (batal sebelum aktif) — sama dengan trigger DB (012).
   SCHEDULED: ["SEARCHING", "CANCELLED"],
   SEARCHING: ["ASSIGNED", "CANCELLED"],
-  ASSIGNED: ["ARRIVED", "CANCELLED"],
-  ARRIVED: ["IN_TRIP", "CANCELLED"],
-  IN_TRIP: ["COMPLETED"],
+  // ASSIGNED/ARRIVED -> SEARCHING: driver membatalkan sebelum IN_TRIP,
+  // order dicarikan driver lain (driver_id dikosongkan; migrasi 045).
+  ASSIGNED: ["ARRIVED", "SEARCHING", "CANCELLED"],
+  ARRIVED: ["IN_TRIP", "SEARCHING", "CANCELLED"],
+  // IN_TRIP -> CANCELLED HANYA jalur fake-order (cancel_reason
+  // 'FAKE_ORDER'; migrasi 045) — pembatalan biasa tetap ditolak.
+  IN_TRIP: ["COMPLETED", "CANCELLED"],
   COMPLETED: [],
   CANCELLED: [],
 };
@@ -1329,7 +1332,11 @@ async function settleCashOrder(client, order) {
 }
 
 // ---------- batal order (dipakai PATCH status + POST /cancel) ----------
-// Hanya dari SCHEDULED/SEARCHING/ASSIGNED/ARRIVED. SCHEDULED bisa dibatalkan
+// Hanya dari SCHEDULED/SEARCHING/ASSIGNED/ARRIVED — kecuali opsi
+// allowInTrip (jalur fake-order saja, klaster C poin 11: trip yang
+// sudah IN_TRIP pun diakhiri sebagai CANCELLED cancel_reason
+// 'FAKE_ORDER', tanpa potongan saldo driver; refund Saldo pelanggan
+// mengikuti pola batal yang sama di bawah). SCHEDULED bisa dibatalkan
 // sebelum diaktifkan (belum ada driver, belum ada pembayaran Saldo yang
 // tercatat — refund di bawah tetap aman karena memeriksa ledger dulu).
 // Bayar di awal (Andrea 11 Des 2026): order Saldo sudah dipotong saat
@@ -1356,8 +1363,12 @@ async function settleCashOrder(client, order) {
 // 1x-seumur-hidup diskon 50% pengguna baru di tinulung-promos.js
 // murni dihitung dari keberadaan baris redemption). Berlaku semua
 // metode bayar, bukan hanya Saldo.
-export async function cancelOrderInTx(client, order, actor) {
-  if (!["SCHEDULED", "SEARCHING", "ASSIGNED", "ARRIVED"].includes(order.status)) {
+export async function cancelOrderInTx(client, order, actor, options = {}) {
+  const { allowInTrip = false, cancelReason = null, note = null } = options;
+  const cancellable = allowInTrip
+    ? ["SCHEDULED", "SEARCHING", "ASSIGNED", "ARRIVED", "IN_TRIP"]
+    : ["SCHEDULED", "SEARCHING", "ASSIGNED", "ARRIVED"];
+  if (!cancellable.includes(order.status)) {
     const err = new Error(`Order berstatus ${order.status} tidak bisa dibatalkan.`);
     err.code = "INVALID_TRANSITION";
     throw err;
@@ -1365,10 +1376,11 @@ export async function cancelOrderInTx(client, order, actor) {
   const { rows } = await client.query(
     `UPDATE tinulung_orders
         SET status = 'CANCELLED', cancelled_at = now(), version = version + 1,
+            cancel_reason = COALESCE($3, cancel_reason),
             updated_at = now()
       WHERE id = $1 AND status = $2
       RETURNING *`,
-    [order.id, order.status],
+    [order.id, order.status, cancelReason],
   );
   if (rows.length === 0) {
     const err = new Error("Order sudah berubah status (coba lagi).");
@@ -1479,7 +1491,7 @@ export async function cancelOrderInTx(client, order, actor) {
     to_status: "CANCELLED",
     actor_id: actor?.id ?? null,
     actor_role: actor?.role ?? null,
-    note: refunded ? "Dibatalkan; saldo dikembalikan penuh." : "Dibatalkan.",
+    note: note ?? (refunded ? "Dibatalkan; saldo dikembalikan penuh." : "Dibatalkan."),
   });
   return {
     order: updated,

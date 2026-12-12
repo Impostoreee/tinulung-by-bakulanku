@@ -2,18 +2,24 @@
 // - Kelayakan ketat: driver APPROVED, dokumen KTP+SIM+STNK+FOTO_KENDARAAN+FOTO_WAJAH
 //   semuanya APPROVED dan belum kedaluwarsa.
 //   semua APPROVED & belum kedaluwarsa, kendaraan aktif, is_online,
-//   GPS FRESH (last_location_at < 15 detik), tidak ada order aktif.
+//   GPS FRESH (last_location_at < 45 detik — selaras heartbeat ONLINE
+//   10 detik, lihat tinulung-driver-presence.js), tidak ada order aktif.
 // - Radius melebar bertahap 1500 -> 3000 -> 5000 m (Madiun Raya antar-kabupaten).
 // - Ranking deterministik: ETA jemput -> jarak -> kesegaran GPS -> lama idle
 //   -> driver id (tie-breaker).
 // - Offer 30 detik; kandidat habis -> order TETAP SEARCHING (jangan dibatalkan).
 import { query, haversineMeters } from "./tinulung-helpers.js";
 import { resolveServiceKey } from "./tinulung-fare.js";
+import {
+  SERVICE_VEHICLE_TYPES,
+  REQUIRED_DRIVER_DOCS,
+} from "./tinulung-accept-eligibility.js";
+import { GPS_FRESH_SECONDS, AUTO_OFFLINE_SECONDS } from "./tinulung-driver-presence.js";
 
 export const OFFER_TIMEOUT_SECONDS = 30;
-export const GPS_FRESH_SECONDS = 15;
+export { GPS_FRESH_SECONDS, AUTO_OFFLINE_SECONDS };
 export const DISPATCH_RADII_METERS = [1500, 3000, 5000];
-const REQUIRED_DOCS = ["KTP", "SIM", "STNK", "FOTO_KENDARAAN", "FOTO_WAJAH"];
+const REQUIRED_DOCS = REQUIRED_DRIVER_DOCS;
 // Kecepatan asumsi untuk ETA: 30 km/jam = 500 m/menit.
 const METERS_PER_MINUTE = 500;
 
@@ -25,6 +31,32 @@ export async function expireStaleAttempts(client, orderId) {
       WHERE order_id = $1 AND status = 'OFFERED' AND expires_at < now()`,
     [orderId],
   );
+}
+
+// Auto-offline jujur (klaster C poin 4): driver ONLINE tanpa trip
+// aktif yang GPS-nya berhenti > AUTO_OFFLINE_SECONDS ditandai offline
+// di server, supaya status online tidak berbohong (tab ditutup /
+// izin lokasi dicabut / HP mati). Driver dengan trip aktif TIDAK
+// disentuh. Dipanggil oportunistik dari jalur yang memang membaca
+// kehadiran driver (dispatch, endpoint lokasi, daftar online) —
+// tanpa cron baru. Mengembalikan id driver yang baru di-offline-kan.
+export async function sweepStaleOnlineDrivers(client, driverId = null) {
+  const { rows } = await client.query(
+    `UPDATE tinulung_drivers d
+        SET is_online = false, updated_at = now()
+      WHERE d.is_online = true
+        AND ($1::uuid IS NULL OR d.id = $1)
+        AND (d.last_location_at IS NULL
+             OR d.last_location_at < now() - interval '${AUTO_OFFLINE_SECONDS} seconds')
+        AND NOT EXISTS (
+          SELECT 1 FROM tinulung_orders o
+           WHERE o.driver_id = d.id
+             AND o.status IN ('ASSIGNED', 'ARRIVED', 'IN_TRIP')
+        )
+      RETURNING d.id`,
+    [driverId],
+  );
+  return rows.map((r) => r.id);
 }
 
 async function findEligibleDrivers(client, orderId, serviceKey) {
@@ -41,21 +73,6 @@ async function findEligibleDrivers(client, orderId, serviceKey) {
   // HANYA ke driver MOBIL + vehicle_category 'xl' (kelas mobil, 11 Des
   // 2026 — pola sama seperti T-Bike Comfort di atas). T-Bike biasa ke
   // semua driver MOTOR. null = tanpa filter.
-  const SERVICE_VEHICLE_TYPES = {
-    motor: ["MOTOR"],
-    bike_comfort: ["MOTOR"],
-    hemat: ["MOBIL"],
-    xl: ["MOBIL"],
-    dmotor: ["MOTOR"],
-    dmobil: ["MOBIL"],
-    dhemt: ["MOTOR"],
-    dpickup: ["PICKUP"],
-    dbox: ["BOX"],
-    dvan: ["VAN"],
-    dcde: ["ENGKEL"],
-    dcdd: ["CDD"],
-    dfuso: ["FUSO"],
-  };
   const comfortOnly = serviceKey === "bike_comfort";
   const xlOnly = serviceKey === "xl";
   const vehicleTypes = SERVICE_VEHICLE_TYPES[serviceKey] ?? null;
@@ -100,6 +117,7 @@ async function findEligibleDrivers(client, orderId, serviceKey) {
 // Mengembalikan null bila tidak ada kandidat (order tetap SEARCHING).
 // `client` = koneksi transaksi (atau pool query).
 export async function offerNextCandidate(client, order) {
+  await sweepStaleOnlineDrivers(client);
   await expireStaleAttempts(client, order.id);
   const serviceKey = resolveServiceKey(order.service_type, order.variant);
   const eligible = await findEligibleDrivers(client, order.id, serviceKey);
@@ -144,13 +162,26 @@ export async function offerNextCandidate(client, order) {
     if (within.length === 0) continue;
     const best = within[0];
     const expiresAt = new Date(now + OFFER_TIMEOUT_SECONDS * 1000);
-    const { rows } = await client.query(
-      `INSERT INTO tinulung_dispatch_attempts
-         (order_id, driver_id, status, offered_at, expires_at)
-       VALUES ($1, $2, 'OFFERED', now(), $3)
-       RETURNING *`,
-      [order.id, best.driver.id, expiresAt.toISOString()],
-    );
+    // Savepoint: indeks unik satu-OFFERED-per-order (migrasi 045) —
+    // panggilan dispatch bersamaan yang kalah balapan tidak boleh
+    // menggagalkan transaksi pemanggil; order sudah ditawari pihak lain.
+    await client.query("SAVEPOINT dispatch_offer");
+    let rows;
+    try {
+      ({ rows } = await client.query(
+        `INSERT INTO tinulung_dispatch_attempts
+           (order_id, driver_id, status, offered_at, expires_at)
+         VALUES ($1, $2, 'OFFERED', now(), $3)
+         RETURNING *`,
+        [order.id, best.driver.id, expiresAt.toISOString()],
+      ));
+      await client.query("RELEASE SAVEPOINT dispatch_offer");
+    } catch (err) {
+      if (err.code !== "23505") throw err;
+      await client.query("ROLLBACK TO SAVEPOINT dispatch_offer");
+      await client.query("RELEASE SAVEPOINT dispatch_offer");
+      return null;
+    }
     const attempt = rows[0];
     return {
       attempt,

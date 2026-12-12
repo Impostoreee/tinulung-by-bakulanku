@@ -2,33 +2,54 @@
 
 import { useEffect, useRef } from "react";
 import { apiFetch, driverHeaders } from "../lib/tinulung-api";
+import {
+  HEARTBEAT_INTERVAL_MS,
+  HEARTBEAT_SEND_AFTER_SECONDS,
+  HEARTBEAT_FAIL_WARN_AFTER,
+  gpsAgeSeconds,
+  presenceState,
+} from "../lib/tinulung-driver-presence";
 
-// Heartbeat lokasi driver saat ONLINE tanpa trip (11 Des 2026).
+// Heartbeat lokasi driver saat ONLINE (klaster C poin 4, 12 Des 2026).
 //
-// Masalah: dashboard driver hanya mengirim lokasi tiap 10 detik selama
-// trip aktif — saat ONLINE tanpa trip, lokasi hanya terkirim saat tombol
-// ONLINE / "Perbarui lokasi saya" ditekan manual. Akibatnya ikon driver
-// online di peta pelanggan hilang setelah jendela kesegaran 5 menit
-// (endpoint /drivers/online hanya menampilkan lokasi < 5 menit).
+// Penyelarasan kesegaran GPS: tick tiap 10 detik, POST lokasi bila
+// lokasi terakhir di server sudah >10 detik — jendela dispatch 45
+// detik (tinulung-driver-presence.js) jadi selalu terpenuhi selama
+// dashboard terbuka dan izin lokasi hidup. Saat trip aktif, loop 10
+// detik dashboard yang mengirim; tick ini membaca GET dulu dan diam
+// bila lokasi masih segar, jadi tidak ada kiriman ganda. Beban per
+// driver online ±6 GET + ±4 POST/menit (driver masih sedikit).
 //
-// Komponen ini mengirim lokasi tiap 30 detik selama driver ONLINE,
-// termasuk tanpa trip aktif. Supaya tidak ganda dengan pengiriman 10
-// detik saat trip aktif, tiap tick membaca dulu GET /drivers/[id]/location:
-// hanya kirim bila lokasi terakhir sudah lebih dari 25 detik — saat trip
-// aktif, lokasi selalu segar (< 10 detik) sehingga tick ini diam saja.
-// Tidak mengubah jendela kesegaran 5 menit di endpoint online.
-//
-// PASANG (1 baris, di dashboard driver — file itu sedang dikerjakan
-// room Driver, jadi pemasangan menunggu file itu bebas):
-//   <DriverOnlineHeartbeat driverId={driver.id} />
-// Tidak ada UI (return null). Butuh izin lokasi browser + dashboard
-// tetap terbuka; bila tab disembunyikan, tick dilewati.
-export default function DriverOnlineHeartbeat({ driverId }) {
+// Status online tidak berbohong: tiap tick melaporkan ke dashboard
+// lewat onStatus(state):
+//  - "ok"           lokasi segar / memang offline.
+//  - "stale"        masih ONLINE di server tapi lokasi melewati
+//                   jendela dispatch (GPS mati/ditolak) — dashboard
+//                   menampilkan peringatan lokasi basi.
+//  - "failing"      heartbeat gagal >=3x berturut-turut (jaringan/
+//                   server) — dashboard menandai status bermasalah.
+//  - "auto_offline" server menandai driver offline karena GPS
+//                   berhenti >150 detik padahal UI mengira ONLINE —
+//                   dashboard mengaku offline; driver bisa ONLINE lagi
+//                   dengan tombol power.
+// Tab tersembunyi: tick dilewati (timer browser juga ditahan); bila
+// lama, server auto-offline dan tick berikutnya saat tab terlihat
+// lagi melaporkan "auto_offline".
+export default function DriverOnlineHeartbeat({ driverId, expectedOnline = false, onStatus = null }) {
   const sendingRef = useRef(false);
+  const failCountRef = useRef(0);
+  const expectedOnlineRef = useRef(expectedOnline);
+  expectedOnlineRef.current = expectedOnline;
+  const onStatusRef = useRef(onStatus);
+  onStatusRef.current = onStatus;
 
   useEffect(() => {
     if (!driverId) return undefined;
     let cancelled = false;
+
+    function report(state) {
+      if (!cancelled) onStatusRef.current?.(state);
+    }
 
     function readGeolocation() {
       if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -45,32 +66,63 @@ export default function DriverOnlineHeartbeat({ driverId }) {
       let current = null;
       try {
         const r = await apiFetch(`/drivers/${driverId}/location`, { headers: driverHeaders() });
-        if (!r.ok) return;
+        if (!r.ok) throw new Error("location-get-failed");
         current = r.data || {};
       } catch {
+        failCountRef.current += 1;
+        if (expectedOnlineRef.current && failCountRef.current >= HEARTBEAT_FAIL_WARN_AFTER) {
+          report("failing");
+        }
         return;
       }
-      if (current.is_online !== true) return;
-      const lastAt = current.last_location_at ? new Date(current.last_location_at).getTime() : 0;
-      const ageSeconds = lastAt > 0 ? (Date.now() - lastAt) / 1000 : Infinity;
-      if (ageSeconds <= 25) return; // masih segar (mis. loop 10 detik saat trip) — diam
+      failCountRef.current = 0;
+      const state = presenceState({
+        expectedOnline: expectedOnlineRef.current,
+        serverOnline: current.is_online === true,
+        lastLocationAt: current.last_location_at,
+      });
+      if (state === "auto_offline") {
+        report("auto_offline");
+        return;
+      }
+      if (current.is_online !== true) {
+        report("ok");
+        return;
+      }
+      const ageSeconds = gpsAgeSeconds(current.last_location_at) ?? Infinity;
+      if (ageSeconds <= HEARTBEAT_SEND_AFTER_SECONDS) {
+        report(state); // "ok" — masih segar (mis. loop trip 10 detik)
+        return;
+      }
       const pos = await readGeolocation();
-      if (cancelled || !pos) return;
+      if (cancelled) return;
+      if (!pos) {
+        // GPS tidak bisa dibaca: laporkan apa adanya (stale bila
+        // sudah melewati jendela dispatch).
+        report(state);
+        return;
+      }
       sendingRef.current = true;
       try {
-        await apiFetch(`/drivers/${driverId}/location`, {
+        const r = await apiFetch(`/drivers/${driverId}/location`, {
           method: "POST",
           headers: driverHeaders(),
           body: { lat: pos.coords.latitude, lng: pos.coords.longitude, bearing: null, is_online: true },
         });
+        if (!r.ok) throw new Error("location-post-failed");
+        failCountRef.current = 0;
+        report("ok");
       } catch {
-        // Gagal kirim — tick berikutnya mencoba lagi.
+        failCountRef.current += 1;
+        if (failCountRef.current >= HEARTBEAT_FAIL_WARN_AFTER) report("failing");
+        else report(state);
       } finally {
         sendingRef.current = false;
       }
     }
 
-    const timer = setInterval(tick, 30000);
+    tick();
+    const timer = setInterval(tick, HEARTBEAT_INTERVAL_MS);
     return () => {
       cancelled = true;
       clearInterval(timer);

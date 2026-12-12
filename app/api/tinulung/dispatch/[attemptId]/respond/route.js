@@ -1,7 +1,18 @@
 // POST /api/tinulung/dispatch/[attemptId]/respond — driver terima/tolak tawaran.
 // Body: { action: "ACCEPT" | "REJECT" } (juga menerima "ACCEPTED"/"REJECTED").
-// - ACCEPT: order SEARCHING -> ASSIGNED + driver_id, optimistic lock via
-//   status (double-accept ditolak 409). Tawaran OFFERED lain untuk order yang
+// - ACCEPT: kelayakan diperiksa ulang di server dalam transaksi yang
+//   sama (klaster C poin 7): baris attempt + order + driver di-lock
+//   (urutan itu), lalu driver APPROVED, is_online, kendaraan/kategori
+//   cocok layanan (filter dispatch yang sama), dokumen lengkap, belum
+//   punya trip aktif, order masih SEARCHING — tiap sebab ditolak
+//   dengan kode errornya sendiri. Accept saat OFFLINE ditolak 409
+//   DRIVER_OFFLINE (bukan diterima diam-diam). Lock baris driver
+//   membuat dua accept bersamaan oleh driver yang sama antre: yang
+//   kedua melihat trip aktif hasil yang pertama (DRIVER_BUSY); lock
+//   baris order + update bersyarat status mencegah dua driver
+//   menerima order yang sama (ORDER_TAKEN). Indeks unik parsial
+//   migrasi 045 jadi jaring pengaman di level DB.
+//   Order SEARCHING -> ASSIGNED + driver_id. Tawaran OFFERED lain untuk order yang
 //   sama ditandai TIMEOUT. Gerbang saldo (Andrea 11 Des 2026, semua
 //   metode bayar): saldo efektif dompet (dompet - reserve payout
 //   REQUESTED, klaster D) + bonus harus >= total potongan ke Tinulung
@@ -32,6 +43,10 @@ import { requireDriver } from "../../../../../lib/tinulung-auth.js";
 import { withTransaction } from "../../../../../lib/tinulung-db.js";
 import { publishOrderEvent } from "../../../../../lib/tinulung-realtime.js";
 import { offerNextCandidate, expireStaleAttempts } from "../../../../../lib/tinulung-dispatch.js";
+import {
+  evaluateAcceptEligibility,
+  REQUIRED_DRIVER_DOCS,
+} from "../../../../../lib/tinulung-accept-eligibility.js";
 import { notifyNewOffer } from "../../../../../lib/tinulung-push.js";
 
 export async function POST(request, context) {
@@ -82,9 +97,55 @@ export async function POST(request, context) {
       }
 
       if (accept) {
-        if (order.status !== "SEARCHING") {
+        // Lock baris driver (setelah attempt + order) lalu periksa
+        // ulang kelayakan dengan data terbaru di transaksi ini —
+        // tawaran bisa saja dibuat sebelum driver offline / ditolak
+        // admin / kendaraannya diganti / menerima order lain.
+        const driverRes = await client.query(
+          `SELECT id, status, is_online, vehicle_type, vehicle_category
+             FROM tinulung_drivers WHERE id = $1 FOR UPDATE`,
+          [auth.driver.id],
+        );
+        const driverRow = driverRes.rows[0] ?? null;
+        const serviceKey = resolveServiceKey(order.service_type, order.variant);
+        const docsRes = await client.query(
+          `SELECT COUNT(*)::int AS ok_count FROM (
+             SELECT DISTINCT ON (doc_type) doc_type, status, expires_at
+               FROM tinulung_driver_documents
+              WHERE driver_id = $1
+              ORDER BY doc_type, created_at DESC
+           ) latest
+           WHERE latest.doc_type = ANY ($2::text[])
+             AND latest.status = 'APPROVED'
+             AND (latest.expires_at IS NULL OR latest.expires_at > now())`,
+          [auth.driver.id, REQUIRED_DRIVER_DOCS],
+        );
+        const tripRes = await client.query(
+          `SELECT 1 FROM tinulung_orders
+            WHERE driver_id = $1 AND status IN ('ASSIGNED', 'ARRIVED', 'IN_TRIP')
+            LIMIT 1`,
+          [auth.driver.id],
+        );
+        const eligibility = evaluateAcceptEligibility({
+          order,
+          driver: driverRow,
+          serviceKey,
+          docsOk: (docsRes.rows[0]?.ok_count ?? 0) === REQUIRED_DRIVER_DOCS.length,
+          hasActiveTrip: tripRes.rows.length > 0,
+        });
+        if (!eligibility.ok) {
           return {
-            error: fail(serverErr(lang, "srv.dispatch.order_taken_status", { status: order.status }), 409, "ORDER_TAKEN"),
+            error: fail(
+              serverErr(
+                lang,
+                eligibility.code === "ORDER_TAKEN"
+                  ? "srv.dispatch.order_taken_status"
+                  : eligibility.messageKey,
+                { status: order.status },
+              ),
+              eligibility.status,
+              eligibility.code,
+            ),
           };
         }
         // Gerbang saldo driver: kunci saldo driver ini supaya dua
@@ -93,9 +154,7 @@ export async function POST(request, context) {
         await lockDriverBalance(client, auth.driver.id);
         const balances = await driverBalanceSnapshot(client, auth.driver.id);
         const due = commissionDueForOrder(order, {
-          commissionPct: await getCommissionPercent(
-            resolveServiceKey(order.service_type, order.variant),
-          ),
+          commissionPct: await getCommissionPercent(serviceKey),
           appFee: orderAppFee(order),
         });
         const gate = driverBalanceGate({
@@ -197,6 +256,12 @@ export async function POST(request, context) {
     }
     return ok(result.data);
   } catch (err) {
+    // Jaring pengaman indeks unik migrasi 045 (satu trip aktif per
+    // driver): balapan yang lolos dari lock tetap ditolak jujur 409,
+    // bukan 500.
+    if (err.code === "23505") {
+      return fail(serverErr(lang, "srv.dispatch.driver_busy"), 409, "DRIVER_BUSY");
+    }
     return dbErrorResponse(err, lang);
   }
 }

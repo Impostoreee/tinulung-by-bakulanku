@@ -7,26 +7,23 @@
 // tidak lagi bisa dipanen anonim). Maks. 20 driver, radius bawaan
 // 5 km (maks. 10 km).
 //
-// Kesegaran 5 menit (bukan 15 detik seperti dispatch): dashboard driver
-// saat ini hanya mengirim lokasi otomatis tiap 10 detik SELAMA TRIP;
-// saat ONLINE tanpa trip, lokasi hanya terkirim saat tombol ONLINE /
-// "Perbarui lokasi saya" ditekan. Supaya ikon tidak langsung hilang
-// begitu driver selesai toggle, jendela 5 menit dipakai sementara.
-// TODO: tambah heartbeat lokasi saat ONLINE tanpa trip di
-// app/driver/dashboard/page.jsx (file itu sedang dikerjakan room Driver
-// untuk tab Pesan — JANGAN disentuh sampai pekerjaan itu mendarat),
-// lalu kecilkan lagi jendela ini ke ~60 detik.
+// Kesegaran 90 detik: heartbeat ONLINE mengirim lokasi tiap ~10 detik
+// (klaster C poin 4), jadi ikon yang lokasinya lebih tua dari 90 detik
+// memang sudah tidak bisa diandalkan. Driver ONLINE tanpa trip yang
+// GPS-nya berhenti >150 detik juga di-auto-offline-kan di sini
+// (sweepStaleOnlineDrivers) supaya status online tidak berbohong.
 //
 // Fail-soft: bila DB belum dikonfigurasi / error, kembalikan daftar
 // kosong — peta tetap jalan, hanya tanpa ikon driver.
 import { ok, haversineMeters, isValidLatLng } from "../../../../lib/tinulung-helpers.js";
 import { requireCustomer } from "../../../../lib/tinulung-auth.js";
 import { query } from "../../../../lib/tinulung-db.js";
+import { sweepStaleOnlineDrivers } from "../../../../lib/tinulung-dispatch.js";
 
 const DEFAULT_RADIUS_KM = 5;
 const MAX_RADIUS_KM = 10;
 const MAX_DRIVERS = 20;
-const FRESH_MINUTES = 5;
+const FRESH_SECONDS = 90;
 
 export async function GET(request) {
   const auth = await requireCustomer(request);
@@ -46,13 +43,14 @@ export async function GET(request) {
   const dLng = radiusKm / (111 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
   let rows = [];
   try {
+    await sweepStaleOnlineDrivers({ query }).catch(() => []);
     const res = await query(
       `SELECT last_lat, last_lng, vehicle_type
          FROM tinulung_drivers
         WHERE status = 'APPROVED'
           AND is_online = true
           AND last_lat IS NOT NULL AND last_lng IS NOT NULL
-          AND last_location_at >= now() - interval '${FRESH_MINUTES} minutes'
+          AND last_location_at >= now() - interval '${FRESH_SECONDS} seconds'
           AND last_lat BETWEEN $1 AND $2
           AND last_lng BETWEEN $3 AND $4
         LIMIT 50`,

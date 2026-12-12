@@ -26,7 +26,11 @@ const IP = "36.68.1.2";
 // reports/blocklist, mengenali SQL lib dari kata kuncinya.
 function fakeClient() {
   const db = {
-    orders: [{ id: "order-1", customer_id: "cust-1", driver_id: "drv-1", status: "ARRIVED" }],
+    orders: [{
+      id: "order-1", customer_id: "cust-1", driver_id: "drv-1", status: "IN_TRIP",
+      payment_method: "Saldo", total_fare: 20000, goods_estimate: 0,
+    }],
+    ledger: [{ account: "CUSTOMER_WALLET:cust-1", idempotency_key: "pay:order-1", debit: 20000, credit: 0 }],
     users: [{ id: "cust-1", blocked_at: null, blocked_reason: null }],
     sessions: [{ user_id: "cust-1", revoked_at: null }],
     signals: [{ user_id: "cust-1", order_id: "order-1", device_id: DEVICE, fingerprint: FP, ip_address: IP }],
@@ -41,6 +45,29 @@ function fakeClient() {
       if (s.includes("FROM tinulung_orders")) {
         return { rows: db.orders.filter((o) => o.id === params[0]) };
       }
+      if (s.startsWith("SAVEPOINT") || s.startsWith("RELEASE SAVEPOINT") || s.startsWith("ROLLBACK TO SAVEPOINT")) {
+        return { rows: [] };
+      }
+      if (s.includes("UPDATE tinulung_orders") && s.includes("status = 'CANCELLED'")) {
+        const o = db.orders.find((x) => x.id === params[0] && x.status === params[1]);
+        if (!o) return { rows: [] };
+        o.status = "CANCELLED";
+        o.cancel_reason = params[2] ?? o.cancel_reason ?? null;
+        return { rows: [o] };
+      }
+      if (s.includes("FROM tinulung_ledger_entries")) {
+        return { rows: db.ledger.filter((e) => e.idempotency_key === params[0]) };
+      }
+      if (s.includes("INSERT INTO tinulung_ledger_entries")) {
+        if (db.ledger.some((e) => e.idempotency_key === params[6])) return { rows: [] };
+        const row = { account: params[0], entry_type: params[1], ref_type: params[2], ref_id: params[3], debit: params[4], credit: params[5], idempotency_key: params[6] };
+        db.ledger.push(row);
+        return { rows: [row] };
+      }
+      if (s.includes("to_regclass")) return { rows: [{ tbl: null }] };
+      if (s.includes("INSERT INTO tinulung_order_state_logs")) return { rows: [] };
+      if (s.includes("UPDATE tinulung_dispatch_attempts")) return { rows: [] };
+      if (s.includes("UPDATE tinulung_drivers SET last_idle_at")) return { rows: [] };
       if (s.includes("INSERT INTO tinulung_fake_order_reports")) {
         if (db.reports.some((r) => r.order_id === params[0] && r.driver_id === params[1])) return { rows: [] };
         const row = { id: `rep-${++seq}`, order_id: params[0], driver_id: params[1], customer_id: params[2], reason: params[3], note: params[4] };
@@ -114,9 +141,17 @@ try { await reportFakeOrder({ orderId: "order-1", driverId: "drv-lain", reason: 
 catch (e) { err = e.code; }
 cek("driver lain ditolak", err, "ORDER_NOT_FOUND");
 
-// Laporan pertama: blokir otomatis
+// Laporan pertama: blokir otomatis + trip IN_TRIP diakhiri
 const first = await reportFakeOrder({ orderId: "order-1", driverId: "drv-1", reason: "UNREACHABLE" }, client);
 cek("laporan pertama", first.alreadyReported, false);
+cek("trip diakhiri dari IN_TRIP", [first.orderEnded, first.orderStatus, client.db.orders[0].status],
+  [true, "CANCELLED", "CANCELLED"]);
+cek("alasan batal FAKE_ORDER", client.db.orders[0].cancel_reason, "FAKE_ORDER");
+cek("refund Saldo pelanggan penuh", [first.refunded,
+  client.db.ledger.filter((e) => e.idempotency_key === "refund:order-1").map((e) => [e.account, e.credit])],
+  [true, [["CUSTOMER_WALLET:cust-1", 20000]]]);
+cek("tanpa potongan saldo driver",
+  client.db.ledger.filter((e) => String(e.account).includes("drv-1")), []);
 cek("akun terblokir", Boolean(client.db.users[0].blocked_at), true);
 cek("sesi dicabut", Boolean(client.db.sessions[0].revoked_at), true);
 cek("blocklist terisi device+fp+ip",
@@ -127,6 +162,9 @@ cek("blocklist terisi device+fp+ip",
 const second = await reportFakeOrder({ orderId: "order-1", driverId: "drv-1", reason: "OTHER" }, client);
 cek("laporan kedua idempoten", [second.alreadyReported, client.db.reports.length, client.db.blocklist.length],
   [true, 1, 1]);
+cek("laporan kedua order tetap berakhir, refund tidak dobel",
+  [second.orderEnded, client.db.ledger.filter((e) => e.idempotency_key === "refund:order-1").length],
+  [true, 1]);
 
 // Daftar ulang: device sama ditolak, fingerprint sama ditolak,
 // IP sama saja TIDAK ditolak, perangkat baru lolos.

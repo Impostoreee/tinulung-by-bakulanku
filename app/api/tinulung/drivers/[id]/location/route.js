@@ -4,7 +4,11 @@
 // berputar mengikuti arah jalan. Bila tidak dikirim, bearing lama tetap.
 // GET  /api/tinulung/drivers/[id]/location — kesegaran lokasi.
 // Hanya driver itu sendiri atau admin. Kesegaran GPS:
-// FRESH < 15 detik, STALE < 5 menit, EXPIRED >= 5 menit.
+// FRESH < 45 detik (selaras heartbeat ONLINE 10 detik + jendela
+// dispatch 45 detik, klaster C poin 4), STALE < 5 menit,
+// EXPIRED >= 5 menit. GET juga menjalankan auto-offline jujur:
+// driver ONLINE tanpa trip yang GPS-nya berhenti >150 detik ditandai
+// offline di server dan respons membawa auto_offline=true.
 // last_idle_at diset saat driver mulai online tanpa order aktif
 // (dipakai ranking dispatch: idle lebih lama menang).
 import {
@@ -18,17 +22,12 @@ import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { getSessionUser } from "../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../lib/tinulung-db.js";
-import { GPS_FRESH_SECONDS } from "../../../../../lib/tinulung-dispatch.js";
+import { sweepStaleOnlineDrivers } from "../../../../../lib/tinulung-dispatch.js";
+import { gpsFreshness } from "../../../../../lib/tinulung-driver-presence.js";
 import { publishOrderEvent } from "../../../../../lib/tinulung-realtime.js";
 
-const STALE_SECONDS = 300; // 5 menit
-
 export function freshnessOf(lastLocationAt) {
-  if (!lastLocationAt) return { freshness: "EXPIRED", gps_age_seconds: null };
-  const age = Math.max(0, Math.round((Date.now() - new Date(lastLocationAt).getTime()) / 1000));
-  if (age < GPS_FRESH_SECONDS) return { freshness: "FRESH", gps_age_seconds: age };
-  if (age < STALE_SECONDS) return { freshness: "STALE", gps_age_seconds: age };
-  return { freshness: "EXPIRED", gps_age_seconds: age };
+  return gpsFreshness(lastLocationAt);
 }
 
 async function authorize(request, id) {
@@ -108,6 +107,7 @@ export async function POST(request, context) {
     return ok({
       driver_id: d.id,
       is_online: d.is_online,
+      auto_offline: swept.length > 0,
       last_lat: d.last_lat,
       last_lng: d.last_lng,
       last_bearing: d.last_bearing != null ? Number(d.last_bearing) : null,
@@ -126,6 +126,9 @@ export async function GET(request, context) {
     return fail(serverErr(lang, "srv.driver.location_forbidden_view"), 403, "FORBIDDEN");
   }
   try {
+    // Auto-offline jujur sebelum membaca status (hanya driver ini;
+    // driver dengan trip aktif tidak disentuh sweep).
+    const swept = await sweepStaleOnlineDrivers({ query }, id).catch(() => []);
     const { rows } = await query(
       "SELECT id, is_online, last_lat, last_lng, last_bearing, last_location_at FROM tinulung_drivers WHERE id = $1 LIMIT 1",
       [id],
@@ -135,6 +138,7 @@ export async function GET(request, context) {
     return ok({
       driver_id: d.id,
       is_online: d.is_online,
+      auto_offline: swept.length > 0,
       last_lat: d.last_lat,
       last_lng: d.last_lng,
       last_bearing: d.last_bearing != null ? Number(d.last_bearing) : null,

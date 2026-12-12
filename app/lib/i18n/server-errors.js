@@ -25,6 +25,17 @@ export const serverErrorDict = {
     "srv.auth.account_blocked": "Akun tidak dapat digunakan. Hubungi CS Tinulung.",
     "srv.fake_order.reason_required": "Pilih alasan laporan order palsu.",
     "srv.fake_order.reported": "Laporan diterima. Akun pelanggan tersebut telah diblokir.",
+    "srv.fake_order.reported_ended":
+      "Laporan diterima. Akun pelanggan tersebut telah diblokir dan order diakhiri — kamu bebas menerima order lain.",
+    "srv.driver_cancel.reason_required": "Alasan membatalkan order wajib diisi.",
+    "srv.driver_cancel.too_late":
+      "Perjalanan sudah berjalan, order tidak bisa dibatalkan. Bila ini order palsu, gunakan laporan order palsu.",
+    "srv.driver_cancel.not_cancellable":
+      "Order berstatus {status} tidak bisa dibatalkan driver.",
+    "srv.driver_cancel.requeued":
+      "Order dibatalkan dari kamu dan sedang dicarikan driver lain.",
+    "srv.driver_cancel.cancelled_fallback":
+      "Order dibatalkan. Saldo pelanggan dikembalikan bila sudah membayar dengan Saldo.",
     "srv.fake_order.unavailable": "Fitur laporan order palsu belum tersedia.",
     "srv.fake_order.unblock_reason_required": "Alasan membuka blokir wajib diisi.",
     "srv.fake_order.blocklist_not_found": "Data blokir tidak ditemukan.",
@@ -244,6 +255,16 @@ export const serverErrorDict = {
     "srv.dispatch.order_taken": "Order sudah diambil driver lain.",
     "srv.dispatch.no_more_candidates":
       "Tidak ada kandidat lain. Order tetap SEARCHING.",
+    "srv.dispatch.driver_not_approved":
+      "Akun driver kamu belum disetujui, order tidak bisa diterima.",
+    "srv.dispatch.driver_offline":
+      "Kamu sedang OFFLINE. Aktifkan ONLINE dulu, lalu terima order lagi.",
+    "srv.dispatch.vehicle_mismatch":
+      "Kendaraanmu tidak cocok untuk layanan order ini.",
+    "srv.dispatch.docs_incomplete":
+      "Dokumen driver kamu belum lengkap atau sudah kedaluwarsa, order tidak bisa diterima.",
+    "srv.dispatch.driver_busy":
+      "Kamu masih punya trip aktif. Selesaikan trip itu dulu sebelum menerima order lain.",
     // ---- Push (notifikasi tawaran order, 11 Des 2026) ----
     "srv.push.not_configured":
       "Notifikasi push belum dikonfigurasi di server (kunci VAPID belum diisi).",
@@ -763,6 +784,17 @@ export const serverErrorDict = {
     "srv.auth.account_blocked": "This account cannot be used. Please contact Tinulung support.",
     "srv.fake_order.reason_required": "Choose a reason for the fake-order report.",
     "srv.fake_order.reported": "Report received. That customer's account has been blocked.",
+    "srv.fake_order.reported_ended":
+      "Report received. That customer's account has been blocked and the order has been ended — you are free to take other orders.",
+    "srv.driver_cancel.reason_required": "A reason for cancelling the order is required.",
+    "srv.driver_cancel.too_late":
+      "The trip is already under way, so the order cannot be cancelled. If this is a fake order, use the fake-order report.",
+    "srv.driver_cancel.not_cancellable":
+      "An order with status {status} cannot be cancelled by the driver.",
+    "srv.driver_cancel.requeued":
+      "The order was removed from you and is being offered to another driver.",
+    "srv.driver_cancel.cancelled_fallback":
+      "The order was cancelled. The customer's balance was refunded if they had paid with Balance.",
     "srv.fake_order.unavailable": "The fake-order report feature is not available yet.",
     "srv.fake_order.unblock_reason_required": "A reason for unblocking is required.",
     "srv.fake_order.blocklist_not_found": "Blocklist entry not found.",
@@ -994,6 +1026,16 @@ export const serverErrorDict = {
       "Order has already been taken by another driver.",
     "srv.dispatch.no_more_candidates":
       "No other candidates. Order stays SEARCHING.",
+    "srv.dispatch.driver_not_approved":
+      "Your driver account is not approved yet, so you cannot accept this order.",
+    "srv.dispatch.driver_offline":
+      "You are OFFLINE. Go ONLINE first, then accept the order again.",
+    "srv.dispatch.vehicle_mismatch":
+      "Your vehicle does not match this order's service.",
+    "srv.dispatch.docs_incomplete":
+      "Your driver documents are incomplete or expired, so you cannot accept this order.",
+    "srv.dispatch.driver_busy":
+      "You still have an active trip. Finish that trip before accepting another order.",
     // ---- Push (order-offer notifications, 11 Dec 2026) ----
     "srv.push.not_configured":
       "Push notifications are not configured on the server (VAPID keys not set).",

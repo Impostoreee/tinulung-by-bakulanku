@@ -220,6 +220,12 @@ export const driverDict = {
     "drv.dash.onlineFailGeneric": "Gagal mengubah status: {error}",
     "drv.dash.onlineOn": "Kamu ONLINE — siap menerima order.",
     "drv.dash.onlineOff": "Kamu OFFLINE — order tidak akan masuk.",
+    "drv.dash.gpsStaleWarning":
+      "Lokasimu basi — order tidak akan masuk. Periksa izin lokasi dan sinyal GPS.",
+    "drv.dash.heartbeatFailingWarning":
+      "Koneksi ke server bermasalah — status ONLINE-mu belum tentu tercatat. Periksa jaringan.",
+    "drv.dash.autoOfflineWarning":
+      "Kamu otomatis OFFLINE karena lokasi berhenti terkirim. Ketuk tombol power untuk ONLINE lagi.",
     "drv.dash.activeTitle": "Order aktif",
     "drv.dash.noActive": "Tidak ada order aktif saat ini.",
     "drv.dash.fareTotal": "Total",
@@ -947,6 +953,12 @@ export const driverDict = {
     "drv.dash.onlineFailGeneric": "Failed to change status: {error}",
     "drv.dash.onlineOn": "You're ONLINE — ready to receive orders.",
     "drv.dash.onlineOff": "You're OFFLINE — no orders will come in.",
+    "drv.dash.gpsStaleWarning":
+      "Your location is stale — no orders will come in. Check location permission and GPS signal.",
+    "drv.dash.heartbeatFailingWarning":
+      "Connection to the server is having trouble — your ONLINE status may not be recorded. Check your network.",
+    "drv.dash.autoOfflineWarning":
+      "You were set OFFLINE automatically because your location stopped updating. Tap the power button to go ONLINE again.",
     "drv.dash.activeTitle": "Active order",
     "drv.dash.noActive": "No active order right now.",
     "drv.dash.fareTotal": "Total",

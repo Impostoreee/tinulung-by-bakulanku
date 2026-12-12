@@ -1940,3 +1940,8 @@ html.drv-locked .drv2-sheet-body { overscroll-behavior: contain; -webkit-overflo
 .drv2-topup-after { font-size: 14px; font-weight: 600; color: var(--drv2-ink-soft); margin: 0 0 8px; line-height: 1.55; }
 .drv2-topup-error { font-size: 14px; font-weight: 800; color: #c62f36; margin: 0 0 8px; }
 .drv2-topup-submit { margin-top: 14px; min-height: 56px; font-size: 16px; }
+
+/* Peringatan kehadiran GPS driver (klaster C poin 4): banner menetap
+   di bawah bilah atas peta — lokasi basi / heartbeat gagal /
+   auto-offline server. */
+.drv2-presence-warning { position: fixed; top: 76px; left: 50%; transform: translateX(-50%); z-index: 31; width: max-content; max-width: calc(100% - 32px); background: #b45309; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.4; text-align: center; padding: 9px 14px; border-radius: 14px; box-shadow: 0 6px 18px rgba(10, 42, 94, .3); }
