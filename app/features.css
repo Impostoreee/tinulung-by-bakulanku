@@ -2036,4 +2036,13 @@ html.drv-locked .drv2-sheet-body { overscroll-behavior: contain; -webkit-overflo
 .drv-map .maplibregl-ctrl-bottom-right { right: auto; left: 0; }
 .drv-map .maplibregl-ctrl-attrib { font-size: 10px; }
 
-.drv2-docs-nav { position: sticky; bottom: 0; margin: 24px -18px -24px; }
+/* Menu bawah Dokumen menempel di bawah layar (12 Des 2026):
+   sticky bottom di kontainer gulir panjang membuat menu melayang
+   di tengah dan isi tampil di bawahnya (screenshot Andrea).
+   Fixed + padding bawah isi setinggi menu: isi bergulir di atas
+   menu dan tidak ada yang tertutup. */
+.drv2-docs { padding-bottom: calc(68px + env(safe-area-inset-bottom) + 24px); }
+.drv2-docs-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; height: calc(68px + env(safe-area-inset-bottom)); padding: 0 0 env(safe-area-inset-bottom); box-sizing: border-box; align-items: stretch; }
+.drv2-docs-nav a { font-size: 11.5px; font-weight: 700; color: var(--drv2-ink-soft); justify-content: center; }
+.drv2-docs-nav .on { color: var(--drv2-blue); }
+.drv2-docs-nav svg { width: 24px; height: 24px; }

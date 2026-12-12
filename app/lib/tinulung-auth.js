@@ -224,9 +224,11 @@ export async function getSession(request) {
   if (!token) return null;
   const { rows } = await query(
     `SELECT s.*, u.id AS user_id, u.role AS user_role, u.name, u.email,
-            u.phone, u.google_sub, u.email_verified, u.phone_verified, u.blocked_at
+            u.phone, u.google_sub, u.email_verified, u.phone_verified, u.blocked_at,
+            d.driver_code AS driver_code
        FROM tinulung_sessions s
        JOIN tinulung_users u ON u.id = s.user_id
+       LEFT JOIN tinulung_drivers d ON d.id = s.driver_id
       WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now()
       LIMIT 1`,
     [sha256Hex(token)],
@@ -247,6 +249,7 @@ export async function getSession(request) {
     email_verified: row.email_verified,
     phone_verified: row.phone_verified,
     driver_id: row.driver_id,
+    driver_code: row.driver_code ?? null,
     blocked_at: row.blocked_at ?? null,
   };
   return { session: row, user };
@@ -320,6 +323,9 @@ export function publicUser(user) {
     email: user.email ?? null,
     phone: user.phone ?? null,
     driver_id: user.driver_id ?? null,
+    // Kode pendek TL-xxxx untuk tampilan driver (12 Des 2026);
+    // null untuk bukan driver / sesi lama tanpa join.
+    driver_code: user.driver_code ?? null,
   };
 }
 

@@ -30,6 +30,7 @@ import {
   pageHistoryHasMore,
   ledgerEntryLabelKey,
 } from "../../lib/tinulung-driver-history";
+import { resolveDriverSession } from "../../lib/tinulung-driver-session";
 import QRCode from "qrcode";
 
 // Sudut arah (bearing) dari dua titik GPS, derajat 0–359,9 (0 = utara).
@@ -671,7 +672,12 @@ export default function DriverDashboard() {
   };
   const [driver, setDriver] = useState(null);
   const [profile, setProfile] = useState(null); // {name, vehicle_brand, vehicle_plate}
-  const [driverIdInput, setDriverIdInput] = useState("");
+  // Pemulihan sesi (12 Des 2026): "checking" memulihkan dari server
+  // (tanpa kedip form), "ready" masuk, "none" tidak ada sesi driver
+  // (diarahkan /masuk), "unknown" server tak terjangkau + cache
+  // kosong (coba lagi). Form ketik ID manual jalur lama DIHAPUS.
+  const [sessionState, setSessionState] = useState("checking");
+  const sessionCheckedRef = useRef(false);
   const [online, setOnline] = useState(false);
   const [locating, setLocating] = useState(false); // mencari GPS (power/target)
   const [gps, setGps] = useState(null); // {lat, lng, bearing, updated_at, freshness}
@@ -847,9 +853,40 @@ export default function DriverDashboard() {
     setTripsMeta(r.data?.pagination || null);
   }, [tripsMeta]);
 
+  // Sesi dashboard TIDAK bergantung hanya pada cache localStorage
+  // (bug refresh 12 Des 2026: cache kosong -> form ID manual padahal
+  // cookie sesi ada). Cache ada -> tampil seketika; lalu sesi server
+  // (GET /auth/me) dicocokkan di latar dan cache dipulihkan/diganti.
+  // Cache kosong -> tunggu server sebelum memutuskan; benar-benar
+  // tidak ada sesi driver -> /masuk, bukan form ID manual.
   useEffect(() => {
-    const s = getDriverSession();
-    if (s) setDriver(s);
+    if (sessionCheckedRef.current) return;
+    sessionCheckedRef.current = true;
+    const cache = getDriverSession();
+    if (cache?.id) {
+      setDriver(cache);
+      setSessionState("ready");
+    }
+    (async () => {
+      const r = await apiFetch("/auth/me").catch(() => null);
+      const resolved = resolveDriverSession({
+        cache,
+        serverUser: r?.ok ? r.data?.user ?? null : null,
+        serverStatus: r ? r.status : 0,
+      });
+      if (resolved.writeCache) setDriverSession(resolved.writeCache);
+      if (resolved.clearCache) setDriverSession(null);
+      if (resolved.state === "ready") {
+        setDriver(resolved.driver);
+        setSessionState("ready");
+      } else if (resolved.state === "none") {
+        setDriver(null);
+        setSessionState("none");
+        window.location.replace("/masuk");
+      } else {
+        setSessionState("unknown");
+      }
+    })();
   }, []);
 
   const loadAll = useCallback(async (id) => {
@@ -1143,14 +1180,6 @@ export default function DriverDashboard() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tripActive, driver?.id]);
-
-  function saveDriverId(e) {
-    e.preventDefault();
-    const id = driverIdInput.trim();
-    if (!id) return;
-    setDriverSession({ id });
-    setDriver({ id });
-  }
 
   // Posisi saja (interval trip): null bila gagal.
   async function readGeolocation() {
@@ -1580,16 +1609,26 @@ export default function DriverDashboard() {
     }
   }
 
-  if (!driver) {
+  if (!driver?.id) {
     return (
       <div className="drv2-page" style={{ padding: "1.5rem 1.25rem", maxWidth: 560, margin: "0 auto" }}>
         <h1>{td("drv.dash.title")}</h1>
-        <p className="lead">{td("drv.dash.enterIdLead")}</p>
-        <form onSubmit={saveDriverId} className="card" style={{ maxWidth: 480 }}>
-          <div className="field"><label>{td("drv.dash.idLabel")}</label><input value={driverIdInput} onChange={(e) => setDriverIdInput(e.target.value)} placeholder={td("drv.dash.idPh")} /></div>
-          <button className="btn" type="submit">{td("drv.dash.enter")}</button>
-        </form>
-        <p>{td("drv.dash.notRegistered")} <Link href="/daftar">{td("drv.dash.registerHere")}</Link> · <Link href="/dokumen">{td("drv.dash.documents")}</Link></p>
+        {sessionState === "unknown" ? (
+          <>
+            <p className="lead" role="alert">{td("drv.dash.sessionUnknown")}</p>
+            <p>
+              <button type="button" className="btn" onClick={() => window.location.reload()}>
+                {td("drv.dash.sessionRetry")}
+              </button>
+            </p>
+            <p><Link href="/masuk">{td("drv.docs.signIn")}</Link></p>
+          </>
+        ) : (
+          <p className="lead" role="status">
+            {sessionState === "none" ? td("drv.dash.sessionNone") : td("drv.docs.sessionLoading")}
+          </p>
+        )}
+        <p>{td("drv.dash.notRegistered")} <Link href="/daftar">{td("drv.dash.registerHere")}</Link></p>
       </div>
     );
   }

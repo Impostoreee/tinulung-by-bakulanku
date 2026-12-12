@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch, fetchMySession, getDriverSession, setDriverSession, DRIVER_DOC_TYPES, driverHeaders } from "../../lib/tinulung-api";
 import { useLanguage } from "../../components/LanguageProvider";
+import DriverOnlineHeartbeat from "../../components/DriverOnlineHeartbeat";
 import { driverDict } from "../../lib/i18n/driver";
 import {
   driverStatusLabelKey,
@@ -392,6 +393,13 @@ export default function DriverDokumen() {
 
   return (
     <div className="drv2-page drv2-docs">
+      {/* Heartbeat lokasi tetap jalan di Dokumen (12 Des 2026):
+          komponen ini sebelumnya hanya di dashboard, jadi membuka
+          Dokumen menghentikan heartbeat dan auto-offline 150 detik
+          menyapu driver yang sedang ONLINE. Tick-nya membaca status
+          server dulu dan hanya mengirim lokasi bila memang ONLINE,
+          jadi aman dipasang tanpa tahu status lokal. */}
+      <DriverOnlineHeartbeat driverId={driver.id} />
       {head("/dashboard", "drv.earn.back")}
       <p className="lead">{td("drv.docs.lead")}</p>
       <p className="drv2-doc-id">

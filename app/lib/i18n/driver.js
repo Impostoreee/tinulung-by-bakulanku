@@ -200,10 +200,9 @@ export const driverDict = {
 
     // Dashboard driver (app/driver/dashboard/page.jsx).
     "drv.dash.title": "Dashboard driver",
-    "drv.dash.enterIdLead": "Masukkan ID driver kamu untuk masuk ke dashboard.",
-    "drv.dash.idLabel": "ID driver",
-    "drv.dash.idPh": "ID dari pendaftaran",
-    "drv.dash.enter": "Masuk dashboard",
+    "drv.dash.sessionNone": "Sesi berakhir — membuka halaman masuk…",
+    "drv.dash.sessionUnknown": "Sesi belum bisa diperiksa. Periksa koneksimu, lalu coba lagi.",
+    "drv.dash.sessionRetry": "Coba lagi",
     "drv.dash.notRegistered": "Belum daftar?",
     "drv.dash.registerHere": "Daftar jadi driver",
     "drv.dash.documents": "Dokumen",
@@ -1065,10 +1064,9 @@ export const driverDict = {
 
     // Driver dashboard (app/driver/dashboard/page.jsx).
     "drv.dash.title": "Driver dashboard",
-    "drv.dash.enterIdLead": "Enter your driver ID to open the dashboard.",
-    "drv.dash.idLabel": "Driver ID",
-    "drv.dash.idPh": "ID from registration",
-    "drv.dash.enter": "Open dashboard",
+    "drv.dash.sessionNone": "Session ended — opening the sign-in page…",
+    "drv.dash.sessionUnknown": "Your session could not be checked. Check your connection, then try again.",
+    "drv.dash.sessionRetry": "Try again",
     "drv.dash.notRegistered": "Not registered yet?",
     "drv.dash.registerHere": "Register as a driver",
     "drv.dash.documents": "Documents",

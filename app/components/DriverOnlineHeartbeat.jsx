@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { apiFetch, driverHeaders } from "../lib/tinulung-api";
+import { readPosition } from "../lib/tinulung-geolocation";
 import {
   HEARTBEAT_INTERVAL_MS,
   HEARTBEAT_SEND_AFTER_SECONDS,
@@ -51,13 +52,12 @@ export default function DriverOnlineHeartbeat({ driverId, expectedOnline = false
       if (!cancelled) onStatusRef.current?.(state);
     }
 
-    function readGeolocation() {
-      if (typeof navigator === "undefined" || !navigator.geolocation) {
-        return Promise.resolve(null);
-      }
-      return new Promise((resolve) => {
-        navigator.geolocation.getCurrentPosition(resolve, () => resolve(null), { timeout: 8000 });
-      });
+    // Pembacaan GPS yang sama dengan tombol power: posisi cache
+    // ≤60 detik diterima dulu, lalu akurasi tinggi — heartbeat di
+    // halaman Dokumen tidak gagal hanya karena GPS dingin sesaat.
+    async function readGeolocation() {
+      const { pos } = await readPosition();
+      return pos || null;
     }
 
     async function tick() {
