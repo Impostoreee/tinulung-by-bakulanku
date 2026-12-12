@@ -113,7 +113,7 @@ function DocFilePicker({ td, typeId, label, file, savedDoc, disabled, onPick }) 
       {(thumb || (savedDoc && isImageDoc(savedDoc))) && (
         <span className="drv2-doc-thumb-wrap" aria-hidden={!thumb || undefined}>
           {thumb ? (
-            <img src={thumb} alt={label} className="drv2-doc-thumb" width="72" height="72" decoding="async" />
+            <img src={thumb} alt={label} className="drv2-doc-thumb" width="72" height="72" decoding="async" loading="eager" fetchPriority="high" />
           ) : (
             <span className="drv2-doc-thumb drv2-doc-thumb-empty" />
           )}
@@ -188,6 +188,13 @@ export default function DriverDokumen() {
   const loadStatus = useCallback(async (driverId) => {
     const r = await apiFetch(`/drivers/${driverId}/documents`, { headers: driverHeaders() });
     if (r.ok) {
+      try {
+        window.localStorage.setItem("tinulung-driver-docs-v1", JSON.stringify({
+          driver_id: String(driverId), latest: r.data?.latest_by_type || {},
+          driver_status: r.data?.driver_status || "", driver_code: r.data?.driver_code || "",
+          driver_name: r.data?.driver_name || "", saved_at: Date.now(),
+        }));
+      } catch {}
       setLatest(r.data?.latest_by_type || {});
       setDriverStatus(r.data?.driver_status || "");
       setDriverStatusReason(r.data?.driver_status_reason || "");
@@ -224,6 +231,19 @@ export default function DriverDokumen() {
     if (cache?.id) {
       setDriver(cache);
       setSessionState("ready");
+      // Snapshot Dokumen kunjungan terakhir: tampil seketika,
+      // status server menimpa di latar (skeleton hanya kunjungan
+      // pertama tanpa cache).
+      try {
+        const snap = JSON.parse(window.localStorage.getItem("tinulung-driver-docs-v1") || "null");
+        if (snap && String(snap.driver_id) === String(cache.id) && Date.now() - Number(snap.saved_at || 0) < 86400000) {
+          setLatest(snap.latest || {});
+          setDriverStatus(snap.driver_status || "");
+          setDriverCode(snap.driver_code || "");
+          setDriverName(snap.driver_name || "");
+          setLoaded(true);
+        }
+      } catch {}
     }
     (async () => {
       const user = await fetchMySession().catch(() => null);

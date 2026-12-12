@@ -759,6 +759,8 @@ export default function DriverDashboard() {
   // + percakapan yang sedang dibuka (OrderChat untuk order itu).
   const [chats, setChats] = useState([]);
   const [chatsLoading, setChatsLoading] = useState(false);
+  const [chatsLoaded, setChatsLoaded] = useState(false);
+  const chatsLoadedRef = useRef(false);
   const [chatsError, setChatsError] = useState("");
   const [openChatOrderId, setOpenChatOrderId] = useState(null);
   const openChat = chats.find((c) => c.order_id === openChatOrderId) || null;
@@ -1017,6 +1019,13 @@ export default function DriverDashboard() {
       if (docs.data?.driver_status_reason) {
         setProfile((prev) => (prev ? { ...prev, status_reason: docs.data.driver_status_reason } : prev));
       }
+      // Hangatkan cache thumbnail Dokumen selagi di dashboard:
+      // kunjungan Dokumen berikutnya tidak mengunduh 5 foto penuh.
+      Object.values(latest).forEach((d) => {
+        if (d?.download_url && String(d.mime_type || "").startsWith("image/")) {
+          const im = new Image(); im.src = d.download_url;
+        }
+      });
       const face = latest.FOTO_WAJAH;
       const nextFace =
         face?.status === "APPROVED" ? face.download_url : null;
@@ -1049,6 +1058,9 @@ export default function DriverDashboard() {
         if (snap.earned_today != null) setLastEarnedToday(snap.earned_today);
         if (snap.face_photo_url) setFacePhotoUrl(snap.face_photo_url);
         if (snap.name) setProfile((prev) => prev || { name: snap.name });
+        if (snap.earnings) setEarnings(snap.earnings);
+        if (snap.trips?.length) setTrips(snap.trips);
+        if (snap.chats) { setChats(snap.chats); chatsLoadedRef.current = true; setChatsLoaded(true); }
       }
     }
     loadAll(driver.id);
@@ -1065,8 +1077,11 @@ export default function DriverDashboard() {
       earnedToday: earnings?.earned_today ?? lastEarnedToday,
       facePhotoUrl,
       name: profile?.name || driver?.name || null,
+      earnings,
+      trips,
+      chats,
     }));
-  }, [driver?.id, online, gps, earnings?.earned_today, lastEarnedToday, facePhotoUrl, profile?.name, driver?.name]);
+  }, [driver?.id, online, gps, earnings, trips, chats, lastEarnedToday, facePhotoUrl, profile?.name, driver?.name]);
 
   // Trip aktif untuk keperluan telepon: status saja (tanpa syarat
   // ONLINE — driver bisa saja OFFLINE sesaat di tengah trip).
@@ -1100,10 +1115,12 @@ export default function DriverDashboard() {
 
   const loadChats = useCallback(async () => {
     if (!driver?.id) return;
-    setChatsLoading(true);
+    if (!chatsLoadedRef.current) setChatsLoading(true);
     setChatsError("");
     const r = await apiFetch("/drivers/me/chats", { headers: driverHeaders() });
     setChatsLoading(false);
+    chatsLoadedRef.current = true;
+    setChatsLoaded(true);
     if (r.ok) {
       const list = Array.isArray(r.data) ? r.data : r.data?.chats || [];
       setChats(list);
@@ -1752,9 +1769,9 @@ export default function DriverDashboard() {
               : td("drv.dash.autoOfflineWarning")}
         </div>
       )}
-      {tab === "beranda" ? (
-        <div className="drv-map">
-          <TomTomMap pickup={driverPos} height="100%" dark={mapDark} />
+      <div className="drv-stage">
+        <div className={"drv-map" + (tab !== "beranda" ? " is-hidden" : "")} aria-hidden={tab !== "beranda" || undefined}>
+          <TomTomMap pickup={driverPos} height="100%" dark={mapDark} oneFingerPan centerOnce hideControls />
           <div className="drv2-top">
             <button type="button" className="drv2-avatar-btn" onClick={openAccount} aria-label={td("drv.account.title")}>
               <span className="drv2-avatar">
@@ -2094,7 +2111,7 @@ export default function DriverDashboard() {
             </div>
           )}
         </div>
-      ) : tab === "pendapatan" ? (
+      {tab === "pendapatan" ? (
         <EarningsPanel
           earnings={earnings}
           earningsError={earningsError}
@@ -2496,7 +2513,7 @@ export default function DriverDashboard() {
             </div>
           )}
         </div>
-      ) : (
+      ) : tab === "pesan" ? (
         <div className="drv-earn drv2-panel drv2-msg-panel">
           {openChat ? (
             <>
@@ -2523,7 +2540,7 @@ export default function DriverDashboard() {
                 <h2 className="drv2-panel-title">{td("drv.chat.title")}</h2>
               </div>
               <p className="drv2-msg-intro">{td("drv.chat.intro")}</p>
-              {chatsLoading && <p className="drv2-msg-note">{td("drv.chat.loading")}</p>}
+              {chatsLoading && !chatsLoaded && <p className="drv2-msg-note">{td("drv.chat.loading")}</p>}
               {chatsError && (
                 <>
                   <p className="drv2-msg-note">{chatsError}</p>
@@ -2532,7 +2549,7 @@ export default function DriverDashboard() {
                   </button>
                 </>
               )}
-              {!chatsLoading && !chatsError && chats.length === 0 && (
+              {chatsLoaded && !chatsLoading && !chatsError && chats.length === 0 && (
                 <>
                   <p className="drv2-msg-note">{td("drv.chat.empty")}</p>
                   <p className="drv2-msg-intro">{td("drv.chat.emptyHint")}</p>
@@ -2570,7 +2587,8 @@ export default function DriverDashboard() {
             </>
           )}
         </div>
-      )}
+      ) : null}
+      </div>
       {/* Tawaran order GLOBAL semua tab (klaster A poin 6): polling
           jalan di Beranda/Pendapatan/Pesan/Akun; di tab selain
           Beranda tampil banner yang diketuk membuka Beranda.
@@ -2636,7 +2654,7 @@ export default function DriverDashboard() {
           role="status"
           style={{ bottom: `calc(var(--drv2-nav-h) + ${tab === "beranda" ? sheetVisible : 0}px + 12px)` }}
         >
-          {bubble.text}
+          <span key={bubble.text}>{bubble.text}</span>
         </div>
       )}
       <nav className="drv-nav">

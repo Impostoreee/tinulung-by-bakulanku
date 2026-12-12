@@ -15,7 +15,7 @@ export const DRIVER_SNAPSHOT_KEY = "tinulung-driver-home-v1";
 export const SNAPSHOT_ONLINE_TTL_MS = 150_000;
 export const SNAPSHOT_DAY_TTL_MS = 24 * 60 * 60 * 1000;
 
-export function buildDriverSnapshot({ driverId, online, gps, earnedToday, facePhotoUrl, name }, now = Date.now()) {
+export function buildDriverSnapshot({ driverId, online, gps, earnedToday, facePhotoUrl, name, earnings, trips, chats }, now = Date.now()) {
   if (!driverId) return null;
   return {
     driver_id: String(driverId),
@@ -26,6 +26,9 @@ export function buildDriverSnapshot({ driverId, online, gps, earnedToday, facePh
     earned_today: earnedToday != null && Number.isFinite(Number(earnedToday)) ? Number(earnedToday) : null,
     face_photo_url: facePhotoUrl || null,
     name: name || null,
+    earnings: earnings && typeof earnings === "object" ? earnings : null,
+    trips: Array.isArray(trips) ? trips.slice(0, 20) : [],
+    chats: Array.isArray(chats) ? chats.slice(0, 50) : [],
     saved_at: now,
   };
 }
@@ -46,6 +49,9 @@ export function usableDriverSnapshot(raw, driverId, now = Date.now()) {
     earned_today: raw.earned_today != null && Number.isFinite(Number(raw.earned_today)) ? Number(raw.earned_today) : null,
     face_photo_url: raw.face_photo_url || null,
     name: raw.name || null,
+    earnings: raw.earnings && typeof raw.earnings === "object" ? raw.earnings : null,
+    trips: Array.isArray(raw.trips) ? raw.trips : [],
+    chats: Array.isArray(raw.chats) ? raw.chats : [],
   };
 }
 

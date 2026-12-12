@@ -76,7 +76,7 @@ function accuracyCircleCoords(lat, lon, radiusM) {
 // cameraKey berubah (mis. status trip) — polling posisi driver yang
 // menggambar ulang marker tidak me-reset zoom/geser manual. Tanpa
 // preserveCamera perilaku lama tidak berubah (wizard pemesanan).
-export default function TomTomMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick, fitPadding = 40, onlineDrivers = [], accuracyCircle = null, focusPoint = null, preserveCamera = false, cameraKey = null, oneFingerPan = false, hideControls = false, onMoveEnd = null, refitNonce = null }) {
+export default function TomTomMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick, fitPadding = 40, onlineDrivers = [], accuracyCircle = null, focusPoint = null, preserveCamera = false, cameraKey = null, oneFingerPan = false, hideControls = false, onMoveEnd = null, refitNonce = null, centerOnce = false }) {
   const { t, lang } = useLanguage();
   const elRef = useRef(null);
   const mapRef = useRef(null);
@@ -97,6 +97,7 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
   const focusHoldRef = useRef(null);
   // Kunci fit kamera terakhir (preserveCamera): fit hanya bila berubah.
   const fittedKeyRef = useRef(null);
+  const centeredOnceRef = useRef(false);
 
   useEffect(() => {
     if (!isTomTomConfigured()) {
@@ -116,6 +117,10 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
           // oneFingerPan (T-Bike/T-Car pratinjau): peta digeser satu
           // jari seperti aplikasi ojek; pemakai lama tetap dua jari.
           cooperativeGestures: !oneFingerPan,
+          minZoom: 10,
+          maxZoom: 18,
+          renderWorldCopies: false,
+          fadeDuration: 0,
           locale: lang === "en" ? undefined : {
             "CooperativeGesturesHandler.WindowsHelpText": "Tekan Ctrl + gulir untuk memperbesar peta",
             "CooperativeGesturesHandler.MacHelpText": "Tekan ⌘ + gulir untuk memperbesar peta",
@@ -302,11 +307,14 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
           cameraKey || "",
         ].join("#")
       : null;
-    if (holdingFocus) {
+    if (centerOnce && centeredOnceRef.current) {
+      // Kamera manual driver tidak ditarik ulang tiap GPS berubah.
+    } else if (holdingFocus) {
       // kamera diam di titik jemput
     } else if (preserveCamera && fittedKeyRef.current === fitKey) {
       // kamera diam: polling posisi tidak me-reset zoom/geser manual
     } else if (bounds.length >= 2) {
+      if (centerOnce) centeredOnceRef.current = true;
       if (preserveCamera) fittedKeyRef.current = fitKey;
       const lons = bounds.map((p) => p[0]);
       const lats = bounds.map((p) => p[1]);
@@ -322,6 +330,7 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
         { padding: fitPaddingRef.current }
       );
     } else if (bounds.length === 1) {
+      if (centerOnce) centeredOnceRef.current = true;
       if (preserveCamera) fittedKeyRef.current = fitKey;
       map.setCenter(bounds[0]);
       map.setZoom(14);

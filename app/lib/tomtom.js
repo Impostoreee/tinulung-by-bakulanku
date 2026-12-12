@@ -69,13 +69,14 @@ export function tomtomMapStyle() {
   return {
     version: 8,
     sources: {
-      "tt-day": { type: "raster", tiles: [tomtomTileUrl(false)], tileSize: 256, attribution: "© TomTom" },
-      "tt-night": { type: "raster", tiles: [tomtomTileUrl(true)], tileSize: 256, attribution: "© TomTom" },
+      "tt-day": { type: "raster", tiles: [tomtomTileUrl(false)], tileSize: 256, attribution: "© TomTom", minzoom: 0, maxzoom: 19 },
+      "tt-night": { type: "raster", tiles: [tomtomTileUrl(true)], tileSize: 256, attribution: "© TomTom", minzoom: 0, maxzoom: 19 },
     },
     // Gelap di BAWAH terang dan selalu visible: ubin malam ikut
     // termuat sejak awal, jadi ganti mode tidak menampilkan area
     // kosong/ubin menyusut saat tile gelap baru diunduh.
     layers: [
+      { id: "tt-bg", type: "background", paint: { "background-color": "#e8eef7" } },
       { id: "tt-night", type: "raster", source: "tt-night" },
       { id: "tt-day", type: "raster", source: "tt-day" },
     ],

@@ -2074,3 +2074,21 @@ html.drv-locked .drv2-sheet-body { overscroll-behavior: contain; -webkit-overflo
 .drv2-doc-skel-line { display: block; width: 55%; height: 14px; border-radius: 7px; background: var(--drv2-line, #e2eaf2); }
 .drv2-doc-skel-line.wide { width: 78%; height: 18px; }
 .drv2-doc-skel-thumb { display: block; width: 72px; height: 72px; border-radius: 14px; background: var(--drv2-surface-soft, #f3f6fa); border: 1px solid var(--drv2-line, #e2eaf2); }
+
+/* Bug video uji ulang driver 12 Des 2026 (fix-2): peta Beranda
+   tetap terpasang selama sesi dashboard (kembali ke Beranda tidak
+   "Memuat peta…" lagi), panel tab absolut opak di atasnya, bubble
+   tanpa transform. Lapisan lama tidak berbayang/dobel di Safari. */
+.drv-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--drv2-surface-soft, #f3f6fa); }
+.drv-stage > .drv-map { position: absolute; inset: 0; }
+.drv-stage > .drv-map.is-hidden { visibility: hidden; pointer-events: none; }
+.drv-stage > .drv-earn { position: absolute; inset: 0; z-index: 2; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: auto; background: var(--drv2-surface-soft, #f3f6fa); transform: translateZ(0); backface-visibility: hidden; }
+.drv-map .tt-map-wrap, .drv-map .tt-map { background: #e8eef7; }
+/* Bubble: tengah tanpa transform (translateX meninggalkan bayangan
+   teks lama saat lebar berubah di Safari), satu lapis opak. */
+.drv2-bubble { left: 0; right: 0; margin-inline: auto; width: fit-content; transform: none; transition: none; contain: paint; }
+/* Dokumen/Akun/Pengaturan: gulir tanpa momentum lama yang
+   meninggalkan teks dobel di Safari iOS; isi opak berlapis sendiri. */
+html.drv-scroll main.content { -webkit-overflow-scrolling: auto; }
+.drv2-docs, .drv2-docs-list { transform: translateZ(0); backface-visibility: hidden; }
+.drv2-doc-thumb { width: 72px; height: 72px; object-fit: cover; border-radius: 14px; display: block; background: var(--drv2-surface-soft, #f3f6fa); }

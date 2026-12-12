@@ -69,7 +69,7 @@ export async function GET(request, context) {
           // thumbnail Dokumen/avatar tidak diunduh ulang penuh tiap
           // kunjungan (bug video 12 Des 2026: Dokumen lambat), tapi
           // tidak pernah masuk cache CDN/proxy bersama.
-          "Cache-Control": "private, max-age=300, must-revalidate",
+          "Cache-Control": "private, max-age=86400, immutable",
         },
       });
     }
