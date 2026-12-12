@@ -80,6 +80,7 @@ import {
   ARRIVED_AUTO_MESSAGE,
   shouldSendArrivedAutoMessage,
 } from "../../../../lib/tinulung-chat-retention.js";
+import { maybeSweepSearching } from "../../../../lib/tinulung-searching-sweep.js";
 import { moderateChatMessage } from "../../../../lib/tinulung-chat-moderation.js";
 
 async function loadOrder(id) {
@@ -131,6 +132,12 @@ export async function GET(request, context) {
   const lang = await getServerLang();
   const { id } = await context.params;
   try {
+    // Sweep SEARCHING oportunistik (temuan kritis 2, ter-throttle
+    // ±20 detik/instance, best-effort) SEBELUM order dibaca: order
+    // yang lewat batas pencarian sudah CANCELLED NO_DRIVER (+
+    // refund) saat detail ini dibaca, bukan SEARCHING basi yang
+    // baru berubah pada polling berikutnya.
+    await maybeSweepSearching();
     let order = await loadOrder(id);
     if (!order) return fail(serverErr(lang, "srv.order.not_found"), 404, "NOT_FOUND");
     if (!(await canView(request, order))) {

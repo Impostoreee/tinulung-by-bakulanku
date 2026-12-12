@@ -29,4 +29,5 @@ export const tdelivereAppEn = {
   "tdvapp.serviceSwitched": "{from} doesn't fit this parcel, switched to {to}.",
   "tdvapp.serviceRestored": "Back to {service} since your parcel fits again.",
   "tdvapp.saldoInsufficient": "Your balance isn't enough for this order, payment switched to Cash.",
+  "tdvapp.qrisUnavailable": "QRIS is not available yet, payment switched to Cash.",
 };

@@ -21,7 +21,7 @@ export const tdelivereSummaryEn = {
   "tdvsum.payCash": "Cash",
   "tdvsum.payCashHint": "Pay the driver in cash",
   "tdvsum.payQris": "QRIS",
-  "tdvsum.payQrisHint": "Scan the QR code when paying",
+  "tdvsum.payQrisHint": "QRIS is not available yet",
   "tdvsum.paySaldo": "Saldo Bakulanku",
   "tdvsum.paySaldoHint": "Balance is deducted when the order is placed",
   "tdvsum.paySaldoBalance": "Your balance {balance} · deducted when the order is placed",

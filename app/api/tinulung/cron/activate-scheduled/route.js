@@ -14,19 +14,31 @@
 // penjadwal eksternal (mis. cron-job.org / UptimeRobot / cron VPS)
 // tiap 5 menit memanggil endpoint ini. Respons:
 // { activated: [id, ...], activated_count }.
-// Order non-food yang teraktivasi masuk antrean dispatch normal.
-// Order T-Food terjadwal yang sudah READY langsung dicarikan driver
-// di sini (Batch C); yang belum READY dijaga gerbang dispatch.
+// Order teraktivasi yang bisa di-dispatch langsung dicarikan driver
+// di sini: non-food (merchant_status NULL) maupun T-Food yang sudah
+// READY; T-Food belum READY dijaga gerbang dispatch (dicari saat
+// warung READY / sweep sesudah READY).
 // Batch C: cron ini juga men-expire order merchant PENDING yang
 // deadline responsnya lewat (batal + refund + voucher kembali);
 // respons menambah merchant_expired: [id, ...] +
 // merchant_expired_count.
+// Temuan kritis 2: sesudah aktivasi, sweep SEARCHING jalan dalam
+// transaksi yang sama — order SEARCHING tanpa tawaran hidup
+// ditawarkan ulang ke kandidat berikut, yang lewat batas pencarian
+// (SEARCHING_TIMEOUT_MINUTES) dibatalkan otomatis NO_DRIVER +
+// refund penuh. Respons menambah reoffered_count +
+// searching_cancelled: [id, ...] + searching_cancelled_count.
 import { ok, fail, writeStateLog, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
 import { withTransaction } from "../../../../lib/tinulung-db.js";
 import { publishOrderEvent } from "../../../../lib/tinulung-realtime.js";
 import { expireMerchantPending } from "../../../../lib/tinulung-merchant-orders.js";
 import { offerNextCandidate } from "../../../../lib/tinulung-dispatch.js";
 import { notifyNewOffer } from "../../../../lib/tinulung-push.js";
+import {
+  sweepSearchingOrders,
+  notifySweepResults,
+  isDispatchableMerchantStatus,
+} from "../../../../lib/tinulung-searching-sweep.js";
 
 function authorized(request) {
   const secret = (process.env.TINULUNG_CRON_SECRET || "").trim();
@@ -50,18 +62,9 @@ async function activateScheduled() {
         WHERE status = 'SCHEDULED' AND scheduled_at <= now()
         RETURNING *`,
     );
-    // Batch C: order T-Food terjadwal yang sudah READY sebelum
-    // jadwalnya langsung dicarikan driver di sini — tidak ada
-    // pemanggil dispatch lain untuk order terjadwal (pelanggan
-    // tidak memanggil ulang). Order food belum READY tetap
-    // dijaga gerbang dispatch.
-    const offers = [];
-    for (const row of rows) {
-      if (row.merchant_status === "READY") {
-        const offer = await offerNextCandidate(client, row).catch(() => null);
-        if (offer) offers.push({ order: row, offer });
-      }
-    }
+    // Log SEARCHING ditulis SEBELUM tawaran/sweep: log inilah jam
+    // mulai pencarian yang dibaca sweep (fallback created_at order
+    // terjadwal bisa jauh lebih tua dari waktu aktivasinya).
     for (const row of rows) {
       await writeStateLog(client, {
         order_id: row.id,
@@ -72,6 +75,27 @@ async function activateScheduled() {
         note: "Order terjadwal diaktifkan cron (waktu tiba).",
       }).catch(() => {});
     }
+    // Semua order teraktivasi yang bisa di-dispatch langsung
+    // dicarikan driver di sini — tidak ada pemanggil dispatch lain
+    // untuk order terjadwal (pelanggan tidak memanggil ulang):
+    // non-food (merchant_status NULL) dan T-Food yang sudah READY
+    // sebelum jadwalnya. Order food belum READY tetap dijaga
+    // gerbang dispatch.
+    const offers = [];
+    for (const row of rows) {
+      if (isDispatchableMerchantStatus(row.merchant_status)) {
+        const offer = await offerNextCandidate(client, row).catch(() => null);
+        if (offer) offers.push({ order: row, offer });
+      }
+    }
+    // Sweep SEARCHING (temuan kritis 2) dalam transaksi yang sama:
+    // tawarkan ulang yang belum lewat batas, batalkan otomatis
+    // NO_DRIVER yang sudah lewat. Order yang baru teraktivasi
+    // dikecualikan — mereka baru saja ditawari di atas.
+    const sweep = await sweepSearchingOrders(client, {
+      limit: 50,
+      excludeOrderIds: rows.map((r) => r.id),
+    });
     return {
       activated: rows.map((r) => r.id),
       activated_count: rows.length,
@@ -80,6 +104,7 @@ async function activateScheduled() {
       merchant_expired_count: merchantExpired.count,
       expiredRows: merchantExpired.expired,
       offers,
+      sweep,
     };
   });
   for (const { order, offer } of result.offers) {
@@ -107,11 +132,17 @@ async function activateScheduled() {
       },
     });
   }
+  // Hasil sweep sesudah commit: push tawaran baru ke driver +
+  // event status untuk tawaran ulang maupun batal NO_DRIVER.
+  await notifySweepResults(result.sweep);
   return {
     activated: result.activated,
     activated_count: result.activated_count,
     merchant_expired: result.merchant_expired,
     merchant_expired_count: result.merchant_expired_count,
+    reoffered_count: result.sweep.reoffered.length,
+    searching_cancelled: result.sweep.cancelled.map((c) => c.order.id),
+    searching_cancelled_count: result.sweep.cancelled.length,
   };
 }
 

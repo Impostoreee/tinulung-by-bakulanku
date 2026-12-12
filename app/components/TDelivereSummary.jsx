@@ -36,6 +36,10 @@ const PAYMENTS = [
   { id: "QRIS", labelKey: "tdvsum.payQris", hintKey: "tdvsum.payQrisHint", icon: "scan" },
   { id: "Saldo", labelKey: "tdvsum.paySaldo", hintKey: "tdvsum.paySaldoHint", icon: "wallet" },
 ];
+// QRIS order belum live (invoice+callback belum ada, server menolak
+// payment QRIS) — tampil nonaktif berlabel jujur, sama seperti
+// T-Bike/QuickOrder (PAYMENTS_UNAVAILABLE di sana).
+const PAYMENTS_UNAVAILABLE = new Set(["QRIS"]);
 
 // Titik lokasi fleksibel: string, atau { name, label|address }.
 function placeText(place) {
@@ -267,19 +271,21 @@ export default function TDelivereSummary({
           </div>
           <div className="tdvs-pays" role="radiogroup" aria-label={tt("tdvsum.payTitle")}>
             {PAYMENTS.map((p) => {
-              const checked = payId === p.id;
+              const unavailable = PAYMENTS_UNAVAILABLE.has(p.id);
+              const checked = payId === p.id && !unavailable;
               const saldoDisabled = p.id === "Saldo" && saldoInsufficient;
+              const payDisabled = unavailable || saldoDisabled;
               return (
                 <label
                   key={p.id}
-                  className={`tdvs-pay${checked ? " tdvs-pay--checked" : ""}${saldoDisabled ? " tdvs-pay--disabled" : ""}`}
+                  className={`tdvs-pay${checked ? " tdvs-pay--checked" : ""}${payDisabled ? " tdvs-pay--disabled" : ""}`}
                 >
                   <input
                     type="radio"
                     name="tdvs-payment"
                     value={p.id}
                     checked={checked}
-                    disabled={submitting || saldoDisabled}
+                    disabled={submitting || payDisabled}
                     onChange={() => onPaymentChange?.(p.id)}
                   />
                   <span className="tdvs-pay-icon" aria-hidden="true">
@@ -354,7 +360,7 @@ export default function TDelivereSummary({
           type="button"
           className="tdvs-order-btn"
           onClick={onSubmit}
-          disabled={submitting || totalAmount == null || (payId === "Saldo" && saldoInsufficient)}
+          disabled={submitting || totalAmount == null || PAYMENTS_UNAVAILABLE.has(payId) || (payId === "Saldo" && saldoInsufficient)}
         >
           {submitting
             ? tt("tdvsum.submitting")

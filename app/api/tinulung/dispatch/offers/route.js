@@ -35,6 +35,7 @@ import { requireDriver } from "../../../../lib/tinulung-auth.js";
 import { query } from "../../../../lib/tinulung-db.js";
 import { OFFER_TIMEOUT_SECONDS } from "../../../../lib/tinulung-dispatch.js";
 import { parseFoodOrder } from "../../../../lib/tinulung-merchant-orders.js";
+import { maybeSweepSearching } from "../../../../lib/tinulung-searching-sweep.js";
 
 export async function GET(request) {
   const lang = await getServerLang();
@@ -42,6 +43,11 @@ export async function GET(request) {
   if (auth.error) return auth.error;
   const driverId = auth.driver.id;
   try {
+    // Sweep SEARCHING oportunistik (temuan kritis 2, ter-throttle
+    // ±20 detik/instance, best-effort): tawaran yang timeout tanpa
+    // penolakan diteruskan ke kandidat berikut — termasuk mungkin
+    // driver ini — sebelum daftar tawaran dibaca di bawah.
+    await maybeSweepSearching();
     // Bersihkan tawaran kedaluwarsa milik driver ini (best-effort).
     await query(
       `UPDATE tinulung_dispatch_attempts

@@ -29,4 +29,5 @@ export const tdelivereAppId = {
   "tdvapp.serviceSwitched": "{from} tidak muat untuk paket ini, diganti ke {to}.",
   "tdvapp.serviceRestored": "Kembali ke {service} karena paketmu muat lagi.",
   "tdvapp.saldoInsufficient": "Saldo tidak cukup untuk pesanan ini, cara bayar diganti ke Tunai.",
+  "tdvapp.qrisUnavailable": "QRIS belum tersedia, cara bayar diganti ke Tunai.",
 };

@@ -54,6 +54,10 @@ function normalizeOrder(o, source) {
     variant: o.variant || "",
     status: normalizeStatus(o.status),
     rawStatus: o.status,
+    // Alasan batal dari server (mis. 'NO_DRIVER' = tidak ada driver
+    // yang tersedia) — ikut terbawa supaya kartu riwayat bisa
+    // menampilkan alasan jujurnya, bukan sekadar "Dibatalkan".
+    cancelReason: o.cancel_reason ?? o.cancelReason ?? null,
     jemput: o.pickup_address || o.jemput || "",
     tujuan: o.destination_address || o.tujuan || "",
     stops: Array.isArray(o.stops) ? o.stops : [],
@@ -356,6 +360,12 @@ function activityStatusLabel(o, t, lang) {
   const status = typeof o === "string" ? o : o?.status;
   if (status === "COMPLETED") return t("dash.act.status.completed");
   if (o && typeof o === "object") {
+    // Batal karena tidak ada driver: pita status kartu menampilkan
+    // alasannya langsung, pola yang sama dengan REJECTED/EXPIRED
+    // merchant di bawah.
+    if (status === "CANCELLED" && o.cancelReason === "NO_DRIVER") {
+      return t("dash.act.noDriver.title");
+    }
     const ms = merchantStatusOf(o);
     if (
       ms &&
@@ -1324,6 +1334,18 @@ export default function DashboardAktivitas() {
                     </div>
                   );
                 })()}
+                {/* Batal karena tidak ada driver yang tersedia
+                    (cancel_reason NO_DRIVER): alasan jujur + catatan
+                    saldo kembali bila bayar Saldo — Tunai tidak
+                    dijanjikan refund (pola REJECTED/EXPIRED di atas). */}
+                {o.status === "CANCELLED" && o.cancelReason === "NO_DRIVER" && (
+                  <div className="ui-card ui-card--flat act-flat">
+                    <p className="act-flat-title">{t("dash.act.noDriver.title")}</p>
+                    {o.pay === "Saldo" && (
+                      <p className="act-pos">{t("dash.act.noDriver.refundSaldo")}</p>
+                    )}
+                  </div>
+                )}
                 {o.status === "SEARCHING" && !isMerchantStage(o) && (
                   <SearchingCountdown
                     createdAt={o.at}

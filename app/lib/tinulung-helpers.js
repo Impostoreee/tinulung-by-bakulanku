@@ -602,6 +602,11 @@ export function serializeOrder(row, { admin = false, driverLocation = null, phot
     // file, waktu unggah, URL file (route /file memeriksa sesi).
     order_photos: photos ?? null,
     cancelled_at: row.cancelled_at ?? null,
+    // Alasan batal sistem (mis. 'NO_DRIVER' dari sweep pencarian,
+    // 'FAKE_ORDER'); null untuk batal biasa / order belum batal.
+    // Pelanggan perlu tahu ordernya batal karena tidak ada driver,
+    // bukan sekadar melihat status CANCELLED.
+    cancel_reason: row.cancel_reason ?? null,
     version: row.version ?? null,
     created_at: row.created_at ?? null,
     updated_at: row.updated_at ?? null,

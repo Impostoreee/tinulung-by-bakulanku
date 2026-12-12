@@ -137,7 +137,15 @@ export default function TDelivereApp() {
       }
       const draftPromo = draft.promoId ? findPromo(draft.promoId) : null;
       if (draftPromo && promoAppliesToService(draftPromo, "dmotor")) setPromoId(draftPromo.id);
-      if (["Tunai", "QRIS", "Saldo"].includes(draft.paymentMethod)) setPaymentMethod(draft.paymentMethod);
+      // QRIS belum tersedia (sama T-Bike): draf lama yang menyimpan
+      // QRIS tidak lagi diterima — beralih ke Tunai + pemberitahuan,
+      // pola yang sama dengan saldo tidak cukup di bawah.
+      if (draft.paymentMethod === "QRIS") {
+        setPaymentMethod("Tunai");
+        setNotice(t("tdvapp.qrisUnavailable"));
+      } else if (["Tunai", "Saldo"].includes(draft.paymentMethod)) {
+        setPaymentMethod(draft.paymentMethod);
+      }
       if (draft.pickup) return;
     }
     const precise = readPrecisePickup();
@@ -333,6 +341,17 @@ export default function TDelivereApp() {
       setNotice(t("tdvapp.saldoInsufficient"));
     }
   }, [paymentMethod, saldoInsufficient, lang]);
+
+  // QRIS belum tersedia: pilihan QRIS ditolak dan diganti Tunai
+  // dengan pemberitahuan yang sama seperti saldo tidak cukup.
+  function onPaymentChange(method) {
+    if (method === "QRIS") {
+      setPaymentMethod("Tunai");
+      setNotice(t("tdvapp.qrisUnavailable"));
+      return;
+    }
+    setPaymentMethod(method);
+  }
 
   const swap = useCallback(() => {
     setPickup(destination);
@@ -553,7 +572,7 @@ export default function TDelivereApp() {
           voucher={promoApplies ? appliedPromo : null}
           onOpenVoucher={openVoucher}
           paymentMethod={paymentMethod}
-          onPaymentChange={setPaymentMethod}
+          onPaymentChange={onPaymentChange}
           submitting={submitting}
           error={submitError}
           createdOrderId={createdOrderId}

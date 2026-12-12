@@ -21,7 +21,7 @@ export const tdelivereSummaryId = {
   "tdvsum.payCash": "Tunai",
   "tdvsum.payCashHint": "Bayar tunai ke driver",
   "tdvsum.payQris": "QRIS",
-  "tdvsum.payQrisHint": "Pindai kode QR saat bayar",
+  "tdvsum.payQrisHint": "QRIS belum tersedia",
   "tdvsum.paySaldo": "Saldo Bakulanku",
   "tdvsum.paySaldoHint": "Saldo dipotong saat pesan dibuat",
   "tdvsum.paySaldoBalance": "Saldo kamu {balance} · dipotong saat pesan dibuat",

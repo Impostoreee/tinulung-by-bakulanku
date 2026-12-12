@@ -113,6 +113,8 @@ export const dashboardEn = {
   "dash.act.merchant.readyHint": "Your food is ready — now we'll find you a driver.",
   "dash.act.merchant.refundSaldo": "The deducted balance has been returned to your Saldo Bakulanku.",
   "dash.act.merchant.voucherBack": "The voucher you used has been returned and can be used again.",
+  "dash.act.noDriver.title": "No driver was available",
+  "dash.act.noDriver.refundSaldo": "The deducted balance has been returned to your Saldo Bakulanku.",
   "dash.foodNote.label": "Note for the eatery (optional)",
   "dash.foodNote.placeholder": "E.g. not spicy, chili on the side",
   "dash.foodNote.hint": "Maximum 200 characters.",

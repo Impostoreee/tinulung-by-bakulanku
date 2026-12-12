@@ -7,9 +7,26 @@
 // - Radius melebar bertahap 1500 -> 3000 -> 5000 m (Madiun Raya antar-kabupaten).
 // - Ranking deterministik: ETA jemput -> jarak -> kesegaran GPS -> lama idle
 //   -> driver id (tie-breaker).
-// - Offer 30 detik; kandidat habis -> order TETAP SEARCHING (jangan dibatalkan).
-import { query, haversineMeters } from "./tinulung-helpers.js";
-import { resolveServiceKey } from "./tinulung-fare.js";
+// - Offer 30 detik; kandidat habis -> order TETAP SEARCHING untuk
+//   sementara: sweep (tinulung-searching-sweep.js) menawarkan ulang
+//   ke kandidat berikutnya, dan baru membatalkan otomatis setelah
+//   SEARCHING_TIMEOUT_MINUTES tanpa driver (refund penuh).
+// - Gerbang saldo di tawaran (temuan kritis 1): driver yang saldo
+//   efektif dompet + bonusnya tidak menutup potongan order ini
+//   (commissionDueForOrder, gerbang yang sama dengan accept) TIDAK
+//   ditawari — tawaran yang pasti ditolak gerbang accept hanya
+//   membuang 30 detik pencarian pelanggan.
+import {
+  query,
+  haversineMeters,
+  orderAppFee,
+  driverBalanceSnapshot,
+} from "./tinulung-helpers.js";
+import { resolveServiceKey, getCommissionPercent } from "./tinulung-fare.js";
+import {
+  commissionDueForOrder,
+  driverBalanceGate,
+} from "./tinulung-driver-balance.js";
 import {
   SERVICE_VEHICLE_TYPES,
   REQUIRED_DRIVER_DOCS,
@@ -17,6 +34,12 @@ import {
 import { GPS_FRESH_SECONDS, AUTO_OFFLINE_SECONDS } from "./tinulung-driver-presence.js";
 
 export const OFFER_TIMEOUT_SECONDS = 30;
+// Batas pencarian driver: order SEARCHING yang bisa di-dispatch
+// (non-food, atau T-Food yang warungnya sudah READY) dan belum dapat
+// driver selama ini dibatalkan otomatis oleh sweep
+// (tinulung-searching-sweep.js) dengan refund penuh + voucher
+// kembali. Ubah angka ini saja untuk mengubah batasnya.
+export const SEARCHING_TIMEOUT_MINUTES = 10;
 export { GPS_FRESH_SECONDS, AUTO_OFFLINE_SECONDS };
 export const DISPATCH_RADII_METERS = [1500, 3000, 5000];
 const REQUIRED_DOCS = REQUIRED_DRIVER_DOCS;
@@ -24,11 +47,23 @@ const REQUIRED_DOCS = REQUIRED_DRIVER_DOCS;
 const METERS_PER_MINUTE = 500;
 
 // Tandai tawaran OFFERED yang sudah kedaluwarsa sebagai TIMEOUT.
+// SKIP LOCKED: tawaran yang sedang dijawab driver (baris attempt
+// terkunci transaksi respond, yang lalu menunggu kunci baris order
+// yang mungkin sedang kita pegang) tidak ditunggu — transaksi
+// respond itu sendiri yang memfinalkan status attempt-nya, dan
+// menunggu di sini bisa deadlock (kita pegang order, dia pegang
+// attempt). Attempt terkunci yang terlewat tetap tidak bisa
+// diterima sesudah order berubah status (gerbang respond).
 export async function expireStaleAttempts(client, orderId) {
   await client.query(
     `UPDATE tinulung_dispatch_attempts
         SET status = 'TIMEOUT', responded_at = now()
-      WHERE order_id = $1 AND status = 'OFFERED' AND expires_at < now()`,
+      WHERE id IN (
+        SELECT id FROM tinulung_dispatch_attempts
+         WHERE order_id = $1 AND status = 'OFFERED'
+           AND COALESCE(expires_at, offered_at + interval '${OFFER_TIMEOUT_SECONDS} seconds') < now()
+         FOR UPDATE SKIP LOCKED
+      )`,
     [orderId],
   );
 }
@@ -113,6 +148,34 @@ async function findEligibleDrivers(client, orderId, serviceKey) {
   return rows;
 }
 
+// Saring kandidat yang saldo efektif dompet + bonusnya tidak
+// menutup potongan order ini — gerbang yang persis sama dengan
+// accept (driverBalanceGate atas commissionDueForOrder; reserve
+// payout REQUESTED mengurangi saldo efektif). Potongan <= 0
+// (subsidi voucher) tidak menyaring siapa pun. Snapshot dibaca
+// berurutan pada klien transaksi yang sama (kandidat layak biasanya
+// sedikit; satu klien pg tidak untuk query bersamaan).
+async function filterByBalanceGate(client, order, serviceKey, eligible) {
+  if (eligible.length === 0) return eligible;
+  const due = commissionDueForOrder(order, {
+    commissionPct: await getCommissionPercent(serviceKey),
+    appFee: orderAppFee(order),
+  });
+  if (due.amount <= 0) return eligible;
+  const passed = [];
+  for (const driver of eligible) {
+    const balances = await driverBalanceSnapshot(client, driver.id);
+    const gate = driverBalanceGate({
+      wallet: balances.wallet,
+      bonus: balances.bonus,
+      payoutReserve: balances.payout_reserve,
+      required: due.amount,
+    });
+    if (gate.can_accept) passed.push(driver);
+  }
+  return passed;
+}
+
 // Cari kandidat terbaik untuk satu order dan buat tawaran OFFERED.
 // Mengembalikan null bila tidak ada kandidat (order tetap SEARCHING).
 // `client` = koneksi transaksi (atau pool query).
@@ -120,7 +183,18 @@ export async function offerNextCandidate(client, order) {
   await sweepStaleOnlineDrivers(client);
   await expireStaleAttempts(client, order.id);
   const serviceKey = resolveServiceKey(order.service_type, order.variant);
-  const eligible = await findEligibleDrivers(client, order.id, serviceKey);
+  // findEligibleDrivers sudah mengecualikan driver yang PERNAH
+  // ditawari order ini (NOT EXISTS attempts) — driver yang menolak /
+  // timeout pada putaran sebelumnya tidak ditawari lagi untuk order
+  // yang sama. Filter saldo di atasnya: yang saldonya tidak menutup
+  // potongan tidak menerima tawaran (dan belum punya attempt, jadi
+  // sweep berikutnya boleh menawarinya bila saldonya sudah cukup).
+  const eligible = await filterByBalanceGate(
+    client,
+    order,
+    serviceKey,
+    await findEligibleDrivers(client, order.id, serviceKey),
+  );
   const now = Date.now();
   const scored = eligible
     .map((d) => {

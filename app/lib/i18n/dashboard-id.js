@@ -113,6 +113,8 @@ export const dashboardId = {
   "dash.act.merchant.readyHint": "Makananmu siap — sekarang kami carikan driver.",
   "dash.act.merchant.refundSaldo": "Saldo yang terpotong sudah dikembalikan ke Saldo Bakulanku kamu.",
   "dash.act.merchant.voucherBack": "Voucher yang terpakai sudah dikembalikan dan bisa dipakai lagi.",
+  "dash.act.noDriver.title": "Tidak ada driver yang tersedia",
+  "dash.act.noDriver.refundSaldo": "Saldo yang terpotong sudah dikembalikan ke Saldo Bakulanku kamu.",
   "dash.foodNote.label": "Catatan untuk warung (opsional)",
   "dash.foodNote.placeholder": "Contoh: tidak pedas, sambal dipisah",
   "dash.foodNote.hint": "Maksimal 200 karakter.",
