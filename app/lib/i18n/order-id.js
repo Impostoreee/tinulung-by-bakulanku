@@ -118,6 +118,8 @@ export const orderId = {
   "order.soonFare": "Segera — tarif menyusul",
   "order.overLimit": "Tidak tersedia · maks. {max} km",
   "order.farePending": "Tarif menyusul",
+  "order.fareQuoteLoading": "Menghitung tarif…",
+  "order.fareQuoteFailed": "Tarif belum bisa dimuat — coba lagi",
   "order.dhematHint": "Delivery Hemat: sampai di hari yang sama (6–8 jam), maks. berat paket 5 kg. Harga barang dibayar terpisah saat barang diterima.",
   "order.weightLabel": "Berat paket (kg) — maks. 5 kg",
   "order.weightPlaceholder": "cth. 2",

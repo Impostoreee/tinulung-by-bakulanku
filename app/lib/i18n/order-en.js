@@ -118,6 +118,8 @@ export const orderEn = {
   "order.soonFare": "Coming soon — fare to follow",
   "order.overLimit": "Unavailable · max. {max} km",
   "order.farePending": "Fare to follow",
+  "order.fareQuoteLoading": "Calculating fare…",
+  "order.fareQuoteFailed": "Fare could not be loaded — try again",
   "order.dhematHint": "Delivery Hemat: arrives the same day (6–8 hours), max. parcel weight 5 kg. The price of goods is paid separately when the goods are received.",
   "order.weightLabel": "Parcel weight (kg) — max. 5 kg",
   "order.weightPlaceholder": "e.g. 2",

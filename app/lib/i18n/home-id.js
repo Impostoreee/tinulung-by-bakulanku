@@ -98,6 +98,8 @@ export const homeId = {
   "home.fareColService": "Layanan",
   "home.fareColStatus": "Status",
   "home.farePending": "Tarif menyusul",
+  "home.fareQuoteLoading": "Menghitung tarif…",
+  "home.fareQuoteFailed": "Tarif belum bisa dimuat",
   "home.fareExample5": "Contoh total · 5 km",
   "home.fareExample10": "Contoh total · 10 km",
   "home.fareNote": "Untuk T-Delivere Beli/Belanja, T-Mart, dan T-Shop, harga barang dibayar terpisah sesuai struk; untuk T-Food, harga makanan dibayar terpisah. Total di atas ongkir + biaya jasa aplikasi. Tidak ada surge price.",

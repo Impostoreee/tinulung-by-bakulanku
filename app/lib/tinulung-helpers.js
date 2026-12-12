@@ -317,10 +317,10 @@ function parseSnapshot(row) {
 // wajib foto PICKUP (pesanan diambil) sebelum mulai perjalanan dan foto
 // DELIVERY (pesanan diterima penerima) sebelum order selesai. Layanan
 // penumpang (T-Bike/T-Car) tidak wajib foto. Konstanta + helper tinggal
-// di lib/fares.js (modul murni) supaya komponen klien bisa memakainya
+// di lib/services-public.js (modul murni) supaya komponen klien bisa memakainya
 // tanpa menarik driver database ke bundle browser.
 export const ORDER_PHOTO_TYPES = ["PICKUP", "DELIVERY"];
-export { PHOTO_REQUIRED_SERVICE_TYPES, orderNeedsPhotos } from "./fares.js";
+export { PHOTO_REQUIRED_SERVICE_TYPES, orderNeedsPhotos } from "./services-public.js";
 
 // Satu foto bukti order -> bentuk API (URL file lewat route /file).
 export function serializeOrderPhoto(row, orderId) {

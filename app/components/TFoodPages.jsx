@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getSession } from "../lib/dashboard";
 import { PROMOS, promoAppliesToService } from "../lib/promos";
-import { rupiah } from "../lib/fares";
+import { rupiah } from "../lib/services-public";
 import {
   apiFetch, customerHeaders, statusLabel, merchantStageLabel,
   normalizeStatus, formatDateTime,

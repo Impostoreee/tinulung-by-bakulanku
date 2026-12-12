@@ -14,7 +14,7 @@ import Link from "next/link";
 import AdminShell from "../../../components/AdminShell";
 import { useLanguage } from "../../../components/LanguageProvider";
 import { apiFetch } from "../../../lib/tinulung-api";
-import { rupiah } from "../../../lib/fares";
+import { rupiah } from "../../../lib/services-public";
 
 const DICT = {
   id: {

@@ -32,7 +32,7 @@
 // Andrea (merchant dibayar penuh harga menu).
 // Tarif utama dibaca dari tabel tinulung_tariff_configurations supaya admin
 // bisa ubah tanpa deploy; bila DB/tabel belum ada, fallback ke konstanta
-// di bawah (angka yang sama persis dengan app/lib/fares.js).
+// di bawah (angka yang sama persis dengan migrasi tarif).
 // Surge JANGAN diaktifkan: surge_multiplier selalu 1.00.
 // Bagi hasil: layanan biasa 95% driver / 5% Bakulanku; T-Delivere
 // besar (Pickup/Box/Van/Engkel/CDD/Fuso) 90% driver / 10% Bakulanku
@@ -109,7 +109,7 @@ export function orderFullFare(order) {
   return Math.max(0, total - Math.min(APP_FEE, total));
 }
 
-// service_key = id layanan di app/lib/fares.js. service_type/variant = nama
+// service_key = id layanan katalog publik. service_type/variant = nama
 // yang tampil ke pelanggan (T-Bike / T-Car / T-Delivere).
 export const FALLBACK_TARIFFS = {
   motor: {
@@ -224,7 +224,7 @@ export const FALLBACK_TARIFFS = {
     is_active: true,
   },
   // T-Delivere Pickup/Box/Van/Engkel/CDD/Fuso (Andrea 11 Des 2026
-  // 04:44 WIB; tarif ~20% di bawah Deliveree, lihat app/lib/fares.js).
+  // 04:44 WIB; tarif ~20% di bawah Deliveree).
   dpickup: {
     service_key: "dpickup",
     service_type: "T-Delivere",
@@ -575,5 +575,68 @@ export function publicTariffView(row, exampleKm = 5) {
     example_distance_km: exampleKm,
     example_total_fare: exampleTotal,
     currency: "IDR",
+  };
+}
+
+// Total contoh (termasuk biaya jasa) untuk banyak layanan pada satu
+// jarak — dipakai halaman server component (layanan/kalkulator)
+// supaya harga tampil dihitung server dari tarif DB yang berlaku,
+// sama persis dengan fare-quote/order, tanpa konstanta tarif di
+// bundle klien (temuan audit 8). Satu query listTariffs(); layanan
+// tanpa baris DB memakai fallback, baris nonaktif -> null, layanan
+// turunan (Hemat) lewat calculateFare. Mengembalikan Map
+// service_key -> total termasuk APP_FEE | null.
+export async function exampleFareTotals(serviceIds, distanceKm) {
+  const rows = await listTariffs();
+  const byKey = new Map(rows.map((r) => [r.service_key, r]));
+  const out = new Map();
+  for (const id of serviceIds) {
+    if (DERIVED_TARIFFS[id]) {
+      const fare = await calculateFare(id, distanceKm);
+      out.set(id, fare ? fare.total + APP_FEE : null);
+      continue;
+    }
+    const row = byKey.get(id) ?? FALLBACK_TARIFFS[id] ?? null;
+    if (!row || row.is_active === false) {
+      out.set(id, null);
+      continue;
+    }
+    const minimum = Number(row.minimum_fare ?? row.base_fare);
+    out.set(id, Math.max(tieredTotal(row, distanceKm), minimum) + APP_FEE);
+  }
+  return out;
+}
+
+// Gabung update tarif admin (temuan audit 7): field yang dikirim
+// admin dipakai apa adanya; field yang TIDAK dikirim mempertahankan
+// nilai baris DB yang ada, atau fallback bila belum ada baris.
+// Menyimpan form tanpa mengubah menghasilkan nilai yang persis sama
+// dengan yang berlaku — tier/komisi/per-menit/status aktif tidak
+// pernah tereset diam-diam. surge_multiplier tidak di sini: selalu
+// dipaksa 1.00 oleh route (kebijakan yang ditampilkan di form).
+export function mergeTariffUpdate(body, existing, fallback) {
+  const pick = (field, fallbackValue) =>
+    body?.[field] != null ? Number(body[field])
+      : existing?.[field] != null ? Number(existing[field])
+        : fallbackValue;
+  const baseFare = pick("base_fare", fallback.base_fare);
+  const perKmRate = pick("per_km_rate", fallback.per_km_rate);
+  return {
+    base_fare: baseFare,
+    per_km_rate: perKmRate,
+    per_minute_rate: pick("per_minute_rate", fallback.per_minute_rate ?? 0),
+    tier_threshold_km: pick("tier_threshold_km", fallback.tier_threshold_km ?? 10),
+    per_km_rate_after_tier: pick(
+      "per_km_rate_after_tier",
+      fallback.per_km_rate_after_tier ?? perKmRate,
+    ),
+    minimum_fare: pick("minimum_fare", fallback.minimum_fare ?? baseFare),
+    platform_commission_percent: pick(
+      "platform_commission_percent",
+      Number(fallback.platform_commission_percent ?? 5),
+    ),
+    is_active: typeof body?.is_active === "boolean"
+      ? body.is_active
+      : existing ? existing.is_active !== false : fallback.is_active !== false,
   };
 }

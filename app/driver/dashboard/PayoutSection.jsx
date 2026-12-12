@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { rupiah } from "../../lib/fares";
+import { rupiah } from "../../lib/services-public";
 import { apiFetch, formatDateTime } from "../../lib/tinulung-api";
 import {
   parseRupiahAmount,

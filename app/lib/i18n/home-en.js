@@ -98,6 +98,8 @@ export const homeEn = {
   "home.fareColService": "Service",
   "home.fareColStatus": "Status",
   "home.farePending": "Fare to follow",
+  "home.fareQuoteLoading": "Calculating fare…",
+  "home.fareQuoteFailed": "Fare could not be loaded",
   "home.fareExample5": "Sample total · 5 km",
   "home.fareExample10": "Sample total · 10 km",
   "home.fareNote": "For T-Delivere Buy/Shop, T-Mart, and T-Shop, the price of goods is paid separately as per the receipt; for T-Food, the price of the food is paid separately. The totals above are the delivery fee + app service fee. No surge pricing.",

@@ -6,7 +6,7 @@ import ServiceIcon from "../components/ServiceIcon";
 import { RevenueAreaChart, OrdersBarChart, DonutChart, Sparkline } from "../components/AdminCharts";
 import { useLanguage } from "../components/LanguageProvider";
 import { apiFetch, formatDateTime } from "../lib/tinulung-api";
-import { rupiah } from "../lib/fares";
+import { rupiah } from "../lib/services-public";
 import { tAdmin } from "../lib/i18n/admin";
 
 // Overview admin: angka dihitung DI SERVER (GET /admin/overview).

@@ -2,7 +2,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { rupiah, orderNeedsPhotos, orderIsPassenger } from "../../lib/fares";
+import { rupiah, orderNeedsPhotos, orderIsPassenger } from "../../lib/services-public";
 import {
   apiFetch, getDriverSession, setDriverSession,
   statusLabel, formatDateTime, driverHeaders, DRIVER_DOC_TYPES,

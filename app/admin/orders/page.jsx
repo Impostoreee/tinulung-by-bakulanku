@@ -6,7 +6,7 @@ import {
   apiFetch, statusLabel, formatDateTime, maskPhone,
   merchantStageLabel, merchantStatusOf, merchantRejectReasonLabel,
 } from "../../lib/tinulung-api";
-import { orderNeedsPhotos } from "../../lib/fares";
+import { orderNeedsPhotos } from "../../lib/services-public";
 import { tAdmin } from "../../lib/i18n/admin";
 
 // Admin — order live + detail + filter riwayat (COMPLETED /

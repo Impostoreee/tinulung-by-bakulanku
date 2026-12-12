@@ -1,9 +1,16 @@
 import Link from "next/link";
-import { SERVICES, totalFare, rupiah, APP_FEE } from "../lib/fares";
+import { SERVICES_PUBLIC, rupiah } from "../lib/services-public";
+import { exampleFareTotals } from "../lib/tinulung-fare";
+
 import ServiceIcon, { PastelServiceIcon } from "../components/ServiceIcon";
 import { getServerLang } from "../lib/i18n/server";
 import { t } from "../lib/i18n/index";
 import PublicPageHead from "../components/PublicPageHead";
+
+// Katalog publik tanpa rumus tarif (temuan audit 8); tier Hemat
+// turunan tidak tampil sebagai kartu (tampilan sama seperti
+// sebelumnya). Harga contoh 5 km dihitung server dari tarif DB.
+const SERVICES = SERVICES_PUBLIC.filter((s) => !s.tierOnly);
 export const metadata = { title: "Layanan | Tinulung" };
 
 // Ikon SVG per layanan (bukan emoji).
@@ -49,6 +56,7 @@ const TILE_GROUP = {
 
 export default async function Layanan() {
   const lang = await getServerLang();
+  const exampleTotals = await exampleFareTotals(SERVICES.map((s) => s.id), 5);
   const penumpang = SERVICES.filter((s) => s.kind === "Penumpang");
   const delivery = SERVICES.filter((s) => s.kind === "Delivery");
   const belanja = SERVICES.filter((s) => s.kind === "Belanja");
@@ -65,7 +73,7 @@ export default async function Layanan() {
       </span>
       <span className="svc-row-side">
         <span className="svc-row-price">
-          {s.comingSoon ? <small>{t(lang, "home.farePending")}</small> : <>{rupiah(totalFare(s, 5) + APP_FEE)}<small>{t(lang, "home.svcExample")}</small></>}
+          {s.comingSoon || exampleTotals.get(s.id) == null ? <small>{t(lang, "home.farePending")}</small> : <>{rupiah(exampleTotals.get(s.id))}<small>{t(lang, "home.svcExample")}</small></>}
         </span>
         {s.comingSoon ? (
           <span className="wz-book-btn wz-book-btn--off" aria-disabled="true">{t(lang, "home.svcNotBookable")}</span>

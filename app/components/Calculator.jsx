@@ -1,9 +1,16 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { SERVICES, totalFare, rupiah, APP_FEE } from "../lib/fares";
+import { SERVICES_PUBLIC, rupiah } from "../lib/services-public";
+import { useFareQuotes, quoteKey } from "../lib/fare-quote-client";
+
 import { useLanguage } from "./LanguageProvider";
 import ServiceIcon, { PastelServiceIcon } from "./ServiceIcon";
+
+// Katalog publik tanpa rumus tarif (temuan audit 8); tier Hemat
+// turunan tidak tampil sebagai ubin kalkulator (tampilan sama
+// seperti sebelumnya). Total dari fare-quote server.
+const SERVICES = SERVICES_PUBLIC.filter((s) => !s.tierOnly);
 
 // Ikon + tone ubin pastel per layanan (sama seperti QuickOrder).
 const SERVICE_ICON = {
@@ -37,7 +44,7 @@ export default function Calculator() {
   const [svcId, setSvcId] = useState("hemat");
   const [km, setKm] = useState(5);
   const svc = SERVICES.find((s) => s.id === svcId);
-  // Batas jarak layanan (maxDistanceKm di fares.js, ditegakkan
+  // Batas jarak layanan (maxDistanceKm katalog publik, ditegakkan
   // server): slider mengikuti batas layanan terpilih apa adanya
   // — T-Bike/T-Car & T-Delivere Motor/Mobil 300 km, T-Delivere
   // besar 500 km, T-Mart/T-Shop/T-Food 100 km, Delivery Hemat
@@ -45,7 +52,12 @@ export default function Calculator() {
   // ditolak server, dan jarak jauh yang sah tetap bisa dihitung.
   const sliderMax = svc?.maxDistanceKm ?? 35;
   const effKm = Math.min(km, sliderMax);
-  const total = totalFare(svc, effKm);
+  // Total tampil = total fare-quote server untuk layanan + jarak
+  // persis ini (termasuk biaya jasa); selama quote jarak ini belum
+  // datang tampil placeholder, bukan angka jarak lain.
+  const { quotes, error: quoteError } = useFareQuotes([{ service: svcId, km: effKm }]);
+  const quote = quotes.get(quoteKey(svcId, effKm));
+  const total = quote?.available ? quote.totalWithAppFee : null;
   function pickService(s) {
     setSvcId(s.id);
     setKm((k) => Math.min(k, s.maxDistanceKm ?? 35));
@@ -74,7 +86,7 @@ export default function Calculator() {
       </div>
       <p className="wz-note" style={{ marginBottom: "0.9rem" }}>{t("home.calcDistanceNote")}</p>
       <div className="wz-calc-total">
-        <div><p>{t("home.calcTotalLabel")}</p><div className="amt">{svc.comingSoon ? t("home.soon") : rupiah(total + APP_FEE)}</div><p>{t("home.calcTotalMeta").replace("{name}", svc.name).replace("{variant}", t(`home.variant.${svc.id}`)).replace("{km}", String(effKm))}{svc.comingSoon ? t("home.calcFarePendingSuffix") : ""}</p>{svc.id === "tfood" ? <p>{t("home.calcFoodNote")}</p> : (svc.id === "tmart" || svc.id === "tshop") ? <p>{t("home.calcGoodsNote")}</p> : null}</div>
+        <div><p>{t("home.calcTotalLabel")}</p><div className="amt">{svc.comingSoon ? t("home.soon") : total != null ? rupiah(total) : quoteError ? t("home.fareQuoteFailed") : t("home.fareQuoteLoading")}</div><p>{t("home.calcTotalMeta").replace("{name}", svc.name).replace("{variant}", t(`home.variant.${svc.id}`)).replace("{km}", String(effKm))}{svc.comingSoon ? t("home.calcFarePendingSuffix") : ""}</p>{svc.id === "tfood" ? <p>{t("home.calcFoodNote")}</p> : (svc.id === "tmart" || svc.id === "tshop") ? <p>{t("home.calcGoodsNote")}</p> : null}</div>
       </div>
       {svc.comingSoon ? (
         <Link className="wz-btn-secondary" href="/layanan">{t("home.calcSeeServices")}</Link>

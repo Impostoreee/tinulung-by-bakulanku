@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { rupiah, SERVICES, APP_FEE } from "../lib/fares";
+import { rupiah, SERVICES_PUBLIC, APP_FEE } from "../lib/services-public";
 import { apiFetch, driverHeaders } from "../lib/tinulung-api";
 import { useLanguage } from "./LanguageProvider";
 import { driverDict } from "../lib/i18n/driver";
@@ -10,9 +10,11 @@ import { FakeOrderWarning } from "./FakeOrder";
 // splitDriverShare() di app/lib/tinulung-fare.js: (100 − komisi)%
 // dari TARIF PENUH sebelum diskon voucher, Math.round. Modul server
 // itu tidak bisa diimpor ke klien (menarik driver database `pg` ke
-// bundle browser), jadi rumusnya disalin persis di sini dan komisi
-// dibaca dari SERVICES (app/lib/fares.js, modul murni): layanan biasa
-// 5%, T-Delivere besar (Pickup/Box/Van/Engkel/CDD/Fuso) 10%.
+// bundle browser), jadi rumusnya disalin persis di sini. Komisi
+// fallback klien: layanan biasa 5%, T-Delivere besar
+// (Pickup/Box/Van/Engkel/CDD/Fuso) 10% — hanya dipakai bila payload
+// server tidak mengirim driver_share; konstanta tarif base/perKm
+// TIDAK ada di klien (temuan audit 8).
 // Urutan dasar tarif: driver_share dari payload bila server
 // mengirimnya → fare.total / fare_snapshot.total (tarif penuh sebelum
 // voucher, ada di payload order) → fallback total_fare dikurangi
@@ -20,6 +22,8 @@ import { FakeOrderWarning } from "./FakeOrder";
 // tawaran saat ini belum meneruskan tarif penuh; fallback ini sama
 // dengan jaring pengaman orderFullFare() di server, hanya bisa
 // meremehkan bagian driver bila ada voucher — tidak pernah melebihkan).
+const BIG_DELIVERY_IDS = new Set(["dpickup", "dbox", "dvan", "dcde", "dcdd", "dfuso"]);
+
 export function driverShareFor(o) {
   if (!o) return null;
   const direct = o.driver_share ?? o.driver_amount;
@@ -36,10 +40,10 @@ export function driverShareFor(o) {
     full = Math.max(0, total - APP_FEE - food);
   }
   const svc =
-    SERVICES.find((s) => s.name === o.service_type && s.variant === o.variant) ||
-    SERVICES.find((s) => s.variant === o.variant) ||
+    SERVICES_PUBLIC.find((s) => s.name === o.service_type && s.variant === o.variant) ||
+    SERVICES_PUBLIC.find((s) => s.variant === o.variant) ||
     null;
-  const commission = Number.isFinite(Number(svc?.commission)) ? Number(svc.commission) : 5;
+  const commission = BIG_DELIVERY_IDS.has(svc?.id) ? 10 : 5;
   return Math.round(full * (1 - commission / 100));
 }
 

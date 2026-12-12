@@ -114,7 +114,7 @@ export const PROMOS = [
 
 // ---- Helper murni (dipakai klien DAN server — tanpa import DB) ----
 
-// service_key (app/lib/fares.js / tinulung-fare.js) -> label layanan
+// service_key (katalog publik / tinulung-fare.js) -> label layanan
 // yang dipakai voucher di atas.
 export const SERVICE_KEY_TO_LABEL = {
   motor: "T-Bike",

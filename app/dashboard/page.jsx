@@ -2,11 +2,17 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { SERVICES, totalFare, rupiah, APP_FEE, REGIONS } from "../lib/fares";
+import { SERVICES_PUBLIC, rupiah, REGIONS } from "../lib/services-public";
+import { useFareQuotes, quoteKey } from "../lib/fare-quote-client";
+
 import { getSession } from "../lib/dashboard";
 import { apiFetch, customerHeaders } from "../lib/tinulung-api";
 import { useLanguage } from "../components/LanguageProvider";
 import ServiceIcon from "../components/ServiceIcon";
+
+// Katalog publik tanpa rumus tarif (temuan audit 8); harga contoh
+// 5 km dari fare-quote server.
+const SERVICES = SERVICES_PUBLIC.filter((s) => !s.tierOnly);
 
 // Ikon SVG per layanan (bukan emoji).
 const SERVICE_ICON = {
@@ -44,6 +50,7 @@ export default function DashboardHome() {
   // null = saldo server sedang dimuat; "error" = gagal dimuat (tampil
   // catatan jujur, tanpa angka lokal); number = saldo asli dari server.
   const [balance, setBalance] = useState(null);
+  const { quotes: fareQuotes } = useFareQuotes(SERVICES.map((s) => ({ service: s.id, km: 5 })));
 
   useEffect(() => {
     const s = getSession();
@@ -95,7 +102,7 @@ export default function DashboardHome() {
               <span className="svc-row-name">{s.name}</span>
               <span className="svc-row-variant">{t(`home.variant.${s.id}`)}</span>
             </span>
-            <span className="svc-row-price">{s.comingSoon ? t("home.soon") : <>{t("order.dashFrom").replace("{amount}", rupiah(totalFare(s, 5) + APP_FEE))}<small>{t("order.dashFromDistance")}</small></>}</span>
+            <span className="svc-row-price">{s.comingSoon ? t("home.soon") : fareQuotes.get(quoteKey(s.id, 5))?.available ? <>{t("order.dashFrom").replace("{amount}", rupiah(fareQuotes.get(quoteKey(s.id, 5)).totalWithAppFee))}<small>{t("order.dashFromDistance")}</small></> : <small>{t("home.fareQuoteLoading")}</small>}</span>
             <span className="svc-row-chev"><ServiceIcon name="chevron" size={22} /></span>
           </Link>
         ))}

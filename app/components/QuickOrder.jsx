@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { SERVICES, totalFare, rupiah, APP_FEE } from "../lib/fares";
+import { SERVICES_PUBLIC, rupiah, APP_FEE } from "../lib/services-public";
+import { useFareQuotes, quoteKey } from "../lib/fare-quote-client";
+
 import { PROMOS, findPromo, promoAppliesToService, promoMeetsMinOrder, calculateDiscount, SERVICE_KEY_TO_LABEL } from "../lib/promos";
 import { pickBestMerchantPromo } from "../lib/tinulung-merchant-promo";
 import { statusEfektif } from "../lib/tinulung-merchant-hours";
@@ -15,6 +17,12 @@ import OrderMapPanel from "./OrderMapPanel";
 import AddressInput from "./AddressInput";
 import ScheduleSheet from "./ScheduleSheet";
 import ServiceIcon, { PastelServiceIcon } from "./ServiceIcon";
+
+// Katalog publik tanpa rumus tarif (temuan audit 8): konstanta
+// base/perKm tidak ada di bundle klien; total tampil dari
+// fare-quote server. Tier Hemat turunan tidak tampil di wizard
+// lama ini (tampilan sama seperti sebelumnya).
+const SERVICES = SERVICES_PUBLIC.filter((s) => !s.tierOnly);
 
 // Ikon SVG + tone ubin pastel Figma per layanan (Kelompok B,
 // fondasi A): T-Bike blue, T-Car sky, T-Delivere violet,
@@ -193,8 +201,10 @@ function RouteMini({ pickup, dest, km, minutes, loading, failed, t }) {
 //     rute), chip jadwal/penumpang, baris cara bayar, tombol pesan.
 //     Zoom jadi satu pill bertumpuk; callout "Dari/Ke" jadi kartu putih.
 // Semua state hidup di komponen ini, jadi isian BERTAHAN saat pindah
-// langkah maju/mundur. Tarif & rumus TIDAK berubah: total tampil saja
-// (tanpa /km), dihitung totalFare yang sama. Order dibuat lewat
+// langkah maju/mundur. Total tampil saja (tanpa /km), dari
+// fare-quote server untuk jarak yang sama dengan distance_km order
+// (dibulatkan 0,1 km) — harga tampil = harga ditagih walau tarif
+// DB diubah admin. Order dibuat lewat
 // POST /api/tinulung/orders; order biasa lalu dispatch + arah ke
 // /dashboard/aktivitas, order terjadwal TIDAK dispatch dan menampilkan
 // panel konfirmasi di tempat. Alamat tersimpan (GET /places) tampil
@@ -625,7 +635,20 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [category]);
   const svc = SERVICES.find((s) => s.id === svcId) || SERVICES[1];
-  const total = km == null ? null : totalFare(svc, km);
+  // Quote tarif server untuk semua layanan yang tampil pada jarak
+  // rute saat ini (dibulatkan 0,1 km — sama dengan distance_km yang
+  // dikirim saat order, jadi total tampil = total ditagih). Cache
+  // fare-quote-client membuat ganti layanan/jarak yang pernah
+  // di-quote tampil seketika; selama quote jarak ini belum datang,
+  // total null dan harga tidak ditampilkan (bukan angka lama).
+  const quoteKm = km == null ? null : Math.round(km * 10) / 10;
+  const quoteItems = quoteKm == null
+    ? []
+    : [...new Set([...visibleServices.map((s) => s.id), svcId])]
+        .map((id) => ({ service: id, km: quoteKm }));
+  const { quotes: fareQuotes, error: fareQuoteError } = useFareQuotes(quoteItems);
+  const svcQuote = quoteKm == null ? null : fareQuotes.get(quoteKey(svcId, quoteKm));
+  const total = svcQuote?.available ? svcQuote.total : null;
   // ---- T-Food: merchant + keranjang (turunan dari state di atas) ----
   // foodSubtotal = total harga makanan saja (tanpa ongkir/biaya jasa).
   // Voucher dinilai dari ongkir (total) saja, BUKAN dari harga makanan.
@@ -1311,6 +1334,12 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
     // tidak pernah terkirim dengan jarak lama/contoh.
     if (!routeOk) {
       return routeStatus === "failed" ? t("order.valRouteFailed") : t("order.valRouteLoading");
+    }
+    // Total fare-quote server wajib sudah datang sebelum order
+    // dikirim — pelanggan tidak memesan tanpa melihat harga yang
+    // sama dengan yang ditagih.
+    if (total == null) {
+      return fareQuoteError ? t("order.fareQuoteFailed") : t("order.fareQuoteLoading");
     }
     if (svc.maxDistanceKm != null && km > svc.maxDistanceKm) {
       return t("order.valDistance").replace("{max}", String(svc.maxDistanceKm));
@@ -2251,7 +2280,8 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
               Pesan terkunci (inspeksi #8). */}
           <div className="qo-rides" role="group" aria-label={t("order.chooseService")}>
             {visibleServices.map((s) => {
-              const fare = km == null ? null : totalFare(s, km);
+              const cardQuote = quoteKm == null ? null : fareQuotes.get(quoteKey(s.id, quoteKm));
+              const fare = cardQuote?.available ? cardQuote.total : null;
               const overLimit = km != null && s.maxDistanceKm != null && km > s.maxDistanceKm;
               const unavailable = Boolean(s.comingSoon || overLimit);
               // Voucher terpilih yang berlaku untuk layanan kartu ini
@@ -2292,7 +2322,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                     {s.comingSoon ? (
                       <small>{t("order.farePending")}</small>
                     ) : fare == null ? (
-                      <small>{routeStatus === "failed" ? t("order.fareRouteFailed") : t("order.fareRouteLoading")}</small>
+                      <small>{routeStatus === "failed" ? t("order.fareRouteFailed") : km != null && fareQuoteError ? t("order.fareQuoteFailed") : km != null ? t("order.fareQuoteLoading") : t("order.fareRouteLoading")}</small>
                     ) : cardPromo && cardPromo.discount > 0 ? (
                       <>
                         <s className="pv-strike">{rupiah(fare + APP_FEE)}</s> {rupiah(cardPromo.totalAfter + APP_FEE)}
@@ -2711,7 +2741,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
               {t("order.orderBtnUnavailable").replace("{name}", svc.name)}
             </button>
           ) : (
-            <button type="button" className={`btn btn-order qo-book-btn wz-book-btn${!routeOk ? " wz-book-btn--off" : ""}`} onClick={submitOrder} disabled={submitting || !!createdOrder || !routeOk} aria-disabled={!routeOk}>
+            <button type="button" className={`btn btn-order qo-book-btn wz-book-btn${!routeOk || total == null ? " wz-book-btn--off" : ""}`} onClick={submitOrder} disabled={submitting || !!createdOrder || !routeOk || total == null} aria-disabled={!routeOk || total == null}>
               {/* Dua baris (Andrea 11 Des 18:54 WIB): baris utama
                   "Pesan <layanan> · Rp<total>", di bawahnya poin
                   dengan logo koin kecil. Poin 0 -> baris poin tidak
@@ -2726,7 +2756,11 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                         : routeStatus === "idle"
                           ? t("order.bookRouteIdle")
                           : t("order.bookRouteLoading")
-                      : t("order.orderBtn").replace("{name}", svc.name).replace("{total}", rupiah(bookTotal))}
+                      : total == null
+                        ? fareQuoteError
+                          ? t("order.fareQuoteFailed")
+                          : t("order.fareQuoteLoading")
+                        : t("order.orderBtn").replace("{name}", svc.name).replace("{total}", rupiah(bookTotal))}
                 </span>
                 {!submitting && routeOk && bookPoints > 0 && (
                   <span className="wz-book-points">
@@ -2850,7 +2884,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
             {!promoChecking && routeOk && promoCheckFailed && (
               <p className="sheet-hint">{t("order.voucherCheckFailed")}</p>
             )}
-            {!promoChecking && routeOk && promoAvailable.length > 0 && (
+            {!promoChecking && routeOk && total != null && promoAvailable.length > 0 && (
               <>
                 <h3 className="pv-section-title">{t("order.voucherAvailableFor").replace("{service}", svc.name).replace("{variant}", t(`home.variant.${svc.id}`))}</h3>
                 {promoAvailable.map((item, idx) => (

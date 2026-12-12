@@ -3,7 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { getAccount } from "../lib/dashboard";
-import { rupiah } from "../lib/fares";
+import { rupiah } from "../lib/services-public";
 import { useLanguage } from "./LanguageProvider";
 import { useTinulungSession } from "./useTinulungSession";
 

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { rupiah } from "../../lib/fares";
+import { rupiah } from "../../lib/services-public";
 import ServiceIcon from "../../components/ServiceIcon";
 import {
   getSession, getBalance, setBalance, getMutations, addMutation,

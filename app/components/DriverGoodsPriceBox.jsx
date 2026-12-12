@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { apiFetch } from "../lib/tinulung-api";
-import { rupiah } from "../lib/fares";
+import { rupiah } from "../lib/services-public";
 import { useLanguage } from "./LanguageProvider";
 
 // Kotak harga barang sebenarnya untuk driver (T-Mart/T-Shop, ITEM 6,

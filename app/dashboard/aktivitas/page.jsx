@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { rupiah } from "../../lib/fares";
+import { rupiah } from "../../lib/services-public";
 import { getSession, getOrders, writeJSON, getBalance, setBalance, addMutation } from "../../lib/dashboard";
 import {
   apiFetch, normalizeStatus, statusLabel, isTripActive,
@@ -123,7 +123,7 @@ function normalizeOrder(o, source) {
 // (BerandaHome SERVICE_GRID) — T-Bike motor/blue, T-Car car/sky,
 // T-Delivere box/violet, T-Food food/peach, T-Mart store/teal,
 // T-Shop bag/pink. Varian truk T-Delivere (Pickup/Van/Engkel/CDD/
-// Fuso, nilai variant asli dari app/lib/fares.js) memakai ikon
+// Fuso, nilai variant asli katalog publik) memakai ikon
 // truck seperti kartu layanan wizard; "Small Box" tetap box.
 // Layanan tidak dikenal: pin/gray (pola "Lainnya" Beranda).
 const SERVICE_TILE = {

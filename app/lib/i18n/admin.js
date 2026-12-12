@@ -511,15 +511,19 @@ export const adminDict = {
     // Tarif (/admin/tariff).
     "adm.tar.title": "Tarif layanan",
     "adm.tar.lead":
-      "Ubah tarif dasar, per-km, dan minimum per layanan. Berlaku untuk order baru — order yang sudah berjalan tidak berubah.",
+      "Ubah tarif dasar, per-km awal, ambang tier, per-km sesudah ambang, per-menit, dan minimum per layanan. Semua nilai tampil apa adanya — menyimpan tanpa mengubah tidak mengubah tarif. Berlaku untuk order baru — order yang sudah berjalan tidak berubah.",
     "adm.tar.surgeTitle": "Pengali tarif jam sibuk selalu 1.00 (nonaktif).",
     "adm.tar.surgeBody":
       "Tinulung tidak memakai lonjakan tarif — server selalu memaksa pengali tarif jam sibuk 1.00 dan komisi platform mengikuti layanan (5% biasa, 10% T-Delivere besar), tidak bisa diubah di sini.",
     "adm.tar.loading": "Memuat tarif…",
     "adm.tar.apiDown":
-      "Tarif dari server belum bisa dimuat — layanan admin belum aktif. Nilai di bawah ini adalah tarif yang sedang berlaku di website (bukan dari server) dan belum bisa diubah sampai layanan aktif.",
+      "Tarif dari server belum bisa dimuat — layanan admin belum aktif. Formulir dinonaktifkan sampai tarif server termuat, supaya tidak ada nilai yang tersimpan dari tebakan.",
     "adm.tar.baseLabel": "Tarif dasar (Rp)",
-    "adm.tar.perKmLabel": "Per km (Rp)",
+    "adm.tar.perKmLabel": "Per km awal (Rp)",
+    "adm.tar.tierLabel": "Ambang tier (km)",
+    "adm.tar.perKmAfterLabel": "Per km sesudah ambang (Rp)",
+    "adm.tar.perMinuteLabel": "Per menit (Rp)",
+    "adm.tar.activeLabel": "Layanan aktif",
     "adm.tar.minLabel": "Minimum (Rp)",
     "adm.tar.minPlaceholder": "Sama dengan tarif dasar",
     "adm.tar.surge": "Pengali jam sibuk:",
@@ -528,6 +532,7 @@ export const adminDict = {
     "adm.tar.commissionNote":
       "Komisi ini terpisah dari biaya jasa aplikasi Rp2.000 per order yang dibayar Saldo.",
     "adm.tar.example": "Contoh total 5 km dengan tarif ini:",
+    "adm.tar.example15": "15 km:",
     "adm.tar.saveBtn": "Simpan tarif",
     "adm.tar.saved": "Tarif {id} tersimpan. Berlaku untuk order baru.",
     "adm.tar.saveUnavailable": "Tarif belum bisa disimpan — layanan admin belum aktif.",
@@ -1027,15 +1032,19 @@ export const adminDict = {
     "adm.blk.reason.OTHER": "Other",
     "adm.tar.title": "Service fares",
     "adm.tar.lead":
-      "Change base, per-km, and minimum fares per service. Applies to new orders — orders already in progress do not change.",
+      "Change base, initial per-km, tier threshold, per-km after the threshold, per-minute, and minimum fares per service. Every value is shown as-is — saving without changes does not change fares. Applies to new orders — orders already in progress do not change.",
     "adm.tar.surgeTitle": "Peak-hour fare multiplier is always 1.00 (inactive).",
     "adm.tar.surgeBody":
       "Tinulung does not use surge pricing — the server always forces the peak-hour fare multiplier to 1.00 and a per-service platform commission (5% regular, 10% large T-Delivere), which cannot be changed here.",
     "adm.tar.loading": "Loading fares…",
     "adm.tar.apiDown":
-      "Fares from the server could not be loaded — the admin service is not active yet. The values below are the fares currently in effect on the website (not from the server) and cannot be changed until the service is active.",
+      "Fares from the server could not be loaded — the admin service is not active yet. The form is disabled until server fares load, so nothing is saved from a guess.",
     "adm.tar.baseLabel": "Base fare (Rp)",
-    "adm.tar.perKmLabel": "Per km (Rp)",
+    "adm.tar.perKmLabel": "Initial per km (Rp)",
+    "adm.tar.tierLabel": "Tier threshold (km)",
+    "adm.tar.perKmAfterLabel": "Per km after threshold (Rp)",
+    "adm.tar.perMinuteLabel": "Per minute (Rp)",
+    "adm.tar.activeLabel": "Service active",
     "adm.tar.minLabel": "Minimum (Rp)",
     "adm.tar.minPlaceholder": "Same as base fare",
     "adm.tar.surge": "Peak-hour multiplier:",
@@ -1044,6 +1053,7 @@ export const adminDict = {
     "adm.tar.commissionNote":
       "This commission is separate from the Rp2,000 app service fee per order paid by Balance.",
     "adm.tar.example": "Example total for 5 km at these fares:",
+    "adm.tar.example15": "15 km:",
     "adm.tar.saveBtn": "Save fare",
     "adm.tar.saved": "Fare for {id} saved. Applies to new orders.",
     "adm.tar.saveUnavailable": "The fare cannot be saved yet — the admin service is not active yet.",

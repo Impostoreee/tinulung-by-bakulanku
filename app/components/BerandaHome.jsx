@@ -8,7 +8,8 @@ import { fetchSavedPlaces } from "./savedPlaces";
 import { getSession, getAccount, getBalance } from "../lib/dashboard";
 import { useLanguage } from "./LanguageProvider";
 import { apiFetch, customerHeaders } from "../lib/tinulung-api";
-import { rupiah, SERVICES } from "../lib/fares";
+import { rupiah } from "../lib/services-public";
+import { useFareQuotes, quoteKey } from "../lib/fare-quote-client";
 import { PROMOS } from "../lib/promos";
 import {
   locatePrecise,
@@ -18,9 +19,11 @@ import {
   savePrecisePickup,
 } from "../lib/tomtom";
 
-// Tarif dasar ASLI T-Food untuk label "ongkir mulai" kartu merchant
-// (konstanta tarif klien yang sama seperti kalkulator/wizard).
-const FOOD_BASE = SERVICES.find((s) => s.id === "tfood")?.base ?? 3000;
+// Label "ongkir mulai" kartu merchant: total fare-quote server
+// T-Food pada 0 km (= tarif minimum yang berlaku, mengikuti tarif
+// DB admin) — konstanta tarif tidak lagi ada di klien (temuan
+// audit 8). Selama quote belum datang, angka tidak ditampilkan
+// (bukan angka tebakan).
 // Banner promo: voucher ASLI pertama (Diskon Rp5.000) dari data
 // voucher app/lib/promos.js — bukan teks karangan.
 const PROMO = PROMOS.find((p) => p.id === "diskon-5000") || PROMOS[0];
@@ -123,6 +126,9 @@ export default function BerandaHome() {
 
   // --- Sapaan + avatar: nama dari sesi lokal/akun perangkat yang
   // sudah ada (pola Profil); belum masuk -> sapaan umum. ---
+  const { quotes: foodQuotes } = useFareQuotes([{ service: "tfood", km: 0 }]);
+  const foodQuote = foodQuotes.get(quoteKey("tfood", 0));
+  const foodFrom = foodQuote?.available ? foodQuote.total : null;
   const [firstName, setFirstName] = useState("");
   const [greetingKey, setGreetingKey] = useState("home.greetMorning");
   useEffect(() => {
@@ -727,9 +733,11 @@ export default function BerandaHome() {
                         })}
                       </span>
                     )}
-                    <span>
-                      {t("home.deliveryFrom")} {rupiah(FOOD_BASE)}
-                    </span>
+                    {foodFrom != null && (
+                      <span>
+                        {t("home.deliveryFrom")} {rupiah(foodFrom)}
+                      </span>
+                    )}
                   </span>
                   {m.is_open === false && (
                     <span className="hb-merchant-closed">{t("home.merchantClosed")}</span>

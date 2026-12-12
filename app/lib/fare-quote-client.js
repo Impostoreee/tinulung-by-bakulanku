@@ -1,5 +1,5 @@
 // Helper klien quote tarif — Paket F (temuan 35, 11 Des 2026).
-// Pengganti totalFare() dari app/lib/fares.js di komponen klien:
+// Pengganti hitung tarif lokal di komponen klien (temuan audit 8):
 // rumus base/perKm tidak lagi ada di bundle browser; total dihitung
 // server lewat POST /api/tinulung/fare-quote (hanya total yang
 // kembali). Katalog layanan publik: app/lib/services-public.js.
