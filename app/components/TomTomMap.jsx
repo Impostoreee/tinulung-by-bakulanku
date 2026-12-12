@@ -38,6 +38,24 @@ function previewPinElement(kind, label) {
       '<span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:22px;height:22px;border-radius:50%;background:#1B9BFF;border:4px solid #fff;box-sizing:border-box;box-shadow:0 1px 6px rgba(0,0,0,.35)"></span></span>';
     return el;
   }
+  // Titik lokasi sendiri driver (Andrea 12 Des 19:01 WIB: besarkan
+  // lagi) — lapis DOM seukuran terlihat layer GeoJSON tt-self-*:
+  // halo diameter 60px (radius 30), cincin putih diameter 36px
+  // (radius 18), inti biru+stroke putih diameter 33px (radius inti
+  // 14 + stroke 5 yang menstraddle tepi, biru terlihat radius
+  // 11,5px sama seperti GeoJSON). Terpisah dari kind "dot" supaya
+  // dot jemput pelanggan tidak ikut membesar.
+  if (kind === "self") {
+    el.style.width = "60px";
+    el.style.height = "60px";
+    el.style.zIndex = "5";
+    el.style.pointerEvents = "none";
+    el.innerHTML =
+      '<span style="display:block;width:60px;height:60px;border-radius:50%;background:rgba(27,155,255,.28);position:relative">' +
+      '<span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:36px;height:36px;border-radius:50%;background:#fff"></span>' +
+      '<span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:33px;height:33px;border-radius:50%;background:#1B9BFF;border:5px solid #fff;box-sizing:border-box;box-shadow:0 1px 8px rgba(0,0,0,.4)"></span></span>';
+    return el;
+  }
   if (kind === "pickup") {
     el.innerHTML =
       '<svg width="44" height="46" viewBox="-22 -38 44 46" aria-hidden="true">' +
@@ -294,9 +312,11 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
   // tidak terlihat di Safari walau elemennya benar (terbukti render
   // lokal MapLibre). Titik kini DIGAMBAR peta sendiri sebagai layer
   // GeoJSON circle (radius piksel layar, tidak menyusut saat zoom):
-  // halo 22px + cincin putih 13px + inti biru 10px, selalu di atas
-  // lingkaran akurasi. Marker DOM dipertahankan sebagai lapis kedua
-  // seukuran sama. Kamera hanya dipusatkan sekali (centerOnce).
+  // halo 30px + cincin putih 18px + inti biru 14px stroke putih 5px
+  // (Andrea 12 Des 19:01 WIB: besarkan lagi dari 22/13/10), selalu
+  // di atas lingkaran akurasi. Marker DOM "self" dipertahankan
+  // sebagai lapis kedua seukuran terlihat sama (60/36/33px).
+  // Kamera hanya dipusatkan sekali (centerOnce).
   useEffect(() => {
     const map = mapRef.current;
     if (!mapReady || !map || typeof window === "undefined" || !window.maplibregl) return;
@@ -311,9 +331,16 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
         map.addSource("tt-self", { type: "geojson", data });
       }
       if (!map.getLayer("tt-self-halo")) {
-        map.addLayer({ id: "tt-self-halo", type: "circle", source: "tt-self", paint: { "circle-radius": 22, "circle-color": "#1b9bff", "circle-opacity": 0.28 } });
-        map.addLayer({ id: "tt-self-white", type: "circle", source: "tt-self", paint: { "circle-radius": 13, "circle-color": "#ffffff", "circle-opacity": 1 } });
-        map.addLayer({ id: "tt-self-core", type: "circle", source: "tt-self", paint: { "circle-radius": 10, "circle-color": "#1b9bff", "circle-opacity": 1, "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 } });
+        map.addLayer({ id: "tt-self-halo", type: "circle", source: "tt-self", paint: { "circle-radius": 30, "circle-color": "#1b9bff", "circle-opacity": 0.28 } });
+        map.addLayer({ id: "tt-self-white", type: "circle", source: "tt-self", paint: { "circle-radius": 18, "circle-color": "#ffffff", "circle-opacity": 1 } });
+        map.addLayer({ id: "tt-self-core", type: "circle", source: "tt-self", paint: { "circle-radius": 14, "circle-color": "#1b9bff", "circle-opacity": 1, "circle-stroke-color": "#ffffff", "circle-stroke-width": 5 } });
+      } else {
+        // Layer dari versi sebelumnya dalam sesi yang sama: paksa
+        // ukuran baru, jangan tertahan radius lama.
+        map.setPaintProperty("tt-self-halo", "circle-radius", 30);
+        map.setPaintProperty("tt-self-white", "circle-radius", 18);
+        map.setPaintProperty("tt-self-core", "circle-radius", 14);
+        map.setPaintProperty("tt-self-core", "circle-stroke-width", 5);
       }
       // Selalu paling atas: lingkaran akurasi yang digambar ulang
       // efek marker tidak boleh menutup titik lokasi.
@@ -327,7 +354,7 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
     }
     if (!selfMarkerRef.current) {
       selfMarkerRef.current = new window.maplibregl.Marker({
-        element: previewPinElement("dot", selfLocation.label || ""),
+        element: previewPinElement("self", selfLocation.label || ""),
         anchor: "center",
       }).setLngLat([Number(selfLocation.lon), Number(selfLocation.lat)]).addTo(map);
     } else {

@@ -24,9 +24,11 @@ assert.equal((dash.match(/b\.text === td\("drv\.dash\.gpsLocating"\)/g) || []).l
 // 6 bubble konfirmasi ONLINE + kamera memusat ke titik.
 assert.match(dash, /showBubble\(next \? td\("drv\.dash\.onlineOn"\) : td\("drv\.dash\.onlineOff"\)\);\n(?:.*\n)*?\s*if \(next\) setFocusNonce\(Date\.now\(\)\);/);
 
-// 3 titik biru besar/jelas + centerOnce zoom jalanan.
-assert.match(map, /width:44px;height:44px/);
-assert.match(map, /width:22px;height:22px/);
+// 3 titik biru besar/jelas + centerOnce zoom jalanan. Ukuran
+// final Andrea 19:01 WIB: marker DOM "self" halo 60px, inti+stroke 33px
+// (layer GeoJSON 30/18/14 diuji di test-driver-video-fix-6).
+assert.match(map, /width:60px;height:60px/);
+assert.match(map, /width:33px;height:33px/);
 assert.match(map, /if \(map\.getZoom\(\) < 15\.5\) map\.setZoom\(15\.5\);/);
 
 // 4 zoom awal peta driver setingkat jalan.

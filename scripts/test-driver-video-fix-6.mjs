@@ -6,15 +6,24 @@ const tomtom = readFileSync("app/lib/tomtom.js", "utf8");
 const css = readFileSync("app/features.css", "utf8");
 const heartbeat = readFileSync("app/components/DriverOnlineHeartbeat.jsx", "utf8");
 
-// 1 titik lokasi: layer GeoJSON circle radius piksel (halo 22 +
-// putih 13 + inti 10), selalu moveLayer paling atas, marker DOM
-// eksplisit 44px z-index 5 sebagai lapis kedua.
-assert.match(map, /id: "tt-self-halo"[^}]*"circle-radius": 22/);
-assert.match(map, /id: "tt-self-white"[^}]*"circle-radius": 13/);
-assert.match(map, /id: "tt-self-core"[^}]*"circle-radius": 10/);
+// 1 titik lokasi: layer GeoJSON circle radius piksel layar, tidak
+// menyusut saat zoom (halo 30 + putih 18 + inti 14 stroke putih 5,
+// Andrea 12 Des 19:01 WIB besarkan lagi dari 22/13/10), selalu
+// moveLayer paling atas, ukuran baru dipaksa ke layer lama via
+// setPaintProperty, marker DOM "self" 60/36/33px diameter z-index
+// 5 sebagai lapis kedua seukuran sama.
+assert.match(map, /id: "tt-self-halo"[^}]*"circle-radius": 30/);
+assert.match(map, /id: "tt-self-white"[^}]*"circle-radius": 18/);
+assert.match(map, /id: "tt-self-core"[^}]*"circle-radius": 14[^}]*"circle-stroke-width": 5/);
+assert.match(map, /setPaintProperty\("tt-self-halo", "circle-radius", 30\)/);
+assert.match(map, /setPaintProperty\("tt-self-white", "circle-radius", 18\)/);
+assert.match(map, /setPaintProperty\("tt-self-core", "circle-radius", 14\)/);
 assert.equal((map.match(/map\.moveLayer\(id\)/g) || []).length, 2);
-assert.match(map, /el\.style\.width = "44px"/);
-assert.match(map, /el\.style\.zIndex = "5"/);
+assert.match(map, /kind === "self"\) \{\s*el\.style\.width = "60px";\s*el\.style\.height = "60px";\s*el\.style\.zIndex = "5";/);
+assert.match(map, /width:60px;height:60px/);
+assert.match(map, /width:36px;height:36px/);
+assert.match(map, /width:33px;height:33px[^"]*border:5px solid #fff/);
+assert.match(map, /previewPinElement\("self", selfLocation\.label/);
 
 // 2 bubble mencari tidak muncul lagi sesudah ONLINE: target dengan
 // posisi diketahui senyap (known), heartbeat tidak pernah bubble.
