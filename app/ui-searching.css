@@ -86,7 +86,8 @@
 
 .srch-back-chip {
   position: absolute; z-index: 6; left: 16px;
-  bottom: calc(148px + env(safe-area-inset-bottom));
+  /* Posisi bottom dihitung komponen: tepat di atas tepi sheet. */
+  bottom: calc(144px + env(safe-area-inset-bottom));
   width: 44px; height: 44px; border-radius: 50%;
   background: var(--srch-card); color: var(--srch-ink);
   border: 0; cursor: pointer;
@@ -102,11 +103,14 @@
   border-radius: 22px 22px 0 0;
   box-shadow: 0 -8px 30px rgba(20, 45, 95, .18);
   padding: 0 16px calc(16px + env(safe-area-inset-bottom));
-  transform: translateY(calc(100% - 132px - env(safe-area-inset-bottom)));
-  transition: transform .26s ease;
+  transform: translate3d(0, calc(100% - 132px - env(safe-area-inset-bottom)), 0);
+  transition: transform .22s ease;
   touch-action: none;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
-.srch-sheet.is-expanded { transform: translateY(0); }
+.srch-sheet.is-expanded { transform: translate3d(0, 0, 0); }
 .srch-chip {
   position: absolute; left: 50%; top: -15px; transform: translateX(-50%);
   white-space: nowrap; padding: 6px 14px; border-radius: 999px;

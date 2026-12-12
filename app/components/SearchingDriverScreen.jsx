@@ -81,7 +81,9 @@ export default function SearchingDriverScreen({
   const [order, setOrder] = useState(null);
   const [connLost, setConnLost] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const [dragY, setDragY] = useState(null);
+  const [dragOffset, setDragOffset] = useState(null);
+  const [sheetH, setSheetH] = useState(0);
+  const [peekOffset, setPeekOffset] = useState(0);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState("");
@@ -89,6 +91,30 @@ export default function SearchingDriverScreen({
   const [phase, setPhase] = useState(0); // teks status berganti pola video
   const doneRef = useRef(false);
   const dragRef = useRef(null);
+  const sheetRef = useRef(null);
+
+  // Ukur tinggi isi sheet nyata: detent peek menyisakan 132px +
+  // safe-area terlihat, detent penuh translateY(0) menempel dasar.
+  useEffect(() => {
+    const el = sheetRef.current;
+    if (!el) return undefined;
+    const measure = () => {
+      const h = el.offsetHeight;
+      const safe = Math.max(0, parseFloat(getComputedStyle(el).paddingBottom) - 16 || 0);
+      setSheetH(h);
+      setPeekOffset(Math.max(0, h - 132 - safe));
+    };
+    measure();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    ro?.observe(el);
+    window.addEventListener("resize", measure);
+    window.visualViewport?.addEventListener("resize", measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("resize", measure);
+    };
+  }, []);
 
   const status = order?.status || "SEARCHING";
   const merchantStatus = order?.merchant_status || null;
@@ -143,10 +169,18 @@ export default function SearchingDriverScreen({
     setCancelError(r?.data?.message || t("tbk.searchCancelFailed"));
   }
 
-  // Seret sheet: dua posisi (peek / naik), translateY 1:1, snap
-  // tanpa karet — pola gesture yang sudah disetujui Andrea.
+  // Seret sheet: dua detent saja (peek / penuh setinggi isi).
+  // Offset absolut dari detent asal, dibatasi keras 0..peekOffset,
+  // jadi dasar sheet TIDAK PERNAH terangkat dari bawah layar dan
+  // sheet tidak berhenti melayang di tengah (bug video 20:15 WIB:
+  // transform lama memakai delta mentah menggantikan offset peek).
   function onPointerDown(e) {
-    dragRef.current = { startY: e.clientY, base: expanded ? 0 : 1, moved: false };
+    if (e.target.closest("button")) return;
+    dragRef.current = {
+      startY: e.clientY,
+      base: expanded ? 0 : peekOffset,
+      moved: false,
+    };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   }
   function onPointerMove(e) {
@@ -154,17 +188,18 @@ export default function SearchingDriverScreen({
     if (!d) return;
     const dy = e.clientY - d.startY;
     if (Math.abs(dy) > 6) d.moved = true;
-    setDragY(Math.max(-220, Math.min(220, dy)));
+    setDragOffset(Math.max(0, Math.min(peekOffset, d.base + dy)));
   }
   function onPointerUp() {
     const d = dragRef.current;
     dragRef.current = null;
     if (!d) return;
-    if (dragY != null && dragY < -50) setExpanded(true);
-    else if (dragY != null && dragY > 50) setExpanded(false);
-    else if (!d.moved) setExpanded((v) => !v);
-    setDragY(null);
+    if (!d.moved) setExpanded((v) => !v);
+    else if (dragOffset != null) setExpanded(dragOffset < peekOffset / 2);
+    setDragOffset(null);
   }
+  const sheetOffset = dragOffset != null ? dragOffset : expanded ? 0 : peekOffset;
+  const visibleSheetH = sheetH > 0 ? sheetH - sheetOffset : 132;
 
   const totalShown = order?.total_fare ?? total;
   const discountShown = order?.discount_amount ?? discount ?? 0;
@@ -235,6 +270,10 @@ export default function SearchingDriverScreen({
       <button
         type="button"
         className="srch-back-chip"
+        style={{
+          bottom: `${visibleSheetH + 12}px`,
+          transition: dragOffset != null ? "none" : "bottom .22s ease",
+        }}
         aria-label={t("common.back")}
         onClick={() => onGoHome?.()}
       >
@@ -244,8 +283,16 @@ export default function SearchingDriverScreen({
       </button>
 
       <div
+        ref={sheetRef}
         className={`srch-sheet${expanded ? " is-expanded" : ""}`}
-        style={dragY != null ? { transform: `translateY(${dragY}px)`, transition: "none" } : undefined}
+        style={sheetH > 0 ? {
+          transform: `translate3d(0, ${sheetOffset}px, 0)`,
+          transition: dragOffset != null ? "none" : "transform .22s ease",
+        } : undefined}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
       >
         {chipLabel && !ended && <span className="srch-chip">{chipLabel}</span>}
         <div
@@ -253,10 +300,6 @@ export default function SearchingDriverScreen({
           role="button"
           tabIndex={0}
           aria-expanded={expanded}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerUp}
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setExpanded((v) => !v); }}
         >
           <span className="srch-handle" aria-hidden="true" />
