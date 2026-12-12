@@ -20,7 +20,7 @@ import { getServerLang } from "../../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../../lib/i18n/server-errors";
 import { requireMerchant } from "../../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../../lib/tinulung-db.js";
-import { requireMerchantPermission } from "../../../../../../lib/tinulung-merchant-access.js";
+import { requireMerchantPermission, merchantLockedError } from "../../../../../../lib/tinulung-merchant-access.js";
 import {
   validateMerchantPromoInput,
   serializeMerchantPromo,
@@ -56,9 +56,8 @@ async function promoAccessOrError(auth, promoId, lang) {
     }
     return access;
   }
-  if (access.merchant.status === "SUSPENDED") {
-    return { error: fail(serverErr(lang, "srv.merchant.suspended_locked"), 403, "SUSPENDED") };
-  }
+  const locked = merchantLockedError(lang, access.merchant.status);
+  if (locked) return { error: locked };
   return { promo, access };
 }
 

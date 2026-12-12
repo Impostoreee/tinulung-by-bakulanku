@@ -9,6 +9,9 @@
 .mrc-staff-row{display:flex;align-items:center;gap:.6rem;padding:.6rem 0;border-bottom:1px solid #eef2f9;flex-wrap:wrap}
 .mrc-staff-row:last-child{border-bottom:0}
 .mrc-staff-row select{padding:.45rem .6rem;border:1.5px solid #c9d9f5;border-radius:10px;background:#fff;color:#16233f;font-weight:700}
+.mrc-invite-row{display:flex;align-items:center;gap:.6rem;padding:.6rem 0;border-bottom:1px solid #eef2f9;flex-wrap:wrap}
+.mrc-invite-row:last-child{border-bottom:0}
+.mrc-invite-badge{display:inline-block;padding:.15rem .6rem;border-radius:999px;background:#fff4e5;color:#b54708;font-weight:800;font-size:.8rem}
 .mrc-check-row{display:flex;align-items:center;gap:.55rem;font-weight:600;padding:.35rem 0}
 .mrc-check-row input{width:1.1rem;height:1.1rem;accent-color:#274BA7;flex:none}
 /* Promo mandiri warung (Batch F Fase 2): badge persen di wizard

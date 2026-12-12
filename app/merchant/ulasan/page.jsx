@@ -157,7 +157,7 @@ export default function MerchantReviews() {
             <OutletPicker tm={tm} merchants={state.merchants} merchant={m} />
             <MerchantNav tm={tm} merchantId={m.id} merchant={m} active="ulasan" />
             <Msg msg={msg} error={error} />
-            {suspended && <p className="mrc-msg mrc-msg-err">{tm("mrc.common.suspendedNote")}</p>}
+            {suspended && <p className="mrc-msg mrc-msg-err">{tm("mrc.common.lockedNote")}</p>}
             {!suspended && !canReply && <p className="mrc-msg mrc-msg-ok">{tm("mrc.review.staffNote")}</p>}
             {loadError && <MerchantLoadError tm={tm} text={loadError} onRetry={load} />}
 

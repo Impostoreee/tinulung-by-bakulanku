@@ -359,7 +359,7 @@ export default function MerchantBalance() {
             <OutletPicker tm={tm} merchants={state.merchants} merchant={m} />
             <MerchantNav tm={tm} merchantId={m.id} merchant={m} active="saldo" />
             {isSuspended(m) && (
-              <p className="mrc-msg mrc-msg-err">{tm("mrc.common.suspendedNote")}</p>
+              <p className="mrc-msg mrc-msg-err">{tm("mrc.common.lockedNote")}</p>
             )}
             {!isOwner && <p className="mrc-msg mrc-msg-err">{tm("mrc.role.forbidden")}</p>}
 

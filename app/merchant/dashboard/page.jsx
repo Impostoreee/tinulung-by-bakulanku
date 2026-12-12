@@ -345,7 +345,7 @@ export default function MerchantDashboard() {
                 <p style={{ margin: "0.5rem 0 0", color: "#374151" }}>{tm("mrc.common.prepareNote")}</p>
               )}
               {suspended && (
-                <p style={{ margin: "0.5rem 0 0", color: "#374151" }}>{tm("mrc.common.suspendedNote")}</p>
+                <p style={{ margin: "0.5rem 0 0", color: "#374151" }}>{tm("mrc.common.lockedNote")}</p>
               )}
             </div>
 

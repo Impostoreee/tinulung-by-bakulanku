@@ -42,9 +42,16 @@ export function formatRupiah(n) {
   return `Rp${(Number(n) || 0).toLocaleString("id-ID")}`;
 }
 
-export function isSuspended(m) {
-  return String(m?.status || "").toUpperCase() === "SUSPENDED";
+// Outlet hanya-boleh-lihat: SUSPENDED dan REJECTED sama-sama
+// dikunci (bug 4) — semua kontrol ubah nonaktif, server juga 403.
+export function isMerchantLocked(m) {
+  return ["SUSPENDED", "REJECTED"].includes(
+    String(m?.status || "").toUpperCase(),
+  );
 }
+// Nama lama dipertahankan supaya halaman yang sudah memakai
+// isSuspended ikut terkunci untuk REJECTED tanpa ubah tiap halaman.
+export const isSuspended = isMerchantLocked;
 
 // Peran sesi di outlet terpilih (dari server, access_role).
 // Akun lama sebelum Batch F tidak membawa access_role di respons

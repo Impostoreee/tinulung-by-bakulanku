@@ -506,7 +506,7 @@ export const merchantDict = {
     "mrc.staff.name": "Nama staf",
     "mrc.staff.namePh": "cth. Sari",
     "mrc.staff.phone": "Nomor HP staf",
-    "mrc.staff.phoneHint": "Staf masuk portal dengan kode OTP WhatsApp ke nomor ini — tidak ada kata sandi awal. Nomor pelanggan/driver tidak bisa jadi staf.",
+    "mrc.staff.phoneHint": "Undangan berstatus pending: staf baru aktif setelah pemilik nomor menerima undangan lewat kode OTP WhatsApp di halaman masuk merchant. Akun tidak dibuat sebelum undangan diterima.",
     "mrc.staff.role": "Peran",
     "mrc.staff.invite": "Undang staf",
     "mrc.staff.invited": "Staf ditambahkan. Ia masuk dengan kode OTP WhatsApp ke nomornya.",
@@ -518,10 +518,29 @@ export const merchantDict = {
     "mrc.staff.revoked": "Akses staf dicabut.",
     "mrc.staff.roleSaved": "Peran staf diubah.",
     "mrc.staff.errRequired": "Nama dan nomor HP staf wajib diisi.",
+    "mrc.common.lockedNote":
+      "Warung sedang ditangguhkan/ditolak admin — data hanya bisa dilihat, tidak bisa diubah. Hubungi admin Tinulung bila ini keliru.",
+    "mrc.staff.pendingTitle": "Undangan pending",
+    "mrc.staff.pendingEmpty": "Tidak ada undangan pending.",
+    "mrc.staff.pendingNote": "Menunggu diterima pemilik nomor lewat OTP WhatsApp (berlaku sampai {date}).",
+    "mrc.staff.invitePending":
+      "Undangan terkirim sebagai pending. Minta pemilik nomor membuka halaman masuk merchant, memilih menerima undangan staf, lalu memasukkan kode OTP WhatsApp.",
+    "mrc.staff.revokeInvite": "Cabut undangan",
+    "mrc.staff.inviteRevoked": "Undangan pending dicabut.",
+    "mrc.login.acceptInvite": "Saya menerima undangan staf",
+    "mrc.login.acceptInviteHint":
+      "Centang bila nomor ini diundang jadi staf warung. Akun dibuat saat undangan diterima — isi namamu, lalu masukkan kode OTP WhatsApp.",
+    "mrc.login.yourName": "Nama kamu",
+    "mrc.login.yourNamePh": "cth. Sari",
+    "mrc.profile.bankPassword": "Kata sandi pemilik saat ini",
+    "mrc.profile.bankPasswordHint":
+      "Wajib hanya bila rekening pencairan diubah. Pencairan yang sudah antre tetap ditransfer ke rekening lama (snapshot); rekening baru berlaku untuk pencairan berikutnya.",
+    "mrc.profile.bankPasswordRequired":
+      "Isi kata sandi pemilik saat ini untuk mengubah rekening pencairan.",
     // Bug sisa A: konfirmasi undang/ubah peran staf, pesan jujur
     // undangan ulang, tombol muat lagi daftar panjang, promo terpotong.
     "mrc.bugA.staffInviteConfirmTitle": "Undang staf ini?",
-    "mrc.bugA.staffInviteConfirm": "Undang {name} ({phone}) sebagai {role} di outlet ini? Ia masuk portal merchant dengan kode OTP WhatsApp ke nomor itu. Bila nomor ini sudah staf outlet ini, perannya akan diubah menjadi {role}.",
+    "mrc.bugA.staffInviteConfirm": "Undang nomor {phone} sebagai {role} di outlet ini? Undangan berstatus pending sampai pemilik nomor menerimanya lewat kode OTP WhatsApp di halaman masuk merchant.",
     "mrc.bugA.staffInviteYes": "Ya, undang",
     "mrc.bugA.staffRoleConfirmTitle": "Ubah peran staf?",
     "mrc.bugA.staffRoleConfirm": "Ubah peran {name} ({phone}) dari {from} menjadi {to}? Hak aksesnya berubah seketika.",
@@ -1190,7 +1209,7 @@ export const merchantDict = {
     "mrc.staff.name": "Staff name",
     "mrc.staff.namePh": "e.g. Sari",
     "mrc.staff.phone": "Staff phone number",
-    "mrc.staff.phoneHint": "Staff sign in with a WhatsApp OTP code to this number — there is no initial password. Customer/driver numbers cannot become staff.",
+    "mrc.staff.phoneHint": "The invitation stays pending: staff access activates only after the number owner accepts it with a WhatsApp OTP code on the merchant sign-in page. No account is created before acceptance.",
     "mrc.staff.role": "Role",
     "mrc.staff.invite": "Invite staff",
     "mrc.staff.invited": "Staff member added. They sign in with a WhatsApp OTP code to their number.",
@@ -1202,10 +1221,29 @@ export const merchantDict = {
     "mrc.staff.revoked": "Staff access revoked.",
     "mrc.staff.roleSaved": "Staff role updated.",
     "mrc.staff.errRequired": "Staff name and phone number are required.",
+    "mrc.common.lockedNote":
+      "This eatery is suspended/rejected by an admin — data is view-only and cannot be changed. Contact Tinulung admin if this is a mistake.",
+    "mrc.staff.pendingTitle": "Pending invitations",
+    "mrc.staff.pendingEmpty": "No pending invitations.",
+    "mrc.staff.pendingNote": "Waiting for the number owner to accept via WhatsApp OTP (valid until {date}).",
+    "mrc.staff.invitePending":
+      "Invitation sent as pending. Ask the number owner to open the merchant sign-in page, choose to accept a staff invitation, then enter the WhatsApp OTP code.",
+    "mrc.staff.revokeInvite": "Revoke invitation",
+    "mrc.staff.inviteRevoked": "Pending invitation revoked.",
+    "mrc.login.acceptInvite": "I am accepting a staff invitation",
+    "mrc.login.acceptInviteHint":
+      "Tick this if this number was invited as eatery staff. Your account is created when you accept — enter your name, then the WhatsApp OTP code.",
+    "mrc.login.yourName": "Your name",
+    "mrc.login.yourNamePh": "e.g. Sari",
+    "mrc.profile.bankPassword": "Owner's current password",
+    "mrc.profile.bankPasswordHint":
+      "Required only when the payout bank account changes. Payouts already queued will still go to the old account (snapshot); the new account applies to later payouts.",
+    "mrc.profile.bankPasswordRequired":
+      "Enter the owner's current password to change the payout bank account.",
     // Remaining bug A: staff invite/role-change confirmation, honest
     // re-invite message, load-more for long lists, truncated promos.
     "mrc.bugA.staffInviteConfirmTitle": "Invite this staff member?",
-    "mrc.bugA.staffInviteConfirm": "Invite {name} ({phone}) as {role} at this outlet? They sign in to the merchant portal with a WhatsApp OTP code to that number. If this number is already staff at this outlet, their role will be changed to {role}.",
+    "mrc.bugA.staffInviteConfirm": "Invite number {phone} as {role} at this outlet? The invitation stays pending until the number owner accepts it with a WhatsApp OTP code on the merchant sign-in page.",
     "mrc.bugA.staffInviteYes": "Yes, invite",
     "mrc.bugA.staffRoleConfirmTitle": "Change staff role?",
     "mrc.bugA.staffRoleConfirm": "Change {name}'s ({phone}) role from {from} to {to}? Their access changes immediately.",

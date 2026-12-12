@@ -19,6 +19,7 @@ import {
 import {
   requireMerchantAccess,
   menuUpdateMinRole,
+  merchantLockedError,
 } from "../../../../../../lib/tinulung-merchant-access.js";
 
 // Menu outlet yang bisa diakses sesi (peran >= minRole) atau respons
@@ -40,11 +41,8 @@ async function accessibleMenuOrError(lang, auth, id, minRole) {
     }
     return { error: access.error };
   }
-  if (found.merchant.status === "SUSPENDED") {
-    return {
-      error: fail(serverErr(lang, "srv.merchant.suspended_locked"), 403, "SUSPENDED"),
-    };
-  }
+  const locked = merchantLockedError(lang, found.merchant.status);
+  if (locked) return { error: locked };
   return { ...found, role: access.role };
 }
 

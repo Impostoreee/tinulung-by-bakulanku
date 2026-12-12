@@ -445,10 +445,10 @@ export default function MerchantOrders() {
           </span>
         </div>
 
-        {/* Batch F: STAFF hanya melihat talangan tunai driver (uang
-            yang ia terima di warung); rincian komisi/bersih masuk
-            saldo khusus MANAGER+. */}
-        {money && !orderDead && (cash || accessRole(m) !== "STAFF") && (
+        {/* Bug 9: komisi + bersih (termasuk talangan tunai) hanya
+            OWNER; MANAGER/STAFF tidak melihatnya (server juga
+            mengirim null). */}
+        {money && !orderDead && accessRole(m) === "OWNER" && (
           <div
             style={{
               marginTop: "0.65rem", borderRadius: 12, padding: "0.6rem 0.85rem",
@@ -466,7 +466,7 @@ export default function MerchantOrders() {
                       amount: formatRupiah(money.net),
                     })}
             </p>
-            {accessRole(m) !== "STAFF" && Number(order.merchant_discount_amount) > 0 && (
+            {Number(order.merchant_discount_amount) > 0 && (
             <p style={{ margin: "0.25rem 0 0", color: "#274BA7", fontSize: "0.88rem", fontWeight: 700 }}>
               {tm("mrc.order.promoBreakdown", {
                 name: order.merchant_promo?.nama || "",
@@ -476,7 +476,7 @@ export default function MerchantOrders() {
               })}
             </p>
             )}
-            {accessRole(m) !== "STAFF" && (
+            {(
             <p style={{ margin: "0.25rem 0 0", color: "#5b6b8c", fontSize: "0.88rem" }}>
               {tm("mrc.order.moneyBreakdown", {
                 food: formatRupiah(money.foodTotal),
@@ -657,7 +657,7 @@ export default function MerchantOrders() {
           <div style={{ maxWidth: 560 }}>
             <OutletPicker tm={tm} merchants={state.merchants} merchant={m} />
             <MerchantNav tm={tm} merchantId={m.id} merchant={m} active="order" orderBadge={actionableCount} />
-            {suspended && <p className="mrc-msg mrc-msg-err">{tm("mrc.common.suspendedNote")}</p>}
+            {suspended && <p className="mrc-msg mrc-msg-err">{tm("mrc.common.lockedNote")}</p>}
             <Msg msg={msg} error={error} />
 
             <div

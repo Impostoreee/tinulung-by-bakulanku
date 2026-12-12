@@ -11,7 +11,7 @@ import { serverErr } from "../../../../../../../lib/i18n/server-errors";
 import { requireMerchant } from "../../../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../../../lib/tinulung-db.js";
 import { isMissingTableError } from "../../../../../../../lib/tinulung-gateway.js";
-import { requireMerchantPermission } from "../../../../../../../lib/tinulung-merchant-access.js";
+import { requireMerchantPermission, merchantLockedError } from "../../../../../../../lib/tinulung-merchant-access.js";
 import {
   validateMerchantReplyInput,
   replyToMerchantReview,
@@ -37,9 +37,8 @@ export async function POST(request, { params }) {
     if (access.error) return access.error;
     // Outlet SUSPENDED hanya lihat (bug sisa C, pola promo/menu):
     // balas ulasan ditolak 403, GET ulasan tetap boleh.
-    if (access.merchant.status === "SUSPENDED") {
-      return fail(serverErr(lang, "srv.merchant.suspended_locked"), 403, "SUSPENDED");
-    }
+    const locked = merchantLockedError(lang, access.merchant.status);
+    if (locked) return locked;
     const { id } = await params;
     const result = await replyToMerchantReview(query, {
       reviewId: id,

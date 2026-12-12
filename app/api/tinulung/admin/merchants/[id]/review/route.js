@@ -1,22 +1,30 @@
 // POST /api/tinulung/admin/merchants/[id]/review — admin only.
 // Verifikasi manual merchant T Merchant (keputusan Andrea).
 // Body { status: "APPROVED"|"REJECTED"|"SUSPENDED", reason? }.
-//   APPROVED  -> status=APPROVED, aktif=true, rejection_reason=NULL.
-//   REJECTED  -> aktif=false, rejection_reason=reason (wajib).
-//   SUSPENDED -> aktif=false, is_open=false, rejection_reason=reason
-//                (wajib; outlet langsung tutup).
-// reviewed_at/updated_at selalu now(). Merchant tidak ditemukan -> 404.
-// Respons { merchant } serialize admin (nomor rekening penuh).
-// Kolom status/aktif/is_open/rejection_reason/reviewed_at/updated_at/
-// owner_user_id dibuat migrasi 034 (backend).
+// Transisi sah saja (MERCHANT_REVIEW_TRANSITIONS, selaras UI admin):
+//   PENDING   -> APPROVED | REJECTED (reason wajib untuk REJECTED)
+//   APPROVED  -> SUSPENDED (reason wajib; aktif=false, is_open=false)
+//   REJECTED  -> APPROVED (aktifkan kembali)
+//   SUSPENDED -> APPROVED (buka penangguhan)
+// Transisi lain (termasuk status sama) -> 409 INVALID_TRANSITION.
+// APPROVED: aktif=true, rejection_reason=NULL, dan nama pemilik
+// rekening WAJIB sama nama KTP pemilik — nama pemilik/rekening
+// kosong pun ditolak (cek KTP tidak dilewati diam-diam).
+// reviewed_at + reviewed_by (admin peninjau, migrasi 048) selalu
+// dicatat. Baris merchant dikunci FOR UPDATE dalam transaksi yang
+// sama dengan cek transisi + KTP + update (anti balapan dua admin).
+// Merchant tidak ditemukan -> 404. Respons { merchant } serialize
+// admin (nomor rekening penuh + reviewed_by).
 import { ok, fail, readJson, dbErrorResponse } from "../../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../../lib/i18n/server-errors";
 import { requireAdmin } from "../../../../../../lib/tinulung-auth.js";
-import { query } from "../../../../../../lib/tinulung-db.js";
+import { withTransaction } from "../../../../../../lib/tinulung-db.js";
 import {
   serializeMerchant,
   accountHolderMatchesKtp,
+  isValidMerchantReviewTransition,
+  UUID_RE,
 } from "../../../../../../lib/tinulung-merchant.js";
 
 export async function POST(request, { params }) {
@@ -24,6 +32,9 @@ export async function POST(request, { params }) {
   const auth = await requireAdmin(request);
   if (auth.error) return auth.error;
   const merchantId = params?.id;
+  if (!UUID_RE.test(String(merchantId ?? ""))) {
+    return fail(serverErr(lang, "srv.merchant.admin_not_found"), 404, "MERCHANT_NOT_FOUND");
+  }
   const body = await readJson(request);
   const status = typeof body?.status === "string" ? body.status.toUpperCase() : "";
   const reason = typeof body?.reason === "string" ? body.reason.trim().slice(0, 500) : "";
@@ -33,60 +44,80 @@ export async function POST(request, { params }) {
   if (status !== "APPROVED" && !reason) {
     return fail(serverErr(lang, "srv.merchant.admin_review_reason_required"), 400, "REASON_REQUIRED");
   }
-  // Set kolom per keputusan — string tetap (bukan dari input), nilai
-  // reason/status tetap lewat parameter.
-  const sets =
-    status === "APPROVED"
-      ? "status = $2, aktif = true, rejection_reason = NULL"
-      : status === "REJECTED"
-        ? "status = $2, aktif = false, rejection_reason = $3"
-        : "status = $2, aktif = false, is_open = false, rejection_reason = $3";
-  const values = status === "APPROVED" ? [merchantId, status] : [merchantId, status, reason];
   try {
-    // Aturan Andrea: nama rekening pencairan wajib sama dengan nama
-    // KTP pemilik — merchant yang tidak sama tidak boleh disetujui.
-    if (status === "APPROVED") {
-      const { rows: cek } = await query(
-        `SELECT m.account_holder, u.name AS owner_name
+    const result = await withTransaction(async (client) => {
+      const { rows: currentRows } = await client.query(
+        `SELECT m.*, u.name AS owner_name, u.email AS owner_email,
+                u.phone AS owner_phone
            FROM tinulung_food_merchants m
            LEFT JOIN tinulung_users u ON u.id = m.owner_user_id
-          WHERE m.id = $1`,
+          WHERE m.id = $1
+          FOR UPDATE OF m`,
         [merchantId],
       );
-      if (cek.length === 0) {
-        return fail(serverErr(lang, "srv.merchant.admin_not_found"), 404, "MERCHANT_NOT_FOUND");
+      const current = currentRows[0] ?? null;
+      if (!current) return { error: "not_found" };
+      if (!isValidMerchantReviewTransition(current.status, status)) {
+        return { error: "invalid_transition", from: current.status };
       }
+      // Aturan Andrea: nama rekening pencairan wajib sama dengan
+      // nama KTP pemilik — merchant yang tidak sama (atau datanya
+      // kosong) tidak boleh disetujui.
       if (
-        cek[0].owner_name &&
-        cek[0].account_holder &&
-        !accountHolderMatchesKtp(cek[0].owner_name, cek[0].account_holder)
+        status === "APPROVED" &&
+        !accountHolderMatchesKtp(current.owner_name, current.account_holder)
       ) {
-        return fail(
-          serverErr(lang, "srv.merchant.account_holder_mismatch_ktp"),
-          400,
-          "ACCOUNT_HOLDER_MISMATCH_KTP",
-        );
+        return { error: "ktp_mismatch" };
       }
-    }
-    const { rows } = await query(
-      `WITH upd AS (
-         UPDATE tinulung_food_merchants
-            SET ${sets}, reviewed_at = now(), updated_at = now()
+      const sets =
+        status === "APPROVED"
+          ? "status = $2, aktif = true, rejection_reason = NULL"
+          : status === "REJECTED"
+            ? "status = $2, aktif = false, rejection_reason = $3"
+            : "status = $2, aktif = false, is_open = false, rejection_reason = $3";
+      const values =
+        status === "APPROVED"
+          ? [merchantId, status, auth.user.id]
+          : [merchantId, status, reason, auth.user.id];
+      const reviewedByParam = status === "APPROVED" ? "$3" : "$4";
+      const { rows } = await client.query(
+        `UPDATE tinulung_food_merchants
+            SET ${sets}, reviewed_at = now(),
+                reviewed_by = ${reviewedByParam}, updated_at = now()
           WHERE id = $1
-          RETURNING *
-       )
-       SELECT upd.*,
-              u.name  AS owner_name,
-              u.email AS owner_email,
-              u.phone AS owner_phone
-         FROM upd
-         LEFT JOIN tinulung_users u ON u.id = upd.owner_user_id`,
-      values,
-    );
-    if (rows.length === 0) {
+          RETURNING *`,
+        values,
+      );
+      return {
+        merchant: {
+          ...rows[0],
+          owner_name: current.owner_name,
+          owner_email: current.owner_email,
+          owner_phone: current.owner_phone,
+        },
+      };
+    });
+    if (result.error === "not_found") {
       return fail(serverErr(lang, "srv.merchant.admin_not_found"), 404, "MERCHANT_NOT_FOUND");
     }
-    return ok({ merchant: serializeMerchant(rows[0], { admin: true }) });
+    if (result.error === "invalid_transition") {
+      return fail(
+        serverErr(lang, "srv.merchant.admin_review_transition_invalid", {
+          from: result.from ?? "-",
+          to: status,
+        }),
+        409,
+        "INVALID_TRANSITION",
+      );
+    }
+    if (result.error === "ktp_mismatch") {
+      return fail(
+        serverErr(lang, "srv.merchant.account_holder_mismatch_ktp"),
+        400,
+        "ACCOUNT_HOLDER_MISMATCH_KTP",
+      );
+    }
+    return ok({ merchant: serializeMerchant(result.merchant, { admin: true }) });
   } catch (err) {
     return dbErrorResponse(err, lang);
   }
