@@ -88,6 +88,37 @@ export function canMerchant(role, permission) {
   return minRole ? merchantRoleAtLeast(role, minRole) : false;
 }
 
+// Outlet yang hanya-boleh-lihat: SUSPENDED (ditangguhkan) DAN
+// REJECTED (pendaftaran ditolak) sama-sama dikunci untuk semua aksi
+// ubah (order, profil/rekening, menu, promo, staf, balas ulasan).
+// PENDING tetap boleh menyiapkan menu/profil/jam (belum tampil ke
+// pelanggan, tapi persiapan diizinkan). Baca (GET) tidak dikunci.
+export const MERCHANT_LOCKED_STATUSES = ["SUSPENDED", "REJECTED"];
+
+export function isMerchantLocked(status) {
+  return MERCHANT_LOCKED_STATUSES.includes(
+    String(status ?? "").trim().toUpperCase(),
+  );
+}
+
+// Response 403 siap return bila outlet terkunci, selain itu null.
+// Kode = statusnya sendiri (SUSPENDED/REJECTED) supaya klien lama
+// yang memeriksa code SUSPENDED tidak berubah perilakunya.
+export function merchantLockedError(lang, status) {
+  if (!isMerchantLocked(status)) return null;
+  const code = String(status).trim().toUpperCase();
+  return fail(
+    serverErr(
+      lang,
+      code === "REJECTED"
+        ? "srv.merchant.rejected_locked"
+        : "srv.merchant.suspended_locked",
+    ),
+    403,
+    code,
+  );
+}
+
 // Peran minimum untuk PATCH /merchants/me berdasarkan field yang
 // diubah: rekening = OWNER; hanya saklar is_open = STAFF; sisanya
 // (nama/alamat/telepon/lokasi/jam/tutup sementara) = MANAGER.
@@ -307,8 +338,34 @@ export async function revokeMerchantStaffAccess(staffId, revokedBy, { queryFn = 
   return rows[0] ?? null;
 }
 
-// Validasi undangan staf { phone, name?, role }. Nama hanya wajib
-// bila nomor belum punya akun (diperiksa route sesudah lookup).
+// ---------- undangan staf pending (persetujuan pemilik nomor) ----------
+//
+// Desain (perbaikan bug 5): undangan TIDAK membuat akun dan TIDAK
+// memberi akses seketika. Pemilik membuat baris undangan PENDING
+// untuk nomor HP (tinulung_merchant_staff_invitations, migrasi 048);
+// akses baru aktif setelah pemilik nomor menerima undangan dengan
+// membuktikan kepemilikan nomor lewat OTP WhatsApp (endpoint terima
+// undangan). Akun MERCHANT baru hanya dibuat pada saat penerimaan
+// itu (dengan nama yang diisi penerima sendiri). Respons undang
+// seragam untuk semua keadaan nomor (belum terdaftar / merchant /
+// pelanggan / driver / pemilik sendiri / sudah staf) supaya tidak
+// bisa dipakai mengintip peran/nama/email pemilik nomor.
+export const STAFF_INVITE_EXPIRY_DAYS = 7;
+// Batas anti-spam per outlet: maks undangan pending bersamaan dan
+// maks undangan dibuat per 24 jam (termasuk yang sudah diterima/
+// dicabut/kedaluwarsa, supaya cabut-buat ulang tidak menghindar).
+export const STAFF_INVITE_MAX_PENDING = 20;
+export const STAFF_INVITE_MAX_PER_DAY = 20;
+
+export function staffInviteLimitReached({ pendingCount, createdLastDay }) {
+  return (
+    Number(pendingCount ?? 0) >= STAFF_INVITE_MAX_PENDING ||
+    Number(createdLastDay ?? 0) >= STAFF_INVITE_MAX_PER_DAY
+  );
+}
+
+// Validasi undangan staf { phone, role }. Nama TIDAK diminta dari
+// pengundang lagi: nama akun diisi penerima saat menerima undangan.
 export function validateStaffInvite(body) {
   const phone = normalizePhone(body?.phone);
   if (!phone) {
@@ -318,17 +375,45 @@ export function validateStaffInvite(body) {
   if (!MERCHANT_STAFF_ROLES.includes(role)) {
     return { error: { key: "srv.merchant.staff_role_invalid", code: "INVALID_ROLE", status: 400 } };
   }
-  const name = String(body?.name ?? "").trim().slice(0, 100);
-  return { value: { phone, name, role } };
+  return { value: { phone, role } };
 }
 
-// Keputusan undangan berdasarkan akun yang sudah ada untuk nomor itu:
-//   tidak ada akun        -> "create" (buat akun MERCHANT, masuk OTP)
-//   akun MERCHANT         -> "grant"  (beri akses outlet ini)
-//   pelanggan/driver/admin-> "conflict" (409, satu nomor satu peran)
+// Keputusan saat undangan DITERIMA (sesudah OTP terbukti), bukan
+// saat diundang: tidak ada akun -> "create" (akun MERCHANT baru
+// dengan persetujuan pemilik nomor), akun MERCHANT -> "grant",
+// peran lain -> "conflict" (satu nomor satu peran; ditolak generik
+// ke penerima yang sudah membuktikan nomornya).
 export function staffInviteDecision(existingUser) {
   if (!existingUser) return "create";
   return existingUser.role === "MERCHANT" ? "grant" : "conflict";
+}
+
+// Serialisasi undangan untuk pemilik: hanya data yang ia kirim
+// sendiri (nomor + peran) + status/kedaluwarsa. TIDAK PERNAH nama/
+// email akun pemilik nomor (anti-enumerasi).
+export function serializeStaffInvitation(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    merchant_id: row.merchant_id,
+    phone: row.phone,
+    role: row.role,
+    status: row.status,
+    expires_at: row.expires_at ?? null,
+    created_at: row.created_at ?? null,
+  };
+}
+
+// Undangan pending yang belum kedaluwarsa untuk satu outlet.
+export async function listPendingStaffInvitations(merchantId, { queryFn = query } = {}) {
+  if (!UUID_RE.test(String(merchantId ?? ""))) return [];
+  const { rows } = await queryFn(
+    `/*ma:invite-list*/ SELECT * FROM tinulung_merchant_staff_invitations
+      WHERE merchant_id = $1 AND status = 'PENDING' AND expires_at > now()
+      ORDER BY created_at ASC`,
+    [merchantId],
+  );
+  return rows;
 }
 
 // ---------- cabang baru (khusus OWNER outlet APPROVED) ----------

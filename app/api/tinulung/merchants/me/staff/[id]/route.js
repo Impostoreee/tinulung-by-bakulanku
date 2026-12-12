@@ -19,6 +19,7 @@ import {
   updateMerchantStaffRole,
   revokeMerchantStaffAccess,
   serializeMerchantStaff,
+  merchantLockedError,
 } from "../../../../../../lib/tinulung-merchant-access.js";
 
 // Baris staf aktif milik outlet sesi (sesi = OWNER outlet itu),
@@ -52,9 +53,8 @@ export async function PATCH(request, context) {
     }
     // Outlet SUSPENDED hanya lihat (bug sisa C) — dicek SESUDAH
     // kepemilikan supaya bukan-pemilik tetap 404 (anti-IDOR).
-    if (row.merchant_status === "SUSPENDED") {
-      return fail(serverErr(lang, "srv.merchant.suspended_locked"), 403, "SUSPENDED");
-    }
+    const locked = merchantLockedError(lang, row.merchant_status);
+    if (locked) return locked;
     const updated = await updateMerchantStaffRole(row.id, role);
     if (!updated) {
       return fail(serverErr(lang, "srv.merchant.staff_not_found"), 404, "NOT_FOUND");
@@ -82,9 +82,8 @@ export async function DELETE(request, context) {
     if (!row) {
       return fail(serverErr(lang, "srv.merchant.staff_not_found"), 404, "NOT_FOUND");
     }
-    if (row.merchant_status === "SUSPENDED") {
-      return fail(serverErr(lang, "srv.merchant.suspended_locked"), 403, "SUSPENDED");
-    }
+    const locked = merchantLockedError(lang, row.merchant_status);
+    if (locked) return locked;
     const revoked = await revokeMerchantStaffAccess(row.id, auth.user.id);
     if (!revoked) {
       return fail(serverErr(lang, "srv.merchant.staff_not_found"), 404, "NOT_FOUND");

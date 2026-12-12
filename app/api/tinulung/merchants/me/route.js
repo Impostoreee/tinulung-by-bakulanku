@@ -17,12 +17,27 @@
 //       Hak per field (merchantUpdateMinRole): hanya is_open =
 //       STAFF boleh; profil/jam/tutup sementara = MANAGER+;
 //       rekening = OWNER saja. Outlet tanpa akses -> 404, peran
-//       kurang -> 403. SUSPENDED ditolak 403.
+//       kurang -> 403. SUSPENDED/REJECTED ditolak 403 (hanya lihat).
+//       Ganti rekening nyata: nama pemilik efektif wajib = KTP +
+//       current_password pemilik (step-up); payout PENDING tetap
+//       memakai snapshot rekening lama (bank_change_notice).
 //       Respons { merchant } bentuk sama seperti item GET.
 import { ok, fail, readJson, dbErrorResponse } from "../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../lib/i18n/server";
 import { serverErr } from "../../../../lib/i18n/server-errors";
-import { requireMerchant, publicUser } from "../../../../lib/tinulung-auth.js";
+import {
+  requireMerchant,
+  publicUser,
+  verifyPasswordOrDummy,
+  PASSWORD_MAX_LENGTH,
+} from "../../../../lib/tinulung-auth.js";
+import {
+  checkLoginRateLimit,
+  recordLoginFailure,
+  recordLoginSuccess,
+  normalizeLoginIdentifier,
+  clientIp,
+} from "../../../../lib/tinulung-auth-rate-limit.js";
 import { query } from "../../../../lib/tinulung-db.js";
 import {
   serializeMerchantWithShop,
@@ -30,11 +45,13 @@ import {
   listMenusForMerchant,
   validateMerchantUpdate,
   accountHolderMatchesKtp,
+  bankDetailsChanged,
 } from "../../../../lib/tinulung-merchant.js";
 import {
   listAccessibleMerchants,
   requireMerchantAccess,
   merchantUpdateMinRole,
+  merchantLockedError,
 } from "../../../../lib/tinulung-merchant-access.js";
 
 export async function GET(request) {
@@ -82,20 +99,60 @@ export async function PATCH(request) {
     );
     if (access.error) return access.error;
     const outlet = access.merchant;
-    if (outlet.status === "SUSPENDED") {
-      return fail(serverErr(lang, "srv.merchant.suspended_locked"), 403, "SUSPENDED");
-    }
-    // Aturan Andrea: nama rekening pencairan wajib sama dengan nama
-    // KTP pemilik (owner_name), sama seperti saat pendaftaran.
-    if (
-      check.value.account_holder !== undefined &&
-      !accountHolderMatchesKtp(outlet.owner_name, check.value.account_holder)
-    ) {
-      return fail(
-        serverErr(lang, "srv.merchant.account_holder_mismatch_ktp"),
-        400,
-        "ACCOUNT_HOLDER_MISMATCH_KTP",
+    const locked = merchantLockedError(lang, outlet.status);
+    if (locked) return locked;
+    // Ganti rekening (bug 7): perubahan nyata pada bank/nomor/nama
+    // pemilik rekening wajib (a) nama pemilik rekening EFEKTIF
+    // (baru atau yang sudah tersimpan — termasuk PATCH nomor saja)
+    // sama dengan nama KTP pemilik, dan (b) step-up kata sandi
+    // pemilik saat ini. Field rekening yang dikirim tanpa berubah
+    // (UI profil selalu mengirim bank/nama) tidak memicu keduanya.
+    const bankChanged = bankDetailsChanged(outlet, check.value);
+    if (bankChanged) {
+      const effectiveHolder =
+        check.value.account_holder ?? outlet.account_holder;
+      if (!accountHolderMatchesKtp(outlet.owner_name, effectiveHolder)) {
+        return fail(
+          serverErr(lang, "srv.merchant.account_holder_mismatch_ktp"),
+          400,
+          "ACCOUNT_HOLDER_MISMATCH_KTP",
+        );
+      }
+      const currentPassword = String(body.current_password ?? "");
+      if (!currentPassword) {
+        return fail(
+          serverErr(lang, "srv.merchant.bank_step_up_required"),
+          401,
+          "BANK_STEP_UP_REQUIRED",
+        );
+      }
+      const accountKey = normalizeLoginIdentifier(
+        outlet.owner_email || outlet.owner_phone || "",
       );
+      const ip = clientIp(request);
+      const limited = await checkLoginRateLimit({
+        scope: "password",
+        accountKey,
+        ip,
+        lang,
+      });
+      if (limited) return limited.error;
+      const { rows: ownerRows } = await query(
+        "SELECT password_hash FROM tinulung_users WHERE id = $1 LIMIT 1",
+        [outlet.owner_user_id],
+      );
+      const passwordOk =
+        currentPassword.length <= PASSWORD_MAX_LENGTH &&
+        verifyPasswordOrDummy(currentPassword, ownerRows[0]?.password_hash);
+      if (!passwordOk) {
+        await recordLoginFailure({ scope: "password", accountKey, ip });
+        return fail(
+          serverErr(lang, "srv.merchant.bank_step_up_failed"),
+          401,
+          "BANK_STEP_UP_FAILED",
+        );
+      }
+      await recordLoginSuccess({ scope: "password", accountKey });
     }
     const sets = entries.map(([col], i) => `${col} = $${i + 1}`);
     const values = entries.map(([, val]) => val);
@@ -107,7 +164,24 @@ export async function PATCH(request) {
       values,
     );
     const menus = await listMenusForMerchant(outlet.id);
+    // Payout yang sudah antre memakai snapshot rekening lama
+    // (migrasi 038) — beri tahu pemilik supaya tidak mengira
+    // payout antre ikut pindah ke rekening baru.
+    let bankChangeNotice = null;
+    if (bankChanged) {
+      const { rows: pendingRows } = await query(
+        `SELECT COUNT(*)::int AS total FROM tinulung_merchant_payouts
+          WHERE merchant_id = $1 AND status = 'PENDING'`,
+        [outlet.id],
+      ).catch(() => ({ rows: [{ total: 0 }] }));
+      bankChangeNotice = {
+        pending_payouts: Number(pendingRows[0]?.total ?? 0),
+        snapshot_kept: true,
+        message: serverErr(lang, "srv.merchant.bank_snapshot_notice"),
+      };
+    }
     return ok({
+      ...(bankChangeNotice ? { bank_change_notice: bankChangeNotice } : {}),
       merchant: serializeMerchantWithShop(
         {
           ...rows[0],

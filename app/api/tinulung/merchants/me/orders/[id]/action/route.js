@@ -53,7 +53,7 @@ import {
   canMerchantRespond,
   isMerchantPendingExpired,
 } from "../../../../../../../lib/tinulung-merchant-orders.js";
-import { resolveMerchantAccess } from "../../../../../../../lib/tinulung-merchant-access.js";
+import { resolveMerchantAccess, merchantLockedError } from "../../../../../../../lib/tinulung-merchant-access.js";
 
 export async function POST(request, context) {
   const lang = await getServerLang();
@@ -114,11 +114,8 @@ export async function POST(request, context) {
           error: fail(serverErr(lang, "srv.merchant.order_not_found"), 404, "NOT_FOUND"),
         };
       }
-      if (order.merchant_account_status === "SUSPENDED") {
-        return {
-          error: fail(serverErr(lang, "srv.merchant.suspended_locked"), 403, "SUSPENDED"),
-        };
-      }
+      const locked = merchantLockedError(lang, order.merchant_account_status);
+      if (locked) return { error: locked };
       // Deadline respons lewat: expire sekarang (batal + refund)
       // dalam transaksi ini juga, lalu jawab 409 — warung tidak bisa
       // lagi menerima order yang sudah kedaluwarsa.
@@ -311,7 +308,10 @@ export async function POST(request, context) {
         version: updated.version ?? null,
       };
       return {
-        data: { order: serializeMerchantOrder(updated, { now }), ...extra },
+        data: {
+          order: serializeMerchantOrder(updated, { now, accessRole: access.access_role }),
+          ...extra,
+        },
       };
     });
     if (publish) {

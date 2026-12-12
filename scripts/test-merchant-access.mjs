@@ -285,13 +285,15 @@ cek("serial OWNER rekening tersamar",
   [serOwner.bank_name, serOwner.account_number_masked], ["BCA", "****7890"]);
 
 // ---------- undangan: keputusan + validasi ----------
-cek("undangan nomor baru = create", staffInviteDecision(null), "create");
-cek("undangan akun merchant = grant", staffInviteDecision(manager), "grant");
-cek("undangan pelanggan = conflict 409", staffInviteDecision(pelanggan), "conflict");
-cek("undangan driver = conflict 409", staffInviteDecision(driver), "conflict");
-cek("validasi undangan normalisasi HP+peran",
+cek("terima undangan nomor baru = create", staffInviteDecision(null), "create");
+cek("terima undangan akun merchant = grant", staffInviteDecision(manager), "grant");
+cek("terima undangan pelanggan = conflict", staffInviteDecision(pelanggan), "conflict");
+cek("terima undangan driver = conflict", staffInviteDecision(driver), "conflict");
+// Bug 5: undangan pending hanya nomor+peran; nama diisi penerima
+// saat menerima undangan lewat OTP, bukan oleh pengundang.
+cek("validasi undangan normalisasi HP+peran (tanpa nama)",
   validateStaffInvite({ phone: "081234567890", name: "Budi", role: "staff" }).value,
-  { phone: "+6281234567890", name: "Budi", role: "STAFF" });
+  { phone: "+6281234567890", role: "STAFF" });
 cek("validasi undangan peran OWNER ditolak",
   validateStaffInvite({ phone: "081234567890", role: "OWNER" }).error.code, "INVALID_ROLE");
 

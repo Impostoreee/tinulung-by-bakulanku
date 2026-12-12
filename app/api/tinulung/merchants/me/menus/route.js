@@ -15,7 +15,7 @@ import {
   serializeMenu,
   validateMenuInput,
 } from "../../../../../lib/tinulung-merchant.js";
-import { requireMerchantPermission } from "../../../../../lib/tinulung-merchant-access.js";
+import { requireMerchantPermission, merchantLockedError } from "../../../../../lib/tinulung-merchant-access.js";
 
 export async function POST(request) {
   const lang = await getServerLang();
@@ -33,9 +33,8 @@ export async function POST(request) {
     );
     if (access.error) return access.error;
     const owned = access.merchant;
-    if (owned.status === "SUSPENDED") {
-      return fail(serverErr(lang, "srv.merchant.suspended_locked"), 403, "SUSPENDED");
-    }
+    const locked = merchantLockedError(lang, owned.status);
+    if (locked) return locked;
     const v = check.value;
     const { rows } = await query(
       `INSERT INTO tinulung_food_menus

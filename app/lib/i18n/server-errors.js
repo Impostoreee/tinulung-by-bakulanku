@@ -575,6 +575,26 @@ export const serverErrorDict = {
       "Alasan penolakan wajib diisi.",
     "srv.merchant.suspended_locked":
       "Warung sedang dinonaktifkan admin — perubahan tidak bisa disimpan. Hubungi admin Tinulung.",
+    "srv.merchant.rejected_locked":
+      "Pendaftaran warung ditolak admin — data hanya bisa dilihat, tidak bisa diubah. Hubungi admin Tinulung.",
+    "srv.merchant.bank_step_up_required":
+      "Masukkan kata sandi pemilik saat ini untuk mengubah rekening pencairan.",
+    "srv.merchant.bank_step_up_failed":
+      "Kata sandi pemilik tidak cocok — rekening tidak diubah.",
+    "srv.merchant.bank_snapshot_notice":
+      "Rekening diubah. Pencairan yang sudah antre tetap ditransfer ke rekening lama (snapshot); rekening baru berlaku untuk pencairan berikutnya.",
+    "srv.merchant.delete_blocked":
+      "Merchant tidak bisa dihapus: masih ada saldo belum nol, pencairan antre/riwayat pencairan, atau order aktif. Selesaikan dulu semuanya.",
+    "srv.merchant.admin_review_transition_invalid":
+      "Transisi status merchant {from} ke {to} tidak sah.",
+    "srv.merchant.staff_invite_pending":
+      "Undangan staf terkirim sebagai pending. Staf baru aktif setelah pemilik nomor menerima undangan lewat kode OTP WhatsApp di halaman masuk merchant.",
+    "srv.merchant.staff_invite_limit":
+      "Batas undangan staf tercapai (maks. 20 pending dan 20 undangan per 24 jam per warung). Coba lagi nanti atau cabut undangan pending.",
+    "srv.merchant.staff_invite_name_required":
+      "Isi namamu untuk menerima undangan staf.",
+    "srv.merchant.staff_invite_accepted":
+      "Undangan staf diterima. Selamat datang di portal merchant.",
     "srv.merchant.jam_operasional_invalid":
       "Jam operasional tidak valid. Isi per hari (1=Senin..7=Minggu) dengan jam buka/tutup format HH:MM, atau kosongkan hari libur.",
     "srv.merchant.tutup_sementara_invalid":
@@ -1362,6 +1382,26 @@ export const serverErrorDict = {
       "A rejection reason is required.",
     "srv.merchant.suspended_locked":
       "This outlet is suspended by an admin — changes cannot be saved. Please contact Tinulung admin.",
+    "srv.merchant.rejected_locked":
+      "This outlet registration was rejected by an admin — data is view-only and cannot be changed. Please contact Tinulung admin.",
+    "srv.merchant.bank_step_up_required":
+      "Enter the owner's current password to change the payout bank account.",
+    "srv.merchant.bank_step_up_failed":
+      "The owner password does not match — the bank account was not changed.",
+    "srv.merchant.bank_snapshot_notice":
+      "Bank account changed. Payouts already queued will still be transferred to the old account (snapshot); the new account applies to later payouts.",
+    "srv.merchant.delete_blocked":
+      "This merchant cannot be deleted: there is still a non-zero balance, queued/past payouts, or active orders. Settle all of them first.",
+    "srv.merchant.admin_review_transition_invalid":
+      "Merchant status transition {from} to {to} is not allowed.",
+    "srv.merchant.staff_invite_pending":
+      "Staff invitation sent as pending. Staff access activates only after the number owner accepts the invitation with a WhatsApp OTP code on the merchant sign-in page.",
+    "srv.merchant.staff_invite_limit":
+      "Staff invitation limit reached (max. 20 pending and 20 invitations per 24 hours per outlet). Try again later or revoke a pending invitation.",
+    "srv.merchant.staff_invite_name_required":
+      "Enter your name to accept the staff invitation.",
+    "srv.merchant.staff_invite_accepted":
+      "Staff invitation accepted. Welcome to the merchant portal.",
     "srv.merchant.jam_operasional_invalid":
       "Opening hours are not valid. Fill each day (1=Monday..7=Sunday) with open/close times in HH:MM format, or leave closed days empty.",
     "srv.merchant.tutup_sementara_invalid":

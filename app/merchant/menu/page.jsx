@@ -185,7 +185,7 @@ export default function MerchantMenu() {
           <div style={{ maxWidth: 560 }}>
             <OutletPicker tm={tm} merchants={state.merchants} merchant={m} />
             <MerchantNav tm={tm} merchantId={m.id} merchant={m} active="menu" />
-            {suspended && <p className="mrc-msg mrc-msg-err">{tm("mrc.common.suspendedNote")}</p>}
+            {suspended && <p className="mrc-msg mrc-msg-err">{tm("mrc.common.lockedNote")}</p>}
             <Msg msg={msg} error={error} />
 
             {!editing && canManage && (

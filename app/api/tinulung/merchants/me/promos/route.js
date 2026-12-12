@@ -18,7 +18,7 @@ import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { requireMerchant } from "../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../lib/tinulung-db.js";
-import { requireMerchantPermission } from "../../../../../lib/tinulung-merchant-access.js";
+import { requireMerchantPermission, merchantLockedError } from "../../../../../lib/tinulung-merchant-access.js";
 import {
   validateMerchantPromoInput,
   serializeMerchantPromo,
@@ -72,9 +72,8 @@ export async function POST(request) {
       { lang },
     );
     if (access.error) return access.error;
-    if (access.merchant.status === "SUSPENDED") {
-      return fail(serverErr(lang, "srv.merchant.suspended_locked"), 403, "SUSPENDED");
-    }
+    const locked = merchantLockedError(lang, access.merchant.status);
+    if (locked) return locked;
     const v = check.value;
     const { rows } = await query(
       `/*mpromo:create*/ INSERT INTO tinulung_merchant_promos

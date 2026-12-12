@@ -23,6 +23,75 @@ import {
 export const MERCHANT_STATUSES = ["PENDING", "APPROVED", "REJECTED", "SUSPENDED"];
 export const DEFAULT_COMMISSION_PERCENT = 10;
 
+// Transisi status sah untuk review admin (selaras tombol UI admin):
+// menunggu -> setujui/tolak; aktif -> tangguhkan; ditolak/
+// ditangguhkan -> setujui lagi (aktifkan kembali). Transisi lain
+// (termasuk status sama, APPROVED->REJECTED, PENDING->SUSPENDED)
+// ditolak 409 — penangguhan adalah jalan menonaktifkan yang aktif.
+export const MERCHANT_REVIEW_TRANSITIONS = {
+  PENDING: ["APPROVED", "REJECTED"],
+  APPROVED: ["SUSPENDED"],
+  REJECTED: ["APPROVED"],
+  SUSPENDED: ["APPROVED"],
+};
+
+export function isValidMerchantReviewTransition(fromStatus, toStatus) {
+  const from = String(fromStatus ?? "").trim().toUpperCase();
+  const to = String(toStatus ?? "").trim().toUpperCase();
+  return (MERCHANT_REVIEW_TRANSITIONS[from] ?? []).includes(to);
+}
+
+// Alasan merchant TIDAK boleh dihapus admin (bug 6): saldo ledger
+// belum nol, masih ada payout PENDING, masih ada order aktif, atau
+// ada riwayat payout beruang (amount > 0, status apa pun) yang
+// tidak boleh ikut terhapus CASCADE. Mengembalikan daftar kode
+// alasan (kosong = boleh hapus). Angka dari query route di dalam
+// transaksi berkunci baris merchant.
+export function merchantDeleteBlockers({
+  balance,
+  pendingPayouts,
+  activeOrders,
+  payoutsWithAmount,
+} = {}) {
+  const blockers = [];
+  if (Number(balance ?? 0) !== 0) blockers.push("BALANCE_NOT_ZERO");
+  if (Number(pendingPayouts ?? 0) > 0) blockers.push("PENDING_PAYOUT");
+  if (Number(activeOrders ?? 0) > 0) blockers.push("ACTIVE_ORDER");
+  if (Number(payoutsWithAmount ?? 0) > 0) blockers.push("PAYOUT_HISTORY");
+  return blockers;
+}
+
+// Apakah PATCH benar-benar mengubah rekening dibanding baris saat
+// ini? UI profil selalu mengirim bank_name/account_holder walau
+// tidak diubah — step-up kata sandi + cek KTP hanya untuk perubahan
+// nyata. Perbandingan nama pemilik dinormalisasi (huruf besar/
+// spasi/tanda baca diabaikan, sama seperti cek KTP); nomor rekening
+// dibandingkan digitnya saja.
+export function bankDetailsChanged(current, patch) {
+  if (!patch) return false;
+  if (
+    patch.bank_name !== undefined &&
+    String(patch.bank_name ?? "").trim() !== String(current?.bank_name ?? "").trim()
+  ) {
+    return true;
+  }
+  if (
+    patch.account_holder !== undefined &&
+    normalizeIdentityName(patch.account_holder) !==
+      normalizeIdentityName(current?.account_holder)
+  ) {
+    return true;
+  }
+  if (
+    patch.account_number !== undefined &&
+    String(patch.account_number ?? "").replace(/\D/g, "") !==
+      String(current?.account_number ?? "").replace(/\D/g, "")
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function merchantPhotoUrl(merchantId) {
   return `/api/tinulung/food/merchants/${merchantId}/photo`;
 }
@@ -88,6 +157,9 @@ export function serializeMerchant(row, { admin = false, accessRole = null } = {}
     account_number_masked: maskAccountNumber(row.account_number),
     rejection_reason: row.rejection_reason ?? null,
     reviewed_at: row.reviewed_at ?? null,
+    // Admin peninjau terakhir (migrasi 048) — hanya untuk admin;
+    // pemilik/staf tidak perlu tahu id admin.
+    reviewed_by: admin ? row.reviewed_by ?? null : null,
     created_at: row.created_at ?? null,
     updated_at: row.updated_at ?? null,
     owner_name: row.owner_name ?? null,

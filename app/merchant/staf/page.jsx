@@ -20,10 +20,11 @@ export default function MerchantStaf() {
   const suspended = isSuspended(m);
   const merchantId = m?.id || null;
   const [staff, setStaff] = useState(null);
+  const [invitations, setInvitations] = useState([]);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
-  const [form, setForm] = useState({ name: "", phone: "", role: "STAFF" });
+  const [form, setForm] = useState({ phone: "", role: "STAFF" });
   const [confirmRevoke, setConfirmRevoke] = useState(null);
   // Konfirmasi sebelum undang/ubah peran: nomor + peran ditampilkan
   // apa adanya supaya salah ketik nomor/peran ketahuan sebelum terkirim.
@@ -41,6 +42,7 @@ export default function MerchantStaf() {
   const load = useCallback(async () => {
     if (!merchantId || !isOwner) {
       setStaff([]);
+      setInvitations([]);
       setLoadError("");
       return;
     }
@@ -51,6 +53,9 @@ export default function MerchantStaf() {
     if (!seq.isCurrent(token)) return;
     if (r.ok) {
       setStaff(Array.isArray(r.data?.staff) ? r.data.staff : []);
+      setInvitations(
+        Array.isArray(r.data?.invitations) ? r.data.invitations : [],
+      );
       setLoadError("");
     } else {
       setStaff(null);
@@ -67,7 +72,6 @@ export default function MerchantStaf() {
     e.preventDefault();
     if (busy || !merchantId || suspended) return;
     const errs = {};
-    if (!form.name.trim()) errs.name = tm("mrc.bugC.required");
     if (!form.phone.trim()) errs.phone = tm("mrc.bugC.required");
     else if (!isValidIndonesianMobile(form.phone)) errs.phone = tm("mrc.bugC.phoneInvalid");
     if (Object.keys(errs).length > 0) {
@@ -80,7 +84,6 @@ export default function MerchantStaf() {
     setFieldErrors({});
     setMsg(""); setError("");
     setConfirmInvite({
-      name: form.name.trim(),
       phone: form.phone.trim(),
       role: form.role,
     });
@@ -94,7 +97,6 @@ export default function MerchantStaf() {
       method: "POST",
       body: {
         merchant_id: merchantId,
-        name: snapshot.name,
         phone: snapshot.phone,
         role: snapshot.role,
       },
@@ -102,21 +104,29 @@ export default function MerchantStaf() {
     setBusy("");
     setConfirmInvite(null);
     if (r.ok) {
-      // Pesan jujur sesuai penanda server: staf baru, peran berubah
-      // (undangan ulang), atau tidak ada perubahan.
-      setMsg(
-        r.data?.created
-          ? tm("mrc.bugA.staffCreated")
-          : r.data?.role_changed
-            ? tm("mrc.bugA.staffRoleChanged")
-            : r.data && "created" in r.data
-              ? tm("mrc.bugA.staffAlready")
-              : r.data?.message || tm("mrc.staff.invited"),
-      );
-      setForm({ name: "", phone: "", role: "STAFF" });
+      // Undangan selalu pending (bug 5) sampai diterima pemilik
+      // nomor lewat OTP — pesan tidak menjanjikan staf aktif.
+      setMsg(tm("mrc.staff.invitePending"));
+      setForm({ phone: "", role: "STAFF" });
       await load();
     } else {
       setError(r.error || `HTTP ${r.status}`);
+    }
+  }
+
+  async function revokeInvite(invite) {
+    if (busy || suspended) return;
+    setBusy(`invite-${invite.id}`); setMsg(""); setError("");
+    const r = await apiFetch(`/merchants/me/staff/invitations/${invite.id}`, {
+      method: "DELETE",
+    });
+    setBusy("");
+    if (r.ok) {
+      setMsg(tm("mrc.staff.inviteRevoked"));
+      await load();
+    } else {
+      setError(r.error || `HTTP ${r.status}`);
+      await load();
     }
   }
 
@@ -162,7 +172,7 @@ export default function MerchantStaf() {
             <OutletPicker tm={tm} merchants={state.merchants} merchant={m} />
             <MerchantNav tm={tm} merchantId={m.id} merchant={m} active="staf" />
             <Msg msg={msg} error={error} />
-            {suspended && <p className="mrc-msg mrc-msg-err">{tm("mrc.common.suspendedNote")}</p>}
+            {suspended && <p className="mrc-msg mrc-msg-err">{tm("mrc.common.lockedNote")}</p>}
             {!isOwner && <p className="mrc-msg mrc-msg-err">{tm("mrc.role.forbidden")}</p>}
 
             {isOwner && (
@@ -171,8 +181,6 @@ export default function MerchantStaf() {
                   <h2 style={{ fontSize: "1.05rem", fontWeight: 800, margin: "0 0 0.75rem" }}>
                     {tm("mrc.staff.inviteTitle")}{m.nama ? ` · ${m.nama}` : ""}
                   </h2>
-                  <div className="field"><label htmlFor="mrc-staf-name">{tm("mrc.staff.name")}</label>
-                    <input id="mrc-staf-name" value={form.name} disabled={suspended} aria-invalid={fieldErrors.name ? true : undefined} aria-describedby={fieldErrors.name ? "mrc-staf-name-error" : undefined} onChange={(e) => set("name", e.target.value)} placeholder={tm("mrc.staff.namePh")} /><FieldError id="mrc-staf-name-error" error={fieldErrors.name} /></div>
                   <div className="field"><label htmlFor="mrc-staf-phone">{tm("mrc.staff.phone")}</label>
                     <input id="mrc-staf-phone" value={form.phone} disabled={suspended} aria-invalid={fieldErrors.phone ? true : undefined} aria-describedby={fieldErrors.phone ? "mrc-staf-phone-error" : undefined} inputMode="tel" onChange={(e) => set("phone", e.target.value)} placeholder="08…" />
                     <small style={{ color: "#5b6b8c" }}>{tm("mrc.staff.phoneHint")}</small><FieldError id="mrc-staf-phone-error" error={fieldErrors.phone} /></div>
@@ -254,6 +262,44 @@ export default function MerchantStaf() {
                     </div>
                   ))}
                 </div>
+
+                <div className="card" style={{ marginTop: "1rem" }}>
+                  <h2 style={{ fontSize: "1.05rem", fontWeight: 800, margin: "0 0 0.5rem" }}>
+                    {tm("mrc.staff.pendingTitle")}
+                  </h2>
+                  {invitations.length === 0 && (
+                    <p style={{ margin: 0, color: "#5b6b8c" }}>
+                      {tm("mrc.staff.pendingEmpty")}
+                    </p>
+                  )}
+                  {invitations.map((invite) => (
+                    <div key={invite.id} className="mrc-invite-row">
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <p style={{ margin: 0, fontWeight: 700 }}>
+                          {invite.phone}{" "}
+                          <span className="mrc-invite-badge">
+                            {tm(`mrc.role.${invite.role}`)}
+                          </span>
+                        </p>
+                        <p style={{ margin: "0.15rem 0 0", color: "#5b6b8c", fontSize: "0.88rem" }}>
+                          {tm("mrc.staff.pendingNote", {
+                            date: invite.expires_at
+                              ? new Date(invite.expires_at).toLocaleDateString()
+                              : "-",
+                          })}
+                        </p>
+                      </div>
+                      <button
+                        type="button" className="btn btn-ghost"
+                        disabled={suspended || !!busy}
+                        style={{ padding: "0.4rem 0.9rem" }}
+                        onClick={() => revokeInvite(invite)}
+                      >
+                        {tm("mrc.staff.revokeInvite")}
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </>
             )}
             {confirmInvite && (
@@ -261,7 +307,6 @@ export default function MerchantStaf() {
                 tm={tm}
                 title={tm("mrc.bugA.staffInviteConfirmTitle")}
                 text={tm("mrc.bugA.staffInviteConfirm", {
-                  name: confirmInvite.name,
                   phone: confirmInvite.phone,
                   role: tm(`mrc.role.${confirmInvite.role}`),
                 })}

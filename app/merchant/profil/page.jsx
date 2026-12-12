@@ -40,6 +40,9 @@ export default function MerchantProfil() {
   const [formForId, setFormForId] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const [foto, setFoto] = useState(null);
+  // Step-up ganti rekening (bug 7): kata sandi pemilik saat ini,
+  // hanya dikirim bila rekening benar-benar berubah.
+  const [bankPassword, setBankPassword] = useState("");
   const [fotoPreview, setFotoPreview] = useState("");
   const guard = useSyncGuard();
 
@@ -52,6 +55,7 @@ export default function MerchantProfil() {
         account_number: "",
       });
       setFoto(null);
+      setBankPassword("");
       setFotoPreview(m.foto_url || "");
       setMsg(""); setError("");
       setFormForId(m.id);
@@ -145,6 +149,13 @@ export default function MerchantProfil() {
       if (form.account_number.trim() && !isValidAccountNumber(form.account_number)) {
         errs.account_number = tm("mrc.bugC.accountInvalid");
       }
+      const bankChanged =
+        form.bank_name.trim() !== (m.bank_name || "") ||
+        form.account_holder.trim() !== (m.account_holder || "") ||
+        form.account_number.trim() !== "";
+      if (bankChanged && !bankPassword) {
+        errs.bank_password = tm("mrc.profile.bankPasswordRequired");
+      }
     }
     if (Object.keys(errs).length > 0) {
       setFieldErrors(errs);
@@ -175,12 +186,23 @@ export default function MerchantProfil() {
     if (isOwner && form.account_number.trim()) {
       fields.account_number = accountDigits(form.account_number) || form.account_number.trim();
     }
+    if (
+      isOwner &&
+      (fields.bank_name !== (m.bank_name || null) ||
+        fields.account_holder !== (m.account_holder || null) ||
+        fields.account_number)
+    ) {
+      fields.current_password = bankPassword;
+    }
     if (!guard.tryLock()) return;
     setBusy("save"); setMsg(""); setError("");
     try {
       const r = await patchMerchant(m.id, fields);
       if (r.ok) {
-        setMsg(tm("mrc.common.saved"));
+        // Payout antre tetap ke rekening lama (snapshot) — tampilkan
+        // pemberitahuan server bila rekening berubah.
+        setMsg(r.data?.bank_change_notice?.message || tm("mrc.common.saved"));
+        setBankPassword("");
         setForm((f) => ({ ...f, account_number: "" }));
         await state.reload();
       } else {
@@ -205,7 +227,7 @@ export default function MerchantProfil() {
           <div style={{ maxWidth: 560 }}>
             <OutletPicker tm={tm} merchants={state.merchants} merchant={m} />
             <MerchantNav tm={tm} merchantId={m.id} merchant={m} active="profil" />
-            {suspended && <p className="mrc-msg mrc-msg-err">{tm("mrc.common.suspendedNote")}</p>}
+            {suspended && <p className="mrc-msg mrc-msg-err">{tm("mrc.common.lockedNote")}</p>}
             {!canManage && <p className="mrc-msg mrc-msg-err">{tm("mrc.role.forbidden")}</p>}
             <Msg msg={msg} error={error} />
 
@@ -280,6 +302,9 @@ export default function MerchantProfil() {
               <div className="field"><label htmlFor="mrc-profil-account_holder">{tm("mrc.register.accountHolder")}</label>
                 <input id="mrc-profil-account_holder" value={form.account_holder} disabled={readOnly} aria-invalid={fieldErrors.account_holder ? true : undefined} aria-describedby={fieldErrors.account_holder ? "mrc-profil-account_holder-error" : undefined} onChange={(e) => set("account_holder", e.target.value)} placeholder={tm("mrc.register.accountHolderPh")} />
                 <small style={{ color: "#5b6b8c" }}>{tm("mrc.register.bankHint")}</small><FieldError id="mrc-profil-account_holder-error" error={fieldErrors.account_holder} /></div>
+              <div className="field"><label htmlFor="mrc-profil-bank_password">{tm("mrc.profile.bankPassword")}</label>
+                <input id="mrc-profil-bank_password" type="password" value={bankPassword} disabled={readOnly} aria-invalid={fieldErrors.bank_password ? true : undefined} aria-describedby={fieldErrors.bank_password ? "mrc-profil-bank_password-error" : undefined} onChange={(e) => { setBankPassword(e.target.value); setFieldErrors((errs) => (errs.bank_password ? { ...errs, bank_password: undefined } : errs)); }} autoComplete="current-password" />
+                <small style={{ color: "#5b6b8c" }}>{tm("mrc.profile.bankPasswordHint")}</small><FieldError id="mrc-profil-bank_password-error" error={fieldErrors.bank_password} /></div>
               </>)}
 
               <button type="submit" className="btn" disabled={readOnly || busy === "save"} style={{ width: "100%" }}>

@@ -113,7 +113,7 @@ export default function MerchantJam() {
           <div style={{ maxWidth: 560 }}>
             <OutletPicker tm={tm} merchants={state.merchants} merchant={m} />
             <MerchantNav tm={tm} merchantId={m.id} merchant={m} active="jam" />
-            {suspended && <p className="mrc-msg mrc-msg-err">{tm("mrc.common.suspendedNote")}</p>}
+            {suspended && <p className="mrc-msg mrc-msg-err">{tm("mrc.common.lockedNote")}</p>}
             {!canManage && (
               <p className="mrc-msg mrc-msg-err">{tm("mrc.role.forbidden")}</p>
             )}

@@ -100,9 +100,14 @@ export async function GET(request) {
         [merchantIds],
       ),
     ]);
-    const pending = pendingRes.rows.map((r) => serializeMerchantOrder(r, { now }));
-    const active = activeRes.rows.map((r) => serializeMerchantOrder(r, { now }));
-    const history = historyRes.rows.map((r) => serializeMerchantOrder(r, { now }));
+    // Komisi/bersih/owner_name hanya OWNER outlet order itu (bug 9):
+    // peran sesi per outlet diteruskan ke serializer.
+    const roleByMerchant = new Map(selected.map((m) => [m.id, m.access_role]));
+    const serialize = (r) =>
+      serializeMerchantOrder(r, { now, accessRole: roleByMerchant.get(r.merchant_id) });
+    const pending = pendingRes.rows.map(serialize);
+    const active = activeRes.rows.map(serialize);
+    const history = historyRes.rows.map(serialize);
     return ok({
       server_now: now.toISOString(),
       merchants: selected.map((m) => ({

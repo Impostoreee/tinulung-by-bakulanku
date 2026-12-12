@@ -190,15 +190,24 @@ function serializeFoodItems(food) {
 
 // Serialisasi order untuk portal merchant. Yang ditampilkan ke
 // warung: item + catatan pelanggan + total makanan + cara bayar +
-// nama pelanggan + snapshot uang merchant Batch D (komisi/bersih
-// BOLEH tampil di portal merchant sendiri). TIDAK PERNAH: nomor
-// HP/email pelanggan, alamat tujuan, ongkir/total order. Nama =
-// guest_name bila order untuk orang lain, selain itu customer_name.
-export function serializeMerchantOrder(order, { now = new Date() } = {}) {
+// nama pelanggan. Snapshot uang merchant Batch D (persen/jumlah
+// komisi + bersih) dan owner_name HANYA untuk OWNER outlet itu
+// (bug 9): MANAGER/STAFF menerima null untuk ketiganya — bersih
+// pun tidak, karena bersih + total makanan membocorkan komisi.
+// accessRole tidak dikirim = bukan OWNER (aman secara bawaan);
+// pemanggil WAJIB meneruskan peran sesi dari tinulung-merchant-
+// access. TIDAK PERNAH: nomor HP/email pelanggan, alamat tujuan,
+// ongkir/total order. Nama pelanggan = guest_name bila order untuk
+// orang lain, selain itu customer_name.
+export function serializeMerchantOrder(
+  order,
+  { now = new Date(), accessRole = null } = {},
+) {
   if (!order) return null;
   const food = parseFoodOrder(order);
   const opens = merchantRespondOpensAt(order);
   const money = orderMerchantMoney(order);
+  const isOwner = accessRole === "OWNER";
   return {
     id: order.id,
     merchant_id: order.merchant_id ?? food?.merchant_id ?? null,
@@ -227,10 +236,17 @@ export function serializeMerchantOrder(order, { now = new Date() } = {}) {
     food_total: food?.total != null ? Number(food.total) : 0,
     // Snapshot uang Batch D (kolom 037; order lama diturunkan dari
     // snapshot makanan + persen bawaan oleh orderMerchantMoney).
+    // Total makanan boleh untuk semua peran; komisi + bersih
+    // khusus OWNER (lihat catatan fungsi).
     merchant_food_total: money?.foodTotal ?? null,
-    merchant_commission_percent: money?.commissionPercent ?? null,
-    merchant_commission_amount: money?.commissionAmount ?? null,
-    merchant_net_amount: money?.netAmount ?? null,
+    merchant_commission_percent: isOwner
+      ? money?.commissionPercent ?? null
+      : null,
+    merchant_commission_amount: isOwner
+      ? money?.commissionAmount ?? null
+      : null,
+    merchant_net_amount: isOwner ? money?.netAmount ?? null : null,
+    owner_name: isOwner ? order.owner_name ?? null : null,
     // Promo warung (Batch F Fase 2): total sebelum diskon + diskon
     // yang ditanggung warung + promo yang dipakai (snapshot).
     // merchant_food_total di atas tetap sesudah diskon (dasar

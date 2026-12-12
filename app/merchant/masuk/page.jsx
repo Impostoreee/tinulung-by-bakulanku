@@ -38,6 +38,10 @@ export default function MerchantMasuk() {
   const [newPasswordConfirm, setNewPasswordConfirm] = useState("");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
+  // Terima undangan staf pending (bug 5): akun dibuat server saat
+  // undangan diterima dengan OTP; nama diisi penerima sendiri.
+  const [acceptInvite, setAcceptInvite] = useState(false);
+  const [inviteName, setInviteName] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -85,10 +89,19 @@ export default function MerchantMasuk() {
     setMsg("");
     if (code.replace(/\D/g, "").length !== 6) { setError(tm("mrc.login.errCode")); guard.unlock(); return; }
     setBusy(true);
-    const r = await apiFetch("/auth/merchant-otp", {
-      method: "POST",
-      body: { phone: phone.trim(), code: code.replace(/\D/g, "") },
-    });
+    const r = acceptInvite
+      ? await apiFetch("/merchants/staff-invitations/accept", {
+          method: "POST",
+          body: {
+            phone: phone.trim(),
+            code: code.replace(/\D/g, ""),
+            name: inviteName.trim(),
+          },
+        })
+      : await apiFetch("/auth/merchant-otp", {
+          method: "POST",
+          body: { phone: phone.trim(), code: code.replace(/\D/g, "") },
+        });
     setBusy(false); guard.unlock();
     if (!r.ok) { setError(r.error === "unavailable" ? tm("mrc.login.errSend") : r.error || tm("mrc.login.errWrong")); return; }
     onLoginSuccess(r);
@@ -228,6 +241,16 @@ export default function MerchantMasuk() {
       ) : mode === "otp" && !sent ? (
         <form onSubmit={requestCode} className="card" style={{ maxWidth: 560 }}>
           <div className="field"><label>{tm("mrc.login.phone")}</label><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={tm("mrc.login.phonePh")} inputMode="tel" autoComplete="tel" /></div>
+          <label className="mrc-check-row">
+            <input type="checkbox" checked={acceptInvite} onChange={(e) => setAcceptInvite(e.target.checked)} />
+            {tm("mrc.login.acceptInvite")}
+          </label>
+          {acceptInvite && (
+            <>
+              <p style={{ fontSize: "0.88rem", color: "#5b6b8c", margin: "0.25rem 0 0.75rem" }}>{tm("mrc.login.acceptInviteHint")}</p>
+              <div className="field"><label>{tm("mrc.login.yourName")}</label><input value={inviteName} onChange={(e) => setInviteName(e.target.value)} placeholder={tm("mrc.login.yourNamePh")} autoComplete="name" /></div>
+            </>
+          )}
           <button className="btn" type="submit" disabled={busy} style={{ width: "100%" }}>{busy ? tm("mrc.login.sending") : tm("mrc.login.sendCode")}</button>
           {error && <p>{error}</p>}
           {msg && <p>{msg}</p>}

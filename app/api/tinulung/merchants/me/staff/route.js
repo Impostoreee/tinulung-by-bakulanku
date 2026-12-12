@@ -3,34 +3,39 @@
 //      merchant_id kosong = outlet pertama milik sesi.
 //      Respons { merchant_id, staff: [...] }.
 // POST /api/tinulung/merchants/me/staff — OWNER mengundang staf ke
-//      satu outlet. Body { merchant_id?, phone, name?, role:
+//      satu outlet. Body { merchant_id?, phone, role:
 //      "MANAGER"|"STAFF" }.
-//      - Nomor belum punya akun: dibuatkan akun MERCHANT (nama wajib,
-//        tanpa kata sandi awal — staf masuk portal dengan OTP
-//        WhatsApp ke nomornya, lalu bisa atur kata sandi sendiri).
-//      - Nomor sudah akun MERCHANT: diberi akses outlet ini
-//        (sudah staf aktif = perannya diperbarui).
-//      - Nomor pelanggan/driver/admin: 409 (satu nomor satu peran).
-//      - Nomor pemilik outlet itu sendiri: 409 (sudah akses penuh).
-//      Respons { staff, created, role_changed, created_account,
-//      message }: created=true hanya bila akses staf baru dibuat,
-//      role_changed=true bila undangan ulang mengubah peran staf
-//      aktif yang sudah ada; keduanya false = sudah staf dengan
-//      peran sama (tidak ada yang berubah). Status 201 bila created,
-//      selain itu 200 — pesan tidak lagi selalu "staf ditambahkan".
+//      Undangan PENDING (bug 5): TIDAK membuat akun dan TIDAK
+//      memberi akses seketika. Akses aktif hanya setelah pemilik
+//      nomor menerima undangan lewat OTP WhatsApp di halaman masuk
+//      (POST /merchants/staff-invitations/accept); akun MERCHANT
+//      baru dibuat saat penerimaan itu dengan nama dari penerima.
+//      Respons SELALU seragam 202 { invitation: { id, merchant_id,
+//      phone, role, status: "PENDING", expires_at }, message } —
+//      sama untuk nomor belum terdaftar/merchant/pelanggan/driver/
+//      pemilik sendiri/sudah staf, tanpa nama/email pemilik nomor
+//      (anti-enumerasi). Undangan ulang nomor yang sama memperbarui
+//      peran + masa berlaku undangan pending yang ada.
+//      Batas per outlet: maks 20 pending + maks 20 dibuat/24 jam
+//      (429). Outlet SUSPENDED/REJECTED ditolak 403 (hanya lihat).
+// GET juga mengembalikan invitations: undangan pending outlet itu
+//      (nomor+peran saja, data yang dikirim pemilik sendiri).
 import { ok, fail, readJson, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { requireMerchant } from "../../../../../lib/tinulung-auth.js";
-import { query, withTransaction } from "../../../../../lib/tinulung-db.js";
+import { withTransaction } from "../../../../../lib/tinulung-db.js";
 import {
   listAccessibleMerchants,
   requireMerchantPermission,
   listMerchantStaff,
-  grantMerchantStaffAccess,
   serializeMerchantStaff,
   validateStaffInvite,
-  staffInviteDecision,
+  merchantLockedError,
+  listPendingStaffInvitations,
+  serializeStaffInvitation,
+  staffInviteLimitReached,
+  STAFF_INVITE_EXPIRY_DAYS,
 } from "../../../../../lib/tinulung-merchant-access.js";
 
 // Outlet untuk kelola staf: merchant_id eksplisit diperiksa OWNER;
@@ -57,10 +62,14 @@ export async function GET(request) {
   try {
     const access = await ownerOutletOrError(auth, merchantId, lang);
     if (access.error) return access.error;
-    const staff = await listMerchantStaff(access.merchant.id);
+    const [staff, invitations] = await Promise.all([
+      listMerchantStaff(access.merchant.id),
+      listPendingStaffInvitations(access.merchant.id),
+    ]);
     return ok({
       merchant_id: access.merchant.id,
       staff: staff.map(serializeMerchantStaff),
+      invitations: invitations.map(serializeStaffInvitation),
     });
   } catch (err) {
     return dbErrorResponse(err, lang);
@@ -82,113 +91,81 @@ export async function POST(request) {
       auth, String(body.merchant_id ?? "").trim() || null, lang,
     );
     if (access.error) return access.error;
-    // Outlet SUSPENDED hanya lihat (bug sisa C): undang staf ditolak
-    // 403; GET daftar staf tetap boleh.
-    if (access.merchant.status === "SUSPENDED") {
-      return fail(serverErr(lang, "srv.merchant.suspended_locked"), 403, "SUSPENDED");
-    }
+    const locked = merchantLockedError(lang, access.merchant.status);
+    if (locked) return locked;
     const outlet = access.merchant;
 
-    const { rows: existingRows } = await query(
-      "SELECT id, role, name, phone, email FROM tinulung_users WHERE phone = $1 LIMIT 1",
-      [v.phone],
-    );
-    const existing = existingRows[0] ?? null;
-    const decision = staffInviteDecision(existing);
-    if (decision === "conflict") {
-      return fail(
-        serverErr(lang, "srv.merchant.staff_phone_taken_role"),
-        409,
-        "STAFF_PHONE_TAKEN_ROLE",
-      );
-    }
-    if (existing && String(existing.id) === String(outlet.owner_user_id)) {
-      return fail(serverErr(lang, "srv.merchant.staff_is_owner"), 409, "STAFF_IS_OWNER");
-    }
-    if (decision === "create" && !v.name) {
-      return fail(serverErr(lang, "srv.merchant.staff_name_required"), 400, "INVALID_BODY");
-    }
-
+    // Transaksi + kunci baris outlet: batas undangan tidak bisa
+    // dilompati undangan bersamaan. Nomor TIDAK dicari di
+    // tinulung_users sama sekali — keadaan akun nomor itu tidak
+    // memengaruhi respons (anti-enumerasi) dan tidak ada akun
+    // yang dibuat/diberi akses di sini.
     const result = await withTransaction(async (client) => {
-      const queryFn = client.query.bind(client);
-      let user = existing;
-      let createdAccount = false;
-      if (decision === "create") {
-        // Akun staf: peran MERCHANT, tanpa email/kata sandi —
-        // masuk pertama lewat OTP WhatsApp (merchant-otp), yang
-        // sekaligus menandai phone_verified. Kata sandi awal tidak
-        // dikarang/dikirim ke siapa pun.
-        const { rows } = await client.query(
-          `INSERT INTO tinulung_users (role, name, phone, phone_verified)
-           VALUES ('MERCHANT', $1, $2, false)
-           RETURNING id, role, name, phone, email`,
-          [v.name, v.phone],
-        );
-        user = rows[0];
-        createdAccount = true;
-      }
-      // Keadaan akses aktif SEBELUM grant, di transaksi yang sama,
-      // supaya penanda created/role_changed jujur (undangan ulang
-      // bukan "staf baru").
-      let previousRole = null;
-      if (!createdAccount) {
-        const { rows: prevRows } = await client.query(
-          `SELECT role FROM tinulung_merchant_staff
-            WHERE merchant_id = $1 AND user_id = $2 AND status = 'ACTIVE'
-            LIMIT 1`,
-          [outlet.id, user.id],
-        );
-        previousRole = prevRows[0]?.role ?? null;
-      }
-      const grant = await grantMerchantStaffAccess(
-        {
-          merchantId: outlet.id,
-          userId: user.id,
-          role: v.role,
-          invitedBy: auth.user.id,
-        },
-        { queryFn },
+      await client.query(
+        "SELECT id FROM tinulung_food_merchants WHERE id = $1 FOR UPDATE",
+        [outlet.id],
       );
-      return {
-        user,
-        grant,
-        createdAccount,
-        created: previousRole === null,
-        roleChanged: previousRole !== null && previousRole !== v.role,
-      };
+      const { rows: counts } = await client.query(
+        `SELECT
+           COUNT(*) FILTER (
+             WHERE status = 'PENDING' AND expires_at > now()
+           )::int AS pending_count,
+           COUNT(*) FILTER (
+             WHERE created_at > now() - interval '24 hours'
+           )::int AS created_last_day
+         FROM tinulung_merchant_staff_invitations
+        WHERE merchant_id = $1`,
+        [outlet.id],
+      );
+      // Undangan ulang nomor yang sama = perbarui yang pending,
+      // bukan undangan baru — tidak dihitung sebagai pembuatan baru
+      // untuk batas harian, tapi tetap tunduk batas pending.
+      const { rows: existingInvite } = await client.query(
+        `SELECT id FROM tinulung_merchant_staff_invitations
+          WHERE merchant_id = $1 AND phone = $2 AND status = 'PENDING'
+          LIMIT 1`,
+        [outlet.id, v.phone],
+      );
+      const isRenewal = existingInvite.length > 0;
+      if (
+        staffInviteLimitReached({
+          pendingCount: isRenewal
+            ? Math.max(0, counts[0].pending_count - 1)
+            : counts[0].pending_count,
+          createdLastDay: isRenewal ? 0 : counts[0].created_last_day,
+        })
+      ) {
+        return { limited: true };
+      }
+      const { rows } = await client.query(
+        `INSERT INTO tinulung_merchant_staff_invitations
+           (merchant_id, phone, role, status, invited_by, expires_at)
+         VALUES ($1, $2, $3, 'PENDING', $4,
+                 now() + ($5 || ' days')::interval)
+         ON CONFLICT (merchant_id, phone) WHERE status = 'PENDING'
+         DO UPDATE SET role = EXCLUDED.role,
+                       invited_by = EXCLUDED.invited_by,
+                       expires_at = EXCLUDED.expires_at
+         RETURNING *`,
+        [outlet.id, v.phone, v.role, auth.user.id, String(STAFF_INVITE_EXPIRY_DAYS)],
+      );
+      return { invitation: rows[0] };
     });
-
+    if (result.limited) {
+      return fail(
+        serverErr(lang, "srv.merchant.staff_invite_limit"),
+        429,
+        "STAFF_INVITE_LIMIT",
+      );
+    }
     return ok(
       {
-        staff: serializeMerchantStaff({
-          ...result.grant,
-          user_name: result.user.name,
-          user_phone: result.user.phone,
-          user_email: result.user.email,
-        }),
-        created: result.created,
-        role_changed: result.roleChanged,
-        created_account: result.createdAccount,
-        message: serverErr(
-          lang,
-          result.created
-            ? "srv.merchant.staff_invited"
-            : result.roleChanged
-              ? "srv.merchant.staff_role_changed"
-              : "srv.merchant.staff_already",
-        ),
+        invitation: serializeStaffInvitation(result.invitation),
+        message: serverErr(lang, "srv.merchant.staff_invite_pending"),
       },
-      result.created ? 201 : 200,
+      202,
     );
   } catch (err) {
-    // Balapan undangan bersamaan nomor yang sama: indeks unik phone.
-    if (err.code === "23505") {
-      return fail(
-        serverErr(lang, "srv.merchant.staff_phone_taken_role"),
-        409,
-        "STAFF_PHONE_TAKEN_ROLE",
-      );
-    }
     return dbErrorResponse(err, lang);
   }
 }
