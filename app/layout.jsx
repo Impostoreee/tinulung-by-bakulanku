@@ -9,6 +9,7 @@ import "./ui-reference.css"; // Pola komponen referensi UI untuk semua halaman c
 import { headers } from "next/headers";
 import AppShell from "./components/AppShell";
 import { getServerLang, getServerTheme } from "./lib/i18n/server";
+import { themeColorFor } from "./lib/theme-color";
 import { t } from "./lib/i18n";
 
 export const metadata = {
@@ -24,12 +25,20 @@ export const metadata = {
 // jam lewat padding env(safe-area-inset-top) di chrome/header
 // (globals.css, ui-beranda.css, ui-profil.css, dan header
 // T-Food/T-Delivere/T-Bike yang sudah memakainya).
-export const viewport = {
-  width: "device-width",
-  initialScale: 1,
-  viewportFit: "cover",
-  themeColor: "#274BA7",
-};
+// themeColor mengikuti tema tersimpan (cookie) sejak render
+// pertama (Andrea 12 Des 2026 19:50 WIB): terang biru header
+// #274BA7, malam latar malam #0a111c — tanpa kilasan warna
+// salah. Ganti tema di Pengaturan memperbarui meta langsung
+// lewat ThemeProvider.
+export async function generateViewport() {
+  const theme = await getServerTheme();
+  return {
+    width: "device-width",
+    initialScale: 1,
+    viewportFit: "cover",
+    themeColor: themeColorFor(theme),
+  };
+}
 
 // Kerangka halaman hidup di AppShell (client): /masuk, /daftar,
 // /dashboard/masuk, /dashboard/daftar tampil tanpa chrome

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { themeColorFor } from "../lib/theme-color";
 
 // Tema Tinulung: 'light' (default) dan 'dark' (malam) — 11 Des 2026.
 // Pilihan disimpan di localStorage + cookie 'tinulung-theme'
@@ -27,6 +28,16 @@ function readStoredTheme() {
 function applyTheme(theme) {
   try {
     document.documentElement.dataset.theme = theme;
+    // Bar browser mengikuti tema yang sedang aktif (Andrea
+    // 12 Des 2026 19:50 WIB) — berubah langsung saat tema
+    // diganti, tanpa muat ulang.
+    let meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.setAttribute("name", "theme-color");
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute("content", themeColorFor(theme));
   } catch {
     // Bukan di browser — abaikan.
   }
