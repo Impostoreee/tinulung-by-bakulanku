@@ -1,7 +1,12 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { rupiah } from "../../lib/fares";
 import { apiFetch } from "../../lib/tinulung-api";
+import {
+  parseRupiahAmount,
+  isAmountFormatError,
+} from "../../lib/tinulung-rupiah-amount";
+import { createTopupAttempt } from "../../lib/tinulung-topup-attempt";
 import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
 
@@ -20,6 +25,7 @@ import { driverDict } from "../../lib/i18n/driver";
 // Umpan balik lewat bubble toast dashboard (onNotify).
 const TOPUP_PRESETS = [10000, 25000, 50000, 100000];
 const TOPUP_MIN = 10000;
+const TOPUP_MAX = 10000000;
 
 function useTd() {
   const { lang } = useLanguage();
@@ -134,6 +140,13 @@ export function TopUpPanel({ earnings = null, onBack = null, onNotify = null, on
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  // Satu percobaan top up = satu kunci idempotensi yang stabil
+  // selama nominalnya sama (tinulung-topup-attempt.js). Retry
+  // sesudah gagal jaringan memakai kunci yang SAMA sehingga server
+  // me-replay hasil lama, bukan mendebit dua kali. Kunci baru hanya
+  // sesudah sukses terkonfirmasi atau nominal berubah.
+  const attemptRef = useRef(null);
+  if (attemptRef.current === null) attemptRef.current = createTopupAttempt();
 
   const notify = (text) => {
     if (onNotify) onNotify(text);
@@ -142,45 +155,67 @@ export function TopUpPanel({ earnings = null, onBack = null, onNotify = null, on
 
   const accountBalance =
     earnings?.account_balance != null ? Number(earnings.account_balance) || 0 : null;
-  const value = Number(String(amount).replace(/[^0-9]/g, "")) || 0;
-  const belowMin = value > 0 && value < TOPUP_MIN;
+  // Parsing ketat bersama server: "25.000" sah; "10000.5",
+  // "-50000", "1e5", huruf/simbol ditolak dengan pesan jelas —
+  // tidak lagi dibuang diam-diam menjadi angka lain.
+  const parsed = parseRupiahAmount(amount);
+  const value = parsed.ok ? parsed.amount : 0;
+  const formatError =
+    String(amount).trim() !== "" && isAmountFormatError(parsed);
+  const belowMin = parsed.ok && value > 0 && value < TOPUP_MIN;
+  const aboveMax = parsed.ok && value > TOPUP_MAX;
   const insufficient =
-    accountBalance != null && value > 0 && value > accountBalance;
-  const canSubmit = value >= TOPUP_MIN && !insufficient && !busy;
+    accountBalance != null && parsed.ok && value > 0 && value > accountBalance;
+  const canSubmit =
+    parsed.ok && value >= TOPUP_MIN && !aboveMax && !insufficient && !busy;
 
   async function submitTopUp() {
-    if (!canSubmit) return;
-    if (!confirm(td("drv.topup.confirm", { amount: rupiah(value) }))) return;
-    setBusy(true);
-    setMsg("");
-    // Kunci idempotensi unik per percobaan: klik ganda / kirim ulang
-    // percobaan yang sama tidak menggandakan top up di server.
-    const idempotencyKey =
-      typeof crypto !== "undefined" && crypto.randomUUID
-        ? crypto.randomUUID()
-        : `topup-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-    const r = await apiFetch("/drivers/me/deposit-topup", {
-      method: "POST",
-      body: { amount: value, idempotency_key: idempotencyKey },
-    });
-    setBusy(false);
-    if (r.ok) {
-      notify(td("drv.topup.success", { amount: rupiah(value) }));
-      setAmount("");
-      if (onChanged) onChanged();
-      if (onBack) onBack();
-    } else if (
-      r.status === 402 ||
-      /INSUFFICIENT/i.test(String(r.error || "")) ||
-      /INSUFFICIENT/i.test(String(r.data?.code || r.data?.error || ""))
-    ) {
-      notify(td("drv.topup.insufficient", { amount: rupiah(value) }));
-    } else {
-      notify(
-        r.error === "unavailable"
-          ? td("drv.topup.unavailable")
-          : td("drv.topup.failed", { error: r.error }),
-      );
+    const attempt = attemptRef.current;
+    // Kunci sinkron: klik kedua sebelum tombol ter-render disabled
+    // langsung ditolak, bukan menunggu state busy.
+    if (!attempt.begin()) return;
+    try {
+      if (!canSubmit) return;
+      if (!confirm(td("drv.topup.confirm", { amount: rupiah(value) }))) return;
+      setBusy(true);
+      setMsg("");
+      const r = await apiFetch("/drivers/me/deposit-topup", {
+        method: "POST",
+        body: { amount: value, idempotency_key: attempt.keyFor(value) },
+      });
+      if (r.ok) {
+        // Sukses terkonfirmasi (termasuk replay idempoten): percobaan
+        // selesai, top up berikutnya memakai kunci baru.
+        attempt.clear(value);
+        notify(td("drv.topup.success", { amount: rupiah(value) }));
+        setAmount("");
+        if (onChanged) onChanged();
+        if (onBack) onBack();
+      } else if (r.status === 409) {
+        // Kunci sudah tercatat dengan nominal lain: percobaan ini
+        // tidak akan pernah bisa memakai kunci itu lagi.
+        attempt.clear(value);
+        notify(td("drv.topup.failed", { error: r.error }));
+      } else if (
+        r.status === 402 ||
+        /INSUFFICIENT/i.test(String(r.error || "")) ||
+        /INSUFFICIENT/i.test(String(r.data?.code || r.data?.error || ""))
+      ) {
+        // Belum tercatat di server; kunci yang sama tetap aman
+        // dipakai lagi sesudah saldo akun cukup.
+        notify(td("drv.topup.insufficient", { amount: rupiah(value) }));
+      } else {
+        // Gagal jaringan / server: hasil belum tentu belum tercatat,
+        // jadi kunci TIDAK diganti — retry adalah percobaan yang sama.
+        notify(
+          r.error === "unavailable"
+            ? td("drv.topup.retrySame")
+            : td("drv.topup.failed", { error: r.error }),
+        );
+      }
+    } finally {
+      attempt.end();
+      setBusy(false);
     }
   }
 
@@ -190,6 +225,7 @@ export function TopUpPanel({ earnings = null, onBack = null, onNotify = null, on
         <button
           type="button"
           className="drv2-subscreen-back"
+          disabled={busy}
           onClick={() => onBack && onBack()}
           aria-label={td("drv.earn.backToEarnings")}
         >
@@ -217,9 +253,11 @@ export function TopUpPanel({ earnings = null, onBack = null, onNotify = null, on
           <label htmlFor="drv2-topup-amount">{td("drv.topup.amountLabel")}</label>
           <input
             id="drv2-topup-amount"
-            type="number"
+            type="text"
             inputMode="numeric"
-            min={TOPUP_MIN}
+            autoComplete="off"
+            aria-invalid={formatError || undefined}
+            disabled={busy}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             placeholder={td("drv.topup.amountPh")}
@@ -230,8 +268,9 @@ export function TopUpPanel({ earnings = null, onBack = null, onNotify = null, on
             <button
               key={v}
               type="button"
-              className={"drv2-topup-preset" + (value === v ? " on" : "")}
-              aria-pressed={value === v}
+              className={"drv2-topup-preset" + (parsed.ok && value === v ? " on" : "")}
+              aria-pressed={parsed.ok && value === v}
+              disabled={busy}
               onClick={() => setAmount(String(v))}
             >
               {rupiah(v)}
@@ -239,9 +278,15 @@ export function TopUpPanel({ earnings = null, onBack = null, onNotify = null, on
           ))}
         </div>
         <p className="drv2-topup-after">{td("drv.topup.afterNote")}</p>
-        <p className="drv2-topup-after">{td("drv.topup.minNote", { min: rupiah(TOPUP_MIN) })}</p>
+        <p className="drv2-topup-after">{td("drv.topup.minNote", { min: rupiah(TOPUP_MIN), max: rupiah(TOPUP_MAX) })}</p>
+        {formatError && (
+          <p className="drv2-topup-error">{td("drv.topup.amountFormat")}</p>
+        )}
         {belowMin && (
           <p className="drv2-topup-error">{td("drv.topup.minError", { min: rupiah(TOPUP_MIN) })}</p>
+        )}
+        {aboveMax && (
+          <p className="drv2-topup-error">{td("drv.topup.maxError", { max: rupiah(TOPUP_MAX) })}</p>
         )}
         {insufficient && (
           <p className="drv2-topup-error">{td("drv.topup.insufficient", { amount: rupiah(value) })}</p>

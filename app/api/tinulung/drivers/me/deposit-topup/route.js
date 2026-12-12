@@ -2,7 +2,12 @@
 // (DRIVER_PAYABLE, kantong yang sama dengan penghasilan) dari Saldo
 // (CUSTOMER_WALLET) akun user yang sama. Auth: sesi DRIVER.
 // Body: { amount, idempotency_key } — kunci WAJIB dari klien supaya
-// retry tidak mendebit dua kali. Min Rp10.000, maks Rp10.000.000.
+// retry tidak mendebit dua kali; UI memegang kunci yang sama selama
+// satu percobaan (nominal sama), kunci baru hanya sesudah sukses
+// atau nominal berubah. Amount diparsing ketat bersama UI
+// (tinulung-rupiah-amount.js): 25000 / "25.000" sah; "1e5",
+// "-50000", "10000.5" ditolak 400 INVALID_AMOUNT. Min Rp10.000,
+// maks Rp10.000.000.
 // Saldo pelanggan kurang -> 402 INSUFFICIENT_BALANCE
 // { required, balance, shortfall }. Kunci sama + jumlah beda ->
 // 409 IDEMPOTENCY_CONFLICT. Replay kunci+jumlah sama -> 200 dengan
@@ -24,6 +29,7 @@ import {
   DRIVER_TOPUP_MIN,
   DRIVER_TOPUP_MAX,
 } from "../../../../../lib/tinulung-driver-balance.js";
+import { isAmountFormatError } from "../../../../../lib/tinulung-rupiah-amount.js";
 
 export async function POST(request) {
   const lang = await getServerLang();
@@ -43,10 +49,23 @@ export async function POST(request) {
     );
   }
   if (!validated.ok) {
-    return fail(serverErr(lang, "srv.driver.topup_amount_invalid"), 400, "INVALID_AMOUNT", {
-      min: DRIVER_TOPUP_MIN,
-      max: DRIVER_TOPUP_MAX,
-    });
+    // Bentuk tulisan salah ("1e5", "-50000", "10000.5") dibedakan
+    // dari jumlah di luar rentang supaya pesannya jelas; nominal
+    // tidak pernah diubah diam-diam (parsing ketat bersama UI).
+    const formatError = isAmountFormatError({ ok: false, code: validated.reason });
+    return fail(
+      serverErr(
+        lang,
+        formatError ? "srv.driver.amount_format_invalid" : "srv.driver.topup_amount_invalid",
+      ),
+      400,
+      "INVALID_AMOUNT",
+      {
+        min: DRIVER_TOPUP_MIN,
+        max: DRIVER_TOPUP_MAX,
+        reason: validated.reason ?? null,
+      },
+    );
   }
   try {
     // User pemilik dompet pelanggan: dari sesi; fallback baris driver

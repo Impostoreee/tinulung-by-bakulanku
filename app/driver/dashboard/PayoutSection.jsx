@@ -1,7 +1,11 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { rupiah } from "../../lib/fares";
 import { apiFetch, formatDateTime } from "../../lib/tinulung-api";
+import {
+  parseRupiahAmount,
+  isAmountFormatError,
+} from "../../lib/tinulung-rupiah-amount";
 import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
 import { PocketRows } from "./WalletSection";
@@ -37,6 +41,7 @@ export default function PayoutSection({ earnings = null, onBack = null, onNotify
   const [accountNumber, setAccountNumber] = useState("");
   const [accountHolder, setAccountHolder] = useState("");
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false); // kunci sinkron anti klik-ganda
 
   const notify = useCallback(
     (text) => {
@@ -76,6 +81,12 @@ export default function PayoutSection({ earnings = null, onBack = null, onNotify
   const min = Number(data?.payout_min) || 25000;
   const hasActive = Boolean(data?.has_active_request);
   const payouts = Array.isArray(data?.payouts) ? data.payouts : [];
+  // Parsing ketat bersama server: "25.000" sah; "10000.5",
+  // "-50000", "1e5", huruf/simbol ditolak dengan pesan jelas —
+  // tidak lagi dibuang diam-diam menjadi angka lain.
+  const parsedAmount = parseRupiahAmount(amount);
+  const amountFormatError =
+    String(amount).trim() !== "" && isAmountFormatError(parsedAmount);
 
   const statusLabel = (code) =>
     code === "PAID"
@@ -87,47 +98,57 @@ export default function PayoutSection({ earnings = null, onBack = null, onNotify
     code === "PAID" ? " ok" : code === "REJECTED" ? " bad" : " warn";
 
   async function submit() {
-    const value = Number(String(amount).replace(/[^0-9]/g, ""));
-    if (!Number.isInteger(value) || value < min || value > balance) {
-      notify(td("drv.pay.amountInvalid", { min: rupiah(min) }));
-      return;
-    }
-    if (!bankName.trim() || !accountNumber.trim() || !accountHolder.trim()) {
-      notify(td("drv.pay.bankRequired"));
-      return;
-    }
-    if (
-      !confirm(
-        td("drv.pay.confirm", {
-          amount: rupiah(value),
-          bank: bankName.trim(),
-        }),
+    if (busyRef.current) return;
+    busyRef.current = true;
+    try {
+      if (amountFormatError || !parsedAmount.ok) {
+        notify(td("drv.pay.amountFormat"));
+        return;
+      }
+      const value = parsedAmount.amount;
+      if (value < min || value > balance) {
+        notify(td("drv.pay.amountInvalid", { min: rupiah(min) }));
+        return;
+      }
+      if (!bankName.trim() || !accountNumber.trim() || !accountHolder.trim()) {
+        notify(td("drv.pay.bankRequired"));
+        return;
+      }
+      if (
+        !confirm(
+          td("drv.pay.confirm", {
+            amount: rupiah(value),
+            bank: bankName.trim(),
+          }),
+        )
       )
-    )
-      return;
-    setBusy(true);
-    setMsg("");
-    const r = await apiFetch("/drivers/me/payouts", {
-      method: "POST",
-      body: {
-        amount: value,
-        bank_name: bankName.trim(),
-        account_number: accountNumber.trim(),
-        account_holder: accountHolder.trim(),
-      },
-    });
-    setBusy(false);
-    if (r.ok) {
-      notify(td("drv.pay.success", { amount: rupiah(value) }));
-      setAmount("");
-      setBankName("");
-      setAccountNumber("");
-      setAccountHolder("");
-      await load();
-    } else {
-      notify(
-        `${td("drv.pay.failed")}: ${r.error === "unavailable" ? td("drv.pay.unavailable") : r.error}`,
-      );
+        return;
+      setBusy(true);
+      setMsg("");
+      const r = await apiFetch("/drivers/me/payouts", {
+        method: "POST",
+        body: {
+          amount: value,
+          bank_name: bankName.trim(),
+          account_number: accountNumber.trim(),
+          account_holder: accountHolder.trim(),
+        },
+      });
+      if (r.ok) {
+        notify(td("drv.pay.success", { amount: rupiah(value) }));
+        setAmount("");
+        setBankName("");
+        setAccountNumber("");
+        setAccountHolder("");
+        await load();
+      } else {
+        notify(
+          `${td("drv.pay.failed")}: ${r.error === "unavailable" ? td("drv.pay.unavailable") : r.error}`,
+        );
+      }
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
     }
   }
 
@@ -137,6 +158,7 @@ export default function PayoutSection({ earnings = null, onBack = null, onNotify
         <button
           type="button"
           className="drv2-subscreen-back"
+          disabled={busy}
           onClick={() => onBack && onBack()}
           aria-label={td("drv.earn.backToEarnings")}
         >
@@ -168,14 +190,18 @@ export default function PayoutSection({ earnings = null, onBack = null, onNotify
                   <label htmlFor="drv2-pay-amount">{td("drv.pay.amount")}</label>
                   <input
                     id="drv2-pay-amount"
-                    type="number"
+                    type="text"
                     inputMode="numeric"
-                    min={min}
-                    max={balance}
+                    autoComplete="off"
+                    aria-invalid={amountFormatError || undefined}
+                    disabled={busy}
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
                     placeholder={String(min)}
                   />
+                  {amountFormatError && (
+                    <p className="drv2-topup-error">{td("drv.pay.amountFormat")}</p>
+                  )}
                 </div>
                 <div className="drv2-pay-field">
                   <label htmlFor="drv2-pay-bank">{td("drv.pay.bankName")}</label>
@@ -184,6 +210,7 @@ export default function PayoutSection({ earnings = null, onBack = null, onNotify
                     type="text"
                     maxLength={100}
                     value={bankName}
+                    disabled={busy}
                     onChange={(e) => setBankName(e.target.value)}
                     placeholder={td("drv.pay.bankNamePh")}
                   />
@@ -196,6 +223,7 @@ export default function PayoutSection({ earnings = null, onBack = null, onNotify
                     inputMode="numeric"
                     maxLength={50}
                     value={accountNumber}
+                    disabled={busy}
                     onChange={(e) => setAccountNumber(e.target.value)}
                     placeholder={td("drv.pay.accountNumberPh")}
                   />
@@ -207,6 +235,7 @@ export default function PayoutSection({ earnings = null, onBack = null, onNotify
                     type="text"
                     maxLength={100}
                     value={accountHolder}
+                    disabled={busy}
                     onChange={(e) => setAccountHolder(e.target.value)}
                     placeholder={td("drv.pay.accountHolderPh")}
                   />

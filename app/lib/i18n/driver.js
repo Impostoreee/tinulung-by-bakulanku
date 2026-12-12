@@ -309,6 +309,8 @@ export const driverDict = {
     "drv.pay.unavailable": "Penarikan belum bisa dimuat — layanan belum aktif.",
     "drv.pay.loading": "Memuat penarikan…",
     "drv.pay.amountInvalid": "Jumlah penarikan minimal {min} dan tidak boleh melebihi saldomu.",
+    "drv.pay.amountFormat":
+      "Nominal harus angka bulat rupiah, contoh 25000 atau 25.000. Jangan pakai tanda minus, koma/desimal, huruf, atau simbol.",
     "drv.pay.bankRequired": "Nama bank, nomor rekening, dan nama pemilik rekening wajib diisi.",
     "drv.pay.belowMin": "Saldo belum mencapai batas minimal penarikan.",
     "drv.pay.hasActive":
@@ -375,8 +377,13 @@ export const driverDict = {
     "drv.topup.amountPh": "cth. 25000",
     "drv.topup.afterNote":
       "Setelah top up, Saldo bertambah dan syarat ambil order terpenuhi lagi. Saldo bonus tetap terpisah dan tetap tidak bisa ditarik.",
-    "drv.topup.minNote": "Minimal top up {min}.",
+    "drv.topup.minNote": "Minimal top up {min}, maksimal {max}.",
     "drv.topup.minError": "Minimal top up {min}",
+    "drv.topup.maxError": "Maksimal top up {max}",
+    "drv.topup.amountFormat":
+      "Nominal harus angka bulat rupiah, contoh 25000 atau 25.000. Jangan pakai tanda minus, koma/desimal, huruf, atau simbol.",
+    "drv.topup.retrySame":
+      "Koneksi gagal — top up belum tentu tercatat. Tekan tombol lagi untuk mencoba percobaan yang sama; saldo tidak akan terdebit dua kali.",
     "drv.topup.submit": "Top up dari Saldo",
     "drv.topup.sending": "Memproses…",
     "drv.topup.confirm": "Top up {amount} dari saldo akun ke Saldo kamu?",
@@ -1114,6 +1121,8 @@ export const driverDict = {
     "drv.pay.unavailable": "Payouts couldn't be loaded — the service isn't active.",
     "drv.pay.loading": "Loading payouts…",
     "drv.pay.amountInvalid": "Withdrawal amount must be at least {min} and no more than your balance.",
+    "drv.pay.amountFormat":
+      "The amount must be a whole rupiah number, for example 25000 or 25.000. Do not use a minus sign, commas/decimals, letters, or symbols.",
     "drv.pay.bankRequired": "Bank name, account number, and account holder name are required.",
     "drv.pay.belowMin": "Your balance has not reached the minimum payout yet.",
     "drv.pay.hasActive":
@@ -1180,8 +1189,13 @@ export const driverDict = {
     "drv.topup.amountPh": "e.g. 25000",
     "drv.topup.afterNote":
       "After topping up, your Balance grows and you meet the order requirement again. Bonus balance stays separate and still cannot be withdrawn.",
-    "drv.topup.minNote": "Minimum top-up {min}.",
+    "drv.topup.minNote": "Minimum top-up {min}, maximum {max}.",
     "drv.topup.minError": "Minimum top-up {min}",
+    "drv.topup.maxError": "Maximum top-up {max}",
+    "drv.topup.amountFormat":
+      "The amount must be a whole rupiah number, for example 25000 or 25.000. Do not use a minus sign, commas/decimals, letters, or symbols.",
+    "drv.topup.retrySame":
+      "Connection failed — the top-up may not be recorded yet. Tap the button again to retry the same attempt; your balance will not be debited twice.",
     "drv.topup.submit": "Top up from account balance",
     "drv.topup.sending": "Processing…",
     "drv.topup.confirm": "Top up {amount} from your account to your Balance?",

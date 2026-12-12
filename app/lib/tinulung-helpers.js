@@ -874,12 +874,30 @@ export async function transferCustomerWalletToDriverWallet(
     `tinulung:customer-wallet:${userId}`,
   ]);
   const keys = driverTopupKeys(driverId, key);
+  // Kedua entri pasangan top up diperiksa (bukan hanya kredit
+  // dompet): replay hanya sah bila debit Saldo akun DAN kredit
+  // dompet sama-sama tercatat dengan jumlah persis sama. Satu entri
+  // yatim / jumlah beda = konflik — jangan pernah mengkredit tanpa
+  // debit pasangannya, dan jangan mendebit ulang.
   const existing = await client.query(
-    "SELECT credit FROM tinulung_ledger_entries WHERE idempotency_key = $1 LIMIT 1",
-    [keys.wallet],
+    `SELECT account, debit, credit, idempotency_key
+       FROM tinulung_ledger_entries
+      WHERE idempotency_key IN ($1, $2)`,
+    [keys.customer, keys.wallet],
   );
   if (existing.rows.length > 0) {
-    if (Number(existing.rows[0].credit) !== amount) {
+    const customerEntry = existing.rows.find((r) => r.idempotency_key === keys.customer);
+    const walletEntry = existing.rows.find((r) => r.idempotency_key === keys.wallet);
+    const pairMatches =
+      customerEntry &&
+      walletEntry &&
+      customerEntry.account === `CUSTOMER_WALLET:${userId}` &&
+      Number(customerEntry.debit) === amount &&
+      Number(customerEntry.credit) === 0 &&
+      walletEntry.account === driverWalletAccount(driverId) &&
+      Number(walletEntry.credit) === amount &&
+      Number(walletEntry.debit) === 0;
+    if (!pairMatches) {
       const err = new Error("IDEMPOTENCY_CONFLICT");
       err.code = "IDEMPOTENCY_CONFLICT";
       throw err;
@@ -901,7 +919,7 @@ export async function transferCustomerWalletToDriverWallet(
     err.shortfall = amount - customerBalance;
     throw err;
   }
-  await insertLedger(client, {
+  const debitEntry = await insertLedger(client, {
     account: `CUSTOMER_WALLET:${userId}`,
     ref_type: "TOPUP",
     ref_id: driverId,
@@ -909,7 +927,7 @@ export async function transferCustomerWalletToDriverWallet(
     idempotency_key: keys.customer,
     description: "Top up dompet driver dari Saldo",
   });
-  await insertLedger(client, {
+  const creditEntry = await insertLedger(client, {
     account: driverWalletAccount(driverId),
     ref_type: "TOPUP",
     ref_id: driverId,
@@ -917,6 +935,15 @@ export async function transferCustomerWalletToDriverWallet(
     idempotency_key: keys.wallet,
     description: "Top up dompet driver dari Saldo",
   });
+  // insertLedger null = kunci sudah ada (ON CONFLICT DO NOTHING).
+  // Di bawah kunci advisory per driver ini tidak boleh terjadi
+  // sesudah cek pasangan di atas; bila tetap terjadi, batalkan
+  // transaksi (throw) supaya tidak ada kredit tanpa debit.
+  if (!debitEntry || !creditEntry) {
+    const err = new Error("IDEMPOTENCY_CONFLICT");
+    err.code = "IDEMPOTENCY_CONFLICT";
+    throw err;
+  }
   const snap = await driverBalanceSnapshot(client, driverId);
   return {
     replayed: false,

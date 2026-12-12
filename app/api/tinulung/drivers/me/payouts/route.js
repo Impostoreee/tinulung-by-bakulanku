@@ -33,6 +33,10 @@ import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { requireDriver } from "../../../../../lib/tinulung-auth.js";
 import { query, withTransaction } from "../../../../../lib/tinulung-db.js";
 import { validatePayoutRequest } from "../../../../../lib/tinulung-driver-balance.js";
+import {
+  parseRupiahAmount,
+  isAmountFormatError,
+} from "../../../../../lib/tinulung-rupiah-amount.js";
 
 export const PAYOUT_MIN = 25000;
 
@@ -110,7 +114,11 @@ export async function POST(request) {
   } catch {
     body = {};
   }
-  const amount = Number(body?.amount);
+  // Parsing ketat bersama UI (tinulung-rupiah-amount.js): 25000 /
+  // "25.000" sah; "1e5", "-50000", "10000.5", huruf/simbol ditolak
+  // apa adanya — Number() lama menerima "1e5" sebagai 100000.
+  const parsedAmount = parseRupiahAmount(body?.amount, { min: PAYOUT_MIN });
+  const amount = parsedAmount.ok ? parsedAmount.amount : null;
   const bankName =
     typeof body?.bank_name === "string" ? body.bank_name.trim() : "";
   const accountNumber =
@@ -121,11 +129,17 @@ export async function POST(request) {
     typeof body?.account_holder === "string"
       ? body.account_holder.trim()
       : "";
-  if (!Number.isInteger(amount) || amount < PAYOUT_MIN) {
+  if (!parsedAmount.ok) {
     return fail(
-      serverErr(lang, "srv.driver.payout_amount_invalid"),
+      serverErr(
+        lang,
+        isAmountFormatError(parsedAmount)
+          ? "srv.driver.amount_format_invalid"
+          : "srv.driver.payout_amount_invalid",
+      ),
       400,
       "INVALID_AMOUNT",
+      { min: PAYOUT_MIN, reason: parsedAmount.code },
     );
   }
   if (!bankName || !accountNumber || !accountHolder) {

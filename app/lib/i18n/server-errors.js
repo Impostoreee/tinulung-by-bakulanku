@@ -353,6 +353,8 @@ export const serverErrorDict = {
     // ---- Saldo driver dua kantong (11 Des 2026) ----
     "srv.driver.insufficient_balance":
       "Saldo dompet + bonusmu belum cukup untuk mengambil order ini. Top up dompet dulu, lalu coba lagi.",
+    "srv.driver.amount_format_invalid":
+      "Nominal harus angka bulat rupiah, contoh 25000 atau 25.000. Jangan pakai tanda minus, koma/desimal, huruf, atau simbol.",
     "srv.driver.topup_amount_invalid":
       "Jumlah top up dompet minimal Rp10.000 dan maksimal Rp10.000.000.",
     "srv.driver.topup_key_required":
@@ -1160,6 +1162,8 @@ export const serverErrorDict = {
     // ---- Driver balance, two pockets (11 Dec 2026) ----
     "srv.driver.insufficient_balance":
       "Your wallet + bonus balance is not enough to take this order. Top up your wallet first, then try again.",
+    "srv.driver.amount_format_invalid":
+      "The amount must be a whole rupiah number, for example 25000 or 25.000. Do not use a minus sign, commas/decimals, letters, or symbols.",
     "srv.driver.topup_amount_invalid":
       "Wallet top-up amount must be between Rp10,000 and Rp10,000,000.",
     "srv.driver.topup_key_required":

@@ -262,6 +262,28 @@ cek("topup saldo kurang ditolak",
     [client.balance("CUSTOMER_WALLET:user-1"), client.balance("DRIVER_PAYABLE:driver-1")], [30000, 20000]);
 }
 
+// Entri yatim (hanya kredit dompet, tanpa debit pasangannya) dengan
+// kunci yang sama: replay TIDAK boleh dianggap sukses dan tidak
+// boleh ada debit/kredit baru — konflik idempotensi.
+{
+  const client = fakeClient();
+  seedBalance(client, "CUSTOMER_WALLET:user-2", 50000, "seed-customer-2");
+  client.seed({
+    account: "DRIVER_PAYABLE:driver-2", entry_type: "TOPUP", ref_type: "TOPUP",
+    ref_id: "driver-2", debit: 0, credit: 20000,
+    idempotency_key: "driver-topup:driver-2:kunci-yatim:wallet",
+  });
+  let orphan = null;
+  try {
+    await helpers.transferCustomerWalletToDriverWallet(client,
+      { userId: "user-2", driverId: "driver-2", amount: 20000, key: "kunci-yatim" });
+  } catch (err) { orphan = err.code; }
+  cek("topup entri yatim konflik, bukan replay", orphan, "IDEMPOTENCY_CONFLICT");
+  cek("topup entri yatim tidak mengubah saldo",
+    [client.balance("CUSTOMER_WALLET:user-2"), client.balance("DRIVER_PAYABLE:driver-2")],
+    [50000, 20000]);
+}
+
 // ---------- 10. tarik: bonus tidak ikut ----------
 cek("withdrawable hanya dompet", bal.withdrawableBalance({ wallet: 30000, bonus: 25000 }), 30000);
 cek("tarik 40.000 > withdrawable walau bonus besar",

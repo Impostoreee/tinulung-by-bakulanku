@@ -30,6 +30,7 @@
 //     berubah oleh PAID: dompet dan reserve sama-sama berkurang).
 import { splitDriverShare, orderFullFare } from "./tinulung-fare.js";
 import { splitFoodOrderMoney, orderMerchantMoney } from "./tinulung-merchant-money.js";
+import { parseRupiahAmount } from "./tinulung-rupiah-amount.js";
 
 export const DRIVER_PROMO_AMOUNT = 25000;
 export const DRIVER_PROMO_QUOTA = 50;
@@ -184,10 +185,14 @@ export function withdrawableBalance({ wallet = 0, payoutReserve = 0 } = {}) {
 // Urutan: permintaan aktif menang atas cek saldo supaya driver tahu
 // harus menunggu, bukan mengira saldonya kurang.
 export function validatePayoutRequest({ amount, wallet = 0, payoutReserve = 0, hasActiveRequest = false } = {}) {
-  const amt = Number(amount);
-  if (!Number.isInteger(amt) || amt < DRIVER_PAYOUT_MIN) {
-    return { ok: false, code: "INVALID_AMOUNT", min: DRIVER_PAYOUT_MIN };
+  // Parsing ketat bersama UI: "25.000" sah; "1e5"/"-50000"/"10000.5"
+  // ditolak apa adanya, tidak diubah diam-diam (Number() lama
+  // menerima "1e5" sebagai 100000).
+  const parsed = parseRupiahAmount(amount, { min: DRIVER_PAYOUT_MIN });
+  if (!parsed.ok) {
+    return { ok: false, code: "INVALID_AMOUNT", reason: parsed.code, min: DRIVER_PAYOUT_MIN };
   }
+  const amt = parsed.amount;
   const reserve = payoutReserveAmount(payoutReserve);
   const effectiveWallet = effectiveWalletBalance({ wallet, payoutReserve: reserve });
   if (hasActiveRequest || reserve > 0) {
@@ -250,10 +255,14 @@ export function validateDriverTopup({ amount, idempotencyKey, customerWalletBala
   if (!/^[A-Za-z0-9][A-Za-z0-9:_-]{7,127}$/.test(key)) {
     return { ok: false, code: "IDEMPOTENCY_KEY_REQUIRED" };
   }
-  const amt = Number(amount);
-  if (!Number.isInteger(amt) || amt < DRIVER_TOPUP_MIN || amt > DRIVER_TOPUP_MAX) {
-    return { ok: false, code: "INVALID_AMOUNT", min: DRIVER_TOPUP_MIN, max: DRIVER_TOPUP_MAX };
+  // Parsing ketat bersama UI: "25.000" sah; "1e5"/"-50000"/"10000.5"
+  // ditolak apa adanya, tidak diubah diam-diam (Number() lama
+  // menerima "1e5" sebagai 100000).
+  const parsed = parseRupiahAmount(amount, { min: DRIVER_TOPUP_MIN, max: DRIVER_TOPUP_MAX });
+  if (!parsed.ok) {
+    return { ok: false, code: "INVALID_AMOUNT", reason: parsed.code, min: DRIVER_TOPUP_MIN, max: DRIVER_TOPUP_MAX };
   }
+  const amt = parsed.amount;
   if (customerWalletBalance != null && intRp(customerWalletBalance) < amt) {
     return {
       ok: false,
