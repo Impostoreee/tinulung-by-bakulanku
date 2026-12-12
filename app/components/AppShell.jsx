@@ -2,14 +2,23 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import Sidebar from "./Sidebar";
-import MobileDrawer from "./MobileDrawer";
 import BrandLogo from "./BrandLogo";
-import BottomNav from "./BottomNav";
-import AuthMenu, { useTinulungSession } from "./AuthMenu";
+import { useTinulungSession } from "./useTinulungSession";
 import { LanguageProvider, useLanguage } from "./LanguageProvider";
 import { ThemeProvider } from "./ThemeProvider";
+
+// PERFORMA (12 Des 2026): chrome pelanggan (sidebar/drawer/menu
+// bawah/header akun) + kamus bahasa lengkap hanya dimuat dinamis
+// untuk rute pelanggan. Portal driver/merchant/admin tampil tanpa
+// chrome itu, jadi bundle-nya tidak lagi ikut terunduh driver
+// (sebelumnya ±300 KB kamus + chrome di setiap halaman portal).
+const Sidebar = dynamic(() => import("./Sidebar"));
+const MobileDrawer = dynamic(() => import("./MobileDrawer"));
+const BottomNav = dynamic(() => import("./BottomNav"));
+const AuthMenu = dynamic(() => import("./AuthMenu"));
+const FullLanguageProvider = dynamic(() => import("./FullLanguageProvider"));
 
 // Kerangka aplikasi — dipindah dari app/layout.jsx (10 Des 2026)
 // supaya /masuk & /daftar bisa tampil TANPA chrome aplikasi
@@ -170,12 +179,72 @@ function AppShellInner({ nav, driverHost, merchantHost, children }) {
 // cabang BARE_ROUTES /masuk & /daftar — supaya useLanguage() dan
 // useTheme() tersedia di semua rute (i18n Tinulung, 10 Des 2026;
 // tema terang/malam, 11 Des 2026).
-export default function AppShell({ nav, driverHost, merchantHost, serverTheme = "light", children }) {
+// Kerangka portal (driver/merchant/admin): tanpa chrome pelanggan,
+// tanpa hook sesi pelanggan (tidak ada fetch sinkronisasi sesi
+// pelanggan di portal), bahasa provider ringan. Pembungkus persis
+// cabang portal AppShellInner sebelumnya.
+function PortalShellInner({ driverHost, merchantHost, children }) {
+  const pathname = usePathname();
+  const isDriver =
+    driverHost || pathname === "/driver" || pathname.startsWith("/driver/");
+  const isMerchant =
+    merchantHost || pathname === "/merchant" || pathname.startsWith("/merchant/");
+  const isMerchantLanding =
+    (merchantHost && pathname === "/") || pathname === "/merchant";
+  const isDriverLanding =
+    (driverHost && pathname === "/") || pathname === "/driver";
+  const isDriverDashboard =
+    (driverHost && pathname === "/dashboard") ||
+    pathname === "/driver/dashboard";
+  // Kunci karet Safari portal driver — sama seperti AppShellInner.
+  useEffect(() => {
+    const root = document.documentElement;
+    const locked = isDriver && (isDriverLanding || isDriverDashboard);
+    const scroll = isDriver && !locked;
+    root.classList.toggle("drv-locked", locked);
+    root.classList.toggle("drv-scroll", scroll);
+    return () => { root.classList.remove("drv-locked", "drv-scroll"); };
+  }, [isDriver, isDriverLanding, isDriverDashboard]);
+  if (isDriver) {
+    if (isDriverLanding || isDriverDashboard) return <>{children}</>;
+    return <main className="content">{children}</main>;
+  }
+  if (isMerchant) {
+    if (isMerchantLanding) return <>{children}</>;
+    return <main className="content">{children}</main>;
+  }
+  // Admin: struktur shell lama tanpa sidebar/menu bawah pelanggan.
   return (
-    <LanguageProvider>
+    <div className="shell">
+      <div className="main">
+        <main className="content content-admin">{children}</main>
+      </div>
+    </div>
+  );
+}
+
+export default function AppShell({ nav, driverHost, merchantHost, serverTheme = "light", children }) {
+  const pathname = usePathname();
+  const isPortal =
+    driverHost ||
+    merchantHost ||
+    pathname === "/driver" || pathname.startsWith("/driver/") ||
+    pathname === "/merchant" || pathname.startsWith("/merchant/") ||
+    pathname === "/admin" || pathname.startsWith("/admin/");
+  if (isPortal) {
+    return (
+      <LanguageProvider>
+        <ThemeProvider serverTheme={serverTheme}>
+          <PortalShellInner driverHost={driverHost} merchantHost={merchantHost}>{children}</PortalShellInner>
+        </ThemeProvider>
+      </LanguageProvider>
+    );
+  }
+  return (
+    <FullLanguageProvider>
       <ThemeProvider serverTheme={serverTheme}>
         <AppShellInner nav={nav} driverHost={driverHost} merchantHost={merchantHost}>{children}</AppShellInner>
       </ThemeProvider>
-    </LanguageProvider>
+    </FullLanguageProvider>
   );
 }

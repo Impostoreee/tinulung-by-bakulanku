@@ -12,5 +12,30 @@ export async function generateMetadata() {
 }
 
 export default function DriverDashboardLayout({ children }) {
-  return children;
+  // Performa (12 Des 2026): peta Beranda adalah layar pertama —
+  // MapLibre dari CDN + tile TomTom disiapkan sejajar unduhan JS
+  // aplikasi (preconnect + preload), bukan baru dimulai sesudah
+  // hidrasi. Hanya bila key TomTom terkonfigurasi.
+  const configured = Boolean((process.env.NEXT_PUBLIC_TOMTOM_API_KEY || "").trim());
+  return (
+    <>
+      {configured && (
+        <>
+          <link rel="preconnect" href="https://cdn.jsdelivr.net" crossOrigin="anonymous" />
+          <link rel="preconnect" href="https://api.tomtom.com" crossOrigin="anonymous" />
+          <link
+            rel="preload"
+            href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"
+            as="script"
+          />
+          <link
+            rel="preload"
+            href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css"
+            as="style"
+          />
+        </>
+      )}
+      {children}
+    </>
+  );
 }

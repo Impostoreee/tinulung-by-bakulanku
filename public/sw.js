@@ -20,8 +20,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
-      icon: "/tinulung-logo-hd.png",
-      badge: "/tinulung-logo-hd.png",
+      icon: "/tinulung-icon-192.png",
+      badge: "/tinulung-icon-192.png",
       tag: data.order_id ? `tinulung-offer-${data.order_id}` : "tinulung-offer",
       renotify: true,
       requireInteraction: true,

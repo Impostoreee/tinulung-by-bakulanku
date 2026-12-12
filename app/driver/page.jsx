@@ -46,12 +46,16 @@ export default async function DriverLanding() {
               PNG 2434×791 (±614 KB) untuk slot setinggi 40px lambat
               tampil. next/image menyajikan varian seukuran slot dan
               memesan kotak aspek sejak render pertama. */}
-          <Image src="/t-driver-logo-hd.png" alt="T Driver by Bakulanku" width={2434} height={791} priority style={{ height: 40, width: "auto" }} />
+          {/* width/height = ukuran TAMPIL (123x40, aspek aset sama):
+              dengan dimensi asli 2434px, next/image mem-preload
+              varian w=3840 (±185 KB) untuk slot 40px; kini varian
+              ±256px (±6 KB) untuk layar retina (performa 12 Des). */}
+          <Image src="/t-driver-logo-hd.png" alt="T Driver by Bakulanku" width={123} height={40} sizes="123px" priority style={{ height: 40, width: "auto" }} />
           <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "#5b6b80" }}>v1.0</span>
         </div>
 
         <div style={{ marginTop: "1.25rem", borderRadius: 24, overflow: "hidden", aspectRatio: "960 / 640", background: "#e8f3fe" }}>
-          <Image src="/driver-welcome-illustration.webp" alt="Mitra driver Tinulung" width={960} height={640} priority style={{ display: "block", width: "100%", height: "auto" }} />
+          <Image src="/driver-welcome-illustration.webp" alt="Mitra driver Tinulung" width={960} height={640} sizes="(max-width: 600px) calc(100vw - 40px), 560px" priority style={{ display: "block", width: "100%", height: "auto" }} />
         </div>
 
         <h1 style={{ fontSize: "1.5rem", lineHeight: 1.3, fontWeight: 800, color: "#10233f", margin: "1.5rem 0 0" }}>

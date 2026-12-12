@@ -2,12 +2,21 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { t as translate } from "../lib/i18n";
+import { driverSharedDict } from "../lib/i18n/driver-shared";
 
 // Bahasa Tinulung: 'id' (default) dan 'en' (10 Des 2026).
 // Pilihan disimpan di localStorage + cookie 'tinulung-lang'
 // (path=/, max-age 31536000) supaya Server Component ikut tahu
 // lewat getServerLang() di app/lib/i18n/server.js.
+//
+// PERFORMA (12 Des 2026): provider ini RINGAN — t() hanya mengenal
+// kamus kecil komponen bersama driver (peta/chat/SOS/harga barang,
+// app/lib/i18n/driver-shared.js). Kamus pelanggan lengkap
+// (±300 KB sumber dua bahasa) hanya dimuat FullLanguageProvider
+// yang di-dynamic-import AppShell untuk rute pelanggan; portal
+// driver/merchant/admin tidak lagi mengunduhnya. Portal memakai
+// kamus areanya sendiri (driverDict/merchantDict/adminDict) lewat
+// lang dari konteks ini.
 const LANG_KEY = "tinulung-lang";
 const LanguageContext = createContext({ lang: "id", setLang: () => {}, t: (key) => key });
 
@@ -24,7 +33,10 @@ function readStoredLang() {
   return "id";
 }
 
-export function LanguageProvider({ children }) {
+// translate(lang, key) opsional: FullLanguageProvider menyuntikkan
+// penerjemah kamus lengkap; tanpa itu t() memakai kamus kecil di atas
+// (fallback 'id', lalu key itu sendiri — sama seperti lib/i18n).
+export function LanguageProvider({ translate = null, children }) {
   const router = useRouter();
   const [lang, setLangState] = useState("id");
 
@@ -53,7 +65,16 @@ export function LanguageProvider({ children }) {
     [router]
   );
 
-  const t = useCallback((key) => translate(lang, key), [lang]);
+  const t = useCallback(
+    (key) => {
+      if (translate) return translate(lang, key);
+      const dict = driverSharedDict[lang] || driverSharedDict.id;
+      if (dict && dict[key] !== undefined) return dict[key];
+      if (driverSharedDict.id[key] !== undefined) return driverSharedDict.id[key];
+      return key;
+    },
+    [lang, translate]
+  );
 
   return (
     <LanguageContext.Provider value={{ lang, setLang, t }}>

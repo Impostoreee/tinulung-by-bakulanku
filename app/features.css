@@ -1,3 +1,19 @@
+/* Plus Jakarta Sans self-hosted (performa 12 Des 2026): satu berkas
+   variabel latin 27 KB untuk semua bobot 200-800, menggantikan
+   stylesheet Google Fonts render-blocking + 2 preconnect di root
+   layout. Dipakai portal driver (.drv2) + admin (.adm-layout);
+   halaman pelanggan memakai font sistem dan tidak mengunduhnya.
+   unicode-range latin saja; karakter di luar itu jatuh ke font
+   sistem berikutnya di tumpukan. */
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 
 /* =====================================================   Halaman Promo & Voucher (10 Des 2026).
    Pola "Promo buat kamu" + "Voucher & Paket" + "Punya kode
@@ -155,8 +171,7 @@
 .pr-detail-terms li { font-size: 0.9rem; color: var(--ink); line-height: 1.6; margin-bottom: 0.5rem; }
 .pr-detail-pakai { width: 100%; }
 
-/* ============================================================
-   Pusat Bantuan & Laporan (10 Des 2026). Pola tata letak
+/* =====================================================   Pusat Bantuan & Laporan (10 Des 2026). Pola tata letak
    halaman "Bantuan" aplikasi ojek referensi (header kembali +
    judul tengah + "Laporan saya"; baris "Riwayat transaksi";
    kolom pencarian pill; daftar topik berikon + chevron, garis
@@ -1222,8 +1237,7 @@ html[data-theme="dark"] .qo-stop-x {
 .chat-inbox-item .act-card-route { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-inbox-unread { flex: none; min-width: 20px; height: 20px; border-radius: 999px; background: #e11d48; color: #fff; font-size: 0.75rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; }
 
-/* ============================================================
-   Tema malam — permukaan terang hardcode (ITEM 15, 11 Des 2026).
+/* =====================================================   Tema malam — permukaan terang hardcode (ITEM 15, 11 Des 2026).
    Audit globals.css + features.css: banyak permukaan memakai
    #fff / warna sangat terang langsung, sedangkan teksnya mengikuti
    variabel tema (--ink/--muted/--blue1 yang jadi terang di tema
@@ -2239,3 +2253,11 @@ html.drv-scroll main.content, html.drv-locked .drv-landing {
 @media (prefers-reduced-motion: reduce) {
   .drv2-sheet, .drv2-earn-bar, .drv2-power, .drv2-sos-tri { transition: none; }
 }
+/* Performa portal driver (12 Des 2026): skeleton seksi tab yang
+   dimuat dinamis (tinggi tetap, tidak melompat), dan baris daftar
+   panjang (riwayat pendapatan/chat) yang di luar layar dilewati
+   render-nya oleh browser supaya gulir tetap mulus. */
+.drv2-lazy-skeleton { min-height: 180px; border-radius: 20px; background: linear-gradient(100deg, #eef2f9 40%, #f7faff 50%, #eef2f9 60%); background-size: 200% 100%; animation: drv2-skeleton-slide 1.2s ease-in-out infinite; }
+@keyframes drv2-skeleton-slide { from { background-position: 120% 0; } to { background-position: -80% 0; } }
+@media (prefers-reduced-motion: reduce) { .drv2-lazy-skeleton { animation: none; } }
+.drv2-earn-order, .drv2-chat-row { content-visibility: auto; contain-intrinsic-size: auto 64px; }

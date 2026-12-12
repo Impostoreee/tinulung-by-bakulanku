@@ -3,21 +3,14 @@ import "./features.css"; // Blok Promo & Bantuan (dulu di globals.css) — dipis
 import "./ui-reference.css"; // Pola komponen referensi UI untuk semua halaman customer (Andrea 11 Des 2026).
 import "./ui-beranda.css";
 import "./ui-aktivitas.css";
-import "./ui-dompet.css";
-import "./ui-promo.css"; // Pengetatan Promo ke pratinjau (11 Des 2026) — setelah ui-dompet agar menang cascade atas .pr-*/.prx-* lama.
 import "./ui-profil.css";
 import "./ui-wizard.css";
 import "./ui-auth.css";
 import "./ui-trip.css";
-import "./ui-merchant.css"; // Pemilih outlet + peran staf portal merchant (Batch F).
-import "./ui-tfood.css"; // T-Food customer layar penuh pola pratinjau (Andrea 11 Des 23:13 WIB).
-import "./ui-tfood-shop.css";
-import "./ui-tfood-pages.css";
 import "./ui-fake-order.css"; // Anti fake-order: peringatan + laporan driver.
-import "./ui-tdelivere.css"; // T-Delivere customer layar penuh pola pratinjau (Andrea 11 Des 23:57 WIB).
-import "./ui-tdelivere-detail.css";
-import "./ui-tdelivere-summary.css";
-import "./ui-tbike.css"; // T-Bike/T-Car customer layar penuh pola pratinjau (Andrea 12 Des 12:45 WIB).
+// CSS per segmen (performa 12 Des 2026): ui-merchant, ui-tfood*,
+// ui-tdelivere*, ui-tbike, ui-dompet, ui-promo diimpor layout
+// segmennya masing-masing — portal driver tidak mengunduhnya.
 import { headers } from "next/headers";
 import AppShell from "./components/AppShell";
 import { getServerLang, getServerTheme } from "./lib/i18n/server";
@@ -64,14 +57,13 @@ export default async function RootLayout({ children }) {
   return (
     <html lang={lang} data-theme={theme}>
       <head>
-        {/* Plus Jakarta Sans — font dashboard Modernize; hanya dipakai
-            area admin (.adm-layout), halaman lain tetap Outfit/system.
-            File font baru diunduh bila font dipakai (halaman admin). */}
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* Plus Jakarta Sans kini self-hosted (@font-face di
+            app/features.css, berkas variabel latin 27 KB) — tidak ada
+            lagi stylesheet Google Fonts render-blocking di semua
+            halaman (performa 12 Des 2026). Font hanya diunduh
+            halaman yang memakainya (driver/admin). */}
         <link rel="manifest" href="/manifest.webmanifest" />
         <meta name="theme-color" content="#274BA7" />
-        <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
       </head>
       <body>
         <AppShell nav={NAV} driverHost={isDriverHost} merchantHost={isMerchantHost} serverTheme={theme}>{children}</AppShell>
