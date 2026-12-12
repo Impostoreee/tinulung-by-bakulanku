@@ -2,6 +2,19 @@
 // 12 Des 2026) — lihat catatan app/t-food/layout.jsx.
 import "../ui-tbike.css";
 
+// viewport-fit=cover terlingkup /t-bike (Andrea 12 Des 2026
+// 18:16 WIB): tanpa ini Safari iOS tidak memperluas halaman ke
+// bawah status bar, sehingga ada pita pucat kosong di atas peta
+// layar rute/Set lokasi jemput. Dengan cover, peta memenuhi
+// sampai bar atas; elemen melayang sudah memakai
+// env(safe-area-inset-top) di ui-tbike.css. Segmen lain
+// (Beranda, T-Food, T-Delivere, wizard) tidak berubah.
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
 export default function TBikeLayout({ children }) {
   return children;
 }
