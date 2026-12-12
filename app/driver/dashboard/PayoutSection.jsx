@@ -15,6 +15,7 @@ import {
 import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
 import { PocketRows } from "./WalletSection";
+import { mergeHistoryByKey, pageHistoryHasMore } from "../../lib/tinulung-driver-history";
 
 // Penarikan saldo driver — panel tersendiri pola pratinjau final
 // (Andrea 11 Des 2026): header panah kembali + judul "Tarik saldo"
@@ -57,6 +58,13 @@ export default function PayoutSection({ earnings = null, onBack = null, onNotify
   const [accountHolder, setAccountHolder] = useState("");
   const [busy, setBusy] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  // Riwayat penarikan tidak mentok 20 (poin 7): halaman berikutnya
+  // dari GET payouts ?page=, digabung tanpa duplikat.
+  const [extraPayouts, setExtraPayouts] = useState([]);
+  const [payoutsMeta, setPayoutsMeta] = useState(null);
+  const [loadingMorePayouts, setLoadingMorePayouts] = useState(false);
+  const [loadMorePayoutsError, setLoadMorePayoutsError] = useState(false);
+  const loadingMorePayoutsRef = useRef(false);
   const [triedSubmit, setTriedSubmit] = useState(false);
   const busyRef = useRef(false); // kunci sinkron anti klik-ganda
 
@@ -74,6 +82,9 @@ export default function PayoutSection({ earnings = null, onBack = null, onNotify
     setLoading(false);
     if (r.ok) {
       setData(r.data);
+      setExtraPayouts([]);
+      setPayoutsMeta(r.data?.pagination || null);
+      setLoadMorePayoutsError(false);
       setDown(false);
     } else setDown(true);
   }, []);
@@ -97,7 +108,28 @@ export default function PayoutSection({ earnings = null, onBack = null, onNotify
   const bonus = earnings?.bonus != null ? Number(earnings.bonus) || 0 : null;
   const min = Number(data?.payout_min) || 25000;
   const hasActive = Boolean(data?.has_active_request);
-  const payouts = Array.isArray(data?.payouts) ? data.payouts : [];
+  const payouts = mergeHistoryByKey(
+    Array.isArray(data?.payouts) ? data.payouts : [],
+    extraPayouts,
+    "id",
+  );
+  async function loadMorePayouts() {
+    if (loadingMorePayoutsRef.current || !pageHistoryHasMore(payoutsMeta)) return;
+    loadingMorePayoutsRef.current = true;
+    setLoadingMorePayouts(true);
+    setLoadMorePayoutsError(false);
+    const r = await apiFetch(
+      `/drivers/me/payouts?page=${Number(payoutsMeta.page) + 1}&limit=${payoutsMeta.limit || 20}`,
+    );
+    loadingMorePayoutsRef.current = false;
+    setLoadingMorePayouts(false);
+    if (!r.ok) {
+      setLoadMorePayoutsError(true);
+      return;
+    }
+    setExtraPayouts((prev) => mergeHistoryByKey(prev, r.data?.payouts, "id"));
+    setPayoutsMeta(r.data?.pagination || null);
+  }
   // Parsing ketat bersama server: "25.000" sah; "10000.5",
   // "-50000", "1e5", huruf/simbol ditolak dengan pesan jelas —
   // tidak lagi dibuang diam-diam menjadi angka lain.
@@ -415,6 +447,21 @@ export default function PayoutSection({ earnings = null, onBack = null, onNotify
                 <span className={"drv2-pay-chip" + statusClass(p.status)}>{statusLabel(p.status)}</span>
               </div>
             ))}
+            {pageHistoryHasMore(payoutsMeta) && (
+              <>
+                <button
+                  type="button"
+                  className="drv2-btn-ghost drv2-btn-block"
+                  disabled={loadingMorePayouts}
+                  onClick={loadMorePayouts}
+                >
+                  {loadingMorePayouts ? td("drv.earn.loadingMore") : td("drv.earn.loadMore")}
+                </button>
+                {loadMorePayoutsError && (
+                  <p className="drv2-earn-empty" role="alert">{td("drv.earn.loadMoreFailed")}</p>
+                )}
+              </>
+            )}
           </>
         )}
       </div>

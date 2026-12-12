@@ -391,6 +391,25 @@ export const driverDict = {
     "drv.bal.payoutReserve":
       "{amount} tertahan untuk permintaan penarikan yang menunggu diproses — jumlah itu tidak bisa dipakai untuk potongan order atau ditarik lagi.",
     "drv.earn.tipIncluded": "termasuk tip {amount} di total penghasilan",
+    // Riwayat tidak mentok 20 (poin 7): tombol Muat lagi hanya tampil
+    // bila server bilang masih ada; mutasi Saldo/Saldo bonus dari
+    // entries/bonus_entries earnings (label jenis, bukan deskripsi
+    // ledger mentah yang memuat UUID order).
+    "drv.earn.loadMore": "Muat lagi",
+    "drv.earn.loadingMore": "Memuat…",
+    "drv.earn.loadMoreFailed": "Gagal memuat lagi. Coba lagi.",
+    "drv.earn.entriesTitle": "Mutasi Saldo",
+    "drv.earn.bonusEntriesTitle": "Mutasi Saldo bonus",
+    "drv.earn.noEntries": "Belum ada mutasi.",
+    "drv.earn.entry.payment": "Penghasilan order",
+    "drv.earn.entry.tip": "Tip penumpang",
+    "drv.earn.entry.topup": "Top up Saldo",
+    "drv.earn.entry.payout": "Penarikan saldo",
+    "drv.earn.entry.cashCommission": "Potongan order Tunai",
+    "drv.earn.entry.refund": "Pengembalian dana",
+    "drv.earn.entry.deduction": "Koreksi admin",
+    "drv.earn.entry.promo": "Saldo bonus promo",
+    "drv.earn.entry.other": "Mutasi saldo",
     "drv.topup.title": "Top up Saldo",
     "drv.topup.lead":
       "Top up masuk ke Saldo — satu kantong untuk deposit dan penghasilanmu. Saldo dipakai membayar potongan Tinulung dan bisa ditarik lagi. Top up dari Saldo akun Tinulung/Bakulanku yang sama. Top up lewat QRIS menyusul.",
@@ -549,16 +568,16 @@ export const driverDict = {
     "drv.chat.photoPreview": "[Foto]",
     "drv.chat.filePreview": "[Dokumen]",
     "drv.chat.unknownPassenger": "Penumpang",
-    "drv.chat.closedHistory": "Order sudah selesai — riwayat chat hanya bisa dibaca.",
+    "drv.chat.closedHistory": "Order sudah berakhir — riwayat chat hanya bisa dibaca.",
     "drv.chat.intro":
-      "Chat hanya untuk keperluan order — dilarang nomor telepon dan kata kotor. Percakapan terhapus 24 jam setelah pesanan selesai.",
+      "Chat hanya untuk keperluan order — dilarang nomor telepon dan kata kotor. Percakapan terhapus 24 jam setelah pesanan selesai atau dibatalkan.",
     "drv.chat.retry": "Coba lagi",
     "drv.chat.deleteIn": "Terhapus dalam {h} jam {m} menit",
     "drv.chat.deleteInMin": "Terhapus dalam {m} menit",
-    "drv.chat.retentionTitle": "Pesanan selesai — pesan terhapus otomatis dalam 24 jam",
+    "drv.chat.retentionTitle": "Pesanan berakhir — pesan terhapus otomatis dalam 24 jam",
     "drv.chat.retentionLeft": "Sisa waktu {h} jam {m} menit sebelum pesan dan lampiran terhapus permanen.",
     "drv.chat.retentionLeftMin": "Sisa waktu {m} menit sebelum pesan dan lampiran terhapus permanen.",
-    "drv.chat.deletedTitle": "Pesan sudah terhapus otomatis — 24 jam setelah pesanan selesai",
+    "drv.chat.deletedTitle": "Pesan sudah terhapus otomatis — 24 jam setelah pesanan selesai atau dibatalkan",
     "drv.chat.deletedSub":
       "Pesan dan lampirannya sudah dihapus permanen, dan kartu percakapan ini hilang dari daftar Pesan.",
 
@@ -598,7 +617,15 @@ export const driverDict = {
     "drv.account.invite": "Ajak teman jadi mitra",
     "drv.account.inviteLink": "Tautan undanganmu",
     "drv.account.statusRejectedNote": "Ada dokumen yang ditolak — perbaiki lewat menu Penyerahan dokumen.",
+    "drv.account.statusSuspendedNote": "Akunmu ditangguhkan — kamu tidak bisa menerima order selama ditangguhkan.",
     "drv.account.statusPendingNote": "Pendaftaranmu menunggu persetujuan admin.",
+    // Alasan admin + banding CS untuk REJECTED/SUSPENDED (poin 5):
+    // mailto cs@tinulung.web.id berisi subjek + ID TL-xxxx + nama.
+    "drv.status.reason": "Alasan dari admin: {reason}",
+    "drv.status.appealNote": "Bila menurutmu keputusan ini keliru atau butuh penjelasan, hubungi CS / ajukan banding lewat email.",
+    "drv.status.appealButton": "Hubungi CS / ajukan banding",
+    "drv.status.appealSubject": "Banding status driver {id}",
+    "drv.status.appealBody": "ID driver: {id}\nNama: {name}\nStatus: {status}\n\nHalo CS Tinulung, saya ingin menanyakan / mengajukan banding atas status akun driver saya. Terima kasih.",
     "drv.account.checkApp": "Cek aplikasi",
     // Pesan cepat driver di chat order (Andrea, 11 Des 2026).
     "drv.orderchat.quick.1": "Saya menuju titik jemput",
@@ -742,7 +769,7 @@ export const driverDict = {
     "drv.account.agreement.s3t": "Pendaftaran, Akun & Dokumen Mitra",
     "drv.account.agreement.s3b": "Untuk menjadi Mitra, Anda mendaftar lewat aplikasi dengan nama lengkap, nomor HP, alamat email, dan dokumen yang diminta, lalu Tinulung memeriksa dan memverifikasi seluruh data dan dokumen sebelum akun aktif. Satu nomor HP hanya untuk satu akun. Akun hanya boleh dipakai oleh Anda sendiri dan tidak boleh dialihkan atau dipinjamkan kepada orang lain; Anda wajib menjaga kerahasiaan akses akun dan segera memberi tahu Tinulung bila akun dipakai orang lain tanpa izin atau perangkat Anda hilang atau dicuri. Mitra wajib melengkapi lima dokumen: KTP, SIM, STNK, foto kendaraan, dan foto wajah; SKCK bersifat opsional. Dokumen harus masih berlaku dan disetujui admin sebelum Mitra dapat menerima order. Bila dokumen kedaluwarsa atau ditolak verifikasi, penerimaan order dapat ditangguhkan sampai dokumen diperbarui dan disetujui. Mitra menyatakan berusia minimal 18 tahun dan memiliki SIM yang sah untuk kendaraan yang didaftarkan.",
     "drv.account.agreement.s4t": "Tata Cara Order & Standar Layanan",
-    "drv.account.agreement.s4b": "Mitra bebas mengaktifkan (ONLINE) atau menonaktifkan (OFFLINE) penerimaan order lewat ikon power di kanan atas Beranda aplikasi. Tawaran order yang masuk dapat diterima atau ditolak; order hanya dapat diterima bila Saldo + Saldo bonus Mitra cukup untuk potongan Tinulung order tersebut; order yang sudah diterima wajib diselesaikan, kecuali ada alasan yang dapat diterima. Untuk layanan penumpang, tekan \u201cSaya sudah sampai\u201d saat tiba di titik jemput dan \u201cSudah sama penumpang\u201d sebelum berangkat. Untuk layanan barang (T-Delivere, T-Shop, T-Mart, T-Food), Mitra wajib mengunggah foto bukti PICKUP sebelum mulai perjalanan dan foto DELIVERY sebelum menyelesaikan perjalanan. Komunikasi dengan pelanggan dilakukan lewat fitur chat di aplikasi; dilarang mengirim nomor telepon dalam bentuk apa pun dan dilarang mengirim pesan atau gambar yang mengandung ujaran kebencian, kata kasar, atau pelecehan. Setelah pesanan selesai, pesan, lampiran, dan kartu percakapan pada fitur chat terhapus otomatis dalam 24 jam, dan nama penumpang tidak tampil lagi. Mitra berkendara dengan aman dan mematuhi peraturan lalu lintas, memakai helm standar nasional untuk layanan motor, dan memastikan kendaraan layak jalan, bersih, dan sesuai dengan yang didaftarkan. Mitra bertanggung jawab atas keselamatan diri sendiri, penumpang, barang kiriman, dan pihak lain selama menjalankan order.",
+    "drv.account.agreement.s4b": "Mitra bebas mengaktifkan (ONLINE) atau menonaktifkan (OFFLINE) penerimaan order lewat ikon power di kanan atas Beranda aplikasi. Tawaran order yang masuk dapat diterima atau ditolak; order hanya dapat diterima bila Saldo + Saldo bonus Mitra cukup untuk potongan Tinulung order tersebut; order yang sudah diterima wajib diselesaikan, kecuali ada alasan yang dapat diterima. Untuk layanan penumpang, tekan \u201cSaya sudah sampai\u201d saat tiba di titik jemput dan \u201cSudah sama penumpang\u201d sebelum berangkat. Untuk layanan barang (T-Delivere, T-Shop, T-Mart, T-Food), Mitra wajib mengunggah foto bukti PICKUP sebelum mulai perjalanan dan foto DELIVERY sebelum menyelesaikan perjalanan. Komunikasi dengan pelanggan dilakukan lewat fitur chat di aplikasi; dilarang mengirim nomor telepon dalam bentuk apa pun dan dilarang mengirim pesan atau gambar yang mengandung ujaran kebencian, kata kasar, atau pelecehan. Setelah pesanan selesai atau dibatalkan, pesan, lampiran, dan kartu percakapan pada fitur chat terhapus otomatis dalam 24 jam, dan nama penumpang tidak tampil lagi. Mitra berkendara dengan aman dan mematuhi peraturan lalu lintas, memakai helm standar nasional untuk layanan motor, dan memastikan kendaraan layak jalan, bersih, dan sesuai dengan yang didaftarkan. Mitra bertanggung jawab atas keselamatan diri sendiri, penumpang, barang kiriman, dan pihak lain selama menjalankan order.",
     "drv.account.agreement.s5t": "Tarif, Bagi Hasil & Pendapatan",
     "drv.account.agreement.s5b": "Tarif setiap layanan tercantum di aplikasi dan dapat berubah dari waktu ke waktu; tarif yang berlaku adalah tarif yang tampil saat order dibuat. Bagi hasil dihitung dari tarif penuh sebelum diskon voucher: Mitra menerima 95% dan Tinulung menerima 5%. Khusus enam layanan T-Delivere besar \u2014 Pickup, Small Box, Van, Engkel, CDD, dan Fuso \u2014 Mitra menerima 90% dan Tinulung menerima 10%. Potongan atau diskon voucher ditanggung sepenuhnya oleh Tinulung untuk sementara (dapat ditinjau kembali); bagian Mitra tidak berkurang karena voucher. Pendapatan dari setiap perjalanan tercatat pada ledger pendapatan Mitra dan masuk ke Saldo. Saldo Mitra terdiri dari dua kantong: Saldo (top up + penghasilan, bisa ditarik) dan Saldo bonus (tidak bisa ditarik, hanya untuk potongan order). Mitra dapat top up Saldo dari Saldo akun yang sama di aplikasi; top up lewat QRIS menyusul. Pada order Tunai, potongan Tinulung diambil dari saldo Mitra saat perjalanan selesai — dari Saldo bonus terlebih dahulu, baru Saldo; pada order Saldo/QRIS potongan sudah termasuk dari pembayaran pelanggan dan tidak dipotong dua kali. Promo: 50 driver pendaftar pertama menerima saldo bonus Rp25.000 yang masuk ke Saldo bonus setelah pendaftaran disetujui. Mitra dapat meminta penarikan Saldo kapan saja (minimal Rp25.000; Saldo bonus tidak ikut terhitung); Tinulung memprosesnya dengan transfer bank manual setelah permintaan disetujui, dan Saldo terpotong setelah Tinulung menandai sudah dibayar. Pajak atas penghasilan Mitra menjadi tanggung jawab Mitra sesuai peraturan yang berlaku.",
     "drv.account.agreement.s6t": "Larangan & Tanggung Jawab",
@@ -766,7 +793,7 @@ export const driverDict = {
     "drv.account.help.q4": "Kapan foto bukti wajib diunggah?",
     "drv.account.help.a4": "Untuk layanan barang — T-Delivere, T-Mart, T-Shop, dan T-Food — unggah foto PICKUP sebelum menekan “Mulai perjalanan” dan foto DELIVERY sebelum menekan “Selesaikan perjalanan”. Tombolnya terkunci sampai foto diunggah.",
     "drv.account.help.q5": "Bagaimana cara chat dengan penumpang?",
-    "drv.account.help.a5": "Buka tab Pesan di menu bawah, pilih percakapan, lalu tulis pesan. Kamu bisa melampirkan foto (JPG/PNG/WebP) dan dokumen PDF, maksimal 5 MB per file. Chat aktif selama order berjalan; order yang sudah selesai hanya bisa dibaca. Setelah pesanan selesai, pesan, lampiran, dan kartu percakapan terhapus otomatis dalam 24 jam, dan nama penumpang tidak tampil lagi di daftar Pesan.",
+    "drv.account.help.a5": "Buka tab Pesan di menu bawah, pilih percakapan, lalu tulis pesan. Kamu bisa melampirkan foto (JPG/PNG/WebP) dan dokumen PDF, maksimal 5 MB per file. Chat aktif selama order berjalan; order yang sudah selesai atau dibatalkan hanya bisa dibaca. Setelah pesanan selesai atau dibatalkan, pesan, lampiran, dan kartu percakapan terhapus otomatis dalam 24 jam, dan nama penumpang tidak tampil lagi di daftar Pesan.",
     "drv.account.help.q6": "Di mana saya melihat pendapatan?",
     "drv.account.help.a6": "Buka tab Pendapatan di menu bawah. Semua perjalanan tercatat di ledger pendapatan. Bagi hasil: mitra menerima 95% dan Tinulung 5%; khusus enam layanan T-Delivere besar, Tinulung menerima 10%. Penghasilan masuk ke Saldo dan bisa ditarik (minimal Rp25.000); Saldo bonus tidak bisa ditarik.",
     "drv.account.help.q7": "Bagaimana mengunggah atau memperbarui dokumen?",
@@ -836,6 +863,9 @@ export const driverDict = {
       "Pengiriman belum bisa dilakukan — layanan dokumen belum aktif. Coba lagi nanti.",
     "drv.docs.sessionExpired": "Sesi berakhir — masuk lagi sebagai driver, lalu coba lagi.",
     "drv.docs.uploadFailed": "Pengiriman gagal: {error}",
+    // Konfirmasi unggah ulang driver APPROVED (poin 5): status turun
+    // menunggu verifikasi + offline selama dokumen ditinjau.
+    "drv.docs.reuploadApprovedConfirm": "Unggah ulang {type}? Dokumen baru akan menunggu verifikasi admin. Selama ditinjau, statusmu turun menjadi menunggu verifikasi dan kamu offline (tidak bisa menerima order) sampai admin menyetujuinya lagi.",
     "drv.docs.toDashboard": "Ke dashboard driver →",
     "drv.docs.avatarRuleTitle": "Aturan foto profil",
     "drv.docs.avatarRuleNote":
@@ -1226,6 +1256,25 @@ export const driverDict = {
     "drv.bal.payoutReserve":
       "{amount} is held for your pending payout request — it can't be used for order deductions or withdrawn again.",
     "drv.earn.tipIncluded": "includes a {amount} tip in total earnings",
+    // History is not capped at 20 (point 7): Load more only shows
+    // when the server says there is more; Balance/Bonus balance
+    // movements from earnings entries/bonus_entries (type labels,
+    // not raw ledger descriptions carrying order UUIDs).
+    "drv.earn.loadMore": "Load more",
+    "drv.earn.loadingMore": "Loading…",
+    "drv.earn.loadMoreFailed": "Couldn't load more. Try again.",
+    "drv.earn.entriesTitle": "Balance movements",
+    "drv.earn.bonusEntriesTitle": "Bonus balance movements",
+    "drv.earn.noEntries": "No movements yet.",
+    "drv.earn.entry.payment": "Order earnings",
+    "drv.earn.entry.tip": "Passenger tip",
+    "drv.earn.entry.topup": "Balance top-up",
+    "drv.earn.entry.payout": "Balance payout",
+    "drv.earn.entry.cashCommission": "Cash order deduction",
+    "drv.earn.entry.refund": "Refund",
+    "drv.earn.entry.deduction": "Admin correction",
+    "drv.earn.entry.promo": "Promo bonus balance",
+    "drv.earn.entry.other": "Balance movement",
     "drv.topup.title": "Top up Balance",
     "drv.topup.lead":
       "Top-ups go to your Balance — one pocket for your deposits and earnings. Balance pays the Tinulung deduction and can be withdrawn again. Top up from the same Tinulung/Bakulanku account balance. QRIS top-ups are coming soon.",
@@ -1378,16 +1427,16 @@ export const driverDict = {
     "drv.chat.photoPreview": "[Photo]",
     "drv.chat.filePreview": "[Document]",
     "drv.chat.unknownPassenger": "Passenger",
-    "drv.chat.closedHistory": "Order is finished — chat history is read-only.",
+    "drv.chat.closedHistory": "Order has ended — chat history is read-only.",
     "drv.chat.intro":
-      "Chat is for order purposes only — no phone numbers or profanity. Conversations are deleted 24 hours after an order completes.",
+      "Chat is for order purposes only — no phone numbers or profanity. Conversations are deleted 24 hours after an order completes or is cancelled.",
     "drv.chat.retry": "Try again",
     "drv.chat.deleteIn": "Deleted in {h}h {m}m",
     "drv.chat.deleteInMin": "Deleted in {m} minutes",
-    "drv.chat.retentionTitle": "Order completed — messages are deleted automatically within 24 hours",
+    "drv.chat.retentionTitle": "Order ended — messages are deleted automatically within 24 hours",
     "drv.chat.retentionLeft": "{h}h {m}m left before the messages and attachments are permanently deleted.",
     "drv.chat.retentionLeftMin": "{m} minutes left before the messages and attachments are permanently deleted.",
-    "drv.chat.deletedTitle": "Messages were deleted automatically — 24 hours after the order was completed",
+    "drv.chat.deletedTitle": "Messages were deleted automatically — 24 hours after the order was completed or cancelled",
     "drv.chat.deletedSub":
       "The messages and attachments have been permanently deleted, and this conversation card is gone from the Messages list.",
 
@@ -1422,7 +1471,15 @@ export const driverDict = {
     "drv.account.invite": "Invite a friend to become a partner",
     "drv.account.inviteLink": "Your invite link",
     "drv.account.statusRejectedNote": "A document was rejected — fix it via Document submission.",
+    "drv.account.statusSuspendedNote": "Your account is suspended — you cannot receive orders while suspended.",
     "drv.account.statusPendingNote": "Your registration is waiting for admin approval.",
+    // Admin reason + CS appeal for REJECTED/SUSPENDED (point 5):
+    // mailto cs@tinulung.web.id with subject + TL-xxxx ID + name.
+    "drv.status.reason": "Reason from admin: {reason}",
+    "drv.status.appealNote": "If you believe this decision is wrong or need an explanation, contact CS / appeal by email.",
+    "drv.status.appealButton": "Contact CS / appeal",
+    "drv.status.appealSubject": "Driver status appeal {id}",
+    "drv.status.appealBody": "Driver ID: {id}\nName: {name}\nStatus: {status}\n\nHello Tinulung CS, I would like to ask about / appeal my driver account status. Thank you.",
     "drv.account.checkApp": "Check app",
     // Driver quick messages in the order chat (Andrea, 11 Dec 2026).
     "drv.orderchat.quick.1": "I'm on my way to the pickup point",
@@ -1567,7 +1624,7 @@ export const driverDict = {
     "drv.account.agreement.s3t": "Registration, Account & Partner Documents",
     "drv.account.agreement.s3b": "To become a Partner, you register in the app with your full name, phone number, email address, and the requested documents; Tinulung then checks and verifies all data and documents before the account is activated. One phone number is for one account only. The account may only be used by you and must not be transferred or lent to anyone else; you must keep your account access confidential and notify Tinulung immediately if your account is used by someone else without permission or if your device is lost or stolen. Partners must complete five documents: KTP (ID card), driving licence (SIM), vehicle registration (STNK), vehicle photo, and face photo; SKCK (police clearance) is optional. Documents must be valid and approved by admin before a Partner can receive orders. If a document expires or fails verification, order acceptance may be suspended until the document is renewed and approved. Partners declare that they are at least 18 years old and hold a valid driving licence for the registered vehicle.",
     "drv.account.agreement.s4t": "Order Procedure & Service Standards",
-    "drv.account.agreement.s4b": "Partners are free to switch order acceptance on (ONLINE) or off (OFFLINE) using the power icon at the top right of the app Home screen. Incoming order offers may be accepted or declined; an order can only be accepted when the Partner's Balance + Bonus balance covers that order's Tinulung deduction; an accepted order must be completed, unless there is an acceptable reason not to. For passenger services, tap \u201cSaya sudah sampai\u201d (\u201cI have arrived\u201d) upon reaching the pickup point and \u201cSudah sama penumpang\u201d (\u201cWith the passenger\u201d) before departing. For goods services (T-Delivere, T-Shop, T-Mart, T-Food), Partners must upload a PICKUP proof photo before starting the trip and a DELIVERY proof photo before completing it. Communication with customers takes place through the in-app chat; sending phone numbers in any form is prohibited, as is sending messages or images containing hate speech, profanity, or harassment. Once an order is completed, the messages, attachments, and conversation card in the chat feature are deleted automatically within 24 hours, and the passenger's name no longer appears. Partners ride safely and obey traffic regulations, wear a national-standard helmet for motorcycle services, and ensure their vehicle is roadworthy, clean, and matches the registered vehicle. Partners are responsible for the safety of themselves, passengers, shipped goods, and others while carrying out orders.",
+    "drv.account.agreement.s4b": "Partners are free to switch order acceptance on (ONLINE) or off (OFFLINE) using the power icon at the top right of the app Home screen. Incoming order offers may be accepted or declined; an order can only be accepted when the Partner's Balance + Bonus balance covers that order's Tinulung deduction; an accepted order must be completed, unless there is an acceptable reason not to. For passenger services, tap \u201cSaya sudah sampai\u201d (\u201cI have arrived\u201d) upon reaching the pickup point and \u201cSudah sama penumpang\u201d (\u201cWith the passenger\u201d) before departing. For goods services (T-Delivere, T-Shop, T-Mart, T-Food), Partners must upload a PICKUP proof photo before starting the trip and a DELIVERY proof photo before completing it. Communication with customers takes place through the in-app chat; sending phone numbers in any form is prohibited, as is sending messages or images containing hate speech, profanity, or harassment. Once an order is completed or cancelled, the messages, attachments, and conversation card in the chat feature are deleted automatically within 24 hours, and the passenger's name no longer appears. Partners ride safely and obey traffic regulations, wear a national-standard helmet for motorcycle services, and ensure their vehicle is roadworthy, clean, and matches the registered vehicle. Partners are responsible for the safety of themselves, passengers, shipped goods, and others while carrying out orders.",
     "drv.account.agreement.s5t": "Fares, Revenue Share & Earnings",
     "drv.account.agreement.s5b": "Fares for each service are shown in the app and may change from time to time; the applicable fare is the one displayed when the order is created. Revenue share is calculated from the full fare before voucher discounts: the Partner receives 95% and Tinulung receives 5%. For the six large T-Delivere services \u2014 Pickup, Small Box, Van, Engkel, CDD, and Fuso \u2014 the Partner receives 90% and Tinulung receives 10%. Voucher discounts are borne in full by Tinulung for the time being (subject to review); the Partner's share is not reduced by vouchers. Earnings from each trip are recorded in the Partner's earnings ledger and go to the Balance. The Partner's balance consists of two pockets: the Balance (top-ups + earnings, withdrawable) and the Bonus balance (not withdrawable, only for order deductions). The Partner may top up the Balance from the same account Saldo in the app; QRIS top-ups are coming soon. On Cash orders, the Tinulung deduction is taken from the Partner's balance when the trip completes — from the Bonus balance first, then the Balance; on Saldo/QRIS orders the deduction is already included in the customer's payment and is never deducted twice. Promo: the first 50 registered drivers receive a Rp25,000 bonus balance, credited to the Bonus balance after their registration is approved. The Partner may request a Balance withdrawal at any time (minimum Rp25,000; Bonus balance does not count); Tinulung processes it by manual bank transfer after approving the request, and the Balance is deducted once Tinulung marks it as paid. Taxes on the Partner's income are the Partner's responsibility under applicable regulations.",
     "drv.account.agreement.s6t": "Prohibitions & Liability",
@@ -1591,7 +1648,7 @@ export const driverDict = {
     "drv.account.help.q4": "When must I upload proof photos?",
     "drv.account.help.a4": "For goods services — T-Delivere, T-Mart, T-Shop, and T-Food — upload a PICKUP photo before tapping “Start trip” and a DELIVERY photo before tapping “Complete trip”. The buttons stay locked until the photo is uploaded.",
     "drv.account.help.q5": "How do I chat with a passenger?",
-    "drv.account.help.a5": "Open the Messages tab in the bottom menu, pick a conversation, and write your message. You can attach photos (JPG/PNG/WebP) and PDF documents, up to 5 MB per file. Chat is active while the order is running; completed orders are read-only. Once an order is completed, its messages, attachments, and conversation card are deleted automatically within 24 hours, and the passenger's name no longer appears in the Messages list.",
+    "drv.account.help.a5": "Open the Messages tab in the bottom menu, pick a conversation, and write your message. You can attach photos (JPG/PNG/WebP) and PDF documents, up to 5 MB per file. Chat is active while the order is running; completed or cancelled orders are read-only. Once an order is completed or cancelled, its messages, attachments, and conversation card are deleted automatically within 24 hours, and the passenger's name no longer appears in the Messages list.",
     "drv.account.help.q6": "Where do I see my earnings?",
     "drv.account.help.a6": "Open the Earnings tab in the bottom menu. Every trip is recorded in the earnings ledger. Revenue share: partners keep 95% and Tinulung takes 5%; for the six large T-Delivere services, Tinulung takes 10%. Earnings go to your Balance and can be withdrawn (minimum Rp25,000); Bonus balance cannot be withdrawn.",
     "drv.account.help.q7": "How do I upload or update documents?",
@@ -1661,6 +1718,9 @@ export const driverDict = {
       "Upload isn't possible yet — the document service isn't active. Please try again later.",
     "drv.docs.sessionExpired": "Session expired — sign in again as a driver, then try again.",
     "drv.docs.uploadFailed": "Upload failed: {error}",
+    // Re-upload confirmation for APPROVED drivers (point 5): status
+    // drops to pending verification + offline while reviewed.
+    "drv.docs.reuploadApprovedConfirm": "Re-upload {type}? The new document will wait for admin verification. While it is reviewed, your status drops to pending verification and you go offline (cannot receive orders) until admin approves it again.",
     "drv.docs.toDashboard": "Go to driver dashboard →",
     "drv.docs.avatarRuleTitle": "Profile photo rule",
     "drv.docs.avatarRuleNote":

@@ -10,15 +10,14 @@
 // supaya tipe parameter tetap unknown dan keduanya sah.
 import {
   chatRetentionState,
-  ORDER_COMPLETED_AT_SQL,
+  ORDER_CHAT_ENDED_AT_SQL,
   ORDER_CHAT_EXPIRED_SQL,
 } from "./tinulung-chat-retention.js";
 
 export const DRIVER_CHATS_SQL = `SELECT o.id AS order_id, o.service_type, o.variant,
               o.customer_name, o.status, o.pickup_address,
               o.destination_address, o.created_at AS order_created_at,
-              CASE WHEN o.status = 'COMPLETED'
-                   THEN ${ORDER_COMPLETED_AT_SQL} END AS completed_at,
+              ${ORDER_CHAT_ENDED_AT_SQL} AS ended_at,
               m.id AS last_id, m.message AS last_message,
               m.sender_role AS last_sender_role,
               m.attachment_type AS last_attachment_type,
@@ -41,7 +40,7 @@ export const DRIVER_CHATS_SQL = `SELECT o.id AS order_id, o.service_type, o.vari
 export function serializeDriverChatRow(r, now = new Date()) {
   const retention = chatRetentionState({
     status: r.status,
-    completedAt: r.completed_at,
+    endedAt: r.ended_at ?? r.completed_at,
     now,
   });
   return {
@@ -54,6 +53,7 @@ export function serializeDriverChatRow(r, now = new Date()) {
     destination_address: r.destination_address ?? null,
     order_created_at: r.order_created_at ?? null,
     completed_at: retention.completed_at,
+    cancelled_at: retention.cancelled_at,
     chat_delete_at: retention.chat_delete_at,
     last_message: r.last_message ?? "",
     last_sender_role: r.last_sender_role ?? null,

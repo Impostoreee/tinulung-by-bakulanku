@@ -59,7 +59,7 @@ export async function POST(request, context) {
     const { driver, promo } = await withTransaction(async (client) => {
       const updated = await client.query(
         `UPDATE tinulung_drivers
-            SET status = 'APPROVED', updated_at = now()
+            SET status = 'APPROVED', status_reason = NULL, updated_at = now()
           WHERE id = $1
           RETURNING *`,
         [id],

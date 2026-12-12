@@ -46,7 +46,7 @@ export async function GET(request, context) {
   }
   try {
     const driverRes = await query(
-      "SELECT id, status FROM tinulung_drivers WHERE id = $1 LIMIT 1",
+      "SELECT id, status, status_reason, driver_code, name FROM tinulung_drivers WHERE id = $1 LIMIT 1",
       [id],
     );
     if (!driverRes.rows.length) return fail(serverErr(lang, "srv.driver.not_found"), 404, "NOT_FOUND");
@@ -64,6 +64,15 @@ export async function GET(request, context) {
     return ok({
       driver_id: id,
       driver_status: driverRes.rows[0].status,
+      // Alasan admin REJECTED/SUSPENDED (migrasi 051) + identitas
+      // tampil untuk jalan banding CS (mailto TL-xxxx + nama) —
+      // hanya pemilik/admin yang lolos authorize di atas.
+      driver_status_reason:
+        driverRes.rows[0].status === "REJECTED" || driverRes.rows[0].status === "SUSPENDED"
+          ? (driverRes.rows[0].status_reason ?? null)
+          : null,
+      driver_code: driverRes.rows[0].driver_code ?? null,
+      driver_name: driverRes.rows[0].name ?? null,
       documents,
       latest_by_type: latest,
     });

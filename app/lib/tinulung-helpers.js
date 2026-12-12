@@ -624,6 +624,14 @@ export function serializeDriver(row, { selfOrAdmin = false } = {}) {
     // T-Bike Comfort hanya didispatch ke driver MOTOR + comfort.
     vehicle_category: row.vehicle_category ?? "standard",
     status: row.status ?? null,
+    // Alasan admin REJECTED/SUSPENDED (migrasi 051) — HANYA untuk
+    // driver pemilik/admin dan hanya selama statusnya memang
+    // REJECTED/SUSPENDED (alasan basi sesudah APPROVED lagi tidak
+    // tampil); pihak lain (pelanggan) tidak pernah melihatnya.
+    status_reason:
+      selfOrAdmin && (row.status === "REJECTED" || row.status === "SUSPENDED")
+        ? (row.status_reason ?? null)
+        : null,
     is_online: row.is_online ?? false,
     rating_avg: row.rating_avg != null ? Number(row.rating_avg) : null,
     rating_count: row.rating_count ?? 0,

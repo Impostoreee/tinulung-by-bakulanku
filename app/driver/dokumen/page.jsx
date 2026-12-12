@@ -4,6 +4,12 @@ import Link from "next/link";
 import { apiFetch, fetchMySession, getDriverSession, setDriverSession, DRIVER_DOC_TYPES, driverHeaders } from "../../lib/tinulung-api";
 import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
+import {
+  driverStatusLabelKey,
+  isDriverAppealStatus,
+  buildDriverAppealMailto,
+  needsApprovedReuploadConfirm,
+} from "../../lib/tinulung-driver-status";
 
 // Dokumen driver: 6 jenis (KTP, SIM, STNK, FOTO_KENDARAAN, FOTO_WAJAH wajib;
 // SKCK opsional — ditulis jelas).
@@ -57,13 +63,6 @@ const DOC_STATUS_LABEL_KEY = {
   REJECTED: "drv.docs.status.rejected",
   EXPIRED: "drv.docs.status.expired",
 };
-const REG_STATUS_LABEL_KEY = {
-  PENDING: "drv.docs.reg.pending",
-  APPROVED: "drv.docs.reg.approved",
-  REJECTED: "drv.docs.reg.rejected",
-  SUSPENDED: "drv.docs.reg.suspended",
-};
-
 const REQUIRED_TYPES = DRIVER_DOC_TYPES.filter((t) => !t.optional);
 
 // Cap waktu unggah selalu WIB, apa pun zona perangkat driver.
@@ -168,6 +167,10 @@ export default function DriverDokumen() {
   const [files, setFiles] = useState({}); // type -> File
   const [latest, setLatest] = useState({}); // type -> dokumen terbaru dari server
   const [driverStatus, setDriverStatus] = useState("");
+  // Alasan admin REJECTED/SUSPENDED (migrasi 051) + nama untuk
+  // mailto banding CS; kosong bila tidak diisi admin.
+  const [driverStatusReason, setDriverStatusReason] = useState("");
+  const [driverName, setDriverName] = useState("");
   const [vehicleType, setVehicleType] = useState("");
   const [driverCode, setDriverCode] = useState(""); // TL-xxxx tampil
   const [loaded, setLoaded] = useState(false);
@@ -182,6 +185,9 @@ export default function DriverDokumen() {
     if (r.ok) {
       setLatest(r.data?.latest_by_type || {});
       setDriverStatus(r.data?.driver_status || "");
+      setDriverStatusReason(r.data?.driver_status_reason || "");
+      if (r.data?.driver_code) setDriverCode(r.data.driver_code);
+      if (r.data?.driver_name) setDriverName(r.data.driver_name);
       // Bila API kelak mengirim vehicle_type di sini, pakai itu.
       if (r.data?.vehicle_type) setVehicleType(String(r.data.vehicle_type).toUpperCase());
       setLoaded(true);
@@ -198,6 +204,8 @@ export default function DriverDokumen() {
       const d = r.data?.driver || r.data || {};
       if (d.vehicle_type) setVehicleType(String(d.vehicle_type).toUpperCase());
       if (d.driver_code) setDriverCode(d.driver_code);
+      if (d.name) setDriverName(d.name);
+      if (d.status_reason) setDriverStatusReason(d.status_reason);
     }
   }, []);
 
@@ -262,6 +270,16 @@ export default function DriverDokumen() {
     const file = files[typeId];
     if (!file) {
       setMsgFor(typeId, "err", td("drv.docs.noFile"));
+      return;
+    }
+    // Driver APPROVED unggah ulang dokumen wajib: status turun
+    // menunggu verifikasi + offline selama ditinjau — konfirmasi
+    // dulu, jangan langsung unggah (poin 5). Batal = file tetap
+    // terpilih, tidak ada yang terkirim.
+    if (
+      needsApprovedReuploadConfirm({ driverStatus, optional: t.optional }) &&
+      !window.confirm(td("drv.docs.reuploadApprovedConfirm", { type: label }))
+    ) {
       return;
     }
     setSending(typeId);
@@ -386,9 +404,34 @@ export default function DriverDokumen() {
       {driverStatus && (
         <p className="drv2-docs-status">
           {td("drv.docs.regStatus")}{" "}
-          <strong>{td(REG_STATUS_LABEL_KEY[driverStatus] || "drv.docs.reg.unknown")}</strong>
+          <strong>{td(driverStatusLabelKey(driverStatus))}</strong>
           {regSuffix}
         </p>
+      )}
+      {isDriverAppealStatus(driverStatus) && (
+        <div className="drv2-docs-status">
+          {driverStatusReason && (
+            <p className="drv2-doc-reject" style={{ marginTop: 0 }}>
+              {td("drv.status.reason", { reason: driverStatusReason })}
+            </p>
+          )}
+          <p style={{ margin: driverStatusReason ? "8px 0 0" : 0 }}>{td("drv.status.appealNote")}</p>
+          <p style={{ margin: "10px 0 0" }}>
+            <a
+              className="btn drv2-doc-signin"
+              href={buildDriverAppealMailto({
+                subject: td("drv.status.appealSubject", { id: driverCode || driver.driver_code || "—" }),
+                body: td("drv.status.appealBody", {
+                  id: driverCode || driver.driver_code || "—",
+                  name: driverName || driver.name || "—",
+                  status: td(driverStatusLabelKey(driverStatus)),
+                }),
+              })}
+            >
+              {td("drv.status.appealButton")}
+            </a>
+          </p>
+        </div>
       )}
       {loaded && (
         <div className="drv2-doc-progress">

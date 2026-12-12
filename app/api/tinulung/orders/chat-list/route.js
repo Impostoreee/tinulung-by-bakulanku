@@ -13,13 +13,14 @@
 // supaya urutan stabil antar halaman (tidak ada duplikat walau waktu
 // pesan terakhir sama persis).
 //
-// RETENSI 24 JAM (Andrea 11 Des 2026): percakapan order COMPLETED
-// yang sudah lewat 24 jam sejak selesai hilang dari daftar ini (nama
-// driver tidak terlihat lagi) dan baris pesannya dihapus permanen
-// secara malas saat daftar dibaca — sama seperti sisi driver, karena
-// baris yang terhapus hilang untuk kedua pihak. Sebelum terhapus,
-// item order COMPLETED membawa completed_at + chat_delete_at (ISO);
-// order aktif/batal: keduanya null.
+// RETENSI 24 JAM (Andrea 11 Des 2026; order batal ikut sejak paket
+// bug sedang poin 6, 12 Des 2026): percakapan order COMPLETED/
+// CANCELLED yang sudah lewat 24 jam sejak selesai/batal hilang dari
+// daftar ini (nama driver tidak terlihat lagi) dan baris pesannya
+// dihapus permanen secara malas saat daftar dibaca — sama seperti
+// sisi driver, karena baris yang terhapus hilang untuk kedua pihak.
+// Sebelum terhapus, item order berakhir membawa completed_at/
+// cancelled_at + chat_delete_at (ISO); order aktif: semuanya null.
 import {
   ok,
   pagination,
@@ -32,7 +33,7 @@ import { query } from "../../../../lib/tinulung-db.js";
 import {
   chatRetentionState,
   purgeExpiredChats,
-  ORDER_COMPLETED_AT_SQL,
+  ORDER_CHAT_ENDED_AT_SQL,
   ORDER_CHAT_EXPIRED_SQL,
 } from "../../../../lib/tinulung-chat-retention.js";
 
@@ -58,8 +59,7 @@ export async function GET(request) {
     const { rows } = await query(
       `SELECT o.id AS order_id, o.service_type, o.variant, o.status,
               d.name AS driver_name,
-              CASE WHEN o.status = 'COMPLETED'
-                   THEN ${ORDER_COMPLETED_AT_SQL} END AS completed_at,
+              ${ORDER_CHAT_ENDED_AT_SQL} AS ended_at,
               m.message AS last_message, m.created_at AS last_message_at,
               m.sender_role AS last_sender_role,
               m.attachment_type AS last_attachment_type,
@@ -86,7 +86,7 @@ export async function GET(request) {
       conversations: rows.map((r) => {
         const retention = chatRetentionState({
           status: r.status,
-          completedAt: r.completed_at,
+          endedAt: r.ended_at,
           now,
         });
         return {
@@ -96,6 +96,7 @@ export async function GET(request) {
           status: r.status,
           driver_name: r.driver_name,
           completed_at: retention.completed_at,
+          cancelled_at: retention.cancelled_at,
           chat_delete_at: retention.chat_delete_at,
           last_message: r.last_message ?? "",
           last_message_at: r.last_message_at,

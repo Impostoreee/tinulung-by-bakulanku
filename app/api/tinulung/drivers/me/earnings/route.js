@@ -33,11 +33,23 @@
 // — hanya hak driver sendiri. Endpoint ini HANYA untuk driver.
 //
 // Field lama dipertahankan: series { day[7], week[4], month[6] },
-// recent_orders (maks 20 COMPLETED, completed_at dari state logs
-// fallback updated_at), stats, rating_avg/count, payout_min,
+// recent_orders (COMPLETED, completed_at dari state logs fallback
+// updated_at), stats, rating_avg/count, payout_min,
 // bonus/promo/bonus_entries/account_balance. Jam online TIDAK
 // disertakan: tidak tercatat di mana pun — mengarangnya tidak jujur.
-import { ok, pagination, pageMeta, serializeLedgerEntry, orderAppFee, driverPayoutReserve, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
+//
+// PAGINATION RIWAYAT (paket bug sedang poin 7, 12 Des 2026): riwayat
+// tidak lagi mentok 20. Tiap daftar menerima offset/limit berawalan
+// namanya — ?orders_offset=&orders_limit= (recent_orders),
+// ?entries_offset=&entries_limit= (mutasi Saldo; tanpa awalan,
+// page/limit lama tetap berlaku untuk entries),
+// ?bonus_offset=&bonus_limit= (mutasi Saldo bonus) — bawaan 20,
+// maks 100 (offsetLimit). Respons membawa meta jujur per daftar:
+// recent_orders_pagination / entries_pagination /
+// bonus_entries_pagination { offset, limit, total, returned,
+// has_more, next_offset } supaya UI hanya menampilkan tombol Muat
+// lagi bila memang masih ada. Urutan stabil: waktu DESC + id DESC.
+import { ok, pagination, pageMeta, offsetLimit, offsetPageMeta, serializeLedgerEntry, orderAppFee, driverPayoutReserve, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { requireDriver } from "../../../../../lib/tinulung-auth.js";
@@ -90,8 +102,16 @@ export async function GET(request) {
   const account = `DRIVER_PAYABLE:${driverId}`;
   const params = new URL(request.url).searchParams;
   const { page, limit, offset } = pagination(params);
+  // Jendela tiap daftar riwayat (poin 7). entries: awalan entries_
+  // didahulukan; tanpa itu page/limit lama yang berlaku (kompat).
+  const entriesWindow =
+    params.has("entries_offset") || params.has("entries_limit")
+      ? offsetLimit(params, { defaultLimit: 20, prefix: "entries" })
+      : { offset, limit };
+  const ordersWindow = offsetLimit(params, { defaultLimit: 20, prefix: "orders" });
+  const bonusWindow = offsetLimit(params, { defaultLimit: 20, prefix: "bonus" });
   try {
-    const [summary, recent, totalRes, daily, cashOrders, recentOrders, orderStats, driverRow, payoutReserveInfo] =
+    const [summary, recent, totalRes, daily, cashOrders, recentOrders, recentOrdersTotalRes, orderStats, driverRow, payoutReserveInfo] =
       await Promise.all([
         query(
           `SELECT
@@ -109,9 +129,9 @@ export async function GET(request) {
         query(
           `SELECT * FROM tinulung_ledger_entries
             WHERE account = $1
-            ORDER BY created_at DESC
+            ORDER BY created_at DESC, id DESC
             LIMIT $2 OFFSET $3`,
-          [account, limit, offset],
+          [account, entriesWindow.limit, entriesWindow.offset],
         ),
         query(
           "SELECT COUNT(*)::int AS total FROM tinulung_ledger_entries WHERE account = $1",
@@ -161,8 +181,13 @@ export async function GET(request) {
              FROM tinulung_orders o
             WHERE o.driver_id = $1 AND o.status = 'COMPLETED'
             ORDER BY completed_at DESC, o.id DESC
-            LIMIT 20`,
-          [driverId, account],
+            LIMIT $3 OFFSET $4`,
+          [driverId, account, ordersWindow.limit, ordersWindow.offset],
+        ),
+        query(
+          `SELECT COUNT(*)::int AS total FROM tinulung_orders o
+            WHERE o.driver_id = $1 AND o.status = 'COMPLETED'`,
+          [driverId],
         ),
         query(
           `SELECT
@@ -224,7 +249,7 @@ export async function GET(request) {
     const statsRow = orderStats.rows[0] ?? {};
     const ratingRow = driverRow.rows[0] ?? {};
     const userId = auth.driver.user_id ?? auth.user?.id ?? null;
-    const [bonusRes, promoRes, bonusEntriesRes, accountRes] = await Promise.all([
+    const [bonusRes, promoRes, bonusEntriesRes, bonusTotalRes, accountRes] = await Promise.all([
       query(
         "SELECT COALESCE(SUM(credit - debit), 0)::bigint AS balance FROM tinulung_ledger_entries WHERE account = $1",
         [driverBonusAccount(driverId)],
@@ -236,8 +261,12 @@ export async function GET(request) {
       query(
         `SELECT * FROM tinulung_ledger_entries
           WHERE account = $1
-          ORDER BY created_at DESC
-          LIMIT 20`,
+          ORDER BY created_at DESC, id DESC
+          LIMIT $2 OFFSET $3`,
+        [driverBonusAccount(driverId), bonusWindow.limit, bonusWindow.offset],
+      ),
+      query(
+        "SELECT COUNT(*)::int AS total FROM tinulung_ledger_entries WHERE account = $1",
         [driverBonusAccount(driverId)],
       ),
       userId
@@ -264,6 +293,12 @@ export async function GET(request) {
         amount: promoReceived ? Number(promoRes.rows[0].credit) || 0 : 0,
       },
       bonus_entries: bonusEntriesRes.rows.map(serializeLedgerEntry),
+      bonus_entries_pagination: offsetPageMeta(
+        bonusWindow.offset,
+        bonusWindow.limit,
+        bonusTotalRes.rows[0]?.total ?? 0,
+        bonusEntriesRes.rows.length,
+      ),
       account_balance: userId
         ? Number(accountRes.rows[0]?.balance ?? 0)
         : null,
@@ -303,7 +338,19 @@ export async function GET(request) {
       rating_avg:
         ratingRow.rating_avg == null ? null : Number(ratingRow.rating_avg),
       rating_count: Number(ratingRow.rating_count ?? 0),
+      recent_orders_pagination: offsetPageMeta(
+        ordersWindow.offset,
+        ordersWindow.limit,
+        recentOrdersTotalRes.rows[0]?.total ?? 0,
+        recentOrders.rows.length,
+      ),
       entries: recent.rows.map(serializeLedgerEntry),
+      entries_pagination: offsetPageMeta(
+        entriesWindow.offset,
+        entriesWindow.limit,
+        totalRes.rows[0]?.total ?? 0,
+        recent.rows.length,
+      ),
       pagination: pageMeta(page, limit, totalRes.rows[0]?.total ?? 0),
     });
   } catch (err) {

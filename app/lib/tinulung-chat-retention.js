@@ -4,14 +4,17 @@
 // ATURAN: pesan chat satu order terhapus PERMANEN 24 jam setelah order
 // COMPLETED — termasuk lampirannya dan kartu percakapannya hilang dari
 // daftar Pesan (driver maupun customer; nama lawan bicara tidak
-// terlihat lagi). Order aktif / CANCELLED tidak diubah perilakunya.
+// terlihat lagi). Sejak paket bug sedang T Driver poin 6 (12 Des
+// 2026) order CANCELLED diperlakukan SAMA: 24 jam sesudah batal,
+// pesan + lampiran + kartu percakapan kedua pihak terhapus. Order
+// aktif tidak diubah perilakunya.
 //
-// TANPA MIGRASI: waktu selesai diambil dari tinulung_order_state_logs
-// (baris to_status='COMPLETED' paling awal — trigger DB dan
-// writeStateLog aplikasi sama-sama menulis baris, jadi MIN(created_at)
-// adalah momen transisi sebenarnya). Bila log tidak ada (order lama),
-// fallback updated_at order. tinulung_orders memang tidak punya kolom
-// completed_at.
+// TANPA MIGRASI: waktu selesai/batal diambil dari
+// tinulung_order_state_logs (baris to_status='COMPLETED'/'CANCELLED'
+// paling awal — trigger DB dan writeStateLog aplikasi sama-sama
+// menulis baris, jadi MIN(created_at) adalah momen transisi
+// sebenarnya). Bila log tidak ada (order lama), fallback updated_at
+// order. tinulung_orders memang tidak punya kolom completed_at.
 //
 // PENEGAKAN MALAS (lazy): tidak ada cron baru. Setiap jalur baca chat
 // (daftar Pesan driver, daftar chat customer, GET chat order, polling
@@ -39,43 +42,56 @@ function toTime(value) {
   return Number.isFinite(t) ? t : null;
 }
 
-// Batas hapus (epoch ms) dari waktu selesai; null bila waktu selesai
-// tidak diketahui / tidak valid.
-export function chatDeleteAtMs(completedAt) {
-  const t = toTime(completedAt);
+// Status akhir order yang chat-nya ikut retensi 24 jam.
+export const CHAT_RETENTION_STATUSES = ["COMPLETED", "CANCELLED"];
+
+export function isChatRetentionStatus(status) {
+  return CHAT_RETENTION_STATUSES.includes(status);
+}
+
+// Batas hapus (epoch ms) dari waktu berakhir (selesai/batal); null
+// bila waktu itu tidak diketahui / tidak valid.
+export function chatDeleteAtMs(endedAt) {
+  const t = toTime(endedAt);
   return t == null ? null : t + CHAT_RETENTION_MS;
 }
 
 // Keadaan retensi chat satu order.
 //   status       : status order saat ini
-//   completedAt  : waktu COMPLETED (Date/ISO) atau null
+//   endedAt      : waktu order berakhir (COMPLETED/CANCELLED, Date/ISO)
+//   completedAt  : alias lama endedAt khusus COMPLETED (kompat)
+//   cancelledAt  : alias endedAt khusus CANCELLED
 //   now          : waktu sekarang (Date/ISO/epoch), default sekarang
 // Hasil:
 //   completed_at   ISO waktu selesai (hanya order COMPLETED; selain itu null)
-//   chat_delete_at ISO batas hapus (hanya order COMPLETED; selain itu null)
+//   cancelled_at   ISO waktu batal (hanya order CANCELLED; selain itu null)
+//   chat_delete_at ISO batas hapus (COMPLETED/CANCELLED; selain itu null)
 //   chat_deleted   true bila batas 24 jam sudah lewat (pas di batas =
-//                  sudah terhapus: "24 jam setelah selesai")
+//                  sudah terhapus: "24 jam setelah selesai/batal")
 //   remaining_ms   sisa waktu sebelum terhapus (0 bila sudah lewat;
-//                  null bila tidak berlaku, mis. order aktif/batal)
-// Order COMPLETED tanpa waktu selesai yang valid: completed_at /
-// chat_delete_at null dan chat_deleted false — jangan menghapus
-// berdasarkan tebakan; pemanggil wajib menyediakan fallback
-// updated_at order (lihat resolveCompletedAt).
-export function chatRetentionState({ status, completedAt = null, now = new Date() } = {}) {
+//                  null bila tidak berlaku, mis. order aktif)
+// Order berakhir tanpa waktu berakhir yang valid: semua null dan
+// chat_deleted false — jangan menghapus berdasarkan tebakan;
+// pemanggil wajib menyediakan fallback updated_at order (lihat
+// resolveChatEndedAt).
+export function chatRetentionState({ status, endedAt = null, completedAt = null, cancelledAt = null, now = new Date() } = {}) {
   const inactive = {
     completed_at: null,
+    cancelled_at: null,
     chat_delete_at: null,
     chat_deleted: false,
     remaining_ms: null,
   };
-  if (status !== "COMPLETED") return inactive;
-  const completedMs = toTime(completedAt);
-  if (completedMs == null) return inactive;
-  const deleteMs = completedMs + CHAT_RETENTION_MS;
+  if (!isChatRetentionStatus(status)) return inactive;
+  const endedMs = toTime(endedAt ?? (status === "COMPLETED" ? completedAt : cancelledAt));
+  if (endedMs == null) return inactive;
+  const deleteMs = endedMs + CHAT_RETENTION_MS;
   const nowMs = toTime(now) ?? Date.now();
   const deleted = nowMs >= deleteMs;
+  const endedIso = new Date(endedMs).toISOString();
   return {
-    completed_at: new Date(completedMs).toISOString(),
+    completed_at: status === "COMPLETED" ? endedIso : null,
+    cancelled_at: status === "CANCELLED" ? endedIso : null,
     chat_delete_at: new Date(deleteMs).toISOString(),
     chat_deleted: deleted,
     remaining_ms: deleted ? 0 : deleteMs - nowMs,
@@ -104,24 +120,47 @@ export const ORDER_COMPLETED_AT_SQL = `COALESCE(
   o.updated_at
 )`;
 
-// Fragmen SQL: chat order beralias `o` sudah melewati batas 24 jam
-// (hanya order COMPLETED; order batal/aktif tidak pernah cocok).
-export const ORDER_CHAT_EXPIRED_SQL = `(
-  o.status = 'COMPLETED'
-  AND ${ORDER_COMPLETED_AT_SQL} <= now() - interval '24 hours'
+// Fragmen SQL waktu batal untuk order beralias `o`: pola yang sama —
+// baris log CANCELLED paling awal, fallback updated_at order.
+export const ORDER_CANCELLED_AT_SQL = `COALESCE(
+  (SELECT MIN(l.created_at) FROM tinulung_order_state_logs l
+    WHERE l.order_id = o.id AND l.to_status = 'CANCELLED'),
+  o.updated_at
 )`;
 
-// Waktu selesai satu order dari state logs, fallback updated_at yang
-// diberikan pemanggil (baris order yang sudah dibaca). Mengembalikan
-// Date/ISO apa adanya dari DB, atau fallback, atau null.
-export async function resolveCompletedAt(queryFn, orderId, fallbackUpdatedAt = null) {
+// Fragmen SQL waktu berakhir (selesai/batal) order beralias `o`;
+// NULL untuk order aktif.
+export const ORDER_CHAT_ENDED_AT_SQL = `CASE
+  WHEN o.status = 'COMPLETED' THEN ${ORDER_COMPLETED_AT_SQL}
+  WHEN o.status = 'CANCELLED' THEN ${ORDER_CANCELLED_AT_SQL}
+END`;
+
+// Fragmen SQL: chat order beralias `o` sudah melewati batas 24 jam
+// (order COMPLETED maupun CANCELLED; order aktif tidak pernah cocok).
+export const ORDER_CHAT_EXPIRED_SQL = `(
+  o.status IN ('COMPLETED', 'CANCELLED')
+  AND ${ORDER_CHAT_ENDED_AT_SQL} <= now() - interval '24 hours'
+)`;
+
+// Waktu berakhir satu order dari state logs (to_status mengikuti
+// status akhir order), fallback updated_at yang diberikan pemanggil
+// (baris order yang sudah dibaca). Status bukan COMPLETED/CANCELLED
+// -> null tanpa query. Mengembalikan Date/ISO apa adanya dari DB,
+// atau fallback, atau null.
+export async function resolveChatEndedAt(queryFn, orderId, status, fallbackUpdatedAt = null) {
+  if (!isChatRetentionStatus(status)) return null;
   const { rows } = await queryFn(
-    `SELECT MIN(created_at) AS completed_at
+    `SELECT MIN(created_at) AS ended_at
        FROM tinulung_order_state_logs
-      WHERE order_id = $1 AND to_status = 'COMPLETED'`,
-    [orderId],
+      WHERE order_id = $1 AND to_status = $2`,
+    [orderId, status],
   );
-  return rows[0]?.completed_at ?? fallbackUpdatedAt ?? null;
+  return rows[0]?.ended_at ?? fallbackUpdatedAt ?? null;
+}
+
+// Kompat pemanggil lama: waktu selesai order COMPLETED.
+export async function resolveCompletedAt(queryFn, orderId, fallbackUpdatedAt = null) {
+  return resolveChatEndedAt(queryFn, orderId, "COMPLETED", fallbackUpdatedAt);
 }
 
 // Hapus permanen seluruh chat satu order: file lampiran (bytea),
@@ -162,7 +201,8 @@ export async function purgeOrderChat(queryFn, orderId) {
   return counts;
 }
 
-// Penegakan malas untuk daftar percakapan: cari order COMPLETED milik
+// Penegakan malas untuk daftar percakapan: cari order COMPLETED/
+// CANCELLED milik
 // driver/customer ini yang chat-nya sudah lewat 24 jam DAN masih punya
 // baris pesan, lalu hapus permanen. Dibatasi per panggilan supaya
 // daftar Pesan tidak menanggung penghapusan massal sekaligus; sisa
@@ -183,7 +223,7 @@ export async function purgeExpiredChats(queryFn, { driverId = null, customerId =
         AND EXISTS (
           SELECT 1 FROM tinulung_chat_messages m WHERE m.order_id = o.id
         )
-      ORDER BY ${ORDER_COMPLETED_AT_SQL} ASC
+      ORDER BY ${ORDER_CHAT_ENDED_AT_SQL} ASC
       LIMIT $2`,
     [ownerId, limit],
   );

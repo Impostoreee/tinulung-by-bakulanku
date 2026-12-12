@@ -5,9 +5,10 @@
 // langsung dengan Content-Type aslinya. Gambar dikirim inline (tampil
 // sebagai thumbnail di bubble chat); dokumen dikirim sebagai attachment
 // (unduh).
-// RETENSI 24 JAM (Andrea 11 Des 2026): lampiran ikut terhapus permanen
-// 24 jam setelah order COMPLETED — lewat batas, jalur ini memicu
-// penghapusan malas dan menjawab 404 seperti file tidak ada.
+// RETENSI 24 JAM (Andrea 11 Des 2026; order batal ikut sejak paket
+// bug sedang poin 6): lampiran ikut terhapus permanen 24 jam
+// setelah order COMPLETED/CANCELLED — lewat batas, jalur ini
+// memicu penghapusan malas dan menjawab 404 seperti file tidak ada.
 import { fail, dbErrorResponse } from "../../../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../../../lib/i18n/server-errors";
@@ -19,7 +20,8 @@ import {
 } from "../../../../../../../lib/tinulung-doc-storage.js";
 import {
   chatRetentionState,
-  resolveCompletedAt,
+  isChatRetentionStatus,
+  resolveChatEndedAt,
   purgeOrderChat,
 } from "../../../../../../../lib/tinulung-chat-retention.js";
 
@@ -42,9 +44,9 @@ export async function GET(request, context) {
     if (!allowed) {
       return fail(serverErr(lang, "srv.order.forbidden_view"), 403, "FORBIDDEN");
     }
-    if (order.status === "COMPLETED") {
-      const completedAt = await resolveCompletedAt(query, id, order.updated_at);
-      const retention = chatRetentionState({ status: order.status, completedAt });
+    if (isChatRetentionStatus(order.status)) {
+      const endedAt = await resolveChatEndedAt(query, id, order.status, order.updated_at);
+      const retention = chatRetentionState({ status: order.status, endedAt });
       if (retention.chat_deleted) {
         await purgeOrderChat(query, id).catch((err) =>
           console.error("[tinulung] gagal menghapus chat kedaluwarsa order", id, err.message),

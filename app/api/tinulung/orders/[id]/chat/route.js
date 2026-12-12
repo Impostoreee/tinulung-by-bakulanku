@@ -6,13 +6,15 @@
 // chat_closed: true), karena daftar Pesan driver menautkan riwayat.
 // Pesan yang dibaca penerima ditandai is_read = true saat GET.
 //
-// RETENSI 24 JAM (Andrea 11 Des 2026): 24 jam setelah order COMPLETED
-// seluruh pesan + lampiran order itu dihapus permanen. GET yang
-// melewati batas memicu penghapusan malas itu lalu mengembalikan
-// riwayat kosong + chat_deleted: true (berlaku driver & customer).
-// Sebelum terhapus, respons order COMPLETED membawa completed_at +
-// chat_delete_at (ISO) untuk penanda sisa waktu di UI; order
-// aktif/batal: keduanya null, chat_deleted false.
+// RETENSI 24 JAM (Andrea 11 Des 2026; order batal ikut sejak paket
+// bug sedang poin 6, 12 Des 2026): 24 jam setelah order COMPLETED
+// atau CANCELLED seluruh pesan + lampiran order itu dihapus
+// permanen. GET yang melewati batas memicu penghapusan malas itu
+// lalu mengembalikan riwayat kosong + chat_deleted: true (berlaku
+// driver & customer). Sebelum terhapus, respons order berakhir
+// membawa completed_at/cancelled_at + chat_delete_at (ISO) untuk
+// penanda sisa waktu di UI; order aktif: semuanya null,
+// chat_deleted false.
 //
 // LAMPIRAN (migrasi 020): POST menerima JSON (teks saja, seperti dulu)
 // atau multipart/form-data (teks + file, atau file saja). Jenis file:
@@ -56,7 +58,8 @@ import {
 import { moderateChatMessage } from "../../../../../lib/tinulung-chat-moderation.js";
 import {
   chatRetentionState,
-  resolveCompletedAt,
+  isChatRetentionStatus,
+  resolveChatEndedAt,
   purgeOrderChat,
 } from "../../../../../lib/tinulung-chat-retention.js";
 
@@ -108,14 +111,14 @@ export async function GET(request, context) {
     if (authz.error) return authz.error;
     const { order, sender } = authz;
     const chatClosed = !CHAT_ACTIVE_STATUSES.includes(order.status);
-    // Retensi 24 jam: hanya order COMPLETED. Lewat batas -> hapus
-    // permanen sekarang (pesan + lampiran + event chat) dan kembalikan
-    // riwayat kosong; respons kosong tetap dikembalikan walau
-    // penghapusan fisik gagal (privasi tidak menunggu DB).
+    // Retensi 24 jam: order COMPLETED maupun CANCELLED. Lewat batas
+    // -> hapus permanen sekarang (pesan + lampiran + event chat) dan
+    // kembalikan riwayat kosong; respons kosong tetap dikembalikan
+    // walau penghapusan fisik gagal (privasi tidak menunggu DB).
     let retention = chatRetentionState({ status: order.status });
-    if (order.status === "COMPLETED") {
-      const completedAt = await resolveCompletedAt(query, id, order.updated_at);
-      retention = chatRetentionState({ status: order.status, completedAt });
+    if (isChatRetentionStatus(order.status)) {
+      const endedAt = await resolveChatEndedAt(query, id, order.status, order.updated_at);
+      retention = chatRetentionState({ status: order.status, endedAt });
       if (retention.chat_deleted) {
         await purgeOrderChat(query, id).catch((err) =>
           console.error("[tinulung] gagal menghapus chat kedaluwarsa order", id, err.message),
@@ -125,6 +128,7 @@ export async function GET(request, context) {
           chat_closed: true,
           chat_deleted: true,
           completed_at: retention.completed_at,
+          cancelled_at: retention.cancelled_at,
           chat_delete_at: retention.chat_delete_at,
           realtime: realtimeEnabled() ? "pusher" : "polling",
           realtime_note: realtimeEnabled()
@@ -193,6 +197,7 @@ export async function GET(request, context) {
       chat_closed: chatClosed,
       chat_deleted: false,
       completed_at: retention.completed_at,
+      cancelled_at: retention.cancelled_at,
       chat_delete_at: retention.chat_delete_at,
       realtime: realtimeEnabled() ? "pusher" : "polling",
       realtime_note: realtimeEnabled()

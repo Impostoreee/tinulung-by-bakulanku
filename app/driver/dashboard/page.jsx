@@ -19,6 +19,17 @@ import PayoutSection from "./PayoutSection";
 import WalletSection, { TopUpPanel } from "./WalletSection";
 import TomTomMap from "../../components/TomTomMap";
 import { readPosition } from "../../lib/tinulung-geolocation";
+import {
+  driverStatusLabelKey,
+  isDriverAppealStatus,
+  buildDriverAppealMailto,
+} from "../../lib/tinulung-driver-status";
+import {
+  mergeHistoryByKey,
+  offsetHistoryHasMore,
+  pageHistoryHasMore,
+  ledgerEntryLabelKey,
+} from "../../lib/tinulung-driver-history";
 import QRCode from "qrcode";
 
 // Sudut arah (bearing) dari dua titik GPS, derajat 0–359,9 (0 = utara).
@@ -172,7 +183,26 @@ function ratingText(value, lang) {
   return lang === "en" ? s : s.replace(".", ",");
 }
 
-function EarningsPanel({ earnings, earningsError, trips, td, lang, onBack, onNotify, onRefresh, focusTopUp = 0, driverStatus = null }) {
+// Tombol Muat lagi riwayat (poin 7): hanya dirender pemanggil bila
+// meta server bilang masih ada data; gagal muat tampil jujur dan
+// tombol tetap ada untuk coba lagi.
+function HistoryLoadMore({ busy, error, td, onClick }) {
+  return (
+    <>
+      <button
+        type="button"
+        className="drv2-btn-ghost drv2-btn-block"
+        disabled={busy}
+        onClick={onClick}
+      >
+        {busy ? td("drv.earn.loadingMore") : td("drv.earn.loadMore")}
+      </button>
+      {error && <p className="drv2-earn-empty" role="alert">{td("drv.earn.loadMoreFailed")}</p>}
+    </>
+  );
+}
+
+function EarningsPanel({ earnings, earningsError, trips, tripsMeta = null, onLoadMoreTrips = null, tripsLoadingMore = false, tripsLoadMoreError = false, td, lang, onBack, onNotify, onRefresh, focusTopUp = 0, driverStatus = null }) {
   // Sub-layar Pendapatan pola pratinjau final: "main" | "topup" |
   // "payout" — Top up Saldo dan Tarik saldo panel tersendiri
   // berpana kembali, bukan seksi inline.
@@ -182,6 +212,54 @@ function EarningsPanel({ earnings, earningsError, trips, td, lang, onBack, onNot
     if (focusTopUp) setSubView("topup");
   }, [focusTopUp]);
   const [mode, setMode] = useState("week"); // "day" | "week" | "month"
+  // Riwayat Pendapatan tidak mentok 20 (poin 7): daftar + meta
+  // offset dari earnings; Muat lagi mengambil jendela berikutnya
+  // dari server dan menggabung tanpa duplikat. Earnings baru dari
+  // dashboard (muat ulang) mereset ke halaman pertama.
+  const [history, setHistory] = useState(null);
+  const [loadingMoreKind, setLoadingMoreKind] = useState("");
+  const [loadMoreErrorKind, setLoadMoreErrorKind] = useState("");
+  useEffect(() => {
+    if (!earnings) return;
+    setHistory({
+      orders: Array.isArray(earnings.recent_orders) ? earnings.recent_orders : [],
+      ordersMeta: earnings.recent_orders_pagination || null,
+      entries: Array.isArray(earnings.entries) ? earnings.entries : [],
+      entriesMeta: earnings.entries_pagination || null,
+      bonusEntries: Array.isArray(earnings.bonus_entries) ? earnings.bonus_entries : [],
+      bonusMeta: earnings.bonus_entries_pagination || null,
+    });
+    setLoadMoreErrorKind("");
+  }, [earnings]);
+  const historyOrders = history?.orders ?? (Array.isArray(earnings?.recent_orders) ? earnings.recent_orders : []);
+  const historyEntries = history?.entries ?? (Array.isArray(earnings?.entries) ? earnings.entries : []);
+  const historyBonusEntries = history?.bonusEntries ?? (Array.isArray(earnings?.bonus_entries) ? earnings.bonus_entries : []);
+  async function loadMoreHistory(kind) {
+    const meta =
+      kind === "orders" ? history?.ordersMeta
+      : kind === "entries" ? history?.entriesMeta
+      : history?.bonusMeta;
+    if (!offsetHistoryHasMore(meta) || loadingMoreKind) return;
+    setLoadingMoreKind(kind);
+    setLoadMoreErrorKind("");
+    const r = await apiFetch(
+      `/drivers/me/earnings?${kind}_offset=${meta.next_offset}&${kind}_limit=${meta.limit || 20}`,
+      { headers: driverHeaders() },
+    );
+    setLoadingMoreKind("");
+    if (!r.ok) {
+      setLoadMoreErrorKind(kind);
+      return;
+    }
+    setHistory((prev) => {
+      if (!prev) return prev;
+      if (kind === "orders")
+        return { ...prev, orders: mergeHistoryByKey(prev.orders, r.data?.recent_orders, "order_id"), ordersMeta: r.data?.recent_orders_pagination || null };
+      if (kind === "entries")
+        return { ...prev, entries: mergeHistoryByKey(prev.entries, r.data?.entries, "id"), entriesMeta: r.data?.entries_pagination || null };
+      return { ...prev, bonusEntries: mergeHistoryByKey(prev.bonusEntries, r.data?.bonus_entries, "id"), bonusMeta: r.data?.bonus_entries_pagination || null };
+    });
+  }
   const locale = lang === "en" ? "en-US" : "id-ID";
   const periodLabel = new Intl.DateTimeFormat(locale, {
     timeZone: WIB_TZ, month: "long", year: "numeric",
@@ -195,7 +273,7 @@ function EarningsPanel({ earnings, earningsError, trips, td, lang, onBack, onNot
   const todayKey = wibDateKey(new Date());
   const yesterdayKey = wibDateKey(Date.now() - 24 * 60 * 60 * 1000);
   const recentGroups = [];
-  for (const o of Array.isArray(earnings?.recent_orders) ? earnings.recent_orders : []) {
+  for (const o of historyOrders) {
     const key = o.completed_at ? wibDateKey(o.completed_at) : "";
     let group = recentGroups.find((g) => g.key === key);
     if (!group) {
@@ -218,6 +296,25 @@ function EarningsPanel({ earnings, earningsError, trips, td, lang, onBack, onNot
     }
     group.orders.push(o);
   }
+
+  // Baris mutasi Saldo/Saldo bonus: label jenis (bukan deskripsi
+  // ledger mentah) + tanggal WIB + nominal bertanda.
+  const entryRow = (e) => {
+    const amount = Number(e.amount) || 0;
+    return (
+      <div className="drv2-earn-order" key={e.id}>
+        <span className="drv2-earn-order-main">
+          <span className="drv2-earn-order-title">{td(ledgerEntryLabelKey(e))}</span>
+          <span className="drv2-earn-order-sub">
+            {e.created_at ? `${new Intl.DateTimeFormat(locale, { timeZone: WIB_TZ, day: "numeric", month: "short", year: "numeric" }).format(new Date(e.created_at))} · ${wibTimeLabel(e.created_at)}` : "—"}
+          </span>
+        </span>
+        <span className={`drv2-earn-order-amount${amount < 0 ? " is-negative" : ""}`}>
+          {amount < 0 ? `−${rupiah(-amount)}` : `+${rupiah(amount)}`}
+        </span>
+      </div>
+    );
+  };
 
   const segments = [
     ["day", td("drv.earn.segDay"), td("drv.earn.chartNoteDay")],
@@ -381,6 +478,42 @@ function EarningsPanel({ earnings, earningsError, trips, td, lang, onBack, onNot
                 })}
               </div>
             ))}
+            {offsetHistoryHasMore(history?.ordersMeta) && (
+              <HistoryLoadMore
+                busy={loadingMoreKind === "orders"}
+                error={loadMoreErrorKind === "orders"}
+                td={td}
+                onClick={() => loadMoreHistory("orders")}
+              />
+            )}
+
+            <h3 className="drv2-earn-h3 drv2-earn-recent-title">{td("drv.earn.entriesTitle")}</h3>
+            {historyEntries.length === 0 && <p className="drv2-earn-empty">{td("drv.earn.noEntries")}</p>}
+            {historyEntries.map(entryRow)}
+            {offsetHistoryHasMore(history?.entriesMeta) && (
+              <HistoryLoadMore
+                busy={loadingMoreKind === "entries"}
+                error={loadMoreErrorKind === "entries"}
+                td={td}
+                onClick={() => loadMoreHistory("entries")}
+              />
+            )}
+
+            {(historyBonusEntries.length > 0 || (history?.bonusMeta?.total ?? 0) > 0) && (
+              <>
+                <h3 className="drv2-earn-h3 drv2-earn-recent-title">{td("drv.earn.bonusEntriesTitle")}</h3>
+                {historyBonusEntries.length === 0 && <p className="drv2-earn-empty">{td("drv.earn.noEntries")}</p>}
+                {historyBonusEntries.map(entryRow)}
+                {offsetHistoryHasMore(history?.bonusMeta) && (
+                  <HistoryLoadMore
+                    busy={loadingMoreKind === "bonus"}
+                    error={loadMoreErrorKind === "bonus"}
+                    td={td}
+                    onClick={() => loadMoreHistory("bonus")}
+                  />
+                )}
+              </>
+            )}
           </>
         ) : (
           <>
@@ -404,7 +537,7 @@ function EarningsPanel({ earnings, earningsError, trips, td, lang, onBack, onNot
 
         <h3 className="drv2-earn-h3 drv2-earn-recent-title">{td("drv.dash.tripsTitle")}</h3>
         {trips.length === 0 && <p className="drv2-earn-empty">{td("drv.dash.noTrips")}</p>}
-        {trips.slice(0, 20).map((t) => {
+        {trips.map((t) => {
           const route =
             t.pickup_address && t.destination_address
               ? `${t.pickup_address} → ${t.destination_address}`
@@ -430,6 +563,14 @@ function EarningsPanel({ earnings, earningsError, trips, td, lang, onBack, onNot
             </div>
           );
         })}
+        {pageHistoryHasMore(tripsMeta) && onLoadMoreTrips && (
+          <HistoryLoadMore
+            busy={tripsLoadingMore}
+            error={tripsLoadMoreError}
+            td={td}
+            onClick={onLoadMoreTrips}
+          />
+        )}
       </div>
     </div>
   );
@@ -572,6 +713,13 @@ export default function DriverDashboard() {
   // aktif; respons order biasa tetap termasker.
   const [callInfo, setCallInfo] = useState(null);
   const [trips, setTrips] = useState([]);
+  // Meta halaman riwayat trip COMPLETED (GET /rides/history
+  // ?status=COMPLETED) — tombol Muat lagi hanya bila page <
+  // total_pages (poin 7, tidak mentok 20).
+  const [tripsMeta, setTripsMeta] = useState(null);
+  const [tripsLoadingMore, setTripsLoadingMore] = useState(false);
+  const [tripsLoadMoreError, setTripsLoadMoreError] = useState(false);
+  const tripsLoadingMoreRef = useRef(false);
   const [earnings, setEarnings] = useState(null); // dari GET /drivers/me/earnings (ledger)
   const [earningsError, setEarningsError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -677,6 +825,28 @@ export default function DriverDashboard() {
     ["ASSIGNED", "ARRIVED", "IN_TRIP"].includes((activeOrder.status || "").toUpperCase()),
   );
 
+  // Muat halaman riwayat trip berikutnya (poin 7).
+  const loadMoreTrips = useCallback(async () => {
+    if (tripsLoadingMoreRef.current || !pageHistoryHasMore(tripsMeta)) return;
+    tripsLoadingMoreRef.current = true;
+    setTripsLoadingMore(true);
+    setTripsLoadMoreError(false);
+    const nextPage = Number(tripsMeta.page) + 1;
+    const r = await apiFetch(
+      `/rides/history?status=COMPLETED&page=${nextPage}&limit=${tripsMeta.limit || 20}`,
+      { headers: driverHeaders() },
+    );
+    tripsLoadingMoreRef.current = false;
+    setTripsLoadingMore(false);
+    if (!r.ok) {
+      setTripsLoadMoreError(true);
+      return;
+    }
+    const list = Array.isArray(r.data) ? r.data : r.data?.rides || [];
+    setTrips((prev) => mergeHistoryByKey(prev, list, "id"));
+    setTripsMeta(r.data?.pagination || null);
+  }, [tripsMeta]);
+
   useEffect(() => {
     const s = getDriverSession();
     if (s) setDriver(s);
@@ -685,12 +855,16 @@ export default function DriverDashboard() {
   const loadAll = useCallback(async (id) => {
     setLoading(true);
     const headers = driverHeaders();
-    const [me, loc, rides, earn, docs] = await Promise.all([
+    const [me, loc, rides, earn, docs, completedRides] = await Promise.all([
       apiFetch(`/drivers?id=${encodeURIComponent(id)}`, { headers }),
       apiFetch(`/drivers/${id}/location`, { headers }),
       apiFetch("/rides/history", { headers }),
       apiFetch("/drivers/me/earnings", { headers }),
       apiFetch(`/drivers/${id}/documents`, { headers }),
+      // Riwayat trip khusus COMPLETED berpaginasi (poin 7): halaman
+      // pertama di sini, berikutnya lewat tombol Muat lagi — tidak
+      // lagi terpotong campuran status di 20 baris pertama.
+      apiFetch("/rides/history?status=COMPLETED&page=1&limit=20", { headers }),
     ]);
     setLoading(false);
     if (me.ok || loc.ok || rides.ok || earn.ok) setApiDown(false);
@@ -702,6 +876,8 @@ export default function DriverDashboard() {
       // status) dan sheet Beranda (merk + plat).
       setProfile({
         name: d.name || null,
+        driver_code: d.driver_code || null,
+        status_reason: d.status_reason || null,
         email: d.email || null,
         phone: d.phone || null,
         vehicle_type: d.vehicle_type || null,
@@ -731,7 +907,12 @@ export default function DriverDashboard() {
       const list = Array.isArray(rides.data) ? rides.data : rides.data?.rides || [];
       const active = list.find((o) => ["SEARCHING", "ASSIGNED", "ARRIVED", "IN_TRIP"].includes((o.status || "").toUpperCase()));
       setActiveOrder(active || null);
-      setTrips(list.filter((o) => (o.status || "").toUpperCase() === "COMPLETED"));
+      if (!completedRides.ok) {
+        // Cadangan jujur: yang sudah termuat saja, tanpa tombol
+        // Muat lagi (meta tidak diketahui).
+        setTrips(list.filter((o) => (o.status || "").toUpperCase() === "COMPLETED"));
+        setTripsMeta(null);
+      }
       // Detail order aktif (GET /orders/[id]) membawa foto bukti —
       // daftar riwayat tidak memuatnya. Gabungkan supaya kotak foto
       // di bawah selalu menampilkan status unggahan terbaru.
@@ -742,6 +923,14 @@ export default function DriverDashboard() {
           setActiveOrder((prev) => (prev && prev.id === active.id ? { ...prev, ...full } : prev));
         }
       }
+    }
+    if (completedRides.ok) {
+      const list = Array.isArray(completedRides.data)
+        ? completedRides.data
+        : completedRides.data?.rides || [];
+      setTrips(list);
+      setTripsMeta(completedRides.data?.pagination || null);
+      setTripsLoadMoreError(false);
     }
     // Pendapatan dari ledger DRIVER_PAYABLE (bukan kolom saldo).
     if (earn.ok) {
@@ -766,6 +955,11 @@ export default function DriverDashboard() {
       const latest = docs.data?.latest_by_type || {};
       setDocsLatest(latest);
       setDriverStatus(docs.data?.driver_status || "");
+      // Alasan admin REJECTED/SUSPENDED juga dari respons dokumen
+      // (cadangan bila profil gagal termuat).
+      if (docs.data?.driver_status_reason) {
+        setProfile((prev) => (prev ? { ...prev, status_reason: docs.data.driver_status_reason } : prev));
+      }
       const face = latest.FOTO_WAJAH;
       const nextFace =
         face?.status === "APPROVED" ? face.download_url : null;
@@ -1816,6 +2010,10 @@ export default function DriverDashboard() {
           earnings={earnings}
           earningsError={earningsError}
           trips={trips}
+          tripsMeta={tripsMeta}
+          onLoadMoreTrips={loadMoreTrips}
+          tripsLoadingMore={tripsLoadingMore}
+          tripsLoadMoreError={tripsLoadMoreError}
           td={td}
           lang={lang}
           onBack={() => setTab("beranda")}
@@ -2090,7 +2288,7 @@ export default function DriverDashboard() {
           ) : accountView === "status" ? (
             <>
               <div className="drv-account-row"><span>{td("drv.account.driverIdLabel")}</span><span>{driverCode}</span></div>
-              <div className="drv-account-row"><span>{td("drv.account.regStatus")}</span><span>{td(`drv.docs.reg.${String(driverStatus || profile?.status || "unknown").toLowerCase()}`)}</span></div>
+              <div className="drv-account-row"><span>{td("drv.account.regStatus")}</span><span>{td(driverStatusLabelKey(driverStatus || profile?.status))}</span></div>
               <div className="drv-account-row"><span>{td("drv.account.rating")}</span><span>{profile?.rating_count > 0 && profile?.rating_avg != null ? `★ ${Number(profile.rating_avg).toFixed(1)} · ${td("drv.account.reviews", { n: profile.rating_count })}` : td("drv.account.noRating")}</span></div>
               <div className="drv-account-row"><span>{td("drv.account.vehicle")}</span><span>{[profile?.vehicle_brand, profile?.vehicle_plate].filter(Boolean).join(" · ") || "—"}</span></div>
               <div className="drv-account-row"><span>{td("drv.account.vehicleClass")}</span><span>{profile?.vehicle_type === "MOBIL"
@@ -2100,7 +2298,31 @@ export default function DriverDashboard() {
                   : td("drv.account.classStandard")}</span></div>
               {(driverStatus || profile?.status) === "APPROVED" && <p className="sheet-hint">{td("drv.docs.progressApproved")}</p>}
               {(driverStatus || profile?.status) === "REJECTED" && <p className="sheet-hint">{td("drv.account.statusRejectedNote")}</p>}
+              {(driverStatus || profile?.status) === "SUSPENDED" && <p className="sheet-hint">{td("drv.account.statusSuspendedNote")}</p>}
               {(driverStatus || profile?.status) === "PENDING" && <p className="sheet-hint">{td("drv.account.statusPendingNote")}</p>}
+              {isDriverAppealStatus(driverStatus || profile?.status) && (
+                <>
+                  {profile?.status_reason && (
+                    <p className="sheet-hint">{td("drv.status.reason", { reason: profile.status_reason })}</p>
+                  )}
+                  <p className="sheet-hint">{td("drv.status.appealNote")}</p>
+                  <p style={{ margin: "0 0 12px" }}>
+                    <a
+                      className="btn"
+                      href={buildDriverAppealMailto({
+                        subject: td("drv.status.appealSubject", { id: driverCode }),
+                        body: td("drv.status.appealBody", {
+                          id: driverCode,
+                          name: profile?.name || driver?.name || "—",
+                          status: td(driverStatusLabelKey(driverStatus || profile?.status)),
+                        }),
+                      })}
+                    >
+                      {td("drv.status.appealButton")}
+                    </a>
+                  </p>
+                </>
+              )}
               <p className="drv-account-section">{td("drv.account.docsTitle")}</p>
               {DRIVER_DOC_TYPES.map((t) => {
                 const doc = docsLatest[t.id];
@@ -2110,7 +2332,7 @@ export default function DriverDashboard() {
                   <div className="drv-account-row" key={t.id}>
                     <span>{label}</span>
                     <span className={`drv2-doc-chip ${status === "APPROVED" ? "ok" : status === "PENDING" ? "warn" : status ? "bad" : "blue"}`}>
-                      {status ? td(`drv.docs.status.${String(status).toLowerCase()}`) : td("drv.account.notUploaded")}
+                      {status ? td(["PENDING", "APPROVED", "REJECTED", "EXPIRED"].includes(String(status).toUpperCase()) ? `drv.docs.status.${String(status).toLowerCase()}` : "drv.docs.status.unknown") : td("drv.account.notUploaded")}
                     </span>
                   </div>
                 );

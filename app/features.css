@@ -1695,6 +1695,7 @@ html.drv-locked .drv2-sheet-body { overscroll-behavior: contain; -webkit-overflo
 .drv2-earn-order-sub { font-size: 12px; font-weight: 600; color: var(--drv2-ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .drv2-earn-order-amount { flex: none; font-size: 14px; font-weight: 800; color: #0c7a3e; font-variant-numeric: tabular-nums; }
 .drv2-earn-order-fare { color: var(--drv2-ink); }
+.drv2-earn-order-amount.is-negative { color: #b3262c; }
 .drv2-earn-empty { font-size: 13.5px; font-weight: 600; color: var(--drv2-ink-soft); margin: 0 2px 9px; }
 .drv2-earn-error { margin-top: 18px; }
 /* Tarik saldo (PayoutSection) */
