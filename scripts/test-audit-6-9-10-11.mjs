@@ -66,6 +66,18 @@ function fakeWalletClient() {
         held.push(params[0]);
         return { rows: [], rowCount: 1 };
       }
+      if (s.includes("FROM tinulung_tariff_configurations")) {
+        // Audit kritis 9: komisi dibaca lewat client transaksi yang sama.
+        return {
+          rows: [{
+            service_key: params[0], base_fare: 10000, per_km_rate: 2000,
+            per_minute_rate: 0, tier_threshold_km: 10, per_km_rate_after_tier: 2000,
+            minimum_fare: 10000, platform_commission_percent: 5,
+            surge_multiplier: 1, is_active: true,
+          }],
+          rowCount: 1,
+        };
+      }
       if (s.includes("SUM(credit - debit)")) {
         // Jeda baca: membuka jendela balapan cek-lalu-debit.
         await new Promise((r) => setTimeout(r, 10));
@@ -313,6 +325,18 @@ const fakeClient = {
     }
     if (s.includes("FROM tinulung_driver_payouts")) {
       return { rows: [{ reserve: 0, active_count: 0 }], rowCount: 1 };
+    }
+    if (s.includes("FROM tinulung_tariff_configurations")) {
+      // Audit kritis 9: komisi dibaca lewat client transaksi yang sama.
+      return {
+        rows: [{
+          service_key: params[0], base_fare: 10000, per_km_rate: 2000,
+          per_minute_rate: 0, tier_threshold_km: 10, per_km_rate_after_tier: 2000,
+          minimum_fare: 10000, platform_commission_percent: 5,
+          surge_multiplier: 1, is_active: true,
+        }],
+        rowCount: 1,
+      };
     }
     if (s.includes("SUM(credit - debit)")) {
       const balance = db.ledger
