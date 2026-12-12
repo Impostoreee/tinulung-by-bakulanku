@@ -816,6 +816,30 @@ export async function driverBalanceSnapshot(clientOrQueryFn, driverId) {
   };
 }
 
+// Reserve potongan trip Tunai aktif (audit kritis 14): kewajiban
+// potongan order ASSIGNED/ARRIVED/IN_TRIP mengurangi saldo yang
+// boleh ditarik/dikoreksi admin, supaya driver tidak menarik semua
+// lalu Saldo minus saat trip selesai.
+export async function driverActiveTripReserve(client, driverId) {
+  const q = typeof client === "function" ? client : (t,p)=>client.query(t,p);
+  const { rows } = await q(
+    `SELECT * FROM tinulung_orders
+      WHERE driver_id = $1 AND payment_method = 'Tunai'
+        AND status IN ('ASSIGNED','ARRIVED','IN_TRIP')`,
+    [driverId],
+  );
+  let reserve = 0;
+  for (const order of rows) {
+    const pct = await getCommissionPercent(
+      resolveServiceKey(order.service_type, order.variant),
+      typeof client === "function" ? null : client,
+    );
+    const due = commissionDueForOrder(order, { commissionPct: pct, appFee: orderAppFee(order) });
+    reserve += Math.max(0, due.amount);
+  }
+  return reserve;
+}
+
 // Kunci advisory per driver di dalam transaksi: gerbang accept,
 // potongan Tunai, top up, dan payout PAID tidak balapan mengubah
 // saldo yang sama. Dilepas otomatis saat transaksi berakhir.
@@ -1154,7 +1178,7 @@ export async function settleOrderPayment(client, order) {
   if (hold.rows.length === 0) return { settled: false, reason: "NO_HOLD" };
   const total = Number(order.total_fare) || 0;
   if (total <= 0) return { settled: false, reason: "INVALID_FARE" };
-  const commissionPct = await getCommissionPercent(resolveServiceKey(order.service_type, order.variant));
+  const commissionPct = await getCommissionPercent(resolveServiceKey(order.service_type, order.variant), client);
   const appFee = orderAppFee(order);
   // T-Food: pisahkan uang makanan dari bagian perjalanan. Non-food:
   // splitDriverShare apa adanya (regresi angka dijaga skrip uji).
@@ -1379,6 +1403,7 @@ async function settleCashOrder(client, order) {
   const existing = await readCashCommission(client, order.id);
   const commissionPct = await getCommissionPercent(
     resolveServiceKey(order.service_type, order.variant),
+    client,
   );
   const due = commissionDueForOrder(order, {
     commissionPct,

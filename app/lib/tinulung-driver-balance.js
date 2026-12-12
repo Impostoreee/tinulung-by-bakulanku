@@ -74,6 +74,24 @@ function intRp(value) {
 // supaya modul ini tidak mengimpor helper ber-DB.
 export function commissionDueForOrder(order, { commissionPct, appFee = 0 } = {}) {
   const total = intRp(order?.total_fare);
+  // Snapshot uang final saat order dibuat (audit kritis 13): persen,
+  // bagian driver, dan potongan tidak berubah oleh tarif admin baru.
+  let snap = order?.fare_snapshot ?? null;
+  if (typeof snap === "string") { try { snap = JSON.parse(snap); } catch { snap = null; } }
+  const money = snap?.money;
+  if (money && Number.isFinite(Number(money.commission_due)) && Number.isFinite(Number(money.driver_share))) {
+    return {
+      amount: intRp(money.commission_due),
+      driverShare: intRp(money.driver_share),
+      rideCommission: intRp(money.ride_commission ?? money.commission_due),
+      merchantCommission: intRp(money.merchant_commission),
+      merchantNet: money.merchant_net ?? null,
+      merchantId: money.merchant_id ?? null,
+      appFee: intRp(money.app_fee ?? appFee),
+      isFood: Boolean(money.is_food),
+      commissionPct: Number(money.commission_percent),
+    };
+  }
   const fullFare = orderFullFare(order);
   const merchantMoney = orderMerchantMoney(order);
   if (merchantMoney) {
@@ -105,15 +123,20 @@ export function commissionDueForOrder(order, { commissionPct, appFee = 0 } = {})
       isFood: true,
     };
   }
-  const { driverShare } = splitDriverShare({
+  const { driverShare, platformShare } = splitDriverShare({
     fullFare,
     totalFare: total,
     commissionPct,
   });
+  // Audit kritis 1: voucher ditanggung Tinulung. Potongan = tunai
+  // diterima driver (total_fare) - bagian driver tarif penuh, bisa
+  // negatif (subsidi dikredit ke dompet). Contoh 16.250 voucher
+  // 5.000 jasa 2.000: tunai 13.250, bagian 15.438, potongan -2.188,
+  // bersih driver persis 15.438 = pendapatan tampil.
   return {
-    amount: fullFare - driverShare,
+    amount: platformShare,
     driverShare,
-    rideCommission: fullFare - driverShare,
+    rideCommission: platformShare,
     merchantCommission: 0,
     merchantNet: null,
     merchantId: null,
@@ -195,7 +218,7 @@ export function validatePayoutRequest({ amount, wallet = 0, payoutReserve = 0, h
   const amt = parsed.amount;
   const reserve = payoutReserveAmount(payoutReserve);
   const effectiveWallet = effectiveWalletBalance({ wallet, payoutReserve: reserve });
-  if (hasActiveRequest || reserve > 0) {
+  if (hasActiveRequest) {
     return { ok: false, code: "HAS_ACTIVE_REQUEST", payout_reserve: reserve, effective_wallet: effectiveWallet };
   }
   if (amt > effectiveWallet) {

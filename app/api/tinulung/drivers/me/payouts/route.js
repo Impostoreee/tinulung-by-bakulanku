@@ -39,6 +39,7 @@ import {
   pagination,
   pageMeta,
   driverBalanceSnapshot,
+  driverActiveTripReserve,
   lockDriverBalance,
   dbErrorResponse,
 } from "../../../../../lib/tinulung-helpers.js";
@@ -208,10 +209,11 @@ export async function POST(request) {
         return { notEligible: true, driverStatus };
       }
       const snap = await driverBalanceSnapshot(client, driverId);
+      const tripReserve = await driverActiveTripReserve(client, driverId);
       const decision = validatePayoutRequest({
         amount,
         wallet: snap.wallet,
-        payoutReserve: snap.payout_reserve,
+        payoutReserve: snap.payout_reserve + tripReserve,
         hasActiveRequest: snap.active_payout_count > 0,
       });
       if (!decision.ok) return { decision, snap };

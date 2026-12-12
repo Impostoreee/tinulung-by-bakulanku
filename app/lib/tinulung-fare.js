@@ -61,8 +61,8 @@ export const DRIVER_SHARE_PERCENT = 95;
 // Komisi platform (%) untuk satu layanan, dari tarifnya (DB bila ada
 // barisnya, fallback bila tidak). Dipakai pembagian hasil di
 // settleOrderPayment — jangan hardcode 0.95 lagi.
-export async function getCommissionPercent(serviceKey) {
-  const t = await getTariff(serviceKey);
+export async function getCommissionPercent(serviceKey, client = null) {
+  const t = await getTariff(serviceKey, client);
   const pct = Number(t?.platform_commission_percent ?? COMMISSION_PERCENT);
   return Number.isFinite(pct) && pct >= 0 && pct <= 100 ? pct : COMMISSION_PERCENT;
 }
@@ -447,10 +447,10 @@ export function resolveServiceKey(service_type, variant) {
   return null; // tidak dikenal -> tanpa tarif
 }
 
-export async function getTariff(serviceKey) {
+export async function getTariff(serviceKey, client = null) {
   const derived = DERIVED_TARIFFS[serviceKey];
   if (derived) {
-    const base = await getTariff(derived.of);
+    const base = await getTariff(derived.of, client);
     if (!base) return null;
     return {
       ...base,
@@ -469,7 +469,7 @@ export async function getTariff(serviceKey) {
     };
   }
   try {
-    const { rows } = await query(
+    const { rows } = await (client && typeof client.query === "function" ? client.query.bind(client) : query)(
       `SELECT service_key, base_fare, per_km_rate, per_minute_rate,
               tier_threshold_km, per_km_rate_after_tier,
               minimum_fare, platform_commission_percent, surge_multiplier, is_active
@@ -492,7 +492,10 @@ export async function getTariff(serviceKey) {
         surge_multiplier: 1.0, // surge tidak pernah dipakai
       };
     }
-  } catch {
+  } catch (err) {
+    // Di dalam transaksi uang (client diberikan) kegagalan DB TIDAK
+    // boleh jatuh diam-diam ke komisi fallback (audit kritis 9).
+    if (client && typeof client.query === "function") throw err;
     // DB/tabel/kolom baru belum ada -> fallback konstanta (bukan error).
   }
   // Fallback juga menghormati is_active: layanan nonaktif tetap

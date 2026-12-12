@@ -193,7 +193,7 @@ async function findEligibleDrivers(client, orderId, serviceKey) {
 async function filterByBalanceGate(client, order, serviceKey, eligible) {
   if (eligible.length === 0) return eligible;
   const due = commissionDueForOrder(order, {
-    commissionPct: await getCommissionPercent(serviceKey),
+    commissionPct: await getCommissionPercent(serviceKey, client),
     appFee: orderAppFee(order),
   });
   if (due.amount <= 0) return eligible;

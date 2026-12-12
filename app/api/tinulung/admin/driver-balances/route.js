@@ -27,6 +27,7 @@ import {
   insertLedger,
   lockDriverBalance,
   driverBalanceSnapshot,
+  driverActiveTripReserve,
   dbErrorResponse,
 } from "../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../lib/i18n/server";
@@ -102,6 +103,11 @@ export async function POST(request) {
     typeof body?.note === "string" ? body.note.trim().slice(0, 200) : "";
   const kind =
     typeof body?.kind === "string" ? body.kind.toLowerCase() : "topup";
+  const idempotencyKey =
+    typeof body?.idempotency_key === "string" ? body.idempotency_key.trim() : "";
+  if (!/^[A-Za-z0-9][A-Za-z0-9:_-]{7,127}$/.test(idempotencyKey)) {
+    return fail(serverErr(lang, "srv.admin.topup_duplicate"), 400, "IDEMPOTENCY_KEY_REQUIRED");
+  }
   const isDeduction = kind === "deduction";
   if (!driverId) {
     return fail(
@@ -150,9 +156,23 @@ export async function POST(request) {
       }
       await lockDriverBalance(client, driverId);
       const account = `DRIVER_PAYABLE:${driverId}`;
+      const ledgerKey = `${isDeduction ? "admindeduct" : "admintopup"}:${driverId}:${idempotencyKey}`;
+      const existing = await client.query(
+        "SELECT * FROM tinulung_ledger_entries WHERE idempotency_key = $1 LIMIT 1",
+        [ledgerKey],
+      );
+      if (existing.rows[0]) {
+        const e0 = existing.rows[0];
+        const same = e0.account === account &&
+          (isDeduction ? Number(e0.debit) === amount : Number(e0.credit) === amount);
+        if (!same) { const e = new Error("IDEMPOTENCY_CONFLICT"); e.code = "IDEMPOTENCY_CONFLICT"; throw e; }
+        const snap0 = await driverBalanceSnapshot(client, driverId);
+        return { driver, balance: snap0.wallet, snap: snap0, duplicate: true };
+      }
       if (isDeduction) {
         const snapBefore = await driverBalanceSnapshot(client, driverId);
-        if (snapBefore.effective_wallet < amount) {
+        const tripReserve = await driverActiveTripReserve(client, driverId);
+        if (snapBefore.effective_wallet - tripReserve < amount) {
           const e = new Error("DEDUCTION_INSUFFICIENT");
           e.code = "DEDUCTION_INSUFFICIENT";
           throw e;
@@ -162,7 +182,7 @@ export async function POST(request) {
           ref_type: "DEDUCTION",
           ref_id: driverId,
           debit: amount,
-          idempotency_key: `admindeduct:${driverId}:${randomUUID()}`,
+          idempotency_key: ledgerKey,
           description: `Koreksi saldo oleh admin: ${note}`,
         });
         if (!entry) {
@@ -176,7 +196,7 @@ export async function POST(request) {
           ref_type: "TOPUP",
           ref_id: driverId,
           credit: amount,
-          idempotency_key: `admintopup:${driverId}:${randomUUID()}`,
+          idempotency_key: ledgerKey,
           description: `Top-up manual admin${note ? `: ${note}` : ""}`,
         });
         if (!entry) {

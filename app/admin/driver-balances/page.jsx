@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import AdminShell from "../../components/AdminShell";
 import { useLanguage } from "../../components/LanguageProvider";
 import { apiFetch, formatDateTime, maskPhone } from "../../lib/tinulung-api";
@@ -46,6 +46,7 @@ function BalancesBody({ pin }) {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const adjustKeyRef = useRef(null);
   const [search, setSearch] = useState("");
   const [entriesOpen, setEntriesOpen] = useState({});
   const [entriesByDriver, setEntriesByDriver] = useState({});
@@ -67,6 +68,7 @@ function BalancesBody({ pin }) {
       });
       setEntriesLoading((m) => ({ ...m, [driverId]: false }));
       if (r.ok) {
+      adjustKeyRef.current = null;
         setEntriesByDriver((m) => ({
           ...m,
           [driverId]: Array.isArray(r.data?.entries) ? r.data.entries : [],
@@ -151,6 +153,7 @@ function BalancesBody({ pin }) {
       return;
     setBusy(true);
     setMsg("");
+    if (!adjustKeyRef.current) adjustKeyRef.current = crypto.randomUUID();
     const r = await apiFetch("/admin/driver-balances", {
       method: "POST",
       pin,
@@ -159,6 +162,7 @@ function BalancesBody({ pin }) {
         amount: value,
         note: note.trim() || undefined,
         kind: isDeduction ? "deduction" : "topup",
+        idempotency_key: adjustKeyRef.current,
       },
     });
     setBusy(false);

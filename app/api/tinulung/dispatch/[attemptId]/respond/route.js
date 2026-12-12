@@ -154,7 +154,7 @@ export async function POST(request, context) {
         await lockDriverBalance(client, auth.driver.id);
         const balances = await driverBalanceSnapshot(client, auth.driver.id);
         const due = commissionDueForOrder(order, {
-          commissionPct: await getCommissionPercent(serviceKey),
+          commissionPct: await getCommissionPercent(serviceKey, client),
           appFee: orderAppFee(order),
         });
         const gate = driverBalanceGate({
