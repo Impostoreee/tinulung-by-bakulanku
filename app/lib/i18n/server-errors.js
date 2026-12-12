@@ -538,7 +538,7 @@ export const serverErrorDict = {
     "srv.merchant.jam_operasional_invalid":
       "Jam operasional tidak valid. Isi per hari (1=Senin..7=Minggu) dengan jam buka/tutup format HH:MM, atau kosongkan hari libur.",
     "srv.merchant.tutup_sementara_invalid":
-      "Waktu tutup sementara tidak valid.",
+      "Waktu tutup sementara tidak valid — harus waktu yang akan datang.",
     "srv.merchant.is_open_invalid": "is_open harus true atau false.",
     "srv.merchant.no_changes": "Tidak ada perubahan yang dikirim.",
     // ---- Cabang + peran staf (Batch F Fase 1) ----
@@ -1280,7 +1280,7 @@ export const serverErrorDict = {
     "srv.merchant.jam_operasional_invalid":
       "Opening hours are not valid. Fill each day (1=Monday..7=Sunday) with open/close times in HH:MM format, or leave closed days empty.",
     "srv.merchant.tutup_sementara_invalid":
-      "Temporary closure time is not valid.",
+      "Temporary closure time is not valid — it must be a future time.",
     "srv.merchant.is_open_invalid": "is_open must be true or false.",
     "srv.merchant.no_changes": "No changes were sent.",
     // ---- Branches + staff roles (Batch F Phase 1) ----

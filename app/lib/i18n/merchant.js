@@ -607,6 +607,49 @@ export const merchantDict = {
     "mrc.payout.foodBeforeDiscount": "Total sebelum diskon",
     "mrc.payout.totalBeforeDiscount": "Total sebelum diskon",
     "mrc.payout.totalDiscount": "Total diskon promo warung",
+    // Bug sisa B (12 Des 2026): saklar status efektif, label
+    // pencairan/saldo, jam belum diatur.
+    "mrc.bugB.switchOpen": "Buka",
+    "mrc.bugB.switchClosed": "Tutup",
+    "mrc.bugB.switchEffectiveLabel": "Status warung sekarang: {status}",
+    "mrc.bugB.manualOnButClosed":
+      "Saklar manual menyala, tetapi warung tetap tutup: {reason}",
+    "mrc.bugB.cannotOpenNow": "Warung belum bisa dibuka sekarang: {reason}",
+    "mrc.bugB.switchPrepared":
+      "Saklar dinyalakan, tetapi warung masih tutup: {reason}",
+    "mrc.bugB.tempCancelNeedsManager":
+      "Tutup sementara hanya bisa dibatalkan pemilik atau manajer warung.",
+    "mrc.bugB.todayNet": "Bersih hari ini (termasuk pencairan)",
+    "mrc.bugB.todayNetAmount": "Bersih hari ini (termasuk pencairan): {amount}",
+    "mrc.bugB.todayNetNote":
+      "Angka bersih hari ini bisa negatif pada hari pencairan, karena saldo yang dicairkan ke rekeningmu ikut terhitung keluar hari ini.",
+    "mrc.bugB.kindPayout": "Pencairan ke rekening",
+    "mrc.bugB.payoutReason.READY": "Siap dicairkan pada jadwal pencairan berikutnya.",
+    "mrc.bugB.payoutReason.BELOW_MINIMUM":
+      "Belum mencapai minimum pencairan; saldo tertahan sampai terkumpul cukup.",
+    "mrc.bugB.payoutReason.MISSING_BANK":
+      "Rekening pencairan belum lengkap, jadi pencairan belum bisa diproses.",
+    "mrc.bugB.payoutReason.MERCHANT_STATUS":
+      "Status warung belum memenuhi syarat pencairan.",
+    "mrc.bugB.payoutReason.NONE": "Belum ada saldo yang siap dicairkan.",
+    "mrc.bugB.payoutReason.unknown": "Status pencairan berikutnya belum diketahui.",
+    "mrc.bugB.hoursNotSetTitle": "Jam operasional belum diatur",
+    "mrc.bugB.hoursNotSetText":
+      "Jam di bawah belum tersimpan. Atur jam tiap hari atau tandai libur, lalu simpan — warung belum tampil ke pelanggan sampai jam operasional diatur.",
+    "mrc.bugB.hoursDayNotSet": "Belum diatur",
+    "mrc.bugB.hoursSetDay": "Atur jam",
+    "mrc.bugB.hoursFillDefault": "Isi 08.00–21.00 semua hari",
+    "mrc.bugB.hoursErrUnset":
+      "Masih ada hari yang belum diatur. Atur jamnya atau tandai libur dulu sebelum menyimpan.",
+    "mrc.bugB.hoursAllClosedTitle": "Semua hari libur?",
+    "mrc.bugB.hoursAllClosedText":
+      "Semua hari ditandai libur, jadi warung tidak akan menerima pesanan pada hari apa pun. Tetap simpan jam ini?",
+    "mrc.bugB.hoursAllClosedConfirm": "Tetap simpan",
+    "mrc.bugB.hoursCopyMondayTitle": "Samakan semua hari dengan Senin?",
+    "mrc.bugB.hoursCopyMondayText":
+      "Jam Selasa–Minggu yang sudah kamu isi akan diganti dengan jam Senin ({monday}).",
+    "mrc.bugB.hoursCopyMondayUnset":
+      "Atur jam Senin dulu sebelum menyalinnya ke hari lain.",
   },
   en: {
     // Merchant portal welcome screen (app/merchant/page.jsx —
@@ -1206,5 +1249,48 @@ export const merchantDict = {
     "mrc.payout.foodBeforeDiscount": "Total before discount",
     "mrc.payout.totalBeforeDiscount": "Total before discount",
     "mrc.payout.totalDiscount": "Total eatery promo discount",
+    // Remaining bugs B (12 Dec 2026): effective-status switch,
+    // payout/balance labels, hours not set yet.
+    "mrc.bugB.switchOpen": "Open",
+    "mrc.bugB.switchClosed": "Closed",
+    "mrc.bugB.switchEffectiveLabel": "Eatery status now: {status}",
+    "mrc.bugB.manualOnButClosed":
+      "The manual switch is on, but the eatery is still closed: {reason}",
+    "mrc.bugB.cannotOpenNow": "The eatery can't be opened right now: {reason}",
+    "mrc.bugB.switchPrepared":
+      "Switch turned on, but the eatery is still closed: {reason}",
+    "mrc.bugB.tempCancelNeedsManager":
+      "A temporary closure can only be cancelled by the eatery owner or manager.",
+    "mrc.bugB.todayNet": "Net today (including payout)",
+    "mrc.bugB.todayNetAmount": "Net today (including payout): {amount}",
+    "mrc.bugB.todayNetNote":
+      "Today's net figure can be negative on payout day, because the balance paid out to your bank account counts as going out today.",
+    "mrc.bugB.kindPayout": "Payout to bank account",
+    "mrc.bugB.payoutReason.READY": "Ready to be paid out on the next payout schedule.",
+    "mrc.bugB.payoutReason.BELOW_MINIMUM":
+      "Below the payout minimum yet; the balance is held until enough has accumulated.",
+    "mrc.bugB.payoutReason.MISSING_BANK":
+      "Payout bank details are incomplete, so the payout can't be processed yet.",
+    "mrc.bugB.payoutReason.MERCHANT_STATUS":
+      "The eatery status doesn't meet the payout requirements yet.",
+    "mrc.bugB.payoutReason.NONE": "No balance is ready to be paid out yet.",
+    "mrc.bugB.payoutReason.unknown": "Next payout status is not known yet.",
+    "mrc.bugB.hoursNotSetTitle": "Opening hours not set yet",
+    "mrc.bugB.hoursNotSetText":
+      "The hours below aren't saved yet. Set each day's hours or mark it closed, then save — your eatery won't appear to customers until opening hours are set.",
+    "mrc.bugB.hoursDayNotSet": "Not set yet",
+    "mrc.bugB.hoursSetDay": "Set hours",
+    "mrc.bugB.hoursFillDefault": "Fill 08:00–21:00 for all days",
+    "mrc.bugB.hoursErrUnset":
+      "Some days aren't set yet. Set their hours or mark them closed before saving.",
+    "mrc.bugB.hoursAllClosedTitle": "Closed every day?",
+    "mrc.bugB.hoursAllClosedText":
+      "Every day is marked closed, so the eatery won't receive orders on any day. Save these hours anyway?",
+    "mrc.bugB.hoursAllClosedConfirm": "Save anyway",
+    "mrc.bugB.hoursCopyMondayTitle": "Make every day the same as Monday?",
+    "mrc.bugB.hoursCopyMondayText":
+      "The Tuesday–Sunday hours you've entered will be replaced with Monday's hours ({monday}).",
+    "mrc.bugB.hoursCopyMondayUnset":
+      "Set Monday's hours first before copying them to the other days.",
   },
 };

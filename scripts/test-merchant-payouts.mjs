@@ -19,7 +19,11 @@ const {
   serializeMerchantPayoutForMerchant,
   jakartaYesterday,
   cutoffForPeriodEnd,
+  statementPayoutHeld,
 } = await import("../app/lib/tinulung-merchant-payouts.js");
+const { validateMerchantUpdate } = await import(
+  "../app/lib/tinulung-merchant.js"
+);
 
 let gagal = 0;
 function cek(nama, aktual, harap) {
@@ -235,6 +239,28 @@ function fakeDb() {
             .sort(
               (a, b) =>
                 rank[a.status] - rank[b.status] ||
+                String(b.created_at).localeCompare(String(a.created_at)),
+            );
+          return { rows: rows.length ? [{ ...rows[0] }] : [] };
+        }
+        case "payout-covering-date": {
+          const [merchantId, date] = params;
+          const covering = (x) =>
+            ["PENDING", "PAID"].includes(x.status) &&
+            x.period_start_date <= date &&
+            x.period_end_date >= date;
+          const rank = (x) =>
+            covering(x) ? 0 : x.status === "PENDING" ? 1 : x.status === "PAID" ? 2 : 3;
+          const rows = db.payouts
+            .filter(
+              (x) =>
+                x.merchant_id === merchantId &&
+                (covering(x) || x.period_end_date === date),
+            )
+            .sort(
+              (a, b) =>
+                rank(a) - rank(b) ||
+                b.period_end_date.localeCompare(a.period_end_date) ||
                 String(b.created_at).localeCompare(String(a.created_at)),
             );
           return { rows: rows.length ? [{ ...rows[0] }] : [] };
@@ -573,6 +599,88 @@ cek("cutoff period_end 2026-12-10", cutoffForPeriodEnd("2026-12-10"), "2026-12-1
     failed_count: 0, failed_total: 0,
   });
   cek("admin list full account + nama", [admin.payouts[0].account_number, admin.payouts[0].merchant_name], ["123456789", "Warung Uji"]);
+}
+
+// ---------- 10. Statement tanggal di tengah periode PAID/PENDING/FAILED ----------
+// Bug sisa B: tanggal lampau di tengah periode PAID dulu menampilkan
+// held_amount seolah belum cair (payout hanya dicari yang berakhir
+// persis di tanggal pilihan).
+{
+  cek("held murni PAID pencakup", statementPayoutHeld(8000, { status: "PAID", amount: 13000 }), { payout_amount: 13000, held_amount: 0 });
+  cek("held murni FAILED tetap tertahan", statementPayoutHeld(8000, { status: "FAILED", amount: 13000 }), { payout_amount: 0, held_amount: 8000 });
+  cek("held murni tanpa payout", statementPayoutHeld(8000, null), { payout_amount: 0, held_amount: 8000 });
+  cek("held murni payout lebih kecil", statementPayoutHeld(20000, { status: "PENDING", amount: 13000 }), { payout_amount: 13000, held_amount: 7000 });
+
+  const buatWarung = () => {
+    const c = fakeDb();
+    const m = c.seedMerchant();
+    const o1 = c.seedOrder(m.id, {
+      merchant_food_total: 8000, merchant_commission_percent: 0,
+      merchant_commission_amount: 0, merchant_net_amount: 8000,
+      created_at: "2026-12-08T04:00:00.000Z", updated_at: "2026-12-08T05:00:00.000Z",
+    });
+    c.seedCredit(m.id, 8000, "2026-12-08T05:00:00.000Z", o1.id);
+    const o2 = c.seedOrder(m.id, {
+      merchant_food_total: 5000, merchant_commission_percent: 0,
+      merchant_commission_amount: 0, merchant_net_amount: 5000,
+      created_at: "2026-12-09T04:00:00.000Z", updated_at: "2026-12-09T05:00:00.000Z",
+    });
+    c.seedCredit(m.id, 5000, "2026-12-09T05:00:00.000Z", o2.id);
+    return { c, m };
+  };
+
+  // Sebelum generate: 8 Des tertahan 8rb (di bawah minimum).
+  {
+    const { c, m } = buatWarung();
+    const st = await buildMerchantStatement(c, { merchantId: m.id, periodEnd: "2026-12-08" });
+    cek("tengah periode sebelum generate: held", [st.totals.credited_net, st.totals.payout_amount, st.totals.held_amount], [8000, 0, 8000]);
+  }
+  // PENDING periode 8-9 Des: statement 8 Des held 0, payout 13rb.
+  {
+    const { c, m } = buatWarung();
+    await generateMerchantPayouts(c, { periodEnd: "2026-12-09" });
+    const st = await buildMerchantStatement(c, { merchantId: m.id, periodEnd: "2026-12-08" });
+    cek("tengah periode PENDING: held 0", [st.period_start_date, st.totals.credited_net, st.totals.payout_amount, st.totals.held_amount], ["2026-12-08", 8000, 13000, 0]);
+    cek("tengah periode PENDING: payout terkait", [st.payout.status, st.payout.period_end_date], ["PENDING", "2026-12-09"]);
+  }
+  // PAID periode 8-9 Des: statement 8 Des tidak lagi "tertahan".
+  {
+    const { c, m } = buatWarung();
+    await generateMerchantPayouts(c, { periodEnd: "2026-12-09" });
+    await reviewMerchantPayout(c, { payoutId: c.db.payouts[0].id, action: "PAID", adminId: ADMIN });
+    const tengah = await buildMerchantStatement(c, { merchantId: m.id, periodEnd: "2026-12-08" });
+    cek("tengah periode PAID: held 0", [tengah.totals.credited_net, tengah.totals.payout_amount, tengah.totals.held_amount], [8000, 13000, 0]);
+    cek("tengah periode PAID: payout terkait PAID", tengah.payout.status, "PAID");
+    const akhir = await buildMerchantStatement(c, { merchantId: m.id, periodEnd: "2026-12-09" });
+    cek("akhir periode PAID: held 0", [akhir.totals.credited_net, akhir.totals.payout_amount, akhir.totals.held_amount], [13000, 13000, 0]);
+  }
+  // FAILED periode 8-9 Des: statement 8 Des tetap tertahan.
+  {
+    const { c, m } = buatWarung();
+    await generateMerchantPayouts(c, { periodEnd: "2026-12-09" });
+    await reviewMerchantPayout(c, { payoutId: c.db.payouts[0].id, action: "FAILED", note: "Rekening salah", adminId: ADMIN });
+    const st = await buildMerchantStatement(c, { merchantId: m.id, periodEnd: "2026-12-08" });
+    cek("tengah periode FAILED: tetap tertahan", [st.totals.payout_amount, st.totals.held_amount], [0, 8000]);
+  }
+}
+
+// ---------- 11. tutup_sementara_sampai masa lalu ditolak 400 ----------
+{
+  const now = new Date("2026-12-12T02:00:00.000Z");
+  const lampau = validateMerchantUpdate(
+    { tutup_sementara_sampai: "2026-12-12T01:59:59.000Z" }, { now },
+  );
+  cek("tutup sementara masa lalu: 400", [lampau.error?.status, lampau.error?.key], [400, "srv.merchant.tutup_sementara_invalid"]);
+  const tepat = validateMerchantUpdate(
+    { tutup_sementara_sampai: now.toISOString() }, { now },
+  );
+  cek("tutup sementara tepat sekarang: 400", tepat.error?.status, 400);
+  const depan = validateMerchantUpdate(
+    { tutup_sementara_sampai: "2026-12-12T03:00:00.000Z" }, { now },
+  );
+  cek("tutup sementara masa depan: ok", depan.value?.tutup_sementara_sampai, "2026-12-12T03:00:00.000Z");
+  const batal = validateMerchantUpdate({ tutup_sementara_sampai: null }, { now });
+  cek("batal tutup sementara (null): ok", batal.value?.tutup_sementara_sampai, null);
 }
 
 console.log(gagal === 0 ? "\nSEMUA UJI LULUS" : `\n${gagal} UJI GAGAL`);

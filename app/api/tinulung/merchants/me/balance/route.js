@@ -14,8 +14,10 @@
 //   today_in = kredit bersih hari ini (Asia/Jakarta) dari ledger
 //              yang sama: SUM(credit - debit) entri hari ini.
 //   entries  = gabungan terbaru dulu, maks 50:
-//     - mutasi ledger MERCHANT_PAYABLE (kind SALDO_CREDIT, atau
-//       SALDO_DEBIT bila amount negatif — mis. pencairan Batch E),
+//     - mutasi ledger MERCHANT_PAYABLE (kind SALDO_CREDIT,
+//       SALDO_DEBIT bila amount negatif, atau PAYOUT khusus debit
+//       pencairan ref_type PAYOUT supaya UI melabelinya
+//       "Pencairan", bukan generik "Saldo berkurang" — bug sisa B),
 //       amount = credit - debit, dilengkapi rincian order asal
 //       (food_total/commission_*/net_amount/payment_method) bila
 //       ref_id menunjuk order miliknya;
@@ -111,7 +113,7 @@ export async function GET(request) {
         [accounts],
       ),
       query(
-        `SELECT le.id, le.ref_id, le.credit, le.debit, le.created_at,
+        `SELECT le.id, le.ref_id, le.ref_type, le.credit, le.debit, le.created_at,
                 o.id AS order_row_id, o.payment_method,
                 o.merchant_food_total, o.merchant_commission_percent,
                 o.merchant_commission_amount, o.merchant_net_amount,
@@ -155,7 +157,12 @@ export async function GET(request) {
         created_at: row.created_at ?? null,
         ...money,
         payment_method: row.payment_method ?? null,
-        kind: amount < 0 ? "SALDO_DEBIT" : "SALDO_CREDIT",
+        kind:
+          amount < 0 && row.ref_type === "PAYOUT"
+            ? "PAYOUT"
+            : amount < 0
+              ? "SALDO_DEBIT"
+              : "SALDO_CREDIT",
         amount,
       };
     });

@@ -159,12 +159,17 @@ export default function MerchantBalance() {
 
   function entryCard(entry) {
     const isCash = entry.kind === "CASH_PAID_BY_DRIVER";
+    // Debit pencairan dilabeli "Pencairan ke rekening" (bug sisa B),
+    // bukan generik "Saldo berkurang".
+    const isPayout = entry.kind === "PAYOUT";
     const isDebit = entry.kind === "SALDO_DEBIT" || Number(entry.amount) < 0;
     const kindLabel = isCash
       ? tm("mrc.saldo.kindCash")
-      : isDebit
-        ? tm("mrc.saldo.kindDebit")
-        : tm("mrc.saldo.kindCredit");
+      : isPayout
+        ? tm("mrc.bugB.kindPayout")
+        : isDebit
+          ? tm("mrc.saldo.kindDebit")
+          : tm("mrc.saldo.kindCredit");
     const amount = Number(entry.amount) || 0;
     return (
       <div key={entry.id} className="card" style={{ margin: "0 0 0.75rem" }}>
@@ -192,9 +197,11 @@ export default function MerchantBalance() {
           entry.commission_amount != null ? `−${formatRupiah(entry.commission_amount)}` : null,
         )}
         {row(tm("mrc.saldo.net"), entry.net_amount != null ? formatRupiah(entry.net_amount) : null, true)}
-        <p style={{ margin: "0.45rem 0 0", color: "#5b6b8c", fontSize: "0.9rem", fontWeight: 600 }}>
-          {tm("mrc.order.payment", { method: paymentLabel(tm, entry.payment_method) })}
-        </p>
+        {!isPayout && (
+          <p style={{ margin: "0.45rem 0 0", color: "#5b6b8c", fontSize: "0.9rem", fontWeight: 600 }}>
+            {tm("mrc.order.payment", { method: paymentLabel(tm, entry.payment_method) })}
+          </p>
+        )}
       </div>
     );
   }
@@ -315,9 +322,17 @@ export default function MerchantBalance() {
                   <p className="mrc-amt">
                     {formatRupiah(data.balance)}
                   </p>
+                  {/* today_in = bersih hari ini (kredit - debit);
+                      pada hari pencairan bisa negatif — labelnya
+                      dibuat jelas, bukan "Masuk hari ini: Rp-…" */}
                   <p style={{ margin: "0.35rem 0 0", fontWeight: 700 }}>
-                    {tm("mrc.saldo.todayIn")}: {formatRupiah(data.today_in)}
+                    {data.today_in < 0
+                      ? `${tm("mrc.bugB.todayNet")}: −${formatRupiah(Math.abs(data.today_in))}`
+                      : `${tm("mrc.saldo.todayIn")}: ${formatRupiah(data.today_in)}`}
                   </p>
+                  {data.today_in < 0 && (
+                    <p className="mrc-bugb-todaynote">{tm("mrc.bugB.todayNetNote")}</p>
+                  )}
                 </div>
 
                 <p style={{ margin: "0 0 1rem", color: "#5b6b8c" }}>
@@ -365,7 +380,9 @@ export default function MerchantBalance() {
                   {row(tm("mrc.payout.bankAccount"), maskedBank(payout) || null)}
                   {nextPayout?.reason && (
                     <p style={{ margin: "0.45rem 0 0", color: "#5b6b8c", fontSize: "0.9rem" }}>
-                      {nextPayout.reason}
+                      {["READY", "BELOW_MINIMUM", "MISSING_BANK", "MERCHANT_STATUS", "NONE"].includes(nextPayout.reason)
+                        ? tm(`mrc.bugB.payoutReason.${nextPayout.reason}`)
+                        : tm("mrc.bugB.payoutReason.unknown")}
                     </p>
                   )}
                   {payout.bank_complete === false && (

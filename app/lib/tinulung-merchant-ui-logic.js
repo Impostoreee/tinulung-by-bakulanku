@@ -91,3 +91,46 @@ export function createSyncGuard() {
     },
   };
 }
+
+// "Sampai besok 08.00" tutup sementara (bug sisa B): besok menurut
+// Asia/Jakarta, BUKAN zona perangkat — HP di zona lain tidak boleh
+// menggeser jam buka lagi. Asia/Jakarta = UTC+7 tanpa DST, jadi
+// 08.00 WIB besok = 01.00 UTC pada tanggal Jakarta besok.
+export function jakartaTomorrow8am(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const ambil = (type) => Number(parts.find((p) => p.type === type)?.value);
+  return new Date(
+    Date.UTC(ambil("year"), ambil("month") - 1, ambil("day") + 1, 1, 0, 0, 0),
+  );
+}
+
+// Aksi saklar dashboard (bug sisa B): saklar mencerminkan status
+// EFEKTIF server (buka/alasan), bukan is_open mentah — saklar tidak
+// boleh hijau saat tutup sementara/di luar jam/libur. Mengembalikan
+// aksi yang harus dijalankan UI saat saklar diketuk:
+//   "close"        efektif buka -> konfirmasi lalu is_open=false
+//   "open"         tutup karena saklar -> is_open=true
+//   "cancel-temp"  tutup sementara + MANAGER/OWNER -> batalkan tutup
+//                  sementara sekalian is_open=true
+//   "temp-locked"  tutup sementara tapi peran STAFF (server menolak
+//                  ubah tutup_sementara_* untuk STAFF)
+//   "prepare"      tutup karena alasan lain (di luar jam/libur/belum
+//                  lengkap/belum disetujui) dan is_open masih false:
+//                  nyalakan saklar, warung tetap tutup sampai
+//                  alasannya lewat
+//   "explain"      alasan lain dan is_open sudah true: tidak ada
+//                  yang bisa diubah saklar, jelaskan alasannya
+export function merchantSwitchAction({ isOpenNow, alasan, isOpen, canManageShop }) {
+  if (isOpenNow) return "close";
+  const reason = String(alasan || "").toUpperCase();
+  if (reason === "SAKLAR_TUTUP") return "open";
+  if (reason === "TUTUP_SEMENTARA") {
+    return canManageShop ? "cancel-temp" : "temp-locked";
+  }
+  return isOpen ? "explain" : "prepare";
+}

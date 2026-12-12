@@ -169,3 +169,14 @@
 .mrc-upload-disabled{opacity:.5;pointer-events:none}
 .mrc-photo-preview{display:block;width:100%;max-height:240px;object-fit:cover;border-radius:16px;margin-bottom:10px}
 .mrc-respond-later{background:#EEF4FF;color:#274BA7;border-radius:12px;padding:9px 12px;font-weight:700;margin:10px 0 0}
+/* bug sisa B 12 Des 2026: label saklar status efektif, peringatan
+   jam belum diatur, catatan bersih hari ini. */
+.mrc-bugb-switchwrap{display:flex;flex-direction:column;align-items:center;gap:6px;flex:none}
+.mrc-bugb-switchlabel{font-size:13px;font-weight:800;letter-spacing:.02em}
+.mrc-bugb-darknote{margin:.45rem 0 0;font-size:13px;line-height:1.5;opacity:.92}
+.mrc-bugb-warn{background:#FFFAEB;border:1px solid #FEDF89;color:#7A2E0E;border-radius:14px;padding:12px 14px;font-size:13.5px;line-height:1.55;margin-bottom:14px}
+.mrc-bugb-warn b{color:#B54708;display:block;margin-bottom:2px}
+.mrc-bugb-unset{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-top:.5rem;flex-wrap:wrap}
+.mrc-bugb-unset span{color:#B54708;font-weight:700;font-size:14px}
+.mrc-bugb-unset .btn{width:auto;padding:9px 16px;font-size:14px}
+.mrc-bugb-todaynote{margin:.35rem 0 0;font-size:13px;line-height:1.5;opacity:.92}
