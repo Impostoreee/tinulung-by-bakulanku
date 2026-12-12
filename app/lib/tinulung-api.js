@@ -166,42 +166,59 @@ export const TRACK_POLL_MS = 10000;
 // gagal (API belum live / offline), "not-configured" bila backend 503.
 // Cookie sesi dikirim otomatis (credentials: "include"). Bila access
 // token habis (401), coba refresh sekali lalu ulangi permintaan.
-export async function apiFetch(path, { method = "GET", body = null, pin = null, headers = {} } = {}) {
+export async function apiFetch(path, { method = "GET", body = null, pin = null, headers = {}, timeoutMs = 0 } = {}) {
   // pin: parameter lama (kompat AdminPinGate & halaman /admin) — PIN admin
   // kini ditukar sesi lewat POST /auth/admin; nilainya TIDAK lagi dikirim.
   void pin;
+  // timeoutMs > 0: AbortController membatalkan fetch yang menggantung
+  // (12 Des 2026: POST lokasi tanpa timeout mengunci tombol power
+  // sama seperti GPS menggantung). Gagal karena abort dilaporkan
+  // jujur sebagai error "timeout", beda dari "unavailable".
+  const fetchWithTimeout = async (url, init) => {
+    if (!(timeoutMs > 0) || typeof AbortController === "undefined") {
+      return fetch(url, init);
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(url, { ...init, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
   const doFetch = async () => {
     let res;
     try {
-      res = await fetch(`${API_BASE}${path}`, {
+      res = await fetchWithTimeout(`${API_BASE}${path}`, {
         method,
         credentials: "include",
         headers: { "Content-Type": "application/json", ...headers },
         body: body == null ? null : JSON.stringify(method === "GET" ? body : { ...getDeviceSignals(), ...body }),
       });
-    } catch {
-      return { ok: false, status: 0, data: null, error: "unavailable" };
+    } catch (err) {
+      const timedOut = err && (err.name === "AbortError" || err.name === "TimeoutError");
+      return { res: null, raw: null, error: timedOut ? "timeout" : "unavailable" };
     }
     let raw = null;
     try { raw = await res.json(); } catch { raw = null; }
-    return { res, raw };
+    return { res, raw, error: null };
   };
-  let { res, raw } = await doFetch();
-  if (!res) return { ok: false, status: 0, data: null, error: "unavailable" };
+  let { res, raw, error: fetchError } = await doFetch();
+  if (!res) return { ok: false, status: 0, data: null, error: fetchError || "unavailable" };
   // Sekali refresh lalu ulangi — kecuali untuk endpoint auth sendiri.
   if (res.status === 401 && !path.startsWith("/auth/")) {
     try {
-      const refreshed = await fetch(`${API_BASE}/auth/refresh`, {
+      const refreshed = await fetchWithTimeout(`${API_BASE}/auth/refresh`, {
         method: "POST",
         credentials: "include",
       });
       if (refreshed.ok) {
-        ({ res, raw } = await doFetch());
+        ({ res, raw, error: fetchError } = await doFetch());
       }
     } catch {
       /* refresh gagal -> kembalikan 401 awal */
     }
-    if (!res) return { ok: false, status: 0, data: null, error: "unavailable" };
+    if (!res) return { ok: false, status: 0, data: null, error: fetchError || "unavailable" };
     if (res.status === 401) handleSessionExpired();
   }
   if (res.status === 503) return { ok: false, status: 503, data: raw, error: "not-configured" };

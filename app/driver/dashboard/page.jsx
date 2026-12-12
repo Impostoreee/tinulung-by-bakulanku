@@ -687,6 +687,15 @@ export default function DriverDashboard() {
   const [lastEarnedToday, setLastEarnedToday] = useState(null);
   const snapshotAppliedRef = useRef(false);
   const [locating, setLocating] = useState(false); // mencari GPS (power/target)
+  // Cermin sinkron locating: ketukan kedua sebelum render ulang tetap
+  // terbaca, dan tombol power/target TIDAK disabled saat locating —
+  // ketukan menampilkan bubble "Masih mencari lokasi…" alih-alih
+  // diam (12 Des 2026: power bisa mati diam-diam tanpa bubble).
+  const locatingRef = useRef(false);
+  const setLocatingBoth = useCallback((value) => {
+    locatingRef.current = value;
+    setLocating(value);
+  }, []);
   const [gps, setGps] = useState(null); // {lat, lng, bearing, updated_at, freshness}
   // Bubble toast driver (pratinjau 11 Des 2026): SATU posisi tetap —
   // kecil, terpusat di antara tombol bulan dan target, sejajar baris
@@ -1312,10 +1321,14 @@ export default function DriverDashboard() {
   }
 
   async function postLocation(lat, lng, isOnline, bearing = null) {
+    // Timeout khusus POST lokasi: fetch menggantung (jaringan/mode
+    // pesawat) tidak boleh mengunci tombol power — abort 15 detik,
+    // error "timeout" dilaporkan jujur ke pemanggil.
     const r = await apiFetch(`/drivers/${driver.id}/location`, {
       method: "POST",
       headers: driverHeaders(),
       body: { lat, lng, bearing, is_online: isOnline },
+      timeoutMs: 15000,
     });
     if (r.ok) {
       const d = r.data || {};
@@ -1332,8 +1345,11 @@ export default function DriverDashboard() {
   }
 
   async function refreshGps() {
-    if (locating) return;
-    setLocating(true);
+    if (locatingRef.current) {
+      showBubble(td("drv.dash.gpsStillLocating"), { sticky: true, homeOnly: true });
+      return;
+    }
+    setLocatingBoth(true);
     showBubble(td("drv.dash.gpsLocating"), { sticky: true, homeOnly: true });
     try {
       const { pos, error } = await readPosition();
@@ -1343,7 +1359,7 @@ export default function DriverDashboard() {
       else clearBubble(); // lokasi didapat: bubble locating selesai
     } finally {
       if (bubbleRef.current?.sticky) clearBubble();
-      setLocating(false);
+      setLocatingBoth(false);
     }
   }
 
@@ -1356,11 +1372,14 @@ export default function DriverDashboard() {
       showBubble(td("drv.home.finishTripFirst"));
       return;
     }
-    if (locating) return;
+    if (locatingRef.current) {
+      showBubble(td("drv.dash.gpsStillLocating"), { sticky: true, homeOnly: true });
+      return;
+    }
     const next = !online;
     // getCurrentPosition dipanggil langsung dalam gestur ketuk ini
     // (syarat Safari iOS memunculkan prompt izin lokasi).
-    setLocating(true);
+    setLocatingBoth(true);
     showBubble(td("drv.dash.gpsLocating"), { sticky: true, homeOnly: true });
     try {
       const { pos, error } = await readPosition();
@@ -1370,8 +1389,8 @@ export default function DriverDashboard() {
       }
       const r = await postLocation(pos.coords.latitude, pos.coords.longitude, next, bearingFromFix(pos));
       if (!r.ok) {
-        showBubble(r.error === "unavailable"
-          ? td("drv.dash.onlineFail")
+        showBubble(r.error === "timeout" || r.error === "unavailable"
+          ? td("drv.dash.onlineNetFail")
           : td("drv.dash.onlineFailGeneric", { error: r.error }));
         return;
       }
@@ -1380,7 +1399,7 @@ export default function DriverDashboard() {
       showBubble(next ? td("drv.dash.onlineOn") : td("drv.dash.onlineOff"));
     } finally {
       if (bubbleRef.current?.sticky) clearBubble();
-      setLocating(false);
+      setLocatingBoth(false);
     }
   }
 
@@ -1821,7 +1840,6 @@ export default function DriverDashboard() {
               type="button"
               className={"drv2-power" + (online || hasTrip ? " on" : "") + (locating ? " locating" : "")}
               onClick={toggleOnline}
-              disabled={locating}
               aria-busy={locating}
               aria-label={online || hasTrip ? td("drv.home.online") : td("drv.home.offline")}
               aria-pressed={online || hasTrip}

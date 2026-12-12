@@ -22,9 +22,20 @@ export const GEO_ATTEMPTS = [
   { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
 ];
 
+// Watchdog keseluruhan (12 Des 2026): Safari kadang TIDAK PERNAH
+// memanggil callback sukses/gagal getCurrentPosition (prompt izin
+// ditutup/diabaikan, izin diubah di tengah permintaan). Tanpa
+// watchdog promise menggantung selamanya: locating tetap true,
+// tombol power disabled, ketukan berikutnya diam tanpa bubble
+// sampai halaman dimuat ulang. 35 detik = di atas timeout dua
+// percobaan (10 + 20 detik) + kelonggaran.
+export const GEO_WATCHDOG_MS = 35000;
+
 // Kembalikan { pos } atau { error: "denied"|"timeout"|"unavailable"|
-// "unsupported" }. geolocation bisa disuntik untuk uji node.
-export function readPosition(geolocation) {
+// "unsupported" }. geolocation + watchdogMs bisa disuntik untuk uji
+// node. Watchdog menang -> { error: "timeout" } (bubble GPS belum
+// dapat sinyal), pemanggil selalu bisa reset locating di finally.
+export function readPosition(geolocation, { watchdogMs = GEO_WATCHDOG_MS } = {}) {
   const geo =
     geolocation ??
     (typeof navigator !== "undefined" ? navigator.geolocation : null);
@@ -33,15 +44,25 @@ export function readPosition(geolocation) {
   }
   const attempt = (options) =>
     new Promise((resolve) => {
-      geo.getCurrentPosition(
-        (pos) => resolve({ pos }),
-        (err) => resolve({ error: classifyGeoError(err) }),
-        options,
-      );
+      try {
+        geo.getCurrentPosition(
+          (pos) => resolve({ pos }),
+          (err) => resolve({ error: classifyGeoError(err) }),
+          options,
+        );
+      } catch {
+        resolve({ error: "unavailable" });
+      }
     });
-  return (async () => {
+  const run = (async () => {
     const first = await attempt(GEO_ATTEMPTS[0]);
     if (first.pos || first.error === "denied") return first;
     return attempt(GEO_ATTEMPTS[1]);
   })();
+  if (!(watchdogMs > 0)) return run;
+  let timer = null;
+  const watchdog = new Promise((resolve) => {
+    timer = setTimeout(() => resolve({ error: "timeout" }), watchdogMs);
+  });
+  return Promise.race([run, watchdog]).finally(() => clearTimeout(timer));
 }

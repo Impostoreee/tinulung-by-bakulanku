@@ -225,6 +225,7 @@ export const driverDict = {
       "Lokasi dikirim otomatis tiap 10 detik selama trip aktif — pelanggan melihat posisimu langsung di peta.",
     "drv.dash.gpsError": "Lokasi tidak bisa dibaca — izinkan akses lokasi di browser.",
     "drv.dash.gpsLocating": "Mencari lokasi…",
+    "drv.dash.gpsStillLocating": "Masih mencari lokasi…",
     "drv.dash.gpsDenied":
       "Izin lokasi ditolak untuk situs ini. Buka pengaturan situs di browser (Safari: aA → Pengaturan Situs Web → Lokasi → Izinkan), lalu ketuk power lagi.",
     "drv.dash.gpsTimeout":
@@ -237,6 +238,7 @@ export const driverDict = {
     "drv.dash.onlineNeedGps":
       "Status ONLINE butuh lokasi GPS — izinkan akses lokasi di browser, lalu coba lagi.",
     "drv.dash.onlineFail": "Status ONLINE belum bisa diubah — layanan driver belum aktif.",
+    "drv.dash.onlineNetFail": "Koneksi bermasalah — status belum berubah. Periksa jaringan, lalu ketuk power lagi.",
     "drv.dash.onlineFailGeneric": "Gagal mengubah status: {error}",
     "drv.dash.onlineOn": "Kamu ONLINE — siap menerima order.",
     "drv.dash.onlineOff": "Kamu OFFLINE — order tidak akan masuk.",
@@ -1089,6 +1091,7 @@ export const driverDict = {
       "Location is sent automatically every 10 seconds during an active trip — passengers see your position live on the map.",
     "drv.dash.gpsError": "Location couldn't be read — allow location access in your browser.",
     "drv.dash.gpsLocating": "Finding your location…",
+    "drv.dash.gpsStillLocating": "Still finding your location…",
     "drv.dash.gpsDenied":
       "Location permission is denied for this site. Open the browser's site settings (Safari: aA → Website Settings → Location → Allow), then tap power again.",
     "drv.dash.gpsTimeout":
@@ -1101,6 +1104,7 @@ export const driverDict = {
     "drv.dash.onlineNeedGps":
       "ONLINE status needs GPS location — allow location access in your browser, then try again.",
     "drv.dash.onlineFail": "ONLINE status can't be changed yet — the driver service isn't active.",
+    "drv.dash.onlineNetFail": "Connection trouble — your status hasn't changed. Check your network, then tap power again.",
     "drv.dash.onlineFailGeneric": "Failed to change status: {error}",
     "drv.dash.onlineOn": "You're ONLINE — ready to receive orders.",
     "drv.dash.onlineOff": "You're OFFLINE — no orders will come in.",
