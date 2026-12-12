@@ -42,6 +42,41 @@ export const OFFER_TIMEOUT_SECONDS = 30;
 export const SEARCHING_TIMEOUT_MINUTES = 10;
 export { GPS_FRESH_SECONDS, AUTO_OFFLINE_SECONDS };
 export const DISPATCH_RADII_METERS = [1500, 3000, 5000];
+
+// Siapa boleh MEMICU dispatch satu order lewat endpoint publik
+// POST /api/tinulung/dispatch (temuan audit 10). Sebelumnya rute
+// hanya menolak pelanggan bukan pemilik; sesi DRIVER lolos tanpa
+// pemeriksaan apa pun, jadi driver mana pun bisa memicu dispatch
+// (tawaran ke driver lain + expire merchant PENDING) order orang
+// lain berulang-ulang. Yang berhak hanya: ADMIN, pelanggan
+// PEMILIK order, dan MERCHANT yang punya akses ke outlet order
+// itu (merchantAccess = hasil resolveMerchantAccess untuk
+// order.merchant_id, null bila tidak punya akses). Driver tidak
+// pernah berhak lewat endpoint ini — pemicu sah driver/sistem
+// berjalan internal tanpa endpoint ini: sweep SEARCHING, cron
+// aktivasi terjadwal, merchant READY, driver menolak tawaran,
+// dan requeue driver-cancel semuanya memanggil offerNextCandidate
+// langsung di server. Keputusan murni supaya bisa diuji tanpa DB.
+export function dispatchTriggerDecision({ role, userId, merchantAccess } = {}, order) {
+  if (!order) return { ok: false, reason: "NOT_FOUND" };
+  if (role === "ADMIN") return { ok: true, reason: "ADMIN" };
+  if (
+    role === "CUSTOMER" &&
+    userId != null &&
+    String(order.customer_id) === String(userId)
+  ) {
+    return { ok: true, reason: "ORDER_OWNER" };
+  }
+  if (
+    role === "MERCHANT" &&
+    order.merchant_id != null &&
+    merchantAccess &&
+    String(merchantAccess.id) === String(order.merchant_id)
+  ) {
+    return { ok: true, reason: "ORDER_MERCHANT" };
+  }
+  return { ok: false, reason: "FORBIDDEN" };
+}
 const REQUIRED_DOCS = REQUIRED_DRIVER_DOCS;
 // Kecepatan asumsi untuk ETA: 30 km/jam = 500 m/menit.
 const METERS_PER_MINUTE = 500;

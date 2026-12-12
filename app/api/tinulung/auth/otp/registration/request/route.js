@@ -9,26 +9,19 @@ import { ok, fail, readJson, maskPhone, dbErrorResponse } from "../../../../../.
 import { getServerLang } from "../../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../../lib/i18n/server-errors";
 import { requestOtp } from "../../../../../../lib/tinulung-otp.js";
-import {
-  clientIp,
-  checkOtpSendRateLimit,
-  recordOtpSendAttempt,
-} from "../../../../../../lib/tinulung-auth-rate-limit.js";
+import { clientIp } from "../../../../../../lib/tinulung-auth-rate-limit.js";
 
 export async function POST(request) {
   const lang = await getServerLang();
   const body = await readJson(request);
   try {
-    // Batas IP kirim OTP (pola rate-limit login, scope 'otp-send'):
-    // batas per nomor saja tidak menghentikan satu IP memutar
-    // banyak nomor. Kunci diperiksa sebelum kode dibuat; setiap
-    // percobaan dicatat (termasuk nomor tidak sah/gagal provider)
-    // supaya endpoint tidak bisa dipanggil tanpa batas.
-    const ip = clientIp(request);
-    const limited = await checkOtpSendRateLimit({ ip, lang });
-    if (limited) return limited.error;
-    await recordOtpSendAttempt({ ip });
-    const result = await requestOtp(body.phone, "REGISTRATION");
+    // Batas IP kirim OTP (scope 'otp-send', 30/jam/IP) ditegakkan
+    // terpusat di requestOtp untuk semua purpose (audit 9) — di
+    // sini cukup meneruskan IP klien; jangan periksa/catat lagi di
+    // rute (jatah IP terhitung dua kali).
+    const result = await requestOtp(body.phone, "REGISTRATION", {
+      ip: clientIp(request),
+    });
     return ok({
       phone: maskPhone(result.phone),
       channel: result.channel,

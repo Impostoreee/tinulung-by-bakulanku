@@ -10,12 +10,13 @@ import { ok, readJson, dbErrorResponse } from "../../../../../lib/tinulung-helpe
 import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { requestPasswordReset } from "../../../../../lib/tinulung-password-reset.js";
+import { clientIp } from "../../../../../lib/tinulung-auth-rate-limit.js";
 
 export async function POST(request) {
   const lang = await getServerLang();
   const body = await readJson(request);
   try {
-    await requestPasswordReset(body.identifier);
+    await requestPasswordReset(body.identifier, { ip: clientIp(request) });
     return ok({ message: serverErr(lang, "srv.reset.request_generic"), expires_in: 300 });
   } catch (err) {
     return dbErrorResponse(err, lang);

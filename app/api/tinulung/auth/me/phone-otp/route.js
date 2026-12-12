@@ -18,6 +18,7 @@ import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { requireCustomer } from "../../../../../lib/tinulung-auth.js";
 import { requestPhoneChangeOtp } from "../../../../../lib/tinulung-profile.js";
+import { clientIp } from "../../../../../lib/tinulung-auth-rate-limit.js";
 
 // Kode error tinulung-profile.js / tinulung-otp.js -> kunci kamus
 // (pesan asalnya di lib, tidak boleh diedit batch ini).
@@ -37,7 +38,9 @@ export async function POST(request) {
   if (auth.error) return auth.error;
   const body = await readJson(request);
   try {
-    const r = await requestPhoneChangeOtp(auth.customer.id, body.phone);
+    const r = await requestPhoneChangeOtp(auth.customer.id, body.phone, {
+      ip: clientIp(request),
+    });
     return ok({ phone: r.masked_phone, expires_in: r.expires_in });
   } catch (err) {
     if (err && err.status) {

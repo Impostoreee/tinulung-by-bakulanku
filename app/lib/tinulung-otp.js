@@ -9,6 +9,18 @@
 //     menutup kode itu); cooldown kirim ulang 60 detik.
 //   - Rate limit: maks 5x minta kode per jam per nomor; maks 10x
 //     verifikasi gagal per jam per nomor (dihitung dari SUM(attempts)).
+//   - Batas IP kirim (temuan audit 9): SEMUA purpose berbagi ember
+//     'otp-send' yang sama dengan pendaftaran — 30 permintaan kirim
+//     per jam per IP (hash IP, tabel tinulung_auth_rate_limits),
+//     lalu kunci 60 menit. Sebelumnya hanya REGISTRATION yang
+//     berbatas IP; LOGIN/PASSWORD_RESET/PHONE_CHANGE/EMAIL_CHANGE
+//     bisa diputar banyak nomor dari satu IP untuk membanjiri
+//     WhatsApp nomor orang lain. Ambang 30 longgar untuk IP NAT
+//     bersama (operator seluler), percobaan selama terkunci tidak
+//     dicatat jadi kunci tidak diperpanjang serangan, dan pesan
+//     429-nya jujur (RATE_LIMITED + Retry-After). Route WAJIB
+//     meneruskan ip klien (clientIp); tanpa ip dipakai ember
+//     'unknown' bersama — tetap berbatas, bukan tanpa batas.
 //   - Respons TIDAK PERNAH berisi kode OTP (hanya expires_in / retry_after).
 //   - Kode yang berhasil diverifikasi ditandai verified_at — satu kode
 //     hanya bisa dipakai sekali (replay ditolak).
@@ -30,6 +42,10 @@ import crypto from "crypto";
 import { query, withTransaction } from "./tinulung-db.js";
 import { normalizePhone } from "./tinulung-helpers.js";
 import { sendOtp } from "./tinulung-otp-provider.js";
+import {
+  checkOtpSendRateLimit,
+  recordOtpSendAttempt,
+} from "./tinulung-auth-rate-limit.js";
 
 export const OTP_TTL_SECONDS = 5 * 60; // 5 menit
 export const OTP_RESEND_COOLDOWN_SECONDS = 60;
@@ -83,10 +99,27 @@ function otpError(message, status, code) {
 // driver, kode dikirim ke nomor HP sekarang), atau 'REGISTRATION'
 // (migrasi 023 — verifikasi kepemilikan nomor HP saat pendaftaran
 // driver; wajib sebelum akun + kata sandi dibuat).
-export async function requestOtp(rawPhone, purpose = "LOGIN") {
+export async function requestOtp(rawPhone, purpose = "LOGIN", { ip = null } = {}) {
   if (!OTP_PURPOSES.includes(purpose)) {
     throw otpError("Purpose OTP tidak dikenal.", 400, "INVALID_PURPOSE");
   }
+  // Batas IP kirim OTP (audit 9) diperiksa + dicatat SEBELUM kode
+  // dibuat/dikirim dan sebelum validasi nomor: setiap percobaan
+  // (nomor tidak sah, kena cooldown/kuota nomor, gagal provider)
+  // memakan satu jatah IP, sama seperti pola pendaftaran
+  // sebelumnya, supaya endpoint tidak bisa dipanggil tanpa batas.
+  const ipLimited = await checkOtpSendRateLimit({ ip });
+  if (ipLimited) {
+    const retryAfter = Number(ipLimited.error.headers.get("Retry-After")) || 3600;
+    const err = otpError(
+      "Terlalu banyak permintaan kode dari jaringan ini. Coba lagi 1 jam lagi.",
+      429,
+      "RATE_LIMITED",
+    );
+    err.retryAfter = retryAfter;
+    throw err;
+  }
+  await recordOtpSendAttempt({ ip });
   const phone = normalizePhone(rawPhone);
   if (!phone) {
     throw otpError(

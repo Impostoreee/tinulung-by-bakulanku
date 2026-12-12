@@ -16,6 +16,7 @@ import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { getDriver } from "../../../../../lib/tinulung-auth.js";
 import { requestDriverPhoneChangeOtp } from "../../../../../lib/tinulung-driver-profile.js";
+import { clientIp } from "../../../../../lib/tinulung-auth-rate-limit.js";
 
 const CODE_KEYS = {
   INVALID_PHONE: "srv.otp.invalid_phone",
@@ -33,7 +34,9 @@ export async function POST(request) {
   if (!driver) return fail(serverErr(lang, "srv.auth.unauthorized"), 401, "UNAUTHORIZED");
   const body = await readJson(request);
   try {
-    const r = await requestDriverPhoneChangeOtp(driver.id, body.phone);
+    const r = await requestDriverPhoneChangeOtp(driver.id, body.phone, {
+      ip: clientIp(request),
+    });
     return ok({ phone: r.masked_phone, expires_in: r.expires_in });
   } catch (err) {
     if (err && err.status) {

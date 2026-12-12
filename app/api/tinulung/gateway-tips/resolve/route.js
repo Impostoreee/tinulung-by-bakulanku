@@ -43,6 +43,7 @@ import {
   dbErrorResponse,
   ledgerBalance,
   insertLedger,
+  lockCustomerWallet,
 } from "../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../lib/i18n/server";
 import { serverErr } from "../../../../lib/i18n/server-errors";
@@ -203,6 +204,11 @@ export async function POST(request) {
 
       // Cek Saldo SEBELUM menulis apa pun (tidak ada potongan sebagian).
       if (action === "PAY_BALANCE") {
+        // Kunci Saldo pelanggan sebelum cek (audit 6) — pola yang
+        // sama dengan charge order/tip/penarikan: cek + debit tip
+        // terserialisasi per pelanggan, saldo tidak bisa minus.
+        // Diambil sesudah kunci order/tip/rating, kunci terakhir.
+        await lockCustomerWallet(client, customerId);
         const balance = await ledgerBalance(client, `CUSTOMER_WALLET:${customerId}`);
         if (balance < tip) {
           return {

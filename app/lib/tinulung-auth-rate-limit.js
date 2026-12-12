@@ -44,9 +44,12 @@ import { serverErr } from "./i18n/server-errors.js";
 //              (ambang IP longgar: banyak pelanggan sah berbagi IP
 //              NAT operator seluler).
 //   admin-pin: IP saja, 5 gagal -> kunci 5,10,20,40, maks 60 menit.
-//   otp-send : IP saja, 30 permintaan kirim kode OTP pendaftaran
-//              dalam jendela luruh 60 menit -> kunci 60 menit
-//              (perbaikan bug T-Merchant 12 Des 2026). Batas per
+//   otp-send : IP saja, 30 permintaan kirim kode OTP (SEMUA
+//              purpose: login, pendaftaran, reset, ganti nomor/
+//              email — audit 9; sebelumnya hanya pendaftaran)
+//              dalam jendela luruh 60 menit -> kunci 60 menit.
+//              Satu ember bersama antar-purpose supaya memutar
+//              purpose tidak menggandakan jatah IP. Batas per
 //              nomor di tinulung-otp.js (5/jam + cooldown) tidak
 //              menghentikan satu IP memutar banyak nomor untuk
 //              membanjiri WhatsApp nomor orang lain; ambang 30
@@ -66,6 +69,14 @@ export const RATE_LIMIT_POLICIES = {
     decayMinutes: 60,
   },
   "otp-send": {
+    account: null,
+    ip: { threshold: 30, baseMinutes: 60, capMinutes: 60 },
+    decayMinutes: 60,
+  },
+  // Kode via EMAIL (reset pelanggan + verifikasi driver, audit 9):
+  // ember terpisah dari otp-send supaya banjir email tidak
+  // mengunci OTP WhatsApp (dan sebaliknya); ambang sama 30/jam/IP.
+  "email-code-send": {
     account: null,
     ip: { threshold: 30, baseMinutes: 60, capMinutes: 60 },
     decayMinutes: 60,
@@ -247,7 +258,7 @@ export async function recordLoginSuccess({ scope, accountKey = null }) {
   }
 }
 
-// ---------- Batas IP kirim OTP pendaftaran (scope 'otp-send') ----
+// ---------- Batas IP kirim OTP semua purpose (scope 'otp-send') --
 // Setiap permintaan kirim (berhasil, gagal provider, maupun nomor
 // tidak sah) dihitung SATU terhadap ember IP yang sama; pemeriksaan
 // kunci dilakukan SEBELUM kode dibuat/dikirim. Sama seperti login:
@@ -263,4 +274,20 @@ export async function checkOtpSendRateLimit({ ip = null, lang = "id" } = {}) {
 
 export async function recordOtpSendAttempt({ ip = null } = {}) {
   return recordLoginFailure({ scope: "otp-send", ip });
+}
+
+// Batas IP kirim kode email (scope 'email-code-send', audit 9) —
+// pola yang sama: periksa sebelum kode dibuat, catat setiap
+// percobaan kirim, hash IP, fail-open bila tabel belum ada.
+export async function checkEmailCodeSendRateLimit({ ip = null, lang = "id" } = {}) {
+  return checkLoginRateLimit({
+    scope: "email-code-send",
+    ip,
+    lang,
+    messageKey: "srv.otp.too_many_requests",
+  });
+}
+
+export async function recordEmailCodeSendAttempt({ ip = null } = {}) {
+  return recordLoginFailure({ scope: "email-code-send", ip });
 }

@@ -1,6 +1,11 @@
 // POST /api/tinulung/dispatch — cari driver untuk order SEARCHING.
-// Body: { order_id }. Dipanggil setelah order dibuat (oleh pelanggan pemilik
-// order atau admin). Mencari driver layak, radius melebar 1500 -> 3000 ->
+// Body: { order_id }. Dipanggil setelah order dibuat. Hanya pihak
+// berhak (audit 10, dispatchTriggerDecision): admin, pelanggan
+// PEMILIK order, atau merchant outlet order itu — driver mana pun
+// (dan pelanggan/merchant lain) 403. Pemicu sistem (sweep SEARCHING,
+// cron aktivasi terjadwal, merchant READY, tolak tawaran, requeue)
+// internal di server, tidak lewat endpoint ini.
+// Mencari driver layak, radius melebar 1500 -> 3000 ->
 // 5000 m, ranking ETA -> jarak -> kesegaran GPS -> lama idle -> driver id.
 // Menulis dispatch_attempts OFFERED (offer 30 detik, expires_at di respons).
 // Tidak ada kandidat -> order TETAP SEARCHING (bukan dibatalkan).
@@ -14,9 +19,14 @@
 import { ok, fail, dbErrorResponse } from "../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../lib/i18n/server";
 import { serverErr } from "../../../lib/i18n/server-errors";
-import { requireCustomerOrDriver, getCustomer, isAdmin } from "../../../lib/tinulung-auth.js";
+import { requireAuth } from "../../../lib/tinulung-auth.js";
 import { query, withTransaction } from "../../../lib/tinulung-db.js";
-import { offerNextCandidate, OFFER_TIMEOUT_SECONDS } from "../../../lib/tinulung-dispatch.js";
+import {
+  offerNextCandidate,
+  dispatchTriggerDecision,
+  OFFER_TIMEOUT_SECONDS,
+} from "../../../lib/tinulung-dispatch.js";
+import { resolveMerchantAccess } from "../../../lib/tinulung-merchant-access.js";
 import { notifyNewOffer } from "../../../lib/tinulung-push.js";
 import {
   expireMerchantPending,
@@ -26,7 +36,10 @@ import { publishOrderEvent } from "../../../lib/tinulung-realtime.js";
 
 export async function POST(request) {
   const lang = await getServerLang();
-  const auth = await requireCustomerOrDriver(request);
+  // DRIVER ikut diterima masuk hanya supaya ditolak 403 eksplisit
+  // oleh dispatchTriggerDecision di bawah (bukan lolos diam-diam
+  // seperti sebelumnya); ADMIN/MERCHANT yang berhak kini bisa.
+  const auth = await requireAuth(request, ["CUSTOMER", "DRIVER", "ADMIN", "MERCHANT"]);
   if (auth.error) return auth.error;
   const body = await request.json().catch(() => ({}));
   const orderId = body.order_id;
@@ -44,8 +57,20 @@ export async function POST(request) {
       const order = rows[0];
       if (!order) return { error: fail(serverErr(lang, "srv.order.not_found"), 404, "NOT_FOUND") };
       offeredOrder = order;
-      const customer = await getCustomer(request);
-      if (customer && order.customer_id !== customer.id && !await isAdmin(request)) {
+      // Otorisasi pemicu (audit 10) SEBELUM efek apa pun (expire
+      // merchant PENDING / tawaran baru): hanya admin, pemilik
+      // order, atau merchant outlet order ini.
+      const merchantAccess =
+        auth.user?.role === "MERCHANT" && order.merchant_id
+          ? await resolveMerchantAccess(auth.user, order.merchant_id, {
+              queryFn: (text, params) => client.query(text, params),
+            })
+          : null;
+      const decision = dispatchTriggerDecision(
+        { role: auth.user?.role, userId: auth.user?.id, merchantAccess },
+        order,
+      );
+      if (!decision.ok) {
         return { error: fail(serverErr(lang, "srv.dispatch.only_owner"), 403, "FORBIDDEN") };
       }
       // Batch C: PENDING lewat deadline -> expire (batal + refund +

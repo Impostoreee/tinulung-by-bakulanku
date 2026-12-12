@@ -18,8 +18,6 @@ import {
   fail,
   readJson,
   serializeOrder,
-  writeStateLog,
-  cancelOrderInTx,
   dbErrorResponse,
 } from "../../../../../lib/tinulung-helpers.js";
 import { requireDriver } from "../../../../../lib/tinulung-auth.js";
@@ -27,7 +25,7 @@ import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { withTransaction } from "../../../../../lib/tinulung-db.js";
 import { publishOrderEvent } from "../../../../../lib/tinulung-realtime.js";
-import { offerNextCandidate } from "../../../../../lib/tinulung-dispatch.js";
+import { requeueOrderAfterDriverCancel } from "../../../../../lib/tinulung-driver-requeue.js";
 import { notifyNewOffer } from "../../../../../lib/tinulung-push.js";
 
 export async function POST(request, { params }) {
@@ -51,107 +49,51 @@ export async function POST(request, { params }) {
       if (!order || String(order.driver_id) !== String(auth.driver.id)) {
         return { error: fail(serverErr(lang, "srv.order.not_found"), 404, "ORDER_NOT_FOUND") };
       }
-      if (order.status === "IN_TRIP") {
-        return {
-          error: fail(serverErr(lang, "srv.driver_cancel.too_late"), 409, "DRIVER_CANCEL_TOO_LATE"),
-        };
-      }
-      if (!["ASSIGNED", "ARRIVED"].includes(order.status)) {
-        return {
-          error: fail(
-            serverErr(lang, "srv.driver_cancel.not_cancellable", { status: order.status }),
-            409,
-            "ORDER_NOT_CANCELLABLE",
-          ),
-        };
-      }
-
-      // Bersihkan tawaran lama: attempt driver pembatal -> REJECTED
-      // (pengecualian dispatch, tidak ditawari lagi), tawaran OFFERED
-      // lain yang menggantung -> TIMEOUT.
-      await client.query(
-        `UPDATE tinulung_dispatch_attempts
-            SET status = 'REJECTED', responded_at = now()
-          WHERE order_id = $1 AND driver_id = $2 AND status = 'ACCEPTED'`,
-        [order.id, auth.driver.id],
-      );
-      await client.query(
-        `UPDATE tinulung_dispatch_attempts
-            SET status = 'TIMEOUT', responded_at = now()
-          WHERE order_id = $1 AND status = 'OFFERED'`,
-        [order.id],
-      );
-      await client.query(
-        `UPDATE tinulung_drivers SET last_idle_at = now(), updated_at = now()
-          WHERE id = $1 AND is_online = true`,
-        [auth.driver.id],
-      );
-
-      await client.query("SAVEPOINT driver_cancel_requeue");
+      // Requeue bersama (audit 11, tinulung-driver-requeue.js):
+      // order kembali SEARCHING + ditawari driver lain; jalur
+      // /cancel biasa oleh driver memakai fungsi yang sama.
       try {
-        const updated = await client.query(
-          `UPDATE tinulung_orders
-              SET status = 'SEARCHING', driver_id = NULL,
-                  version = version + 1, updated_at = now()
-            WHERE id = $1 AND status = $2 AND driver_id = $3
-            RETURNING *`,
-          [order.id, order.status, auth.driver.id],
-        );
-        if (updated.rows.length === 0) {
-          await client.query("ROLLBACK TO SAVEPOINT driver_cancel_requeue");
-          await client.query("RELEASE SAVEPOINT driver_cancel_requeue");
-          return {
-            error: fail(serverErr(lang, "srv.order.changed_retry"), 409, "VERSION_CONFLICT"),
-          };
-        }
-        await client.query("RELEASE SAVEPOINT driver_cancel_requeue");
-        await writeStateLog(client, {
-          order_id: order.id,
-          from_status: order.status,
-          to_status: "SEARCHING",
-          actor_id: auth.driver.id,
-          actor_role: "DRIVER",
-          note: `Driver membatalkan sebelum berangkat: ${reason}. Order dicarikan driver lain.`,
+        const r = await requeueOrderAfterDriverCancel(client, order, {
+          driverId: auth.driver.id,
+          reason,
         });
-        const requeued = updated.rows[0];
-        const next = await offerNextCandidate(client, requeued);
         return {
           data: {
-            requeued: true,
-            cancelled: false,
-            matched: Boolean(next),
-            next_offer: next ?? null,
-            order: serializeOrder(requeued),
-            message: serverErr(lang, "srv.driver_cancel.requeued"),
+            requeued: r.requeued,
+            cancelled: r.cancelled,
+            ...(r.cancelled ? { refunded: r.refunded } : {}),
+            matched: r.matched,
+            next_offer: r.next_offer,
+            order: serializeOrder(r.order),
+            message: serverErr(
+              lang,
+              r.requeued
+                ? "srv.driver_cancel.requeued"
+                : "srv.driver_cancel.cancelled_fallback",
+            ),
           },
         };
       } catch (err) {
-        if (err.code !== "23514") throw err; // check_violation trigger transisi lama
-        await client.query("ROLLBACK TO SAVEPOINT driver_cancel_requeue");
-        await client.query("RELEASE SAVEPOINT driver_cancel_requeue");
-        // Migrasi 045 belum jalan: order tidak bisa kembali SEARCHING.
-        // Batalkan + refund pola existing supaya driver tetap bebas dan
-        // pelanggan tidak menggantung — dilaporkan apa adanya.
-        const { order: cancelled, refunded } = await cancelOrderInTx(
-          client,
-          order,
-          { id: auth.driver.id, role: "DRIVER" },
-          {
-            cancelReason: "DRIVER_CANCEL",
-            note: `Driver membatalkan sebelum berangkat: ${reason}.`,
-          },
-        );
-        return {
-          data: {
-            requeued: false,
-            cancelled: true,
-            refunded,
-            matched: false,
-            next_offer: null,
-            order: serializeOrder(cancelled),
-            message: serverErr(lang, "srv.driver_cancel.cancelled_fallback"),
-          },
-        };
+        if (err.code === "DRIVER_CANCEL_TOO_LATE") {
+          return {
+            error: fail(serverErr(lang, "srv.driver_cancel.too_late"), 409, err.code),
+          };
+        }
+        if (err.code === "ORDER_NOT_CANCELLABLE") {
+          return {
+            error: fail(
+              serverErr(lang, "srv.driver_cancel.not_cancellable", { status: order.status }),
+              409,
+              err.code,
+            ),
+          };
+        }
+        if (err.code === "VERSION_CONFLICT") {
+          return {
+            error: fail(serverErr(lang, "srv.order.changed_retry"), 409, err.code),
+          };
+        }
+        throw err;
       }
     });
     if (result.error) return result.error;

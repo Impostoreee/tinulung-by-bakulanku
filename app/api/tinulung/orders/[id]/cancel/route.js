@@ -1,5 +1,11 @@
 // POST /api/tinulung/orders/[id]/cancel — batalkan order.
 // Hanya: customer pemilik, driver yang ditugaskan, atau admin.
+// Driver yang ditugaskan TIDAK membatalkan order di sini (audit
+// 11): permintaannya dialihkan ke requeue yang sama dengan
+// /driver-cancel — order kembali SEARCHING dan ditawarkan driver
+// lain, pembayaran pelanggan tidak di-refund. Respons menyertakan
+// requeued=true, cancelled=false supaya klien lama tidak mengira
+// order batal. Alasan dari body { reason } diteruskan bila ada.
 // Keputusan Andrea 12 Des 2026 (Jalur A #3): sesudah warung
 // menerima order T-Food (merchant_status ACCEPTED/PREPARING/
 // READY) pelanggan TIDAK bisa membatalkan sendiri — harus lewat
@@ -7,7 +13,9 @@
 // ACCEPTED perilaku lama. Driver yang ditugaskan tidak berubah.
 // Bila order dibayar Saldo (ada entri ledger pay:<order_id>), refund penuh
 // ke dompet pelanggan dengan idempotency key refund:<order_id>.
-import { ok, fail, serializeOrder, cancelOrderInTx, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
+import { ok, fail, readJson, serializeOrder, cancelOrderInTx, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
+import { requeueOrderAfterDriverCancel } from "../../../../../lib/tinulung-driver-requeue.js";
+import { notifyNewOffer } from "../../../../../lib/tinulung-push.js";
 import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { requireAuth } from "../../../../../lib/tinulung-auth.js";
@@ -23,6 +31,8 @@ export async function POST(request, context) {
   const auth = await requireAuth(request, ["CUSTOMER", "DRIVER", "ADMIN"]);
   if (auth.error) return auth.error;
   const { id } = await context.params;
+  const body = await readJson(request).catch(() => ({}));
+  const reason = String(body?.reason ?? "").trim().slice(0, 500);
   try {
     const result = await withTransaction(async (client) => {
       const { rows } = await client.query(
@@ -53,6 +63,50 @@ export async function POST(request, context) {
           ),
         };
       }
+      // Audit 11: driver yang ditugaskan lewat jalur cancel biasa
+      // WAJIB requeue, bukan batal + refund penuh. IN_TRIP tetap
+      // ditolak (409) oleh fungsi requeue bersama.
+      if (auth.driver && order.driver_id === auth.driver.id && !isAdminActor) {
+        try {
+          const r = await requeueOrderAfterDriverCancel(client, order, {
+            driverId: auth.driver.id,
+            reason,
+          });
+          return {
+            data: {
+              order: serializeOrder(r.order),
+              requeued: r.requeued,
+              cancelled: r.cancelled,
+              matched: r.matched,
+              next_offer: r.next_offer,
+              refunded: r.cancelled ? r.refunded : false,
+              refund_note: r.requeued
+                ? serverErr(lang, "srv.driver_cancel.requeued")
+                : serverErr(lang, "srv.driver_cancel.cancelled_fallback"),
+            },
+          };
+        } catch (err) {
+          if (
+            err.code === "DRIVER_CANCEL_TOO_LATE" ||
+            err.code === "ORDER_NOT_CANCELLABLE"
+          ) {
+            return {
+              error: fail(
+                serverErr(
+                  lang,
+                  err.code === "DRIVER_CANCEL_TOO_LATE"
+                    ? "srv.driver_cancel.too_late"
+                    : "srv.driver_cancel.not_cancellable",
+                  { status: order.status },
+                ),
+                409,
+                err.code,
+              ),
+            };
+          }
+          throw err;
+        }
+      }
       const actor = auth.customer
         ? { id: auth.customer.id, role: "CUSTOMER" }
         : auth.driver
@@ -72,6 +126,15 @@ export async function POST(request, context) {
       };
     });
     if (result.error) return result.error;
+    // Requeue driver: tawarkan push ke driver berikutnya.
+    const nextOffer = result.data?.next_offer;
+    if (nextOffer?.driver?.id && result.data?.order) {
+      await notifyNewOffer({
+        driverId: nextOffer.driver.id,
+        order: result.data.order,
+        attempt: nextOffer.attempt,
+      }).catch(() => {});
+    }
     // Beri tahu kedua pihak lewat realtime (best-effort).
     const changed = result.data?.order;
     if (changed) {

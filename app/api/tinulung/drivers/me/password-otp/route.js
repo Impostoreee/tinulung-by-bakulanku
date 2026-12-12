@@ -12,6 +12,7 @@ import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { getDriver } from "../../../../../lib/tinulung-auth.js";
 import { requestDriverPasswordOtp } from "../../../../../lib/tinulung-driver-profile.js";
+import { clientIp } from "../../../../../lib/tinulung-auth-rate-limit.js";
 
 const CODE_KEYS = {
   NO_PHONE: "srv.driver.no_phone",
@@ -26,7 +27,7 @@ export async function POST(request) {
   const driver = await getDriver(request);
   if (!driver) return fail(serverErr(lang, "srv.auth.unauthorized"), 401, "UNAUTHORIZED");
   try {
-    const r = await requestDriverPasswordOtp(driver.id);
+    const r = await requestDriverPasswordOtp(driver.id, { ip: clientIp(request) });
     return ok({ phone: r.masked_phone, expires_in: r.expires_in });
   } catch (err) {
     if (err && err.status) {

@@ -20,6 +20,10 @@
 import crypto from "crypto";
 import { query, withTransaction } from "./tinulung-db.js";
 import { sendMail } from "./tinulung-mail.js";
+import {
+  checkEmailCodeSendRateLimit,
+  recordEmailCodeSendAttempt,
+} from "./tinulung-auth-rate-limit.js";
 
 export const EMAIL_CODE_TTL_SECONDS = 15 * 60; // 15 menit
 export const EMAIL_CODE_RESEND_COOLDOWN_SECONDS = 60;
@@ -71,7 +75,20 @@ export async function getEmailVerificationStatus(driverId) {
 
 // Minta kode verifikasi ke alamat email driver yang SEKARANG tersimpan.
 // Mengembalikan { email, expires_in } — TIDAK PERNAH mengembalikan kode.
-export async function requestEmailVerificationCode(driverId) {
+export async function requestEmailVerificationCode(driverId, { ip = null } = {}) {
+  // Batas IP kirim kode email (audit 9, ember 'email-code-send'
+  // 30/jam/IP bersama reset email pelanggan).
+  const ipLimited = await checkEmailCodeSendRateLimit({ ip });
+  if (ipLimited) {
+    const err = emailError(
+      "Terlalu banyak permintaan kode dari jaringan ini. Coba lagi 1 jam lagi.",
+      429,
+      "RATE_LIMITED",
+    );
+    err.retryAfter = Number(ipLimited.error.headers.get("Retry-After")) || 3600;
+    throw err;
+  }
+  await recordEmailCodeSendAttempt({ ip });
   const driver = await loadDriverWithUser(driverId);
   const email = (driver.email || "").trim().toLowerCase();
   if (!email) {

@@ -18,6 +18,7 @@ import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { getDriver } from "../../../../../lib/tinulung-auth.js";
 import { requestDriverEmailChangeOtp } from "../../../../../lib/tinulung-driver-profile.js";
+import { clientIp } from "../../../../../lib/tinulung-auth-rate-limit.js";
 
 const CODE_KEYS = {
   INVALID_EMAIL: "srv.driver.email_invalid",
@@ -36,7 +37,9 @@ export async function POST(request) {
   if (!driver) return fail(serverErr(lang, "srv.auth.unauthorized"), 401, "UNAUTHORIZED");
   const body = await readJson(request);
   try {
-    const r = await requestDriverEmailChangeOtp(driver.id, body.email);
+    const r = await requestDriverEmailChangeOtp(driver.id, body.email, {
+      ip: clientIp(request),
+    });
     return ok({ email: r.email, phone: r.masked_phone, expires_in: r.expires_in });
   } catch (err) {
     if (err && err.status) {

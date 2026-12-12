@@ -825,6 +825,31 @@ export async function lockDriverBalance(client, driverId) {
   ]);
 }
 
+// Kunci advisory per pelanggan untuk SEMUA debit Saldo pelanggan
+// (temuan audit 6): saldo CUSTOMER_WALLET adalah SUM ledger tanpa
+// baris saldo yang bisa di-FOR UPDATE, jadi cek-saldo-lalu-debit
+// tanpa kunci balapan — dua debit bersamaan (order + tip, order +
+// admin tandai penarikan PAID, dst.) sama-sama membaca saldo lama,
+// sama-sama lolos, dan saldo akhir minus. Satu kunci yang sama di
+// semua jalur debit (chargeOrderAtBooking, tip ratings,
+// gateway-tips PAY_BALANCE, admin customer-payout PAID, top up
+// dompet driver dari Saldo) menyerialkan cek + debit dalam
+// transaksi pemanggil; dilepas otomatis saat transaksi berakhir.
+// Kunci ini kunci TERAKHIR yang diambil jalur-jalur itu (sesudah
+// kunci baris order/payout/rating) dan pemegangnya tidak mengambil
+// kunci baris lain sesudahnya, jadi tidak ada siklus deadlock.
+// Kredit (refund/top-up gateway/tukar poin) tidak perlu kunci ini:
+// kredit tidak pernah membuat saldo minus.
+export function customerWalletLockKey(customerId) {
+  return `tinulung:customer-wallet:${customerId}`;
+}
+
+export async function lockCustomerWallet(client, customerId) {
+  await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+    customerWalletLockKey(customerId),
+  ]);
+}
+
 async function promoRecipientCount(clientOrQueryFn) {
   const q =
     typeof clientOrQueryFn === "function"
@@ -889,9 +914,7 @@ export async function transferCustomerWalletToDriverWallet(
   { userId, driverId, amount, key },
 ) {
   await lockDriverBalance(client, driverId);
-  await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
-    `tinulung:customer-wallet:${userId}`,
-  ]);
+  await lockCustomerWallet(client, userId);
   const keys = driverTopupKeys(driverId, key);
   // Kedua entri pasangan top up diperiksa (bukan hanya kredit
   // dompet): replay hanya sah bila debit Saldo akun DAN kredit
@@ -1020,6 +1043,10 @@ export async function readCashCommission(clientOrQueryFn, orderId) {
 export async function chargeOrderAtBooking(client, order, customerId, total, goodsEstimate = 0) {
   const goods = Math.max(0, Math.round(Number(goodsEstimate) || 0));
   const grandTotal = total + goods;
+  // Kunci Saldo pelanggan SEBELUM cek saldo (audit 6): tanpa ini dua
+  // order Saldo bersamaan (atau order vs tip/penarikan) sama-sama
+  // lolos cek dari saldo yang sama dan saldo bisa minus.
+  await lockCustomerWallet(client, customerId);
   const balance = await ledgerBalance(client, `CUSTOMER_WALLET:${customerId}`);
   if (balance < grandTotal) {
     const err = new Error("INSUFFICIENT_BALANCE");

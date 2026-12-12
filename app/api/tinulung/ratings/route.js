@@ -20,6 +20,7 @@ import {
   dbErrorResponse,
   ledgerBalance,
   insertLedger,
+  lockCustomerWallet,
 } from "../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../lib/i18n/server";
 import { serverErr } from "../../../lib/i18n/server-errors";
@@ -166,6 +167,11 @@ export async function POST(request) {
       // SEBELUM insert — withTransaction hanya rollback bila throw, jadi
       // cek saldo setelah insert akan menyimpan rating walau gagal bayar.
       if (tip > 0 && tipMethod === "BALANCE" && reviewer.role === "CUSTOMER") {
+        // Kunci Saldo pelanggan sebelum cek (audit 6): tip vs order/
+        // penarikan bersamaan tidak boleh sama-sama lolos cek saldo
+        // yang sama sampai saldo minus. Kunci advisory transaksi ini
+        // ditahan sampai debit tip di bawah ikut ter-commit.
+        await lockCustomerWallet(client, reviewer.id);
         const balance = await ledgerBalance(client, `CUSTOMER_WALLET:${reviewer.id}`);
         if (balance < tip) {
           return {

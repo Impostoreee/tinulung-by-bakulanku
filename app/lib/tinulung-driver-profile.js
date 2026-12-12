@@ -125,7 +125,7 @@ function validateNewPassword(password, passwordConfirm, oldHash) {
 // Langkah 1 — minta kode verifikasi ke nomor HP BARU.
 // Mengembalikan { phone, masked_phone, expires_in } — TIDAK PERNAH
 // mengembalikan kode.
-export async function requestDriverPhoneChangeOtp(driverId, rawPhone) {
+export async function requestDriverPhoneChangeOtp(driverId, rawPhone, { ip = null } = {}) {
   const driver = await loadDriver(driverId);
   const phone = normalizePhone(rawPhone);
   if (!phone) {
@@ -152,7 +152,7 @@ export async function requestDriverPhoneChangeOtp(driverId, rawPhone) {
   if (takenUser.rows.length > 0) {
     throw profileError("Nomor HP itu sudah dipakai akun lain.", 409, "PHONE_TAKEN");
   }
-  await requestOtp(phone, "PHONE_CHANGE");
+  await requestOtp(phone, "PHONE_CHANGE", { ip });
   return { phone, masked_phone: maskPhone(phone), expires_in: OTP_TTL_SECONDS };
 }
 
@@ -232,7 +232,7 @@ export async function applyDriverPhoneChange(driverId, { phone, otpCode }) {
 // Langkah 1 — minta kode verifikasi ganti email. Kode dikirim lewat
 // WhatsApp ke nomor HP driver yang SEKARANG (bukan ke email baru).
 // Mengembalikan { email, masked_phone, expires_in }.
-export async function requestDriverEmailChangeOtp(driverId, rawEmail) {
+export async function requestDriverEmailChangeOtp(driverId, rawEmail, { ip = null } = {}) {
   const driver = await loadDriver(driverId);
   const email = validateEmail(rawEmail);
   if (driver.email && driver.email.toLowerCase() === email) {
@@ -259,7 +259,7 @@ export async function requestDriverEmailChangeOtp(driverId, rawEmail) {
       "NO_PHONE",
     );
   }
-  await requestOtp(driver.phone, "EMAIL_CHANGE");
+  await requestOtp(driver.phone, "EMAIL_CHANGE", { ip });
   return { email, masked_phone: maskPhone(driver.phone), expires_in: OTP_TTL_SECONDS };
 }
 
@@ -339,7 +339,7 @@ export async function applyDriverEmailChange(driverId, { email, otpCode }) {
 
 // Langkah 1 — minta kode verifikasi untuk buat/ganti kata sandi.
 // Kode (purpose PASSWORD_RESET) dikirim ke nomor HP sekarang.
-export async function requestDriverPasswordOtp(driverId) {
+export async function requestDriverPasswordOtp(driverId, { ip = null } = {}) {
   const driver = await loadDriver(driverId);
   if (!driver.phone) {
     throw profileError(
@@ -348,7 +348,7 @@ export async function requestDriverPasswordOtp(driverId) {
       "NO_PHONE",
     );
   }
-  await requestOtp(driver.phone, "PASSWORD_RESET");
+  await requestOtp(driver.phone, "PASSWORD_RESET", { ip });
   return { masked_phone: maskPhone(driver.phone), expires_in: OTP_TTL_SECONDS };
 }
 

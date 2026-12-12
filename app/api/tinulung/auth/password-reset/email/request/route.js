@@ -15,6 +15,7 @@
 import { ok, fail, readJson, dbErrorResponse } from "../../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../../lib/i18n/server";
 import { requestCustomerEmailResetCode } from "../../../../../../lib/tinulung-customer-email-reset.js";
+import { clientIp } from "../../../../../../lib/tinulung-auth-rate-limit.js";
 
 export async function POST(request) {
   const lang = await getServerLang();
@@ -24,7 +25,7 @@ export async function POST(request) {
       ? "If an account with that email exists and has a password, a reset code was sent to the email. Valid for 15 minutes."
       : "Bila akun dengan email itu ada dan punya kata sandi, kode reset dikirim ke email. Berlaku 15 menit.";
   try {
-    await requestCustomerEmailResetCode(body.email);
+    await requestCustomerEmailResetCode(body.email, { ip: clientIp(request) });
     return ok({ message: generic, expires_in: 900 });
   } catch (err) {
     // EMAIL_NOT_CONFIGURED / EMAIL_SEND_FAILED: ini keadaan sistem
