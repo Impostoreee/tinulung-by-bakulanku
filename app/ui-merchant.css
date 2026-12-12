@@ -51,7 +51,7 @@
    pill gradasi, menu bawah 5 tab berikon garis. Semua berawalan
    .mrc-app (pembungkus app/merchant/layout.jsx) supaya tidak
    membocor ke customer/driver/admin. */
-.mrc-app{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#101828;background:#F6F8FC;min-height:100dvh;max-width:560px;margin:0 auto;padding:14px 18px calc(104px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
+.mrc-app{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#101828;background:#F6F8FC;min-height:100dvh;max-width:560px;margin:0 auto;padding:14px 18px calc(104px + env(safe-area-inset-bottom,0px));box-sizing:border-box;overflow-x:hidden;overflow-x:clip}
 .mrc-app *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 .mrc-app h1{font-size:20px;font-weight:800;letter-spacing:-.01em;margin:6px 0 4px;color:#101828}
 .mrc-app h2{letter-spacing:-.01em}
@@ -62,9 +62,9 @@
 .mrc-app .btn:disabled{opacity:.55;box-shadow:none}
 .mrc-app .btn-ghost{background:#fff;color:#274BA7;border:1.5px solid #274BA7;box-shadow:none}
 .mrc-app .btn-danger{background:#FFF1F0;color:#D92D20;box-shadow:none}
-.mrc-app .field{margin-bottom:14px}
+.mrc-app .field{margin-bottom:14px;min-width:0}
 .mrc-app .field label{display:block;font-size:13.5px;font-weight:700;margin-bottom:6px;color:#101828}
-.mrc-app .field input,.mrc-app .field select,.mrc-app .field textarea{width:100%;border:1.5px solid #D0D5DD;border-radius:14px;padding:13px 14px;background:#fff;outline:none;font:inherit;font-size:16px;color:#101828}
+.mrc-app .field input,.mrc-app .field select,.mrc-app .field textarea{width:100%;max-width:100%;min-width:0;border:1.5px solid #D0D5DD;border-radius:14px;padding:13px 14px;background:#fff;outline:none;font:inherit;font-size:16px;color:#101828}
 .mrc-app .field input:focus,.mrc-app .field select:focus,.mrc-app .field textarea:focus{border-color:#1B9BFF}
 .mrc-app .field small{color:#667085;font-size:12.5px;line-height:1.5}
 .mrc-app input,.mrc-app select,.mrc-app textarea{font-size:16px}
@@ -164,7 +164,12 @@
 .mrc-confirm-text{margin:0 0 16px;color:#475467;line-height:1.55}
 .mrc-confirm-actions{display:flex;gap:10px}
 .mrc-confirm-actions .btn{flex:1}
-.mrc-file-hidden{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+/* Input file tersembunyi: selektor HARUS lebih kuat dari
+   .mrc-app .field input{width:100%} — aturan lama .mrc-file-hidden
+   saja kalah spesifisitas, input absolute jadi selebar viewport
+   mulai dari posisi statisnya dan halaman Daftar bisa digeser
+   ke samping (Andrea 12 Des 2026, dokumen 436px di layar 390px). */
+.mrc-app .field input.mrc-file-hidden{position:absolute;width:1px;height:1px;min-width:0;max-width:1px;padding:0;border:0;opacity:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .mrc-upload-btn{display:inline-flex;align-items:center;gap:8px;cursor:pointer;width:auto}
 .mrc-upload-disabled{opacity:.5;pointer-events:none}
 .mrc-photo-preview{display:block;width:100%;max-height:240px;object-fit:cover;border-radius:16px;margin-bottom:10px}
@@ -192,3 +197,12 @@
 .mrc-load-error{background:#FFF1F0;border:1px solid #FECDCA;color:#D92D20;border-radius:14px;padding:12px 14px;font-size:13.5px;line-height:1.55;margin:0 0 12px}
 .mrc-load-error p{margin:0 0 10px}
 .mrc-load-error .btn{width:auto;padding:10px 22px;font-size:14.5px}
+/* Pengaman overflow horizontal portal merchant (Andrea 12 Des
+   2026: halaman Daftar bisa digeser-geser di iPhone). Akarnya
+   input file tersembunyi di atas; pengaman ini memastikan elemen
+   dekoratif/absolut lain tidak pernah melebarkan dokumen.
+   overflow-x:clip tidak membuat scroll container, jadi menu
+   bawah fixed dan gulir vertikal tidak terganggu. :has(.mrc-app)
+   membatasi aturan html/body hanya halaman merchant. */
+html:has(.mrc-app),body:has(.mrc-app){overflow-x:hidden;overflow-x:clip}
+.mrc-app img{max-width:100%}
