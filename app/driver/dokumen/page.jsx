@@ -10,6 +10,7 @@ import { thumbUrl } from "../../lib/tinulung-thumb-url";
 import { prepareUploadFile, postMultipart } from "../../lib/tinulung-upload-client";
 import {
   driverStatusLabelKey,
+  effectiveDriverStatus,
   isDriverAppealStatus,
   buildDriverAppealMailto,
   needsApprovedReuploadConfirm,
@@ -247,7 +248,14 @@ export default function DriverDokumen() {
         const snap = JSON.parse(window.localStorage.getItem("tinulung-driver-docs-v1") || "null");
         if (snap && String(snap.driver_id) === String(cache.id) && Date.now() - Number(snap.saved_at || 0) < 86400000) {
           setLatest(snap.latest || {});
-          setDriverStatus(snap.driver_status || "");
+          // Status pendaftaran dari snapshot hanya dipercaya 15
+          // menit: snapshot lama bisa menulis PENDING padahal
+          // server sudah APPROVED (temuan 12 Des 2026). Daftar
+          // dokumen tetap tampil seketika; baris status menunggu
+          // respons server (loadStatus selalu menimpa).
+          if (Date.now() - Number(snap.saved_at || 0) < 900000) {
+            setDriverStatus(snap.driver_status || "");
+          }
           setDriverCode(snap.driver_code || "");
           setDriverName(snap.driver_name || "");
           setLoaded(true);
@@ -322,7 +330,13 @@ export default function DriverDokumen() {
     // dulu, jangan langsung unggah (poin 5). Batal = file tetap
     // terpilih, tidak ada yang terkirim.
     if (
-      needsApprovedReuploadConfirm({ driverStatus, optional: t.optional }) &&
+      needsApprovedReuploadConfirm({
+        driverStatus: effectiveDriverStatus({
+          driverStatus,
+          allRequiredApproved: REQUIRED_TYPES.every((r) => latest[r.id]?.status === "APPROVED"),
+        }),
+        optional: t.optional,
+      }) &&
       !window.confirm(td("drv.docs.reuploadApprovedConfirm", { type: label }))
     ) {
       return;
@@ -436,11 +450,14 @@ export default function DriverDokumen() {
   const allUploaded = uploadedCount === REQUIRED_TYPES.length;
   const allApproved = approvedCount === REQUIRED_TYPES.length;
 
-  const regSuffix = driverStatus === "APPROVED"
+  // Status tampil jujur: snapshot basi PENDING tidak boleh menulis
+  // "Menunggu verifikasi" bila semua dokumen wajib sudah APPROVED.
+  const shownStatus = effectiveDriverStatus({ driverStatus, allRequiredApproved: allApproved });
+  const regSuffix = shownStatus === "APPROVED"
     ? td("drv.docs.regApproved")
-    : driverStatus === "REJECTED"
+    : shownStatus === "REJECTED"
       ? td("drv.docs.regRejected")
-      : driverStatus === "SUSPENDED"
+      : shownStatus === "SUSPENDED"
         ? td("drv.docs.regSuspended")
         : allUploaded
           ? td("drv.docs.regPending")
@@ -464,14 +481,14 @@ export default function DriverDokumen() {
           {copied ? td("drv.docs.copied") : td("drv.docs.copyId")}
         </button>
       </p>
-      {driverStatus && (
+      {shownStatus && (
         <p className="drv2-docs-status">
           {td("drv.docs.regStatus")}{" "}
-          <strong>{td(driverStatusLabelKey(driverStatus))}</strong>
+          <strong>{td(driverStatusLabelKey(shownStatus))}</strong>
           {regSuffix}
         </p>
       )}
-      {isDriverAppealStatus(driverStatus) && (
+      {isDriverAppealStatus(shownStatus) && (
         <div className="drv2-docs-status">
           {driverStatusReason && (
             <p className="drv2-doc-reject" style={{ marginTop: 0 }}>
@@ -487,7 +504,7 @@ export default function DriverDokumen() {
                 body: td("drv.status.appealBody", {
                   id: driverCode || driver.driver_code || "—",
                   name: driverName || driver.name || "—",
-                  status: td(driverStatusLabelKey(driverStatus)),
+                  status: td(driverStatusLabelKey(shownStatus)),
                 }),
               })}
             >

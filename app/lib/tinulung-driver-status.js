@@ -35,6 +35,23 @@ export function driverStatusLabelKey(status) {
   return STATUS_LABEL_KEYS[String(status || "").toUpperCase()] || "drv.docs.reg.unknown";
 }
 
+// Status yang DITAMPILKAN ke driver (temuan 12 Des 2026 19:49 WIB:
+// halaman Dokumen menulis "Menunggu verifikasi" padahal driver +
+// kelima dokumen wajib sudah APPROVED di server). Label membaca
+// driverStatus apa adanya, termasuk dari snapshot localStorage yang
+// tampil seketika sebelum respons server menimpa — snapshot basi
+// PENDING terbaca sebagai status sungguhan. Turunan status server
+// (migrasi 004) membuat driver APPROVED begitu semua dokumen wajib
+// APPROVED, jadi kombinasi PENDING/kosong + semua dokumen wajib
+// APPROVED hanya bisa berarti data basi: tampilkan APPROVED.
+// REJECTED/SUSPENDED tidak pernah ditimpa (admin bisa menangguhkan
+// driver yang dokumennya lengkap).
+export function effectiveDriverStatus({ driverStatus, allRequiredApproved } = {}) {
+  const s = String(driverStatus || "").toUpperCase();
+  if (allRequiredApproved && (s === "PENDING" || s === "")) return "APPROVED";
+  return s;
+}
+
 // Status yang membuka jalan banding/hubungi CS di portal.
 export function isDriverAppealStatus(status) {
   const s = String(status || "").toUpperCase();
