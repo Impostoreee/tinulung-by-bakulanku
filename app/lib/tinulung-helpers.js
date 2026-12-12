@@ -15,10 +15,12 @@ import {
   driverPromoStatus,
   commissionDueForOrder,
   planCashCommission,
+  effectiveWalletBalance,
   cashCommissionKeys,
   driverTopupKeys,
   DRIVER_PROMO_AMOUNT,
 } from "./tinulung-driver-balance.js";
+import { gpsFreshness } from "./tinulung-driver-presence.js";
 
 // ---------- respons ----------
 export function ok(data, status = 200) {
@@ -600,17 +602,15 @@ export function authorizeOrderParty(user, order) {
   return { allowed: false, role: null };
 }
 
-// Kesegaran GPS (acuan Kawai bagian J + dispatch): FRESH < 15 detik,
-// STALE < 5 menit, EXPIRED >= 5 menit. Dihitung dari last_location_at —
-// TIDAK disimpan sebagai kolom (nilai tersimpan akan basi); yang
-// disimpan di DB hanya posisi + stempel waktunya (tinulung_drivers
-// last_lat/last_lng/last_location_at).
+// Kesegaran GPS (acuan Kawai bagian J + dispatch): FRESH < 45 detik
+// (selaras heartbeat ONLINE 10 detik — klaster C poin 4), STALE < 5
+// menit, EXPIRED >= 5 menit. Angka hidup di tinulung-driver-presence.js
+// supaya server dan klien tidak berbeda. Dihitung dari
+// last_location_at — TIDAK disimpan sebagai kolom (nilai tersimpan
+// akan basi); yang disimpan di DB hanya posisi + stempel waktunya
+// (tinulung_drivers last_lat/last_lng/last_location_at).
 export function gpsFreshnessOf(lastLocationAt) {
-  if (!lastLocationAt) return { freshness: "EXPIRED", gps_age_seconds: null };
-  const age = Math.max(0, Math.round((Date.now() - new Date(lastLocationAt).getTime()) / 1000));
-  if (age < 15) return { freshness: "FRESH", gps_age_seconds: age };
-  if (age < 300) return { freshness: "STALE", gps_age_seconds: age };
-  return { freshness: "EXPIRED", gps_age_seconds: age };
+  return gpsFreshness(lastLocationAt);
 }
 
 // Payload driver_location untuk respons ke pelanggan/driver/admin:
@@ -637,9 +637,13 @@ export const ORDER_TRANSITIONS = {
   // CANCELLED (batal sebelum aktif) — sama dengan trigger DB (012).
   SCHEDULED: ["SEARCHING", "CANCELLED"],
   SEARCHING: ["ASSIGNED", "CANCELLED"],
-  ASSIGNED: ["ARRIVED", "CANCELLED"],
-  ARRIVED: ["IN_TRIP", "CANCELLED"],
-  IN_TRIP: ["COMPLETED"],
+  // ASSIGNED/ARRIVED -> SEARCHING: driver membatalkan sebelum IN_TRIP,
+  // order dicarikan driver lain (driver_id dikosongkan; migrasi 046).
+  ASSIGNED: ["ARRIVED", "SEARCHING", "CANCELLED"],
+  ARRIVED: ["IN_TRIP", "SEARCHING", "CANCELLED"],
+  // IN_TRIP -> CANCELLED HANYA jalur fake-order (cancel_reason
+  // 'FAKE_ORDER'; migrasi 046) — pembatalan biasa tetap ditolak.
+  IN_TRIP: ["COMPLETED", "CANCELLED"],
   COMPLETED: [],
   CANCELLED: [],
 };
@@ -700,10 +704,47 @@ export async function ledgerBalance(clientOrQueryFn, account) {
 // bonus = DRIVER_BONUS:<id> (promo, tidak bisa ditarik, hanya
 // potongan). Logika murninya di tinulung-driver-balance.js; di sini
 // hanya baca/tulis ledger-nya. Ledger generik — tanpa migrasi.
+// Reserve payout driver: total permintaan tarik REQUESTED yang
+// menahan saldo efektif dompet (klaster D). Tabel payout belum ada
+// (migrasi 027 belum diterapkan di lingkungan itu) = belum ada
+// permintaan yang mungkin tercatat, reserve 0 — dicek lewat
+// to_regclass supaya transaksi pemanggil tidak rusak oleh error
+// tabel-hilang; jalur payout sendiri tetap gagal apa adanya.
+export async function driverPayoutReserve(clientOrQueryFn, driverId) {
+  const q =
+    typeof clientOrQueryFn === "function"
+      ? clientOrQueryFn
+      : (text, params) => clientOrQueryFn.query(text, params);
+  const reg = await q(
+    "SELECT to_regclass('public.tinulung_driver_payouts') AS tbl",
+  );
+  if (!reg.rows[0]?.tbl) return { reserve: 0, activeCount: 0 };
+  const { rows } = await q(
+    `SELECT COALESCE(SUM(amount), 0)::bigint AS reserve,
+            COUNT(*)::int AS active_count
+       FROM tinulung_driver_payouts
+      WHERE driver_id = $1 AND status = 'REQUESTED'`,
+    [driverId],
+  );
+  return {
+    reserve: Math.max(0, Number(rows[0]?.reserve ?? 0)),
+    activeCount: Number(rows[0]?.active_count ?? 0),
+  };
+}
+
 export async function driverBalanceSnapshot(clientOrQueryFn, driverId) {
   const wallet = await ledgerBalance(clientOrQueryFn, driverWalletAccount(driverId));
   const bonus = await ledgerBalance(clientOrQueryFn, driverBonusAccount(driverId));
-  return { wallet, bonus, withdrawable: wallet };
+  const { reserve, activeCount } = await driverPayoutReserve(clientOrQueryFn, driverId);
+  const effectiveWallet = effectiveWalletBalance({ wallet, payoutReserve: reserve });
+  return {
+    wallet,
+    bonus,
+    payout_reserve: reserve,
+    active_payout_count: activeCount,
+    effective_wallet: effectiveWallet,
+    withdrawable: effectiveWallet,
+  };
 }
 
 // Kunci advisory per driver di dalam transaksi: gerbang accept,
@@ -1206,6 +1247,12 @@ async function settleCashOrder(client, order) {
     return { settled: false, reason: "INVALID_FARE", cash_commission: null };
   }
   await lockDriverBalance(client, order.driver_id);
+  // Reserve payout dibaca di bawah kunci yang sama supaya angkanya
+  // konsisten, tetapi TIDAK membatasi potongan dan tidak disentuh:
+  // potongan penuh tetap bonus-dulu-baru-dompet (dompet boleh minus /
+  // di bawah reserve), permintaan REQUESTED tetap utuh untuk dibayar
+  // admin dari reserve-nya (klaster D).
+  const { reserve: payoutReserve } = await driverPayoutReserve(client, order.driver_id);
   const existing = await readCashCommission(client, order.id);
   const commissionPct = await getCommissionPercent(
     resolveServiceKey(order.service_type, order.variant),
@@ -1232,6 +1279,7 @@ async function settleCashOrder(client, order) {
       merchant,
       goods: null,
       cash_commission: existing,
+      payout_reserve: payoutReserve,
     };
   }
   const bonus = await ledgerBalance(client, driverBonusAccount(order.driver_id));
@@ -1279,11 +1327,16 @@ async function settleCashOrder(client, order) {
     merchant,
     goods: null,
     cash_commission: plan,
+    payout_reserve: payoutReserve,
   };
 }
 
 // ---------- batal order (dipakai PATCH status + POST /cancel) ----------
-// Hanya dari SCHEDULED/SEARCHING/ASSIGNED/ARRIVED. SCHEDULED bisa dibatalkan
+// Hanya dari SCHEDULED/SEARCHING/ASSIGNED/ARRIVED — kecuali opsi
+// allowInTrip (jalur fake-order saja, klaster C poin 11: trip yang
+// sudah IN_TRIP pun diakhiri sebagai CANCELLED cancel_reason
+// 'FAKE_ORDER', tanpa potongan saldo driver; refund Saldo pelanggan
+// mengikuti pola batal yang sama di bawah). SCHEDULED bisa dibatalkan
 // sebelum diaktifkan (belum ada driver, belum ada pembayaran Saldo yang
 // tercatat — refund di bawah tetap aman karena memeriksa ledger dulu).
 // Bayar di awal (Andrea 11 Des 2026): order Saldo sudah dipotong saat
@@ -1310,8 +1363,12 @@ async function settleCashOrder(client, order) {
 // 1x-seumur-hidup diskon 50% pengguna baru di tinulung-promos.js
 // murni dihitung dari keberadaan baris redemption). Berlaku semua
 // metode bayar, bukan hanya Saldo.
-export async function cancelOrderInTx(client, order, actor) {
-  if (!["SCHEDULED", "SEARCHING", "ASSIGNED", "ARRIVED"].includes(order.status)) {
+export async function cancelOrderInTx(client, order, actor, options = {}) {
+  const { allowInTrip = false, cancelReason = null, note = null } = options;
+  const cancellable = allowInTrip
+    ? ["SCHEDULED", "SEARCHING", "ASSIGNED", "ARRIVED", "IN_TRIP"]
+    : ["SCHEDULED", "SEARCHING", "ASSIGNED", "ARRIVED"];
+  if (!cancellable.includes(order.status)) {
     const err = new Error(`Order berstatus ${order.status} tidak bisa dibatalkan.`);
     err.code = "INVALID_TRANSITION";
     throw err;
@@ -1319,10 +1376,11 @@ export async function cancelOrderInTx(client, order, actor) {
   const { rows } = await client.query(
     `UPDATE tinulung_orders
         SET status = 'CANCELLED', cancelled_at = now(), version = version + 1,
+            cancel_reason = COALESCE($3, cancel_reason),
             updated_at = now()
       WHERE id = $1 AND status = $2
       RETURNING *`,
-    [order.id, order.status],
+    [order.id, order.status, cancelReason],
   );
   if (rows.length === 0) {
     const err = new Error("Order sudah berubah status (coba lagi).");
@@ -1433,7 +1491,7 @@ export async function cancelOrderInTx(client, order, actor) {
     to_status: "CANCELLED",
     actor_id: actor?.id ?? null,
     actor_role: actor?.role ?? null,
-    note: refunded ? "Dibatalkan; saldo dikembalikan penuh." : "Dibatalkan.",
+    note: note ?? (refunded ? "Dibatalkan; saldo dikembalikan penuh." : "Dibatalkan."),
   });
   return {
     order: updated,

@@ -18,6 +18,16 @@
 //     Order Saldo/QRIS TIDAK dipotong dari saldo (sudah/akan dibagi
 //     dari uang pelanggan; jangan dobel).
 //   - Tarik saldo hanya dari dompet (bonus tidak ikut), min Rp25.000.
+//   - RESERVE payout (klaster D, 12 Des 2026): permintaan tarik
+//     berstatus REQUESTED MENAHAN jumlahnya. Saldo efektif dompet =
+//     dompet - total REQUESTED; gerbang accept, tawaran, dan batas
+//     tarik berikutnya memakai saldo efektif (+ bonus untuk gerbang).
+//     Bonus tidak pernah ikut reserve. Potongan Tunai saat selesai
+//     tetap dipotong penuh bonus-dulu-baru-dompet walau melebihi saldo
+//     efektif (dompet boleh minus seperti perilaku existing) — baris
+//     REQUESTED tidak disentuh, jadi reserve tetap utuh untuk dibayar
+//     admin; debit PAID diambil dari reserve itu (saldo efektif tidak
+//     berubah oleh PAID: dompet dan reserve sama-sama berkurang).
 import { splitDriverShare, orderFullFare } from "./tinulung-fare.js";
 import { splitFoodOrderMoney, orderMerchantMoney } from "./tinulung-merchant-money.js";
 
@@ -111,17 +121,35 @@ export function commissionDueForOrder(order, { commissionPct, appFee = 0 } = {})
   };
 }
 
-// Gerbang ambil order: dompet + bonus harus menutup potongan.
-// required negatif (subsidi voucher) = 0, selalu boleh.
-export function driverBalanceGate({ wallet = 0, bonus = 0, required = 0 } = {}) {
+// Reserve payout = total permintaan REQUESTED (selalu >= 0).
+export function payoutReserveAmount(value = 0) {
+  return Math.max(0, intRp(value));
+}
+
+// Saldo efektif dompet: yang benar-benar bisa dipakai untuk potongan
+// order / tarik berikutnya. Bisa negatif bila potongan Tunai selesai
+// melebihi saldo efektif (utang) sementara reserve tetap tertahan.
+export function effectiveWalletBalance({ wallet = 0, payoutReserve = 0 } = {}) {
+  return intRp(wallet) - payoutReserveAmount(payoutReserve);
+}
+
+// Gerbang ambil order: saldo EFEKTIF dompet (dompet - reserve payout)
+// + bonus harus menutup potongan. required negatif (subsidi voucher)
+// = 0, selalu boleh. wallet di hasil = dompet mentah (ledger);
+// effective_wallet yang dipakai gerbang.
+export function driverBalanceGate({ wallet = 0, bonus = 0, required = 0, payoutReserve = 0 } = {}) {
   const w = intRp(wallet);
   const b = intRp(bonus);
+  const reserve = payoutReserveAmount(payoutReserve);
+  const effectiveWallet = w - reserve;
   const req = Math.max(0, intRp(required));
-  const available = w + b;
+  const available = effectiveWallet + b;
   return {
     required: req,
     wallet: w,
     bonus: b,
+    payout_reserve: reserve,
+    effective_wallet: effectiveWallet,
     available,
     can_accept: available >= req,
     shortfall: Math.max(0, req - available),
@@ -129,7 +157,11 @@ export function driverBalanceGate({ wallet = 0, bonus = 0, required = 0 } = {}) 
 }
 
 // Rencana potongan Tunai saat COMPLETED: bonus dulu, sisanya dompet
-// (dompet boleh minus = utang; order tidak gagal). amount <= 0:
+// (dompet boleh minus = utang; order tidak gagal). Reserve payout
+// TIDAK membatasi rencana ini dan tidak ikut terpotong: bila potongan
+// melebihi saldo efektif, dompet mentah boleh turun di bawah reserve
+// (bahkan minus), tetapi permintaan REQUESTED tetap utuh untuk
+// dibayar admin dari reserve-nya. amount <= 0:
 // tidak ada potongan bonus; amount negatif dikredit ke dompet
 // (from_wallet negatif = kredit subsidi voucher ke driver).
 export function planCashCommission({ amount = 0, bonus = 0 } = {}) {
@@ -139,9 +171,47 @@ export function planCashCommission({ amount = 0, bonus = 0 } = {}) {
   return { amount: amt, from_bonus: fromBonus, from_wallet: amt - fromBonus };
 }
 
-// Yang bisa ditarik = dompet saja; bonus TIDAK PERNAH ikut.
-export function withdrawableBalance({ wallet = 0 } = {}) {
-  return intRp(wallet);
+// Yang bisa ditarik berikutnya = saldo efektif dompet saja; bonus
+// TIDAK PERNAH ikut, dan jumlah yang sudah tertahan permintaan
+// REQUESTED tidak bisa ditarik/dipakai dua kali.
+export function withdrawableBalance({ wallet = 0, payoutReserve = 0 } = {}) {
+  return effectiveWalletBalance({ wallet, payoutReserve });
+}
+
+// Keputusan permintaan tarik baru (dipakai POST /drivers/me/payouts
+// di dalam transaksi berkunci saldo driver; satu REQUESTED aktif per
+// driver juga ditegakkan unique index parsial migrasi 047).
+// Urutan: permintaan aktif menang atas cek saldo supaya driver tahu
+// harus menunggu, bukan mengira saldonya kurang.
+export function validatePayoutRequest({ amount, wallet = 0, payoutReserve = 0, hasActiveRequest = false } = {}) {
+  const amt = Number(amount);
+  if (!Number.isInteger(amt) || amt < DRIVER_PAYOUT_MIN) {
+    return { ok: false, code: "INVALID_AMOUNT", min: DRIVER_PAYOUT_MIN };
+  }
+  const reserve = payoutReserveAmount(payoutReserve);
+  const effectiveWallet = effectiveWalletBalance({ wallet, payoutReserve: reserve });
+  if (hasActiveRequest || reserve > 0) {
+    return { ok: false, code: "HAS_ACTIVE_REQUEST", payout_reserve: reserve, effective_wallet: effectiveWallet };
+  }
+  if (amt > effectiveWallet) {
+    return {
+      ok: false,
+      code: "INSUFFICIENT",
+      required: amt,
+      wallet: intRp(wallet),
+      payout_reserve: reserve,
+      effective_wallet: effectiveWallet,
+      shortfall: amt - effectiveWallet,
+    };
+  }
+  return {
+    ok: true,
+    amount: amt,
+    wallet: intRp(wallet),
+    payout_reserve: amt,
+    effective_wallet: effectiveWallet - amt,
+    withdrawable: effectiveWallet - amt,
+  };
 }
 
 // Keputusan promo 50 pertama dari keadaan ledger saat ini.

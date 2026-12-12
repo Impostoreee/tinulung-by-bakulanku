@@ -21,9 +21,7 @@ import { FakeOrderWarning } from "./FakeOrder";
 // dengan jaring pengaman orderFullFare() di server, hanya bisa
 // meremehkan bagian driver bila ada voucher — tidak pernah melebihkan).
 export function driverShareFor(o) {
-  // Saat trip aktif sheet trip yang tampil; polling tawaran tetap
-  // jalan di latar (komponen tetap terpasang), sheet tawaran disembunyikan.
-  if (!o || suppressed) return null;
+  if (!o) return null;
   const direct = o.driver_share ?? o.driver_amount;
   if (direct != null && Number.isFinite(Number(direct))) return Math.round(Number(direct));
   let snap = o.fare_snapshot ?? null;
@@ -43,6 +41,56 @@ export function driverShareFor(o) {
     null;
   const commission = Number.isFinite(Number(svc?.commission)) ? Number(svc.commission) : 5;
   return Math.round(full * (1 - commission / 100));
+}
+
+// Bunyi + getar tawaran baru saat aplikasi terbuka (klaster A poin 5):
+// dua nada pendek WebAudio oscillator (tanpa file eksternal) +
+// navigator.vibrate pola singkat. AudioContext hanya dibuat/dilanjutkan
+// setelah interaksi pertama driver (kebijakan autoplay browser) —
+// primeOfferAlert() dipanggil dashboard saat ketukan pertama / toggle
+// ONLINE. Bila belum pernah ada interaksi, bunyi dilewati diam-diam
+// (getar tetap dicoba); tawaran berikutnya setelah interaksi berbunyi.
+let offerAudioCtx = null;
+export function primeOfferAlert() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!offerAudioCtx) offerAudioCtx = new AC();
+    if (offerAudioCtx.state === "suspended") offerAudioCtx.resume().catch(() => {});
+  } catch { /* audio tidak tersedia — abaikan */ }
+}
+function playOfferAlert() {
+  try { navigator.vibrate?.([220, 110, 220]); } catch { /* abaikan */ }
+  const ctx = offerAudioCtx;
+  if (!ctx || ctx.state !== "running") return;
+  try {
+    const t0 = ctx.currentTime;
+    [880, 1174.66].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      const start = t0 + i * 0.18;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.22, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.16);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.18);
+    });
+  } catch { /* abaikan */ }
+}
+
+// Sisa waktu tawaran dari seconds_left server (klaster A poin 8):
+// dihitung mundur dari saat respons polling diterima (jam monotonik
+// performance.now), disinkron ulang tiap polling — bukan dari jam HP
+// mentah (expires_at vs Date.now) yang bisa meleset bila jam HP salah.
+// Fallback expires_at hanya bila server lama tidak mengirim seconds_left.
+function offerRemainMs(o, nowPerf, nowWall) {
+  if (o.seconds_left != null && Number.isFinite(Number(o.seconds_left)) && o._received_perf != null) {
+    return Number(o.seconds_left) * 1000 - (nowPerf - o._received_perf);
+  }
+  return new Date(o.expires_at).getTime() - nowWall;
 }
 
 // Label metode bayar untuk chip tawaran/trip: Tunai / Saldo / QRIS.
@@ -162,7 +210,7 @@ export function DriverSheet({ peekHeight = 200, onVisibleHeight, ariaLabel, forc
 // Rating customer hanya tampil bila payload tawaran membawanya
 // (customer_rating/rating_avg) — tidak dikarang. Nomor HP penumpang
 // tidak ditampilkan (hanya nama).
-export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, onTopUp, suppressed = false }) {
+export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, onTopUp, suppressed = false, bannerOnly = false, onOpenOffer }) {
   const { lang } = useLanguage();
   const td = (key, vars) => {
     let s = driverDict[lang]?.[key] ?? driverDict.id[key] ?? key;
@@ -171,24 +219,46 @@ export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, 
   };
   const [offers, setOffers] = useState([]);
   const [now, setNow] = useState(Date.now());
+  const [nowPerf, setNowPerf] = useState(() =>
+    typeof performance !== "undefined" ? performance.now() : 0,
+  );
   const [busyId, setBusyId] = useState(null);
+  // attempt_id yang sudah diumumkan (bunyi/getar) — polling ulang
+  // tawaran yang sama tidak berbunyi lagi; hanya tawaran baru.
+  const announcedRef = useRef(new Set());
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
+      // Tab tersembunyi: jangan polling; saat kembali terlihat,
+      // visibilitychange di bawah langsung memuat + menyinkron timer.
+      if (typeof document !== "undefined" && document.hidden) return;
       const r = await apiFetch("/dispatch/offers", { headers: driverHeaders() });
       if (cancelled) return;
-      if (r.ok) setOffers(Array.isArray(r.data?.offers) ? r.data.offers : []);
+      if (r.ok) {
+        const receivedPerf =
+          typeof performance !== "undefined" ? performance.now() : 0;
+        const list = Array.isArray(r.data?.offers) ? r.data.offers : [];
+        setOffers(list.map((o) => ({ ...o, _received_perf: receivedPerf })));
+        setNowPerf(receivedPerf);
+        setNow(Date.now());
+      }
     }
     load();
     const poll = setInterval(load, 5000);
+    const onVisible = () => { if (!document.hidden) load(); };
+    document.addEventListener("visibilitychange", onVisible);
     // Jam 250 ms supaya bar timer menyusut halus; label detikan tetap
     // per detik (ceil) dan sinkron dengan bar + kedaluwarsa.
-    const clock = setInterval(() => setNow(Date.now()), 250);
+    const clock = setInterval(() => {
+      setNow(Date.now());
+      setNowPerf(typeof performance !== "undefined" ? performance.now() : 0);
+    }, 250);
     return () => {
       cancelled = true;
       clearInterval(poll);
       clearInterval(clock);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
 
@@ -200,7 +270,18 @@ export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, 
       body: { action },
     });
     setBusyId(null);
-    if (r.ok) {
+    const result = String(r.data?.result || "").toUpperCase();
+    if (r.ok && (result === "TIMEOUT" || result === "EXPIRED")) {
+      // Tawaran sudah kedaluwarsa di server saat Terima/Tolak ditekan:
+      // bubble jujur "Tawaran kedaluwarsa", bukan "diterima".
+      setOffers((list) => list.filter((o) => o.attempt_id !== offer.attempt_id));
+      if (onBubble) onBubble(td("drv.offer.expired"));
+      if (onRespond) onRespond(r.data);
+    } else if (r.ok && action === "ACCEPT" && result && result !== "ACCEPTED") {
+      setOffers((list) => list.filter((o) => o.attempt_id !== offer.attempt_id));
+      if (onBubble) onBubble(td("drv.offer.unavailable"));
+      if (onRespond) onRespond(r.data);
+    } else if (r.ok) {
       setOffers((list) => list.filter((o) => o.attempt_id !== offer.attempt_id));
       if (onBubble) onBubble(action === "ACCEPT" ? td("drv.offer.accepted") : td("drv.offer.rejected"));
       if (onRespond) onRespond(r.data);
@@ -240,21 +321,36 @@ export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, 
   }
 
   // Tawaran kedaluwarsa hilang sendiri dari layar (server menandainya
-  // TIMEOUT; polling berikutnya mengonfirmasi).
-  const live = offers.filter((o) => new Date(o.expires_at).getTime() > now);
+  // TIMEOUT; polling berikutnya mengonfirmasi). Sisa waktu dari
+  // seconds_left server, bukan jam HP mentah.
+  const live = offers.filter((o) => offerRemainMs(o, nowPerf, now) > 0);
   const o = live[0] || null;
 
+  // Umumkan tawaran baru (bunyi + getar) sekali per attempt_id, hanya
+  // saat tawaran memang bisa dilihat/dibuka driver (tidak tertahan trip
+  // aktif). Ringkasan selesai tidak menahan (suppressed hanya trip
+  // aktif dari dashboard). Bila tawaran datang saat trip aktif lalu
+  // trip berakhir dan tawaran masih hidup, pengumuman jalan saat itu.
   useEffect(() => {
-    if (!o && onVisibleHeight) onVisibleHeight(0);
+    if (suppressed) return;
+    const fresh = live.filter((x) => !announcedRef.current.has(x.attempt_id));
+    if (fresh.length === 0) return;
+    for (const x of fresh) announcedRef.current.add(x.attempt_id);
+    playOfferAlert();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [o?.attempt_id]);
+  }, [live.map((x) => x.attempt_id).join(","), suppressed]);
+
+  useEffect(() => {
+    if ((!o || bannerOnly) && onVisibleHeight) onVisibleHeight(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [o?.attempt_id, bannerOnly]);
 
   // Saat trip aktif sheet trip yang tampil; polling tawaran tetap
   // jalan di latar (komponen tetap terpasang), sheet tawaran disembunyikan.
   if (!o || suppressed) return null;
 
   const totalMs = (Number(o.offer_timeout_seconds) || 30) * 1000;
-  const remainMs = Math.max(0, new Date(o.expires_at).getTime() - now);
+  const remainMs = Math.max(0, offerRemainMs(o, nowPerf, now));
   const secondsLeft = Math.ceil(remainMs / 1000);
   const barPct = Math.min(100, (remainMs / totalMs) * 100);
   const share = driverShareFor(o);
@@ -278,6 +374,30 @@ export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, 
           km: lang === "en" ? String(o.distance_km) : String(o.distance_km).replace(".", ","),
         })
       : null;
+
+  // Tab selain Beranda: banner tawaran yang bisa diketuk untuk membuka
+  // kartu tawaran di Beranda (polling tetap jalan di semua tab karena
+  // komponen ini terpasang global di dashboard).
+  if (bannerOnly) {
+    return (
+      <button
+        type="button"
+        className="drv2-offer-banner"
+        onClick={() => onOpenOffer && onOpenOffer()}
+        aria-label={td("drv.offer.bannerOpen")}
+      >
+        <span className="drv2-offer-banner-main">
+          <strong>{td("drv.offer.bannerTitle")}</strong>
+          <span>
+            {share != null ? rupiah(share) : "—"}
+            {kmText ? ` · ${kmText}` : ""}
+            {live.length > 1 ? ` · ${td("drv.offer.more", { n: live.length - 1 })}` : ""}
+          </span>
+        </span>
+        <span className="drv2-offer-banner-sec">{td("drv.offer.bannerSec", { sec: secondsLeft })}</span>
+      </button>
+    );
+  }
 
   return (
     <DriverSheet peekHeight={canAccept ? 248 : 316} onVisibleHeight={onVisibleHeight} ariaLabel={td("drv.offer.sheetLabel")}>

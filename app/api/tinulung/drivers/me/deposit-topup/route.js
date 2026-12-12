@@ -75,6 +75,8 @@ export async function POST(request) {
         amount: result.amount,
         wallet: result.wallet,
         bonus: result.bonus,
+        payout_reserve: result.payout_reserve,
+        effective_wallet: result.effective_wallet,
         withdrawable: result.withdrawable,
         customer_wallet_balance: result.customer_wallet_balance,
         replayed: result.replayed,

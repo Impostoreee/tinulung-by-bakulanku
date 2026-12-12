@@ -9,6 +9,7 @@
 // IP hanya dicatat/ditandai untuk admin.
 import { query, withTransaction } from "./tinulung-db.js";
 import { clientIp } from "./tinulung-auth-rate-limit.js";
+import { cancelOrderInTx } from "./tinulung-helpers.js";
 
 export const FAKE_ORDER_REASONS = [
   "UNREACHABLE",
@@ -109,9 +110,22 @@ export async function recordDeviceSignal({ userId = null, orderId = null, device
   }
 }
 
-// Laporan fake order oleh driver + blokir otomatis dalam satu
-// transaksi. Idempoten per order+driver: laporan kedua mengembalikan
-// laporan yang sama tanpa memblokir ulang.
+// Laporan fake order oleh driver + blokir otomatis + MENGAKHIRI trip
+// dalam satu transaksi (klaster C poin 11-server, 12 Des 2026):
+// order aktif (ASSIGNED/ARRIVED/IN_TRIP — fake-order adalah satu-
+// satunya jalur yang boleh membatalkan dari IN_TRIP) diakhiri sebagai
+// CANCELLED dengan cancel_reason 'FAKE_ORDER' lewat pola batal
+// existing (cancelOrderInTx): refund penuh Saldo pelanggan bila sudah
+// bayar di awal, voucher/kuota promo kembali, dan TIDAK ADA potongan
+// saldo driver untuk order itu (potongan hanya dicatat saat COMPLETED,
+// yang tidak pernah terjadi). Talangan Tunai T-Food dicatat apa adanya
+// — tidak ada kredit kompensasi ke driver/merchant. Driver bebas:
+// tidak lagi terkunci trip, bisa offline / menerima order lagi.
+// Order yang sudah CANCELLED sebelum laporan: tidak diapa-apakan lagi.
+// Order COMPLETED: laporan + blokir tetap dicatat, order tidak diubah.
+// Idempoten per order+driver: laporan kedua mengembalikan laporan
+// yang sama tanpa memblokir ulang — TAPI pengakhiran order tetap
+// dicoba (laporan pertama bisa saja masuk sebelum perbaikan ini).
 // client opsional untuk uji (fake client dengan penanda SQL).
 export async function reportFakeOrder({ orderId, driverId, reason, note = null }, client = null) {
   if (!FAKE_ORDER_REASONS.includes(reason)) {
@@ -121,8 +135,10 @@ export async function reportFakeOrder({ orderId, driverId, reason, note = null }
   }
   const run = async (c) => {
     const q = runner(c);
+    // Lock baris order: pengakhiran trip tidak balapan dengan
+    // transisi status lain (selesai/batal bersamaan).
     const { rows: orders } = await q(
-      `SELECT id, customer_id, driver_id, status FROM tinulung_orders WHERE id = $1 LIMIT 1`,
+      `SELECT * FROM tinulung_orders WHERE id = $1 FOR UPDATE`,
       [orderId],
     );
     const order = orders[0];
@@ -138,52 +154,101 @@ export async function reportFakeOrder({ orderId, driverId, reason, note = null }
        RETURNING *`,
       [orderId, driverId, order.customer_id, reason, note],
     );
-    if (inserted.length === 0) {
+    const alreadyReported = inserted.length === 0;
+    let report = inserted[0] ?? null;
+    if (alreadyReported) {
       const { rows: existing } = await q(
         `SELECT * FROM tinulung_fake_order_reports WHERE order_id = $1 AND driver_id = $2 LIMIT 1`,
         [orderId, driverId],
       );
-      return { report: existing[0], alreadyReported: true };
+      report = existing[0];
     }
-    const report = inserted[0];
-    // Blokir akun pelaku + cabut semua sesi aktifnya.
-    await q(
-      `UPDATE tinulung_users SET blocked_at = COALESCE(blocked_at, now()), blocked_reason = $2 WHERE id = $1`,
-      [order.customer_id, `Fake order ${reason}`],
-    );
-    await q(
-      `UPDATE tinulung_sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`,
-      [order.customer_id],
-    );
-    // Sinyal perangkat pelaku: dari order ini + sinyal akun terakhir.
-    const { rows: signals } = await q(
-      `SELECT device_id, fingerprint, ip_address FROM tinulung_device_signals
-        WHERE order_id = $1 OR user_id = $2
-        ORDER BY created_at DESC LIMIT 20`,
-      [orderId, order.customer_id],
-    );
-    const deviceIds = [...new Set(signals.map((s) => s.device_id).filter(Boolean))];
-    const fingerprints = [...new Set(signals.map((s) => s.fingerprint).filter(Boolean))];
-    const ips = [...new Set(signals.map((s) => s.ip_address).filter(Boolean))];
-    const combos = [];
-    if (deviceIds.length === 0 && fingerprints.length === 0 && ips.length === 0) {
-      combos.push([null, null, null]);
-    } else {
-      for (const d of deviceIds.length ? deviceIds : [null]) {
-        for (const f of fingerprints.length ? fingerprints : [null]) {
-          combos.push([d, f, ips[0] ?? null]);
-        }
-      }
-      for (const ip of ips.slice(1)) combos.push([null, null, ip]);
-    }
-    for (const [d, f, ip] of combos) {
+    if (!alreadyReported) {
+      // Blokir akun pelaku + cabut semua sesi aktifnya.
       await q(
-        `INSERT INTO tinulung_blocklist (user_id, report_id, device_id, fingerprint, ip_address)
-         VALUES ($1,$2,$3,$4,$5)`,
-        [order.customer_id, report.id, d, f, ip],
+        `UPDATE tinulung_users SET blocked_at = COALESCE(blocked_at, now()), blocked_reason = $2 WHERE id = $1`,
+        [order.customer_id, `Fake order ${reason}`],
       );
+      await q(
+        `UPDATE tinulung_sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`,
+        [order.customer_id],
+      );
+      // Sinyal perangkat pelaku: dari order ini + sinyal akun terakhir.
+      const { rows: signals } = await q(
+        `SELECT device_id, fingerprint, ip_address FROM tinulung_device_signals
+          WHERE order_id = $1 OR user_id = $2
+          ORDER BY created_at DESC LIMIT 20`,
+        [orderId, order.customer_id],
+      );
+      const deviceIds = [...new Set(signals.map((s) => s.device_id).filter(Boolean))];
+      const fingerprints = [...new Set(signals.map((s) => s.fingerprint).filter(Boolean))];
+      const ips = [...new Set(signals.map((s) => s.ip_address).filter(Boolean))];
+      const combos = [];
+      if (deviceIds.length === 0 && fingerprints.length === 0 && ips.length === 0) {
+        combos.push([null, null, null]);
+      } else {
+        for (const d of deviceIds.length ? deviceIds : [null]) {
+          for (const f of fingerprints.length ? fingerprints : [null]) {
+            combos.push([d, f, ips[0] ?? null]);
+          }
+        }
+        for (const ip of ips.slice(1)) combos.push([null, null, ip]);
+      }
+      for (const [d, f, ip] of combos) {
+        await q(
+          `INSERT INTO tinulung_blocklist (user_id, report_id, device_id, fingerprint, ip_address)
+           VALUES ($1,$2,$3,$4,$5)`,
+          [order.customer_id, report.id, d, f, ip],
+        );
+      }
     }
-    return { report, alreadyReported: false };
+
+    // Akhiri trip (juga pada laporan ulang — lihat catatan di atas).
+    let orderEnded = order.status === "CANCELLED";
+    let orderStatus = order.status;
+    let refunded = false;
+    if (["ASSIGNED", "ARRIVED", "IN_TRIP"].includes(order.status)) {
+      // Savepoint: bila migrasi 046 belum diterapkan, trigger transisi
+      // lama menolak IN_TRIP -> CANCELLED (check_violation). Laporan +
+      // blokir TIDAK boleh ikut gagal karenanya — rollback hanya
+      // pengakhiran order dan laporkan order_ended=false apa adanya.
+      await q("SAVEPOINT fake_order_end");
+      try {
+        const cancelled = await cancelOrderInTx(
+          c,
+          order,
+          { id: driverId, role: "DRIVER" },
+          {
+            allowInTrip: true,
+            cancelReason: "FAKE_ORDER",
+            note: `Dibatalkan: laporan fake order (${reason}).`,
+          },
+        );
+        await q("RELEASE SAVEPOINT fake_order_end");
+        orderEnded = true;
+        orderStatus = cancelled.order.status;
+        refunded = cancelled.refunded;
+        // Tawaran lain yang masih menggantung untuk order ini ditutup;
+        // driver dihitung idle mulai sekarang (ranking dispatch jujur).
+        await q(
+          `UPDATE tinulung_dispatch_attempts
+              SET status = 'TIMEOUT', responded_at = now()
+            WHERE order_id = $1 AND status = 'OFFERED'`,
+          [orderId],
+        );
+        await q(
+          `UPDATE tinulung_drivers SET last_idle_at = now(), updated_at = now()
+            WHERE id = $1 AND is_online = true`,
+          [driverId],
+        );
+      } catch (err) {
+        if (err.code !== "23514") throw err; // check_violation trigger transisi
+        await q("ROLLBACK TO SAVEPOINT fake_order_end");
+        await q("RELEASE SAVEPOINT fake_order_end");
+        orderEnded = false;
+      }
+    }
+    return { report, alreadyReported, orderEnded, orderStatus, refunded };
   };
   return client ? run(client) : withTransaction(run);
 }

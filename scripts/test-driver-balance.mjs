@@ -23,6 +23,7 @@ function fakeClient() {
   const byKey = new Map();
   const client = {
     entries,
+    payouts: [], // {driver_id, amount, status} untuk reserve
     seed(entry) {
       entries.push(entry);
       if (entry.idempotency_key) byKey.set(entry.idempotency_key, entry);
@@ -34,6 +35,19 @@ function fakeClient() {
     },
     async query(text, params = []) {
       if (text.includes("pg_advisory_xact_lock")) return { rows: [{}], rowCount: 1 };
+      if (text.includes("to_regclass")) return { rows: [{ tbl: "tinulung_driver_payouts" }], rowCount: 1 };
+      if (text.includes("FROM tinulung_driver_payouts")) {
+        const rows = client.payouts.filter(
+          (r) => r.driver_id === params[0] && r.status === "REQUESTED",
+        );
+        return {
+          rows: [{
+            reserve: rows.reduce((sum, r) => sum + r.amount, 0),
+            active_count: rows.length,
+          }],
+          rowCount: 1,
+        };
+      }
       if (text.includes("INSERT INTO tinulung_ledger_entries")) {
         const [account, entry_type, ref_type, ref_id, debit, credit, key, description] = params;
         if (key && byKey.has(key)) return { rows: [], rowCount: 0 };
@@ -119,7 +133,7 @@ function orderFood(over = {}) {
 
 // ---------- 2. gerbang accept ----------
 cek("gerbang cukup (dompet+bonus)", bal.driverBalanceGate({ wallet: 500, bonus: 312, required: 812 }),
-  { required: 812, wallet: 500, bonus: 312, available: 812, can_accept: true, shortfall: 0 });
+  { required: 812, wallet: 500, bonus: 312, payout_reserve: 0, effective_wallet: 500, available: 812, can_accept: true, shortfall: 0 });
 cek("gerbang kurang", bal.driverBalanceGate({ wallet: 500, bonus: 0, required: 812 }).shortfall, 312);
 cek("gerbang saldo 0 ditolak", bal.driverBalanceGate({ wallet: 0, bonus: 0, required: 812 }).can_accept, false);
 cek("gerbang potongan negatif = 0", bal.driverBalanceGate({ wallet: 0, bonus: 0, required: -4400 }).can_accept, true);
@@ -253,6 +267,122 @@ cek("withdrawable hanya dompet", bal.withdrawableBalance({ wallet: 30000, bonus:
 cek("tarik 40.000 > withdrawable walau bonus besar",
   40000 > bal.withdrawableBalance({ wallet: 30000, bonus: 25000 }), true);
 cek("min tarik tetap 25.000", bal.DRIVER_PAYOUT_MIN, 25000);
+
+// ---------- 11. reserve payout (klaster D poin 9) ----------
+// Dompet 30.000 dengan permintaan REQUESTED 25.000: saldo efektif
+// 5.000. Gerbang potongan 812 lolos dari efektif+bonus, tetapi
+// potongan 6.000 TIDAK lolos walau dompet mentah 30.000 cukup —
+// jumlah tertahan tidak bisa dipakai dua kali. Bonus tidak ikut
+// reserve: bonus 1.000 tetap penuh menutup gerbang.
+cek("saldo efektif = dompet - reserve",
+  bal.effectiveWalletBalance({ wallet: 30000, payoutReserve: 25000 }), 5000);
+cek("gerbang memakai saldo efektif, bukan dompet mentah",
+  bal.driverBalanceGate({ wallet: 30000, bonus: 0, payoutReserve: 25000, required: 6000 }),
+  { required: 6000, wallet: 30000, bonus: 0, payout_reserve: 25000, effective_wallet: 5000, available: 5000, can_accept: false, shortfall: 1000 });
+cek("gerbang efektif+bonus cukup",
+  bal.driverBalanceGate({ wallet: 30000, bonus: 1000, payoutReserve: 25000, required: 6000 }).can_accept, true);
+cek("withdrawable berkurang reserve",
+  bal.withdrawableBalance({ wallet: 30000, bonus: 25000, payoutReserve: 25000 }), 5000);
+cek("reserve negatif dinormalisasi 0",
+  bal.effectiveWalletBalance({ wallet: 30000, payoutReserve: -5000 }), 30000);
+
+// Validasi permintaan tarik baru.
+cek("tarik melebihi saldo efektif ditolak",
+  bal.validatePayoutRequest({ amount: 25000, wallet: 30000, payoutReserve: 10000, hasActiveRequest: false }).code,
+  "HAS_ACTIVE_REQUEST");
+cek("tarik di atas dompet ditolak INSUFFICIENT",
+  bal.validatePayoutRequest({ amount: 40000, wallet: 30000 }).code, "INSUFFICIENT");
+cek("tarik sah me-reserve jumlahnya",
+  bal.validatePayoutRequest({ amount: 25000, wallet: 30000 }),
+  { ok: true, amount: 25000, wallet: 30000, payout_reserve: 25000, effective_wallet: 5000, withdrawable: 5000 });
+cek("tarik di bawah min ditolak",
+  bal.validatePayoutRequest({ amount: 10000, wallet: 30000 }).code, "INVALID_AMOUNT");
+
+// Snapshot membaca reserve dari baris REQUESTED (PAID/REJECTED tidak
+// menahan), withdrawable = saldo efektif.
+{
+  const client = fakeClient();
+  seedBalance(client, "DRIVER_PAYABLE:driver-1", 30000, "seed-wallet-reserve");
+  seedBalance(client, "DRIVER_BONUS:driver-1", 25000, "promo-first50:driver-1");
+  client.payouts.push(
+    { driver_id: "driver-1", amount: 25000, status: "REQUESTED" },
+    { driver_id: "driver-1", amount: 99000, status: "PAID" },
+    { driver_id: "driver-lain", amount: 77000, status: "REQUESTED" },
+  );
+  cek("snapshot reserve + efektif", await helpers.driverBalanceSnapshot(client, "driver-1"),
+    { wallet: 30000, bonus: 25000, payout_reserve: 25000, active_payout_count: 1, effective_wallet: 5000, withdrawable: 5000 });
+}
+
+// Dua request bersamaan di bawah kunci saldo yang sama (pola route:
+// lock -> snapshot -> validate -> insert): hanya satu yang lolos,
+// yang kedua melihat reserve request pertama. Mutex di sini meniru
+// pg_advisory_xact_lock; jaring DB-nya unique index parsial 046.
+{
+  const client = fakeClient();
+  seedBalance(client, "DRIVER_PAYABLE:driver-1", 60000, "seed-wallet-race");
+  let chain = Promise.resolve();
+  const withLock = (fn) => {
+    const run = chain.then(fn, fn);
+    chain = run.catch(() => {});
+    return run;
+  };
+  const requestPayout = (amount) =>
+    withLock(async () => {
+      const snap = await helpers.driverBalanceSnapshot(client, "driver-1");
+      const decision = bal.validatePayoutRequest({
+        amount,
+        wallet: snap.wallet,
+        payoutReserve: snap.payout_reserve,
+        hasActiveRequest: snap.active_payout_count > 0,
+      });
+      if (decision.ok) {
+        client.payouts.push({ driver_id: "driver-1", amount, status: "REQUESTED" });
+      }
+      return decision;
+    });
+  const [r1, r2] = await Promise.all([requestPayout(25000), requestPayout(25000)]);
+  cek("dua request bersamaan: satu lolos satu HAS_ACTIVE_REQUEST",
+    [r1.ok, r2.ok, r2.code, client.payouts.length],
+    [true, false, "HAS_ACTIVE_REQUEST", 1]);
+}
+
+// Potongan Tunai selesai melebihi saldo efektif: tetap dipotong
+// penuh bonus-dulu-baru-dompet, dompet boleh di bawah reserve/minus,
+// baris REQUESTED (reserve) utuh untuk dibayar admin. PAID sesudahnya
+// (debit amount dari reserve) tidak mengubah saldo efektif.
+{
+  const client = fakeClient();
+  seedBalance(client, "DRIVER_PAYABLE:driver-1", 25500, "seed-wallet-cash-reserve");
+  client.payouts.push({ driver_id: "driver-1", amount: 25000, status: "REQUESTED" });
+  // Saldo efektif sebelum selesai: 500 < potongan 812.
+  const r = await helpers.settleOrderPayment(client, orderBike({ id: "order-bike-reserve" }));
+  cek("Tunai dengan reserve tetap settled + reserve dilaporkan",
+    [r.settled, r.cash_commission, r.payout_reserve],
+    [true, { amount: 812, from_bonus: 0, from_wallet: 812 }, 25000]);
+  cek("dompet mentah turun di bawah reserve",
+    client.balance("DRIVER_PAYABLE:driver-1"), 24688);
+  cek("reserve REQUESTED utuh sesudah potongan",
+    client.payouts, [{ driver_id: "driver-1", amount: 25000, status: "REQUESTED" }]);
+  const snapBeforePaid = await helpers.driverBalanceSnapshot(client, "driver-1");
+  cek("saldo efektif minus = utang potongan, bukan reserve hilang",
+    snapBeforePaid.effective_wallet, -312);
+  // Admin PAID: debit 25.000 dari reserve + status PAID.
+  client.seed({ account: "DRIVER_PAYABLE:driver-1", entry_type: "PAYOUT", ref_type: "PAYOUT", ref_id: "payout-1", debit: 25000, credit: 0, idempotency_key: "payout:payout-1" });
+  client.payouts[0].status = "PAID";
+  const snapAfterPaid = await helpers.driverBalanceSnapshot(client, "driver-1");
+  cek("PAID debit dari reserve: efektif tidak berubah, reserve lepas",
+    [snapAfterPaid.wallet, snapAfterPaid.payout_reserve, snapAfterPaid.effective_wallet],
+    [-312, 0, -312]);
+}
+
+// Migrasi 046: unique index parsial satu REQUESTED aktif.
+{
+  const { readFileSync } = await import("node:fs");
+  const sql = readFileSync(new URL("../db/migrations/047_tinulung_driver_payout_reserve.sql", import.meta.url), "utf8");
+  cek("migrasi 047 unique parsial REQUESTED",
+    /CREATE UNIQUE INDEX[\s\S]*tinulung_driver_payouts \(driver_id\)[\s\S]*WHERE status = 'REQUESTED'/.test(sql),
+    true);
+}
 
 console.log(gagal === 0 ? "\nSEMUA LULUS" : `\n${gagal} GAGAL`);
 process.exit(gagal === 0 ? 0 : 1);

@@ -66,6 +66,8 @@ export async function GET(request, { params }) {
       },
       wallet: snap.wallet,
       bonus: snap.bonus,
+      payout_reserve: snap.payout_reserve,
+      effective_wallet: snap.effective_wallet,
       withdrawable: snap.withdrawable,
       entries: rowsRes.rows.map(serializeLedgerEntry),
       bonus_entries: bonusRes.rows.map(serializeLedgerEntry),

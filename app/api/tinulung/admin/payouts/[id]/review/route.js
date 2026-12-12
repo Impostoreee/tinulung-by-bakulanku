@@ -2,19 +2,27 @@
 // Body { action: "PAID"|"REJECTED", note? }.
 //   PAID = transfer bank SUDAH dilakukan admin secara manual di luar
 //     aplikasi; di sini admin hanya menandai dibayar: dalam satu
-//     transaksi, pastikan status masih REQUESTED + dompet driver
-//     (DRIVER_PAYABLE saja — saldo bonus tidak pernah didebit untuk
-//     penarikan, Andrea 11 Des 2026) >= amount, lalu debit dompet
-//     (ref_type PAYOUT, idempotency `payout:<id>`) dan update status
-//     PAID + reviewed_at.
-//   REJECTED = update status + admin_note, tanpa perubahan ledger.
+//     transaksi berkunci saldo driver, pastikan status masih
+//     REQUESTED, lalu debit dompet (DRIVER_PAYABLE saja — saldo bonus
+//     tidak pernah didebit untuk penarikan, Andrea 11 Des 2026;
+//     ref_type PAYOUT, idempotency `payout:<id>`) dan update status
+//     PAID + reviewed_at. Debit diambil DARI RESERVE permintaan ini
+//     (klaster D): jumlahnya sudah tertahan sejak REQUESTED dan tidak
+//     bisa dipakai gerbang accept/tarik lain, jadi PAID tidak
+//     memeriksa dompet mentah >= amount lagi — dompet dan reserve
+//     berkurang sama besar, saldo efektif tidak berubah dan PAID
+//     tidak membuat minus baru. (Dompet mentah bisa saja di bawah
+//     amount bila potongan Tunai selesai melebihi saldo efektif;
+//     minus itu sudah tercatat sebagai utang potongan, bukan akibat
+//     PAID, dan reserve tetap wajib dibayar.)
+//   REJECTED = update status + admin_note di bawah kunci saldo yang
+//     sama (reserve terlepas), tanpa perubahan ledger.
 //     Alasan penolakan wajib (min. 3 karakter) supaya driver tahu
 //     kenapa ditolak.
 import {
   ok,
   fail,
   insertLedger,
-  ledgerBalance,
   lockDriverBalance,
   driverBalanceSnapshot,
   dbErrorResponse,
@@ -74,12 +82,6 @@ export async function POST(request, { params }) {
       if (action === "PAID") {
         await lockDriverBalance(client, payout.driver_id);
         const account = `DRIVER_PAYABLE:${payout.driver_id}`;
-        const balance = await ledgerBalance(client, account);
-        if (balance < Number(payout.amount)) {
-          const e = new Error("PAYOUT_INSUFFICIENT");
-          e.code = "PAYOUT_INSUFFICIENT";
-          throw e;
-        }
         const entry = await insertLedger(client, {
           account,
           ref_type: "PAYOUT",
@@ -102,13 +104,15 @@ export async function POST(request, { params }) {
         const snap = await driverBalanceSnapshot(client, payout.driver_id);
         return { payout: updated.rows[0], balance: snap.wallet, snap };
       }
+      await lockDriverBalance(client, payout.driver_id);
       const updated = await client.query(
         `UPDATE tinulung_driver_payouts
             SET status = 'REJECTED', admin_note = $2, reviewed_at = now()
           WHERE id = $1 RETURNING *`,
         [payout.id, note],
       );
-      return { payout: updated.rows[0], balance: null, snap: null };
+      const snap = await driverBalanceSnapshot(client, payout.driver_id);
+      return { payout: updated.rows[0], balance: snap.wallet, snap };
     });
     const full = await query(
       `SELECT p.*, d.name AS driver_name, d.phone AS driver_phone,
@@ -124,6 +128,8 @@ export async function POST(request, { params }) {
       balance: result.balance,
       wallet: result.snap?.wallet ?? null,
       bonus: result.snap?.bonus ?? null,
+      payout_reserve: result.snap?.payout_reserve ?? null,
+      effective_wallet: result.snap?.effective_wallet ?? null,
       withdrawable: result.snap?.withdrawable ?? null,
     });
   } catch (err) {
@@ -139,13 +145,6 @@ export async function POST(request, { params }) {
         serverErr(lang, "srv.admin.payout_not_requested"),
         409,
         "PAYOUT_NOT_REQUESTED",
-      );
-    }
-    if (err.code === "PAYOUT_INSUFFICIENT") {
-      return fail(
-        serverErr(lang, "srv.admin.payout_insufficient"),
-        409,
-        "INSUFFICIENT",
       );
     }
     if (err.code === "PAYOUT_DUPLICATE") {

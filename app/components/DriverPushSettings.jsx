@@ -15,7 +15,9 @@ import {
 // saat aplikasi terbuka (polling 5 detik / Pusher); dengan push,
 // service worker menampilkan notifikasi walau aplikasi tertutup.
 // Status: "loading" | "unsupported" | "not-configured" | "denied" |
-// "off" | "on". API: GET /drivers/me/push/status,
+// "off" | "on" — selalu status PERANGKAT INI (endpoint browser ini
+// dikirim saat cek status; klaster A poin 5). API:
+// GET /drivers/me/push/status?endpoint=...,
 // POST /drivers/me/push/subscribe|unsubscribe.
 export default function DriverPushSettings() {
   const { lang } = useLanguage();
@@ -45,7 +47,7 @@ export default function DriverPushSettings() {
         setState("denied");
         return;
       }
-      setState(status.subscribed ? "on" : "off");
+      setState((status.device_subscribed ?? status.subscribed) ? "on" : "off");
     } catch {
       setState("unsupported");
     }
@@ -68,11 +70,13 @@ export default function DriverPushSettings() {
     try {
       if (state === "on") {
         await disablePush();
-        setState("off");
+        // Baca ulang status perangkat ini dari server (jujur, bukan
+        // asumsi lokal) sebelum menampilkan pesan hasil.
+        await refresh();
         setMsg(td("drv.push.offMsg"));
       } else {
         await enablePush();
-        setState("on");
+        await refresh();
         setMsg(td("drv.push.onMsg"));
       }
     } catch (err) {

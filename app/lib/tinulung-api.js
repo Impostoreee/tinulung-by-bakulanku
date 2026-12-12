@@ -342,7 +342,7 @@ export function isTripActive(status) {
   return CHAT_ACTIVE_STATUSES.includes(normalizeStatus(status));
 }
 
-// Kesegaran GPS driver (acuan API: FRESH < 15 detik, STALE < 5 menit,
+// Kesegaran GPS driver (acuan API: FRESH < 45 detik, STALE < 5 menit,
 // EXPIRED >= 5 menit). Bila server mengirim freshness, pakai itu.
 // lang: "id" (default) atau "en" — pemanggil meneruskan bahasa aktif
 // (lihat statusLabel soal kenapa tidak membaca localStorage di sini).
@@ -351,7 +351,7 @@ export function isTripActive(status) {
 export function gpsFreshness(updatedAt, serverFreshness = null, lang = "id") {
   if (!updatedAt) return { key: "EXPIRED", label: lang === "en" ? "Location not available yet" : "Lokasi belum tersedia", ageSec: null };
   const ageSec = Math.max(0, Math.round((Date.now() - new Date(updatedAt).getTime()) / 1000));
-  const key = serverFreshness || (ageSec < 15 ? "FRESH" : ageSec < 300 ? "STALE" : "EXPIRED");
+  const key = serverFreshness || (ageSec < 45 ? "FRESH" : ageSec < 300 ? "STALE" : "EXPIRED");
   const label = key === "FRESH" ? (lang === "en" ? "Live location" : "Lokasi terkini")
     : key === "STALE" ? (lang === "en" ? `Location ${ageSec} sec ago` : `Lokasi ${ageSec} dtk lalu`)
     : (lang === "en" ? `Location expired (${Math.floor(ageSec / 60)} min ago)` : `Lokasi kedaluwarsa (${Math.floor(ageSec / 60)} mnt lalu)`);

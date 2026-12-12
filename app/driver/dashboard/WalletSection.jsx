@@ -96,10 +96,17 @@ export default function WalletSection({ earnings = null, onTopUp = null, onPayou
   const wallet = earnings?.wallet != null ? Number(earnings.wallet) || 0 : null;
   const bonus = earnings?.bonus != null ? Number(earnings.bonus) || 0 : null;
   const promo = earnings?.promo || null;
+  const payoutReserve =
+    earnings?.payout_reserve != null ? Number(earnings.payout_reserve) || 0 : 0;
 
   return (
     <section className="drv2-wallet" aria-label={td("drv.bal.wallet")}>
       <PocketRows wallet={wallet} bonus={bonus} />
+      {payoutReserve > 0 && (
+        <p className="drv2-pay-note">
+          {td("drv.bal.payoutReserve", { amount: rupiah(payoutReserve) })}
+        </p>
+      )}
       {promo?.received && Number(promo.amount) > 0 && (
         <p className="drv2-pay-note">
           {td("drv.bal.promoReceived", { amount: rupiah(promo.amount) })}

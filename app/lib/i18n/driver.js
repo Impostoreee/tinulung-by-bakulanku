@@ -220,6 +220,12 @@ export const driverDict = {
     "drv.dash.onlineFailGeneric": "Gagal mengubah status: {error}",
     "drv.dash.onlineOn": "Kamu ONLINE — siap menerima order.",
     "drv.dash.onlineOff": "Kamu OFFLINE — order tidak akan masuk.",
+    "drv.dash.gpsStaleWarning":
+      "Lokasimu basi — order tidak akan masuk. Periksa izin lokasi dan sinyal GPS.",
+    "drv.dash.heartbeatFailingWarning":
+      "Koneksi ke server bermasalah — status ONLINE-mu belum tentu tercatat. Periksa jaringan.",
+    "drv.dash.autoOfflineWarning":
+      "Kamu otomatis OFFLINE karena lokasi berhenti terkirim. Ketuk tombol power untuk ONLINE lagi.",
     "drv.dash.activeTitle": "Order aktif",
     "drv.dash.noActive": "Tidak ada order aktif saat ini.",
     "drv.dash.fareTotal": "Total",
@@ -334,6 +340,9 @@ export const driverDict = {
     "drv.bal.bonus": "Saldo bonus",
     "drv.bal.bonusBadge": "Tidak bisa ditarik",
     "drv.bal.promoReceived": "Bonus promo {amount} sudah masuk ke Saldo bonus.",
+    "drv.bal.payoutReserve":
+      "{amount} tertahan untuk permintaan penarikan yang menunggu diproses — jumlah itu tidak bisa dipakai untuk potongan order atau ditarik lagi.",
+    "drv.earn.tipIncluded": "termasuk tip {amount} di total penghasilan",
     "drv.topup.title": "Top up Saldo",
     "drv.topup.lead":
       "Top up masuk ke Saldo — satu kantong untuk deposit dan penghasilanmu. Saldo dipakai membayar potongan Tinulung dan bisa ditarik lagi. Top up dari Saldo akun Tinulung/Bakulanku yang sama. Top up lewat QRIS menyusul.",
@@ -423,7 +432,15 @@ export const driverDict = {
     "drv.offer.commission": "Potongan Tinulung {amount}",
     "drv.offer.balanceOk": "Saldo cukup",
     "drv.offer.insufficient": "Saldo kurang {amount} — top up dulu",
-    "drv.offer.topUp": "Top up",
+        "drv.offer.topUp": "Top up",
+    "drv.offer.expired": "Tawaran kedaluwarsa",
+    "drv.offer.bannerTitle": "Tawaran order masuk",
+    "drv.offer.bannerOpen": "Buka tawaran order",
+    "drv.offer.bannerSec": "{sec} dtk",
+    "drv.error.title": "Ada gangguan di halaman driver",
+    "drv.error.text": "Halaman tidak bisa ditampilkan. Coba lagi — order dan saldo kamu aman di server Tinulung.",
+    "drv.error.retry": "Coba lagi",
+    "drv.error.reload": "Muat ulang halaman",
     "drv.trip.toPickup": "Menuju titik jemput",
     "drv.trip.arrivedTitle": "Sudah sampai di titik jemput",
     "drv.trip.onTrip": "Mengantar ke tujuan",
@@ -447,7 +464,23 @@ export const driverDict = {
     "drv.trip.prepaidCommission":
       "Potongan Tinulung sudah termasuk dari pembayaran pelanggan.",
     "drv.trip.backHome": "Kembali ke Beranda",
-    "drv.trip.sheetLabel": "Perjalanan aktif",
+        "drv.trip.sheetLabel": "Perjalanan aktif",
+    "drv.trip.cancelBtn": "Batalkan order",
+    "drv.trip.cancelTitle": "Batalkan order ini?",
+    "drv.trip.cancelText": "Pembatalan sebelum jemput akan diteruskan ke penumpang. Pilih alasan pembatalan — alasan wajib diisi.",
+    "drv.trip.cancelReason.PASSENGER_UNREACHABLE": "Penumpang tidak bisa dihubungi",
+    "drv.trip.cancelReason.VEHICLE_ISSUE": "Kendaraan bermasalah",
+    "drv.trip.cancelReason.PERSONAL_EMERGENCY": "Keadaan darurat pribadi",
+    "drv.trip.cancelReason.PICKUP_TOO_FAR": "Titik jemput terlalu jauh",
+    "drv.trip.cancelReason.OTHER": "Lainnya",
+    "drv.trip.cancelNotePlaceholder": "Catatan tambahan (wajib bila alasan Lainnya)",
+    "drv.trip.cancelConfirm": "Ya, batalkan order",
+    "drv.trip.cancelBack": "Kembali",
+    "drv.trip.cancelSending": "Membatalkan…",
+    "drv.trip.cancelDone": "Order dibatalkan — kamu bisa menerima order lagi.",
+    "drv.trip.cancelFailed": "Pembatalan gagal: {error}",
+    "drv.trip.cancelUnavailable": "Pembatalan belum bisa dikirim — coba lagi sebentar lagi.",
+    "drv.trip.passengerCancelled": "Order dibatalkan penumpang.",
     "drv.sos.close": "Tutup",
 
     // Tab Pesan di home driver (11 Des 2026): daftar percakapan
@@ -593,7 +626,7 @@ export const driverDict = {
     // Notifikasi push tawaran order (11 Des 2026, Paket 3) — Pengaturan.
     "drv.push.title": "Notifikasi tawaran order",
     "drv.push.hint":
-      "Bila aktif, tawaran order baru masuk sebagai notifikasi di HP-mu walau aplikasi Tinulung tertutup. Tanpa ini, tawaran hanya terlihat saat aplikasi terbuka.",
+      "Bila aktif, tawaran order baru masuk sebagai notifikasi di HP-mu walau aplikasi Tinulung tertutup. Tanpa ini, tawaran hanya terlihat saat aplikasi terbuka. Status ini hanya untuk perangkat ini.",
     "drv.push.on": "Aktif",
     "drv.push.off": "Nonaktif",
     "drv.push.enable": "Aktifkan notifikasi",
@@ -944,6 +977,12 @@ export const driverDict = {
     "drv.dash.onlineFailGeneric": "Failed to change status: {error}",
     "drv.dash.onlineOn": "You're ONLINE — ready to receive orders.",
     "drv.dash.onlineOff": "You're OFFLINE — no orders will come in.",
+    "drv.dash.gpsStaleWarning":
+      "Your location is stale — no orders will come in. Check location permission and GPS signal.",
+    "drv.dash.heartbeatFailingWarning":
+      "Connection to the server is having trouble — your ONLINE status may not be recorded. Check your network.",
+    "drv.dash.autoOfflineWarning":
+      "You were set OFFLINE automatically because your location stopped updating. Tap the power button to go ONLINE again.",
     "drv.dash.activeTitle": "Active order",
     "drv.dash.noActive": "No active order right now.",
     "drv.dash.fareTotal": "Total",
@@ -1058,6 +1097,9 @@ export const driverDict = {
     "drv.bal.bonus": "Bonus balance",
     "drv.bal.bonusBadge": "Not withdrawable",
     "drv.bal.promoReceived": "Your {amount} promo bonus is in your Bonus balance.",
+    "drv.bal.payoutReserve":
+      "{amount} is held for your pending payout request — it can't be used for order deductions or withdrawn again.",
+    "drv.earn.tipIncluded": "includes a {amount} tip in total earnings",
     "drv.topup.title": "Top up Balance",
     "drv.topup.lead":
       "Top-ups go to your Balance — one pocket for your deposits and earnings. Balance pays the Tinulung deduction and can be withdrawn again. Top up from the same Tinulung/Bakulanku account balance. QRIS top-ups are coming soon.",
@@ -1145,7 +1187,15 @@ export const driverDict = {
     "drv.offer.commission": "Tinulung deduction {amount}",
     "drv.offer.balanceOk": "Balance sufficient",
     "drv.offer.insufficient": "Balance short by {amount} — top up first",
-    "drv.offer.topUp": "Top up",
+        "drv.offer.topUp": "Top up",
+    "drv.offer.expired": "Offer expired",
+    "drv.offer.bannerTitle": "Incoming order offer",
+    "drv.offer.bannerOpen": "Open order offer",
+    "drv.offer.bannerSec": "{sec}s",
+    "drv.error.title": "Something went wrong on the driver page",
+    "drv.error.text": "This page could not be shown. Try again — your orders and balance are safe on the Tinulung server.",
+    "drv.error.retry": "Try again",
+    "drv.error.reload": "Reload page",
     "drv.trip.toPickup": "Heading to pickup",
     "drv.trip.arrivedTitle": "Arrived at pickup",
     "drv.trip.onTrip": "Taking passenger to destination",
@@ -1169,7 +1219,23 @@ export const driverDict = {
     "drv.trip.prepaidCommission":
       "The Tinulung deduction is already included in the customer's payment.",
     "drv.trip.backHome": "Back to Home",
-    "drv.trip.sheetLabel": "Active trip",
+        "drv.trip.sheetLabel": "Active trip",
+    "drv.trip.cancelBtn": "Cancel order",
+    "drv.trip.cancelTitle": "Cancel this order?",
+    "drv.trip.cancelText": "Cancelling before pickup will be passed on to the passenger. Choose a cancellation reason — a reason is required.",
+    "drv.trip.cancelReason.PASSENGER_UNREACHABLE": "Passenger cannot be reached",
+    "drv.trip.cancelReason.VEHICLE_ISSUE": "Vehicle problem",
+    "drv.trip.cancelReason.PERSONAL_EMERGENCY": "Personal emergency",
+    "drv.trip.cancelReason.PICKUP_TOO_FAR": "Pickup point too far",
+    "drv.trip.cancelReason.OTHER": "Other",
+    "drv.trip.cancelNotePlaceholder": "Additional note (required if reason is Other)",
+    "drv.trip.cancelConfirm": "Yes, cancel order",
+    "drv.trip.cancelBack": "Back",
+    "drv.trip.cancelSending": "Cancelling…",
+    "drv.trip.cancelDone": "Order cancelled — you can take orders again.",
+    "drv.trip.cancelFailed": "Cancellation failed: {error}",
+    "drv.trip.cancelUnavailable": "Cancellation could not be sent yet — try again shortly.",
+    "drv.trip.passengerCancelled": "Order cancelled by the passenger.",
     "drv.sos.close": "Close",
 
     "drv.chat.title": "Messages",
@@ -1307,7 +1373,7 @@ export const driverDict = {
     // Order-offer push notifications (11 Dec 2026, Package 3) — Settings.
     "drv.push.title": "Order offer notifications",
     "drv.push.hint":
-      "When on, new order offers arrive as a notification on your phone even when the Tinulung app is closed. Without this, offers only appear while the app is open.",
+      "When on, new order offers arrive as a notification on your phone even when the Tinulung app is closed. Without this, offers only appear while the app is open. This status is for this device only.",
     "drv.push.on": "On",
     "drv.push.off": "Off",
     "drv.push.enable": "Turn on notifications",

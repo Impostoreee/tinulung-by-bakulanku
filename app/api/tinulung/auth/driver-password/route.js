@@ -4,9 +4,10 @@
 // Kata sandi disimpan sebagai hash scrypt di tinulung_users
 // (password_hash — TIDAK ada kolom kata sandi di tinulung_drivers).
 // Syarat: akun berperan DRIVER, punya password_hash, dan nomor HP sudah
-// terverifikasi (phone_verified = true — menjadi true saat login OTP
-// pertama; kata sandi yang diisi saat daftar belum bisa dipakai sebelum
-// itu). Sesi yang diterbitkan SAMA dengan sesi login OTP (cookie
+// terverifikasi (phone_verified = true — sejak pendaftaran driver
+// mewajibkan OTP, flag ini langsung true saat daftar; akun lama yang
+// belum terverifikasi tetap harus login OTP dulu). Sesi yang
+// diterbitkan SAMA dengan sesi login OTP (cookie
 // httpOnly + driver_id). Gagal login selalu menjawab generik
 // INVALID_CREDENTIALS (anti-enumerasi), kecuali akun yang ditemukan
 // ternyata bukan driver (403 DRIVER_NOT_LINKED).
@@ -69,14 +70,14 @@ export async function POST(request) {
     let driver = null;
     if (user.id) {
       const byUser = await query(
-        "SELECT * FROM tinulung_drivers WHERE user_id = $1 LIMIT 1",
+        "SELECT * FROM tinulung_drivers WHERE user_id = $1 ORDER BY created_at ASC, id ASC LIMIT 1",
         [user.id],
       );
       driver = byUser.rows[0] ?? null;
     }
     if (!driver && user.phone) {
       const byPhone = await query(
-        "SELECT * FROM tinulung_drivers WHERE phone = $1 LIMIT 1",
+        "SELECT * FROM tinulung_drivers WHERE phone = $1 ORDER BY created_at ASC, id ASC LIMIT 1",
         [user.phone],
       );
       driver = byPhone.rows[0] ?? null;

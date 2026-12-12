@@ -1,5 +1,9 @@
 // POST /api/tinulung/drivers — pendaftaran driver baru (status PENDING,
 // menunggu verifikasi admin). Nomor HP dinormalisasi ke E.164 (+62).
+// Sukses langsung membuat sesi DRIVER (cookie httpOnly) supaya driver
+// baru bisa lanjut unggah dokumen tanpa masuk ulang — OTP pendaftaran
+// yang sudah terverifikasi adalah bukti kepemilikan nomor yang sama
+// kuatnya dengan login OTP.
 // GET  /api/tinulung/drivers?id= — profil driver sendiri (sesi DRIVER
 //      dengan driver_id sama) atau admin.
 import {
@@ -15,8 +19,16 @@ import { serverErr } from "../../../lib/i18n/server-errors";
 import {
   applyDriverPhoneChange,
   applyDriverEmailChange,
-  createDriverPasswordAccount,
+  ensureDriverLoginAccount,
 } from "../../../lib/tinulung-driver-profile.js";
+import {
+  getDriver,
+  isAdmin,
+  createSession,
+  attachSessionCookies,
+  publicUser,
+  requestMeta,
+} from "../../../lib/tinulung-auth.js";
 import { hasRecentVerifiedOtp, consumeVerifiedOtp } from "../../../lib/tinulung-otp.js";
 import { query } from "../../../lib/tinulung-db.js";
 import { assertDeviceNotBlocked, recordDeviceSignal, normalizeDeviceSignals } from "../../../lib/tinulung-fake-order.js";
@@ -34,7 +46,9 @@ export async function POST(request) {
   const body = await readJson(request);
   const name = String(body.name ?? "").trim();
   const phone = normalizePhone(body.phone);
-  const email = body.email ? String(body.email).trim() : null;
+  // Email disimpan huruf kecil (sama seperti ganti email di Edit
+  // Profil) supaya unik lower(email) di migrasi 045 konsisten.
+  const email = body.email ? String(body.email).trim().toLowerCase() : null;
   const vehicleType = String(body.vehicle_type ?? "").trim().toUpperCase();
   const vehicleBrand = String(body.vehicle_brand ?? "").trim();
   const vehiclePlate = String(body.vehicle_plate ?? "").trim().toUpperCase();
@@ -62,9 +76,10 @@ export async function POST(request) {
   // Kata sandi saat pendaftaran (opsional, 11 Des 2026): min 8, maks 128,
   // harus sama dengan konfirmasi. Kata sandi TIDAK disimpan di
   // tinulung_drivers — hash scrypt disimpan di tinulung_users
-  // (createDriverPasswordAccount, hanya bila belum ada akun untuk nomor
-  // itu). Login kata sandi baru bisa dipakai setelah nomor HP
-  // terverifikasi lewat login OTP pertama.
+  // (ensureDriverLoginAccount; tidak pernah menimpa kata sandi akun
+  // yang sudah ada). OTP pendaftaran sudah membuktikan nomor HP, jadi
+  // phone_verified langsung true dan login kata sandi bisa dipakai
+  // sesudahnya tanpa login OTP dulu.
   const password = body.password != null ? String(body.password) : "";
   const passwordConfirm = body.password_confirm != null ? String(body.password_confirm) : "";
   if (password) {
@@ -80,19 +95,45 @@ export async function POST(request) {
   }
   try {
     await assertDeviceNotBlocked(request, body);
-    const dup = await query("SELECT id FROM tinulung_drivers WHERE phone = $1 LIMIT 1", [phone]);
-    if (dup.rows.length > 0) {
-      return fail(serverErr(lang, "srv.driver.phone_duplicate"), 409, "DUPLICATE_PHONE");
-    }
     // Verifikasi OTP pendaftaran WAJIB (11 Des 2026, Andrea — tutup celah
     // daftar pakai nomor HP orang lain): nomor harus sudah terverifikasi
     // kode REGISTRATION (migrasi 023) dalam 10 menit terakhir. Tanpa ini,
     // orang asing bisa mendaftar memakai nomor orang lain + mengatur kata
     // sandi, dan kata sandi itu menjadi aktif begitu korban kemudian
     // login OTP (saat itu phone_verified menjadi true).
+    // Cek duplikat dilakukan SETELAH OTP terbukti (pola pendaftaran
+    // merchant) supaya keberadaan nomor/email orang lain tidak bisa
+    // diintip tanpa membuktikan kepemilikan nomor pendaftar.
     const phoneVerified = await hasRecentVerifiedOtp(phone, "REGISTRATION", 10);
     if (!phoneVerified) {
       return fail(serverErr(lang, "srv.driver.phone_not_verified"), 400, "PHONE_NOT_VERIFIED");
+    }
+    const dup = await query("SELECT id FROM tinulung_drivers WHERE phone = $1 LIMIT 1", [phone]);
+    if (dup.rows.length > 0) {
+      return fail(serverErr(lang, "srv.driver.phone_duplicate"), 409, "DUPLICATE_PHONE");
+    }
+    if (email) {
+      const dupEmail = await query(
+        "SELECT id FROM tinulung_drivers WHERE lower(email) = $1 LIMIT 1",
+        [email],
+      );
+      if (dupEmail.rows.length > 0) {
+        return fail(serverErr(lang, "srv.driver.email_taken"), 409, "EMAIL_TAKEN");
+      }
+    }
+    // Nomor yang sudah jadi akun MERCHANT tidak bisa sekaligus jadi
+    // driver (satu nomor = satu peran portal; login OTP pun menolak
+    // akun merchant di jalur pelanggan/driver). Tolak SEBELUM baris
+    // driver dibuat supaya tidak ada driver yatim yang tidak bisa
+    // masuk. Akun CUSTOMER dengan nomor ini BOLEH: OTP pendaftaran
+    // membuktikan kepemilikan nomor, dan akun itu menjadi DRIVER —
+    // persis perilaku login OTP (findOrCreateUserByPhone).
+    const existingUser = await query(
+      "SELECT role FROM tinulung_users WHERE phone = $1 ORDER BY created_at ASC, id ASC LIMIT 1",
+      [phone],
+    );
+    if (existingUser.rows[0]?.role === "MERCHANT") {
+      return fail(serverErr(lang, "srv.driver.phone_merchant_account"), 409, "PHONE_MERCHANT_ACCOUNT");
     }
     const { rows } = await query(
       `INSERT INTO tinulung_drivers
@@ -101,31 +142,60 @@ export async function POST(request) {
        RETURNING *`,
       [name, phone, email, vehicleType, vehicleBrand, vehiclePlate, vehicleCategory],
     );
-    // Akun login (tinulung_users) + kata sandi — best-effort: gagal
-    // membuat akun login tidak boleh menggagalkan pendaftaran driver
-    // (driver tetap bisa masuk dengan OTP dan mengatur kata sandi
-    // setelahnya lewat Edit Profil).
+    const driverRow = rows[0];
+    // Akun login (tinulung_users) + sesi DRIVER langsung: driver baru
+    // lanjut unggah dokumen tanpa masuk ulang (sebelumnya pendaftaran
+    // tidak membuat sesi, sehingga /dokumen dialihkan middleware ke
+    // /masuk). OTP pendaftaran yang terverifikasi adalah bukti
+    // kepemilikan nomor yang sama dengan login OTP, jadi menerbitkan
+    // sesi untuk akun nomor itu aman — termasuk akun CUSTOMER lama
+    // dengan nomor yang sama (login OTP pun akan masuk ke akun itu
+    // dan mengubah perannya jadi DRIVER). phone_verified langsung
+    // true; kata sandi hanya diisi bila akun belum punya kata sandi.
+    // Best-effort: gagal membuat akun/sesi tidak menggagalkan
+    // pendaftaran (driver tetap bisa masuk dengan OTP); klien
+    // diarahkan ke /masuk bila session_created false.
     let passwordSet = false;
-    if (password) {
-      try {
-        const r = await createDriverPasswordAccount({
-          driverId: rows[0].id,
-          name,
-          phone,
-          email,
-          password,
+    let sessionTokens = null;
+    let loginUser = null;
+    try {
+      const r = await ensureDriverLoginAccount({
+        driverId: driverRow.id,
+        name,
+        phone,
+        email,
+        password,
+      });
+      passwordSet = r.passwordSet;
+      loginUser = r.user;
+      if (loginUser) {
+        const meta = requestMeta(request);
+        sessionTokens = await createSession({
+          userId: loginUser.id,
+          role: "DRIVER",
+          driverId: driverRow.id,
+          userAgent: meta.userAgent,
+          ip: meta.ip,
+          ...normalizeDeviceSignals(body),
         });
-        passwordSet = r.passwordSet;
-      } catch (err) {
-        console.error("[tinulung] gagal membuat akun login driver", rows[0].id, err.message);
       }
+    } catch (err) {
+      // Akun/perangkat terblokir: jujur 403 (baris driver sudah
+      // tercatat, tapi tidak ada sesi yang diterbitkan).
+      if (err && err.code === "ACCOUNT_BLOCKED") throw err;
+      console.error("[tinulung] gagal membuat akun/sesi driver baru", driverRow.id, err.message);
+      sessionTokens = null;
     }
     // Habiskan kode REGISTRATION yang sudah terverifikasi — kode tidak
     // bisa dipakai untuk pendaftaran kedua dengan nomor yang sama.
     await consumeVerifiedOtp(phone, "REGISTRATION").catch(() => {});
-    return ok(
+    const res = ok(
       {
-        driver: serializeDriver(rows[0], { selfOrAdmin: true }),
+        driver: serializeDriver(driverRow, { selfOrAdmin: true }),
+        user: loginUser
+          ? publicUser({ ...loginUser, driver_id: driverRow.id })
+          : null,
+        session_created: Boolean(sessionTokens),
         note: serverErr(lang, "srv.driver.registered_note"),
         password_set: passwordSet,
         password_note:
@@ -135,8 +205,17 @@ export async function POST(request) {
       },
       201,
     );
+    return sessionTokens ? attachSessionCookies(res, sessionTokens) : res;
   } catch (err) {
-    if (err.code === "23505") return fail(serverErr(lang, "srv.driver.phone_duplicate"), 409, "DUPLICATE_PHONE");
+    // Balapan pendaftaran bersamaan: indeks unik nomor/email driver
+    // (migrasi 045) — jawab 409 yang jujur sesuai kolom yang bentrok,
+    // bukan 500 dan bukan pesan nomor untuk bentrok email.
+    if (err.code === "23505") {
+      if (String(err.constraint || "").includes("email")) {
+        return fail(serverErr(lang, "srv.driver.email_taken"), 409, "EMAIL_TAKEN");
+      }
+      return fail(serverErr(lang, "srv.driver.phone_duplicate"), 409, "DUPLICATE_PHONE");
+    }
     return dbErrorResponse(err, lang);
   }
 }
@@ -146,12 +225,12 @@ export async function GET(request) {
   const params = new URL(request.url).searchParams;
   const id = params.get("id") ?? params.get("driver_id");
   if (!id) return fail(serverErr(lang, "srv.driver.id_required"), 400, "INVALID_BODY");
-  const driver = await getDriver(request);
-  const selfOrAdmin = await isAdmin(request) || (driver && driver.id === id);
-  if (!selfOrAdmin) {
-    return fail(serverErr(lang, "srv.driver.forbidden_profile"), 403, "FORBIDDEN");
-  }
   try {
+    const driver = await getDriver(request);
+    const selfOrAdmin = await isAdmin(request) || (driver && driver.id === id);
+    if (!selfOrAdmin) {
+      return fail(serverErr(lang, "srv.driver.forbidden_profile"), 403, "FORBIDDEN");
+    }
     const { rows } = await query("SELECT * FROM tinulung_drivers WHERE id = $1 LIMIT 1", [id]);
     if (!rows.length) return fail(serverErr(lang, "srv.driver.not_found"), 404, "NOT_FOUND");
     return ok({ driver: serializeDriver(rows[0], { selfOrAdmin: true }) });
@@ -193,7 +272,12 @@ export async function PATCH(request) {
   const params = new URL(request.url).searchParams;
   const id = params.get("id") ?? params.get("driver_id");
   if (!id) return fail(serverErr(lang, "srv.driver.id_required"), 400, "INVALID_BODY");
-  const driver = await getDriver(request);
+  let driver;
+  try {
+    driver = await getDriver(request);
+  } catch (err) {
+    return dbErrorResponse(err, lang);
+  }
   if (!driver || driver.id !== id) {
     return fail(serverErr(lang, "srv.driver.forbidden_profile"), 403, "FORBIDDEN");
   }

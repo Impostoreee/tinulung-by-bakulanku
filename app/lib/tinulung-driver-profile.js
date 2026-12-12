@@ -38,16 +38,18 @@
 //     dipakai pihak lain ditolak 409 (pesan wajar, tanpa membocorkan
 //     akun mana). Dijaga dua lapis: cek eksplisit + unique index
 //     (23505 dipetakan ke 409).
-//   - Kata sandi saat pendaftaran (createDriverPasswordAccount):
-//     baris tinulung_users HANYA dibuat bila belum ada baris untuk
-//     nomor itu; password_hash TIDAK PERNAH ditimpa bila baris sudah
-//     ada. Login kata sandi mensyaratkan phone_verified = true
-//     (menjadi true saat login OTP pertama) — jadi kata sandi yang
-//     diisi saat daftar tidak bisa dipakai sebelum nomor HP terbukti
-//     milik pendaftar.
+//   - Akun login saat pendaftaran (ensureDriverLoginAccount): OTP
+//     pendaftaran sudah membuktikan kepemilikan nomor, jadi akun
+//     tinulung_users dibuat/ditautkan seperti login OTP
+//     (findOrCreateUserByPhone) dengan phone_verified = true dan
+//     sesi DRIVER langsung diterbitkan route pendaftaran.
+//     password_hash TIDAK PERNAH ditimpa bila akun sudah punya kata
+//     sandi; kata sandi pendaftaran hanya mengisi akun yang belum
+//     punya kata sandi (setara mengatur kata sandi setelah login
+//     OTP dengan nomor yang terbukti miliknya).
 import { query, withTransaction } from "./tinulung-db.js";
 import { normalizePhone, maskPhone } from "./tinulung-helpers.js";
-import { hashPassword, verifyPassword } from "./tinulung-auth.js";
+import { hashPassword, verifyPassword, findOrCreateUserByPhone } from "./tinulung-auth.js";
 import { requestOtp, verifyOtp, OTP_TTL_SECONDS } from "./tinulung-otp.js";
 import {
   MIN_PASSWORD_LENGTH,
@@ -398,51 +400,75 @@ export async function setDriverPassword(driverId, { currentPassword, otpCode, pa
   return { password_set: true, had_password: Boolean(oldHash) };
 }
 
-// ---------- Kata sandi saat pendaftaran ----------
+// ---------- Akun login saat pendaftaran ----------
 
-// Buat baris akun (tinulung_users) untuk driver yang baru mendaftar,
-// bila belum ada baris untuk nomor HP itu. Dipakai POST /drivers saat
-// pendaftar mengisi kata sandi.
-//   - Baris sudah ada untuk nomor itu -> JANGAN sentuh password_hash-nya
-//     (bisa jadi akun pelanggan yang sudah punya kata sandi); kembalikan
-//     { passwordSet: false, skipped: "PHONE_HAS_ACCOUNT" }.
-//   - Baris baru -> password_hash diisi, phone_verified = false.
-//     Login kata sandi mensyaratkan phone_verified = true (menjadi true
-//     saat login OTP pertama) — kata sandi belum bisa dipakai sebelum
-//     nomor HP terbukti milik pendaftar.
-export async function createDriverPasswordAccount({ driverId, name, phone, email, password }) {
+// Siapkan akun login (tinulung_users) untuk driver yang baru
+// mendaftar. Dipakai POST /drivers SETELAH OTP pendaftaran
+// terverifikasi dan baris tinulung_drivers dibuat — route lalu
+// menerbitkan sesi DRIVER supaya driver langsung bisa unggah
+// dokumen tanpa masuk ulang.
+//   - Akun dicari/dibuat persis seperti login OTP
+//     (findOrCreateUserByPhone): phone_verified = true (OTP
+//     pendaftaran sudah membuktikan nomor), peran menjadi DRIVER
+//     (akun CUSTOMER lama dengan nomor yang sama ikut menjadi
+//     DRIVER — perilaku yang sama dengan login OTP), dan
+//     tinulung_drivers.user_id ditautkan. Klaim nomor belum
+//     terverifikasi milik akun pelanggan lain dilepaskan dulu oleh
+//     findOrCreateUserByPhone (audit #5), jadi sesi tidak pernah
+//     diterbitkan untuk akun yang nomornya hanya diklaim tanpa
+//     bukti.
+//   - Akun MERCHANT tidak disentuh (route menolak pendaftaran
+//     sebelum baris driver dibuat); di sini tetap dijaga sebagai
+//     lapis kedua: kembalikan user null, tanpa sesi.
+//   - Kata sandi pendaftaran hanya mengisi akun yang BELUM punya
+//     password_hash (UPDATE ... WHERE password_hash IS NULL) —
+//     kata sandi akun yang sudah ada tidak pernah ditimpa.
+//   - Email pendaftaran disalin ke akun login hanya bila akun
+//     belum punya email dan alamat itu belum dipakai akun lain
+//     (email_verified tetap false — alamat belum terbukti).
+// Mengembalikan { user, passwordSet }.
+export async function ensureDriverLoginAccount({ driverId, name, phone, email, password }) {
+  const { user } = await findOrCreateUserByPhone(phone, name);
+  if (!user || user.role === "MERCHANT") {
+    return { user: null, passwordSet: false, skipped: "MERCHANT_ACCOUNT" };
+  }
+  // findOrCreateUserByPhone menautkan driver berdasarkan nomor;
+  // pastikan baris driver yang baru dibuat ini yang tertaut.
+  await query("UPDATE tinulung_drivers SET user_id = $1 WHERE id = $2", [user.id, driverId]);
+  let passwordSet = false;
   const pw = String(password ?? "");
-  if (!pw) return { passwordSet: false, skipped: "NO_PASSWORD" };
-  const existing = await query(
-    "SELECT id FROM tinulung_users WHERE phone = $1 LIMIT 1",
-    [phone],
-  );
-  if (existing.rows.length > 0) {
-    return { passwordSet: false, skipped: "PHONE_HAS_ACCOUNT" };
-  }
-  let mail = null;
-  if (email) {
-    const mailTaken = await query(
-      "SELECT id FROM tinulung_users WHERE lower(email) = $1 LIMIT 1",
-      [String(email).toLowerCase()],
-    );
-    if (!mailTaken.rows.length) mail = String(email).toLowerCase();
-  }
-  try {
+  if (pw && !user.password_hash) {
     const { rows } = await query(
-      `INSERT INTO tinulung_users (role, name, email, phone, password_hash, phone_verified)
-       VALUES ('DRIVER', $1, $2, $3, $4, false)
-       RETURNING id`,
-      [name, mail, phone, hashPassword(pw)],
+      `UPDATE tinulung_users
+          SET password_hash = $1, updated_at = now()
+        WHERE id = $2 AND password_hash IS NULL
+        RETURNING id`,
+      [hashPassword(pw), user.id],
     );
-    const userId = rows[0].id;
-    await query("UPDATE tinulung_drivers SET user_id = $1 WHERE id = $2", [userId, driverId]);
-    return { passwordSet: true, userId };
-  } catch (err) {
-    if (err && err.code === "23505") {
-      // Balapan dengan akun lain yang memakai nomor/email yang sama.
-      return { passwordSet: false, skipped: "PHONE_HAS_ACCOUNT" };
-    }
-    throw err;
+    passwordSet = rows.length > 0;
   }
+  if (email && !user.email) {
+    const mail = String(email).trim().toLowerCase();
+    const taken = await query(
+      "SELECT id FROM tinulung_users WHERE lower(email) = $1 AND id <> $2 LIMIT 1",
+      [mail, user.id],
+    );
+    if (!taken.rows.length) {
+      try {
+        const { rows } = await query(
+          `UPDATE tinulung_users
+              SET email = $1, updated_at = now()
+            WHERE id = $2 AND email IS NULL
+            RETURNING email`,
+          [mail, user.id],
+        );
+        if (rows.length > 0) user.email = rows[0].email;
+      } catch (err) {
+        // Balapan email unik (23505): email akun login dibiarkan
+        // kosong, pendaftaran + sesi tetap jalan.
+        if (!err || err.code !== "23505") throw err;
+      }
+    }
+  }
+  return { user, passwordSet };
 }

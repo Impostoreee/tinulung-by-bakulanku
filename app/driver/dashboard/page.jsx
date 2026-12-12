@@ -10,7 +10,7 @@ import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
 import OrderChat, { chatDeleteLabel } from "../../components/OrderChat";
 import SosButton from "../../components/SosButton";
-import DriverOfferCard, { DriverSheet, driverShareFor, paymentChipLabel } from "../../components/DriverOfferCard";
+import DriverOfferCard, { DriverSheet, driverShareFor, paymentChipLabel, primeOfferAlert } from "../../components/DriverOfferCard";
 import { FakeOrderWarning, FakeOrderReportButton } from "../../components/FakeOrder";
 import DriverGoodsPriceBox from "../../components/DriverGoodsPriceBox";
 import DriverPushSettings from "../../components/DriverPushSettings";
@@ -365,6 +365,9 @@ function EarningsPanel({ earnings, earningsError, trips, td, lang, onBack, onNot
                         <span className="drv2-earn-order-sub">
                           {wibTimeLabel(o.completed_at)}
                           {route && service ? ` · ${service}` : ""}
+                          {Number(o.tip) > 0
+                            ? ` · ${td("drv.earn.tipIncluded", { amount: rupiah(o.tip) })}`
+                            : ""}
                         </span>
                       </span>
                       <span className="drv2-earn-order-amount">+{rupiah(o.driver_share ?? 0)}</span>
@@ -529,6 +532,10 @@ export default function DriverDashboard() {
   // kecil, terpusat di antara tombol bulan dan target, sejajar baris
   // tombol itu, mengikuti sheet tawaran/trip, hilang sendiri.
   const [bubble, setBubble] = useState(null); // {text, key}
+  // Peringatan kehadiran GPS (klaster C poin 4): "stale" | "failing" |
+  // "auto_offline" | null — dari DriverOnlineHeartbeat. Banner menetap
+  // (bukan bubble 3 detik) supaya status online tidak berbohong.
+  const [presenceWarning, setPresenceWarning] = useState(null);
   const bubbleTimerRef = useRef(null);
   const showBubble = useCallback((text) => {
     if (!text) return;
@@ -545,6 +552,13 @@ export default function DriverDashboard() {
   // (order aktif hilang dari daftar setelah selesai).
   const [completedOrder, setCompletedOrder] = useState(null);
   const [activeOrder, setActiveOrder] = useState(null);
+  // Batal order oleh driver sebelum jemput (klaster A poin 11-UI):
+  // modal alasan wajib, hanya status ASSIGNED/ARRIVED.
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelNote, setCancelNote] = useState("");
+  const [cancelBusy, setCancelBusy] = useState(false);
+  const [cancelError, setCancelError] = useState("");
   // Minta driver menelepon (ITEM 1): info telepon penumpang untuk trip
   // aktif — {customer_name, customer_phone, is_guest, call_requested,
   // call_requested_at} | null. Nomor LENGKAP (bukan masker) karena
@@ -803,6 +817,71 @@ export default function DriverDashboard() {
   useEffect(() => { if (driver?.id) loadChats(); }, [driver, loadChats]);
   useEffect(() => { if (tab === "pesan" && driver?.id) loadChats(); }, [tab, driver, loadChats]);
 
+  // Bunyi tawaran (klaster A poin 5): AudioContext hanya boleh jalan
+  // setelah interaksi pertama driver — siapkan pada ketukan pertama
+  // di dashboard (toggle ONLINE juga memanggil primeOfferAlert).
+  useEffect(() => {
+    const prime = () => primeOfferAlert();
+    window.addEventListener("pointerdown", prime, { once: true });
+    return () => window.removeEventListener("pointerdown", prime);
+  }, []);
+
+  // Polling status trip aktif di SEMUA tab (klaster A poin 6): tiap
+  // 5 detik GET /orders/[id] (endpoint existing yang sama dengan
+  // loadAll) selama order SEARCHING/ASSIGNED/ARRIVED/IN_TRIP, jeda
+  // saat tab tersembunyi dan langsung lanjut saat kembali terlihat.
+  // Pembatalan penumpang langsung tercermin: sheet hilang + bubble
+  // jujur, tanpa menunggu driver kembali ke Beranda/muat ulang.
+  const activeOrderId = activeOrder?.id || null;
+  const activeOrderStatus = String(activeOrder?.status || "").toUpperCase();
+  useEffect(() => {
+    if (!driver?.id || !activeOrderId) return;
+    if (!["SEARCHING", "ASSIGNED", "ARRIVED", "IN_TRIP"].includes(activeOrderStatus)) return;
+    let cancelled = false;
+    let inFlight = false;
+    async function pollTrip() {
+      if (cancelled || inFlight) return;
+      if (typeof document !== "undefined" && document.hidden) return;
+      inFlight = true;
+      const r = await apiFetch(`/orders/${activeOrderId}`, { headers: driverHeaders() });
+      inFlight = false;
+      if (cancelled || !r.ok) return;
+      const full = r.data?.order || r.data || {};
+      const nextStatus = String(full.status || "").toUpperCase();
+      if (!nextStatus) return;
+      if (nextStatus === "CANCELLED") {
+        setActiveOrder(null);
+        setCallInfo(null);
+        setCancelOpen(false);
+        showBubble(td("drv.trip.passengerCancelled"));
+        loadAll(driver.id);
+        return;
+      }
+      if (nextStatus === "COMPLETED") {
+        setActiveOrder(null);
+        setCallInfo(null);
+        showBubble(td("drv.trip.completedTitle"));
+        loadAll(driver.id);
+        return;
+      }
+      setActiveOrder((prev) =>
+        prev && prev.id === activeOrderId ? { ...prev, ...full } : prev,
+      );
+      if (nextStatus !== activeOrderStatus) {
+        showBubble(td("drv.dash.statusChanged", { status: statusLabel(nextStatus, lang) }));
+      }
+    }
+    const timer = setInterval(pollTrip, 5000);
+    const onVisible = () => { if (!document.hidden) pollTrip(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [driver?.id, activeOrderId, activeOrderStatus]);
+
   // Kirim lokasi otomatis tiap 10 detik selama trip aktif — ini yang
   // menggerakkan pin live di halaman pelanggan: server meneruskan tiap
   // update sebagai event realtime `location:update` (WebSocket bila ada,
@@ -901,6 +980,7 @@ export default function DriverDashboard() {
   }
 
   async function toggleOnline() {
+    primeOfferAlert();
     if (!driver?.id) return;
     // Saat trip aktif driver tidak bisa Go Offline (pratinjau
     // 11 Des 2026): ikon power tetap Online, ketukan hanya bubble.
@@ -922,6 +1002,7 @@ export default function DriverDashboard() {
       return;
     }
     setOnline(next);
+    setPresenceWarning(null);
     showBubble(next ? td("drv.dash.onlineOn") : td("drv.dash.onlineOff"));
   }
 
@@ -953,6 +1034,42 @@ export default function DriverDashboard() {
       loadAll(driver.id);
     } else {
       showBubble(r.error === "unavailable" ? td("drv.dash.statusFail") : td("drv.dash.statusFailGeneric", { error: r.error }));
+    }
+  }
+
+  // Batal order oleh driver sebelum jemput (ASSIGNED/ARRIVED, bukan
+  // IN_TRIP) — kontrak klaster server: POST /orders/[id]/driver-cancel
+  // body { reason } -> sukses { ok:true, ... }, error { error, message }.
+  // Alasan wajib: pilihan alasan (+ catatan; wajib bila Lainnya)
+  // dikirim sebagai satu teks reason yang terbaca.
+  async function driverCancelOrder() {
+    if (!activeOrder?.id || cancelBusy || !cancelReason) return;
+    const note = cancelNote.trim();
+    if (cancelReason === "OTHER" && !note) return;
+    const reasonLabel = td(`drv.trip.cancelReason.${cancelReason}`);
+    const reason = note ? `${reasonLabel} — ${note}` : reasonLabel;
+    setCancelBusy(true);
+    setCancelError("");
+    const r = await apiFetch(`/orders/${activeOrder.id}/driver-cancel`, {
+      method: "POST",
+      headers: driverHeaders(),
+      body: { reason },
+    });
+    setCancelBusy(false);
+    if (r.ok) {
+      setCancelOpen(false);
+      setCancelReason("");
+      setCancelNote("");
+      setActiveOrder(null);
+      setCallInfo(null);
+      showBubble(td("drv.trip.cancelDone"));
+      loadAll(driver.id);
+    } else if (r.error === "unavailable" || r.status === 404) {
+      setCancelError(td("drv.trip.cancelUnavailable"));
+    } else {
+      setCancelError(
+        td("drv.trip.cancelFailed", { error: r.data?.message || r.error }),
+      );
     }
   }
 
@@ -1264,10 +1381,35 @@ export default function DriverDashboard() {
 
   return (
     <div className="drv-home">
-      {/* Heartbeat lokasi saat ONLINE tanpa trip (11 Des 2026): kirim
-          lokasi tiap 30 detik supaya ikon driver tidak hilang dari peta
-          pelanggan setelah 5 menit. Return null, tanpa UI. */}
-      <DriverOnlineHeartbeat driverId={driver?.id} />
+      {/* Heartbeat lokasi saat ONLINE (klaster C poin 4): tick 10
+          detik selaras jendela dispatch 45 detik; melaporkan lokasi
+          basi / heartbeat gagal / auto-offline server ke banner di
+          bawah. Return null, tanpa UI sendiri. */}
+      <DriverOnlineHeartbeat
+        driverId={driver?.id}
+        expectedOnline={online || hasTrip}
+        onStatus={(state) => {
+          if (state === "auto_offline") {
+            // Server menandai offline (GPS berhenti >150 detik):
+            // UI mengaku offline, driver bisa ONLINE lagi manual.
+            setOnline(false);
+            setPresenceWarning("auto_offline");
+          } else if (state === "ok") {
+            setPresenceWarning((prev) => (prev === "auto_offline" ? prev : null));
+          } else {
+            setPresenceWarning(state);
+          }
+        }}
+      />
+      {presenceWarning && (
+        <div className="drv2-presence-warning" role="alert">
+          {presenceWarning === "stale"
+            ? td("drv.dash.gpsStaleWarning")
+            : presenceWarning === "failing"
+              ? td("drv.dash.heartbeatFailingWarning")
+              : td("drv.dash.autoOfflineWarning")}
+        </div>
+      )}
       {tab === "beranda" ? (
         <div className="drv-map">
           <TomTomMap pickup={driverPos} height="100%" dark={mapDark} />
@@ -1344,17 +1486,6 @@ export default function DriverDashboard() {
             </button>
           </div>
 
-          <DriverOfferCard
-            onRespond={() => loadAll(driver.id)}
-            onBubble={showBubble}
-            onVisibleHeight={setSheetVisible}
-            onTopUp={() => {
-              setTab("pendapatan");
-              setTopUpFocus((n) => n + 1);
-            }}
-            suppressed={Boolean(sheetOrder)}
-          />
-
           {sheetOrder && (
             <DriverSheet
               peekHeight={sheetStatus === "COMPLETED" ? 228 : 156}
@@ -1386,6 +1517,15 @@ export default function DriverDashboard() {
                   onClick={() => updateOrderStatus("COMPLETED")}
                 >
                   {td("drv.dash.completeTrip")}
+                </button>
+              )}
+              {["ASSIGNED", "ARRIVED"].includes(sheetStatus) && (
+                <button
+                  type="button"
+                  className="drv2-cancel-btn"
+                  onClick={() => { setCancelError(""); setCancelOpen(true); }}
+                >
+                  {td("drv.trip.cancelBtn")}
                 </button>
               )}
               {sheetStatus === "COMPLETED" && (
@@ -2052,6 +2192,65 @@ export default function DriverDashboard() {
               </div>
             </>
           )}
+        </div>
+      )}
+      {/* Tawaran order GLOBAL semua tab (klaster A poin 6): polling
+          jalan di Beranda/Pendapatan/Pesan/Akun; di tab selain
+          Beranda tampil banner yang diketuk membuka Beranda.
+          suppressed hanya saat trip aktif — ringkasan selesai tidak
+          menekan tawaran baru (sheet tawaran di atas ringkasan). */}
+      <div className="drv2-offer-global">
+        <DriverOfferCard
+          onRespond={() => loadAll(driver.id)}
+          onBubble={showBubble}
+          onVisibleHeight={setSheetVisible}
+          onTopUp={() => {
+            setTab("pendapatan");
+            setTopUpFocus((n) => n + 1);
+          }}
+          suppressed={hasTrip}
+          bannerOnly={tab !== "beranda"}
+          onOpenOffer={() => setTab("beranda")}
+        />
+      </div>
+      {cancelOpen && ["ASSIGNED", "ARRIVED"].includes(activeOrderStatus) && (
+        <div className="fake-modal-backdrop" role="dialog" aria-modal="true" aria-label={td("drv.trip.cancelTitle")}>
+          <div className="fake-modal">
+            <h3>{td("drv.trip.cancelTitle")}</h3>
+            <p>{td("drv.trip.cancelText")}</p>
+            {["PASSENGER_UNREACHABLE", "VEHICLE_ISSUE", "PERSONAL_EMERGENCY", "PICKUP_TOO_FAR", "OTHER"].map((code) => (
+              <button
+                key={code}
+                type="button"
+                className={"fake-reason" + (cancelReason === code ? " is-on" : "")}
+                onClick={() => setCancelReason(code)}
+              >
+                {td(`drv.trip.cancelReason.${code}`)}
+              </button>
+            ))}
+            <textarea
+              className="fake-note"
+              rows={3}
+              maxLength={500}
+              placeholder={td("drv.trip.cancelNotePlaceholder")}
+              value={cancelNote}
+              onChange={(e) => setCancelNote(e.target.value)}
+            />
+            {cancelError && <p className="fake-error">{cancelError}</p>}
+            <div className="fake-actions">
+              <button type="button" className="fake-cancel" onClick={() => setCancelOpen(false)} disabled={cancelBusy}>
+                {td("drv.trip.cancelBack")}
+              </button>
+              <button
+                type="button"
+                className="drv2-cancel-submit"
+                onClick={driverCancelOrder}
+                disabled={!cancelReason || cancelBusy || (cancelReason === "OTHER" && !cancelNote.trim())}
+              >
+                {cancelBusy ? td("drv.trip.cancelSending") : td("drv.trip.cancelConfirm")}
+              </button>
+            </div>
+          </div>
         </div>
       )}
       {bubble && (

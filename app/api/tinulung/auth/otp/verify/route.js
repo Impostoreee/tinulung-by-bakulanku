@@ -29,7 +29,7 @@ export async function POST(request) {
   try {
     const { phone } = await verifyOtp(body.phone, body.code);
     const existing = await query(
-      "SELECT role FROM tinulung_users WHERE phone = $1 LIMIT 1",
+      "SELECT role FROM tinulung_users WHERE phone = $1 ORDER BY created_at ASC, id ASC LIMIT 1",
       [phone],
     );
     if (existing.rows[0]?.role === "MERCHANT") {
