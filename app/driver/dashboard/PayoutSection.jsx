@@ -10,11 +10,13 @@ import { PocketRows } from "./WalletSection";
 // (Andrea 11 Des 2026): header panah kembali + judul "Tarik saldo"
 // tanpa chip ×, rincian dua kantong Saldo/Saldo bonus tanpa
 // deskripsi, form jumlah + rekening bank, riwayat penarikan.
-// Aturan tidak berubah: min Rp25.000, maks = Saldo saat ini
-// (Saldo bonus tidak ikut terhitung), hanya satu permintaan aktif
-// (REQUESTED); admin transfer manual lalu menandai dibayar —
-// saldo terpotong saat itu. Bisa ditarik = earnings.withdrawable
-// (= wallet); fallback balance_payable dari GET payouts.
+// Aturan: min Rp25.000, maks = saldo EFEKTIF (Saldo - reserve
+// permintaan REQUESTED tertahan; Saldo bonus tidak ikut terhitung),
+// hanya satu permintaan aktif (REQUESTED) yang me-reserve jumlahnya;
+// admin transfer manual lalu menandai dibayar — saldo terpotong saat
+// itu dari reserve. Kantong menampilkan Saldo mentah; jumlah
+// tertahan ditampilkan sebagai catatan. Bisa ditarik =
+// earnings.withdrawable (= saldo efektif); fallback GET payouts.
 // API: GET/POST /drivers/me/payouts. Umpan balik bubble toast
 // dashboard (onNotify); tanpa onNotify teks inline.
 export default function PayoutSection({ earnings = null, onBack = null, onNotify = null }) {
@@ -58,12 +60,18 @@ export default function PayoutSection({ earnings = null, onBack = null, onNotify
     load();
   }, [load]);
 
+  const wallet =
+    earnings?.wallet != null
+      ? Number(earnings.wallet) || 0
+      : Number(data?.wallet ?? data?.balance_payable) || 0;
+  const payoutReserve =
+    Number(data?.payout_reserve ?? earnings?.payout_reserve) || 0;
   const balance =
     earnings?.withdrawable != null
       ? Number(earnings.withdrawable) || 0
-      : earnings?.wallet != null
-        ? Number(earnings.wallet) || 0
-        : Number(data?.balance_payable) || 0;
+      : data?.withdrawable != null
+        ? Number(data.withdrawable) || 0
+        : wallet - payoutReserve;
   const bonus = earnings?.bonus != null ? Number(earnings.bonus) || 0 : null;
   const min = Number(data?.payout_min) || 25000;
   const hasActive = Boolean(data?.has_active_request);
@@ -145,7 +153,12 @@ export default function PayoutSection({ earnings = null, onBack = null, onNotify
           <p className="drv2-earn-empty">{td("drv.pay.unavailable")}</p>
         ) : (
           <>
-            <PocketRows wallet={balance} bonus={bonus} />
+            <PocketRows wallet={wallet} bonus={bonus} />
+            {payoutReserve > 0 && (
+              <p className="drv2-pay-note">
+                {td("drv.bal.payoutReserve", { amount: rupiah(payoutReserve) })}
+              </p>
+            )}
             <p className="drv2-pay-note">{td("drv.pay.note", { min: rupiah(min) })}</p>
             {msg && <p className="drv2-pay-msg">{msg}</p>}
             {hasActive && <p className="drv2-pay-msg">{td("drv.pay.hasActive")}</p>}

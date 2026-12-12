@@ -15,6 +15,7 @@ import {
   driverPromoStatus,
   commissionDueForOrder,
   planCashCommission,
+  effectiveWalletBalance,
   cashCommissionKeys,
   driverTopupKeys,
   DRIVER_PROMO_AMOUNT,
@@ -700,10 +701,47 @@ export async function ledgerBalance(clientOrQueryFn, account) {
 // bonus = DRIVER_BONUS:<id> (promo, tidak bisa ditarik, hanya
 // potongan). Logika murninya di tinulung-driver-balance.js; di sini
 // hanya baca/tulis ledger-nya. Ledger generik — tanpa migrasi.
+// Reserve payout driver: total permintaan tarik REQUESTED yang
+// menahan saldo efektif dompet (klaster D). Tabel payout belum ada
+// (migrasi 027 belum diterapkan di lingkungan itu) = belum ada
+// permintaan yang mungkin tercatat, reserve 0 — dicek lewat
+// to_regclass supaya transaksi pemanggil tidak rusak oleh error
+// tabel-hilang; jalur payout sendiri tetap gagal apa adanya.
+export async function driverPayoutReserve(clientOrQueryFn, driverId) {
+  const q =
+    typeof clientOrQueryFn === "function"
+      ? clientOrQueryFn
+      : (text, params) => clientOrQueryFn.query(text, params);
+  const reg = await q(
+    "SELECT to_regclass('public.tinulung_driver_payouts') AS tbl",
+  );
+  if (!reg.rows[0]?.tbl) return { reserve: 0, activeCount: 0 };
+  const { rows } = await q(
+    `SELECT COALESCE(SUM(amount), 0)::bigint AS reserve,
+            COUNT(*)::int AS active_count
+       FROM tinulung_driver_payouts
+      WHERE driver_id = $1 AND status = 'REQUESTED'`,
+    [driverId],
+  );
+  return {
+    reserve: Math.max(0, Number(rows[0]?.reserve ?? 0)),
+    activeCount: Number(rows[0]?.active_count ?? 0),
+  };
+}
+
 export async function driverBalanceSnapshot(clientOrQueryFn, driverId) {
   const wallet = await ledgerBalance(clientOrQueryFn, driverWalletAccount(driverId));
   const bonus = await ledgerBalance(clientOrQueryFn, driverBonusAccount(driverId));
-  return { wallet, bonus, withdrawable: wallet };
+  const { reserve, activeCount } = await driverPayoutReserve(clientOrQueryFn, driverId);
+  const effectiveWallet = effectiveWalletBalance({ wallet, payoutReserve: reserve });
+  return {
+    wallet,
+    bonus,
+    payout_reserve: reserve,
+    active_payout_count: activeCount,
+    effective_wallet: effectiveWallet,
+    withdrawable: effectiveWallet,
+  };
 }
 
 // Kunci advisory per driver di dalam transaksi: gerbang accept,
@@ -1206,6 +1244,12 @@ async function settleCashOrder(client, order) {
     return { settled: false, reason: "INVALID_FARE", cash_commission: null };
   }
   await lockDriverBalance(client, order.driver_id);
+  // Reserve payout dibaca di bawah kunci yang sama supaya angkanya
+  // konsisten, tetapi TIDAK membatasi potongan dan tidak disentuh:
+  // potongan penuh tetap bonus-dulu-baru-dompet (dompet boleh minus /
+  // di bawah reserve), permintaan REQUESTED tetap utuh untuk dibayar
+  // admin dari reserve-nya (klaster D).
+  const { reserve: payoutReserve } = await driverPayoutReserve(client, order.driver_id);
   const existing = await readCashCommission(client, order.id);
   const commissionPct = await getCommissionPercent(
     resolveServiceKey(order.service_type, order.variant),
@@ -1232,6 +1276,7 @@ async function settleCashOrder(client, order) {
       merchant,
       goods: null,
       cash_commission: existing,
+      payout_reserve: payoutReserve,
     };
   }
   const bonus = await ledgerBalance(client, driverBonusAccount(order.driver_id));
@@ -1279,6 +1324,7 @@ async function settleCashOrder(client, order) {
     merchant,
     goods: null,
     cash_commission: plan,
+    payout_reserve: payoutReserve,
   };
 }
 

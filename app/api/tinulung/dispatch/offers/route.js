@@ -13,7 +13,10 @@
 // Saldo driver (11 Des 2026): tiap tawaran menyertakan commission_due
 // (total potongan ke Tinulung order itu), driver_wallet, driver_bonus,
 // can_accept, shortfall — gerbang yang sama ditegakkan server saat
-// accept (402 INSUFFICIENT_DRIVER_BALANCE bila kurang).
+// accept (402 INSUFFICIENT_DRIVER_BALANCE bila kurang). Reserve payout
+// (klaster D): driver_payout_reserve = total REQUESTED tertahan,
+// driver_effective_wallet = dompet - reserve; gerbang memakai saldo
+// efektif + bonus, bukan dompet mentah.
 import {
   ok,
   fail,
@@ -91,6 +94,7 @@ export async function GET(request) {
       const gate = driverBalanceGate({
         wallet: balances.wallet,
         bonus: balances.bonus,
+        payoutReserve: balances.payout_reserve,
         required: due.amount,
       });
       offers.push({
@@ -132,6 +136,8 @@ export async function GET(request) {
         commission_due: gate.required,
         driver_wallet: balances.wallet,
         driver_bonus: balances.bonus,
+        driver_payout_reserve: balances.payout_reserve,
+        driver_effective_wallet: balances.effective_wallet,
         can_accept: gate.can_accept,
         shortfall: gate.shortfall,
       });

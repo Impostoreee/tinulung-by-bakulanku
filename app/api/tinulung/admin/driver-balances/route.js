@@ -4,7 +4,8 @@
 //     (bagi hasil 95% per trip yang dibayar Saldo + tip Saldo 100% +
 //     top up driver/admin - potongan Tunai - penarikan).
 //   bonus = DRIVER_BONUS:<driver_id> (promo; tidak bisa ditarik).
-//   withdrawable = wallet.
+//   payout_reserve = total REQUESTED tertahan (klaster D);
+//   withdrawable = effective_wallet = wallet - payout_reserve.
 //   total_earned = SUM(credit) ref_type PAYMENT (trip saja; top-up
 //     manual ref_type TOPUP tidak ikut di sini).
 //   trips_paid, last_earning_at.
@@ -13,7 +14,9 @@
 //   Body { driver_id, amount, note?, kind?: "topup"|"deduction" }
 //   kind "topup" (default): credit ref_type TOPUP, note opsional.
 //   kind "deduction": DEBIT ref_type DEDUCTION — note WAJIB min 3
-//     karakter, saldo harus >= amount (bila kurang -> 409).
+//     karakter, saldo EFEKTIF (dompet - reserve payout) harus >=
+//     amount (bila kurang -> 409; koreksi admin tidak boleh memakan
+//     jumlah yang tertahan permintaan penarikan).
 //   Keduanya: amount Rp1.000–Rp10.000.000, driver harus APPROVED,
 //   idempotency key unik per aksi (aman dari klik ganda).
 import { randomUUID } from "crypto";
@@ -22,7 +25,6 @@ import {
   fail,
   serializeDriver,
   insertLedger,
-  ledgerBalance,
   lockDriverBalance,
   driverBalanceSnapshot,
   dbErrorResponse,
@@ -47,7 +49,9 @@ export async function GET(request) {
               COUNT(DISTINCT le.ref_id) FILTER (WHERE le.ref_type = 'PAYMENT' AND le.credit > 0)::int AS trips_paid,
               MAX(le.created_at) FILTER (WHERE le.ref_type = 'PAYMENT' AND le.credit > 0) AS last_earning_at,
               COALESCE((SELECT SUM(b.credit - b.debit) FROM tinulung_ledger_entries b
-                         WHERE b.account = 'DRIVER_BONUS:' || d.id), 0)::bigint AS bonus
+                         WHERE b.account = 'DRIVER_BONUS:' || d.id), 0)::bigint AS bonus,
+              COALESCE((SELECT SUM(p.amount) FROM tinulung_driver_payouts p
+                         WHERE p.driver_id = d.id AND p.status = 'REQUESTED'), 0)::bigint AS payout_reserve
          FROM tinulung_drivers d
          LEFT JOIN tinulung_ledger_entries le
            ON le.account = 'DRIVER_PAYABLE:' || d.id
@@ -59,7 +63,9 @@ export async function GET(request) {
       balance_payable: Number(r.balance_payable) || 0,
       wallet: Number(r.balance_payable) || 0,
       bonus: Number(r.bonus) || 0,
-      withdrawable: Number(r.balance_payable) || 0,
+      payout_reserve: Number(r.payout_reserve) || 0,
+      effective_wallet: (Number(r.balance_payable) || 0) - (Number(r.payout_reserve) || 0),
+      withdrawable: (Number(r.balance_payable) || 0) - (Number(r.payout_reserve) || 0),
       total_earned: Number(r.total_earned) || 0,
       trips_paid: Number(r.trips_paid) || 0,
       last_earning_at: r.last_earning_at ?? null,
@@ -145,8 +151,8 @@ export async function POST(request) {
       await lockDriverBalance(client, driverId);
       const account = `DRIVER_PAYABLE:${driverId}`;
       if (isDeduction) {
-        const balanceBefore = await ledgerBalance(client, account);
-        if (balanceBefore < amount) {
+        const snapBefore = await driverBalanceSnapshot(client, driverId);
+        if (snapBefore.effective_wallet < amount) {
           const e = new Error("DEDUCTION_INSUFFICIENT");
           e.code = "DEDUCTION_INSUFFICIENT";
           throw e;
@@ -190,6 +196,8 @@ export async function POST(request) {
       balance: result.balance,
       wallet: result.snap.wallet,
       bonus: result.snap.bonus,
+      payout_reserve: result.snap.payout_reserve,
+      effective_wallet: result.snap.effective_wallet,
       withdrawable: result.snap.withdrawable,
     });
   } catch (err) {

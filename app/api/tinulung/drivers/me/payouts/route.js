@@ -2,27 +2,37 @@
 //   sendiri, terbaru dulu (paginasi). POST yang sama — minta penarikan.
 // Auth: sesi DRIVER (driver_id dari sesi — anti-IDOR).
 // Aturan:
-//   - amount integer, min Rp25.000, maks = withdrawable saat itu =
-//     dompet DRIVER_PAYABLE saja; saldo bonus TIDAK bisa ditarik
-//     (Andrea 11 Des 2026) (bila kurang -> 409 INSUFFICIENT).
+//   - amount integer, min Rp25.000, maks = saldo EFEKTIF dompet
+//     (dompet DRIVER_PAYABLE - reserve REQUESTED; saldo bonus TIDAK
+//     bisa ditarik, Andrea 11 Des 2026) (bila kurang -> 409
+//     INSUFFICIENT).
 //   - Hanya boleh ada SATU permintaan REQUESTED aktif per driver
-//     (bila ada -> 409 HAS_ACTIVE_REQUEST).
-//   - Saldo TIDAK dipotong saat request — baru dipotong saat admin
-//     menandai dibayar (review PAID). Transfer bank dilakukan admin
-//     secara manual di luar aplikasi.
+//     (bila ada -> 409 HAS_ACTIVE_REQUEST). Ditegakkan tiga lapis
+//     (klaster D): transaksi + kunci advisory saldo driver yang sama
+//     dengan gerbang accept/potongan Tunai/PAID, cek aktif di dalam
+//     kunci itu, dan unique index parsial migrasi 046 sebagai jaring
+//     terakhir (pelanggaran 23505 dipetakan ke HAS_ACTIVE_REQUEST).
+//     Dua request bersamaan tidak bisa lolos dua-duanya.
+//   - RESERVE: permintaan REQUESTED menahan jumlahnya — saldo
+//     efektif untuk gerbang accept dan tarik berikutnya berkurang
+//     sebesar itu (payout_reserve / effective_wallet / withdrawable
+//     di respons). Saldo ledger TIDAK dipotong saat request — baru
+//     dipotong saat admin menandai dibayar (review PAID, debit dari
+//     reserve). Transfer bank dilakukan admin secara manual.
 import {
   ok,
   fail,
   pagination,
   pageMeta,
-  ledgerBalance,
+  driverBalanceSnapshot,
+  lockDriverBalance,
   dbErrorResponse,
 } from "../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { requireDriver } from "../../../../../lib/tinulung-auth.js";
-import { query } from "../../../../../lib/tinulung-db.js";
-import { driverBonusAccount } from "../../../../../lib/tinulung-driver-balance.js";
+import { query, withTransaction } from "../../../../../lib/tinulung-db.js";
+import { validatePayoutRequest } from "../../../../../lib/tinulung-driver-balance.js";
 
 export const PAYOUT_MIN = 25000;
 
@@ -50,7 +60,7 @@ export async function GET(request) {
   const params = new URL(request.url).searchParams;
   const { page, limit, offset } = pagination(params);
   try {
-    const [rowsRes, totalRes, balance, bonus] = await Promise.all([
+    const [rowsRes, totalRes, snap, activeRes] = await Promise.all([
       query(
         `SELECT * FROM tinulung_driver_payouts
           WHERE driver_id = $1
@@ -62,23 +72,27 @@ export async function GET(request) {
         "SELECT COUNT(*)::int AS total FROM tinulung_driver_payouts WHERE driver_id = $1",
         [driverId],
       ),
-      ledgerBalance(query, `DRIVER_PAYABLE:${driverId}`),
-      ledgerBalance(query, driverBonusAccount(driverId)),
+      driverBalanceSnapshot(query, driverId),
+      query(
+        `SELECT * FROM tinulung_driver_payouts
+          WHERE driver_id = $1 AND status = 'REQUESTED'
+          ORDER BY requested_at DESC LIMIT 1`,
+        [driverId],
+      ),
     ]);
-    const activeRes = await query(
-      `SELECT id FROM tinulung_driver_payouts
-        WHERE driver_id = $1 AND status = 'REQUESTED' LIMIT 1`,
-      [driverId],
-    );
+    const active = activeRes.rows[0] ?? null;
     return ok({
       payouts: rowsRes.rows.map(serializePayout),
       pagination: pageMeta(page, limit, totalRes.rows[0]?.total ?? 0),
-      balance_payable: balance,
-      wallet: balance,
-      bonus,
-      withdrawable: balance,
+      balance_payable: snap.wallet,
+      wallet: snap.wallet,
+      bonus: snap.bonus,
+      payout_reserve: snap.payout_reserve,
+      effective_wallet: snap.effective_wallet,
+      withdrawable: snap.withdrawable,
       payout_min: PAYOUT_MIN,
-      has_active_request: activeRes.rows.length > 0,
+      has_active_request: Boolean(active),
+      active_payout: active ? serializePayout(active) : null,
     });
   } catch (err) {
     return dbErrorResponse(err, lang);
@@ -122,48 +136,76 @@ export async function POST(request) {
     );
   }
   try {
-    const balance = await ledgerBalance(
-      query,
-      `DRIVER_PAYABLE:${driverId}`,
-    );
-    if (amount > balance) {
+    const result = await withTransaction(async (client) => {
+      // Kunci saldo driver yang sama dengan accept/potongan Tunai/
+      // PAID: cek aktif + saldo efektif + insert tidak balapan
+      // dengan request lain maupun perubahan saldo.
+      await lockDriverBalance(client, driverId);
+      const snap = await driverBalanceSnapshot(client, driverId);
+      const decision = validatePayoutRequest({
+        amount,
+        wallet: snap.wallet,
+        payoutReserve: snap.payout_reserve,
+        hasActiveRequest: snap.active_payout_count > 0,
+      });
+      if (!decision.ok) return { decision, snap };
+      const { rows } = await client.query(
+        `INSERT INTO tinulung_driver_payouts
+           (driver_id, amount, bank_name, account_number, account_holder)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING *`,
+        [driverId, amount, bankName, accountNumber, accountHolder],
+      );
+      return { decision, snap, payout: rows[0] };
+    });
+    if (!result.decision.ok) {
+      if (result.decision.code === "HAS_ACTIVE_REQUEST") {
+        return fail(
+          serverErr(lang, "srv.driver.payout_has_active"),
+          409,
+          "HAS_ACTIVE_REQUEST",
+          {
+            payout_reserve: result.snap.payout_reserve,
+            effective_wallet: result.snap.effective_wallet,
+          },
+        );
+      }
       return fail(
         serverErr(lang, "srv.driver.payout_insufficient"),
         409,
         "INSUFFICIENT",
+        {
+          required: amount,
+          wallet: result.snap.wallet,
+          payout_reserve: result.snap.payout_reserve,
+          effective_wallet: result.snap.effective_wallet,
+          shortfall: result.decision.shortfall,
+        },
       );
     }
-    const active = await query(
-      `SELECT id FROM tinulung_driver_payouts
-        WHERE driver_id = $1 AND status = 'REQUESTED' LIMIT 1`,
-      [driverId],
+    return ok(
+      {
+        payout: serializePayout(result.payout),
+        balance_payable: result.snap.wallet,
+        wallet: result.snap.wallet,
+        bonus: result.snap.bonus,
+        // Reserve kini = jumlah permintaan yang baru dibuat.
+        payout_reserve: result.decision.payout_reserve,
+        effective_wallet: result.decision.effective_wallet,
+        withdrawable: result.decision.withdrawable,
+      },
+      201,
     );
-    if (active.rows.length > 0) {
+  } catch (err) {
+    // Unique index parsial satu REQUESTED aktif (migrasi 046):
+    // request bersamaan yang kalah balapan di luar kunci advisory.
+    if (err?.code === "23505") {
       return fail(
         serverErr(lang, "srv.driver.payout_has_active"),
         409,
         "HAS_ACTIVE_REQUEST",
       );
     }
-    const { rows } = await query(
-      `INSERT INTO tinulung_driver_payouts
-         (driver_id, amount, bank_name, account_number, account_holder)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING *`,
-      [driverId, amount, bankName, accountNumber, accountHolder],
-    );
-    const bonus = await ledgerBalance(query, driverBonusAccount(driverId));
-    return ok(
-      {
-        payout: serializePayout(rows[0]),
-        balance_payable: balance,
-        wallet: balance,
-        bonus,
-        withdrawable: balance,
-      },
-      201,
-    );
-  } catch (err) {
     return dbErrorResponse(err, lang);
   }
 }

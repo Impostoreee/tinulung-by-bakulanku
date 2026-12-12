@@ -334,6 +334,9 @@ export const driverDict = {
     "drv.bal.bonus": "Saldo bonus",
     "drv.bal.bonusBadge": "Tidak bisa ditarik",
     "drv.bal.promoReceived": "Bonus promo {amount} sudah masuk ke Saldo bonus.",
+    "drv.bal.payoutReserve":
+      "{amount} tertahan untuk permintaan penarikan yang menunggu diproses — jumlah itu tidak bisa dipakai untuk potongan order atau ditarik lagi.",
+    "drv.earn.tipIncluded": "termasuk tip {amount} di total penghasilan",
     "drv.topup.title": "Top up Saldo",
     "drv.topup.lead":
       "Top up masuk ke Saldo — satu kantong untuk deposit dan penghasilanmu. Saldo dipakai membayar potongan Tinulung dan bisa ditarik lagi. Top up dari Saldo akun Tinulung/Bakulanku yang sama. Top up lewat QRIS menyusul.",
@@ -1058,6 +1061,9 @@ export const driverDict = {
     "drv.bal.bonus": "Bonus balance",
     "drv.bal.bonusBadge": "Not withdrawable",
     "drv.bal.promoReceived": "Your {amount} promo bonus is in your Bonus balance.",
+    "drv.bal.payoutReserve":
+      "{amount} is held for your pending payout request — it can't be used for order deductions or withdrawn again.",
+    "drv.earn.tipIncluded": "includes a {amount} tip in total earnings",
     "drv.topup.title": "Top up Balance",
     "drv.topup.lead":
       "Top-ups go to your Balance — one pocket for your deposits and earnings. Balance pays the Tinulung deduction and can be withdrawn again. Top up from the same Tinulung/Bakulanku account balance. QRIS top-ups are coming soon.",

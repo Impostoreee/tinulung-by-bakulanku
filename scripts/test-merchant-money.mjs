@@ -38,6 +38,11 @@ function fakeClient() {
       // Saldo driver dua kantong (11 Des 2026): kunci advisory +
       // baca potongan Tunai tercatat + saldo per akun.
       if (text.includes("pg_advisory_xact_lock")) return { rows: [{}], rowCount: 1 };
+      // Reserve payout (klaster D): fake ini tidak punya permintaan
+      // penarikan, reserve selalu 0.
+      if (text.includes("FROM tinulung_driver_payouts")) {
+        return { rows: [{ reserve: 0, active_count: 0 }], rowCount: 1 };
+      }
       if (text.includes("idempotency_key IN")) {
         const rows = params.map((k) => byKey.get(k)).filter(Boolean);
         return { rows, rowCount: rows.length };

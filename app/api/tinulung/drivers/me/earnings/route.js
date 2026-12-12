@@ -1,63 +1,48 @@
-// GET /api/tinulung/drivers/me/earnings — pendapatan driver dari LEDGER.
+// GET /api/tinulung/drivers/me/earnings — pendapatan driver.
 // Auth: sesi DRIVER (driver_id dari sesi — anti-IDOR: driver hanya
 // melihat akun DRIVER_PAYABLE miliknya sendiri).
 //
-// Sumber kebenaran = tinulung_ledger_entries, BUKAN kolom saldo:
-//   - total_earned: SUM(credit) ref_type PAYMENT (bagi hasil 95% per
-//     trip yang sudah dibayar Saldo; refund mengurangi lewat debit).
-//   - balance_payable: SUM(credit - debit) akun DRIVER_PAYABLE — hak
-//     driver yang tercatat dan belum ditarik. Penarikan tersedia
-//     lewat POST /drivers/me/payouts (min Rp25.000 — keputusan Andrea,
-//     PAYOUT_MIN di payouts route; satu permintaan aktif);
-//     payout_available di bawah memberi tahu apakah saldo saat ini
-//     memenuhi syarat nominal (dan tidak ada permintaan REQUESTED
-//     aktif).
-//   - earned_today / earned_this_month: batas hari/bulan WIB
-//     (Asia/Jakarta), bukan UTC.
-//   - trips: jumlah order berbeda yang menghasilkan credit PAYMENT.
+// Pendapatan jujur (klaster D poin 10, 12 Des 2026) — komponennya
+// dibedakan di app/lib/tinulung-driver-earnings.js, settle/ledger
+// TIDAK diubah:
+//   - Bagi hasil trip Saldo: kredit PAYMENT kunci
+//     settle:<order_id>:driver.
+//   - Tip: kredit ref_type TIP (Saldo + QRIS) masuk pendapatan.
+//   - Bagian driver order Tunai COMPLETED: tidak ada kredit ledger
+//     (driver memegang tunai pelanggan), diturunkan dari potongan
+//     Tunai tercatat + snapshot order — masuk total seumur/hari/
+//     bulan, grafik series, dan driver_share order terakhir (bukan
+//     Rp0 lagi). Tanggalnya = completed_at order (WIB).
+//   - Penggantian harga barang T-Mart/T-Shop (kredit PAYMENT kunci
+//     settle:<order_id>:goods:driver) BUKAN penghasilan — dikeluarkan
+//     dari semua total/series/order terakhir.
+//   - Top up/koreksi admin/penarikan/potongan Tunai/promo bonus juga
+//     bukan penghasilan.
+// recent_orders.driver_share = bagian tarif order itu saja (konsisten
+// dengan ringkasan selesai trip); tip order yang sama dikirim
+// terpisah sebagai recent_orders.tip dan sudah termasuk di total.
+//   - balance_payable/wallet: SUM(credit - debit) DRIVER_PAYABLE.
+//   - payout_reserve: total REQUESTED tertahan; effective_wallet =
+//     withdrawable = wallet - payout_reserve (bonus tidak ikut).
+//     payout_available = withdrawable >= Rp25.000 dan tidak ada
+//     permintaan aktif.
+//   - earned_today / earned_this_month: batas hari/bulan WIB.
+//   - trips_paid: order berbeda berbagi hasil (Saldo + Tunai);
+//     trips_today sama untuk hari WIB ini. Tip tidak menambah trip.
 // Respons TIDAK PERNAH berisi total_fare order atau bagian platform
-// (95/5) — hanya hak driver sendiri. Endpoint ini HANYA untuk driver;
-// penumpang tidak punya akses (route pelanggan tidak memanggilnya).
+// — hanya hak driver sendiri. Endpoint ini HANYA untuk driver.
 //
-// PERLUASAN Paket D (11 Des 2026), semua field lama dipertahankan:
-//   - series { day[7], week[4], month[6] }: batang grafik dari kredit
-//     PAYMENT yang sama, zona WIB (hari terakhir / minggu kalender
-//     Senin–Minggu / bulan kalender; batang kosong = 0). Tiap batang
-//     { label, total, period_start }.
-//   - recent_orders: maks 20 order COMPLETED terakhir driver ini
-//     dengan bagian driver dari ledger (SUM kredit PAYMENT per ref
-//     order; order Tunai tanpa kredit Saldo = 0 apa adanya).
-//     completed_at dari tinulung_order_state_logs (fallback updated_at).
-//     pickup_address/destination_address ikut (Paket B) untuk judul
-//     rute di tab Pendapatan — order milik driver ini sendiri.
-//   - stats { completed_count, cancelled_count, completion_pct,
-//     cancellation_pct }: persen dari order yang sudah berakhir;
-//     null bila belum ada order selesai+batal (tidak dikarang).
-//   - rating_avg / rating_count dari tinulung_drivers (rating_avg
-//     null bila belum ada rating).
-//   - payout_min: ambang penarikan yang berlaku (Rp25.000).
-// PERLUASAN saldo dua kantong (Andrea 11 Des 2026), field lama utuh:
-//   - wallet = balance_payable (dompet: top up + penghasilan).
-//   - bonus: saldo DRIVER_BONUS (promo; tidak bisa ditarik, hanya
-//     potongan order Tunai).
-//   - withdrawable = wallet (bonus tidak pernah ikut ditarik).
-//   - promo { received, amount }: bonus 50 driver pertama.
-//   - bonus_entries: mutasi kantong bonus terbaru (maks 20).
-//   - account_balance: saldo CUSTOMER_WALLET akun yang sama
-//     (sumber top up Saldo; baca saja, untuk kartu sumber di
-//     panel Top up pratinjau — sesi DRIVER tidak bisa GET /wallet
-//     yang khusus CUSTOMER).
-// payout_available kini berarti withdrawable >= Rp25.000 (sama
-// angkanya dengan sebelumnya karena withdrawable = dompet).
-// Jam online TIDAK disertakan: durasi online tidak tercatat di mana
-// pun (tinulung_drivers hanya is_online + last_location_at /
-// last_idle_at, tanpa online_since / tabel sesi online) — mengarang
-// angka jam online dari data itu tidak jujur.
-import { ok, pagination, pageMeta, serializeLedgerEntry, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
+// Field lama dipertahankan: series { day[7], week[4], month[6] },
+// recent_orders (maks 20 COMPLETED, completed_at dari state logs
+// fallback updated_at), stats, rating_avg/count, payout_min,
+// bonus/promo/bonus_entries/account_balance. Jam online TIDAK
+// disertakan: tidak tercatat di mana pun — mengarangnya tidak jujur.
+import { ok, pagination, pageMeta, serializeLedgerEntry, orderAppFee, driverPayoutReserve, dbErrorResponse } from "../../../../../lib/tinulung-helpers.js";
 import { getServerLang } from "../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../lib/i18n/server-errors";
 import { requireDriver } from "../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../lib/tinulung-db.js";
+import { getCommissionPercent, resolveServiceKey } from "../../../../../lib/tinulung-fare.js";
 import {
   buildEarningsSeries,
   completionStats,
@@ -66,11 +51,36 @@ import { ORDER_COMPLETED_AT_SQL } from "../../../../../lib/tinulung-chat-retenti
 import {
   driverBonusAccount,
   driverPromoKey,
+  effectiveWalletBalance,
 } from "../../../../../lib/tinulung-driver-balance.js";
+import {
+  DRIVER_EARNING_LEDGER_CONDITION,
+  cashOrderDriverShare,
+  summarizeCashEarnings,
+} from "../../../../../lib/tinulung-driver-earnings.js";
 
 // Ambang minimum penarikan — sama dengan PAYOUT_MIN di
 // POST /drivers/me/payouts (keputusan Andrea: Rp25.000).
 const PAYOUT_MIN = 25000;
+
+// Kolom order yang dibutuhkan turunan bagian driver Tunai + tampilan
+// order terakhir. fare_snapshot/merchant_* adalah snapshot saat order
+// dibuat, jadi angkanya tidak berubah oleh tarif/komisi sesudahnya.
+const ORDER_EARNING_COLUMNS = `
+  o.id AS order_id, o.service_type, o.variant, o.payment_method,
+  o.total_fare, o.fare_snapshot, o.merchant_id, o.merchant_food_total,
+  o.merchant_commission_percent, o.merchant_commission_amount,
+  o.merchant_net_amount, o.merchant_discount_amount,
+  o.merchant_food_total_before_discount, o.merchant_promo_id`;
+
+// Total potongan Tunai tercatat satu order (bonus+dompet, bisa
+// negatif); NULL bila tidak ada catatan (potongan 0 / order lama).
+const CASH_COMMISSION_SQL = `(
+  SELECT SUM(le.debit - le.credit) FROM tinulung_ledger_entries le
+   WHERE le.idempotency_key IN (
+     'cash-commission:' || o.id::text || ':bonus',
+     'cash-commission:' || o.id::text || ':wallet')
+)`;
 
 export async function GET(request) {
   const lang = await getServerLang();
@@ -81,17 +91,18 @@ export async function GET(request) {
   const params = new URL(request.url).searchParams;
   const { page, limit, offset } = pagination(params);
   try {
-    const [summary, recent, totalRes, daily, recentOrders, orderStats, driverRow] =
+    const [summary, recent, totalRes, daily, cashOrders, recentOrders, orderStats, driverRow, payoutReserveInfo] =
       await Promise.all([
         query(
           `SELECT
              COALESCE(SUM(credit - debit), 0)::bigint AS balance_payable,
-             COALESCE(SUM(credit) FILTER (WHERE ref_type = 'PAYMENT'), 0)::bigint AS total_earned,
+             COALESCE(SUM(credit) FILTER (WHERE ${DRIVER_EARNING_LEDGER_CONDITION}), 0)::bigint AS ledger_earned,
+             COALESCE(SUM(credit) FILTER (WHERE ref_type = 'TIP' AND credit > 0), 0)::bigint AS total_tips,
              COALESCE(SUM(debit) FILTER (WHERE ref_type = 'REFUND'), 0)::bigint AS refunded,
-             COALESCE(SUM(credit) FILTER (WHERE ref_type = 'PAYMENT' AND created_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Jakarta') AT TIME ZONE 'Asia/Jakarta'), 0)::bigint AS earned_today,
-             COALESCE(SUM(credit) FILTER (WHERE ref_type = 'PAYMENT' AND created_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Jakarta') AT TIME ZONE 'Asia/Jakarta'), 0)::bigint AS earned_this_month,
-             COUNT(DISTINCT ref_id) FILTER (WHERE ref_type = 'PAYMENT' AND credit > 0) AS trips_paid,
-             COUNT(DISTINCT ref_id) FILTER (WHERE ref_type = 'PAYMENT' AND credit > 0 AND created_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Jakarta') AT TIME ZONE 'Asia/Jakarta') AS trips_today
+             COALESCE(SUM(credit) FILTER (WHERE ${DRIVER_EARNING_LEDGER_CONDITION} AND created_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Jakarta') AT TIME ZONE 'Asia/Jakarta'), 0)::bigint AS earned_today,
+             COALESCE(SUM(credit) FILTER (WHERE ${DRIVER_EARNING_LEDGER_CONDITION} AND created_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Jakarta') AT TIME ZONE 'Asia/Jakarta'), 0)::bigint AS earned_this_month,
+             COUNT(DISTINCT ref_id) FILTER (WHERE ref_type = 'PAYMENT' AND credit > 0 AND COALESCE(idempotency_key, '') NOT LIKE 'settle:%:goods:driver') AS trips_paid,
+             COUNT(DISTINCT ref_id) FILTER (WHERE ref_type = 'PAYMENT' AND credit > 0 AND COALESCE(idempotency_key, '') NOT LIKE 'settle:%:goods:driver' AND created_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Jakarta') AT TIME ZONE 'Asia/Jakarta') AS trips_today
              FROM tinulung_ledger_entries WHERE account = $1`,
           [account],
         ),
@@ -106,30 +117,47 @@ export async function GET(request) {
           "SELECT COUNT(*)::int AS total FROM tinulung_ledger_entries WHERE account = $1",
           [account],
         ),
-        // Total kredit PAYMENT per hari WIB, cukup jauh ke belakang
-        // untuk batang bulan tertua (6 bulan) dan minggu tertua
-        // (4 minggu) — agregasi batangnya murni di
-        // tinulung-earnings-series.js.
+        // Total penghasilan ledger per hari WIB (bagi hasil Saldo +
+        // tip, tanpa harga barang), cukup jauh untuk batang bulan
+        // tertua; bagian Tunai digabung per hari di bawah.
         query(
           `SELECT (created_at AT TIME ZONE 'Asia/Jakarta')::date::text AS day,
                   COALESCE(SUM(credit), 0)::bigint AS total
              FROM tinulung_ledger_entries
-            WHERE account = $1 AND ref_type = 'PAYMENT' AND credit > 0
+            WHERE account = $1 AND ${DRIVER_EARNING_LEDGER_CONDITION}
               AND created_at >= (date_trunc('month', now() AT TIME ZONE 'Asia/Jakarta')
                                    - interval '5 months') AT TIME ZONE 'Asia/Jakarta'
             GROUP BY day
             ORDER BY day`,
           [account],
         ),
+        // Semua order Tunai COMPLETED driver ini: bagian drivernya
+        // diturunkan di JS dari potongan tercatat + snapshot.
         query(
-          `SELECT o.id AS order_id, o.service_type, o.variant,
+          `SELECT ${ORDER_EARNING_COLUMNS},
+                  ${ORDER_COMPLETED_AT_SQL} AS completed_at,
+                  ${CASH_COMMISSION_SQL}::bigint AS cash_commission_amount
+             FROM tinulung_orders o
+            WHERE o.driver_id = $1 AND o.status = 'COMPLETED'
+              AND o.payment_method = 'Tunai'`,
+          [driverId],
+        ),
+        query(
+          `SELECT ${ORDER_EARNING_COLUMNS},
                   o.pickup_address, o.destination_address,
                   ${ORDER_COMPLETED_AT_SQL} AS completed_at,
                   COALESCE((
                     SELECT SUM(le.credit) FROM tinulung_ledger_entries le
                      WHERE le.account = $2 AND le.ref_type = 'PAYMENT'
                        AND le.ref_id = o.id::text
-                  ), 0)::bigint AS driver_share
+                       AND COALESCE(le.idempotency_key, '') NOT LIKE 'settle:%:goods:driver'
+                  ), 0)::bigint AS ledger_driver_share,
+                  COALESCE((
+                    SELECT SUM(le.credit) FROM tinulung_ledger_entries le
+                     WHERE le.account = $2 AND le.ref_type = 'TIP'
+                       AND le.ref_id = o.id::text AND le.credit > 0
+                  ), 0)::bigint AS tip,
+                  ${CASH_COMMISSION_SQL}::bigint AS cash_commission_amount
              FROM tinulung_orders o
             WHERE o.driver_id = $1 AND o.status = 'COMPLETED'
             ORDER BY completed_at DESC, o.id DESC
@@ -147,16 +175,52 @@ export async function GET(request) {
           "SELECT rating_avg, rating_count FROM tinulung_drivers WHERE id = $1 LIMIT 1",
           [driverId],
         ),
+        driverPayoutReserve(query, driverId),
       ]);
     const s = summary.rows[0] ?? {};
     const balancePayable = Number(s.balance_payable ?? 0);
-    // Penarikan tersedia bila saldo >= Rp25.000 dan tidak ada
-    // permintaan REQUESTED yang masih aktif.
-    const activePayout = await query(
-      `SELECT id FROM tinulung_driver_payouts
-        WHERE driver_id = $1 AND status = 'REQUESTED' LIMIT 1`,
-      [driverId],
-    );
+    const payoutReserve = payoutReserveInfo.reserve;
+    const effectiveWallet = effectiveWalletBalance({
+      wallet: balancePayable,
+      payoutReserve,
+    });
+
+    // Bagian driver tiap order Tunai. Persen komisi hanya dibutuhkan
+    // bila potongannya tidak tercatat (potongan 0 / order lama).
+    const commissionPctByService = new Map();
+    const cashShareByOrderId = new Map();
+    const cashEvents = [];
+    for (const row of cashOrders.rows) {
+      const order = { ...row, id: row.order_id };
+      let commissionPct;
+      if (row.cash_commission_amount == null) {
+        const serviceKey = resolveServiceKey(row.service_type, row.variant);
+        if (!commissionPctByService.has(serviceKey)) {
+          commissionPctByService.set(
+            serviceKey,
+            await getCommissionPercent(serviceKey),
+          );
+        }
+        commissionPct = commissionPctByService.get(serviceKey);
+      }
+      const share = cashOrderDriverShare(order, {
+        cashCommissionAmount:
+          row.cash_commission_amount == null
+            ? null
+            : Number(row.cash_commission_amount),
+        commissionPct,
+        appFee: orderAppFee(order),
+      });
+      cashShareByOrderId.set(row.order_id, share);
+      cashEvents.push({ amount: share, completed_at: row.completed_at });
+    }
+    const cash = summarizeCashEarnings(cashEvents);
+    const dailyRows = daily.rows.map((r) => ({
+      day: r.day,
+      total: Number(r.total ?? 0),
+    }));
+    for (const [day, total] of cash.daily) dailyRows.push({ day, total });
+
     const statsRow = orderStats.rows[0] ?? {};
     const ratingRow = driverRow.rows[0] ?? {};
     const userId = auth.driver.user_id ?? auth.user?.id ?? null;
@@ -191,7 +255,10 @@ export async function GET(request) {
       balance_payable: balancePayable,
       wallet: balancePayable,
       bonus,
-      withdrawable: balancePayable,
+      payout_reserve: payoutReserve,
+      effective_wallet: effectiveWallet,
+      withdrawable: effectiveWallet,
+      has_active_payout: payoutReserveInfo.activeCount > 0,
       promo: {
         received: promoReceived,
         amount: promoReceived ? Number(promoRes.rows[0].credit) || 0 : 0,
@@ -200,30 +267,37 @@ export async function GET(request) {
       account_balance: userId
         ? Number(accountRes.rows[0]?.balance ?? 0)
         : null,
-      total_earned: Number(s.total_earned ?? 0),
+      total_earned: Number(s.ledger_earned ?? 0) + cash.total,
+      total_tips: Number(s.total_tips ?? 0),
+      cash_earned: cash.total,
       refunded: Number(s.refunded ?? 0),
-      earned_today: Number(s.earned_today ?? 0),
-      earned_this_month: Number(s.earned_this_month ?? 0),
-      trips_paid: Number(s.trips_paid ?? 0),
-      trips_today: Number(s.trips_today ?? 0),
+      earned_today: Number(s.earned_today ?? 0) + cash.today,
+      earned_this_month: Number(s.earned_this_month ?? 0) + cash.thisMonth,
+      trips_paid: Number(s.trips_paid ?? 0) + cash.trips,
+      trips_today: Number(s.trips_today ?? 0) + cash.tripsToday,
       payout_available:
-        balancePayable >= PAYOUT_MIN && activePayout.rows.length === 0,
+        effectiveWallet >= PAYOUT_MIN && payoutReserveInfo.activeCount === 0,
       payout_min: PAYOUT_MIN,
       payout_note: serverErr(lang, "srv.driver.payout_note"),
-      series: buildEarningsSeries(
-        daily.rows.map((r) => ({ day: r.day, total: Number(r.total ?? 0) })),
-      ),
+      series: buildEarningsSeries(dailyRows),
       recent_orders: recentOrders.rows.map((r) => ({
         order_id: r.order_id,
         service_type: r.service_type ?? null,
         variant: r.variant ?? null,
+        payment_method: r.payment_method ?? null,
         pickup_address: r.pickup_address ?? null,
         destination_address: r.destination_address ?? null,
         completed_at:
           r.completed_at instanceof Date
             ? r.completed_at.toISOString()
             : (r.completed_at ?? null),
-        driver_share: Number(r.driver_share ?? 0),
+        // Tunai: bagian turunan potongan tercatat. Saldo/QRIS:
+        // kredit bagi hasil ledger (harga barang dikeluarkan).
+        driver_share:
+          r.payment_method === "Tunai"
+            ? (cashShareByOrderId.get(r.order_id) ?? 0)
+            : Number(r.ledger_driver_share ?? 0),
+        tip: Number(r.tip ?? 0),
       })),
       stats: completionStats(statsRow.completed_count, statsRow.cancelled_count),
       rating_avg:

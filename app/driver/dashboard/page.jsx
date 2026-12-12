@@ -365,6 +365,9 @@ function EarningsPanel({ earnings, earningsError, trips, td, lang, onBack, onNot
                         <span className="drv2-earn-order-sub">
                           {wibTimeLabel(o.completed_at)}
                           {route && service ? ` · ${service}` : ""}
+                          {Number(o.tip) > 0
+                            ? ` · ${td("drv.earn.tipIncluded", { amount: rupiah(o.tip) })}`
+                            : ""}
                         </span>
                       </span>
                       <span className="drv2-earn-order-amount">+{rupiah(o.driver_share ?? 0)}</span>

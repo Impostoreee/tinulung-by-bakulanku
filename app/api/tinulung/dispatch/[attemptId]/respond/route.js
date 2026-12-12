@@ -3,9 +3,11 @@
 // - ACCEPT: order SEARCHING -> ASSIGNED + driver_id, optimistic lock via
 //   status (double-accept ditolak 409). Tawaran OFFERED lain untuk order yang
 //   sama ditandai TIMEOUT. Gerbang saldo (Andrea 11 Des 2026, semua
-//   metode bayar): dompet + bonus harus >= total potongan ke Tinulung
+//   metode bayar): saldo efektif dompet (dompet - reserve payout
+//   REQUESTED, klaster D) + bonus harus >= total potongan ke Tinulung
 //   order itu, selain itu 402 INSUFFICIENT_DRIVER_BALANCE dengan
-//   { required, shortfall, wallet, bonus } dan tawaran TETAP OFFERED
+//   { required, shortfall, wallet, bonus, payout_reserve,
+//   effective_wallet } dan tawaran TETAP OFFERED
 //   (driver bisa top up lalu menerima selama belum kedaluwarsa).
 // - REJECT / tawaran kedaluwarsa: tawaran ditandai REJECTED/TIMEOUT lalu
 //   otomatis tawarkan kandidat berikut; kandidat habis -> order TETAP SEARCHING.
@@ -99,6 +101,7 @@ export async function POST(request, context) {
         const gate = driverBalanceGate({
           wallet: balances.wallet,
           bonus: balances.bonus,
+          payoutReserve: balances.payout_reserve,
           required: due.amount,
         });
         if (!gate.can_accept) {
@@ -112,6 +115,8 @@ export async function POST(request, context) {
                 shortfall: gate.shortfall,
                 wallet: gate.wallet,
                 bonus: gate.bonus,
+                payout_reserve: gate.payout_reserve,
+                effective_wallet: gate.effective_wallet,
               },
             ),
           };
