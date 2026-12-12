@@ -608,7 +608,9 @@ export default function DriverDashboard() {
   // (isi QR: TINULUNG-DRIVER:<id>). Tidak ada halaman verifikasi publik.
   const [qrDataUrl, setQrDataUrl] = useState("");
   const [qrError, setQrError] = useState("");
-  const qrValue = driver?.id ? `TINULUNG-DRIVER:${driver.id}` : "";
+  // ID tampil TL-xxxx (migrasi 049); UUID internal tidak ditampilkan.
+  const driverCode = profile?.driver_code || driver?.driver_code || "—";
+  const qrValue = driverCode !== "—" ? `TINULUNG-DRIVER:${driverCode}` : "";
   useEffect(() => {
     if (accountView !== "qr" || !qrValue) return;
     let cancelled = false;
@@ -1835,7 +1837,7 @@ export default function DriverDashboard() {
                   </span>
                   <div className="drv2-acc-meta">
                     <p className="drv2-acc-name">{profile?.name || driver?.name || "—"}</p>
-                    <p className="drv2-acc-id">{td("drv.account.driverId", { id: driver?.id || "—" })}</p>
+                    <p className="drv2-acc-id">{td("drv.account.driverId", { id: driverCode })}</p>
                     <span className="drv2-acc-rating-pill">
                       {(earnings?.rating_count ?? profile?.rating_count ?? 0) > 0 &&
                       (earnings?.rating_avg ?? profile?.rating_avg) != null
@@ -2085,6 +2087,7 @@ export default function DriverDashboard() {
             </>
           ) : accountView === "status" ? (
             <>
+              <div className="drv-account-row"><span>{td("drv.account.driverIdLabel")}</span><span>{driverCode}</span></div>
               <div className="drv-account-row"><span>{td("drv.account.regStatus")}</span><span>{td(`drv.docs.reg.${String(driverStatus || profile?.status || "unknown").toLowerCase()}`)}</span></div>
               <div className="drv-account-row"><span>{td("drv.account.rating")}</span><span>{profile?.rating_count > 0 && profile?.rating_avg != null ? `★ ${Number(profile.rating_avg).toFixed(1)} · ${td("drv.account.reviews", { n: profile.rating_count })}` : td("drv.account.noRating")}</span></div>
               <div className="drv-account-row"><span>{td("drv.account.vehicle")}</span><span>{[profile?.vehicle_brand, profile?.vehicle_plate].filter(Boolean).join(" · ") || "—"}</span></div>
@@ -2131,7 +2134,7 @@ export default function DriverDashboard() {
                 <>
                   <img src={qrDataUrl} alt={td("drv.account.qrTitle")} className="drv-qr-img" />
                   <p className="drv-account-name">{profile?.name || driver?.name || "—"}</p>
-                  <p className="drv-account-id">{td("drv.account.driverId", { id: driver?.id || "—" })}</p>
+                  <p className="drv-account-id">{td("drv.account.driverId", { id: driverCode })}</p>
                   <p className="drv-qr-note">{td("drv.account.qrNote")}</p>
                   <p className="drv-qr-value">{td("drv.account.qrValue", { value: qrValue })}</p>
                   <p style={{ margin: "1rem 0 0" }}>

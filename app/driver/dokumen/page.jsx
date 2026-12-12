@@ -169,6 +169,7 @@ export default function DriverDokumen() {
   const [latest, setLatest] = useState({}); // type -> dokumen terbaru dari server
   const [driverStatus, setDriverStatus] = useState("");
   const [vehicleType, setVehicleType] = useState("");
+  const [driverCode, setDriverCode] = useState(""); // TL-xxxx tampil
   const [loaded, setLoaded] = useState(false);
   const [sending, setSending] = useState(null);
   // Pesan per-seksi: { [typeId]: { kind: "ok"|"err", text } }.
@@ -196,6 +197,7 @@ export default function DriverDokumen() {
     if (r.ok) {
       const d = r.data?.driver || r.data || {};
       if (d.vehicle_type) setVehicleType(String(d.vehicle_type).toUpperCase());
+      if (d.driver_code) setDriverCode(d.driver_code);
     }
   }, []);
 
@@ -307,7 +309,7 @@ export default function DriverDokumen() {
 
   async function copyDriverId() {
     try {
-      await navigator.clipboard.writeText(String(driver.id));
+      await navigator.clipboard.writeText(String(driverCode || driver.driver_code || ""));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -376,7 +378,7 @@ export default function DriverDokumen() {
       <p className="lead">{td("drv.docs.lead")}</p>
       <p className="drv2-doc-id">
         <span>{td("drv.docs.idLabel")}:</span>
-        <code>{driver.id}</code>
+        <code>{driverCode || driver.driver_code || "—"}</code>
         <button type="button" className="drv2-doc-copy" onClick={copyDriverId}>
           {copied ? td("drv.docs.copied") : td("drv.docs.copyId")}
         </button>

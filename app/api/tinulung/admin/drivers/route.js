@@ -7,6 +7,7 @@ import { getServerLang } from "../../../../lib/i18n/server";
 import { serverErr } from "../../../../lib/i18n/server-errors";
 import { requireAdmin } from "../../../../lib/tinulung-auth.js";
 import { query } from "../../../../lib/tinulung-db.js";
+import { normalizeDriverCodeInput } from "../../../../lib/tinulung-driver-code.js";
 
 export async function GET(request) {
   const lang = await getServerLang();
@@ -23,6 +24,15 @@ export async function GET(request) {
     }
     values.push(status);
     where.push(`d.status = $${values.length}`);
+  }
+  // Pencarian admin: kode TL-xxxx (juga "tl-1"/"0001"), nama, HP, plat.
+  const q = (params.get("q") || "").trim();
+  if (q) {
+    const code = normalizeDriverCodeInput(q);
+    values.push(code || `%${q}%`);
+    where.push(code
+      ? `d.driver_code = $${values.length}`
+      : `(d.name ILIKE $${values.length} OR d.phone ILIKE $${values.length} OR d.vehicle_plate ILIKE $${values.length} OR d.driver_code ILIKE $${values.length})`);
   }
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
   try {

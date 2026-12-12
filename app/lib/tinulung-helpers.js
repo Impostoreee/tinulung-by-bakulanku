@@ -612,6 +612,8 @@ export function serializeDriver(row, { selfOrAdmin = false } = {}) {
   if (!row) return null;
   return {
     id: row.id,
+    // Kode ID tampil TL-xxxx (migrasi 049); null sebelum migrasi.
+    driver_code: row.driver_code ?? null,
     name: row.name ?? null,
     phone: selfOrAdmin ? (row.phone ?? null) : maskPhone(row.phone),
     email: row.email ?? null,

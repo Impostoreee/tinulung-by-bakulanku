@@ -46,6 +46,7 @@ function DriversBody({ pin }) {
   const { lang } = useLanguage();
   const t = (key) => tAdmin(lang, key);
   const [statusFilter, setStatusFilter] = useState("PENDING");
+  const [search, setSearch] = useState("");
   const [drivers, setDrivers] = useState([]);
   const [docsByDriver, setDocsByDriver] = useState({});
   const [expanded, setExpanded] = useState({});
@@ -101,7 +102,7 @@ function DriversBody({ pin }) {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const r = await apiFetch(`/admin/drivers?status=${encodeURIComponent(statusFilter)}`, { pin });
+    const r = await apiFetch(`/admin/drivers?status=${encodeURIComponent(statusFilter)}${search.trim() ? `&q=${encodeURIComponent(search.trim())}` : ""}`, { pin });
     setLoading(false);
     if (r.ok) {
       const list = Array.isArray(r.data) ? r.data : r.data?.drivers || [];
@@ -113,7 +114,7 @@ function DriversBody({ pin }) {
       setDocsByDriver((m) => Object.fromEntries(Object.entries(m).filter(([k]) => ids.has(k))));
       docsLoadedRef.current = new Set([...docsLoadedRef.current].filter((id) => ids.has(id)));
     } else setApiDown(true);
-  }, [pin, statusFilter]);
+  }, [pin, statusFilter, search]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -269,6 +270,10 @@ function DriversBody({ pin }) {
           <option value="ALL">{t("adm.drv.filter.all")}</option>
         </select>
       </div>
+      <div className="field" style={{ maxWidth: 320 }}>
+        <label>{t("adm.drv.searchLabel")}</label>
+        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("adm.drv.searchPh")} />
+      </div>
       {msg && <p>{msg}</p>}
       {loading && <p>{t("adm.drv.loading")}</p>}
       {apiDown && <p className="sheet-hint">{t("adm.drv.apiDown")}</p>}
@@ -285,7 +290,7 @@ function DriversBody({ pin }) {
         if (d.status === "APPROVED") {
           return (
             <div className="card" key={d.id} style={{ marginBottom: "1rem" }}>
-              <p style={{ margin: 0 }}><strong>{d.name || d.id}</strong> · {maskPhone(d.phone)} · {d.vehicle_brand || ""} {d.vehicle_plate ? `· ${d.vehicle_plate}` : ""} · {categoryLabel(d)} {d.is_online ? (
+              <p style={{ margin: 0 }}><strong>{d.name || d.driver_code || "—"}</strong>{d.driver_code ? ` · ${d.driver_code}` : ""} · {maskPhone(d.phone)} · {d.vehicle_brand || ""} {d.vehicle_plate ? `· ${d.vehicle_plate}` : ""} · {categoryLabel(d)} {d.is_online ? (
                 <span style={{ background: "#DCFCE7", color: "#15803D", borderRadius: 6, padding: "2px 8px", fontSize: "0.75rem", fontWeight: 700, whiteSpace: "nowrap" }}>● {t("adm.drv.online")}</span>
               ) : (
                 <span style={{ background: "#EDF1F8", color: "#5B6B8C", borderRadius: 6, padding: "2px 8px", fontSize: "0.75rem", fontWeight: 700, whiteSpace: "nowrap" }}>○ {t("adm.drv.offline")}</span>
@@ -310,7 +315,7 @@ function DriversBody({ pin }) {
               style={{ cursor: "pointer", display: "flex", gap: "0.5rem", alignItems: "flex-start" }}
             >
               <div style={{ flex: 1, minWidth: 0 }}>
-                <p style={{ margin: 0 }}><strong>{d.name || d.id}</strong> · {maskPhone(d.phone)} · {d.vehicle_brand || ""} {d.vehicle_plate ? `· ${d.vehicle_plate}` : ""} · {categoryLabel(d)}</p>
+                <p style={{ margin: 0 }}><strong>{d.name || d.driver_code || "—"}</strong>{d.driver_code ? ` · ${d.driver_code}` : ""} · {maskPhone(d.phone)} · {d.vehicle_brand || ""} {d.vehicle_plate ? `· ${d.vehicle_plate}` : ""} · {categoryLabel(d)}</p>
                 <p style={{ fontSize: "0.9rem", margin: "0.25rem 0 0" }}>{t("adm.drv.registered")}: {formatDateTime(d.created_at, lang)} · {t("adm.drv.status")}: {docStatusLabel(d.status || "PENDING")} · {t("adm.drv.rating")}: {d.rating_avg != null ? `${d.rating_avg} (${d.rating_count} ${t("adm.drv.reviews")})` : "—"}</p>
               </div>
               <span aria-hidden="true" style={{ fontSize: "1.25rem", lineHeight: 1.2, color: "#5b6b8c", transform: isOpen ? "rotate(90deg)" : "none", transition: "transform 0.15s ease" }}>›</span>

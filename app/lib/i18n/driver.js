@@ -541,6 +541,7 @@ export const driverDict = {
     "drv.account.back": "← Kembali",
     "drv.account.backToAccount": "← Kembali ke Akun",
     "drv.account.driverId": "ID Driver · {id}",
+    "drv.account.driverIdLabel": "ID Driver",
     "drv.account.rating": "Rating",
     "drv.account.noRating": "Belum ada rating",
     "drv.account.reviews": "{n} ulasan",
@@ -555,7 +556,7 @@ export const driverDict = {
     "drv.account.statusSub": "Status pendaftaran dan dokumen",
     "drv.account.documentsSub": "Unggah dan perbarui dokumen",
     "drv.account.qrSub": "Tunjukkan untuk verifikasi identitas",
-    "drv.account.agreementSub": "Ketentuan kemitraan (draf)",
+    "drv.account.agreementSub": "Ketentuan kemitraan",
     "drv.account.helpSub": "Pertanyaan yang sering ditanyakan",
     "drv.account.inviteSub": "Bagikan tautan pendaftaran driver",
     "drv.account.checkAppSub": "Versi v1.0 — cek pembaruan",
@@ -701,9 +702,9 @@ export const driverDict = {
     // memeriksa dan mengoreksi isinya sebelum dipakai.
     "drv.account.agreement": "Perjanjian Kemitraan",
     "drv.account.agreementTitle": "Perjanjian Kemitraan",
-    "drv.account.agreementDraft": "Draf — menunggu persetujuan Andrea",
+    "drv.account.agreementDraft": "Perjanjian Kemitraan",
     "drv.account.agreementDate": "11 Desember 2026",
-    "drv.account.agreementIntro": "Perjanjian ini mengatur kemitraan antara Tinulung by Bakulanku (platform) dan mitra driver yang terdaftar di aplikasi Tinulung. Isinya disusun berdasarkan struktur umum perjanjian kemitraan layanan ojek online dan disesuaikan dengan layanan Tinulung. Dokumen ini masih berupa draf dan belum berlaku sampai disetujui Andrea.",
+    "drv.account.agreementIntro": "Perjanjian ini mengatur kemitraan antara Tinulung by Bakulanku (platform) dan mitra driver yang terdaftar di aplikasi Tinulung. Isinya disusun berdasarkan struktur umum perjanjian kemitraan layanan ojek online dan disesuaikan dengan layanan Tinulung.",
     "drv.account.agreement.s1t": "Para Pihak, Maksud & Definisi",
     "drv.account.agreement.s1b": "Perjanjian ini dibuat antara Tinulung by Bakulanku (selanjutnya disebut \u201cTinulung\u201d), penyedia aplikasi pemesanan ojek online, dan Anda sebagai mitra driver (selanjutnya disebut \u201cMitra\u201d). Tinulung menyediakan aplikasi yang menghubungkan Mitra dengan pelanggan; Mitra menyediakan layanan antar penumpang dan barang kepada pelanggan melalui aplikasi. Kemitraan ini bukan hubungan kerja: Mitra bukan karyawan Tinulung, bekerja secara mandiri, dan bebas menentukan kapan aktif menerima order. Dalam perjanjian ini, \u201cPelanggan\u201d adalah pengguna aplikasi yang memesan layanan, \u201cPenumpang\u201d adalah orang yang diantar Mitra, \u201cAkun\u201d adalah akun Mitra di aplikasi, \u201cKendaraan\u201d adalah kendaraan yang Mitra daftarkan, \u201cTarif\u201d adalah harga layanan yang tercantum di aplikasi, dan saldo Mitra di aplikasi terdiri dari dua kantong: \u201cSaldo\u201d (top up + penghasilan, bisa ditarik) dan \u201cSaldo bonus\u201d (tidak bisa ditarik, hanya untuk potongan order).",
     "drv.account.agreement.s2t": "Wilayah & Layanan",
@@ -719,7 +720,7 @@ export const driverDict = {
     "drv.account.agreement.s7t": "Laporan, Penangguhan & Berakhirnya Kemitraan",
     "drv.account.agreement.s7b": "Bila Mitra mengalami gangguan sistem, akun diretas atau disalahgunakan, atau berselisih dengan pelanggan, Mitra dapat menyampaikan laporan melalui aplikasi atau saluran yang disediakan Tinulung, disertai informasi yang cukup seperti nomor order dan kronologi kejadian. Tinulung akan memeriksa laporan dan, bila diperlukan, memfasilitasi penyelesaian secara damai antara Mitra dan pelanggan. Tinulung dapat menangguhkan (suspend) penerimaan order atau mengakhiri kemitraan bila Mitra melanggar perjanjian ini, dokumen kedaluwarsa atau ditolak verifikasi, akun dialihkan atau disalahgunakan, atau berdasarkan perintah pihak berwenang. Mitra dapat mengajukan keberatan dengan bukti yang kuat bila merasa penangguhan tidak semestinya. Mitra juga dapat berhenti menjadi mitra kapan saja; kewajiban yang sudah timbul sebelum pengakhiran tetap harus diselesaikan, dan Saldo yang masih menjadi hak Mitra diselesaikan sesuai mekanisme yang berlaku; Saldo bonus yang tersisa tidak dapat ditarik.",
     "drv.account.agreement.s8t": "Perselisihan, Hukum & Ketentuan Umum",
-    "drv.account.agreement.s8b": "Perjanjian ini tunduk pada hukum yang berlaku di Indonesia. Setiap perselisihan diselesaikan terlebih dahulu secara musyawarah; bila tidak mencapai kesepakatan dalam 30 hari kalender, perselisihan diselesaikan melalui pengadilan yang berwenang sesuai hukum yang berlaku. Bila aplikasi atau layanan tidak dapat berjalan karena kejadian di luar kendali Tinulung \u2014 seperti bencana alam, gangguan listrik atau telekomunikasi, atau kebijakan pemerintah \u2014 Tinulung tidak bertanggung jawab atas keterlambatan atau kegagalan yang timbul karenanya. Perjanjian ini dibuat dalam bentuk elektronik; persetujuan Mitra di aplikasi merupakan persetujuan yang sah dan mengikat. Mitra tidak dapat mengalihkan hak atau kewajibannya berdasarkan perjanjian ini tanpa persetujuan Tinulung. Tinulung dapat memperbarui perjanjian ini dari waktu ke waktu dan akan memberitahukannya melalui aplikasi. Data pribadi Mitra dikelola sesuai Kebijakan Privasi Tinulung dan hanya digunakan untuk keperluan layanan. Perjanjian ini masih berupa draf dan berlaku setelah disetujui dan ditandatangani oleh kedua pihak.",
+    "drv.account.agreement.s8b": "Perjanjian ini tunduk pada hukum yang berlaku di Indonesia. Setiap perselisihan diselesaikan terlebih dahulu secara musyawarah; bila tidak mencapai kesepakatan dalam 30 hari kalender, perselisihan diselesaikan melalui pengadilan yang berwenang sesuai hukum yang berlaku. Bila aplikasi atau layanan tidak dapat berjalan karena kejadian di luar kendali Tinulung \u2014 seperti bencana alam, gangguan listrik atau telekomunikasi, atau kebijakan pemerintah \u2014 Tinulung tidak bertanggung jawab atas keterlambatan atau kegagalan yang timbul karenanya. Perjanjian ini dibuat dalam bentuk elektronik; persetujuan Mitra di aplikasi merupakan persetujuan yang sah dan mengikat. Mitra tidak dapat mengalihkan hak atau kewajibannya berdasarkan perjanjian ini tanpa persetujuan Tinulung. Tinulung dapat memperbarui perjanjian ini dari waktu ke waktu dan akan memberitahukannya melalui aplikasi. Data pribadi Mitra dikelola sesuai Kebijakan Privasi Tinulung dan hanya digunakan untuk keperluan layanan.",
 
     // Bantuan Driver — FAQ dari fitur nyata saja (Andrea 11 Des 2026).
     // Tanpa nomor kontak/tautan bantuan: belum ada kanal bantuan resmi.
@@ -1334,6 +1335,7 @@ export const driverDict = {
     "drv.account.back": "← Back",
     "drv.account.backToAccount": "← Back to Account",
     "drv.account.driverId": "Driver ID · {id}",
+    "drv.account.driverIdLabel": "Driver ID",
     "drv.account.rating": "Rating",
     "drv.account.noRating": "No rating yet",
     "drv.account.reviews": "{n} reviews",
@@ -1348,7 +1350,7 @@ export const driverDict = {
     "drv.account.statusSub": "Registration and document status",
     "drv.account.documentsSub": "Upload and update documents",
     "drv.account.qrSub": "Show it to verify your identity",
-    "drv.account.agreementSub": "Partnership terms (draft)",
+    "drv.account.agreementSub": "Partnership terms",
     "drv.account.helpSub": "Frequently asked questions",
     "drv.account.inviteSub": "Share the driver registration link",
     "drv.account.checkAppSub": "Version v1.0 — check for updates",
@@ -1495,9 +1497,9 @@ export const driverDict = {
     // review and correct it before use.
     "drv.account.agreement": "Partnership Agreement",
     "drv.account.agreementTitle": "Partnership Agreement",
-    "drv.account.agreementDraft": "Draft — awaiting Andrea's approval",
+    "drv.account.agreementDraft": "Partnership Agreement",
     "drv.account.agreementDate": "11 December 2026",
-    "drv.account.agreementIntro": "This agreement governs the partnership between Tinulung by Bakulanku (the platform) and a partner driver registered in the Tinulung app. Its contents follow the general structure of ride-hailing partnership agreements, adapted to Tinulung's services. This document is still a draft and does not take effect until approved by Andrea.",
+    "drv.account.agreementIntro": "This agreement governs the partnership between Tinulung by Bakulanku (the platform) and a partner driver registered in the Tinulung app. Its contents follow the general structure of ride-hailing partnership agreements, adapted to Tinulung's services.",
     "drv.account.agreement.s1t": "Parties, Purpose & Definitions",
     "drv.account.agreement.s1b": "This agreement is made between Tinulung by Bakulanku (hereinafter \u201cTinulung\u201d), the provider of a ride-hailing app, and you as a partner driver (hereinafter the \u201cPartner\u201d). Tinulung provides the app that connects Partners with customers; Partners provide passenger and goods delivery services to customers through the app. This partnership is not an employment relationship: the Partner is not an employee of Tinulung, works independently, and is free to choose when to go online to receive orders. In this agreement, \u201cCustomer\u201d means a user of the app who books a service, \u201cPassenger\u201d means a person transported by the Partner, \u201cAccount\u201d means the Partner's account in the app, \u201cVehicle\u201d means the vehicle registered by the Partner, \u201cFare\u201d means the service price shown in the app, and the Partner's balance in the app consists of two pockets: the \u201cBalance\u201d (top-ups + earnings, withdrawable) and the \u201cBonus balance\u201d (not withdrawable, only for order deductions).",
     "drv.account.agreement.s2t": "Service Area & Services",
@@ -1513,7 +1515,7 @@ export const driverDict = {
     "drv.account.agreement.s7t": "Reports, Suspension & Ending the Partnership",
     "drv.account.agreement.s7b": "If a Partner experiences a system disruption, an account that is hacked or misused, or a dispute with a customer, the Partner may submit a report through the app or a channel provided by Tinulung, with sufficient information such as the order number and a chronology of events. Tinulung will review the report and, if needed, facilitate an amicable resolution between the Partner and the customer. Tinulung may suspend order acceptance or end the partnership if the Partner breaches this agreement, documents expire or fail verification, the account is transferred or misused, or by order of the authorities. Partners may object with strong evidence if they believe a suspension is unwarranted. Partners may also stop being a partner at any time; obligations already incurred before termination must still be settled, and any remaining Balance owed to the Partner is settled under the applicable mechanism; leftover Bonus balance cannot be withdrawn.",
     "drv.account.agreement.s8t": "Disputes, Governing Law & General Provisions",
-    "drv.account.agreement.s8b": "This agreement is governed by the laws of Indonesia. Any dispute is first settled by deliberation; if no agreement is reached within 30 calendar days, the dispute is settled through the competent court under applicable law. If the app or services cannot operate due to events beyond Tinulung's control \u2014 such as natural disasters, power or telecommunication disruptions, or government policy \u2014 Tinulung is not responsible for resulting delays or failures. This agreement is made in electronic form; the Partner's consent in the app is valid and binding consent. Partners may not transfer their rights or obligations under this agreement without Tinulung's consent. Tinulung may update this agreement from time to time and will notify Partners through the app. Partners' personal data is managed under Tinulung's Privacy Policy and used only for service purposes. This agreement is still a draft and takes effect after approval and signing by both parties.",
+    "drv.account.agreement.s8b": "This agreement is governed by the laws of Indonesia. Any dispute is first settled by deliberation; if no agreement is reached within 30 calendar days, the dispute is settled through the competent court under applicable law. If the app or services cannot operate due to events beyond Tinulung's control \u2014 such as natural disasters, power or telecommunication disruptions, or government policy \u2014 Tinulung is not responsible for resulting delays or failures. This agreement is made in electronic form; the Partner's consent in the app is valid and binding consent. Partners may not transfer their rights or obligations under this agreement without Tinulung's consent. Tinulung may update this agreement from time to time and will notify Partners through the app. Partners' personal data is managed under Tinulung's Privacy Policy and used only for service purposes.",
 
     // Driver Help — FAQ from real features only (Andrea 11 Dec 2026).
     // No contact numbers/links: there is no official help channel yet.
