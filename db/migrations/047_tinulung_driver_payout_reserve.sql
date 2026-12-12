@@ -1,4 +1,4 @@
--- 046 — Reserve payout driver (klaster D poin 9, 12 Des 2026).
+-- 047 — Reserve payout driver (klaster D poin 9, 12 Des 2026).
 -- Permintaan tarik berstatus REQUESTED menahan (me-reserve) jumlahnya:
 -- saldo efektif dompet = DRIVER_PAYABLE - total REQUESTED, dan saldo
 -- efektif itulah yang dipakai gerbang accept, payload tawaran, batas
@@ -22,8 +22,8 @@
 -- Selesaikan duplikatnya lewat admin (PAID/REJECTED) sebelum migrasi
 -- ini diterapkan. JANGAN menghapus baris permintaan begitu saja.
 --
--- Nomor 046 dipilih karena klaster lain menulis 045 (unique HP);
--- koordinator mengurutkan ulang bila perlu. BELUM diterapkan ke VPS
+-- Nomor 047: urutan akhir 045 unik HP/email, 046 trigger/indeks
+-- klaster C, 047 reserve payout ini. BELUM diterapkan ke VPS
 -- oleh klaster ini — terapkan sebelum deploy kode reserve (pola
 -- migrasi 027: terapkan, baru push/deploy). Kode reserve sendiri
 -- tetap benar tanpa index ini (kunci advisory + cek aktif), index

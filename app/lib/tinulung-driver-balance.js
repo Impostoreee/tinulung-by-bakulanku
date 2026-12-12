@@ -180,7 +180,7 @@ export function withdrawableBalance({ wallet = 0, payoutReserve = 0 } = {}) {
 
 // Keputusan permintaan tarik baru (dipakai POST /drivers/me/payouts
 // di dalam transaksi berkunci saldo driver; satu REQUESTED aktif per
-// driver juga ditegakkan unique index parsial migrasi 046).
+// driver juga ditegakkan unique index parsial migrasi 047).
 // Urutan: permintaan aktif menang atas cek saldo supaya driver tahu
 // harus menunggu, bukan mengira saldonya kurang.
 export function validatePayoutRequest({ amount, wallet = 0, payoutReserve = 0, hasActiveRequest = false } = {}) {

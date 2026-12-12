@@ -10,7 +10,7 @@
 // (order tetap hidup; Saldo tetap ditahan sampai selesai/batal).
 // Sesudah IN_TRIP: ditolak 409 DRIVER_CANCEL_TOO_LATE — satu-satunya
 // jalur mengakhiri trip berjalan adalah laporan fake-order.
-// Bila migrasi 045 belum diterapkan (trigger transisi lama menolak
+// Bila migrasi 046 belum diterapkan (trigger transisi lama menolak
 // ASSIGNED/ARRIVED -> SEARCHING): fallback jujur — order dibatalkan
 // + refund pola existing, respons requeued=false, cancelled=true.
 import {

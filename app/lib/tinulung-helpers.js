@@ -638,11 +638,11 @@ export const ORDER_TRANSITIONS = {
   SCHEDULED: ["SEARCHING", "CANCELLED"],
   SEARCHING: ["ASSIGNED", "CANCELLED"],
   // ASSIGNED/ARRIVED -> SEARCHING: driver membatalkan sebelum IN_TRIP,
-  // order dicarikan driver lain (driver_id dikosongkan; migrasi 045).
+  // order dicarikan driver lain (driver_id dikosongkan; migrasi 046).
   ASSIGNED: ["ARRIVED", "SEARCHING", "CANCELLED"],
   ARRIVED: ["IN_TRIP", "SEARCHING", "CANCELLED"],
   // IN_TRIP -> CANCELLED HANYA jalur fake-order (cancel_reason
-  // 'FAKE_ORDER'; migrasi 045) — pembatalan biasa tetap ditolak.
+  // 'FAKE_ORDER'; migrasi 046) — pembatalan biasa tetap ditolak.
   IN_TRIP: ["COMPLETED", "CANCELLED"],
   COMPLETED: [],
   CANCELLED: [],

@@ -162,7 +162,7 @@ export async function offerNextCandidate(client, order) {
     if (within.length === 0) continue;
     const best = within[0];
     const expiresAt = new Date(now + OFFER_TIMEOUT_SECONDS * 1000);
-    // Savepoint: indeks unik satu-OFFERED-per-order (migrasi 045) —
+    // Savepoint: indeks unik satu-OFFERED-per-order (migrasi 046) —
     // panggilan dispatch bersamaan yang kalah balapan tidak boleh
     // menggagalkan transaksi pemanggil; order sudah ditawari pihak lain.
     await client.query("SAVEPOINT dispatch_offer");

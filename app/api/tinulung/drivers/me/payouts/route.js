@@ -10,7 +10,7 @@
 //     (bila ada -> 409 HAS_ACTIVE_REQUEST). Ditegakkan tiga lapis
 //     (klaster D): transaksi + kunci advisory saldo driver yang sama
 //     dengan gerbang accept/potongan Tunai/PAID, cek aktif di dalam
-//     kunci itu, dan unique index parsial migrasi 046 sebagai jaring
+//     kunci itu, dan unique index parsial migrasi 047 sebagai jaring
 //     terakhir (pelanggaran 23505 dipetakan ke HAS_ACTIVE_REQUEST).
 //     Dua request bersamaan tidak bisa lolos dua-duanya.
 //   - RESERVE: permintaan REQUESTED menahan jumlahnya — saldo
@@ -197,7 +197,7 @@ export async function POST(request) {
       201,
     );
   } catch (err) {
-    // Unique index parsial satu REQUESTED aktif (migrasi 046):
+    // Unique index parsial satu REQUESTED aktif (migrasi 047):
     // request bersamaan yang kalah balapan di luar kunci advisory.
     if (err?.code === "23505") {
       return fail(

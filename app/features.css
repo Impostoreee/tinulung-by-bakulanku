@@ -1944,7 +1944,6 @@ html.drv-locked .drv2-sheet-body { overscroll-behavior: contain; -webkit-overflo
    di bawah bilah atas peta — lokasi basi / heartbeat gagal /
    auto-offline server. */
 .drv2-presence-warning { position: fixed; top: 76px; left: 50%; transform: translateX(-50%); z-index: 31; width: max-content; max-width: calc(100% - 32px); background: #b45309; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.4; text-align: center; padding: 9px 14px; border-radius: 14px; box-shadow: 0 6px 18px rgba(10, 42, 94, .3); }
-=======
 /* Klaster A driver: tawaran global semua tab, banner tab lain,
    tombol/modal batal order, layar pemulihan error boundary. */
 .drv2-offer-global { position: absolute; left: 0; right: 0; top: 0; bottom: var(--drv2-nav-h); z-index: 25; pointer-events: none; }

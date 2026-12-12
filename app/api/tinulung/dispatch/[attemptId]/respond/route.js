@@ -11,7 +11,7 @@
 //   kedua melihat trip aktif hasil yang pertama (DRIVER_BUSY); lock
 //   baris order + update bersyarat status mencegah dua driver
 //   menerima order yang sama (ORDER_TAKEN). Indeks unik parsial
-//   migrasi 045 jadi jaring pengaman di level DB.
+//   migrasi 046 jadi jaring pengaman di level DB.
 //   Order SEARCHING -> ASSIGNED + driver_id. Tawaran OFFERED lain untuk order yang
 //   sama ditandai TIMEOUT. Gerbang saldo (Andrea 11 Des 2026, semua
 //   metode bayar): saldo efektif dompet (dompet - reserve payout
@@ -256,7 +256,7 @@ export async function POST(request, context) {
     }
     return ok(result.data);
   } catch (err) {
-    // Jaring pengaman indeks unik migrasi 045 (satu trip aktif per
+    // Jaring pengaman indeks unik migrasi 046 (satu trip aktif per
     // driver): balapan yang lolos dari lock tetap ditolak jujur 409,
     // bukan 500.
     if (err.code === "23505") {

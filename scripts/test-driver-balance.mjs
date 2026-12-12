@@ -378,8 +378,8 @@ cek("tarik di bawah min ditolak",
 // Migrasi 046: unique index parsial satu REQUESTED aktif.
 {
   const { readFileSync } = await import("node:fs");
-  const sql = readFileSync(new URL("../db/migrations/046_tinulung_driver_payout_reserve.sql", import.meta.url), "utf8");
-  cek("migrasi 046 unique parsial REQUESTED",
+  const sql = readFileSync(new URL("../db/migrations/047_tinulung_driver_payout_reserve.sql", import.meta.url), "utf8");
+  cek("migrasi 047 unique parsial REQUESTED",
     /CREATE UNIQUE INDEX[\s\S]*tinulung_driver_payouts \(driver_id\)[\s\S]*WHERE status = 'REQUESTED'/.test(sql),
     true);
 }

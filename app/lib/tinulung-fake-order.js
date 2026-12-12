@@ -208,7 +208,7 @@ export async function reportFakeOrder({ orderId, driverId, reason, note = null }
     let orderStatus = order.status;
     let refunded = false;
     if (["ASSIGNED", "ARRIVED", "IN_TRIP"].includes(order.status)) {
-      // Savepoint: bila migrasi 045 belum diterapkan, trigger transisi
+      // Savepoint: bila migrasi 046 belum diterapkan, trigger transisi
       // lama menolak IN_TRIP -> CANCELLED (check_violation). Laporan +
       // blokir TIDAK boleh ikut gagal karenanya — rollback hanya
       // pengakhiran order dan laporkan order_ended=false apa adanya.
