@@ -6,7 +6,7 @@ import { useLanguage } from "../../components/LanguageProvider";
 import DriverOnlineHeartbeat from "../../components/DriverOnlineHeartbeat";
 import { driverDict } from "../../lib/i18n/driver";
 import { thumbUrl } from "../../lib/tinulung-thumb-url";
-import { shrinkImageFile } from "../../lib/tinulung-image-shrink";
+import { prepareUploadFile, postMultipart } from "../../lib/tinulung-upload-client";
 import {
   driverStatusLabelKey,
   isDriverAppealStatus,
@@ -294,7 +294,9 @@ export default function DriverDokumen() {
     setSectionMsg((m) => ({ ...m, [typeId]: text ? { kind, text } : null }));
   }
 
+  const sendingRef = useRef(false);
   async function submit(t) {
+    if (sendingRef.current) return;
     const typeId = t.id;
     const label = lang === "en" && t.label_en ? t.label_en : t.label;
     const file = files[typeId];
@@ -312,27 +314,36 @@ export default function DriverDokumen() {
     ) {
       return;
     }
+    sendingRef.current = true;
     setSending(typeId);
     setMsgFor(typeId, "ok", "");
+    // HEIC iPhone dikonversi + foto >5 MB dikecilkan di browser;
+    // unggahan punya timeout 60 detik (audit 12 Des 2026).
+    const prepared = await prepareUploadFile(file, { allowPdf: true });
+    if (!prepared.file) {
+      sendingRef.current = false;
+      setSending(null);
+      setMsgFor(typeId, "err", td("drv.docs.uploadFailed", {
+        error: prepared.error === "too_big"
+          ? "File terlalu besar (maks 5 MB)."
+          : "Jenis file tidak didukung. Pakai JPG, PNG, WebP, atau PDF.",
+      }));
+      return;
+    }
     const form = new FormData();
     form.append("doc_type", typeId);
-    // Foto dikecilkan dulu (maks 1600px, teks dokumen tetap
-    // terbaca) supaya unggah cepat; PDF/berkas kecil apa adanya.
-    form.append("file", await shrinkImageFile(file));
+    form.append("file", prepared.file);
     let res;
+    let raw = null;
     try {
-      res = await fetch(`/api/tinulung/drivers/${driver.id}/documents`, {
-        method: "POST",
-        credentials: "include",
-        body: form,
-      });
+      ({ res, raw } = await postMultipart(`/api/tinulung/drivers/${driver.id}/documents`, form));
     } catch {
+      sendingRef.current = false;
       setSending(null);
       setMsgFor(typeId, "err", td("drv.docs.sendFail"));
       return;
     }
-    let raw = null;
-    try { raw = await res.json(); } catch { raw = null; }
+    sendingRef.current = false;
     setSending(null);
     if (res.ok && raw?.ok) {
       // Badge + meta seksi berubah seketika dari respons server,
@@ -340,8 +351,8 @@ export default function DriverDokumen() {
       const doc = raw.data?.document || {
         doc_type: typeId,
         status: "PENDING",
-        file_name: file.name,
-        mime_type: file.type,
+        file_name: prepared.file.name,
+        mime_type: prepared.file.type,
         created_at: new Date().toISOString(),
         download_url: null,
       };

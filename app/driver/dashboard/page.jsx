@@ -11,7 +11,6 @@ import { driverDict } from "../../lib/i18n/driver";
 import dynamic from "next/dynamic";
 import { chatDeleteLabel } from "../../lib/tinulung-chat-retention";
 import { thumbUrl } from "../../lib/tinulung-thumb-url";
-import { shrinkImageFile } from "../../lib/tinulung-image-shrink";
 import SosButton from "../../components/SosButton";
 import DriverOfferCard, { DriverSheet, driverShareFor, paymentChipLabel, primeOfferAlert } from "../../components/DriverOfferCard";
 import { FakeOrderWarning, FakeOrderReportButton } from "../../components/FakeOrder";
@@ -45,6 +44,7 @@ import {
 } from "../../lib/tinulung-driver-history";
 import { resolveDriverSession } from "../../lib/tinulung-driver-session";
 import { buildDriverSnapshot, readDriverSnapshot, writeDriverSnapshot } from "../../lib/tinulung-driver-snapshot";
+import { prepareUploadFile, postMultipart } from "../../lib/tinulung-upload-client";
 
 // Sudut arah (bearing) dari dua titik GPS, derajat 0–359,9 (0 = utara).
 // Dipakai supaya pin driver di peta pelanggan berputar mengikuti arah
@@ -86,28 +86,32 @@ function OrderPhotoBox({ order, onUploaded, td }) {
   const status = String(order.status || "").toUpperCase();
 
   async function uploadPhoto(type, file) {
-    if (!file) return;
+    if (!file || uploading) return;
     setUploading(type);
     setUploadMsg("");
+    // HEIC dikonversi + foto besar dikecilkan; timeout 60 detik.
+    const prepared = await prepareUploadFile(file);
+    if (!prepared.file) {
+      setUploading(null);
+      setUploadMsg(td("drv.dash.photoUploadFailGeneric", {
+        error: prepared.error === "too_big"
+          ? "Foto terlalu besar (maks 5 MB)."
+          : "Foto harus JPG, PNG, atau WebP.",
+      }));
+      return;
+    }
     const form = new FormData();
     form.append("photo_type", type);
-    // Foto kamera dikecilkan dulu (maks 1600px) supaya unggah cepat
-    // di jaringan lambat; gagal mengecilkan = berkas asli.
-    form.append("file", await shrinkImageFile(file));
+    form.append("file", prepared.file);
     let res;
+    let raw = null;
     try {
-      res = await fetch(`/api/tinulung/orders/${order.id}/photos`, {
-        method: "POST",
-        credentials: "include",
-        body: form,
-      });
+      ({ res, raw } = await postMultipart(`/api/tinulung/orders/${order.id}/photos`, form));
     } catch {
       setUploading(null);
       setUploadMsg(td("drv.dash.photoUploadFail"));
       return;
     }
-    let raw = null;
-    try { raw = await res.json(); } catch { raw = null; }
     setUploading(null);
     if (res.ok && raw?.ok) {
       setUploadMsg(td("drv.dash.photoUploaded"));
@@ -821,7 +825,12 @@ export default function DriverDashboard() {
   const driverCode = profile?.driver_code || driver?.driver_code || "—";
   const qrValue = driverCode !== "—" ? `TINULUNG-DRIVER:${driverCode}` : "";
   useEffect(() => {
-    if (accountView !== "qr" || !qrValue) return;
+    if (accountView !== "qr") return;
+    if (!qrValue) {
+      // Kode TL belum terbaca: jangan "memuat" selamanya.
+      setQrError(td("drv.account.qrFail"));
+      return;
+    }
     let cancelled = false;
     setQrDataUrl("");
     setQrError("");
@@ -1202,6 +1211,29 @@ export default function DriverDashboard() {
 
   useEffect(() => { if (driver?.id) loadChats(); }, [driver?.id, loadChats]);
   useEffect(() => { if (tab === "pesan" && driver?.id) loadChats(); }, [tab, driver?.id, loadChats]);
+  // Saldo tidak basi (audit 12 Des 2026): membuka Pendapatan dan
+  // kembali ke tab yang terlihat memuat ulang data server — angka
+  // snapshot/muat awal tidak ditampilkan berjam-jam seolah terkini.
+  const lastLoadAllRef = useRef(0);
+  useEffect(() => {
+    if (tab !== "pendapatan" || !driver?.id) return;
+    if (Date.now() - lastLoadAllRef.current < 15000) return;
+    lastLoadAllRef.current = Date.now();
+    loadAll(driver.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, driver?.id]);
+  useEffect(() => {
+    if (!driver?.id) return undefined;
+    const onVisible = () => {
+      if (document.hidden) return;
+      if (Date.now() - lastLoadAllRef.current < 30000) return;
+      lastLoadAllRef.current = Date.now();
+      loadAll(driver.id);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [driver?.id]);
 
   // Bunyi tawaran (klaster A poin 5): AudioContext hanya boleh jalan
   // setelah interaksi pertama driver — siapkan pada ketukan pertama
@@ -1381,7 +1413,10 @@ export default function DriverDashboard() {
         updated_at: d.last_location_at || new Date().toISOString(),
         freshness: d.freshness || null,
       });
-      setOnline(d.is_online === true ? true : isOnline);
+      // Server sumber kebenaran: ONLINE ditahan untuk akun belum
+      // APPROVED (online_blocked) — UI tidak mengaku ONLINE.
+      setOnline(d.is_online === true);
+      if (d.driver_status) setDriverStatus(d.driver_status);
     }
     return r;
   }
@@ -1419,6 +1454,19 @@ export default function DriverDashboard() {
       return;
     }
     const next = !online;
+    // Akun belum disetujui tidak bisa ONLINE (server menegakkan
+    // juga): jelaskan sebabnya + arahkan, bukan bubble ONLINE palsu.
+    const knownStatus = driverStatus || profile?.status || "";
+    if (next && knownStatus && knownStatus !== "APPROVED") {
+      showBubble(td(
+        knownStatus === "REJECTED"
+          ? "drv.dash.onlineBlockedRejected"
+          : knownStatus === "SUSPENDED"
+            ? "drv.dash.onlineBlockedSuspended"
+            : "drv.dash.onlineBlocked",
+      ), { sticky: true, homeOnly: true });
+      return;
+    }
     // getCurrentPosition dipanggil langsung dalam gestur ketuk ini
     // (syarat Safari iOS memunculkan prompt izin lokasi).
     setLocatingBoth(true);
@@ -1436,6 +1484,11 @@ export default function DriverDashboard() {
           : td("drv.dash.onlineFailGeneric", { error: r.error }));
         return;
       }
+      if (next && r.data?.online_blocked) {
+        setOnline(false);
+        showBubble(td("drv.dash.onlineBlocked"), { sticky: true, homeOnly: true });
+        return;
+      }
       setOnline(next);
       setPresenceWarning(null);
       showBubble(next ? td("drv.dash.onlineOn") : td("drv.dash.onlineOff"));
@@ -1445,13 +1498,22 @@ export default function DriverDashboard() {
     }
   }
 
+  const stageBusyRef = useRef(false);
+  const [stageBusy, setStageBusy] = useState(false);
   async function updateOrderStatus(nextStatus) {
-    if (!activeOrder?.id) return;
+    // Kunci klik-ganda tahap trip (audit 12 Des 2026): ketuk dua
+    // kali dulu mengirim dua PATCH — yang kedua error membingungkan
+    // atau, sesudah status berubah, melompat tahap berikutnya.
+    if (!activeOrder?.id || stageBusyRef.current) return;
+    stageBusyRef.current = true;
+    setStageBusy(true);
     const r = await apiFetch(`/orders/${activeOrder.id}`, {
       method: "PATCH",
       headers: driverHeaders(),
       body: { to_status: nextStatus, version: activeOrder.version },
     });
+    stageBusyRef.current = false;
+    setStageBusy(false);
     if (r.ok) {
       if (nextStatus === "ARRIVED") {
         // Bubble saja di sisi driver; chat otomatis ke penumpang
@@ -1730,17 +1792,33 @@ export default function DriverDashboard() {
   function photoRequestHref() {
     const subject = td("drv.account.photoMailSubject");
     const body = td("drv.account.photoMailBody", {
-      id: driver?.id || "—",
+      id: driverCode !== "—" ? driverCode : "—",
       name: profile?.name || driver?.name || "—",
     });
     return `mailto:cs@tinulung.web.id?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   }
   async function logoutDriver() {
     if (typeof window !== "undefined" && !window.confirm(td("drv.account.logoutConfirm"))) return;
+    // Jujur bila logout gagal (audit 12 Des 2026): dulu cache lokal
+    // dibersihkan apa pun hasilnya — sesi cookie masih hidup dan
+    // driver "masuk sendiri" lagi tanpa penjelasan.
+    let okLogout = false;
     try {
-      await fetch("/api/tinulung/auth/logout", { method: "POST", credentials: "include" });
-    } catch {}
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 15000);
+      try {
+        const res = await fetch("/api/tinulung/auth/logout", {
+          method: "POST", credentials: "include", signal: ctrl.signal,
+        });
+        okLogout = res.ok;
+      } finally { clearTimeout(timer); }
+    } catch { okLogout = false; }
+    if (!okLogout) {
+      showBubble(td("drv.account.logoutFail"));
+      return;
+    }
     setDriverSession(null);
+    try { window.localStorage.removeItem("tinulung-driver-home-v1"); } catch {}
     window.location.href = "/masuk";
   }
   function inviteLink() {
@@ -1991,28 +2069,28 @@ export default function DriverDashboard() {
                     </a>
                   )}
                   {sheetStatus === "ASSIGNED" && (
-                    <button type="button" className="drv2-btn-primary" onClick={() => updateOrderStatus("ARRIVED")}>
-                      {td("drv.trip.arrivedBtn")}
+                    <button type="button" className="drv2-btn-primary" disabled={stageBusy} onClick={() => updateOrderStatus("ARRIVED")}>
+                      {stageBusy ? td("drv.dash.stageBusy") : td("drv.trip.arrivedBtn")}
                     </button>
                   )}
                   {sheetStatus === "ARRIVED" && (
                     <button
                       type="button"
                       className="drv2-btn-primary"
-                      disabled={startLocked}
+                      disabled={startLocked || stageBusy}
                       onClick={() => updateOrderStatus("IN_TRIP")}
                     >
-                      {orderIsPassenger(sheetOrder.service_type) ? td("drv.dash.withPassenger") : td("drv.trip.startBtn")}
+                      {stageBusy ? td("drv.dash.stageBusy") : orderIsPassenger(sheetOrder.service_type) ? td("drv.dash.withPassenger") : td("drv.trip.startBtn")}
                     </button>
                   )}
                   {sheetStatus === "IN_TRIP" && (
                     <button
                       type="button"
                       className="drv2-btn-primary"
-                      disabled={completeLocked}
+                      disabled={completeLocked || stageBusy}
                       onClick={() => updateOrderStatus("COMPLETED")}
                     >
-                      {td("drv.dash.completeTrip")}
+                      {stageBusy ? td("drv.dash.stageBusy") : td("drv.dash.completeTrip")}
                     </button>
                   )}
                   {sheetStatus === "COMPLETED" && (

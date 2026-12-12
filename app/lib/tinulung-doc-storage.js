@@ -171,6 +171,90 @@ export function validateDocumentFile({ fileName, mimeType, sizeBytes, buffer }) 
   });
 }
 
+// Buang metadata gambar (EXIF GPS kamera, teks PNG, chunk EXIF WebP)
+// TANPA mengubah piksel (audit 12 Des 2026): foto KTP/wajah/bukti
+// dari HP membawa koordinat GPS rumah driver — tidak boleh tersimpan
+// dan diteruskan ke penumpang/admin apa adanya. JPEG: buang segmen
+// APP1 (Exif/XMP) + COM sebelum SOS. PNG: buang eXIf/tEXt/iTXt/zTXt/
+// tIME. WebP: buang chunk EXIF/XMP + perbaiki ukuran RIFF + flag VP8X.
+// Format lain / struktur tak dikenal: kembalikan apa adanya.
+export function stripImageMetadata(buffer, mimeType) {
+  const bytes = buffer instanceof Uint8Array ? buffer : null;
+  if (!bytes || bytes.length < 8) return buffer;
+  try {
+    if (mimeType === "image/jpeg") return stripJpeg(bytes) ?? buffer;
+    if (mimeType === "image/png") return stripPng(bytes) ?? buffer;
+    if (mimeType === "image/webp") return stripWebp(bytes) ?? buffer;
+  } catch { return buffer; }
+  return buffer;
+}
+function concatBytes(parts) {
+  const total = parts.reduce((n, p) => n + p.length, 0);
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const p of parts) { out.set(p, off); off += p.length; }
+  return Buffer.from(out);
+}
+function stripJpeg(b) {
+  if (!(b[0] === 0xff && b[1] === 0xd8)) return null;
+  const parts = [b.subarray(0, 2)];
+  let i = 2;
+  while (i + 4 <= b.length) {
+    if (b[i] !== 0xff) return null;
+    const marker = b[i + 1];
+    if (marker === 0xda) { parts.push(b.subarray(i)); return concatBytes(parts); } // SOS: sisa apa adanya
+    if (marker === 0xd9) { parts.push(b.subarray(i, i + 2)); return concatBytes(parts); }
+    const len = (b[i + 2] << 8) | b[i + 3];
+    if (len < 2 || i + 2 + len > b.length) return null;
+    const isApp1 = marker === 0xe1; // Exif / XMP
+    const isCom = marker === 0xfe;
+    if (!isApp1 && !isCom) parts.push(b.subarray(i, i + 2 + len));
+    i += 2 + len;
+  }
+  return null;
+}
+function stripPng(b) {
+  const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (!sig.every((v, i) => b[i] === v)) return null;
+  const drop = new Set(["eXIf", "tEXt", "iTXt", "zTXt", "tIME"]);
+  const parts = [b.subarray(0, 8)];
+  let i = 8;
+  while (i + 12 <= b.length) {
+    const len = ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
+    const type = String.fromCharCode(b[i + 4], b[i + 5], b[i + 6], b[i + 7]);
+    if (i + 12 + len > b.length) return null;
+    if (!drop.has(type)) parts.push(b.subarray(i, i + 12 + len));
+    i += 12 + len;
+    if (type === "IEND") return concatBytes(parts);
+  }
+  return null;
+}
+function stripWebp(b) {
+  const ascii = (o, n) => String.fromCharCode(...b.subarray(o, o + n));
+  if (b.length < 12 || ascii(0, 4) !== "RIFF" || ascii(8, 4) !== "WEBP") return null;
+  const parts = [];
+  let i = 12;
+  while (i + 8 <= b.length) {
+    const type = ascii(i, 4);
+    const len = (b[i + 4] | (b[i + 5] << 8) | (b[i + 6] << 16) | (b[i + 7] << 24)) >>> 0;
+    const padded = len + (len % 2);
+    if (i + 8 + padded > b.length) return null;
+    if (type !== "EXIF" && type !== "XMP ") {
+      const chunk = Uint8Array.from(b.subarray(i, i + 8 + padded));
+      if (type === "VP8X" && chunk.length > 8) chunk[8] &= ~0x0c; // matikan flag EXIF/XMP
+      parts.push(chunk);
+    }
+    i += 8 + padded;
+  }
+  const body = concatBytes(parts);
+  const head = new Uint8Array(12);
+  head.set(b.subarray(0, 12));
+  const riffSize = 4 + body.length;
+  head[4] = riffSize & 0xff; head[5] = (riffSize >> 8) & 0xff;
+  head[6] = (riffSize >> 16) & 0xff; head[7] = (riffSize >> 24) & 0xff;
+  return concatBytes([head, body]);
+}
+
 // Nama file aman untuk disimpan + dikirim di header Content-Disposition:
 // buang path, buang karakter kontrol/quote.
 export function safeFileName(name) {

@@ -137,6 +137,8 @@ export const driverDict = {
     "drv.register.otpExpired": "Kode sudah kedaluwarsa — kirim ulang kode baru.",
     "drv.register.errOtpCode": "Masukkan kode OTP 6 digit.",
     "drv.register.phoneVerified": "Nomor HP terverifikasi.",
+    "drv.register.verifiedExpiresIn": "Selesaikan pendaftaran dalam {time} — sesudah itu verifikasi nomor kedaluwarsa.",
+    "drv.register.verifiedExpired": "Verifikasi nomor kedaluwarsa. Minta kode baru untuk melanjutkan pendaftaran.",
     "drv.register.changeNumber": "Ganti nomor",
     "drv.register.phoneLockedHint":
       "Nomor terkunci setelah terverifikasi. Ganti nomor membatalkan verifikasi — kamu wajib verifikasi OTP ulang.",
@@ -160,6 +162,8 @@ export const driverDict = {
     "drv.login.checking": "Memeriksa…",
     "drv.login.submit": "Masuk",
     "drv.login.changeNumber": "Ganti nomor / minta kode baru",
+    "drv.login.resend": "Kirim ulang kode",
+    "drv.login.resendIn": "Kirim ulang dalam {seconds} detik",
     "drv.login.errCode": "Kode OTP 6 digit.",
     "drv.login.errWrong": "Kode salah. Periksa lagi.",
     "drv.login.errNotDriver":
@@ -242,6 +246,11 @@ export const driverDict = {
     "drv.dash.onlineNetFail": "Koneksi bermasalah — status belum berubah. Periksa jaringan, lalu ketuk power lagi.",
     "drv.dash.onlineFailGeneric": "Gagal mengubah status: {error}",
     "drv.dash.onlineOn": "Kamu ONLINE — siap menerima order.",
+    "drv.dash.onlineBlocked": "Belum bisa ONLINE — akunmu belum disetujui. Selesaikan dokumen di menu Dokumen.",
+    "drv.dash.onlineBlockedRejected": "Belum bisa ONLINE — pendaftaranmu ditolak. Lihat alasan dan cara banding di Akun > Status akun.",
+    "drv.dash.onlineBlockedSuspended": "Belum bisa ONLINE — akunmu sedang ditangguhkan. Lihat Akun > Status akun.",
+    "drv.dash.stageBusy": "Memproses…",
+    "drv.account.logoutFail": "Gagal keluar — koneksi bermasalah. Kamu masih masuk; coba lagi.",
     "drv.dash.onlineOff": "Kamu OFFLINE — order tidak akan masuk.",
     "drv.dash.gpsStaleWarning":
       "Lokasimu basi — order tidak akan masuk. Periksa izin lokasi dan sinyal GPS.",
@@ -1007,6 +1016,8 @@ export const driverDict = {
     "drv.register.otpExpired": "Code has expired — resend a new code.",
     "drv.register.errOtpCode": "Enter the 6-digit OTP code.",
     "drv.register.phoneVerified": "Phone number verified.",
+    "drv.register.verifiedExpiresIn": "Finish registering within {time} — after that, phone verification expires.",
+    "drv.register.verifiedExpired": "Phone verification expired. Request a new code to continue registering.",
     "drv.register.changeNumber": "Change number",
     "drv.register.phoneLockedHint":
       "Number is locked once verified. Changing it cancels verification — you'll need to verify a new OTP.",
@@ -1030,6 +1041,8 @@ export const driverDict = {
     "drv.login.checking": "Checking…",
     "drv.login.submit": "Sign in",
     "drv.login.changeNumber": "Change number / request a new code",
+    "drv.login.resend": "Resend code",
+    "drv.login.resendIn": "Resend in {seconds} seconds",
     "drv.login.errCode": "Enter the 6-digit OTP code.",
     "drv.login.errWrong": "Wrong code. Please check again.",
     "drv.login.errNotDriver":
@@ -1112,6 +1125,11 @@ export const driverDict = {
     "drv.dash.onlineNetFail": "Connection trouble — your status hasn't changed. Check your network, then tap power again.",
     "drv.dash.onlineFailGeneric": "Failed to change status: {error}",
     "drv.dash.onlineOn": "You're ONLINE — ready to receive orders.",
+    "drv.dash.onlineBlocked": "Can't go ONLINE yet — your account isn't approved. Finish your documents in the Documents menu.",
+    "drv.dash.onlineBlockedRejected": "Can't go ONLINE — your registration was rejected. See the reason and appeal steps in Account > Account status.",
+    "drv.dash.onlineBlockedSuspended": "Can't go ONLINE — your account is suspended. See Account > Account status.",
+    "drv.dash.stageBusy": "Processing…",
+    "drv.account.logoutFail": "Sign-out failed — connection problem. You're still signed in; try again.",
     "drv.dash.onlineOff": "You're OFFLINE — no orders will come in.",
     "drv.dash.gpsStaleWarning":
       "Your location is stale — no orders will come in. Check location permission and GPS signal.",

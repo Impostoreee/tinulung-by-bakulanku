@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { apiFetch, CHAT_POLL_MS, formatDateTime, customerHeaders, driverHeaders } from "../lib/tinulung-api";
 import { useTinulungRealtime } from "../lib/tinulung-realtime-client";
 import { useLanguage } from "./LanguageProvider";
-import { moderateChatMessage } from "../lib/tinulung-chat-moderation";
+import { moderateChatMessage, moderateChatFileName } from "../lib/tinulung-chat-moderation";
+import { prepareUploadFile, postMultipart } from "../lib/tinulung-upload-client";
 import { driverDict } from "../lib/i18n/driver";
 import { chatDeleteRemaining } from "../lib/tinulung-chat-retention";
 
@@ -68,7 +69,7 @@ const ATTACHMENT_MIME_TYPES = [
   "image/webp",
   "application/pdf",
 ];
-const ATTACHMENT_ACCEPT = "image/jpeg,image/png,image/webp,application/pdf";
+const ATTACHMENT_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.heic,.heif";
 
 function formatBytes(n) {
   if (!Number.isFinite(n) || n <= 0) return "";
@@ -85,6 +86,7 @@ export default function OrderChat({ orderId, role = "customer" }) {
   const [text, setText] = useState("");
   const [file, setFile] = useState(null);
   const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false); // kunci sinkron anti klik-ganda
   const [error, setError] = useState("");
   const [chatClosed, setChatClosed] = useState(false);
   // Retensi 24 jam: chat_delete_at (banner sisa waktu) + chat_deleted
@@ -246,26 +248,33 @@ export default function OrderChat({ orderId, role = "customer" }) {
     return () => clearInterval(timer);
   }, [chatDeleteAt, chatDeleted]);
 
-  function pickFile(f) {
+  async function pickFile(f) {
     setError("");
     if (!f) { setFile(null); return; }
-    const ext = String(f.name || "").split(".").pop()?.toLowerCase();
-    const typeOk = ATTACHMENT_MIME_TYPES.includes(f.type) ||
-      ["jpg", "jpeg", "png", "webp", "pdf"].includes(ext);
-    if (!typeOk) { setError(t("dash.orderchat.attachInvalid")); return; }
-    if (f.size > MAX_ATTACHMENT_BYTES) { setError(t("dash.orderchat.attachTooBig")); return; }
-    setFile(f);
+    // Nama file ikut dimoderasi di klien (server menegakkan lagi).
+    const nameMod = moderateChatFileName(f.name);
+    if (!nameMod.ok) { blockSend(nameMod.reason); return; }
+    // HEIC iPhone dikonversi + foto >5 MB dikecilkan (audit 12 Des).
+    const prepared = await prepareUploadFile(f, { allowPdf: true });
+    if (!prepared.file) {
+      setError(t(prepared.error === "too_big"
+        ? "dash.orderchat.attachTooBig"
+        : "dash.orderchat.attachInvalid"));
+      return;
+    }
+    setFile(prepared.file);
   }
 
   // Satu pintu kirim — dipakai form tulis dan chip pesan cepat.
   // Moderasi klien dulu (umpan balik instan); server tetap menegakkan
   // lagi sebelum insert, jadi penolakan server ditangani sama.
   async function doSend(body, attachedFile) {
-    if ((!body && !attachedFile) || sending || chatClosed || chatDeleted) return;
+    if ((!body && !attachedFile) || sendingRef.current || chatClosed || chatDeleted) return;
     if (body) {
       const mod = moderateChatMessage(body);
       if (!mod.ok) { blockSend(mod.reason); return; }
     }
+    sendingRef.current = true;
     setSending(true);
     setError("");
     if (attachedFile) {
@@ -277,15 +286,11 @@ export default function OrderChat({ orderId, role = "customer" }) {
       let res = null;
       let raw = null;
       try {
-        res = await fetch(`/api/tinulung/orders/${orderId}/chat`, {
-          method: "POST",
-          credentials: "include",
-          body: form,
-        });
-        try { raw = await res.json(); } catch { raw = null; }
+        ({ res, raw } = await postMultipart(`/api/tinulung/orders/${orderId}/chat`, form));
       } catch {
         res = null;
       }
+      sendingRef.current = false;
       setSending(false);
       if (res && res.ok) {
         const sent = raw?.data?.message || null;
@@ -311,6 +316,7 @@ export default function OrderChat({ orderId, role = "customer" }) {
       headers,
       body: { message: body },
     });
+    sendingRef.current = false;
     setSending(false);
     if (r.ok) {
       setText("");

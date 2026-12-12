@@ -17,9 +17,9 @@ import { gpsFreshness } from "./tinulung-driver-presence.js";
 export const DRIVER_LOCATION_UPDATE_SQL = `UPDATE tinulung_drivers
           SET last_lat = $1, last_lng = $2, last_location_at = now(),
               last_bearing = CASE WHEN $3::numeric IS NULL THEN last_bearing ELSE $3::numeric END,
-              is_online = $4,
+              is_online = ($4 AND status = 'APPROVED'),
               last_idle_at = CASE
-                WHEN $4 = true AND (is_online = false OR last_idle_at IS NULL)
+                WHEN $4 = true AND status = 'APPROVED' AND (is_online = false OR last_idle_at IS NULL)
                      AND NOT EXISTS (
                        SELECT 1 FROM tinulung_orders o
                         WHERE o.driver_id = tinulung_drivers.id
@@ -33,6 +33,11 @@ export function driverLocationResponse(d, { autoOffline = false } = {}) {
   return {
     driver_id: d.id,
     is_online: d.is_online,
+    // Status pendaftaran + sebab ONLINE ditahan server (PENDING/
+    // REJECTED/SUSPENDED tidak bisa online — dispatch memang hanya
+    // APPROVED, UI tidak boleh mengaku ONLINE; audit 12 Des 2026).
+    driver_status: d.status ?? null,
+    online_blocked: d.status != null && d.status !== "APPROVED",
     auto_offline: autoOffline === true,
     last_lat: d.last_lat,
     last_lng: d.last_lng,

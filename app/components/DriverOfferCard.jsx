@@ -242,6 +242,11 @@ export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, 
   // attempt_id yang sudah diumumkan (bunyi/getar) — polling ulang
   // tawaran yang sama tidak berbunyi lagi; hanya tawaran baru.
   const announcedRef = useRef(new Set());
+  // Kunci sinkron anti klik-ganda + attempt yang sudah dijawab:
+  // polling 5 detik tidak boleh menghidupkan lagi tawaran yang baru
+  // diterima/ditolak (audit 12 Des 2026).
+  const respondingRef = useRef(false);
+  const answeredRef = useRef(new Set());
 
   // Polling tawaran HANYA saat driver bisa menerima (ONLINE, tanpa
   // trip aktif — prop active dari dashboard; performa 12 Des 2026).
@@ -264,7 +269,7 @@ export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, 
       inFlight = false;
       if (cancelled) return;
       if (r.ok) {
-        const list = Array.isArray(r.data?.offers) ? r.data.offers : [];
+        const list = (Array.isArray(r.data?.offers) ? r.data.offers : []).filter((o) => !answeredRef.current.has(o.attempt_id));
         const sig = list
           .map((o) => `${o.attempt_id}:${o.expires_at ?? ""}:${o.can_accept === false ? 0 : 1}:${o.shortfall ?? ""}`)
           .join(",");
@@ -301,13 +306,17 @@ export default function DriverOfferCard({ onRespond, onBubble, onVisibleHeight, 
   }, [active, hasOffers]);
 
   async function respond(offer, action) {
+    if (respondingRef.current) return;
+    respondingRef.current = true;
     setBusyId(offer.attempt_id);
     const r = await apiFetch(`/dispatch/${offer.attempt_id}/respond`, {
       method: "POST",
       headers: driverHeaders(),
       body: { action },
     });
+    respondingRef.current = false;
     setBusyId(null);
+    if (r.ok) answeredRef.current.add(offer.attempt_id);
     const result = String(r.data?.result || "").toUpperCase();
     if (r.ok && (result === "TIMEOUT" || result === "EXPIRED")) {
       // Tawaran sudah kedaluwarsa di server saat Terima/Tolak ditekan:

@@ -208,6 +208,24 @@ export function containsBannedContent(text) {
 // Satu pintu moderasi teks chat. Kembalikan { ok, reason } dengan
 // reason "phone" | "content" | null. Dipakai server (penegakan) dan
 // klien (umpan balik instan sebelum kirim).
+// Nama file lampiran ikut dimoderasi (audit 12 Des 2026): nomor HP /
+// kata terlarang bisa diselipkan sebagai nama file
+// ("081234567890.jpg", "anjing_buat_kamu.pdf") dan tampil ke lawan
+// bicara. Ekstensi dibuang, pemisah _/-/. jadi spasi, lalu aturan
+// yang sama dengan teks pesan.
+export function moderateChatFileName(fileName) {
+  const base = String(fileName || "")
+    .split(/[\\/]/).pop()
+    .replace(/\.[a-z0-9]{1,8}$/i, "")
+    .replace(/[_\-.]+/g, " ")
+    // Pola nama file kamera (IMG 20261212 1530, WA0001) bukan nomor
+    // HP: buang tanggal YYYYMMDD + jam HHMM/HHMMSS yang menyertainya
+    // dan penanda WAxxxx WhatsApp sebelum moderasi.
+    .replace(/\b(19|20)\d{6}\b(\s+\d{4}(\d{2})?\b)?/g, " ")
+    .replace(/\bWA\d{4}\b/gi, " ");
+  return moderateChatMessage(base);
+}
+
 export function moderateChatMessage(text) {
   const body = String(text || "");
   if (containsPhoneNumber(body)) return { ok: false, reason: "phone" };

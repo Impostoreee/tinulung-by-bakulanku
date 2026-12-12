@@ -39,6 +39,12 @@ export default function DriverDaftar() {
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState("");
   const [otpVerified, setOtpVerified] = useState(false);
+  // Bukti verifikasi server hanya berlaku 10 menit
+  // (OTP_VERIFIED_WINDOW_MINUTES): tampilkan hitung mundurnya dan
+  // kedaluwarsakan tampilan sendiri — sebelumnya driver mengisi
+  // form lama lalu submit ditolak tanpa jalan keluar yang jelas
+  // (audit 12 Des 2026).
+  const [otpVerifiedUntil, setOtpVerifiedUntil] = useState(0);
   const [otpMsg, setOtpMsg] = useState("");
   // Busy dipisah per tombol (inspeksi 12 Des 2026): tombol kirim dan
   // tombol verifikasi tidak lagi sama-sama berlabel "Mengirim…".
@@ -65,12 +71,25 @@ export default function DriverDaftar() {
   const expiryLeft = Math.max(0, Math.ceil((otpExpiresAt - nowMs) / 1000));
   const otpExpired = otpSent && !otpVerified && otpExpiresAt > 0 && expiryLeft <= 0;
 
+  const verifiedLeft = Math.max(0, Math.ceil((otpVerifiedUntil - nowMs) / 1000));
   // Detak 500 ms hanya selama ada hitung mundur yang berjalan.
   useEffect(() => {
-    if (otpCooldownUntil <= Date.now() && otpExpiresAt <= Date.now()) return;
+    if (otpCooldownUntil <= Date.now() && otpExpiresAt <= Date.now() && otpVerifiedUntil <= Date.now()) return;
     const t = setInterval(() => setNowMs(Date.now()), 500);
     return () => clearInterval(t);
-  }, [otpCooldownUntil, otpExpiresAt]);
+  }, [otpCooldownUntil, otpExpiresAt, otpVerifiedUntil]);
+  // Verifikasi lewat 10 menit: batalkan keadaan terverifikasi dengan
+  // pesan jujur; nomor tetap terisi, tinggal minta kode baru.
+  useEffect(() => {
+    if (otpVerified && otpVerifiedUntil > 0 && verifiedLeft <= 0) {
+      setOtpVerified(false);
+      setOtpVerifiedUntil(0);
+      setOtpSent(false);
+      setOtpCode("");
+      setOtpMsg(td("drv.register.verifiedExpired"));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [otpVerified, otpVerifiedUntil, verifiedLeft]);
 
   function maskPhoneLocal(p) {
     // Format sama dengan maskPhone server: +62xxx****1234.
@@ -90,6 +109,7 @@ export default function DriverDaftar() {
   // tidak berlaku untuk nomor baru, wajib OTP ulang.
   function resetOtp() {
     setOtpVerified(false);
+    setOtpVerifiedUntil(0);
     setOtpSent(false);
     setOtpCode("");
     setOtpMsg("");
@@ -161,6 +181,8 @@ export default function DriverDaftar() {
     setOtpVerifying(false);
     if (r.ok) {
       setOtpVerified(true);
+      setNowMs(Date.now());
+      setOtpVerifiedUntil(Date.now() + 10 * 60 * 1000);
       setOtpMsg(td("drv.register.phoneVerified"));
     } else {
       setOtpMsg(r.error === "unavailable" ? td("drv.register.errUnavailable") : td("drv.register.errFailed", { error: r.error }));
@@ -249,7 +271,16 @@ export default function DriverDaftar() {
       } else {
         router.push(next);
       }
-    } else if (r.error === "unavailable") {
+    } else if (r.data?.code === "PHONE_NOT_VERIFIED" || /PHONE_NOT_VERIFIED/.test(String(r.error || ""))) {
+      // Bukti verifikasi kedaluwarsa di server: buka lagi kotak OTP
+      // supaya driver bisa minta kode baru tanpa mengulang form.
+      setOtpVerified(false);
+      setOtpVerifiedUntil(0);
+      setOtpSent(false);
+      setOtpCode("");
+      setOtpMsg(td("drv.register.verifiedExpired"));
+      setError(td("drv.register.verifiedExpired"));
+    } else if (r.error === "unavailable" || r.error === "timeout") {
       setError(td("drv.register.errUnavailable"));
     } else {
       setError(td("drv.register.errFailed", { error: r.error }));
@@ -280,6 +311,11 @@ export default function DriverDaftar() {
           {otpVerified ? (
             <>
               <p style={{ margin: "0.25rem 0 0" }}>✓ {td("drv.register.phoneVerified")}</p>
+              {verifiedLeft > 0 && (
+                <p style={{ margin: "0.25rem 0 0" }} role="status">
+                  {td("drv.register.verifiedExpiresIn", { time: formatCountdown(verifiedLeft) })}
+                </p>
+              )}
               <p style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", margin: "0.5rem 0 0" }}>
                 <button type="button" className="btn btn-ghost" onClick={resetOtp} disabled={sending || Boolean(redirectingTo)}>{td("drv.register.changeNumber")}</button>
               </p>

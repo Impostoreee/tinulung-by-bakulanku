@@ -68,6 +68,43 @@ export function pushEnabled() {
   return Boolean(publicKey && privateKey);
 }
 
+// Endpoint push HANYA dari layanan push browser yang dikenal
+// (audit 12 Des 2026): sebelumnya URL arbitrer diterima lalu server
+// POST ke sana dengan JWT VAPID — SSRF ke alamat internal/eksternal
+// pilihan penyerang. Host persis/sufiks layanan push resmi:
+// FCM (Chrome/Android), Mozilla autopush (Firefox), Apple (Safari),
+// WNS (Edge/Windows).
+const PUSH_ENDPOINT_HOSTS = [
+  "fcm.googleapis.com",
+  "web.push.apple.com",
+];
+const PUSH_ENDPOINT_SUFFIXES = [
+  ".push.services.mozilla.com",
+  ".notify.windows.com",
+];
+export function isAllowedPushEndpoint(endpoint) {
+  let url;
+  try { url = new URL(String(endpoint || "")); } catch { return false; }
+  if (url.protocol !== "https:") return false;
+  if (url.username || url.password) return false;
+  const host = url.hostname.toLowerCase();
+  return PUSH_ENDPOINT_HOSTS.includes(host) ||
+    PUSH_ENDPOINT_SUFFIXES.some((s) => host.endsWith(s));
+}
+// Kunci langganan: p256dh = titik EC P-256 tak terkompresi 65 byte
+// (0x04...), auth = 16 byte; keduanya base64url. Nilai asal-asalan
+// ditolak di pintu, bukan meledak saat kirim.
+export function isValidPushKeys(p256dh, auth) {
+  try {
+    const pub = b64urlDecode(p256dh);
+    const secret = b64urlDecode(auth);
+    return pub.length === 65 && pub[0] === 0x04 && secret.length === 16;
+  } catch { return false; }
+}
+export function validatePushSubscription(endpoint, p256dh, auth) {
+  return isAllowedPushEndpoint(endpoint) && isValidPushKeys(p256dh, auth);
+}
+
 export function vapidPublicKey() {
   return vapidConfig().publicKey || null;
 }
@@ -162,6 +199,9 @@ export function encryptPushPayload(subscription, payload) {
 // Mengembalikan { ok } / { ok: false, gone } (gone = endpoint mati,
 // 404/410 — pemanggil menghapus barisnya). Tidak pernah melempar.
 async function sendToSubscription(subscription, payload, ttlSeconds = PUSH_TTL_SECONDS) {
+  // Baris lama dengan endpoint arbitrer (sebelum allowlist) tidak
+  // pernah dikirimi — dianggap mati supaya pemanggil menghapusnya.
+  if (!isAllowedPushEndpoint(subscription?.endpoint)) return { ok: false, gone: true };
   try {
     const jwt = vapidJwt(subscription.endpoint);
     const body = encryptPushPayload(subscription, payload);

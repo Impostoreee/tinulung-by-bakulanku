@@ -51,6 +51,27 @@ export default function DriverMasuk() {
   const [resetToken, setResetToken] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [newPasswordConfirm, setNewPasswordConfirm] = useState("");
+  // Kirim ulang kode (audit 12 Des 2026): sebelumnya tidak ada tombol
+  // kirim ulang di layar kode masuk/lupa — kode tidak sampai =
+  // buntu (harus ganti nomor lalu mulai lagi). Cooldown 60 detik
+  // selaras server (OTP_RESEND_COOLDOWN_SECONDS).
+  const [resendUntil, setResendUntil] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const resendLeft = Math.max(0, Math.ceil((resendUntil - nowMs) / 1000));
+  useEffect(() => {
+    if (resendUntil <= Date.now()) return undefined;
+    const t = setInterval(() => setNowMs(Date.now()), 500);
+    return () => clearInterval(t);
+  }, [resendUntil]);
+  function armResendCooldown(waitSeconds = 60) {
+    const now = Date.now();
+    setNowMs(now);
+    setResendUntil(now + waitSeconds * 1000);
+  }
+  function cooldownFromError(error) {
+    const m = /(\d+)\s*(detik|second)/i.exec(String(error || ""));
+    return m ? Math.min(60, Math.max(1, Number(m[1]))) : 60;
+  }
 
   function switchMode(next) {
     setMode(next);
@@ -67,7 +88,12 @@ export default function DriverMasuk() {
     setBusy(true);
     const r = await apiFetch("/auth/otp/request", { method: "POST", body: { phone: phone.trim() } });
     setBusy(false);
-    if (!r.ok) { setError(r.error || td("drv.login.errSend")); return; }
+    if (!r.ok) {
+      if (r.status === 429) { armResendCooldown(cooldownFromError(r.error)); setSent(true); }
+      setError(r.error || td("drv.login.errSend"));
+      return;
+    }
+    armResendCooldown();
     setSent(true);
     setMsg(td("drv.login.sent"));
   }
@@ -129,6 +155,7 @@ export default function DriverMasuk() {
       body: { identifier: identifier.trim() },
     });
     setBusy(false);
+    armResendCooldown();
     // Respons selalu generik (anti-enumerasi) — tampilkan pesan yang sama.
     setResetStep(2);
     setMsg(td("drv.login.resetSent"));
@@ -198,7 +225,12 @@ export default function DriverMasuk() {
         <form onSubmit={verify} className="card" style={{ maxWidth: 560 }}>
           <div className="field"><label htmlFor="drv-code-0">{td("drv.login.codeLabel", { phone })}</label><OtpBoxes idPrefix="drv-code" value={code} onChange={setCode} disabled={busy} autoFocus /></div>
           <button className="btn" type="submit" disabled={busy} style={{ width: "100%" }}><span key={busy ? "busy" : "idle"}>{busy ? td("drv.login.checking") : td("drv.login.submit")}</span></button>
-          <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={() => { setSent(false); setCode(""); }}>{td("drv.login.changeNumber")}</button></p>
+          <p style={{ fontSize: "0.85rem", display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+            <button type="button" className="btn btn-ghost" disabled={busy || resendLeft > 0} onClick={(e) => { setCode(""); requestCode(e); }}>
+              {resendLeft > 0 ? td("drv.login.resendIn", { seconds: resendLeft }) : td("drv.login.resend")}
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={() => { setSent(false); setCode(""); }}>{td("drv.login.changeNumber")}</button>
+          </p>
           {error && <p>{error}</p>}
           {msg && <p>{msg}</p>}
         </form>
@@ -226,7 +258,12 @@ export default function DriverMasuk() {
         <form onSubmit={verifyReset} className="card" style={{ maxWidth: 560 }}>
           <div className="field"><label htmlFor="drv-reset-0">{td("drv.login.resetCodeLabel")}</label><OtpBoxes idPrefix="drv-reset" value={resetCode} onChange={setResetCode} disabled={busy} autoFocus /></div>
           <button className="btn" type="submit" disabled={busy} style={{ width: "100%" }}><span key={busy ? "busy" : "idle"}>{busy ? td("drv.login.checking") : td("drv.login.submit")}</span></button>
-          <p style={{ fontSize: "0.85rem" }}><button type="button" className="btn btn-ghost" onClick={() => setResetStep(1)}>{td("drv.login.changeNumber")}</button></p>
+          <p style={{ fontSize: "0.85rem", display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+            <button type="button" className="btn btn-ghost" disabled={busy || resendLeft > 0} onClick={(e) => { setResetCode(""); requestReset(e); }}>
+              {resendLeft > 0 ? td("drv.login.resendIn", { seconds: resendLeft }) : td("drv.login.resend")}
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={() => setResetStep(1)}>{td("drv.login.changeNumber")}</button>
+          </p>
           {error && <p>{error}</p>}
           {msg && <p>{msg}</p>}
         </form>

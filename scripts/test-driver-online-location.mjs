@@ -11,7 +11,7 @@ import {
 // Cast parameter: id uuid, bearing numeric.
 assert.match(DRIVER_LOCATION_UPDATE_SQL, /WHERE id = \$5::uuid/);
 assert.match(DRIVER_LOCATION_UPDATE_SQL, /\$3::numeric IS NULL/);
-assert.match(DRIVER_LOCATION_UPDATE_SQL, /is_online = \$4/);
+assert.match(DRIVER_LOCATION_UPDATE_SQL, /is_online = \(\$4 AND status = 'APPROVED'\)/); // ONLINE hanya APPROVED (audit 12 Des)
 
 // Respons POST (toggle ONLINE berhasil): auto_offline jujur false,
 // tidak melempar ReferenceError.

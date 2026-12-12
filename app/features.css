@@ -171,7 +171,8 @@
 .pr-detail-terms li { font-size: 0.9rem; color: var(--ink); line-height: 1.6; margin-bottom: 0.5rem; }
 .pr-detail-pakai { width: 100%; }
 
-/* =====================================================   Pusat Bantuan & Laporan (10 Des 2026). Pola tata letak
+/* ============================================================
+   Pusat Bantuan & Laporan (10 Des 2026). Pola tata letak
    halaman "Bantuan" aplikasi ojek referensi (header kembali +
    judul tengah + "Laporan saya"; baris "Riwayat transaksi";
    kolom pencarian pill; daftar topik berikon + chevron, garis
@@ -1237,7 +1238,8 @@ html[data-theme="dark"] .qo-stop-x {
 .chat-inbox-item .act-card-route { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-inbox-unread { flex: none; min-width: 20px; height: 20px; border-radius: 999px; background: #e11d48; color: #fff; font-size: 0.75rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; }
 
-/* =====================================================   Tema malam — permukaan terang hardcode (ITEM 15, 11 Des 2026).
+/* ============================================================
+   Tema malam — permukaan terang hardcode (ITEM 15, 11 Des 2026).
    Audit globals.css + features.css: banyak permukaan memakai
    #fff / warna sangat terang langsung, sedangkan teksnya mengikuti
    variabel tema (--ink/--muted/--blue1 yang jadi terang di tema

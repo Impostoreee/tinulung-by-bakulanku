@@ -16,7 +16,7 @@ const fake = (script) => {
     if (s.pos) ok(s.pos); else err({ code: s.code });
   } };
 };
-const POS = { coords: { latitude: -7.85, longitude: 111.43 } };
+const POS = { coords: { latitude: -7.85, longitude: 111.43, accuracy: 10 } };
 
 let g = fake([{ pos: POS }]);
 assert.equal((await readPosition(g)).pos, POS);

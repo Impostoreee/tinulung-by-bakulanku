@@ -12,7 +12,7 @@ import { getServerLang } from "../../../../../../lib/i18n/server";
 import { serverErr } from "../../../../../../lib/i18n/server-errors";
 import { requireMerchant } from "../../../../../../lib/tinulung-auth.js";
 import { query } from "../../../../../../lib/tinulung-db.js";
-import { pushEnabled } from "../../../../../../lib/tinulung-push.js";
+import { pushEnabled, validatePushSubscription } from "../../../../../../lib/tinulung-push.js";
 
 export async function POST(request) {
   const lang = await getServerLang();
@@ -26,7 +26,7 @@ export async function POST(request) {
   const p256dh = String(body.keys?.p256dh || "").trim();
   const authKey = String(body.keys?.auth || "").trim();
   const userAgent = String(body.user_agent || "").trim() || null;
-  if (!endpoint || !p256dh || !authKey) {
+  if (!endpoint || !p256dh || !authKey || !validatePushSubscription(endpoint, p256dh, authKey)) {
     return fail(serverErr(lang, "srv.push.subscription_invalid"), 400, "INVALID_SUBSCRIPTION");
   }
   try {

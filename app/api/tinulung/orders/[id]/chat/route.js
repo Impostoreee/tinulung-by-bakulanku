@@ -54,8 +54,11 @@ import { publishOrderEvent, realtimeEnabled } from "../../../../../lib/tinulung-
 import {
   validateChatAttachmentFile,
   saveChatAttachmentFile,
+  declaredBodyTooLarge,
+  stripImageMetadata,
+  safeFileName,
 } from "../../../../../lib/tinulung-doc-storage.js";
-import { moderateChatMessage } from "../../../../../lib/tinulung-chat-moderation.js";
+import { moderateChatMessage, moderateChatFileName } from "../../../../../lib/tinulung-chat-moderation.js";
 import {
   chatRetentionState,
   isChatRetentionStatus,
@@ -241,6 +244,9 @@ export async function POST(request, context) {
     let message = "";
     let file = null;
     if (isMultipart) {
+      if (declaredBodyTooLarge(request.headers)) {
+        return fail(serverErrForMessage(lang, "File terlalu besar (maks 5 MB)."), 413, "INVALID_FILE");
+      }
       let form;
       try {
         form = await request.formData();
@@ -274,19 +280,37 @@ export async function POST(request, context) {
     let attachmentMeta = null;
     let buffer = null;
     if (file) {
-      const check = validateChatAttachmentFile({
+      // Nama file ikut dimoderasi (nomor HP/kata terlarang sebagai
+      // nama file tampil ke lawan bicara; audit 12 Des 2026).
+      const nameMod = moderateChatFileName(file.name);
+      if (!nameMod.ok) {
+        const code = nameMod.reason === "phone" ? "MODERATION_PHONE" : "MODERATION_CONTENT";
+        const key = nameMod.reason === "phone" ? "srv.chat.blocked_phone" : "srv.chat.blocked_content";
+        return fail(serverErr(lang, key), 400, code);
+      }
+      const preCheck = validateChatAttachmentFile({
         fileName: file.name,
         mimeType: file.type,
         sizeBytes: file.size,
       });
+      if (!preCheck.ok) return fail(serverErrForMessage(lang, preCheck.error), 400, "INVALID_FILE");
+      // Magic bytes isi + buang EXIF GPS (audit 12 Des 2026).
+      const rawBuffer = Buffer.from(await file.arrayBuffer());
+      const check = validateChatAttachmentFile({
+        fileName: file.name,
+        mimeType: file.type,
+        sizeBytes: rawBuffer.length,
+        buffer: rawBuffer,
+      });
       if (!check.ok) return fail(serverErrForMessage(lang, check.error), 400, "INVALID_FILE");
+      const mimeType = check.detectedMime || file.type;
+      buffer = stripImageMetadata(rawBuffer, mimeType);
       attachmentMeta = {
-        type: String(file.type || "").startsWith("image/") ? "image" : "file",
-        name: file.name,
-        mime: file.type,
-        size: file.size,
+        type: mimeType.startsWith("image/") ? "image" : "file",
+        name: safeFileName(file.name),
+        mime: mimeType,
+        size: buffer.length,
       };
-      buffer = Buffer.from(await file.arrayBuffer());
     }
     const receiverId = sender.role === "CUSTOMER" ? order.driver_id : order.customer_id;
     const saved = await withTransaction(async (client) => {
@@ -311,8 +335,8 @@ export async function POST(request, context) {
       if (file && buffer) {
         await saveChatAttachmentFile(client, {
           messageId: rows[0].id,
-          fileName: file.name,
-          mimeType: file.type,
+          fileName: attachmentMeta.name,
+          mimeType: attachmentMeta.mime,
           buffer,
         });
       }

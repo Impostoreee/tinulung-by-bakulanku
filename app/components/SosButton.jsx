@@ -36,18 +36,30 @@ export default function SosButton({ orderId, role = "customer", lat = null, lon 
   const [error, setError] = useState("");
 
   async function sendSos() {
+    if (sending) return;
     setSending(true);
     setError("");
-    let position = lat != null && lon != null ? { lat, lng: lon } : null;
-    if (!position && typeof navigator !== "undefined" && navigator.geolocation) {
+    // Titik SEGAR dulu (audit 12 Des 2026): lat/lon prop bisa titik
+    // lama dari snapshot/peta — SOS tidak boleh mengirim titik basi
+    // seolah posisi sekarang. GPS segar akurasi tinggi tanpa cache;
+    // gagal -> prop lama sebagai cadangan, lalu fallback server.
+    let position = null;
+    let accuracy = null;
+    if (typeof navigator !== "undefined" && navigator.geolocation) {
       try {
         const pos = await new Promise((resolve, reject) => {
-          navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 8000 });
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: true, timeout: 8000, maximumAge: 0,
+          });
         });
         position = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        accuracy = Number(pos.coords.accuracy) > 0 ? pos.coords.accuracy : null;
       } catch {
         position = null;
       }
+    }
+    if (!position && lat != null && lon != null) {
+      position = { lat, lng: lon };
     }
     if (!position && !orderId) {
       setSending(false);
@@ -60,6 +72,7 @@ export default function SosButton({ orderId, role = "customer", lat = null, lon 
       body: {
         lat: position ? position.lat : null,
         lng: position ? position.lng : null,
+        accuracy_meters: accuracy,
         order_id: orderId || null,
       },
     });

@@ -28,6 +28,9 @@ import {
   validateDocumentFile,
   saveDocumentFile,
   DOCUMENT_STORAGE_BACKEND,
+  declaredBodyTooLarge,
+  stripImageMetadata,
+  safeFileName,
 } from "../../../../../lib/tinulung-doc-storage.js";
 
 async function authorize(request, id, lang) {
@@ -106,6 +109,9 @@ export async function POST(request, context) {
 
     // ---- (a) Upload file langsung (multipart) — jalur utama ----
     if (contentType.includes("multipart/form-data")) {
+      if (declaredBodyTooLarge(request.headers)) {
+        return fail(serverErrForMessage(lang, "File terlalu besar (maks 5 MB)."), 413, "INVALID_FILE");
+      }
       let form;
       try {
         form = await request.formData();
@@ -120,12 +126,12 @@ export async function POST(request, context) {
       if (!file || typeof file === "string" || typeof file.arrayBuffer !== "function") {
         return fail(serverErr(lang, "srv.driver.file_required"), 400, "FILE_REQUIRED");
       }
-      const check = validateDocumentFile({
+      const preCheck = validateDocumentFile({
         fileName: file.name,
         mimeType: file.type,
         sizeBytes: file.size,
       });
-      if (!check.ok) return fail(serverErrForMessage(lang, check.error), 400, "INVALID_FILE");
+      if (!preCheck.ok) return fail(serverErrForMessage(lang, preCheck.error), 400, "INVALID_FILE");
       let expiresAt = null;
       const expiresRaw = form.get("expires_at");
       if (expiresRaw) {
@@ -133,7 +139,21 @@ export async function POST(request, context) {
         if (Number.isNaN(d.getTime())) return fail(serverErr(lang, "srv.driver.expires_invalid"), 400, "INVALID_DATE");
         expiresAt = d.toISOString();
       }
-      const buffer = Buffer.from(await file.arrayBuffer());
+      // Isi file WAJIB cocok klaim (magic bytes) — audit 12 Des 2026:
+      // validator dulu dipanggil tanpa buffer sehingga HTML/SVG yang
+      // diganti nama .jpg lolos. Metadata EXIF (GPS) dibuang, nama
+      // dibersihkan, MIME yang disimpan hasil deteksi isi.
+      const rawBuffer = Buffer.from(await file.arrayBuffer());
+      const check = validateDocumentFile({
+        fileName: file.name,
+        mimeType: file.type,
+        sizeBytes: rawBuffer.length,
+        buffer: rawBuffer,
+      });
+      if (!check.ok) return fail(serverErrForMessage(lang, check.error), 400, "INVALID_FILE");
+      const mimeType = check.detectedMime || file.type;
+      const buffer = stripImageMetadata(rawBuffer, mimeType);
+      const storedName = safeFileName(file.name);
       const document = await withTransaction(async (client) => {
         const { rows } = await client.query(
           `INSERT INTO tinulung_driver_documents
@@ -141,12 +161,12 @@ export async function POST(request, context) {
               file_name, mime_type, file_size_bytes, storage_backend)
            VALUES ($1,$2,NULL,'PENDING',$3,$4,$5,$6,$7)
            RETURNING *`,
-          [id, docType, expiresAt, file.name, file.type, buffer.length, DOCUMENT_STORAGE_BACKEND],
+          [id, docType, expiresAt, storedName, mimeType, buffer.length, DOCUMENT_STORAGE_BACKEND],
         );
         await saveDocumentFile(client, {
           documentId: rows[0].id,
-          fileName: file.name,
-          mimeType: file.type,
+          fileName: storedName,
+          mimeType,
           buffer,
         });
         await refreshDriverStatus(client, id);

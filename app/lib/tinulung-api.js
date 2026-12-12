@@ -166,42 +166,50 @@ export const TRACK_POLL_MS = 10000;
 // gagal (API belum live / offline), "not-configured" bila backend 503.
 // Cookie sesi dikirim otomatis (credentials: "include"). Bila access
 // token habis (401), coba refresh sekali lalu ulangi permintaan.
-export async function apiFetch(path, { method = "GET", body = null, pin = null, headers = {}, timeoutMs = 0 } = {}) {
+export const API_DEFAULT_TIMEOUT_MS = 30000;
+export async function apiFetch(path, { method = "GET", body = null, pin = null, headers = {}, timeoutMs = API_DEFAULT_TIMEOUT_MS } = {}) {
   // pin: parameter lama (kompat AdminPinGate & halaman /admin) — PIN admin
   // kini ditukar sesi lewat POST /auth/admin; nilainya TIDAK lagi dikirim.
   void pin;
-  // timeoutMs > 0: AbortController membatalkan fetch yang menggantung
-  // (12 Des 2026: POST lokasi tanpa timeout mengunci tombol power
-  // sama seperti GPS menggantung). Gagal karena abort dilaporkan
+  // Timeout UMUM (audit 12 Des 2026): default 30 detik untuk SEMUA
+  // panggilan — sebelumnya hanya POST lokasi yang punya timeout,
+  // panggilan lain (OTP, tahap trip, saldo) bisa menggantung tanpa
+  // batas di jaringan buruk dan tombol terlihat mati. timeoutMs: 0
+  // = tanpa timeout (hanya bila pemanggil sengaja). Timer menaungi
+  // fetch + pembacaan body JSON, bukan header saja. Abort dilaporkan
   // jujur sebagai error "timeout", beda dari "unavailable".
-  const fetchWithTimeout = async (url, init) => {
+  const fetchWithTimeout = async (url, init, parseJson = false) => {
+    const run = async (signal) => {
+      const res = await fetch(url, signal ? { ...init, signal } : init);
+      if (!parseJson) return res;
+      let raw = null;
+      try { raw = await res.json(); } catch { raw = null; }
+      return { res, raw };
+    };
     if (!(timeoutMs > 0) || typeof AbortController === "undefined") {
-      return fetch(url, init);
+      return run(null);
     }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      return await fetch(url, { ...init, signal: controller.signal });
+      return await run(controller.signal);
     } finally {
       clearTimeout(timer);
     }
   };
   const doFetch = async () => {
-    let res;
     try {
-      res = await fetchWithTimeout(`${API_BASE}${path}`, {
+      const { res, raw } = await fetchWithTimeout(`${API_BASE}${path}`, {
         method,
         credentials: "include",
         headers: { "Content-Type": "application/json", ...headers },
         body: body == null ? null : JSON.stringify(method === "GET" ? body : { ...getDeviceSignals(), ...body }),
-      });
+      }, true);
+      return { res, raw, error: null };
     } catch (err) {
       const timedOut = err && (err.name === "AbortError" || err.name === "TimeoutError");
       return { res: null, raw: null, error: timedOut ? "timeout" : "unavailable" };
     }
-    let raw = null;
-    try { raw = await res.json(); } catch { raw = null; }
-    return { res, raw, error: null };
   };
   let { res, raw, error: fetchError } = await doFetch();
   if (!res) return { ok: false, status: 0, data: null, error: fetchError || "unavailable" };

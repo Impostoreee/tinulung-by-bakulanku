@@ -27,6 +27,9 @@ import { query, withTransaction } from "../../../../../lib/tinulung-db.js";
 import {
   validateOrderPhotoFile,
   saveOrderPhotoFile,
+  declaredBodyTooLarge,
+  stripImageMetadata,
+  safeFileName,
 } from "../../../../../lib/tinulung-doc-storage.js";
 
 async function loadOrder(id) {
@@ -88,6 +91,9 @@ export async function POST(request, context) {
     if (!orderNeedsPhotos(order.service_type)) {
       return fail(serverErr(lang, "srv.order.photo_not_required"), 400, "NOT_REQUIRED");
     }
+    if (declaredBodyTooLarge(request.headers)) {
+      return fail(serverErrForMessage(lang, "Foto terlalu besar (maks 5 MB)."), 413, "INVALID_FILE");
+    }
     let form;
     try {
       form = await request.formData();
@@ -114,13 +120,24 @@ export async function POST(request, context) {
     if (!file || typeof file === "string" || typeof file.arrayBuffer !== "function") {
       return fail(serverErr(lang, "srv.order.photo_file_required"), 400, "FILE_REQUIRED");
     }
-    const check = validateOrderPhotoFile({
+    const preCheck = validateOrderPhotoFile({
       fileName: file.name,
       mimeType: file.type,
       sizeBytes: file.size,
     });
+    if (!preCheck.ok) return fail(serverErrForMessage(lang, preCheck.error), 400, "INVALID_FILE");
+    // Magic bytes + buang EXIF GPS (audit 12 Des 2026, pola dokumen).
+    const rawBuffer = Buffer.from(await file.arrayBuffer());
+    const check = validateOrderPhotoFile({
+      fileName: file.name,
+      mimeType: file.type,
+      sizeBytes: rawBuffer.length,
+      buffer: rawBuffer,
+    });
     if (!check.ok) return fail(serverErrForMessage(lang, check.error), 400, "INVALID_FILE");
-    const buffer = Buffer.from(await file.arrayBuffer());
+    const mimeType = check.detectedMime || file.type;
+    const buffer = stripImageMetadata(rawBuffer, mimeType);
+    const storedName = safeFileName(file.name);
     const photo = await withTransaction(async (client) => {
       const { rows } = await client.query(
         `INSERT INTO tinulung_order_photos
@@ -133,12 +150,12 @@ export async function POST(request, context) {
            file_size_bytes = EXCLUDED.file_size_bytes,
            updated_at = now()
          RETURNING *`,
-        [id, driver.id, photoType, file.name, file.type, buffer.length],
+        [id, driver.id, photoType, storedName, mimeType, buffer.length],
       );
       await saveOrderPhotoFile(client, {
         photoId: rows[0].id,
-        fileName: file.name,
-        mimeType: file.type,
+        fileName: storedName,
+        mimeType,
         buffer,
       });
       return rows[0];

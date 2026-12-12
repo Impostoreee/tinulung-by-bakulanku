@@ -23,6 +23,8 @@ import { getServerLang } from "../../../lib/i18n/server";
 import { serverErr } from "../../../lib/i18n/server-errors";
 import { requireCustomerOrDriver } from "../../../lib/tinulung-auth.js";
 import { query } from "../../../lib/tinulung-db.js";
+import { sendMail } from "../../../lib/tinulung-mail.js";
+import { DRIVER_CS_EMAIL } from "../../../lib/tinulung-driver-status.js";
 
 // Id + peran dari sesi: pelanggan = user id, driver = driver id (uuid).
 function sessionIdentity(auth) {
@@ -127,6 +129,11 @@ export async function POST(request) {
     if ((hourly.rows[0]?.total ?? 0) >= 20) {
       return fail(serverErr(lang, "srv.sos.throttled"), 429, "RATE_LIMITED");
     }
+    const accuracyRaw = Number(body.accuracy_meters);
+    const accuracyNote =
+      locationSource === "gps" && Number.isFinite(accuracyRaw) && accuracyRaw > 0
+        ? `Akurasi GPS ±${Math.round(accuracyRaw)} m.`
+        : null;
     const sourceNote =
       locationSource === "pickup"
         ? "Lokasi fallback: titik jemput order (GPS pengirim tidak tersedia)."
@@ -134,7 +141,7 @@ export async function POST(request) {
           ? "Lokasi fallback: titik tujuan order (GPS pengirim tidak tersedia)."
           : locationSource === "none"
             ? "Tanpa titik lokasi: GPS pengirim tidak tersedia dan order tanpa koordinat."
-            : null;
+            : accuracyNote;
     const { rows } = await query(
       `INSERT INTO tinulung_sos_alerts
          (user_id, user_role, order_id, lat, lng, status, note)
@@ -142,10 +149,35 @@ export async function POST(request) {
        RETURNING *`,
       [self.id, self.role, body.order_id ?? null, lat, lng, sourceNote],
     );
+    // Beri tahu admin SEKETIKA lewat email CS (audit 12 Des 2026:
+    // sebelumnya SOS hanya baris DB — tidak ada yang tahu sampai
+    // admin membuka panel). Best-effort: alert sudah tersimpan,
+    // email gagal tidak menggagalkan SOS; hasil dicatat di respons
+    // secara jujur (admin_notified) tanpa mengklaim terkirim palsu.
+    let adminNotified = false;
+    try {
+      const who = self.role === "DRIVER" ? "Driver" : "Penumpang";
+      const maps = lat != null && lng != null
+        ? `https://www.google.com/maps?q=${lat},${lng}`
+        : "tanpa titik lokasi";
+      const mail = await sendMail({
+        to: DRIVER_CS_EMAIL,
+        subject: `[SOS Tinulung] ${who} butuh bantuan${body.order_id ? " — order aktif" : ""}`,
+        text: [
+          `SOS baru dari ${who} (id ${self.id}).`,
+          body.order_id ? `Order: ${body.order_id}` : "Tanpa order aktif.",
+          `Lokasi (${locationSource}): ${maps}`,
+          sourceNote || "",
+          "Tindak lanjuti di panel Admin > SOS.",
+        ].filter(Boolean).join("\n"),
+      });
+      adminNotified = mail?.ok === true;
+    } catch { adminNotified = false; }
     return ok(
       {
         sos_alert: rows[0],
         location_source: locationSource,
+        admin_notified: adminNotified,
         note: serverErr(lang, "srv.sos.recorded_note"),
       },
       201,

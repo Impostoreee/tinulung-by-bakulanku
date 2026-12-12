@@ -10,8 +10,8 @@
 // statusnya berubah). Catatan: kunci lama "dhemt" adalah typo dari
 // "dhemat" sehingga Delivery Hemat sebelumnya TANPA filter kendaraan;
 // di sini sudah dibetulkan ke MOTOR.
-// null (service_key tidak ada di peta, mis. tfood/tmart/tshop) =
-// tanpa filter jenis kendaraan, sama seperti perilaku dispatch lama.
+// null (service_key tidak ada di peta) = tanpa filter jenis
+// kendaraan. tfood/tmart/tshop kini MOTOR (ongkir Delivery Motor).
 export const SERVICE_VEHICLE_TYPES = {
   motor: ["MOTOR"],
   motor_hemat: ["MOTOR"],
@@ -28,6 +28,12 @@ export const SERVICE_VEHICLE_TYPES = {
   dcde: ["ENGKEL"],
   dcdd: ["CDD"],
   dfuso: ["FUSO"],
+  // T-Mart/T-Shop/T-Food: ongkir = Delivery Motor (keputusan Andrea),
+  // jadi hanya driver MOTOR — sebelumnya tanpa filter, driver mobil/
+  // truk bisa ditawari antar makanan/belanjaan (audit 12 Des 2026).
+  tmart: ["MOTOR"],
+  tshop: ["MOTOR"],
+  tfood: ["MOTOR"],
 };
 
 export const REQUIRED_DRIVER_DOCS = ["KTP", "SIM", "STNK", "FOTO_KENDARAAN", "FOTO_WAJAH"];

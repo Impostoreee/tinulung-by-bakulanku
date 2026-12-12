@@ -114,7 +114,7 @@ export async function GET(request, context) {
     // driver dengan trip aktif tidak disentuh sweep).
     const swept = await sweepStaleOnlineDrivers({ query }, id).catch(() => []);
     const { rows } = await query(
-      "SELECT id, is_online, last_lat, last_lng, last_bearing, last_location_at FROM tinulung_drivers WHERE id = $1 LIMIT 1",
+      "SELECT id, status, is_online, last_lat, last_lng, last_bearing, last_location_at FROM tinulung_drivers WHERE id = $1 LIMIT 1",
       [id],
     );
     if (!rows.length) return fail(serverErr(lang, "srv.driver.not_found"), 404, "NOT_FOUND");

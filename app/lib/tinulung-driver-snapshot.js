@@ -14,6 +14,15 @@
 export const DRIVER_SNAPSHOT_KEY = "tinulung-driver-home-v1";
 export const SNAPSHOT_ONLINE_TTL_MS = 150_000;
 export const SNAPSHOT_DAY_TTL_MS = 24 * 60 * 60 * 1000;
+// Saldo/pendapatan/riwayat/pesan snapshot hanya dipercaya 15 menit
+// (audit 12 Des 2026: sebelumnya 24 jam — saldo kemarin tampil
+// seolah saldo sekarang). earned_today hanya hari WIB yang sama.
+export const SNAPSHOT_MONEY_TTL_MS = 15 * 60 * 1000;
+function jakartaDateKey(ms) {
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date(ms));
+  } catch { return null; }
+}
 
 export function buildDriverSnapshot({ driverId, online, gps, earnedToday, facePhotoUrl, name, earnings, trips, chats }, now = Date.now()) {
   if (!driverId) return null;
@@ -41,17 +50,20 @@ export function usableDriverSnapshot(raw, driverId, now = Date.now()) {
   const savedAt = Number(raw.saved_at);
   if (!Number.isFinite(savedAt) || now - savedAt > SNAPSHOT_DAY_TTL_MS) return null;
   const fresh = now - savedAt <= SNAPSHOT_ONLINE_TTL_MS;
+  const moneyFresh = now - savedAt <= SNAPSHOT_MONEY_TTL_MS;
+  const sameDay = jakartaDateKey(savedAt) != null &&
+    jakartaDateKey(savedAt) === jakartaDateKey(now);
   return {
     online: fresh && raw.online === true,
     gps: fresh && raw.gps && Number.isFinite(Number(raw.gps.lat)) && Number.isFinite(Number(raw.gps.lng))
       ? { lat: Number(raw.gps.lat), lng: Number(raw.gps.lng), bearing: raw.gps.bearing ?? null, updated_at: raw.gps.updated_at || null, freshness: null }
       : null,
-    earned_today: raw.earned_today != null && Number.isFinite(Number(raw.earned_today)) ? Number(raw.earned_today) : null,
+    earned_today: sameDay && raw.earned_today != null && Number.isFinite(Number(raw.earned_today)) ? Number(raw.earned_today) : null,
     face_photo_url: raw.face_photo_url || null,
     name: raw.name || null,
-    earnings: raw.earnings && typeof raw.earnings === "object" ? raw.earnings : null,
-    trips: Array.isArray(raw.trips) ? raw.trips : [],
-    chats: Array.isArray(raw.chats) ? raw.chats : [],
+    earnings: moneyFresh && raw.earnings && typeof raw.earnings === "object" ? raw.earnings : null,
+    trips: moneyFresh && Array.isArray(raw.trips) ? raw.trips : [],
+    chats: moneyFresh && Array.isArray(raw.chats) ? raw.chats : [],
   };
 }
 

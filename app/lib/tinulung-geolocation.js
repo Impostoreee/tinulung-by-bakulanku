@@ -31,6 +31,23 @@ export const GEO_ATTEMPTS = [
 // percobaan (10 + 20 detik) + kelonggaran.
 export const GEO_WATCHDOG_MS = 35000;
 
+// Fix kasar: akurasi >100 m. Akurasi tidak diketahui (null) dianggap
+// kasar supaya percobaan akurasi tinggi tetap jalan.
+export const GEO_COARSE_ACCURACY_METERS = 100;
+export function fixAccuracyMeters(pos) {
+  const a = Number(pos?.coords?.accuracy);
+  return Number.isFinite(a) && a > 0 ? a : null;
+}
+export function isCoarseFix(pos) {
+  const a = fixAccuracyMeters(pos);
+  return a == null || a > GEO_COARSE_ACCURACY_METERS;
+}
+export function pickMoreAccurate(a, b) {
+  const aa = fixAccuracyMeters(a) ?? Infinity;
+  const bb = fixAccuracyMeters(b) ?? Infinity;
+  return bb < aa ? b : a;
+}
+
 // Kembalikan { pos } atau { error: "denied"|"timeout"|"unavailable"|
 // "unsupported" }. geolocation + watchdogMs bisa disuntik untuk uji
 // node. Watchdog menang -> { error: "timeout" } (bubble GPS belum
@@ -56,8 +73,18 @@ export function readPosition(geolocation, { watchdogMs = GEO_WATCHDOG_MS } = {})
     });
   const run = (async () => {
     const first = await attempt(GEO_ATTEMPTS[0]);
-    if (first.pos || first.error === "denied") return first;
-    return attempt(GEO_ATTEMPTS[1]);
+    if (first.error === "denied") return first;
+    // Akurasi (audit 12 Des 2026): fix cache kasar (>100 m, mis.
+    // triangulasi menara) dulu langsung diterima — driver ONLINE di
+    // titik yang meleset ratusan meter dan dispatch salah jarak.
+    // Fix kasar -> coba akurasi tinggi; hasil yang lebih akurat
+    // menang, gagal = fix pertama tetap dipakai (tidak lebih buruk).
+    if (first.pos && !isCoarseFix(first.pos)) return first;
+    const second = await attempt(GEO_ATTEMPTS[1]);
+    if (second.pos && first.pos) {
+      return { pos: pickMoreAccurate(first.pos, second.pos) };
+    }
+    return second.pos ? second : first.pos ? first : second;
   })();
   if (!(watchdogMs > 0)) return run;
   let timer = null;
