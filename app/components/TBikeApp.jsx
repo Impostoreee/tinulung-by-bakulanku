@@ -1235,7 +1235,6 @@ function ServiceScreen(props) {
   const tabsRef = useRef(null);
   const dragRef = useRef(null);
   const scrollRef = useRef(null);
-  const tariffRef = useRef(null);
   const chipsRef = useRef(null);
   const dimRef = useRef(null);
   const sheetTopRef = useRef(190);
@@ -1302,10 +1301,10 @@ function ServiceScreen(props) {
     const drag = dragRef.current;
     const tabs = tabsRef.current;
     const scroll = scrollRef.current;
-    const tariff = tariffRef.current;
-    if (!drag || !tabs || !scroll || !tariff) return;
+    if (!drag || !tabs || !scroll) return;
     const cs = getComputedStyle(scroll);
-    let h = drag.offsetHeight + tabs.offsetHeight + tariff.offsetHeight
+    // Catatan tarif kini anak scroll, ikut terhitung di loop.
+    let h = drag.offsetHeight + tabs.offsetHeight
       + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
     for (const child of scroll.children) {
       const ccs = getComputedStyle(child);
@@ -1327,12 +1326,22 @@ function ServiceScreen(props) {
     const fullVisible = sheetH / H;
     const half = Math.min(0.385, Math.max(0.16, fullVisible - 0.07));
     const peekFrac = Math.min(0.205, Math.max(0.10, half - 0.07));
-    // Tengah: minimal sampai dasar kartu CEPAT/HEMAT + intipan
-    // kartu kedua, walau 38,5% layar lebih pendek dari itu.
+    // Tengah: kartu CEPAT/HEMAT utuh + bagian kartu kedua
+    // (Comfort/XL) setinggi ±112px yang benar-benar terlihat di
+    // atas footer dan bisa diklik (judul/meta/harga), bukan
+    // intipan belasan px yang tertutup footer (sisa temuan uji
+    // login 18 Des 2026: klik awal XL tertutup footer). Di layar
+    // pendek ruangnya tidak cukup untuk itu + jarak ke detent
+    // penuh, jadi dibatasi sheetH-24: bagian kartu kedua yang
+    // terlihat tetap puluhan px dan bisa diklik, rincian tarif
+    // di bawahnya terpotong clip-path di tepi footer.
     const card1 = card1Ref.current;
-    const midNeeded = card1 ? card1.offsetTop + card1.offsetHeight + 34 : 0;
+    const card2 = card2Ref.current;
+    const midNeeded = card2
+      ? card2.offsetTop + Math.min(112, card2.offsetHeight)
+      : card1 ? card1.offsetTop + card1.offsetHeight + 34 : 0;
     const midVisible = Math.min(
-      Math.max(120, sheetH - 48),
+      Math.max(120, sheetH - 24),
       Math.max(half * H, midNeeded),
     );
     const peekVisible = Math.max(90, Math.min(midVisible - 70, peekFrac * H));
@@ -1348,8 +1357,17 @@ function ServiceScreen(props) {
     const sheet = sheetRef.current;
     if (!sheet) return;
     posRef.current = y;
-    sheet.style.transition = animate ? "transform .22s cubic-bezier(.22,1,.36,1)" : "none";
+    sheet.style.transition = animate
+      ? "transform .22s cubic-bezier(.22,1,.36,1), clip-path .22s cubic-bezier(.22,1,.36,1)"
+      : "none";
     sheet.style.transform = `translate3d(0, ${y}px, 0)`;
+    // Isi sheet dipotong persis di tepi atas footer: dasar sheet
+    // bergeser y px ke bawah footer, jadi y px terbawah sheet
+    // tidak pernah tampil (rincian tarif tidak bocor di bawah
+    // tombol Pesan di detent tengah/peek maupun saat seret/snap,
+    // dan area terpotong tidak menerima klik). Di detent penuh
+    // y=0, tanpa potongan, rincian digulir di dalam sheet.
+    sheet.style.clipPath = y > 0 ? `inset(0 0 ${y}px 0)` : "none";
     // Chip kembali/Ganti tipe trip/target bergerak seirama sheet
     // dari posisi tengah dan memudar menuju posisi atas; peta
     // menggelap sampai 48% (pratinjau applySheetPos).
@@ -1375,6 +1393,11 @@ function ServiceScreen(props) {
     const d = detents();
     const next = detentRef.current === "full" ? "mid" : detentRef.current === "peek" ? "mid" : "full";
     detentRef.current = next;
+    // Turun dari penuh lewat ketuk pegangan: isi kembali ke atas
+    // seperti akhir seretan, supaya detent tengah selalu
+    // menampilkan kartu dari awal (bukan rincian tarif hasil
+    // guliran di detent penuh).
+    if (next !== "full" && scrollRef.current) scrollRef.current.scrollTop = 0;
     applyPos(d[next], true);
   }
 
@@ -1577,6 +1600,18 @@ function ServiceScreen(props) {
     : "";
 
   const sheetAvail = Math.max(180, vh - footerH - sheetTop);
+  // Chip di atas sheet detent tengah, tetapi tidak boleh naik
+  // menimpa kartu alamat/banner di layar pendek (detent tengah
+  // kini lebih tinggi supaya kartu kedua terlihat bisa diklik).
+  const chipsBottom = Math.min(
+    footerH + midVisibleH + 13,
+    Math.max(footerH + 80, vh - sheetTop - 42),
+  );
+  // Ruang chip di antara banner dan sheet detent tengah tidak
+  // cukup (layar pendek T-Car): chip tengah disembunyikan dan
+  // chip kembali/target duduk di sudut atas sheet, bukan
+  // terpotong tepi sheet.
+  const chipsSqueezed = (vh - chipsBottom + 13) - (vh - footerH - midVisibleH) > 20;
   // Tinggi sheet = isi nyata, dibatasi ruang tersedia; bila isi
   // lebih tinggi dari ruang, isi digulir di dalam sheet.
   const sheetH = contentH ? Math.min(sheetAvail, Math.max(180, contentH)) : sheetAvail;
@@ -1668,8 +1703,8 @@ function ServiceScreen(props) {
       </div>
 
       <div
-        className="tbk-map-chips" ref={chipsRef}
-        style={{ bottom: footerH + midVisibleH + 13 }}
+        className={`tbk-map-chips${chipsSqueezed ? " tbk-map-chips--squeezed" : ""}`} ref={chipsRef}
+        style={{ bottom: chipsBottom }}
       >
         <button type="button" className="tbk-chip-back" onClick={onBack} aria-label={tt("tbk.back")}><Icon name="back" size={21} /></button>
         <button type="button" className="tbk-trip-chip" onClick={onTripType}>
@@ -1808,10 +1843,14 @@ function ServiceScreen(props) {
             </div>
           </div>
         )}
+          {/* Catatan tarif di DALAM guliran, sesudah rincian: bila
+              dipin di dasar sheet, di detent tengah layar pendek
+              stripnya menyembul di atas footer menutupi kartu
+              Comfort/XL sehingga kliknya tertutup (360x740). */}
+          <p className="tbk-tariff-note">
+            <Icon name="doc" size={17} /> {tt("tbk.tariffNote")}
+          </p>
         </div>
-        <p className="tbk-tariff-note" ref={tariffRef}>
-          <Icon name="doc" size={17} /> {tt("tbk.tariffNote")}
-        </p>
       </section>
 
       <footer className="tbk-footer" ref={footerRef}>

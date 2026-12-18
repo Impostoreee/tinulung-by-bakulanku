@@ -487,6 +487,11 @@ html:has(.tbk-app), body:has(.tbk-app) {
 }
 .tbk-map-chips .tbk-chip-back { position: absolute; left: 0; top: 0; }
 .tbk-map-chips .tbk-target-chip { left: auto; right: 0; color: var(--tbk-blue); }
+/* Sempit (layar pendek T-Car): chip kembali/target di atas tepi
+   sheet, chip Ganti tipe trip disembunyikan supaya tidak
+   menutupi pegangan sheet/banner. */
+.tbk-map-chips--squeezed { z-index: 11; }
+.tbk-map-chips--squeezed .tbk-trip-chip { display: none; }
 .tbk-trip-chip {
   position: absolute; left: 50%; top: 0; transform: translateX(-50%);
   background: #ffffff; border: 1.8px solid var(--tbk-sky); color: var(--tbk-blue);
@@ -1307,6 +1312,10 @@ html:has(.tbk-app), body:has(.tbk-app) {
 }
 .tbk-route-error button, .tbk-submit-error button { min-height: 44px; color: var(--tbk-ink); text-decoration: underline; }
 .tbk-tariff-note { background: var(--tbk-blue-50); }
+/* Di dalam guliran sheet (sesudah rincian tarif): melebar penuh
+   melewati padding samping guliran, bukan strip terpin di dasar
+   sheet yang menutupi kartu kedua di detent tengah. */
+.tbk-sheet-scroll > .tbk-tariff-note { margin: 2px -14px 0; }
 .tbk-fare-detail { margin-top: 12px; margin-bottom: 10px; padding: 8px 14px 10px; background: var(--tbk-blue-50); border: 1px solid var(--tbk-line); border-radius: 14px; }
 .tbk-fare-row {
   display: flex; justify-content: space-between; gap: 14px;
