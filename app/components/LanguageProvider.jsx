@@ -83,17 +83,28 @@ export function LanguageProvider({ translate = null, idDict = null, loadEn = nul
   );
 
   const t = useCallback(
-    (key) => {
-      if (translate) return translate(lang, key);
-      if (idDict) {
-        if (lang === "en" && enDict && enDict[key] !== undefined) return enDict[key];
-        if (idDict[key] !== undefined) return idDict[key];
-        return key;
+    (key, params) => {
+      let text;
+      if (translate) text = translate(lang, key);
+      else if (idDict) {
+        if (lang === "en" && enDict && enDict[key] !== undefined) text = enDict[key];
+        else if (idDict[key] !== undefined) text = idDict[key];
+        else text = key;
+      } else {
+        const dict = driverSharedDict[lang] || driverSharedDict.id;
+        if (dict && dict[key] !== undefined) text = dict[key];
+        else if (driverSharedDict.id[key] !== undefined) text = driverSharedDict.id[key];
+        else text = key;
       }
-      const dict = driverSharedDict[lang] || driverSharedDict.id;
-      if (dict && dict[key] !== undefined) return dict[key];
-      if (driverSharedDict.id[key] !== undefined) return driverSharedDict.id[key];
-      return key;
+      // Isi placeholder {min}/{name}/dst. (bug 18 Des 2026: sheet
+      // mencari driver menampilkan "{min} mnt" mentah karena t()
+      // mengabaikan argumen kedua).
+      if (params && typeof text === "string") {
+        text = text.replace(/\{(\w+)\}/g, (m, name) =>
+          params[name] !== undefined ? String(params[name]) : m,
+        );
+      }
+      return text;
     },
     [lang, translate, idDict, enDict]
   );

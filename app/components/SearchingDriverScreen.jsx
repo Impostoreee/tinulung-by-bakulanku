@@ -360,7 +360,7 @@ export default function SearchingDriverScreen({
             {order?.duration_min > 0 && (
               <div className="srch-pay-row">
                 <span>{lang === "en" ? "Trip duration" : "Durasi perjalanan"}</span>
-                <span>\u00b1{t("tbk.minutes", { min: order.duration_min })}</span>
+                <span>±{t("tbk.minutes", { min: order.duration_min })}</span>
               </div>
             )}
             {payShown && (

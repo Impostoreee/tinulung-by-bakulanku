@@ -26,6 +26,10 @@ export default function TBikeLayout({ children }) {
     <>
       <link rel="preconnect" href="https://cdn.jsdelivr.net" crossOrigin="anonymous" />
       <link rel="preconnect" href="https://api.tomtom.com" crossOrigin="anonymous" />
+      {/* MapLibre diunduh sejajar halaman, bukan baru saat peta
+          pertama dipasang (peta terasa lama, Andrea 18 Des 2026). */}
+      <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js" />
+      <link rel="preload" as="style" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
       {children}
     </>
   );

@@ -79,7 +79,7 @@ export function tomtomMapStyle() {
     // visibility kedua layer); latar tt-bg menutup area yang
     // ubinnya masih diunduh.
     layers: [
-      { id: "tt-bg", type: "background", paint: { "background-color": "#e8eef7" } },
+      { id: "tt-bg", type: "background", paint: { "background-color": "#edf1f8" } },
       { id: "tt-night", type: "raster", source: "tt-night", layout: { visibility: "none" }, paint: { "raster-fade-duration": 0 } },
       { id: "tt-day", type: "raster", source: "tt-day", paint: { "raster-fade-duration": 0 } },
     ],

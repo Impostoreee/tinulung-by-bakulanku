@@ -238,11 +238,23 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
             clickRef.current({ lat: e.lngLat.lat, lng: e.lngLat.lng });
           }
         });
-        map.on("load", () => {
-          if (cancelled) return;
+        let readyShown = false;
+        const showReady = () => {
+          if (cancelled || readyShown) return;
+          readyShown = true;
           map.resize();
           setStatus("ready");
           setMapReady(true);
+        };
+        map.on("load", showReady);
+        // Overlay "Memuat peta…" hilang begitu ubin pertama benar-
+        // benar tampil, tidak menunggu seluruh ubin selesai
+        // (foto Andrea 18 Des 2026 19:18 WIB: peta terasa lama
+        // karena overlay menutup ubin yang sudah terunduh sebagian).
+        map.on("sourcedata", (e) => {
+          if ((e.sourceId === "tt-day" || e.sourceId === "tt-night") && e.isSourceLoaded) {
+            showReady();
+          }
         });
         // Wadah berubah ukuran sesudah layout (sheet/panel): tile
         // harus memenuhi wadah, bukan tertinggal persegi tengah.
@@ -301,15 +313,22 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Tile TomTom berwarna -> abu monokrom customer (filter hanya
-  // kanvas; marker DOM di atasnya tidak ikut terfilter).
+  // Warna peta customer mengikuti contoh Andrea (18 Des 2026
+  // 19:20 WIB): terang biru-abu muda, jalan biru keabuan, sungai
+  // biru, taman hijau muda — bukan grayscale total lagi. Filter
+  // hanya kanvas; marker DOM di atasnya tidak ikut terfilter.
+  // Malam: tile night dilembutkan saturasinya saja.
   useEffect(() => {
     const map = mapRef.current;
     if (!mapReady || !map) return;
     try {
-      map.getCanvas().style.filter = monoOn ? "grayscale(1) contrast(1.03)" : "";
+      map.getCanvas().style.filter = monoOn
+        ? dark
+          ? "saturate(0.55) brightness(0.98)"
+          : "saturate(0.62) brightness(1.07) contrast(0.94) hue-rotate(-6deg)"
+        : "";
     } catch { /* kanvas sudah dilepas */ }
-  }, [monoOn, mapReady]);
+  }, [monoOn, dark, mapReady]);
 
   // Ganti tile terang/gelap tanpa membuat ulang peta.
   useEffect(() => {
