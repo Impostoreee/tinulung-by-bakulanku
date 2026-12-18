@@ -25,18 +25,39 @@ import { normalizeDeviceSignals, assertDeviceNotBlocked } from "../../../../lib/
 
 export async function POST(request) {
   const lang = await getServerLang();
-  const body = await readJson(request);
+  // Mode redirect GIS (browser dalam aplikasi: popup pilihan akun
+  // Google berputar terus dan credential tidak pernah kembali):
+  // Google POST form credential + g_csrf_token ke sini, sesi
+  // diterbitkan lalu redirect 303 ke /beranda.
+  const contentType = request.headers.get("content-type") || "";
+  const isForm = contentType.includes("application/x-www-form-urlencoded") || contentType.includes("multipart/form-data");
+  let body = {};
+  if (isForm) {
+    const form = await request.formData().catch(() => null);
+    const csrfBody = form?.get("g_csrf_token");
+    const csrfCookie = (request.headers.get("cookie") || "")
+      .split(";").map((s) => s.trim()).find((s) => s.startsWith("g_csrf_token="))?.slice("g_csrf_token=".length);
+    if (csrfCookie && csrfBody && decodeURIComponent(csrfCookie) !== String(csrfBody)) {
+      return Response.redirect(new URL("/masuk?google=failed", request.url), 303);
+    }
+    body = { id_token: form?.get("credential") || "" };
+  } else {
+    body = await readJson(request);
+  }
   if (!body.id_token) {
+    if (isForm) return Response.redirect(new URL("/masuk?google=failed", request.url), 303);
     return fail(serverErr(lang, "srv.auth.google_token_required"), 400, "INVALID_BODY");
   }
   try {
     const profile = await verifyGoogleIdToken(body.id_token);
     if (!profile) {
+      if (isForm) return Response.redirect(new URL("/masuk?google=failed", request.url), 303);
       return fail(serverErr(lang, "srv.auth.google_token_invalid"), 401, "INVALID_GOOGLE_TOKEN");
     }
     await assertDeviceNotBlocked(request, body);
     const user = await findOrCreateUserByGoogle(profile);
     if (!user) {
+      if (isForm) return Response.redirect(new URL("/masuk?google=failed", request.url), 303);
       // Bukan 500 (inspeksi #37): penautan tidak menghasilkan akun
       // pelanggan — jawab 409 yang bisa ditindaklanjuti pengguna.
       return fail(serverErr(lang, "srv.auth.google_link_failed"), 409, "GOOGLE_LINK_FAILED");
@@ -50,12 +71,17 @@ export async function POST(request) {
       ip: meta.ip,
       ...normalizeDeviceSignals(body),
     });
+    if (isForm) {
+      const res = Response.redirect(new URL("/beranda", request.url), 303);
+      return attachSessionCookies(res, tokens);
+    }
     const res = ok({
       user: publicUser(user),
       message: serverErr(lang, "srv.auth.google_signin_ok"),
     });
     return attachSessionCookies(res, tokens);
   } catch (err) {
+    if (isForm) return Response.redirect(new URL("/masuk?google=failed", request.url), 303);
     // Akun driver/merchant (inspeksi #37): arahkan ke portal
     // masing-masing dengan pesan + portal_url, tanpa menerbitkan
     // sesi pelanggan dan tanpa membuka data akun.

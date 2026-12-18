@@ -497,6 +497,11 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
         g.initialize({
           client_id: GOOGLE_CLIENT_ID,
           callback: handleGoogleCredential,
+          // Redirect penuh, bukan popup: di browser dalam aplikasi
+          // popup pilihan akun Google berputar terus dan credential
+          // tidak pernah kembali (Andrea 18 Des 2026 19:58 WIB).
+          ux_mode: "redirect",
+          login_uri: `${window.location.origin}/api/tinulung/auth/google`,
         });
         gisInitDone.current = true;
         setGisLoaded(true);
@@ -631,7 +636,12 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
         return false;
       }
       if (!gisInitDone.current) {
-        g.initialize({ client_id: GOOGLE_CLIENT_ID, callback: handleGoogleCredential });
+        g.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          callback: handleGoogleCredential,
+          ux_mode: "redirect",
+          login_uri: `${window.location.origin}/api/tinulung/auth/google`,
+        });
         gisInitDone.current = true;
         setGisLoaded(true);
       }
