@@ -572,21 +572,6 @@ a.hl-row { border-bottom: 1px solid var(--line); }
 .ao-sheet-row-sub { color: var(--muted); font-size: 0.9rem; }
 .ao-sheet-foot { display: flex; justify-content: center; margin-top: 0.75rem; }
 
-/* ---- Splash singkat /masuk (video referensi 10 Des 2026) ----
-   Layar navy gelap + logo lockup putih transparan langsung di
-   atas navy, TANPA kartu/wadah putih (temuan HP 10 Des 20:32:
-   kartu putih tampil kosong karena logo belum termuat). Logo
-   di-preload sebelum splash tampil (lihat DashboardAuth.jsx),
-   maks ~1 detik, bisa diketuk untuk lewat. */
-.ao-splash {
-  position: fixed; inset: 0; z-index: 2000;
-  background: linear-gradient(160deg, #0b1e4b, #12306e 60%, #274ba7);
-  display: flex; align-items: center; justify-content: center;
-  cursor: pointer; animation: ao-splash-in 0.25s ease;
-}
-@keyframes ao-splash-in { from { opacity: 0; } to { opacity: 1; } }
-.ao-splash-logo { width: 180px; height: auto; display: block; }
-
 /* ---- Halaman tanpa chrome aplikasi (/masuk, /daftar,
    /dashboard/masuk, /dashboard/daftar) ----
    .auth-wrap di layar kecil punya padding-bottom 5.75rem untuk

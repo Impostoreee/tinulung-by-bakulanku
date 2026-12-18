@@ -55,10 +55,10 @@ import {
 //
 // LAYAR SAMBUTAN (rebuild monokrom 18 Des 2026, pratinjau
 // pratinjau-rebuild-tinulung-customer): /masuk & /daftar membuka
-// layar sambutan dulu — splash singkat (latar putih/hitam + logo
-// gradasi abu, ~1 detik, sekali per sesi browser, bisa dilewati),
-// lalu carousel 3 slide ikon garis, tombol Masuk hitam (pill akun
-// terakhir dari cache bila ada), outline "Saya baru, daftar".
+// layar sambutan dulu (pratinjau rebuild: TANPA splash —
+// sambutan langsung tampil), carousel 3 slide ikon garis,
+// tombol Masuk hitam (pill akun terakhir dari cache bila ada),
+// outline "Saya baru, daftar" — label sama di /masuk dan /daftar.
 // tampilan, bila ada) atau "Masuk pakai nomor HP", pemisah "atau",
 // tombol "Lanjut dengan Akun Lain" ke form lama, dan logo lockup
 // di bawah. Ketuk pill akun -> sheet "Pilih akun untuk lanjut"
@@ -311,17 +311,12 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
     initialStage === "form" ? "form" : initialStage === "phone" ? "phone" : "welcome"
   );
   const [slide, setSlide] = useState(0);
-  // Splash singkat (lihat efek di bawah): tampil sejak render
-  // pertama stage sambutan supaya urutannya splash -> sambutan ->
-  // masuk seperti pratinjau aplikasi, tanpa sambutan berkedip dulu.
-  // ?form=1 / ?stage=phone (niat langsung ke form/nomor HP) tanpa splash.
-  const [splash, setSplash] = useState(true);
   // Sesi belum pasti (video Andrea 20:22 WIB): layar sambutan tamu
   // TIDAK boleh berkedip menimpa Beranda pengguna yang sudah masuk
   // hanya karena cek /auth/me + refresh lebih lambat dari timer
-  // splash 1 detik. Splash (skeleton bermerek) ditahan sampai
-  // sinkronisasi sesi selesai; sudah masuk -> langsung /beranda
-  // tanpa sambutan, tamu sungguhan -> splash ditutup lalu sambutan.
+  // Sambutan ditahan sampai sinkronisasi sesi selesai; sudah
+  // masuk -> langsung /beranda tanpa sambutan, tamu sungguhan ->
+  // sambutan langsung tampil (tanpa splash, sesuai pratinjau).
   const [sessionPending, setSessionPending] = useState(true);
   const [showAccountSheet, setShowAccountSheet] = useState(false);
   const [showLangSheet, setShowLangSheet] = useState(false);
@@ -583,7 +578,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
   useEffect(() => {
     let cancelled = false;
     // Batas tunggu: jaringan sangat lambat tidak boleh mengunci
-    // layar di splash selamanya; lewat 4 detik sambutan tampil,
+    // layar kosong selamanya; lewat 4 detik sambutan tampil,
     // dan bila sesi ternyata sah sesudah itu tetap dialihkan.
     const cap = setTimeout(() => { if (!cancelled) setSessionPending(false); }, 4000);
     (async () => {
@@ -596,7 +591,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
         && (result.user?.role === "CUSTOMER" || result.user?.role === "DRIVER")) {
         redirecting.current = true;
         router.replace("/beranda");
-        return; // splash tetap menutup sampai pindah halaman
+        return; // sambutan tetap ditahan sampai pindah halaman
       }
       clearTimeout(cap);
       setSessionPending(false);
@@ -604,52 +599,6 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
     return () => { cancelled = true; clearTimeout(cap); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // Splash singkat (rebuild monokrom): latar putih/hitam + logo
-  // gradasi abu + wordmark di tengah, maks ~1 detik,
-  // bisa dilewati dengan ketuk. Tampil di /masuk DAN /daftar (tamu
-  // yang membuka / atau /beranda dialihkan middleware ke /masuk,
-  // jadi alur tamu selalu splash -> sambutan -> masuk), sekali per
-  // sesi browser (sessionStorage) supaya tidak mengganggu tiap kali
-  // kembali. Splash sudah tampil sejak render pertama (state awal
-  // di atas); efek ini hanya menutupnya segera bila sesi ini sudah
-  // pernah melihatnya. Pengguna yang sudah masuk melihat splash
-  // sesaat selama cek sesi, lalu dialihkan ke /beranda — sama
-  // seperti membuka aplikasi.
-  function dismissSplash() {
-    setSplash(false);
-    try {
-      sessionStorage.setItem("tinulung-splash-shown", "1");
-    } catch {
-      /* abaikan — splash tampil lagi di kunjungan berikut */
-    }
-  }
-  useEffect(() => {
-    if (!splash || sessionPending) return;
-    // Niat langsung ke form/nomor HP (?form=1): tanpa splash,
-    // tapi tetap menunggu sesi pasti di atas supaya pengguna
-    // masuk tidak melihat form tamu berkedip.
-    if (initialStage === "form" || initialStage === "phone") {
-      setSplash(false);
-      return;
-    }
-    let shown = false;
-    try {
-      shown = sessionStorage.getItem("tinulung-splash-shown") === "1";
-    } catch {
-      /* abaikan */
-    }
-    if (shown) setSplash(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionPending]);
-  // Timer penutup splash mulai dihitung hanya sesudah sesi pasti
-  // tamu — bukan sejak mount (akar kilasan sambutan 20:22 WIB).
-  useEffect(() => {
-    if (!splash || sessionPending) return undefined;
-    const t = setTimeout(() => dismissSplash(), 1000);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [splash, sessionPending]);
 
   // Carousel sambutan jalan otomatis tiap 4,2 detik (pratinjau;
   // berhenti saat pindah stage); geser/dots mengubah slide manual.
@@ -906,7 +855,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
   // halaman saat itu). Di /masuk cukup buka form di tempat; di
   // /daftar (dan /dashboard/daftar) pindah ke /masuk?form=1 — pindah
   // halaman me-remount komponen sehingga initialStage="form" dipakai
-  // dan form login langsung tampil (tanpa splash).
+  // dan form login langsung tampil.
   function openForm() {
     say("");
     if (isLogin) {
@@ -916,17 +865,24 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
     router.push("/masuk?form=1");
   }
 
-  // Tombol outline sambutan (pratinjau: "Saya baru, daftar" di
-  // /masuk; cerminnya "Sudah punya akun, masuk" di /daftar):
-  // langsung ke layar nomor HP mode seberang (?stage=phone), bukan
-  // kembali ke sambutan mode seberang. Rute dashboard lama belum
+  // Tombol sambutan SELALU sama seperti pratinjau di /masuk
+  // maupun /daftar: utama "Masuk", outline "Saya baru, daftar"
+  // (label tidak berganti mengikuti mode halaman/slide).
+  // "Masuk" -> layar nomor HP mode masuk; "Saya baru, daftar"
+  // -> layar nomor HP mode daftar. Rute dashboard lama belum
   // mengenal ?stage=phone, jadi dari sana jatuh ke form mode
-  // seberang (?form=1) yang sudah bekerja.
-  function openSwitchMode() {
+  // tujuan (?form=1) yang sudah bekerja.
+  function openWelcomeLogin() {
     say("");
-    const target = isLogin ? "daftar" : "masuk";
-    if (authBase === "") router.push(`/${target}?stage=phone`);
-    else router.push(`${authBase}/${target}?form=1`);
+    if (isLogin) { onAccountPill(); return; }
+    if (authBase === "") router.push("/masuk?stage=phone");
+    else router.push(`${authBase}/masuk?form=1`);
+  }
+  function openWelcomeRegister() {
+    say("");
+    if (!isLogin) { openPhone(""); return; }
+    if (authBase === "") router.push("/daftar?stage=phone");
+    else router.push(`${authBase}/daftar?form=1`);
   }
 
   // Buka layar "Masukkan nomor HP", opsional dengan nomor yang
@@ -1059,22 +1015,6 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
 
   return (
     <div className="auth-wrap">
-      {splash && (
-        <div
-          className="ao-splash"
-          onClick={() => { if (!sessionPending) dismissSplash(); }}
-          role="button"
-          aria-label={t("auth.splash.continue")}
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") dismissSplash();
-          }}
-        >
-          <span className="ao-splash-logo">
-            <MonoLogo mark={84} priority />
-          </span>
-        </div>
-      )}
       {!sessionPending && stage === "welcome" && (
         <div className="ao-wrap rb-welcome">
           <div className="ao-top rb-welcome-top">
@@ -1105,7 +1045,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
               ))}
             </div>
           </div>
-          <button type="button" className="ao-account" onClick={onAccountPill}>
+          <button type="button" className="ao-account" onClick={openWelcomeLogin}>
             {lastAccount?.hp ? (
               <>
                 <span className="ao-avatar" aria-hidden="true">
@@ -1119,7 +1059,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
             ) : (
               <>
                 <span className="ao-account-text rb-account-plain">
-                  <span className="ao-account-name">{t(isLogin ? "auth.form.submitLogin" : "auth.form.submitSignup")}</span>
+                  <span className="ao-account-name">{t("auth.form.submitLogin")}</span>
                 </span>
               </>
             )}
@@ -1127,8 +1067,8 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
               <ServiceIcon name="chevron" size={24} className="ao-account-chev" />
             )}
           </button>
-          <button type="button" className="btn btn-ghost ao-other" onClick={openSwitchMode}>
-            {t(isLogin ? "auth.welcome.newHere" : "auth.welcome.haveAccount")}
+          <button type="button" className="btn btn-ghost ao-other" onClick={openWelcomeRegister}>
+            {t("auth.welcome.newHere")}
           </button>
           <p className="ao-consent">
             {t("auth.welcome.consentBefore")}{" "}

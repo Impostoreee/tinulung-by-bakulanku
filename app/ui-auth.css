@@ -202,32 +202,11 @@ html[data-theme="dark"] .auth-wrap .auth-msg-error {
    batal reset & OTP): pill ghost ringkas, bukan CTA 56px. */
 .auth-wrap .auth-card p .btn-ghost { min-height: 44px; padding: .45rem 1.1rem; font-size: .875rem; }
 
-/* ---------- Kelompok A (11 Des 2026): Splash + Sambutan +
+/* ---------- Kelompok A (11 Des 2026): Sambutan +
    Masuk/Daftar disamakan 100% ke pratinjau aplikasi ----------
-   Urutan alur tamu: splash -> sambutan -> masuk. Override
+   Urutan alur tamu: sambutan -> masuk (tanpa splash). Override
    ter-scope .auth-wrap di atas fondasi di atas + features.css;
    alur auth/OTP/Google/reset tidak diubah. */
-
-/* Splash: gradasi biru Tinulung persis #274BA7 -> #1B9BFF
-   (menggantikan navy gelap lama di features.css), logo lockup
-   putih (infinity + titik cyan + wordmark) di tengah layar. */
-.auth-wrap .ao-splash {
-  background: var(--bg);
-  padding: max(1.5rem, env(safe-area-inset-top)) 1.5rem
-    max(1.5rem, env(safe-area-inset-bottom));
-}
-.auth-wrap .ao-splash-logo {
-  width: min(200px, 58vw);
-  animation: ao-splash-logo-in .45s ease both;
-}
-@keyframes ao-splash-logo-in {
-  from { opacity: 0; transform: scale(.94); }
-  to { opacity: 1; transform: scale(1); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .auth-wrap .ao-splash, .auth-wrap .ao-splash-logo { animation: none; }
-  .auth-wrap .ao-dot { transition: none; }
-}
 
 /* Sambutan: kolom setinggi layar (padding .content 1.5rem atas +
    1.5rem bawah mode bare), chip bahasa kanan atas, carousel,
@@ -288,7 +267,7 @@ html[data-theme="dark"] .auth-wrap .auth-msg-error {
 }
 
 /* ---------- Kelompok B (11 Des 2026 18:23 WIB): pengetatan
-   kemiripan splash/sambutan/masuk/daftar ke pratinjau aplikasi.
+   kemiripan sambutan/masuk/daftar ke pratinjau aplikasi.
    Font dasar diganti kelompok lain ke tumpukan SF Pro; di sini
    TIDAK ada font-family yang dipaksa — hanya bobot, letter-
    spacing, dan line-height ala SF Pro (judul 700-800 ls
@@ -303,9 +282,6 @@ html[data-theme="dark"] .auth-wrap .auth-msg-error {
 .auth-wrap { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 .auth-wrap :is(.ao-lang, .ao-dot, .ao-back, .ao-form-back, .ao-help) { font: inherit; }
 
-/* Splash: gradasi + logo tengah sudah sesuai; logo sedikit
-   diperkecil agar proporsinya seperti pratinjau. */
-.auth-wrap .ao-splash-logo { width: min(184px, 54vw); }
 
 /* Sambutan */
 .auth-wrap .ao-lang {
@@ -444,10 +420,6 @@ html[data-theme="dark"] .auth-wrap .auth-card { border-color: var(--ui-hairline)
 html[data-theme="dark"] .rb-logo-light { display: none; }
 html[data-theme="dark"] .rb-logo-dark { display: block; }
 .rb-muted { color: var(--muted); }
-
-/* Splash: latar tema + logo tengah (bukan gradasi). */
-.rb-customer .ao-splash { background: var(--bg); color: var(--ink); }
-.rb-customer .ao-splash-logo { width: auto; }
 
 /* Sambutan pratinjau: logo kiri atas + chip bahasa, carousel
    ikon lingkaran chip, judul 27px, dots pill, Masuk hitam,

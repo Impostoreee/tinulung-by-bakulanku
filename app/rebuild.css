@@ -52,9 +52,8 @@ html[data-theme="dark"] .rb-customer {
   --rb-cta: #ffffff;
   --rb-on-cta: #111111;
 }
-html[data-theme="dark"] body:has(.rb-customer) { background: #0a0a0a; }
-body:has(.rb-customer) { background: #ffffff; }
-html[data-theme="dark"] body:has(.rb-customer) { background: #0a0a0a; }
+body:has(.rb-customer) { background: #ffffff; color: #111111; }
+html[data-theme="dark"] body:has(.rb-customer) { background: #0a0a0a; color: #ffffff; }
 
 /* Tautan & teks gradasi jadi tinta polos */
 .rb-customer a { color: var(--ink); }
@@ -129,6 +128,9 @@ html[data-theme="dark"] body:has(.rb-customer) { background: #0a0a0a; }
 
 /* Drawer mobile monokrom */
 .rb-customer .drawer { background: var(--bg); color: var(--ink); box-shadow: none; border-right: 1px solid var(--line); }
+.rb-customer .drawer-label, .rb-customer .drawer .side-note { color: var(--faint); }
+.rb-customer .drawer a { color: var(--muted); }
+.rb-customer .drawer a.active { background: var(--rb-cta); color: var(--rb-on-cta); }
 .rb-customer .drawer-overlay { background: rgba(0, 0, 0, 0.45); }
 
 /* Menu bawah FLAT (pratinjau): bar penuh menempel bawah, garis atas
