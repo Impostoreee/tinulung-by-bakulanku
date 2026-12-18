@@ -226,7 +226,10 @@ export default function DashboardKeamanan() {
   // dimuat sekali, init diulang sampai `accounts.id` siap, tombol GIS
   // di-render ke wadah di seksi "Akun terhubung"; bila tetap tidak
   // ter-render, tampil tombol fallback yang memanggil prompt().
+  const securityKnown = Boolean(security) || securityError;
+  const googleLinked = Boolean(security?.google_linked);
   useEffect(() => {
+    if (!securityKnown || googleLinked) return undefined;
     let cancelled = false;
     let timer = null;
     function initGis() {
@@ -278,7 +281,7 @@ export default function DashboardKeamanan() {
       if (timer) clearInterval(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [securityKnown, googleLinked]);
 
   // Fallback / tombol di kartu skor: buka pemilih akun Google (One Tap
   // prompt) dengan callback yang sama seperti tombol GIS.
@@ -679,7 +682,9 @@ export default function DashboardKeamanan() {
           <span className="ui-row-main">
             <span className="ui-row-title">Google</span>
           </span>
-          {security?.google_linked ? (
+          {!securityKnown ? (
+            <span className="ui-chip up-status" aria-busy="true">{t("dash.security.checking")}</span>
+          ) : googleLinked ? (
             <span className="ui-chip up-status up-status--ok">{t("dash.security.google.connected")}</span>
           ) : (
             <span className="ui-chip up-status">{t("dash.security.google.notConnected")}</span>
@@ -687,11 +692,13 @@ export default function DashboardKeamanan() {
         </div>
         <div className="up-account">
           <p className="up-inline-text">
-            {security?.google_linked
-              ? t("dash.security.google.connectedText").replace("{email}", email)
-              : t("dash.security.google.text")}
+            {!securityKnown
+              ? t("dash.security.loading")
+              : googleLinked
+                ? t("dash.security.google.connectedText").replace("{email}", email)
+                : t("dash.security.google.text")}
           </p>
-          {!security?.google_linked && (
+          {securityKnown && !googleLinked && (
             <>
               <div ref={googleBtn} className="sec-google-btn" />
               {!googleReady && !googleFailed && (
@@ -716,15 +723,17 @@ export default function DashboardKeamanan() {
           </span>
           <span className="ui-row-main">
             <span className="ui-row-title">{t("dash.security.phone.label")}</span>
-            <span className="ui-row-sub">{phone ? phone : t("dash.security.phone.none")}</span>
+            <span className="ui-row-sub">{phone ? phone : securityKnown ? t("dash.security.phone.none") : t("dash.security.checking")}</span>
           </span>
           {phone ? (
             <span className="ui-chip up-status up-status--ok">{t("dash.security.phone.registered")}</span>
+          ) : !securityKnown ? (
+            <span className="ui-chip up-status" aria-busy="true">{t("dash.security.checking")}</span>
           ) : (
             <span className="ui-chip up-status">{t("dash.security.phone.notRegistered")}</span>
           )}
         </div>
-        {!phone && (
+        {securityKnown && !phone && (
           <div className="up-account">
             <Link href="/dashboard/profil?edit=1" className="up-ghost">
               {t("dash.security.phone.add")}

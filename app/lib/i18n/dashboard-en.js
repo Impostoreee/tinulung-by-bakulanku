@@ -261,6 +261,7 @@ export const dashboardEn = {
   "dash.security.back": "Profile",
   "dash.security.scoreError": "Security score couldn't be loaded.",
   "dash.security.scoreLoading": "Loading security score…",
+  "dash.security.checking": "Checking…",
   "dash.security.scoreAria": "Security score {pct} percent",
   "dash.security.score.max": "Your account is as secure as it can be.",
   "dash.security.score.one": "One more step to maximum account security!",

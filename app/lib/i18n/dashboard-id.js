@@ -261,6 +261,7 @@ export const dashboardId = {
   "dash.security.back": "Profil",
   "dash.security.scoreError": "Skor keamanan belum bisa dimuat.",
   "dash.security.scoreLoading": "Memuat skor keamanan…",
+  "dash.security.checking": "Memeriksa…",
   "dash.security.scoreAria": "Skor keamanan {pct} persen",
   "dash.security.score.max": "Akunmu sudah aman maksimal.",
   "dash.security.score.one": "Satu langkah lagi untuk akun aman maksimal!",

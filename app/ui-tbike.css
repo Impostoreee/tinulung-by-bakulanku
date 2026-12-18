@@ -86,7 +86,7 @@ html:has(.tbk-app), body:has(.tbk-app) {
   padding: 13px 18px; border-radius: 16px; max-width: 86%; text-align: center;
   pointer-events: none; box-shadow: 0 14px 34px rgba(0, 0, 0, .3);
 }
-.tbk-toast--service { bottom: calc(150px + env(safe-area-inset-bottom)); }
+.tbk-toast--service { bottom: var(--tbk-toast-bottom, calc(150px + env(safe-area-inset-bottom))); }
 .tbk-scrim {
   position: fixed; top: 0; left: 0; right: 0; height: var(--tbk-vh, 100dvh); z-index: 100;
   background: rgba(19, 19, 19, .55);
@@ -504,6 +504,13 @@ html:has(.tbk-app), body:has(.tbk-app) {
   backface-visibility: hidden; -webkit-backface-visibility: hidden;
 }
 .tbk-services-sheet * { touch-action: none; }
+/* Seret sheet (sentuh maupun mouse di desktop) tidak boleh
+   menyeleksi teks — sorotan biru browser saat menyeret adalah
+   temuan uji login 18 Des 2026. */
+.tbk-services-sheet, .tbk-services-sheet * {
+  -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;
+}
 .tbk-drag-zone { padding: 9px 0 0; cursor: grab; touch-action: none; flex: none; }
 .tbk-tabs {
   display: flex; justify-content: center; gap: 36px;
@@ -526,6 +533,11 @@ html:has(.tbk-app), body:has(.tbk-app) {
   overscroll-behavior: none;
 }
 .tbk-sheet-scroll::-webkit-scrollbar { display: none; }
+/* Anak scroll TIDAK boleh menyusut: rincian tarif yang flex-shrink
+   membuat isinya tumpah melewati dasar sheet sampai di bawah
+   tombol Pesan (temuan uji login 18 Des 2026, T-Car XL). Isi yang
+   lebih tinggi dari ruang digulir di dalam sheet. */
+.tbk-sheet-scroll > * { flex: none; }
 .tbk-route-error {
   background: #f5f5f5; color: #363636; border-radius: 14px;
   padding: 12px 14px; margin-bottom: 12px; font-size: 13.5px;
@@ -1134,7 +1146,11 @@ html:has(.tbk-app), body:has(.tbk-app) {
 .tbk-order-points { display: block; font-size: 12px; font-weight: 600; opacity: .75; }
 .tbk-handle { background: #d9d9d9; }
 .tbk-dark .tbk-handle { background: #333333; }
-.tbk-toast { background: var(--tbk-cta); color: var(--tbk-on-cta); box-shadow: none; border-radius: 999px; }
+.tbk-toast {
+  background: var(--tbk-cta); color: var(--tbk-on-cta); box-shadow: none;
+  border-radius: 16px; width: max-content; max-width: min(86vw, 420px); font-size: 14px;
+  padding: 11px 16px; z-index: 140;
+}
 .tbk-scrim { background: rgba(0, 0, 0, .45); }
 .tbk-sheet, .tbk-tt-sheet, .tbk-services-sheet, .tbk-setpickup-sheet {
   border-radius: 24px 24px 0 0; box-shadow: none;
@@ -1291,7 +1307,7 @@ html:has(.tbk-app), body:has(.tbk-app) {
 }
 .tbk-route-error button, .tbk-submit-error button { min-height: 44px; color: var(--tbk-ink); text-decoration: underline; }
 .tbk-tariff-note { background: var(--tbk-blue-50); }
-.tbk-fare-detail { margin-top: 12px; padding: 8px 14px 10px; background: var(--tbk-blue-50); border: 1px solid var(--tbk-line); border-radius: 14px; }
+.tbk-fare-detail { margin-top: 12px; margin-bottom: 10px; padding: 8px 14px 10px; background: var(--tbk-blue-50); border: 1px solid var(--tbk-line); border-radius: 14px; }
 .tbk-fare-row {
   display: flex; justify-content: space-between; gap: 14px;
   padding: 6px 0; font-size: 13.5px; color: var(--tbk-muted);

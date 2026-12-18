@@ -120,6 +120,15 @@ html[data-theme="dark"] body:has(.rb-customer) { background: #0a0a0a; color: #ff
   padding: 0.3rem 0.5rem calc(0.3rem + env(safe-area-inset-bottom));
 }
 .rb-customer .bottomnav a { color: var(--faint); border-radius: 12px; }
+/* Jarak ikon-label-garis aktif yang lega (temuan uji login
+   18 Des 2026: ikon+garis tab aktif menempel label Bayar/Chat —
+   gap lama hanya ~1,6px). */
+.rb-customer .bottomnav a {
+  gap: 0.3rem; padding: 0.45rem 0 0.4rem; min-height: 56px;
+}
+.rb-customer .bottomnav .bn-icon { line-height: 1; }
+.rb-customer .bottomnav .bn-label { line-height: 1.25; }
+.rb-customer .bottomnav .bn-dot { margin-top: 0.1rem; }
 .rb-customer .bottomnav a:hover { color: var(--ink); }
 .rb-customer .bottomnav a.active { background: transparent; color: var(--ink); font-weight: 700; }
 .rb-customer .bottomnav a.bn-pay { background: transparent; color: var(--faint); }

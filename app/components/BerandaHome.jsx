@@ -361,8 +361,26 @@ export default function BerandaHome() {
   const [activeOrder, setActiveOrder] = useState(null);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   useEffect(() => {
-    if (!getSession()) return;
     let cancelled = false;
+    // Cache sesi bisa kosong sesaat padahal cookie sah (kunjungan
+    // ulang): tunggu sinkronisasi sesi dulu, jangan menyerah di
+    // mount — dulu efek ini langsung return dan skeleton Akses
+    // Cepat tidak pernah selesai (temuan uji login 18 Des 2026).
+    // Kedua sumber juga wajib menandai "selesai" walau gagal,
+    // supaya keadaan kosong jujur tampil, bukan skeleton abadi.
+    (async () => {
+      if (!getSession()) {
+        await syncSessionFromServer().catch(() => null);
+        if (cancelled) return;
+        if (!getSession()) {
+          setPlacesLoaded(true);
+          setHistoryLoaded(true);
+          return;
+        }
+      }
+      loadQuick();
+    })();
+    function loadQuick() {
     fetchSavedPlaces().then((r) => {
       if (cancelled) return;
       setPlacesLoaded(true);
@@ -375,7 +393,7 @@ export default function BerandaHome() {
             .filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng))
         );
       }
-    });
+    }).catch(() => { if (!cancelled) setPlacesLoaded(true); });
     // Tujuan terakhir dari riwayat order asli (endpoint + field
     // yang sama seperti Aktivitas: GET /rides/history,
     // destination_address/destination_lat/destination_lng).
@@ -413,7 +431,8 @@ export default function BerandaHome() {
         dests.push({ label, lat, lng });
       }
       setRecentDests(dests);
-    });
+    }).catch(() => { if (!cancelled) setHistoryLoaded(true); });
+    }
     return () => {
       cancelled = true;
     };

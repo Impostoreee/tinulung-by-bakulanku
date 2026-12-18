@@ -2,7 +2,7 @@ import Calculator from "../components/Calculator";
 import { PastelServiceIcon } from "../components/ServiceIcon";
 
 import { SERVICES_PUBLIC, rupiah } from "../lib/services-public";
-import { exampleFareTotals } from "../lib/tinulung-fare";
+import { exampleFareTotalsMulti } from "../lib/tinulung-fare";
 
 import { getServerLang } from "../lib/i18n/server";
 import { t } from "../lib/i18n/index";
@@ -27,10 +27,9 @@ const SERVICE_TONE = {
 export const metadata = { title: "Kalkulator Tarif — Tinulung" };
 export default async function KalkulatorTarif() {
   const lang = await getServerLang();
-  const [totals5, totals10] = await Promise.all([
-    exampleFareTotals(SERVICES.map((s) => s.id), 5),
-    exampleFareTotals(SERVICES.map((s) => s.id), 10),
-  ]);
+  const [totals5, totals10] = await exampleFareTotalsMulti(
+    SERVICES.map((s) => s.id), [5, 10],
+  );
   return (
     <div className="wz-page">
       <PublicPageHead title={t(lang, "home.calcTitle")} />

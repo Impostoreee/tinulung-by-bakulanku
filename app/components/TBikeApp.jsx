@@ -838,7 +838,17 @@ function HomeScreen({ tt, lang, dark, firstName, greetKey, pickup, recentPlaces,
   // di kartu yang sama (hasil TomTom asli, bukan pindah layar).
   useEffect(() => {
     const q = query.trim();
-    if (q.length < 3) { setResults([]); setSearching(false); setSearched(false); return undefined; }
+    if (q.length < 3) {
+      seqRef.current += 1; // batalkan hasil pencarian yang masih terbang
+      setResults([]); setSearching(false); setSearched(false);
+      return undefined;
+    }
+    // Satu keadaan pada satu waktu (temuan uji login 18 Des 2026):
+    // hasil/status "tidak ditemukan" kueri lama dibersihkan begitu
+    // ketikan baru mulai dicari, jadi "Mencari alamat…" tidak pernah
+    // tampil bersamaan dengan "Alamat tidak ditemukan".
+    setResults([]);
+    setSearched(false);
     setSearching(true);
     const seq = ++seqRef.current;
     const ctrl = new AbortController();
@@ -981,10 +991,10 @@ function HomeScreen({ tt, lang, dark, firstName, greetKey, pickup, recentPlaces,
             { address: r.label, label: r.short || r.label, lat: r.lat, lng: r.lon },
             `r-${r.lat}-${r.lon}-${i}`, onPickPlace,
           ))}
-          {results.length === 0 && !searched && shownRecent.length === 0 && (
+          {!searching && results.length === 0 && !searched && shownRecent.length === 0 && (
             <p className="tbk-no-result">{q ? tt("tbk.noResults") : tt("tbk.recentEmpty")}</p>
           )}
-          {results.length === 0 && !searched
+          {!searching && results.length === 0 && !searched
             && shownRecent.slice(0, 5).map((p, i) => histRow(p, `h-${p.address}-${i}`, onPickRecent))}
         </section>
       </main>
@@ -1002,7 +1012,17 @@ function SearchScreen({ tt, mode, pickup, recentPlaces, savedPlaces, onBack, onS
 
   useEffect(() => {
     const q = query.trim();
-    if (q.length < 3) { setResults([]); setSearching(false); setSearched(false); return undefined; }
+    if (q.length < 3) {
+      seqRef.current += 1; // batalkan hasil pencarian yang masih terbang
+      setResults([]); setSearching(false); setSearched(false);
+      return undefined;
+    }
+    // Satu keadaan pada satu waktu (temuan uji login 18 Des 2026):
+    // hasil/status "tidak ditemukan" kueri lama dibersihkan begitu
+    // ketikan baru mulai dicari, jadi "Mencari alamat…" tidak pernah
+    // tampil bersamaan dengan "Alamat tidak ditemukan".
+    setResults([]);
+    setSearched(false);
     setSearching(true);
     const seq = ++seqRef.current;
     const ctrl = new AbortController();
@@ -1236,6 +1256,7 @@ function ServiceScreen(props) {
     };
   }, []);
   const footerRef = useRef(null);
+  const footerHRef = useRef(142);
   const gestureRef = useRef(null);
   const posRef = useRef(null); // translateY saat ini
   const detentRef = useRef("mid");
@@ -1264,7 +1285,7 @@ function ServiceScreen(props) {
   useEffect(() => {
     const el = footerRef.current;
     if (!el) return undefined;
-    const measure = () => setFooterH(el.offsetHeight);
+    const measure = () => { footerHRef.current = el.offsetHeight; setFooterH(el.offsetHeight); };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
@@ -1342,6 +1363,12 @@ function ServiceScreen(props) {
       chips.style.pointerEvents = t > 0.4 ? "none" : "auto";
     }
     if (dimRef.current) dimRef.current.style.opacity = String(t * 0.48);
+    // Toast duduk tepat di atas tepi sheet yang tampil (bukan
+    // menimpa tepi/isi sheet) di detent mana pun.
+    document.documentElement.style.setProperty(
+      "--tbk-toast-bottom",
+      `${footerHRef.current + Math.max(0, sheet.offsetHeight - y) + 12}px`,
+    );
   }, [detents]);
 
   function toggleSheet() {
@@ -1364,18 +1391,38 @@ function ServiceScreen(props) {
     applyPos(d[detentRef.current] ?? d.mid, false);
   }, [detents, sheetTop, tab, tabSkeleton, applyPos, contentH]);
 
+  // Varian kedua (T-Bike Comfort / T-Car XL) terpilih -> sheet naik
+  // penuh supaya kartunya tidak terpotong footer di posisi tengah
+  // (temuan uji login 18 Des 2026: kartu XL terpotong + rincian
+  // tarif di bawah tombol Pesan). Seretan manual sesudahnya tetap
+  // bebas; efek ini hanya jalan saat pilihan berubah.
+  const secondId = second?.id;
+  useEffect(() => {
+    if (!secondId || selectedService !== secondId) return;
+    if (gestureRef.current?.active || detentRef.current === "full") return;
+    detentRef.current = "full";
+    applyPos(detents().full, true);
+  }, [selectedService, secondId, detents, applyPos]);
+
+  useEffect(() => () => {
+    document.documentElement.style.removeProperty("--tbk-toast-bottom");
+  }, []);
+
   useEffect(() => {
     const sheet = sheetRef.current;
     if (!sheet) return undefined;
 
     function onStart(e) {
       const touch = e.touches[0];
+      const sc = scrollRef.current;
       gestureRef.current = {
-        active: true, axis: null,
+        active: true, axis: null, mode: null,
         startX: touch.clientX, startY: touch.clientY,
         startPos: posRef.current ?? detents().mid,
         lastY: touch.clientY, lastT: performance.now(), velocity: 0,
         moved: false, detents: detents(),
+        scrollTop0: sc ? sc.scrollTop : 0,
+        scrollMax: sc ? Math.max(0, sc.scrollHeight - sc.clientHeight) : 0,
       };
     }
     function onMove(e) {
@@ -1392,6 +1439,33 @@ function ServiceScreen(props) {
       g.moved = true;
       if (g.axis === "y") {
         e.preventDefault();
+        // Di detent penuh isi sheet bisa lebih tinggi dari ruangnya
+        // (kartu XL/Comfort + rincian tarif): seretan ke atas
+        // menggulir isi, seretan ke bawah menggulir balik dulu
+        // sebelum sheet ikut turun — rincian tarif selalu terjangkau
+        // di dalam sheet, tidak tertutup footer.
+        if (!g.mode) {
+          const atFull = g.startPos <= (g.detents?.full ?? 0) + 1;
+          g.mode = atFull && ((dy < 0 && g.scrollTop0 < g.scrollMax)
+            || (dy > 0 && g.scrollTop0 > 0)) ? "scroll" : "sheet";
+        }
+        if (g.mode === "scroll") {
+          const sc = scrollRef.current;
+          if (sc) sc.scrollTop = Math.min(g.scrollMax, Math.max(0, g.scrollTop0 - dy));
+          // Isi sudah mentok atas dan jari masih turun: sisa
+          // seretan menggerakkan sheet dalam gerakan yang sama.
+          const excess = dy - g.scrollTop0;
+          if (excess > 0) {
+            const d = g.detents || detents();
+            g.sheetMoved = true;
+            const now = performance.now();
+            if (now > g.lastT) g.velocity = (touch.clientY - g.lastY) / (now - g.lastT);
+            applyPos(Math.min(d.peek, Math.max(d.full, excess)), false);
+          }
+          g.lastY = touch.clientY;
+          g.lastT = performance.now();
+          return;
+        }
         const d = g.detents || detents();
         const y = Math.min(d.peek, Math.max(d.full, g.startPos + dy)); // batas keras, tanpa karet
         const now = performance.now();
@@ -1425,6 +1499,7 @@ function ServiceScreen(props) {
         return;
       }
       if (g.axis !== "y") return;
+      if (g.mode === "scroll" && !g.sheetMoved) { detentRef.current = "full"; return; }
       const d = g.detents || detents();
       const y = posRef.current ?? d.mid;
       const order = ["full", "mid", "peek"];
@@ -1443,6 +1518,9 @@ function ServiceScreen(props) {
         target = nearest(y);
       }
       detentRef.current = target;
+      // Turun dari penuh: isi kembali ke atas supaya posisi tengah/
+      // peek selalu menampilkan tab + kartu pertama seperti semula.
+      if (target !== "full" && scrollRef.current) scrollRef.current.scrollTop = 0;
       applyPos(d[target], true);
     }
 

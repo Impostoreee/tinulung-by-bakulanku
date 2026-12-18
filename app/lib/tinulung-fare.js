@@ -589,25 +589,42 @@ export function publicTariffView(row, exampleKm = 5) {
 // tanpa baris DB memakai fallback, baris nonaktif -> null, layanan
 // turunan (Hemat) lewat calculateFare. Mengembalikan Map
 // service_key -> total termasuk APP_FEE | null.
-export async function exampleFareTotals(serviceIds, distanceKm) {
-  const rows = await listTariffs();
+function exampleTotalsFromRows(rows, serviceIds, distanceKm) {
   const byKey = new Map(rows.map((r) => [r.service_key, r]));
+  const baseTotal = (id) => {
+    const row = byKey.get(id) ?? FALLBACK_TARIFFS[id] ?? null;
+    if (!row || row.is_active === false) return null;
+    const minimum = Number(row.minimum_fare ?? row.base_fare);
+    return Math.max(tieredTotal(row, distanceKm), minimum);
+  };
   const out = new Map();
   for (const id of serviceIds) {
-    if (DERIVED_TARIFFS[id]) {
-      const fare = await calculateFare(id, distanceKm);
-      out.set(id, fare ? fare.total + APP_FEE : null);
+    const derived = DERIVED_TARIFFS[id];
+    if (derived) {
+      // Sama persis calculateFare turunan: 90% total Cepat termasuk
+      // minimumnya — dihitung dari baris yang sama, tanpa query DB
+      // tambahan per layanan (klik Kalkulator terasa lambat).
+      const base = baseTotal(derived.of);
+      out.set(id, base == null ? null : Math.round(base * derived.factor) + APP_FEE);
       continue;
     }
-    const row = byKey.get(id) ?? FALLBACK_TARIFFS[id] ?? null;
-    if (!row || row.is_active === false) {
-      out.set(id, null);
-      continue;
-    }
-    const minimum = Number(row.minimum_fare ?? row.base_fare);
-    out.set(id, Math.max(tieredTotal(row, distanceKm), minimum) + APP_FEE);
+    const total = baseTotal(id);
+    out.set(id, total == null ? null : total + APP_FEE);
   }
   return out;
+}
+
+export async function exampleFareTotals(serviceIds, distanceKm) {
+  const rows = await listTariffs();
+  return exampleTotalsFromRows(rows, serviceIds, distanceKm);
+}
+
+// Beberapa jarak sekaligus dengan SATU query tarif (halaman
+// Kalkulator 5+10 km): dulu dua panggilan exampleFareTotals
+// menembak DB dua kali dan klik terasa tidak merespons.
+export async function exampleFareTotalsMulti(serviceIds, distancesKm) {
+  const rows = await listTariffs();
+  return distancesKm.map((km) => exampleTotalsFromRows(rows, serviceIds, km));
 }
 
 // Gabung update tarif admin (temuan audit 7): field yang dikirim
