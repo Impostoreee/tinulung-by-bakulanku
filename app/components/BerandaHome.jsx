@@ -627,14 +627,10 @@ export default function BerandaHome() {
               <ServiceIcon name="chevron" size={14} />
             </button>
           </div>
-          {/* Lonceng membuka sheet notifikasi khusus (promo/
-              sistem/keamanan), BUKAN Aktivitas (Andrea 18 Des
-              2026 18:22 WIB). Aktivitas tetap dari menu bawah. */}
-          <NotificationBell
-            lang={lang}
-            activeOrder={activeOrder}
-            hasSavedPlaces={placesLoaded ? savedPlaces.length > 0 : null}
-          />
+          {/* Lonceng membuka panel dropdown notifikasi dari ikon
+              (Transaksi/Promo/Info), BUKAN Aktivitas (Andrea 18
+              Des 2026 18:51 WIB). Aktivitas tetap dari menu bawah. */}
+          <NotificationBell lang={lang} />
         </div>
 
         {/* 2. Search pill berfungsi (AddressInput yang ada). */}

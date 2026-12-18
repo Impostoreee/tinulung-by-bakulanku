@@ -36,6 +36,8 @@ const NAV = [
   { href: "/admin/sos", icon: "shield", key: "adm.nav.sos" },
   // Daftar blokir anti fake-order (migrasi 044): label lokal id/en.
   { href: "/admin/blocklist", icon: "shield", label: { id: "Daftar Blokir", en: "Blocklist" } },
+  // Pengumuman notifikasi customer Promo/Info (migrasi 053).
+  { href: "/admin/notifications", icon: "bell", label: { id: "Notifikasi", en: "Notifications" } },
 ];
 
 const PORTAL = [
