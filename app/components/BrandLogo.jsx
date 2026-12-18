@@ -1,18 +1,18 @@
 import Image from "next/image";
 
-// Logo header Tinulung — rebuild monokrom (Andrea 18 Des 2026):
-// wordmark hitam hasil recolor file asli (bentuk infinity+bintang
-// dan proporsi persis, tanpa titik biru). variant "dark" memakai
-// wordmark putih untuk latar gelap (sidebar/drawer monokrom).
+// Logo customer Tinulung — rebuild monokrom (Andrea 18 Des 2026
+// 16:51 WIB): HANYA mark infinity+bintang gradasi abu file asli,
+// wordmark "Tinulung. by Bakulanku" dihapus. variant "dark"
+// memakai varian abu muda→putih untuk latar gelap.
 export default function BrandLogo({ variant = "light", priority = false }) {
   const dark = variant === "dark";
   return (
     <Image
-      src={dark ? "/tinulung-wordmark-mono-white.png" : "/tinulung-wordmark-mono.png"}
-      alt="Tinulung by Bakulanku"
-      width={840}
-      height={300}
-      sizes="120px"
+      src={dark ? "/tinulung-logo-mono-dark.png" : "/tinulung-logo-mono.png"}
+      alt="Tinulung"
+      width={512}
+      height={404}
+      sizes="64px"
       className="brand-img"
       priority={priority}
     />

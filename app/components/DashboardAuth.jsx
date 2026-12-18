@@ -228,17 +228,18 @@ function GoogleG({ size = 22 }) {
   );
 }
 
-// Logo rebuild monokrom: mark gradasi abu file asli + wordmark
-// hitam; tema malam memakai varian dark/putih. Kedua varian
-// dirender, CSS ui-auth.css menampilkan yang sesuai tema
-// (html[data-theme]) — tanpa JS tema di komponen ini.
+// Logo rebuild monokrom (Andrea 18 Des 2026 16:51 WIB): HANYA
+// mark infinity+bintang gradasi abu file asli — wordmark
+// "Tinulung. by Bakulanku" dihapus. Tema malam memakai varian
+// dark (abu muda→putih). Kedua varian dirender, CSS ui-auth.css
+// menampilkan yang sesuai tema (html[data-theme]). Dipakai di
+// sambutan saja; layar Masuk/Daftar/Akun Lain TANPA logo sama
+// sekali supaya tidak menimpa tombol kembali.
 function MonoLogo({ mark = 62, priority = false }) {
   return (
     <span className="rb-logo-row" aria-hidden="true">
       <Image src="/tinulung-logo-mono.png" alt="" width={512} height={404} sizes={`${mark}px`} priority={priority} className="rb-logo-mark rb-logo-light" style={{ width: mark }} />
       <Image src="/tinulung-logo-mono-dark.png" alt="" width={512} height={404} sizes={`${mark}px`} priority={priority} className="rb-logo-mark rb-logo-dark" style={{ width: mark }} />
-      <Image src="/tinulung-wordmark-mono.png" alt="" width={840} height={300} sizes="150px" priority={priority} className="rb-logo-word rb-logo-light" />
-      <Image src="/tinulung-wordmark-mono-white.png" alt="" width={840} height={300} sizes="150px" priority={priority} className="rb-logo-word rb-logo-dark" />
     </span>
   );
 }
@@ -1108,7 +1109,6 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
               </button>
             </span>
           </div>
-          <MonoLogo mark={50} />
           {!phoneSent ? (
             <>
               <h1 className="ao-phone-title">{t("auth.phone.title")}</h1>
@@ -1228,7 +1228,6 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
       <button type="button" className="ao-form-back" aria-label={t("auth.common.backToWelcome")} onClick={() => { say(""); setStage("welcome"); }}>
         <ServiceIcon name="back" size={22} />
       </button>
-      <MonoLogo mark={50} />
       <h1>{isLogin ? t("auth.form.loginTitle") : t("auth.form.signupTitle")}</h1>
       <p className="lead">
         {isLogin

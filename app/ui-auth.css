@@ -412,10 +412,11 @@ html[data-theme="dark"] .auth-wrap .auth-card { border-color: var(--ui-hairline)
   --ui-radius-card: 16px;
   --ui-radius-sheet: 24px;
 }
-/* Logo monokrom: varian terang/malam ditukar tema. */
-.rb-logo-row { display: inline-flex; align-items: center; gap: .6rem; }
+/* Logo monokrom (Andrea 18 Des 2026 16:51 WIB): hanya mark
+   infinity gradasi abu, tanpa wordmark; varian terang/malam
+   ditukar tema. Layar Masuk/Daftar/Akun Lain tanpa logo. */
+.rb-logo-row { display: inline-flex; align-items: center; }
 .rb-logo-mark { height: auto; display: block; }
-.rb-logo-word { width: 112px; height: auto; display: block; }
 .rb-logo-dark { display: none; }
 html[data-theme="dark"] .rb-logo-light { display: none; }
 html[data-theme="dark"] .rb-logo-dark { display: block; }
@@ -521,6 +522,11 @@ html[data-theme="dark"] .rb-customer .auth-wrap .btn-ghost { border-color: var(-
   color: var(--ink); box-shadow: none;
   display: inline-flex; align-items: center; justify-content: center;
 }
+/* Tombol kembali Akun Lain (form) rata kiri posisi appbar yang
+   sama dengan layar Masuk/Daftar — bukan di tengah (Andrea
+   18 Des 2026 16:52 WIB). display:flex (blok) + margin-right
+   auto mengalahkan text-align:center induk .auth-wrap. */
+.rb-customer .ao-form-back { display: flex; margin: 0 auto .25rem 0; }
 .rb-customer .ao-help { color: var(--ink); min-width: 44px; min-height: 44px; }
 .rb-customer .ao-phone-title { color: var(--ink); text-align: left; }
 .rb-customer .ao-phone-sub { color: var(--muted); text-align: left; }
@@ -565,8 +571,8 @@ html[data-theme="dark"] .rb-customer .auth-wrap .btn-ghost { border-color: var(-
   background: var(--card);
 }
 html[data-theme="dark"] .rb-customer .auth-card { border-color: var(--line); }
-.rb-customer .auth-wrap > h1 { color: var(--ink); text-align: left; }
-.rb-customer .auth-wrap > .lead { color: var(--muted); text-align: left; }
+.rb-customer .auth-wrap > h1 { color: var(--ink); text-align: left; margin: 1rem 0 .375rem; }
+.rb-customer .auth-wrap > .lead { color: var(--muted); text-align: left; margin: 0 0 1rem; }
 
 /* Sheet pilih akun + sheet bahasa/tema: permukaan tema, baris
    polos, avatar chip. */
