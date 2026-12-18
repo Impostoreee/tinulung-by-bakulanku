@@ -10,7 +10,7 @@ import "./rebuild.css"; // Rebuild monokrom customer (Andrea 18 Des 2026): token
 import { headers } from "next/headers";
 import AppShell from "./components/AppShell";
 import { getServerLang, getServerTheme } from "./lib/i18n/server";
-import { BLUE_HEADER_PREFIXES, THEME_COLORS, themeColorFor } from "./lib/theme-color";
+import { BLUE_HEADER_PREFIXES, THEME_COLORS } from "./lib/theme-color";
 import { t } from "./lib/i18n";
 
 export const metadata = {
@@ -34,15 +34,25 @@ export const metadata = {
 // cookie, dan meta SEBELUM paint pertama — Safari mengunci
 // warna bar dari muat pertama, jadi meta yang baru dibetulkan
 // sesudah mount tidak cukup (bar navy di atas header biru).
-export async function generateViewport() {
-  const theme = await getServerTheme();
-  return {
-    width: "device-width",
-    initialScale: 1,
-    viewportFit: "cover",
-    themeColor: themeColorFor(theme),
-  };
-}
+// Viewport WAJIB statis, bukan generateViewport async yang membaca
+// cookie tema: meta viewport/theme-color hasil fungsi async masuk
+// boundary metadata tertunda, dan di Next 16.5 + React 19 itu
+// membuat SETIAP soft-navigation pelanggan crash di
+// disappearLayoutEffects ("Cannot read properties of null (reading
+// 'removeChild')") — URL berubah tapi tampilan tetap halaman lama
+// (bug live 18 Des 2026: klik "Saya baru, daftar" dari sambutan
+// /masuk tidak pernah menampilkan formulir /daftar). Nilai
+// themeColor juga TIDAK dideklarasikan di viewport: meta
+// theme-color kelolaan React yang isinya diubah skrip inline /
+// ThemeProvider (mis. #ffffff -> #0a0a0a di tema malam) membuat
+// soft-navigation crash yang sama. Meta itu dibuat + dijaga
+// skrip inline di <head> dan ThemeProvider saja, disinkronkan
+// ke tema + rute efektif sebelum paint pertama.
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 // Kerangka halaman hidup di AppShell (client): /masuk, /daftar,
 // /dashboard/masuk, /dashboard/daftar tampil tanpa chrome

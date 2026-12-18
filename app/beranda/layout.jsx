@@ -11,11 +11,12 @@ export default function BerandaLayout({ children }) {
 }
 
 // Rebuild monokrom (18 Des 2026): header Beranda putih/hitam
-// menyatu latar; bar browser awal putih, tema malam diatur
-// theme-color.js (customerDark #0a0a0a).
+// menyatu latar. themeColor TIDAK dideklarasikan di viewport:
+// meta theme-color dikelola skrip inline root + ThemeProvider
+// (lihat app/layout.jsx — meta kelolaan React yang diubah dari
+// luar membuat soft-navigation crash di tema malam).
 export const viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#ffffff",
 };

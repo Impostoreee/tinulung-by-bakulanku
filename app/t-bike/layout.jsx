@@ -14,11 +14,9 @@ export const viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  // Rebuild monokrom: bar atas putih terang / hitam malam.
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
-  ],
+  // themeColor tidak dideklarasikan: meta bar atas putih
+  // terang / hitam malam dikelola skrip inline root +
+  // ThemeProvider (lihat app/layout.jsx).
 };
 
 export default function TBikeLayout({ children }) {
