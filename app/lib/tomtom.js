@@ -644,25 +644,8 @@ export async function reverseGeocode(lat, lon) {
 // TomTom tanpa menunggu pengguna mengetik jemput manual. Mengembalikan
 // place { label, short, lat, lon } atau null bila ditolak/gagal.
 export async function locateMe() {
-  if (typeof navigator === "undefined" || !navigator.geolocation) return null;
-  const pos = await new Promise((resolve) => {
-    navigator.geolocation.getCurrentPosition(resolve, () => resolve(null), {
-      timeout: 8000,
-      maximumAge: 60000,
-    });
-  });
-  if (!pos) return null;
-  const { latitude, longitude } = pos.coords;
-  const place = await reverseGeocode(latitude, longitude).catch(() => null);
-  if (place) return { ...place, lat: latitude, lon: longitude };
-  return {
-    label: "Lokasi saya",
-    short: "Lokasi saya",
-    street: null,
-    geocoded: false,
-    lat: latitude,
-    lon: longitude,
-  };
+  const res = await locatePrecise("Lokasi saya").catch(() => null);
+  return res?.place ? { ...res.place, accuracy: res.accuracy } : null;
 }
 
 // Akuratkan lokasi jemput (Andrea 11 Des 2026 19:09 WIB: ikon
@@ -680,10 +663,47 @@ export async function locatePrecise(fallbackLabel = "Lokasi saya") {
   if (typeof navigator === "undefined" || !navigator.geolocation) {
     return { error: "unsupported" };
   }
+  // Fix pertama GPS sering masih kasar (puluhan–ratusan meter)
+  // lalu menajam dalam beberapa detik. Ambil beberapa fix lewat
+  // watchPosition dan pakai yang akurasinya TERBAIK: berhenti
+  // cepat bila sudah <=15 m, paling lama menunggu 8 detik sejak
+  // fix pertama (15 detik bila belum ada fix sama sekali).
   const result = await new Promise((resolve) => {
-    navigator.geolocation.getCurrentPosition(
-      (pos) => resolve({ pos }),
-      (err) => resolve({ err }),
+    let best = null;
+    let done = false;
+    const startedAt = Date.now();
+    const finish = (value) => {
+      if (done) return;
+      done = true;
+      try { navigator.geolocation.clearWatch(watchId); } catch {}
+      clearTimeout(hardTimer);
+      clearTimeout(softTimer);
+      resolve(value);
+    };
+    const hardTimer = setTimeout(
+      () => finish(best ? { pos: best } : { err: { code: 3 } }),
+      15000
+    );
+    let softTimer = null;
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const acc = Number(pos.coords.accuracy);
+        if (!best || (Number.isFinite(acc) && acc < Number(best.coords.accuracy))) {
+          best = pos;
+        }
+        if (!softTimer) {
+          softTimer = setTimeout(() => finish({ pos: best }), 8000);
+        }
+        if (Number.isFinite(acc) && acc <= 15 && Date.now() - startedAt >= 1200) {
+          finish({ pos: best });
+        }
+      },
+      (err) => {
+        if (best) finish({ pos: best });
+        else if (err && err.code === 1) finish({ err });
+        // timeout/unavailable sesaat: tetap menunggu fix sampai
+        // batas keras, GPS kadang pulih sendiri.
+      },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
   });

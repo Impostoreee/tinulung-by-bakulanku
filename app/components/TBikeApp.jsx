@@ -249,14 +249,19 @@ export default function TBikeApp() {
         lat: precise.lat, lng: precise.lon, mine: true,
         accuracy: Number.isFinite(Number(precise.accuracy)) ? Number(precise.accuracy) : null,
       });
-      return undefined;
     }
+    // Cache hanya tampilan awal: selalu verifikasi GPS segar di
+    // latar belakang dan ganti titik jemput bila fix baru lebih
+    // presisi atau perangkat sudah berpindah. Jemput manual
+    // (mine !== true) tidak pernah ditimpa.
     let cancelled = false;
-    setPickupLocating(true);
+    if (!precise) setPickupLocating(true);
     locatePrecise(t("tbk.myLocation")).then((res) => {
       if (cancelled) return;
       setPickupLocating(false);
-      if (!res?.place || pickupRef.current) return;
+      if (!res?.place) return;
+      const cur = pickupRef.current;
+      if (cur && !cur.mine) return;
       savePrecisePickup(res.place, res.accuracy);
       setPickup({
         address: res.place.label || "", label: res.place.short || res.place.label || "",
