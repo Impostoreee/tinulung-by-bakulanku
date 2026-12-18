@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import AddressInput from "./AddressInput";
+import NotificationBell from "./NotificationBell";
 import ServiceIcon, { PastelServiceIcon } from "./ServiceIcon";
 import { fetchSavedPlaces } from "./savedPlaces";
 import { getSession, getAccount, getBalance, setBalance as cacheBalance, syncSessionFromServer } from "../lib/dashboard";
@@ -73,8 +74,9 @@ const SERVICE_GRID = [
 // Beranda rebuild monokrom (Andrea 18 Des 2026, pratinjau
 // pratinjau-rebuild-tinulung-customer — simpel, tanpa header
 // gradasi/kartu tumpuk/banner bergambar/kartu poin besar):
-//   1. avatar + sapaan jam + nama + lonceng (ke Aktivitas; titik
-//      hanya bila ada order aktif ASLI) + label lokasi asli.
+//   1. avatar + sapaan jam + nama + lonceng (sheet notifikasi
+//      promo/sistem/keamanan; titik hanya order aktif asli atau
+//      masuk baru belum dilihat) + label lokasi asli.
 //   2. search pill berfungsi (AddressInput yang ada: saran TomTom
 //      + alamat tersimpan -> /pesan-cepat tujuan terisi).
 //   3. satu baris saldo/poin ASLI (GET /wallet + GET /points,
@@ -625,14 +627,14 @@ export default function BerandaHome() {
               <ServiceIcon name="chevron" size={14} />
             </button>
           </div>
-          <Link
-            className="rb-home-bell"
-            href="/dashboard/aktivitas"
-            aria-label={lang === "en" ? "Notifications" : "Notifikasi"}
-          >
-            <ServiceIcon name="bell" size={22} />
-            {activeOrder && <span className="rb-home-bell-dot" aria-hidden="true" />}
-          </Link>
+          {/* Lonceng membuka sheet notifikasi khusus (promo/
+              sistem/keamanan), BUKAN Aktivitas (Andrea 18 Des
+              2026 18:22 WIB). Aktivitas tetap dari menu bawah. */}
+          <NotificationBell
+            lang={lang}
+            activeOrder={activeOrder}
+            hasSavedPlaces={placesLoaded ? savedPlaces.length > 0 : null}
+          />
         </div>
 
         {/* 2. Search pill berfungsi (AddressInput yang ada). */}
