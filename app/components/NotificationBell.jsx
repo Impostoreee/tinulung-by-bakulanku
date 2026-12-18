@@ -68,6 +68,9 @@ function formatWhen(value, lang) {
 export default function NotificationBell({ lang = "id", activeOrder = null, hasSavedPlaces = null }) {
   const en = lang === "en";
   const [open, setOpen] = useState(false);
+  // Chip saring sejajar (Andrea 18 Des 2026 18:34 WIB):
+  // Semua / Promo / Sistem / Keamanan.
+  const [filter, setFilter] = useState("all");
   const [authKnown, setAuthKnown] = useState(false);
   const [loggedIn, setLoggedIn] = useState(false);
   const [unseenLogin, setUnseenLogin] = useState(false);
@@ -130,6 +133,7 @@ export default function NotificationBell({ lang = "id", activeOrder = null, hasS
 
   const openSheet = useCallback(() => {
     setOpen(true);
+    setFilter("all");
     setDragY(0);
     if (loggedIn) {
       loadData().then((list) => {
@@ -245,8 +249,29 @@ export default function NotificationBell({ lang = "id", activeOrder = null, hasS
               </button>
             </div>
 
+            <div className="rb-notif-chips" role="tablist" aria-label={en ? "Notification categories" : "Kategori notifikasi"}>
+              {[
+                ["all", en ? "All" : "Semua"],
+                ["promo", en ? "Promos" : "Promo"],
+                ["system", en ? "System" : "Sistem"],
+                ["security", en ? "Security" : "Keamanan"],
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={filter === key}
+                  className={`rb-notif-chip${filter === key ? " is-active" : ""}`}
+                  onClick={() => setFilter(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
             <div className="rb-notif-body">
               {/* Promo — voucher asli */}
+              {(filter === "all" || filter === "promo") && (<>
               <h3 className="rb-notif-group">{en ? "Promos" : "Promo"}</h3>
               {promos.map((p) => (
                 <Link key={p.id} className="rb-notif-card" href="/dashboard/promo" onClick={closeSheet}>
@@ -268,8 +293,10 @@ export default function NotificationBell({ lang = "id", activeOrder = null, hasS
                   <ServiceIcon name="chevron" size={18} />
                 </Link>
               ))}
+              </>)}
 
               {/* Sistem — belum ada sumber pengumuman; jujur + faktual */}
+              {(filter === "all" || filter === "system") && (<>
               <h3 className="rb-notif-group">{en ? "System" : "Sistem"}</h3>
               {activeOrder && (
                 <Link
@@ -311,8 +338,10 @@ export default function NotificationBell({ lang = "id", activeOrder = null, hasS
                   {en ? "No system notices yet." : "Belum ada pemberitahuan sistem."}
                 </p>
               )}
+              </>)}
 
               {/* Keamanan — riwayat masuk asli */}
+              {(filter === "all" || filter === "security") && (<>
               <h3 className="rb-notif-group">{en ? "Security" : "Keamanan"}</h3>
               {!authKnown ? (
                 <div className="rb-notif-skel" aria-hidden="true">
@@ -389,6 +418,7 @@ export default function NotificationBell({ lang = "id", activeOrder = null, hasS
                   );
                 })
               )}
+              </>)}
             </div>
           </div>
         </div>

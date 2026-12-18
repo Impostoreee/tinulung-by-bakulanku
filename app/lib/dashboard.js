@@ -4,6 +4,7 @@
 // sebaliknya di UI. Satu akun / satu nama Google / satu dompet adalah arah
 // yang diputuskan, implementasi sinkron backend menyusul.
 import { apiCacheClear, apiCacheSet } from "./api-cache.js";
+import { refreshSessionShared } from "./session-refresh.js";
 
 export const GOOGLE_CLIENT_ID =
   "984234102176-0ppu0v7o6oqj1olrh0hqed5dj4t5po68.apps.googleusercontent.com";
@@ -121,11 +122,11 @@ export function syncSessionFromServer({ force = false } = {}) {
     try {
       let res = await fetch("/api/tinulung/auth/me", { credentials: "include" });
       if (res.status === 401) {
-        const refreshed = await fetch("/api/tinulung/auth/refresh", {
-          method: "POST",
-          credentials: "include",
-        }).catch(() => null);
-        if (refreshed?.ok) {
+        // Refresh bersama dengan apiFetch (session-refresh.js):
+        // panggilan paralel berbagi satu rotasi, yang kalah
+        // rotasi atomik server tidak menyimpulkan tamu.
+        const outcome = await refreshSessionShared();
+        if (outcome === "ok") {
           res = await fetch("/api/tinulung/auth/me", { credentials: "include" });
         } else {
           // Tab lain mungkin baru saja me-refresh (rotasi atomik:

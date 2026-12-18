@@ -38,6 +38,7 @@
 // pelanggan. API hook tidak berubah untuk pemanggil.
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, CHAT_POLL_MS } from "./tinulung-api";
+import { refreshSessionShared } from "./session-refresh";
 
 const PUSHER_CDN = "https://js.pusher.com/8.4.0/pusher.min.js";
 const WS_CONNECT_TIMEOUT_MS = 8000;
@@ -75,11 +76,9 @@ async function authorizeChannel(socketId, channelName, refreshedRef) {
   let res = await doPost();
   if (res.status === 401 && !refreshedRef.current) {
     refreshedRef.current = true;
-    try {
-      await fetch("/api/tinulung/auth/refresh", { method: "POST", credentials: "include" });
-    } catch {
-      /* refresh gagal -> kembalikan 401 awal */
-    }
+    // Refresh bersama dengan apiFetch: rotasi server atomik,
+    // refresh sendiri-sendiri bisa saling mengalahkan.
+    await refreshSessionShared();
     res = await doPost();
   }
   if (!res.ok) {

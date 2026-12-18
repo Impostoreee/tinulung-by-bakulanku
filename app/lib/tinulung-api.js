@@ -80,6 +80,9 @@
 
 import { getDeviceSignals } from "./device-signals.js";
 import { apiCacheClear, apiCacheGet, apiCacheSet } from "./api-cache.js";
+import { refreshSessionShared } from "./session-refresh.js";
+
+export { refreshSessionShared };
 
 export const API_BASE = "/api/tinulung";
 
@@ -178,6 +181,17 @@ export function buildApiBody(method, body, signals = {}) {
   if (body == null) return null;
   return method === "GET" ? body : { ...signals, ...body };
 }
+// Jalur yang 401-nya boleh dicoba pulihkan lewat refresh sesi:
+// semua endpoint non-auth, plus endpoint BACA auth (me/sessions/
+// security). Endpoint auth lain (login, OTP, refresh itu sendiri,
+// logout, reset) tidak pernah di-refresh supaya tidak berputar.
+// Murni supaya bisa diuji node.
+export function isRefreshablePath(path, method = "GET") {
+  const p = String(path || "");
+  if (!p.startsWith("/auth/")) return true;
+  return method === "GET" && /^\/auth\/(me|sessions|security)(\?|$)/.test(p);
+}
+
 async function apiFetchRaw(path, { method = "GET", body = null, pin = null, headers = {}, timeoutMs = API_DEFAULT_TIMEOUT_MS } = {}) {
   // pin: parameter lama (kompat AdminPinGate & halaman /admin) — PIN admin
   // kini ditukar sesi lewat POST /auth/admin; nilainya TIDAK lagi dikirim.
@@ -224,21 +238,39 @@ async function apiFetchRaw(path, { method = "GET", body = null, pin = null, head
   };
   let { res, raw, error: fetchError } = await doFetch();
   if (!res) return { ok: false, status: 0, data: null, error: fetchError || "unavailable" };
-  // Sekali refresh lalu ulangi — kecuali untuk endpoint auth sendiri.
-  if (res.status === 401 && !path.startsWith("/auth/")) {
-    try {
-      const refreshed = await fetchWithTimeout(`${API_BASE}/auth/refresh`, {
-        method: "POST",
-        credentials: "include",
-      });
-      if (refreshed.ok) {
-        ({ res, raw, error: fetchError } = await doFetch());
-      }
-    } catch {
-      /* refresh gagal -> kembalikan 401 awal */
+  // Sekali refresh lalu ulangi. Endpoint baca auth (me/sessions/
+  // security) ikut di-refresh: sheet notifikasi memanggil
+  // /auth/sessions tepat saat access kedaluwarsa, dan tanpa
+  // refresh kelompok Keamanan gagal walau sesi sah (18 Des 2026).
+  // Endpoint auth lain (login/otp/refresh/logout) tidak.
+  if (res.status === 401 && isRefreshablePath(path, method)) {
+    // SATU refresh bersama untuk semua panggilan paralel
+    // (refreshSessionShared): rotasi refresh di server atomik —
+    // hanya satu yang menang. Sebelumnya tiap 401 me-refresh
+    // sendiri-sendiri; yang kalah menerima 401 lalu
+    // handleSessionExpired melempar pelanggan sah ke /masuk
+    // (klik lonceng Beranda 18 Des 2026 18:28 WIB, access
+    // kedaluwarsa sesudah >60 menit login).
+    const outcome = await refreshSessionShared(timeoutMs);
+    if (outcome === "ok") {
+      ({ res, raw, error: fetchError } = await doFetch());
+      if (!res) return { ok: false, status: 0, data: null, error: fetchError || "unavailable" };
+      if (res.status === 401) handleSessionExpired();
+    } else if (outcome === "unauthorized") {
+      // Refresh kita ditolak bisa berarti tab lain baru saja
+      // me-refresh (rotasi atomik, kita yang kalah) dan cookie
+      // baru sudah terpasang — ulangi permintaan sekali sebelum
+      // menyimpulkan sesi berakhir. Sesi yang benar-benar dicabut
+      // tetap 401 pada ulangan ini dan diarahkan masuk.
+      await new Promise((r) => setTimeout(r, 300));
+      ({ res, raw, error: fetchError } = await doFetch());
+      if (!res) return { ok: false, status: 0, data: null, error: fetchError || "unavailable" };
+      if (res.status === 401) handleSessionExpired();
     }
-    if (!res) return { ok: false, status: 0, data: null, error: fetchError || "unavailable" };
-    if (res.status === 401) handleSessionExpired();
+    // outcome "unavailable" (jaringan/5xx/timeout saat refresh):
+    // jangan usir pelanggan sah hanya karena server sesaat tidak
+    // terjangkau — kembalikan 401 awal, pemanggil menampilkan
+    // keadaan gagal jujur + coba lagi.
   }
   if (res.status === 503) return { ok: false, status: 503, data: raw, error: "not-configured" };
   if (!res.ok) {
