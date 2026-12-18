@@ -109,34 +109,11 @@ html[data-theme="dark"] body:has(.rb-customer) { background: #0a0a0a; color: #ff
 .rb-customer .field input::placeholder,
 .rb-customer .field textarea::placeholder { color: var(--faint); }
 
-/* Topbar tamu: putih/hitam menyatu bar browser */
-.rb-customer .topbar {
-  background: var(--bg); color: var(--ink);
-  border-bottom: 1px solid var(--line); box-shadow: none;
-}
-.rb-customer .topbar nav a { color: var(--muted); }
-.rb-customer .topbar nav a.active { color: var(--ink); font-weight: 700; }
-
-/* Sidebar desktop monokrom */
-.rb-customer .sidebar { background: var(--bg); color: var(--ink); border-right: 1px solid var(--line); }
-.rb-customer .sidebar .logo { color: var(--ink); }
-.rb-customer .sidebar .logo span { color: var(--muted); }
-.rb-customer .sidebar a { color: var(--muted); }
-.rb-customer .sidebar a:hover { background: var(--chip); color: var(--ink); }
-.rb-customer .sidebar a.active { background: var(--rb-cta); color: var(--rb-on-cta); }
-.rb-customer .sidebar .side-note { color: var(--faint); }
-
-/* Drawer mobile monokrom */
-.rb-customer .drawer { background: var(--bg); color: var(--ink); box-shadow: none; border-right: 1px solid var(--line); }
-.rb-customer .drawer-label, .rb-customer .drawer .side-note { color: var(--faint); }
-.rb-customer .drawer a { color: var(--muted); }
-.rb-customer .drawer a.active { background: var(--rb-cta); color: var(--rb-on-cta); }
-.rb-customer .drawer-overlay { background: rgba(0, 0, 0, 0.45); }
-
 /* Menu bawah FLAT (pratinjau): bar penuh menempel bawah, garis atas
    tipis, tanpa pill melayang/bayangan. Tab aktif hitam tebal,
    tidak aktif abu. Tombol tengah Bayar ikut datar. */
 .rb-customer .bottomnav {
+  display: flex;
   left: 0; right: 0; bottom: 0; border-radius: 0;
   background: var(--bg); border-top: 1px solid var(--line);
   box-shadow: none;

@@ -1,12 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
-import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import BrandLogo from "./BrandLogo";
-import { useTinulungSession } from "./useTinulungSession";
-import { LanguageProvider, useLanguage } from "./LanguageProvider";
+import { LanguageProvider } from "./LanguageProvider";
 import { ThemeProvider } from "./ThemeProvider";
 
 // PERFORMA (12 Des 2026): chrome pelanggan (sidebar/drawer/menu
@@ -14,10 +11,7 @@ import { ThemeProvider } from "./ThemeProvider";
 // untuk rute pelanggan. Portal driver/merchant/admin tampil tanpa
 // chrome itu, jadi bundle-nya tidak lagi ikut terunduh driver
 // (sebelumnya ±300 KB kamus + chrome di setiap halaman portal).
-const Sidebar = dynamic(() => import("./Sidebar"));
-const MobileDrawer = dynamic(() => import("./MobileDrawer"));
 const BottomNav = dynamic(() => import("./BottomNav"));
-const AuthMenu = dynamic(() => import("./AuthMenu"));
 const FullLanguageProvider = dynamic(() => import("./FullLanguageProvider"));
 
 // Kerangka aplikasi — dipindah dari app/layout.jsx (10 Des 2026)
@@ -34,12 +28,10 @@ const FullLanguageProvider = dynamic(() => import("./FullLanguageProvider"));
 // Portal merchant (Batch A T Merchant, 11 Des 2026) pola yang sama:
 // subdomain merchant.tinulung.web.id (prop merchantHost) maupun
 // /merchant* domain utama tampil tanpa chrome pelanggan.
-const BARE_ROUTES = ["/masuk", "/daftar", "/dashboard/masuk", "/dashboard/daftar"];
+const BARE_ROUTES = ["/", "/masuk", "/daftar", "/dashboard/masuk", "/dashboard/daftar"];
 
-function AppShellInner({ nav, driverHost, merchantHost, children }) {
+function AppShellInner({ driverHost, merchantHost, children }) {
   const pathname = usePathname();
-  const { t } = useLanguage();
-  const { session, ready: sessionReady } = useTinulungSession();
   const isDriver =
     driverHost || pathname === "/driver" || pathname.startsWith("/driver/");
   const isMerchant =
@@ -109,64 +101,20 @@ function AppShellInner({ nav, driverHost, merchantHost, children }) {
   // header/sidebar, 100% pratinjau.
   const isTBike = pathname === "/t-bike" || pathname.startsWith("/t-bike/");
   const hideChrome = pathname === "/pesan-cepat" || isAdmin || isTFood || isTDelivere || isTBike;
-  // Header dalam aplikasi DIHILANGKAN (Andrea 11 Des 17:50 + 17:55
-  // WIB, Kelompok F): halaman sesudah login tampil seperti aplikasi,
-  // bukan web — topbar lama (hamburger + logo + nav + nama/chip
-  // saldo) tidak tampil di /beranda (header gradasi BerandaHome
-  // adalah headernya sendiri) dan di /dashboard + semua
-  // /dashboard/* (Aktivitas, Dompet, Chat, Profil, Promo, Alamat,
-  // Keamanan, Layanan, Pesan). Wizard /pesan-cepat sudah tanpa
-  // chrome lewat hideChrome di atas; /masuk & /daftar bersih lewat
-  // BARE_ROUTES. Tidak ada fungsi yang hilang: navigasi lewat menu
-  // bawah (Beranda/Aktivitas/Bayar/Chat/Profil), saldo lewat kartu
-  // Beranda + Dompet, Keluar hanya di Profil (sudah begitu sejak
-  // 10 Des). Halaman info publik yang dulu dicapai lewat drawer:
-  // Tarif/Wilayah/Bantuan dari Beranda -> Lainnya (/dashboard/
-  // layanan), FAQ/Ketentuan/Privasi dari Profil, dan daftar lengkap
-  // Layanan/Tarif/Wilayah/Cara Pesan/FAQ sebagai baris di /dashboard.
-  // Sidebar desktop DIPERTAHANKAN (di HP display:none; menu bawah
-  // hanya tampil <=900px, jadi desktop tetap butuh navigasi).
-  // Halaman info publik (/, /layanan, /kalkulator-tarif, /wilayah-
-  // layanan, /cara-pesan, /tanya-jawab*, /ketentuan-layanan,
-  // /kebijakan-privasi, /lacak/*): TAMU memakai header ramping gaya
-  // referensi (.topbar--ref di ui-trip.css) — logo wordmark titik
-  // biru tetap, Masuk pill gradasi — supaya tetap ada jalan
-  // masuk/daftar. Pelanggan yang SUDAH MASUK tidak lagi melihat
-  // header logo itu di halaman mana pun (Andrea 11 Des 19:15 WIB:
-  // halaman dari Profil > Layanan/Lainnya dibuka satu per satu
-  // masih berheader Tinulung): cukup judul halaman + chip kembali
-  // (PublicPageHead / hl-head / kl-head) + menu bawah, seperti
-  // aplikasi. Sesi dibaca dari localStorage (useTinulungSession,
-  // mekanisme yang sama dengan BottomNav); sebelum sesi terbaca
-  // topbar ditahan supaya pelanggan masuk tidak melihat header
-  // berkedip — tamu melihatnya muncul sesaat sesudah mount.
-  const hideTopbar =
-    pathname === "/beranda" ||
-    pathname === "/dashboard" ||
-    pathname.startsWith("/dashboard/") ||
-    !sessionReady ||
-    Boolean(session);
+  // TANPA header website sama sekali (Andrea 18 Des 2026 16:22 WIB:
+  // "kenapa masih ada header? saya ingin tampilan bersih seperti
+  // applikasi"): topbar logo+hamburger+nav, sidebar desktop, dan
+  // drawer mobile DIHAPUS dari customer, tamu maupun masuk. Yang
+  // tersisa hanya appbar per layar gaya pratinjau (sambutan logo
+  // kecil+pil bahasa; masuk/daftar kembali+logo; Beranda
+  // sapaan+lonceng; layar lain judul rata kiri+kembali) + menu
+  // bawah 5 tab. Navigasi info tetap terjangkau: Layanan/Tarif/
+  // Wilayah/Cara Pesan/FAQ/Ketentuan/Privasi dari Profil/Bantuan/
+  // sambutan + baris Informasi di /dashboard.
   return (
     <div className="rb-customer">
       <div className="shell">
-        {!hideChrome && <Sidebar nav={nav} />}
         <div className="main">
-          {!hideChrome && !hideTopbar && (
-          <header className="topbar topbar--ref">
-            <MobileDrawer nav={nav} />
-            <Link href="/beranda" className="brand-link" aria-label="Tinulung — Beranda">
-              <BrandLogo priority />
-            </Link>
-            <nav>
-              <Link href="/layanan" className={pathname === "/layanan" ? "active" : ""} aria-current={pathname === "/layanan" ? "page" : undefined}>{t("common.nav.services")}</Link>
-              <Link href="/kalkulator-tarif" className={pathname === "/kalkulator-tarif" ? "active" : ""} aria-current={pathname === "/kalkulator-tarif" ? "page" : undefined}>{t("common.nav.fares")}</Link>
-              <Link href="/wilayah-layanan" className={pathname === "/wilayah-layanan" ? "active" : ""} aria-current={pathname === "/wilayah-layanan" ? "page" : undefined}>{t("common.nav.area")}</Link>
-              <Link href="/tanya-jawab" className={pathname.startsWith("/tanya-jawab") ? "active" : ""} aria-current={pathname.startsWith("/tanya-jawab") ? "page" : undefined}>{t("common.nav.faqShort")}</Link>
-            </nav>
-            <span className="spacer" />
-            <AuthMenu />
-          </header>
-          )}
           <main className={`content${hideChrome ? " content-booking" : ""}${isAdmin ? " content-admin" : ""}`}>{children}</main>
         </div>
       </div>
@@ -223,7 +171,7 @@ function PortalShellInner({ driverHost, merchantHost, children }) {
   );
 }
 
-export default function AppShell({ nav, driverHost, merchantHost, serverTheme = "light", children }) {
+export default function AppShell({ driverHost, merchantHost, serverTheme = "light", children }) {
   const pathname = usePathname();
   const isPortal =
     driverHost ||
@@ -243,7 +191,7 @@ export default function AppShell({ nav, driverHost, merchantHost, serverTheme = 
   return (
     <FullLanguageProvider>
       <ThemeProvider serverTheme={serverTheme}>
-        <AppShellInner nav={nav} driverHost={driverHost} merchantHost={merchantHost}>{children}</AppShellInner>
+        <AppShellInner driverHost={driverHost} merchantHost={merchantHost}>{children}</AppShellInner>
       </ThemeProvider>
     </FullLanguageProvider>
   );

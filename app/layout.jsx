@@ -11,7 +11,6 @@ import { headers } from "next/headers";
 import AppShell from "./components/AppShell";
 import { getServerLang, getServerTheme } from "./lib/i18n/server";
 import { BLUE_HEADER_PREFIXES, THEME_COLORS } from "./lib/theme-color";
-import { t } from "./lib/i18n";
 
 export const metadata = {
   title: "Tinulung — T-Bike, T-Car, T-Delivere & T-Food Karesidenan Madiun",
@@ -78,15 +77,6 @@ export default async function RootLayout({ children }) {
   // di subdomain merchant.tinulung.web.id juga tampil TANPA chrome
   // aplikasi, pola yang sama dengan host driver di atas.
   const isMerchantHost = host === "merchant.tinulung.web.id";
-  const NAV = [
-    { href: "/beranda", label: t(lang, "common.nav.home"), icon: "⌂" },
-    { href: "/pesan-cepat", label: t(lang, "common.nav.quickOrder"), icon: "◎" },
-    { href: "/layanan", label: t(lang, "common.nav.services"), icon: "▦" },
-    { href: "/kalkulator-tarif", label: t(lang, "common.nav.fareCalculator"), icon: "▤" },
-    { href: "/wilayah-layanan", label: t(lang, "common.nav.serviceArea"), icon: "▤" },
-    { href: "/cara-pesan", label: t(lang, "common.nav.howToOrder"), icon: "☰" },
-    { href: "/tanya-jawab", label: t(lang, "common.nav.faq"), icon: "?" },
-  ];
   return (
     <html lang={lang} data-theme={theme}>
       <head>
@@ -103,7 +93,7 @@ export default async function RootLayout({ children }) {
         />
       </head>
       <body>
-        <AppShell nav={NAV} driverHost={isDriverHost} merchantHost={isMerchantHost} serverTheme={theme}>{children}</AppShell>
+        <AppShell driverHost={isDriverHost} merchantHost={isMerchantHost} serverTheme={theme}>{children}</AppShell>
       </body>
     </html>
   );
