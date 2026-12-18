@@ -156,3 +156,15 @@ html[data-theme="dark"] body:has(.rb-customer) { background: #0a0a0a; color: #ff
 /* Tautan berbentuk CTA: warna teks ikut CTA, bukan tinta tautan biasa. */
 .rb-customer a.btn, .rb-customer a.ui-cta, .rb-customer a.rb-topup { color: var(--rb-on-cta); }
 .rb-customer a.btn-ghost { color: var(--ink); }
+
+/* Loading peta monokrom di SEMUA rute customer (Andrea 18 Des
+   2026): aturan dasar globals.css berlatar biru muda #dfe9f7 +
+   spinner biru; override ui-searching.css hanya terimpor segmen
+   layanan, jadi ditegaskan di sini agar Aktivitas/lacak/alamat
+   tidak berkilasan biru. Portal tidak ter-scope .rb-customer. */
+.rb-customer .tt-loading, .rb-customer .tt-failed {
+  background: var(--surface-muted); color: var(--ink);
+}
+.rb-customer .tt-loading .tt-spinner {
+  border-color: var(--line); border-top-color: var(--ink);
+}

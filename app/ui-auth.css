@@ -558,6 +558,11 @@ html[data-theme="dark"] .rb-customer .auth-wrap .btn-ghost { border-color: var(-
   border: 1px solid var(--line); border-radius: 14px;
   background: var(--chip); color: var(--muted);
 }
+/* Cincin spinner skeleton Google monokrom (dasar globals.css
+   #b9cdf3 biru muda — Andrea 18 Des 2026). */
+.rb-customer .google-skeleton .spin {
+  border-color: var(--line); border-top-color: var(--ink);
+}
 .rb-customer .otp-boxes .otp-box {
   border: 1.5px solid var(--line); border-radius: 14px;
   background: var(--surface); color: var(--ink);
