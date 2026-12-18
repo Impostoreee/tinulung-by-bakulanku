@@ -5,6 +5,7 @@ import ServiceIcon from "./ServiceIcon";
 import { apiFetch, customerHeaders, statusLabel } from "../lib/tinulung-api";
 import { getAccount, getSession, syncSessionFromServer } from "../lib/dashboard";
 import { rupiah } from "../lib/services-public";
+import { hasUnseenLogin, loginNotifications } from "../lib/notification-login";
 
 // Lonceng notifikasi Beranda (Andrea 18 Des 2026 18:51 WIB):
 // isi lama (voucher statis, sistem, keamanan) DIHAPUS. Klik lonceng
@@ -21,12 +22,12 @@ import { rupiah } from "../lib/services-public";
 //   (GET /announcements, migrasi 053). Voucher statis tidak tampil.
 // - Info: pengumuman info admin (biaya layanan, maintenance,
 //   update) + pemberitahuan login baru dari riwayat sesi asli
-//   (GET /auth/sessions; sesi perangkat lain <= 7 hari).
+//   (GET /auth/sessions). HANYA peringatan login ini yang terhapus
+//   otomatis setelah 7 hari (Andrea 18 Des 2026 19:16 WIB);
+//   Transaksi/Promo/pengumuman Info tidak kedaluwarsa otomatis.
 // Badge: hanya titik (tanpa angka karangan) bila ada pengumuman
 // atau login perangkat lain yang belum dilihat di perangkat ini
 // (penanda terbaca lokal per akun). Membuka panel menandai terlihat.
-
-const NEW_LOGIN_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 function seenKey() {
   const acc = getAccount() || getSession() || {};
@@ -222,13 +223,7 @@ export default function NotificationBell({ lang = "id" }) {
         : [];
       const fresh =
         anns.some((a) => tsOf(a.created_at) > seen) ||
-        sess.some(
-          (s) =>
-            !s.is_current &&
-            !s.revoked &&
-            tsOf(s.created_at) > seen &&
-            Date.now() - tsOf(s.created_at) < NEW_LOGIN_WINDOW_MS,
-        );
+        hasUnseenLogin(sess, seen);
       setHasUnseen(fresh);
     })();
     return () => {
@@ -283,10 +278,7 @@ export default function NotificationBell({ lang = "id" }) {
 
   const promos = announcements.filter((a) => a.category === "PROMO");
   const infos = announcements.filter((a) => a.category === "INFO");
-  const now = Date.now();
-  const newLogins = sessions.filter(
-    (s) => !s.is_current && !s.revoked && now - tsOf(s.created_at) < NEW_LOGIN_WINDOW_MS,
-  );
+  const newLogins = loginNotifications(sessions);
 
   const amountLabel = (item) => {
     if (item.amount == null) return "";
