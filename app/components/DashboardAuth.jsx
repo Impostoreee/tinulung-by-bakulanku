@@ -270,6 +270,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
   const [googleReady, setGoogleReady] = useState(false);
   const [googleFailed, setGoogleFailed] = useState(false);
   const googleBtn = useRef(null);
+  const googleBtnPhone = useRef(null);
   const otpPhoneRef = useRef(null);
   // OTP HP (jalur tambahan untuk mode masuk).
   const [showOtp, setShowOtp] = useState(false);
@@ -521,9 +522,9 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
   // (bolak-balik sambutan <-> form) di-render lagi, bukan dibiarkan
   // kosong.
   useEffect(() => {
-    if (stage !== "form" || !gisLoaded) return;
+    if ((stage !== "form" && stage !== "phone") || !gisLoaded) return;
     const g = window.google?.accounts?.id;
-    const el = googleBtn.current;
+    const el = stage === "phone" ? googleBtnPhone.current : googleBtn.current;
     if (!g || !el) return;
     if (el.childElementCount > 0) {
       setGoogleReady(true);
@@ -1183,9 +1184,18 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
               <div className="ao-or">
                 <span>{t("auth.common.or")}</span>
               </div>
-              <button type="button" className="btn btn-ghost ao-google" onClick={googleFallback}>
-                <GoogleG /> {t("auth.common.continueGoogle")}
-              </button>
+              <div ref={googleBtnPhone} className="google-btn" />
+              {!googleReady && !googleFailed && (
+                <div className="google-skeleton" role="status">
+                  <span className="spin" aria-hidden="true" />
+                  {t("auth.form.loadingGoogle")}
+                </div>
+              )}
+              {googleFailed && (
+                <button type="button" className="btn btn-ghost ao-google" onClick={googleFallback}>
+                  <GoogleG /> {t("auth.common.continueGoogle")}
+                </button>
+              )}
               {msg && (
                 <p role="alert" className={msgError ? "auth-msg auth-msg-error" : "auth-msg auth-msg-info"}>
                   {msg}
