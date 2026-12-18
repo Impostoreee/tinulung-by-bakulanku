@@ -325,7 +325,7 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
       map.getCanvas().style.filter = monoOn
         ? dark
           ? "saturate(0.55) brightness(0.98)"
-          : "saturate(0.62) brightness(1.07) contrast(0.94) hue-rotate(-6deg)"
+          : "saturate(0.8) brightness(1.05) contrast(0.95)"
         : "";
     } catch { /* kanvas sudah dilepas */ }
   }, [monoOn, dark, mapReady]);
@@ -632,6 +632,20 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
   return (
     <div className="tt-map-wrap" style={{ height }}>
       <div ref={elRef} className="tt-map" style={{ height: "100%" }} />
+      {monoOn && !dark && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            inset: 0,
+            zIndex: 1,
+            pointerEvents: "none",
+            background: "#93a9d6",
+            opacity: 0.24,
+            mixBlendMode: "multiply",
+          }}
+        />
+      )}
       {status === "loading" && (
         <div className="tt-loading">
           <span className="tt-spinner" aria-hidden="true" />
