@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import ServiceIcon, { PastelServiceIcon } from "../../components/ServiceIcon";
 import { useLanguage } from "../../components/LanguageProvider";
-import { apiFetch, customerHeaders, formatDateTime } from "../../lib/tinulung-api";
+import { apiFetch, customerHeaders, formatDateTime, statusLabel } from "../../lib/tinulung-api";
 
 // Inbox Chat pelanggan (ITEM 2, 11 Des 2026): daftar percakapan chat
 // per order dari GET /api/tinulung/orders/chat-list — terbaru dulu,
@@ -41,6 +41,27 @@ const SERVICE_TILE = {
   "T-Mart": { name: "store", tone: "teal" },
   "T-Shop": { name: "bag", tone: "pink" },
 };
+
+// Label status order per layanan (satu sumber: status asli server
+// di chat-list; cerminan Aktivitas) — layanan antar "kurir",
+// selesai tidak pernah berbunyi driver masih berjalan.
+const DELIVERY_SERVICES = ["T-Delivere", "T-Food", "T-Mart", "T-Shop"];
+const DELIVERY_STATUS_LABEL = {
+  SEARCHING: { id: "Mencari kurir", en: "Finding a courier" },
+  ASSIGNED: { id: "Kurir ditemukan", en: "Courier found" },
+  ARRIVED: { id: "Kurir sudah tiba", en: "Courier has arrived" },
+  IN_TRIP: { id: "Dalam pengantaran", en: "On its way to you" },
+  COMPLETED: { id: "Selesai", en: "Completed" },
+};
+function inboxStatusLabel(c, lang) {
+  const status = String(c.status || "").toUpperCase();
+  if (!status) return null;
+  if (DELIVERY_SERVICES.includes(c.service_type) && DELIVERY_STATUS_LABEL[status]) {
+    return DELIVERY_STATUS_LABEL[status][lang === "en" ? "en" : "id"];
+  }
+  return statusLabel(status, lang);
+}
+const ACTIVE_STATUSES = ["SEARCHING", "ASSIGNED", "ARRIVED", "IN_TRIP", "SCHEDULED"];
 
 export default function DashboardChat() {
   const { lang, t } = useLanguage();
@@ -160,6 +181,11 @@ export default function DashboardChat() {
             </span>
             <span className="ui-row-right act-inbox-right">
               <span className="ui-row-meta act-inbox-time">{formatDateTime(c.last_message_at, lang)}</span>
+              {inboxStatusLabel(c, lang) && (
+                <span className={`ui-ribbon act-inbox-status${ACTIVE_STATUSES.includes(String(c.status || "").toUpperCase()) ? " act-inbox-status--active" : ""}`}>
+                  {inboxStatusLabel(c, lang)}
+                </span>
+              )}
               {unread > 0 && (
                 <span
                   className="ui-badge-count"

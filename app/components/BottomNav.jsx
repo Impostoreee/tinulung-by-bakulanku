@@ -1,10 +1,12 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTinulungSession } from "./AuthMenu";
 import { useLanguage } from "./LanguageProvider";
 import ServiceIcon from "./ServiceIcon";
+import { apiFetch, customerHeaders } from "../lib/tinulung-api";
 
 // Menu bawah Tinulung — 5 item floating pill:
 // Beranda, Aktivitas, Bayar, Chat, Profil.
@@ -18,9 +20,12 @@ import ServiceIcon from "./ServiceIcon";
 // "Dompet" bukan lagi item menu bawah; "Akun" diganti label "Profil".
 // Ikon berupa SVG inline (bukan emoji/simbol), sesuai doktrin
 // design-doctrine.
-// Lencana belum dibaca di Chat TIDAK ditambah: komponen ini tidak
-// punya data unread (hanya halaman Chat yang memuat inbox), dan
-// fetch baru khusus lencana tidak dibuat — jangan karang angka.
+// Lencana belum dibaca di Chat (rebuild monokrom 18 Des 2026):
+// jumlah unread_count ASLI dari GET /orders/chat-list (maks 100
+// percakapan terbaru). Disegarkan saat pindah halaman, tiap 30
+// detik saat tab terlihat, dan seketika sesudah OrderChat
+// menandai pesan terbaca (event tinulung-chat-read) — lencana
+// hilang begitu chat dibuka, bukan menunggu polling.
 const ITEMS = [
   { href: "/beranda", label: "dash.nav.home", icon: "home" },
   { href: "/dashboard/aktivitas", label: "dash.nav.activity", icon: "activity" },
@@ -33,6 +38,34 @@ export default function BottomNav() {
   const { t } = useLanguage();
   const pathname = usePathname();
   const { session, ready } = useTinulungSession();
+  const [chatUnread, setChatUnread] = useState(0);
+  const unreadFetchRef = useRef(false);
+  useEffect(() => {
+    if (!ready || !session) { setChatUnread(0); return undefined; }
+    let cancelled = false;
+    const refresh = async () => {
+      if (unreadFetchRef.current || document.hidden) return;
+      unreadFetchRef.current = true;
+      const r = await apiFetch("/orders/chat-list?page=1&limit=100", {
+        headers: customerHeaders(),
+      });
+      unreadFetchRef.current = false;
+      if (cancelled || !r.ok) return;
+      const list = Array.isArray(r.data?.conversations) ? r.data.conversations : [];
+      setChatUnread(list.reduce((sum, c) => sum + (Number(c.unread_count) || 0), 0));
+    };
+    refresh();
+    const timer = setInterval(refresh, 30000);
+    const onVisible = () => { if (!document.hidden) refresh(); };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("tinulung-chat-read", refresh);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("tinulung-chat-read", refresh);
+    };
+  }, [ready, session, pathname]);
   // Auth-gated (10 Des 2026): menu bawah HANYA untuk pelanggan
   // yang sudah masuk — mekanisme sesi yang sama dengan header
   // (useTinulungSession). Tamu tidak pernah melihat pill ini di
@@ -75,8 +108,29 @@ export default function BottomNav() {
           href={it.href}
           className={isActive(it) ? "active" : undefined}
           aria-current={isActive(it) ? "page" : undefined}
+          aria-label={
+            it.href === "/dashboard/chat" && chatUnread > 0
+              ? `${t(it.label)} — ${t("dash.chatInbox.unread").replace("{n}", String(chatUnread))}`
+              : undefined
+          }
         >
-          <span className="bn-icon" aria-hidden="true"><ServiceIcon name={it.icon} size={22} /></span>
+          <span className="bn-icon" aria-hidden="true" style={{ position: "relative" }}>
+            <ServiceIcon name={it.icon} size={22} />
+            {it.href === "/dashboard/chat" && chatUnread > 0 && (
+              <span
+                style={{
+                  position: "absolute", top: -7, right: -10,
+                  minWidth: 18, height: 18, padding: "0 5px",
+                  borderRadius: 999, background: "var(--rb-cta, #111111)",
+                  color: "var(--rb-on-cta, #ffffff)",
+                  fontSize: "0.65rem", fontWeight: 700, lineHeight: "18px",
+                  textAlign: "center",
+                }}
+              >
+                {chatUnread > 99 ? "99+" : chatUnread}
+              </span>
+            )}
+          </span>
           <span className="bn-label">{t(it.label)}</span>
           <span className="bn-dot" aria-hidden="true" />
         </Link>

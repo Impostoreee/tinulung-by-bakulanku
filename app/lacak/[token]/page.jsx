@@ -23,6 +23,7 @@
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch } from "../../lib/tinulung-api";
 import { useLanguage } from "../../components/LanguageProvider";
+import { useTheme } from "../../components/ThemeProvider";
 import TomTomMap from "../../components/TomTomMap";
 import FreshnessBadge from "../../components/FreshnessBadge";
 import { routeVia, isTomTomConfigured } from "../../lib/tomtom";
@@ -47,6 +48,7 @@ const POLL_MS = 10000;
 export default function TrackTripPage({ params }) {
   const { token } = use(params);
   const { t, lang } = useLanguage();
+  const { theme } = useTheme();
   const [state, setState] = useState("loading"); // loading | invalid | ready
   const [trip, setTrip] = useState(null);
   const timerRef = useRef(null);
@@ -149,6 +151,17 @@ export default function TrackTripPage({ params }) {
     ? Math.max(0, Math.round((nowTick - new Date(posUpdatedAt).getTime()) / 1000))
     : null;
   const etaStale = posAgeSec != null && posAgeSec > 60 && posAgeSec < 300;
+  // Jam sampai HH.MM hanya saat IN_TRIP (ETA menuju tujuan) dan
+  // posisi belum kedaluwarsa: sekarang + etaMinutes haversine dari
+  // posisi driver asli. Saat ASSIGNED ETA adalah ke titik jemput,
+  // bukan jam sampai tujuan, jadi tidak ditampilkan sebagai sampai.
+  const arriveClock = trip?.status === "IN_TRIP" && etaMinutes != null
+    && !(posAgeSec != null && posAgeSec >= 300)
+    ? (() => {
+      const d = new Date(nowTick + etaMinutes * 60000);
+      return `${String(d.getHours()).padStart(2, "0")}.${String(d.getMinutes()).padStart(2, "0")}`;
+    })()
+    : null;
   const etaExpired = posAgeSec != null && posAgeSec >= 300;
   const posAgeText =
     posAgeSec == null
@@ -215,6 +228,8 @@ export default function TrackTripPage({ params }) {
                 preserveCamera
                 cameraKey={trip.status}
                 onlineDrivers={onlineDrivers}
+                dark={theme === "dark"}
+                mono
               />
             </div>
           )}
@@ -228,6 +243,9 @@ export default function TrackTripPage({ params }) {
                   {trip.status === "IN_TRIP"
                     ? t("dash.tracker.etaDest").replace("{n}", String(etaMinutes))
                     : t("dash.tracker.etaPickup").replace("{n}", String(etaMinutes))}
+                  {arriveClock
+                    ? ` \u00b7 ${lang === "en" ? "arrive" : "sampai"} ${arriveClock}`
+                    : ""}
                   {etaStale
                     ? ` · ${t("dash.tracker.etaStaleNote").replace("{age}", posAgeText)}`
                     : ""}

@@ -4,7 +4,7 @@
    penyesuaian halaman-halaman itu (prefix .up-) + perbaikan
    keterbacaan tema malam pada kelas lama .pf-/.sp-/.sec-/.hl-
    yang latarnya masih putih keras di globals.css/features.css.
-   Identitas tetap biru Tinulung #274BA7 -> #1B9BFF. */
+   Identitas biru lama diganti rebuild monokrom di blok akhir file ini. */
 
 /* ---- Umum ---- */
 .up-section { margin-top: 1.15rem; }
@@ -13,7 +13,7 @@
 .up-ghost {
   display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
   min-height: 52px; padding: .7rem 1.4rem; border-radius: 999px; cursor: pointer;
-  border: 1.5px solid rgba(39, 75, 167, .4); background: var(--card);
+  border: 1.5px solid var(--line); background: var(--card);
   color: var(--blue1); font: inherit; font-weight: 700; text-decoration: none;
 }
 .up-ghost:hover { text-decoration: none; background: var(--ui-selected); }
@@ -38,7 +38,7 @@
 .field input.ui-field:focus, .field select.ui-field:focus,
 .field textarea.ui-field:focus, .up-form .addr-wrap input:focus {
   outline: none; border-color: var(--blue2);
-  box-shadow: 0 0 0 3px rgba(27, 155, 255, .18);
+  box-shadow: 0 0 0 2px var(--ink);
 }
 .up-form .field label, .up-form .sp-field-label {
   font-weight: 700; font-size: .875rem; color: var(--ink);
@@ -61,16 +61,16 @@ button.ui-row:focus-visible, a.ui-row:focus-visible, .up-ghost:focus-visible,
 .up-member {
   display: flex; align-items: center; gap: .8rem; min-height: 64px;
   padding: .65rem 1rem; color: var(--ink); text-decoration: none;
-  background: linear-gradient(90deg, #dbeafe, #e0f2fe);
+  background: var(--chip);
 }
 .up-member:hover { text-decoration: none; filter: brightness(.98); }
 html[data-theme="dark"] .up-member {
-  background: linear-gradient(90deg, rgba(59, 110, 246, .22), rgba(14, 165, 233, .18));
+  background: var(--chip);
 }
 .up-member .ui-row-value { color: var(--blue1); }
 .up-member-arrow {
   width: 36px; height: 36px; border-radius: 50%; flex: none;
-  background: linear-gradient(135deg, var(--grad1), var(--grad2)); color: #fff;
+  background: var(--rb-cta, #111111); color: var(--rb-on-cta, #ffffff);
   display: flex; align-items: center; justify-content: center;
 }
 /* Keluar: satu-satunya di situs — baris outline merah penuh,
@@ -78,12 +78,12 @@ html[data-theme="dark"] .up-member {
 .up-logout {
   display: flex; align-items: center; justify-content: center; gap: .5rem;
   width: 100%; min-height: 52px; padding: .7rem 1.25rem; border-radius: 999px;
-  border: 1.5px solid #d92d20; background: var(--card); color: #b42318;
+  border: 1.5px solid var(--ink); background: var(--card); color: var(--ink);
   font: inherit; font-weight: 800; cursor: pointer;
 }
-.up-logout:hover { background: #fef3f2; }
-html[data-theme="dark"] .up-logout { border-color: rgba(248, 113, 113, .6); color: #f87171; }
-html[data-theme="dark"] .up-logout:hover { background: rgba(220, 38, 38, .14); }
+.up-logout:hover { background: var(--chip); }
+html[data-theme="dark"] .up-logout { border-color: var(--ink); color: var(--ink); }
+html[data-theme="dark"] .up-logout:hover { background: var(--chip); }
 
 /* ---- Kepala halaman putih (Alamat + Bantuan): ikut tema ---- */
 .sp-head, .hl-head {
@@ -94,7 +94,7 @@ html[data-theme="dark"] .up-logout:hover { background: rgba(220, 38, 38, .14); }
 .hl-title { text-align: center; }
 .up-add-pill {
   flex: none; min-height: 44px; padding: .45rem 1rem; border-radius: 999px;
-  border: 1.5px solid rgba(39, 75, 167, .4); background: var(--card);
+  border: 1.5px solid var(--line); background: var(--card);
   color: var(--blue1); font: inherit; font-size: .875rem; font-weight: 800;
   cursor: pointer; white-space: nowrap;
 }
@@ -128,13 +128,13 @@ html[data-theme="dark"] .up-logout:hover { background: rgba(220, 38, 38, .14); }
 .up-danger {
   display: inline-flex; align-items: center; justify-content: center;
   min-height: 48px; padding: .6rem 1.4rem; border-radius: 999px; cursor: pointer;
-  border: 1.5px solid #d92d20; background: var(--card); color: #b42318;
+  border: 1.5px solid var(--ink); background: var(--card); color: var(--ink);
   font: inherit; font-weight: 800;
 }
-.up-danger:hover { background: #fef3f2; }
+.up-danger:hover { background: var(--chip); }
 .up-danger:disabled { opacity: .55; cursor: not-allowed; }
-html[data-theme="dark"] .up-danger { border-color: rgba(248, 113, 113, .6); color: #f87171; }
-html[data-theme="dark"] .up-danger:hover { background: rgba(220, 38, 38, .14); }
+html[data-theme="dark"] .up-danger { border-color: var(--ink); color: var(--ink); }
+html[data-theme="dark"] .up-danger:hover { background: var(--chip); }
 .up-empty { text-align: center; padding: 2rem 1rem; }
 .up-empty p { font-size: 1rem; color: var(--muted); margin: 0 0 1.1rem; }
 .up-empty .ui-cta { max-width: 20rem; margin: 0 auto; }
@@ -169,7 +169,7 @@ html[data-theme="dark"] .up-danger:hover { background: rgba(220, 38, 38, .14); }
   min-height: 52px; margin-bottom: 1rem;
 }
 .hl-search:focus-within {
-  border-color: var(--blue2); box-shadow: 0 0 0 3px rgba(27, 155, 255, .18);
+  border-color: var(--blue2); box-shadow: 0 0 0 2px var(--ink);
 }
 .hl-search input { color: var(--ink); }
 .up-topics { list-style: none; margin: 0; padding: 0; }
@@ -209,7 +209,7 @@ html[data-theme="dark"] .up-danger:hover { background: rgba(220, 38, 38, .14); }
   left: calc(1rem + 46px + .8rem); height: 1px; background: var(--ui-hairline);
 }
 /* Pill Bantuan di hero gradasi: teks gelap tetap di kedua tema. */
-.pf-help { color: #0f1e3d; }
+.pf-help { color: var(--ink); }
 
 /* ---- Pengaturan (/dashboard/pengaturan, Kelompok E) ---- */
 /* Baris pilihan Tema/Bahasa: ubin pastel + judul + centang bundar
@@ -217,7 +217,7 @@ html[data-theme="dark"] .up-danger:hover { background: rgba(220, 38, 38, .14); }
 .up-setting-row { cursor: pointer; }
 .up-check {
   width: 28px; height: 28px; border-radius: 50%; flex: none;
-  background: linear-gradient(135deg, var(--grad1), var(--grad2)); color: #fff;
+  background: var(--rb-cta, #111111); color: var(--rb-on-cta, #ffffff);
   display: flex; align-items: center; justify-content: center;
 }
 
@@ -323,15 +323,15 @@ html[data-theme="dark"] .up-danger:hover { background: rgba(220, 38, 38, .14); }
 }
 .hl-clear-search:hover { background: var(--ui-selected); }
 .hl-clear-search:focus-visible, .up-retry-btn:focus-visible {
-  outline: 3px solid rgba(27, 155, 255, .55); outline-offset: 2px;
+  outline: 2px solid var(--ink); outline-offset: 2px;
 }
-.up-status--open { background: #fef3c7; color: #92400e; }
+.up-status--open { background: var(--chip); color: var(--ink); border: 1px dashed var(--faint); }
 .up-status--progress { background: var(--ui-selected); color: var(--blue1); }
-.up-status--ok { background: #dcfce7; color: #166534; }
-.up-status--rejected { background: #fee2e2; color: #991b1b; }
-html[data-theme="dark"] .up-status--open { background: rgba(245, 158, 11, .18); color: #fbbf24; }
-html[data-theme="dark"] .up-status--ok { background: rgba(34, 197, 94, .16); color: #4ade80; }
-html[data-theme="dark"] .up-status--rejected { background: rgba(239, 68, 68, .16); color: #f87171; }
+.up-status--ok { background: var(--rb-cta, #111111); color: var(--rb-on-cta, #ffffff); }
+.up-status--rejected { background: var(--card); color: var(--ink); border: 1.5px solid var(--ink); }
+html[data-theme="dark"] .up-status--open { background: var(--chip); color: var(--ink); }
+html[data-theme="dark"] .up-status--ok { background: var(--rb-cta, #ffffff); color: var(--rb-on-cta, #111111); }
+html[data-theme="dark"] .up-status--rejected { background: var(--card); color: var(--ink); }
 .up-retry-btn { min-height: 44px; margin-top: .75rem; padding: .625rem 1.25rem; }
 
 /* Standar ukuran chip kartu alamat semua layanan (Andrea
@@ -358,4 +358,317 @@ html[data-theme="dark"] .up-status--rejected { background: rgba(239, 68, 68, .16
     margin-top: calc(-1rem - env(safe-area-inset-top, 0px));
     padding-top: calc(1.25rem + env(safe-area-inset-top, 0px));
   }
+}
+
+/* ============================================================
+   REBUILD MONOKROM CUSTOMER (Andrea 18 Des 2026) — Profil,
+   Pengaturan, Alamat, Keamanan, Bantuan/Laporan, dashboard,
+   dan halaman publik Layanan/Kalkulator/Wilayah/Cara Pesan.
+   Daftar baris polos pratinjau: putih/hitam, chip abu, CTA
+   hitam (malam putih), radius 14-16, judul kiri + chip kembali.
+   Token app/rebuild.css; ter-scope .rb-customer.
+   ============================================================ */
+.rb-customer {
+  --ui-hairline: var(--line);
+  --ui-selected: var(--chip);
+  --ui-shadow: none;
+  --ui-shadow-float: 0 8px 24px rgba(0, 0, 0, .14);
+  --ui-radius-card: 16px;
+  --ui-radius-sheet: 24px;
+}
+/* Kartu + baris daftar datar; ubin ikon lingkaran chip satu gaya
+   (tone pastel lama sudah abu di ui-reference, ditegaskan di sini
+   supaya tema malam tidak hitam-di-atas-hitam). */
+.rb-customer .ui-card {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: 16px; box-shadow: none;
+}
+.rb-customer .ui-card--flush { padding: 0; overflow: hidden; }
+.rb-customer .ui-row { color: var(--ink); min-height: 60px; }
+.rb-customer .ui-row + .ui-row::before { background: var(--line); }
+.rb-customer .ui-row--selected { background: var(--chip); }
+.rb-customer .ui-tile {
+  background: var(--chip); color: var(--ink); border-radius: 999px;
+}
+.rb-customer .ui-row-title { color: var(--ink); }
+.rb-customer .ui-row-sub { color: var(--muted); }
+.rb-customer .ui-row-value { color: var(--ink); }
+.rb-customer .ui-row-chevron { color: var(--faint); }
+.rb-customer .ui-section-title { color: var(--ink); text-align: left; }
+.rb-customer .ui-chip { background: var(--chip); color: var(--ink); }
+.rb-customer .ui-chip--on { background: var(--rb-cta); color: var(--rb-on-cta); }
+.rb-customer .ui-seg { background: var(--chip); }
+.rb-customer .ui-seg button { color: var(--muted); min-height: 44px; }
+.rb-customer .ui-seg .ui-seg-on {
+  background: var(--surface); color: var(--ink); box-shadow: none;
+  border: 1px solid var(--line);
+}
+/* CTA utama: hitam/putih 54px radius 14 (ui-reference memakai
+   gradasi + teks putih — di tema malam gradasi jadi putih,
+   jadi warna teks WAJIB ikut token CTA). */
+.rb-customer .ui-cta {
+  min-height: 54px; border-radius: 14px; padding: .7rem 1.1rem;
+  background: var(--rb-cta); color: var(--rb-on-cta); box-shadow: none;
+}
+.rb-customer .ui-cta:hover { filter: none; opacity: .88; }
+.rb-customer .ui-cta-sub { color: var(--rb-on-cta); opacity: .75; }
+.rb-customer .ui-cta-arrow {
+  background: var(--chip); color: var(--ink); width: 34px; height: 34px;
+}
+.rb-customer .up-ghost, .rb-customer .up-logout, .rb-customer .up-danger {
+  min-height: 54px; border-radius: 14px; box-shadow: none;
+}
+.rb-customer .up-ghost {
+  background: var(--surface); color: var(--ink); border: 1.5px solid var(--line);
+}
+.rb-customer .up-ghost:hover { background: var(--chip); }
+.rb-customer .up-check { background: var(--rb-cta); color: var(--rb-on-cta); }
+.rb-customer .up-notice { background: var(--chip); color: var(--ink); border-radius: 14px; }
+.rb-customer .auth-msg {
+  border-radius: 14px; display: flex; gap: .55rem; align-items: flex-start;
+}
+.rb-customer .auth-msg-error {
+  color: var(--ink); background: var(--chip);
+  border: 1.5px solid var(--ink); font-weight: 700;
+}
+.rb-customer .auth-msg-error::before {
+  content: "!"; flex: none; width: 20px; height: 20px; border-radius: 999px;
+  background: var(--rb-cta); color: var(--rb-on-cta);
+  display: grid; place-items: center; font-weight: 800; font-size: 13px;
+}
+.rb-customer .auth-msg-info {
+  color: var(--ink); background: var(--chip); border: 1px solid var(--line);
+}
+.rb-customer .field-error { color: var(--ink); font-weight: 700; }
+.rb-customer .field input.ui-field, .rb-customer .field select.ui-field,
+.rb-customer .field textarea.ui-field, .rb-customer .up-form .addr-wrap input {
+  border: 1.5px solid var(--line); border-radius: 14px;
+  background: var(--surface); color: var(--ink); min-height: 54px;
+}
+.rb-customer .field textarea.ui-field--area { border-radius: 14px; }
+.rb-customer .field input.ui-field:focus, .rb-customer .field select.ui-field:focus,
+.rb-customer .field textarea.ui-field:focus, .rb-customer .up-form .addr-wrap input:focus {
+  border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); outline: none;
+}
+.rb-customer .otp-boxes .otp-box {
+  border: 1.5px solid var(--line); border-radius: 14px;
+  background: var(--surface); color: var(--ink);
+}
+.rb-customer .otp-boxes .otp-box.filled { border-color: var(--ink); background: var(--chip); }
+.rb-customer .otp-boxes .otp-box:focus {
+  border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); outline: none;
+}
+
+/* Kepala halaman: menyatu latar, judul kiri, chip kembali bundar. */
+.rb-customer .sp-head, .rb-customer .hl-head,
+.rb-customer .act-head, .rb-customer .pr-head, .rb-customer .pub-head {
+  background: var(--bg); border-bottom: 1px solid var(--line); box-shadow: none;
+  display: flex; align-items: center; gap: .5rem;
+}
+.rb-customer .sp-back, .rb-customer .hl-back,
+.rb-customer .act-back, .rb-customer .pr-back, .rb-customer .pub-back {
+  width: 44px; height: 44px; border-radius: 999px; flex: none;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  display: inline-flex; align-items: center; justify-content: center;
+  box-shadow: none;
+}
+.rb-customer .sp-back:hover, .rb-customer .hl-back:hover,
+.rb-customer .act-back:hover { background: var(--chip); }
+.rb-customer .sp-title, .rb-customer .hl-title,
+.rb-customer .act-title, .rb-customer .pr-title, .rb-customer .pub-title {
+  color: var(--ink); text-align: left; flex: 1; min-width: 0;
+}
+.rb-customer .hl-report { color: var(--ink); min-height: 44px; }
+.rb-customer .up-add-pill {
+  border: 1.5px solid var(--line); background: var(--surface); color: var(--ink);
+}
+.rb-customer .up-add-pill:hover { background: var(--chip); }
+
+/* Profil: hero datar menyatu latar (bukan gradasi), kartu profil
+   tidak menumpuk, avatar chip, strip poin baris polos. */
+.rb-customer .pf-hero, .rb-customer .sec-hero {
+  background: var(--bg); color: var(--ink); border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 1rem;
+}
+.rb-customer .pf-title { color: var(--ink); text-align: left; }
+.rb-customer .pf-help {
+  background: var(--chip); color: var(--ink); box-shadow: none; min-height: 44px;
+}
+.rb-customer .pf-profile-card { margin-top: 1rem; }
+.rb-customer .pf-avatar {
+  background: var(--chip); color: var(--ink); box-shadow: none;
+}
+.rb-customer .pf-name { color: var(--ink); }
+.rb-customer .pf-contact { color: var(--muted); }
+.rb-customer .pf-edit { color: var(--ink); width: 44px; height: 44px; }
+.rb-customer .pf-edit:hover { background: var(--chip); color: var(--ink); }
+.rb-customer .up-member {
+  background: var(--surface); color: var(--ink);
+  border-top: 1px solid var(--line);
+}
+.rb-customer .up-member:hover { filter: none; background: var(--chip); }
+html[data-theme="dark"] .rb-customer .up-member { background: var(--surface); }
+.rb-customer .up-member .ui-row-value { color: var(--ink); }
+.rb-customer .up-member-arrow { background: var(--chip); color: var(--ink); }
+
+/* Keamanan: kartu skor datar, ring tinta, langkah berikut chip. */
+.rb-customer .ui-card.sec-score {
+  background: var(--card); color: var(--ink);
+  border: 1px solid var(--line); box-shadow: none; margin-top: 1rem;
+}
+.rb-customer .sec-score-text strong { color: var(--ink); }
+.rb-customer .sec-score-text span { color: var(--muted); }
+.rb-customer .sec-score-error { color: var(--ink); font-weight: 700; }
+.rb-customer .sec-ring { color: var(--ink); }
+.rb-customer .sec-ring text { fill: var(--ink); }
+.rb-customer .sec-next { background: var(--chip); color: var(--ink); border-radius: 14px; }
+.rb-customer .sec-next p { color: var(--muted); }
+.rb-customer .sec-back {
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 999px;
+}
+.rb-customer .up-status--ok { background: var(--rb-cta); color: var(--rb-on-cta); }
+.rb-customer .sec-note { color: var(--muted); }
+
+/* Alamat tersimpan: tab garis tinta, chip kategori, menu datar. */
+.rb-customer .sp-tabs { border-bottom: 1px solid var(--line); }
+.rb-customer .sp-tab { color: var(--muted); min-height: 44px; }
+.rb-customer .sp-tab.active { color: var(--ink); border-bottom-color: var(--ink); }
+.rb-customer .sp-chip {
+  border: 1.5px solid var(--line); background: var(--surface); color: var(--ink);
+  min-height: 44px;
+}
+.rb-customer .sp-menu {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: 14px; box-shadow: 0 8px 24px rgba(0, 0, 0, .14);
+}
+.rb-customer .sp-menu button {
+  background: var(--surface); color: var(--ink);
+  border-bottom: 1px solid var(--line); min-height: 44px;
+}
+.rb-customer .sp-menu button:hover { background: var(--chip); }
+.rb-customer .sp-icon-btn { color: var(--muted); min-width: 44px; min-height: 44px; }
+.rb-customer .sp-icon-btn:hover { background: var(--chip); color: var(--ink); }
+.rb-customer .sp-msg { color: var(--ink); }
+.rb-customer .addr-suggest {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: 16px; box-shadow: 0 8px 24px rgba(0, 0, 0, .14);
+}
+.rb-customer .addr-suggest button {
+  background: var(--surface); color: var(--ink);
+  border-bottom: 1px solid var(--line); min-height: 48px;
+}
+.rb-customer .addr-suggest button:hover { background: var(--chip); }
+.rb-customer .addr-suggest-text span,
+.rb-customer .addr-suggest-loading { color: var(--muted); }
+
+/* Bantuan + laporan: pencarian chip, FAQ kartu datar, status
+   laporan monokrom (bentuk/bobot membedakan, bukan warna). */
+.rb-customer .hl-search {
+  border: 0; background: var(--chip); border-radius: 999px; min-height: 54px;
+}
+.rb-customer .hl-search:focus-within {
+  border: 0; box-shadow: 0 0 0 2px var(--ink);
+}
+.rb-customer .hl-search input { color: var(--ink); background: transparent; }
+.rb-customer .hl-clear-search { color: var(--ink); }
+.rb-customer .hl-clear-search:hover { background: var(--surface); }
+.rb-customer .up-faq details {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: 16px; box-shadow: none;
+}
+.rb-customer .hl-contact a { color: var(--ink); font-weight: 700; }
+.rb-customer .hl-report-item {
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+}
+.rb-customer .hl-report-status { background: var(--chip); color: var(--ink); }
+.rb-customer .up-status--open { background: var(--chip); color: var(--ink); }
+.rb-customer .up-status--progress { background: var(--surface); color: var(--ink); border: 1.5px solid var(--ink); }
+.rb-customer .up-status--rejected { background: var(--surface); color: var(--ink); border: 1.5px dashed var(--ink); }
+
+/* Dashboard lama: kartu saldo datar, baris layanan polos. */
+.rb-customer .wallet-hero {
+  background: var(--card); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 16px; box-shadow: none;
+}
+.rb-customer .wallet-hero-label, .rb-customer .wallet-hero-title,
+.rb-customer .wallet-balance { color: var(--ink); }
+.rb-customer .wallet-hero-sub, .rb-customer .wallet-hero p,
+.rb-customer .wallet-hero .wallet-hero-note { color: var(--muted); }
+.rb-customer .wallet-hero .btn-light {
+  background: var(--rb-cta); color: var(--rb-on-cta); box-shadow: none;
+}
+.rb-customer .wallet-hero .btn-outline-light {
+  background: var(--surface); color: var(--ink);
+  border: 1.5px solid var(--line); box-shadow: none;
+}
+.rb-customer .svc-row {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: 16px; box-shadow: none; color: var(--ink);
+}
+.rb-customer .svc-row-icon, .rb-customer .tint-blue, .rb-customer .tint-green,
+.rb-customer .tint-amber, .rb-customer .tint-pink {
+  background: var(--chip); color: var(--ink); border-radius: 999px;
+}
+.rb-customer .svc-row-name { color: var(--ink); }
+.rb-customer .svc-row-variant, .rb-customer .svc-row-price { color: var(--ink); }
+.rb-customer .svc-row-desc, .rb-customer .svc-row-meta { color: var(--muted); }
+.rb-customer .badge { background: var(--chip); color: var(--ink); }
+.rb-customer .badge .dot { background: var(--ink); }
+.rb-customer .lead { color: var(--muted); }
+
+/* Halaman publik (Layanan/Kalkulator/Wilayah/Cara Pesan) +
+   Semua Layanan: dasar monokrom di atas ui-wizard.css. */
+.rb-customer .wz-page { color: var(--ink); }
+.rb-customer .wz-note, .rb-customer .wz-muted { color: var(--muted); }
+.rb-customer .pill-tab, .rb-customer .ui-chip { min-height: 44px; }
+.rb-customer .pill-tab.ui-chip--on {
+  background: var(--rb-cta); color: var(--rb-on-cta);
+}
+.rb-customer .wz-book-btn {
+  background: var(--rb-cta); color: var(--rb-on-cta);
+  border-radius: 999px; min-height: 44px;
+  display: inline-flex; align-items: center; padding: .5rem 1rem;
+  font-weight: 700; text-decoration: none;
+}
+.rb-customer .wz-book-btn--off {
+  background: var(--chip); color: var(--muted);
+}
+.rb-customer .svc-chip {
+  background: var(--card); border: 1.5px solid var(--line);
+  border-radius: 16px; color: var(--ink); box-shadow: none;
+}
+.rb-customer .svc-chip.active { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.rb-customer .svc-pastel { border-radius: 999px; }
+.rb-customer .wz-calc-total {
+  background: var(--chip); color: var(--ink); border-radius: 16px;
+}
+.rb-customer .wz-calc-total .amt { color: var(--ink); }
+.rb-customer .wz-range { accent-color: var(--rb-cta); }
+.rb-customer .chip { background: var(--chip); color: var(--ink); min-height: 44px; }
+.rb-customer .chip.active { background: var(--rb-cta); color: var(--rb-on-cta); }
+.rb-customer .table { color: var(--ink); }
+.rb-customer .table th, .rb-customer .table td { border-color: var(--line); }
+.rb-customer .wz-step, .rb-customer .wz-pay-card {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: 16px; box-shadow: none; color: var(--ink);
+}
+.rb-customer .wz-step p, .rb-customer .wz-pay-card p { color: var(--muted); }
+.rb-customer .ui-ribbon { background: var(--chip); color: var(--ink); }
+.rb-customer .wz-all-row {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: 16px; box-shadow: none; color: var(--ink); min-height: 60px;
+}
+.rb-customer .wz-all-points {
+  background: var(--card); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 16px; box-shadow: none;
+}
+.rb-customer .wz-all-points-icon {
+  background: var(--chip); color: var(--ink); border-radius: 999px;
+}
+.rb-customer .wz-all-points-cta {
+  background: var(--rb-cta); color: var(--rb-on-cta);
+  border-radius: 999px; min-height: 44px;
+  display: inline-flex; align-items: center; padding: .5rem 1rem; font-weight: 700;
 }

@@ -22,7 +22,9 @@ assert.equal((map.match(/map\.moveLayer\(id\)/g) || []).length, 2);
 assert.match(map, /kind === "self"\) \{\s*el\.style\.width = "60px";\s*el\.style\.height = "60px";\s*el\.style\.zIndex = "5";/);
 assert.match(map, /width:60px;height:60px/);
 assert.match(map, /width:36px;height:36px/);
-assert.match(map, /width:33px;height:33px[^"]*border:5px solid #fff/);
+assert.match(map, /width:33px;height:33px[^"]*border:5px solid \$\{pal\.ring\}/);
+// Rebuild monokrom customer (18 Des 2026): palet driver tetap biru/ring putih.
+assert.match(map, /pickup: "#274BA7", dest: "#1B9BFF", dot: "#1B9BFF", self: "#1B9BFF"/);
 assert.match(map, /previewPinElement\("self", selfLocation\.label/);
 
 // 2 bubble mencari tidak muncul lagi sesudah ONLINE: target dengan

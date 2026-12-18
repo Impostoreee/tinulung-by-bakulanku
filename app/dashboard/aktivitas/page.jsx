@@ -19,14 +19,14 @@ import ServiceIcon, { PastelServiceIcon } from "../../components/ServiceIcon";
 import { useLeaveGuard } from "../../lib/leave-guard";
 import { useLanguage } from "../../components/LanguageProvider";
 
-// Halaman Aktivitas (pola "Aktivitas" Gojek, biru Tinulung — 10 Des 2026):
-// tab Riwayat / Dalam proses / Terjadwal, chip filter layanan +
-// dropdown status (satu baris gulir; sembunyi bila tab aktif kosong),
-// kartu aktivitas per order dengan tombol "Pesan lagi". Baris Transaksi
-// Saldo dihapus 10 Des 2026 (tetap ada di /dashboard/dompet).
-// Keadaan kosong Riwayat: ilustrasi hero-banner + "Pakai Tinulung,
-// yuk!" + tombol Pesan sekarang (tombol dipertahankan sebagai jalan
-// masuk memesan; tab lain tetap pesan kosong jujur masing-masing).
+// Halaman Aktivitas (rebuild monokrom Andrea 18 Des 2026):
+// tab Dalam proses / Riwayat / Terjadwal (dibuka di Dalam proses),
+// chip filter layanan + dropdown status (satu baris gulir; sembunyi
+// bila tab aktif kosong), baris order polos + tombol "Pesan lagi".
+// Baris Transaksi Saldo dihapus 10 Des 2026 (tetap ada di
+// /dashboard/dompet). Keadaan kosong Riwayat: ikon garis + "Pakai
+// Tinulung, yuk!" + tombol Pesan sekarang (tanpa hero-banner;
+// tab lain tetap pesan kosong jujur masing-masing).
 // Data order ASLI dari API yang sudah ada
 // (GET /api/tinulung/rides/history), fallback data lokal lama seperti
 // halaman Pesanan sebelumnya. Detail trip (peta rute + chat + SOS saat
@@ -66,6 +66,9 @@ function normalizeOrder(o, source) {
     tujuanLat: o.destination_lat ?? o.tujuanLat ?? null,
     tujuanLon: o.destination_lng ?? o.destination_lon ?? o.tujuanLon ?? null,
     km: o.distance_km ?? o.km ?? null,
+    // Durasi rute dari server (menit) — satu-satunya dasar estimasi
+    // waktu di baris order aktif; riwayat tidak membawa lokasi driver.
+    durationMin: o.duration_min ?? o.durationMin ?? null,
     total: o.total_fare ?? o.total ?? o.fare?.total ?? null,
     // Biaya jasa aplikasi + tarif perjalanan (rincian biaya layar
     // selesai-trip; total_fare sudah termasuk biaya jasa).
@@ -198,8 +201,8 @@ function DriverCard({ o, t, asSheet = false, onChat = null, onRequestCall = null
         width: photoSize,
         height: photoSize,
         borderRadius: asSheet ? 12 : "50%",
-        background: "linear-gradient(135deg, #274ba7, #1b9bff)",
-        color: "#fff",
+        background: "var(--rb-cta, #111111)",
+        color: "var(--rb-on-cta, #ffffff)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -242,11 +245,11 @@ function DriverCard({ o, t, asSheet = false, onChat = null, onRequestCall = null
           </div>
           {photo}
         </div>
-        <div style={{ height: 1, background: "var(--line, #e2e8f0)", margin: "0.6rem 0" }} />
+        <div style={{ height: 1, background: "var(--line)", margin: "0.6rem 0" }} />
         <div style={{ fontSize: "0.875rem", fontWeight: 600, letterSpacing: "-0.01em", lineHeight: 1.3, display: "flex", alignItems: "center", gap: "0.5rem" }}>
           <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {name}
-            <span style={{ color: "var(--muted, #64748b)", marginLeft: "0.5rem" }}>
+            <span style={{ color: "var(--muted)", marginLeft: "0.5rem" }}>
               ★ {ratingText}
             </span>
           </span>
@@ -272,9 +275,9 @@ function DriverCard({ o, t, asSheet = false, onChat = null, onRequestCall = null
               onClick={onChat}
               aria-label={t("dash.act.detail.chatDriver")}
               title={t("dash.act.detail.chatDriver")}
-              style={{ marginLeft: onRequestCall ? 0 : "auto", width: 44, height: 44, borderRadius: "50%", border: "none", background: "#274ba7", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}
+              style={{ marginLeft: onRequestCall ? 0 : "auto", width: 44, height: 44, borderRadius: "50%", border: "none", background: "var(--rb-cta, #111111)", color: "var(--rb-on-cta, #ffffff)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
             </button>
           )}
         </div>
@@ -299,7 +302,7 @@ function DriverCard({ o, t, asSheet = false, onChat = null, onRequestCall = null
         <div style={{ fontWeight: 700, fontSize: "0.9375rem", letterSpacing: "-0.01em", lineHeight: 1.3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {name}
         </div>
-        <div style={{ fontSize: "0.8125rem", fontWeight: 500, lineHeight: 1.35, color: "var(--muted, #64748b)", marginTop: "0.15rem" }}>
+        <div style={{ fontSize: "0.8125rem", fontWeight: 500, lineHeight: 1.35, color: "var(--muted)", marginTop: "0.15rem" }}>
           {ratingText}
         </div>
         {vehicleLine && (
@@ -318,7 +321,7 @@ function DriverCard({ o, t, asSheet = false, onChat = null, onRequestCall = null
                 letterSpacing: "0.04em",
                 padding: "0.2rem 0.5rem",
                 borderRadius: "6px",
-                background: "var(--surface-muted, #f1f5f9)",
+                background: "var(--surface-muted)",
               }}
             >
               {o.driverVehiclePlate}
@@ -336,9 +339,11 @@ const TAB_STATUSES = {
   active: ["SEARCHING", "ASSIGNED", "ARRIVED", "IN_TRIP"],
   scheduled: ["SCHEDULED"],
 };
+// Urutan rebuild monokrom (Andrea 18 Des 2026): Berlangsung dulu,
+// lalu Riwayat, Terjadwal — halaman dibuka di Berlangsung.
 const TABS = [
-  { id: "history", label: "dash.act.tab.history" },
   { id: "active", label: "dash.act.tab.active" },
+  { id: "history", label: "dash.act.tab.history" },
   { id: "scheduled", label: "dash.act.tab.scheduled" },
 ];
 // Pilihan dropdown Status per tab (label dari statusLabel API).
@@ -347,7 +352,7 @@ const TAB_STATUS_OPTIONS = {
   active: ["SEARCHING", "ASSIGNED", "ARRIVED", "IN_TRIP"],
   scheduled: ["SCHEDULED"],
 };
-const SERVICE_FILTERS = ["Semua", "T-Bike", "T-Car", "T-Delivere", "T-Mart", "T-Shop"]; // "Semua" diterjemahkan di komponen via t("dash.act.filter.all")
+const SERVICE_FILTERS = ["Semua", "T-Bike", "T-Car", "T-Delivere", "T-Food", "T-Mart", "T-Shop"]; // "Semua" diterjemahkan di komponen via t("dash.act.filter.all")
 
 // Label status di kartu: COMPLETED memakai "Perjalanan selesai"
 // (pola Gojek), sisanya memakai label API (statusLabel).
@@ -356,9 +361,26 @@ const SERVICE_FILTERS = ["Semua", "T-Bike", "T-Car", "T-Delivere", "T-Mart", "T-
 // ±X menit" / "Siap — mencari driver") menggantikan "Mencari
 // driver"; order CANCELLED karena ditolak/kedaluwarsa merchant
 // menampilkan alasan sopannya.
+// Layanan antar (bukan penumpang): pelaku di jalan adalah kurir,
+// jadi label statusnya tidak boleh berbunyi "driver/perjalanan".
+const DELIVERY_SERVICES = ["T-Delivere", "T-Food", "T-Mart", "T-Shop"];
+const DELIVERY_STATUS_LABEL = {
+  SEARCHING: { id: "Mencari kurir", en: "Finding a courier" },
+  ASSIGNED: { id: "Kurir ditemukan", en: "Courier found" },
+  ARRIVED: { id: "Kurir sudah tiba", en: "Courier has arrived" },
+  IN_TRIP: { id: "Dalam pengantaran", en: "On its way to you" },
+  COMPLETED: { id: "Selesai", en: "Completed" },
+};
+
 function activityStatusLabel(o, t, lang) {
   const status = typeof o === "string" ? o : o?.status;
-  if (status === "COMPLETED") return t("dash.act.status.completed");
+  const service = o && typeof o === "object" ? o.name : null;
+  const isDelivery = DELIVERY_SERVICES.includes(service);
+  // Selesai: penumpang "Perjalanan selesai", antar cukup "Selesai"
+  // — tidak pernah label perjalanan/driver yang masih berjalan.
+  if (status === "COMPLETED") {
+    return isDelivery ? statusLabel(status, lang) : t("dash.act.status.completed");
+  }
   if (o && typeof o === "object") {
     // Batal karena tidak ada driver: pita status kartu menampilkan
     // alasannya langsung, pola yang sama dengan REJECTED/EXPIRED
@@ -372,11 +394,35 @@ function activityStatusLabel(o, t, lang) {
       ((status === "SEARCHING" || status === "SCHEDULED") ||
         (status === "CANCELLED" && (ms === "REJECTED" || ms === "EXPIRED")))
     ) {
+      // READY T-Food: yang dicari kurir, bukan "driver".
+      if (ms === "READY" && status !== "CANCELLED") {
+        return lang === "en" ? "Ready — finding a courier" : "Siap — mencari kurir";
+      }
       const label = merchantStageLabel(o, lang);
       if (label) return label;
     }
   }
+  if (isDelivery && DELIVERY_STATUS_LABEL[status]) {
+    return DELIVERY_STATUS_LABEL[status][lang === "en" ? "en" : "id"];
+  }
   return statusLabel(status, lang);
+}
+
+// Estimasi waktu order AKTIF dari durasi rute server (duration_min):
+// "±25 menit" / "±1 jam 20 menit". Bukan sisa-waktu karangan —
+// sisa tiba dari lokasi driver live ada di peta detail (DriverTracker).
+// Null bila durasi tidak ada/tidak masuk akal; pemanggil hanya
+// menampilkan untuk status aktif sehingga hilang saat selesai/batal.
+function activeEtaLabel(o, lang) {
+  const min = Number(o?.durationMin);
+  if (!Number.isFinite(min) || min <= 0) return null;
+  const total = Math.round(min);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  const dur = h > 0
+    ? (lang === "en" ? `${h} hr${m ? ` ${m} min` : ""}` : `${h} jam${m ? ` ${m} menit` : ""}`)
+    : (lang === "en" ? `${total} min` : `${total} menit`);
+  return lang === "en" ? `Trip estimate ±${dur}` : `Estimasi perjalanan ±${dur}`;
 }
 
 // Ringkasan item makanan "2× Nasi Ayam, 1× Es Teh" dari
@@ -717,7 +763,7 @@ export default function DashboardAktivitas() {
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, fromApi, orderAutoOpened, router]);
-  const [tab, setTab] = useState("history");
+  const [tab, setTab] = useState("active");
   const [serviceFilter, setServiceFilter] = useState("Semua");
   const [statusFilter, setStatusFilter] = useState("all");
 
@@ -1131,8 +1177,10 @@ export default function DashboardAktivitas() {
       {!loading && visibleOrders.length === 0 && hasMore ? (
         <div className="ui-card act-state"><p className="ui-meta">{t("dash.act.emptyMore")}</p></div>
       ) : !loading && visibleOrders.length === 0 && tab === "history" && tabOrders.length === 0 ? (
-        <div className="ui-card act-empty-hero act-empty-card">
-          <Image src="/hero-banner.jpg" alt={t("dash.act.emptyHero.alt")} width={800} height={450} className="act-empty-img" />
+        <div className="ui-card act-empty-card">
+          <span className="act-empty-icon" aria-hidden="true">
+            <ServiceIcon name="activity" size={34} />
+          </span>
           <p className="act-empty-title">{t("dash.act.emptyHero.title")}</p>
           <p className="act-empty-sub">{t("dash.act.emptyHero.sub")}</p>
           <Link className="btn" href="/pesan-cepat">{t("dash.act.orderNow")}</Link>
@@ -1180,6 +1228,9 @@ export default function DashboardAktivitas() {
                   </span>
                 )}
                 <span className="ui-row-sub">{formatActivityDate(o.at, lang)}</span>
+                {active && activeEtaLabel(o, lang) && (
+                  <span className="ui-row-sub">{activeEtaLabel(o, lang)}</span>
+                )}
               </div>
               <div className="ui-row-right act-row-right">
                 <span className="ui-row-value">{o.total != null ? rupiah(o.total) : "—"}</span>
@@ -1447,7 +1498,7 @@ export default function DashboardAktivitas() {
                       </div>
                     )}
                     <div id={`chat-${o.id}`} style={{ marginTop: "1rem" }}>
-                      <OrderChat orderId={o.source === "api" ? o.id : null} role="customer" />
+                      <OrderChat orderId={o.source === "api" ? o.id : null} role="customer" orderStatus={o.status} serviceType={o.name} merchantStatus={o.merchantStatus} merchantPrepMinutes={o.merchantPrepMinutes} />
                     </div>
                     <div id={`sos-${o.id}`} style={{ marginTop: "1rem" }}>
                       <SosButton orderId={o.source === "api" ? o.id : null} role="customer" />
@@ -1462,7 +1513,7 @@ export default function DashboardAktivitas() {
                     menandai pesan driver sebagai sudah dibaca. */}
                 {!active && (o.status === "COMPLETED" || o.status === "CANCELLED") && o.source === "api" && (
                   <div id={`chat-${o.id}`} style={{ marginTop: "1rem" }}>
-                    <OrderChat orderId={o.id} role="customer" />
+                    <OrderChat orderId={o.id} role="customer" orderStatus={o.status} serviceType={o.name} merchantStatus={o.merchantStatus} merchantPrepMinutes={o.merchantPrepMinutes} />
                   </div>
                 )}
                 {!active && o.source === "local" && o.rawStatus === "Menunggu driver" && (

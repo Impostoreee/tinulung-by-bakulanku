@@ -498,7 +498,7 @@ export default function TDelivereApp() {
       {createdOrderId && submitError ? (
         <div className="tdv-notice" role="alert">
           {submitError}{" "}
-          <a href="/dashboard/aktivitas" style={{ color: "#7dd3fc", fontWeight: 700 }}>{t("tdvapp.viewActivity")}</a>
+          <a href="/dashboard/aktivitas" style={{ color: "inherit", fontWeight: 700, textDecoration: "underline" }}>{t("tdvapp.viewActivity")}</a>
         </div>
       ) : null}
       {screen === "home" && (
@@ -706,16 +706,16 @@ export default function TDelivereApp() {
       )}
       <style jsx>{`
         .tdv-app { min-height: 100dvh; }
-        .tdv-notice { position: fixed; left: 16px; right: 16px; top: calc(12px + env(safe-area-inset-top)); z-index: 90; background: #10203f; color: #fff; border-radius: 14px; padding: 12px 14px; font-size: 14px; }
-        .tdv-scrim { position: fixed; inset: 0; z-index: 80; background: rgba(8, 18, 40, .55); display: flex; align-items: flex-end; justify-content: center; }
-        .tdv-sheet { width: min(560px, 100%); max-height: 88dvh; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; background: var(--card, #fff); color: var(--text, #10203f); border-radius: 24px 24px 0 0; padding: 10px 18px calc(18px + env(safe-area-inset-bottom)); }
-        .tdv-sheet-handle { width: 44px; height: 5px; border-radius: 999px; background: #cbd5e1; margin: 2px auto 14px; }
+        .tdv-notice { position: fixed; left: 16px; right: 16px; top: calc(12px + env(safe-area-inset-top)); z-index: 90; background: var(--rb-cta, #111111); color: var(--rb-on-cta, #ffffff); border-radius: 14px; padding: 12px 14px; font-size: 14px; }
+        .tdv-scrim { position: fixed; inset: 0; z-index: 80; background: rgba(0, 0, 0, .45); display: flex; align-items: flex-end; justify-content: center; }
+        .tdv-sheet { width: min(560px, 100%); max-height: 88dvh; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; background: var(--card, #ffffff); color: var(--ink, #111111); border-top: 1px solid var(--line, #e9e9e9); border-radius: 24px 24px 0 0; padding: 10px 18px calc(18px + env(safe-area-inset-bottom)); }
+        .tdv-sheet-handle { width: 44px; height: 5px; border-radius: 999px; background: var(--line, #e9e9e9); margin: 2px auto 14px; }
         .tdv-sheet h2 { font-size: 19px; font-weight: 700; text-align: left; margin: 0 0 8px; }
-        .tdv-sheet p { font-size: 14px; line-height: 1.5; color: var(--muted, #64748b); }
-        .tdv-sheet-btn { width: 100%; min-height: 50px; border: 0; border-radius: 999px; margin-top: 12px; background: linear-gradient(90deg, #274ba7, #1b9bff); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
-        .tdv-sheet-btn--ghost { background: transparent; color: #274ba7; border: 1px solid #dbe7fb; }
+        .tdv-sheet p { font-size: 14px; line-height: 1.5; color: var(--muted, #5f5f5f); }
+        .tdv-sheet-btn { width: 100%; min-height: 54px; border: 0; border-radius: 14px; margin-top: 12px; background: var(--rb-cta, #111111); color: var(--rb-on-cta, #ffffff); font: inherit; font-weight: 700; cursor: pointer; }
+        .tdv-sheet-btn--ghost { background: transparent; color: var(--ink, #111111); border: 1px solid var(--line, #e9e9e9); }
         .tdv-sheet-btn:disabled { opacity: .45; }
-        .tdv-voucher-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #e3eaf6; }
+        .tdv-voucher-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--line, #e9e9e9); }
         .tdv-voucher-row div { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
         .tdv-voucher-row .tdv-sheet-btn { width: auto; padding: 0 18px; margin-top: 0; flex: none; }
       `}</style>

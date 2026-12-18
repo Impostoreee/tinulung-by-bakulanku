@@ -10,11 +10,12 @@ export default function BerandaLayout({ children }) {
   return children;
 }
 
-// Header gradasi biru di kedua tema: bar browser #274BA7 sejak
-// render pertama, menyatu dengan header (Andrea 19:54 WIB).
+// Rebuild monokrom (18 Des 2026): header Beranda putih/hitam
+// menyatu latar; bar browser awal putih, tema malam diatur
+// theme-color.js (customerDark #0a0a0a).
 export const viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#274BA7",
+  themeColor: "#ffffff",
 };

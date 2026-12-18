@@ -238,7 +238,7 @@ export default function AddressInput({ label, value, onChange, onSelect, placeho
           </div>
         )}
       </div>
-      {loading && variant !== "uber" && <small style={{ color: "#5b6b8c" }}>{t("dash.addrinput.searching")}</small>}
+      {loading && variant !== "uber" && <small style={{ color: "var(--muted)" }}>{t("dash.addrinput.searching")}</small>}
     </div>
   );
 }

@@ -9,7 +9,8 @@ import { useLanguage } from "./LanguageProvider";
 // Peta penuh memusat ke titik jemput, lingkaran denyut radar di
 // sekitar pin, kartu alamat 62px + pill Edit, sheet bawah bisa
 // ditarik naik (status + rincian pembayaran asli + Batalkan
-// booking), konfirmasi batal pola video. Identitas biru Tinulung.
+// booking), konfirmasi batal pola video. Rebuild monokrom
+// hitam/putih (peta abu, pin/denyut hitam-putih).
 // Status dipolling dari server: SEARCHING tetap di sini, driver
 // menerima -> onAssigned (layar trip aktif yang sudah ada), batal
 // otomatis/tidak ada driver -> panel jujur + kembali Beranda.
@@ -21,40 +22,40 @@ function rupiah(n) {
 }
 
 function VehicleArt({ kind }) {
-  // Ilustrasi kendaraan datar buatan sendiri (biru Tinulung).
+  // Ikon kendaraan garis monokrom (currentColor mengikuti tema).
   if (kind === "motor") {
     return (
       <svg viewBox="0 0 64 44" width="58" height="40" aria-hidden="true">
-        <circle cx="15" cy="34" r="8" fill="none" stroke="#274BA7" strokeWidth="4" />
-        <circle cx="50" cy="34" r="8" fill="none" stroke="#274BA7" strokeWidth="4" />
-        <path d="M15 34 27 18h9l7 10 7 6M36 18l-4-8h-7M27 18l6 16" fill="none" stroke="#1B9BFF" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx="33" cy="8" r="4" fill="#274BA7" />
+        <circle cx="15" cy="34" r="8" fill="none" stroke="currentColor" strokeWidth="4" />
+        <circle cx="50" cy="34" r="8" fill="none" stroke="currentColor" strokeWidth="4" />
+        <path d="M15 34 27 18h9l7 10 7 6M36 18l-4-8h-7M27 18l6 16" fill="none" stroke="currentColor" opacity=".55" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="33" cy="8" r="4" fill="currentColor" />
       </svg>
     );
   }
   if (kind === "food") {
     return (
       <svg viewBox="0 0 64 44" width="58" height="40" aria-hidden="true">
-        <path d="M14 20h36l-4 18H18L14 20Z" fill="#1B9BFF" />
-        <path d="M24 20c0-7 16-7 16 0" fill="none" stroke="#274BA7" strokeWidth="4" strokeLinecap="round" />
-        <circle cx="32" cy="29" r="5" fill="#fff" />
+        <path d="M14 20h36l-4 18H18L14 20Z" fill="currentColor" />
+        <path d="M24 20c0-7 16-7 16 0" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+        <circle cx="32" cy="29" r="5" style={{ fill: "var(--srch-card)" }} />
       </svg>
     );
   }
   if (kind === "package") {
     return (
       <svg viewBox="0 0 64 44" width="58" height="40" aria-hidden="true">
-        <path d="M12 16 32 7l20 9v18L32 43 12 34V16Z" fill="#1B9BFF" />
-        <path d="M12 16l20 9 20-9M32 25v18" fill="none" stroke="#274BA7" strokeWidth="3.5" strokeLinejoin="round" />
+        <path d="M12 16 32 7l20 9v18L32 43 12 34V16Z" fill="currentColor" />
+        <path d="M12 16l20 9 20-9M32 25v18" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinejoin="round" />
       </svg>
     );
   }
   return (
     <svg viewBox="0 0 64 44" width="58" height="40" aria-hidden="true">
-      <path d="M8 30l5-13c1-3 4-5 7-5h18c3 0 6 2 8 5l6 8c2 1 4 3 4 5v4H8v-4Z" fill="#1B9BFF" />
-      <path d="M18 17h20l5 8H14l4-8Z" fill="#dff1ff" />
-      <circle cx="19" cy="35" r="6" fill="#274BA7" stroke="#fff" strokeWidth="2.5" />
-      <circle cx="46" cy="35" r="6" fill="#274BA7" stroke="#fff" strokeWidth="2.5" />
+      <path d="M8 30l5-13c1-3 4-5 7-5h18c3 0 6 2 8 5l6 8c2 1 4 3 4 5v4H8v-4Z" fill="currentColor" />
+      <path d="M18 17h20l5 8H14l4-8Z" style={{ fill: "var(--srch-card)" }} opacity=".85" />
+      <circle cx="19" cy="35" r="6" fill="currentColor" style={{ stroke: "var(--srch-card)" }} strokeWidth="2.5" />
+      <circle cx="46" cy="35" r="6" fill="currentColor" style={{ stroke: "var(--srch-card)" }} strokeWidth="2.5" />
     </svg>
   );
 }
@@ -77,7 +78,7 @@ export default function SearchingDriverScreen({
   onAssigned,
   onGoHome,
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [order, setOrder] = useState(null);
   const [connLost, setConnLost] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -90,6 +91,18 @@ export default function SearchingDriverScreen({
   const [editNotice, setEditNotice] = useState(false);
   const [phase, setPhase] = useState(0); // teks status berganti pola video
   const doneRef = useRef(false);
+  // Tinggi terlihat Safari (toolbar): sheet/footer tidak tertutup.
+  const [vh, setVh] = useState(null);
+  useEffect(() => {
+    const apply = () => setVh(Math.round(window.visualViewport?.height || window.innerHeight));
+    apply();
+    window.addEventListener("resize", apply);
+    window.visualViewport?.addEventListener("resize", apply);
+    return () => {
+      window.removeEventListener("resize", apply);
+      window.visualViewport?.removeEventListener("resize", apply);
+    };
+  }, []);
   const dragRef = useRef(null);
   const sheetRef = useRef(null);
 
@@ -243,13 +256,13 @@ export default function SearchingDriverScreen({
   );
 
   return (
-    <div className={`srch-app${dark ? " srch-dark" : ""}`}>
+    <div className={`srch-app${dark ? " srch-dark" : ""}`} style={vh ? { height: `${vh}px` } : undefined}>
       <div className="srch-map">
         <TomTomMap
           pickup={pickupPoint}
           dest={null}
           route={null}
-          height="100%" dark={dark} hideControls oneFingerPan pinStyle="preview"
+          height="100%" dark={dark} hideControls oneFingerPan pinStyle="preview" mono
           initialCenter={pickupPoint}
           initialZoom={15}
           centerOnce
@@ -341,6 +354,15 @@ export default function SearchingDriverScreen({
             </div>
           )}
           <div className="srch-pay-rows">
+            {/* Durasi perjalanan asli order (duration_min dari rute
+                TomTom). Jam sampai TIDAK ditampilkan saat mencari:
+                waktu tunggu driver belum diketahui, jangan karang. */}
+            {order?.duration_min > 0 && (
+              <div className="srch-pay-row">
+                <span>{lang === "en" ? "Trip duration" : "Durasi perjalanan"}</span>
+                <span>\u00b1{t("tbk.minutes", { min: order.duration_min })}</span>
+              </div>
+            )}
             {payShown && (
               <div className="srch-pay-row">
                 <span>{payShown}</span>

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { rupiah } from "../../lib/services-public";
 import ServiceIcon from "../../components/ServiceIcon";
@@ -60,6 +60,12 @@ export default function DashboardDompet() {
   const [payoutBusy, setPayoutBusy] = useState(false);
   const [payoutMsg, setPayoutMsg] = useState("");
   const [payoutMsgErr, setPayoutMsgErr] = useState(false);
+  // Kunci sinkron anti klik-ganda: state busy baru ter-render
+  // sesudah klik kedua bisa masuk, ref menutup celah itu.
+  const topupLockRef = useRef(false);
+  const redeemLockRef = useRef(false);
+  const payoutLockRef = useRef(false);
+  const [topupBusy, setTopupBusy] = useState(false);
 
   useEffect(() => {
     if (!getSession()) { router.replace("/dashboard/masuk"); return; }
@@ -162,7 +168,8 @@ export default function DashboardDompet() {
 
   async function redeem(e) {
     e.preventDefault();
-    if (!redeemValid || redeemBusy) return;
+    if (!redeemValid || redeemBusy || redeemLockRef.current) return;
+    redeemLockRef.current = true;
     setRedeemBusy(true);
     setRedeemMsg("");
     setRedeemMsgErr(false);
@@ -175,6 +182,7 @@ export default function DashboardDompet() {
       headers: customerHeaders(),
       body: { points: redeemPoints, idempotency_key: idempotencyKey },
     });
+    redeemLockRef.current = false;
     setRedeemBusy(false);
     if (!r.ok) {
       const friendly =
@@ -225,7 +233,7 @@ export default function DashboardDompet() {
 
   async function submitPayout(e) {
     e.preventDefault();
-    if (payoutBusy) return;
+    if (payoutBusy || payoutLockRef.current) return;
     const value = Number(String(payoutAmount).replace(/[^0-9]/g, ""));
     if (!Number.isInteger(value) || value < payoutMin || value > payoutBalance) {
       setPayoutMsg(t("dash.wallet.payout.amountInvalid").replace("{min}", rupiah(payoutMin)));
@@ -247,6 +255,7 @@ export default function DashboardDompet() {
       )
     )
       return;
+    payoutLockRef.current = true;
     setPayoutBusy(true);
     setPayoutMsg("");
     setPayoutMsgErr(false);
@@ -260,6 +269,7 @@ export default function DashboardDompet() {
         account_holder: payoutHolder.trim(),
       },
     });
+    payoutLockRef.current = false;
     setPayoutBusy(false);
     if (r.ok) {
       setPayoutMsg(t("dash.wallet.payout.success").replace("{amount}", rupiah(value)));
@@ -309,6 +319,7 @@ export default function DashboardDompet() {
 
   function topup(e) {
     e.preventDefault();
+    if (topupLockRef.current) return;
     if (!amount || amount < TOPUP_MIN || amount > TOPUP_MAX) {
       setMsg(t("dash.wallet.topUpRange").replace("{min}", TOPUP_MIN.toLocaleString(numLocale)).replace("{max}", TOPUP_MAX.toLocaleString(numLocale)));
       return;
@@ -317,12 +328,17 @@ export default function DashboardDompet() {
     // di perangkat saja, bukan ke server. Pesan sukses TIDAK menyebut
     // "Saldo sekarang" dari saldo lokal: kartu saldo menampilkan
     // saldo server yang tidak berubah oleh simulasi ini (inspeksi 30).
+    topupLockRef.current = true;
+    setTopupBusy(true);
     const next = getBalance() + amount;
     setBalance(next);
     addMutation({ kind: "topup", simulated: true, label: t("dash.wallet.tx.topupLabel").replace("{method}", method), amount, pay: method });
     if (!synced) setBalanceState(next);
     setMutations(getMutations());
     setMsg(t("dash.wallet.topUpRecorded").replace("{amount}", rupiah(amount)));
+    // Lepas kunci sesudah jeda singkat supaya klik ganda tidak
+    // mencatat dua kali; top up berikutnya tetap bisa disengaja.
+    setTimeout(() => { topupLockRef.current = false; setTopupBusy(false); }, 800);
   }
 
   return (
@@ -412,7 +428,7 @@ export default function DashboardDompet() {
               ))}
             </div>
           </div>
-          <button className="ui-cta dm-cta" type="submit">
+          <button className="ui-cta dm-cta" type="submit" disabled={topupBusy}>
             <span className="ui-cta-main">
               <span className="ui-cta-label">{t("dash.wallet.topUpBtn")}</span>
             </span>
@@ -695,6 +711,14 @@ export default function DashboardDompet() {
                     {t("dash.wallet.payout.belowMin").replace("{min}", rupiah(payoutMin))}
                   </p>
                 )}
+                {payoutBalance >= payoutMin &&
+                  payoutAmount !== "" &&
+                  (Number(String(payoutAmount).replace(/[^0-9]/g, "")) < payoutMin ||
+                    Number(String(payoutAmount).replace(/[^0-9]/g, "")) > payoutBalance) && (
+                    <p className="dm-warn">
+                      {t("dash.wallet.payout.amountInvalid").replace("{min}", rupiah(payoutMin))}
+                    </p>
+                  )}
               </form>
             )}
             {payoutMsg && (

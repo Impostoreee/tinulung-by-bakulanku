@@ -243,7 +243,7 @@ export default function PostTripSummary({ order: o, rating, onRated, merchantRev
             <>
               <span aria-hidden="true">
                 {[1, 2, 3, 4, 5].map((n) => (
-                  <span key={n} style={{ color: n <= Math.round(Number(o.driverRatingAvg)) ? "#f59e0b" : "#cbd5e1" }}>★</span>
+                  <span key={n} style={{ color: n <= Math.round(Number(o.driverRatingAvg)) ? "var(--ink)" : "var(--faint)" }}>★</span>
                 ))}
               </span>{" "}
               {driverRating}
@@ -526,7 +526,7 @@ export default function PostTripSummary({ order: o, rating, onRated, merchantRev
           {merchantReview.comment && <p className="trip-done-comment">“{merchantReview.comment}”</p>}
           {merchantReview.reply && (
             <div className="mrc-review-reply">
-              <p style={{ margin: 0, fontWeight: 800, color: "#274BA7" }}>
+              <p style={{ margin: 0, fontWeight: 800, color: "var(--ink)" }}>
                 {t("dash.merchantReview.reply")}
               </p>
               <p style={{ margin: "0.25rem 0 0" }}>{merchantReview.reply}</p>
@@ -552,7 +552,7 @@ export default function PostTripSummary({ order: o, rating, onRated, merchantRev
         <p className="ui-section-title">{t("dash.posttrip.tripTitle")}</p>
         <div className="trip-route-row">
           <span aria-hidden="true" className="trip-route-ico trip-route-ico--from">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5" /><path d="m5 12 7-7 7 7" /></svg>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5" /><path d="m5 12 7-7 7 7" /></svg>
           </span>
           <div className="trip-route-main">
             <p className="trip-route-label">{t("dash.posttrip.pickup")}</p>

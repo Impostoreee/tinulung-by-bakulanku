@@ -13,6 +13,7 @@ import { apiFetch, fetchMySession, formatDateTime } from "../lib/tinulung-api";
 import { getSession } from "../lib/dashboard";
 import { fetchSavedPlaces } from "./savedPlaces";
 import { useLanguage } from "./LanguageProvider";
+import { useTheme } from "./ThemeProvider";
 import OrderMapPanel from "./OrderMapPanel";
 import AddressInput from "./AddressInput";
 import ScheduleSheet from "./ScheduleSheet";
@@ -25,9 +26,9 @@ import ServiceIcon, { PastelServiceIcon } from "./ServiceIcon";
 // lama ini (tampilan sama seperti sebelumnya).
 const SERVICES = SERVICES_PUBLIC.filter((s) => !s.tierOnly);
 
-// Ikon SVG + tone ubin pastel Figma per layanan (Kelompok B,
-// fondasi A): T-Bike blue, T-Car sky, T-Delivere violet,
-// T-Food peach, T-Mart teal, T-Shop pink; varian ikut induknya.
+// Ikon SVG per layanan; ubin ikon dimonokromkan rebuild customer
+// (chip abu + ikon ink lewat override .rb-customer di
+// ui-wizard.css) apa pun tone yang diteruskan di sini.
 const SERVICE_ICON = {
   motor: "motor",
   bike_comfort: "motor",
@@ -224,8 +225,16 @@ function RouteMini({ pickup, dest, km, minutes, loading, failed, t }) {
 // "Pesan lagi": [{ label, lat, lon }], maks 5).
 export default function QuickOrder({ showOrderOptions = true, initialService = null, initialSvc = null, initialRoute = null, initialStops = null, initialPromo = null }) {
   const { lang, t } = useLanguage();
-  // Latar biru muda terpilih/banner: var(--ui-selected) di
-  // ui-wizard.css (terang #EAF4FF, malam biru transparan).
+  const { theme } = useTheme();
+  const dark = theme === "dark";
+  // Tick 30 dtk: jam sampai kartu layanan tidak basi.
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(Date.now()), 30000);
+    return () => clearInterval(id);
+  }, []);
+  // Latar terpilih/banner monokrom: chip abu var(--ui-selected)
+  // + override .rb-customer di ui-wizard.css.
   const locale = lang === "en" ? "en-GB" : "id-ID";
   // Nama bulan/hari kalender dari locale aktif (4 Jan 2026 = Minggu).
   const MONTHS = useMemo(() => Array.from({ length: 12 }, (_, i) => new Date(2026, i, 1).toLocaleDateString(locale, { month: "long" })), [locale]);
@@ -1255,6 +1264,16 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   }
   const schedDt = scheduledDateTime();
   const schedArrivalDt = scheduledArrival();
+  // Jam sampai dari data asli: acuan berangkat (sekarang, atau jam
+  // jemput terjadwal schedDt) + durasi rute TomTom routeMinutes
+  // (travelTimeInSeconds). Menit jemput tidak dikarang.
+  const arriveClock = routeMinutes
+    ? (() => {
+      const base = when === "scheduled" && schedDt ? schedDt : new Date(nowTick);
+      const d = new Date(base.getTime() + routeMinutes * 60000);
+      return `${String(d.getHours()).padStart(2, "0")}.${String(d.getMinutes()).padStart(2, "0")}`;
+    })()
+    : null;
   // Siap hanya bila JAM JEMPUT (bukan jam tiba) masih di masa
   // depan dan tidak lebih dari 30 hari ke depan. Jemput boleh
   // jatuh di hari sebelum tanggal tiba (lintas tengah malam)
@@ -1829,6 +1848,8 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
         discount={promoDiscount}
         appFee={APP_FEE}
         merchantStage={searchingOrder.merchantStage}
+        points={bookPoints}
+        dark={dark}
         onAssigned={(o) => { window.location.href = `/dashboard/aktivitas?order=${encodeURIComponent(o.id)}`; }}
         onGoHome={() => { window.location.href = "/beranda"; }}
       />
@@ -2322,8 +2343,8 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                   aria-pressed={s.id === svcId}
                   disabled={unavailable}
                   onClick={() => setSvcId(s.id)}
-                  // Terpilih: tint biru muda var(--ui-selected)
-                  // + border biru (ui-wizard.css, tema malam aman).
+                  // Terpilih monokrom: latar chip abu + border ink
+                  // (override .rb-customer di ui-wizard.css).
                 >
                   <PastelServiceIcon name={SERVICE_ICON[s.id]} tone={SERVICE_TONE[s.id] || "gray"} size={28} />
                   <span className="qo-ride-body">
@@ -2336,7 +2357,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                         jemput karangan. Delivery Hemat tanpa menit rute
                         (sampai hari yang sama 6–8 jam). */}
                     <span className="qo-ride-sub">
-                      {s.comingSoon ? t("order.soonFare") : overLimit ? t("order.overLimit").replace("{max}", String(s.maxDistanceKm)) : `${t(`home.variant.${s.id}`)}${routeMinutes && s.id !== "dhemat" ? ` · ${t("order.tripMinutes").replace("{minutes}", String(routeMinutes))}` : ""}`}
+                      {s.comingSoon ? t("order.soonFare") : overLimit ? t("order.overLimit").replace("{max}", String(s.maxDistanceKm)) : `${t(`home.variant.${s.id}`)}${routeMinutes && s.id !== "dhemat" ? ` · ${t("order.tripMinutes").replace("{minutes}", String(routeMinutes))}${arriveClock ? ` · ${lang === "en" ? "arrive" : "sampai"} ${arriveClock}` : ""}` : ""}`}
                     </span>
                   </span>
                   <span className="qo-ride-price">
@@ -2520,7 +2541,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                             )}
                             {review.reply && (
                               <div className="mrc-review-reply">
-                                <p style={{ margin: 0, fontWeight: 800, color: "#274BA7" }}>
+                                <p style={{ margin: 0, fontWeight: 800, color: "var(--ink)" }}>
                                   {t("order.foodReviewReply")}
                                 </p>
                                 <p style={{ margin: "0.25rem 0 0" }}>{review.reply}</p>
@@ -2753,7 +2774,7 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
           </button>
           {/* "Untuk saya" pindah ke footer sebagai ikon saja (Andrea
               11 Des 02:47 WIB): sejajar chip kalender, tanpa teks;
-              biru bila pesan untuk orang lain. */}
+              hitam/putih bila pesan untuk orang lain. */}
           <button type="button" className={`qo-book-cal qo-book-who${who !== "me" ? " on" : ""}`} onClick={() => setRiderOverlay(true)} aria-label={whoChipLabel} disabled={submitting}>
             <ServiceIcon name="user" size={22} />
           </button>

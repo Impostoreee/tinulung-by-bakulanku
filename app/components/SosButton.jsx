@@ -92,7 +92,7 @@ export default function SosButton({ orderId, role = "customer", lat = null, lon 
 
   if (sent) {
     return (
-      <div className="ui-card sos-sent">
+      <div className={`ui-card sos-sent${role === "customer" ? " sos-box--customer" : ""}`}>
         <p><strong>{t("dash.sos.sentTitle")}</strong> {t("dash.sos.sentText")}</p>
         {sentSource && sentSource !== "gps" && (
           <p>
@@ -112,8 +112,11 @@ export default function SosButton({ orderId, role = "customer", lat = null, lon 
     );
   }
 
+  // Rebuild monokrom: SOS customer hitam/putih lewat class
+  // sos-box--customer (override .rb-customer di ui-trip.css);
+  // SOS driver tetap merah lama.
   return (
-    <div className="sos-box">
+    <div className={`sos-box${role === "customer" ? " sos-box--customer" : ""}`}>
       {!confirming ? (
         <button type="button" className="sos-btn" onClick={() => setConfirming(true)}>
           {t("dash.sos.btn")}

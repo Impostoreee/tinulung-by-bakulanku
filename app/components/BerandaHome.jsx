@@ -7,9 +7,8 @@ import ServiceIcon, { PastelServiceIcon } from "./ServiceIcon";
 import { fetchSavedPlaces } from "./savedPlaces";
 import { getSession, getAccount, getBalance, setBalance as cacheBalance, syncSessionFromServer } from "../lib/dashboard";
 import { useLanguage } from "./LanguageProvider";
-import { apiFetch, customerHeaders } from "../lib/tinulung-api";
+import { apiFetch, customerHeaders, statusLabel } from "../lib/tinulung-api";
 import { rupiah } from "../lib/services-public";
-import { useFareQuotes, quoteKey } from "../lib/fare-quote-client";
 import { PROMOS } from "../lib/promos";
 import {
   locatePrecise,
@@ -58,53 +57,39 @@ export function parseLng(value) {
   return parseCoordinate(value, -180, 180);
 }
 
-// Grid layanan 4×2 (Figma 11 Des 2026): ikon pastel per layanan,
-// semua menaut ke tujuan nyata yang sudah ada.
+// Grid layanan 3 kolom × 2 baris persis pratinjau rebuild
+// monokrom (18 Des 2026): T-Bike, T-Car, T-Delivere, T-Food,
+// T-Mart, T-Shop — semua menaut ke tujuan nyata yang sudah ada
+// (T-Mart/T-Shop memang tersedia lewat wizard /pesan-cepat).
 const SERVICE_GRID = [
-  { key: "bike", label: "T-Bike", icon: "motor", tone: "blue", href: "/t-bike", aria: "home.bookBike" },
-  { key: "car", label: "T-Car", icon: "car", tone: "sky", href: "/t-bike?tab=car", aria: "home.bookCar" },
-  { key: "delivere", label: "T-Delivere", icon: "box", tone: "violet", href: "/t-delivere", aria: "home.bookDelivere" },
-  { key: "food", label: "T-Food", icon: "food", tone: "peach", href: "/t-food", aria: "home.bookFood" },
-  { key: "mart", label: "T-Mart", icon: "store", tone: "teal", href: "/pesan-cepat?service=tmart", aria: "home.bookMart" },
-  { key: "shop", label: "T-Shop", icon: "bag", tone: "pink", href: "/pesan-cepat?service=tshop", aria: "home.bookShop" },
-  { key: "promo", labelKey: "home.promoTile", icon: "percent", tone: "yellow", href: "/dashboard/promo", aria: "home.promoTile" },
-  { key: "more", labelKey: "home.more", icon: "grid", tone: "gray", href: "/dashboard/layanan", aria: "home.more" },
+  { key: "bike", label: "T-Bike", icon: "motor", href: "/t-bike", aria: "home.bookBike" },
+  { key: "car", label: "T-Car", icon: "car", href: "/t-bike?tab=car", aria: "home.bookCar" },
+  { key: "delivere", label: "T-Delivere", icon: "box", href: "/t-delivere", aria: "home.bookDelivere" },
+  { key: "food", label: "T-Food", icon: "food", href: "/t-food", aria: "home.bookFood" },
+  { key: "mart", label: "T-Mart", icon: "store", href: "/pesan-cepat?service=tmart", aria: "home.bookMart" },
+  { key: "shop", label: "T-Shop", icon: "bag", href: "/pesan-cepat?service=tshop", aria: "home.bookShop" },
 ];
 
-// Beranda gaya Figma (penyelarasan 11 Des 2026, Kelompok A —
-// persetujuan Andrea 17:37 WIB; yang ditiru komposisi/gaya desain,
-// identitas gradasi biru Tinulung tetap, tanpa aset/merek lain,
-// tanpa angka karangan):
-//   1. header gradasi biru: sapaan (nama sesi lokal bila masuk) +
-//      lokasi + avatar (inisial, pola pf-avatar) + pill pencarian
-//      putih. Pill TETAP AddressInput yang ada (saran TomTom +
-//      alamat tersimpan -> /pesan-cepat dengan tujuan terisi;
-//      Enter -> /pesan-cepat) — tidak ada mesin pencarian baru.
-//   2. kartu saldo tumpang tindih di bawah header: "Saldo
-//      Tinulung" + saldo ASLI (GET /wallet, pola Dompet: gagal ->
-//      saldo perangkat + catatan jujur; belum masuk -> ajakan
-//      masuk) + Poin ASLI (GET /points, pola Dompet/Profil: gagal
-//      -> tidak menampilkan angka) + aksi Bayar / Top Up / Poin
-//      ke bagian Dompet yang sesuai.
-//   3. grid layanan 4 kolom × 2 baris ikon pastel.
-//   4. bar Poin Tinulung (Kelompok B Beranda, 11 Des 2026):
-//      poin ASLI yang sama seperti kartu saldo (GET /points);
-//      belum masuk / API gagal -> bar TIDAK tampil (tanpa angka
-//      contoh). Ketuk -> /dashboard/dompet#tukar-poin. Aturan
-//      tukar 100 Poin = Rp1.000 sesuai Dompet (nyata).
-//   5. Akses Cepat (Kelompok B): baris alamat tersimpan ASLI
-//      (GET /places, data yang sama seperti saran pill) +
-//      tujuan terakhir ASLI (GET /rides/history, pola Aktivitas;
-//      field destination_address/lat/lng). Ketuk baris membuka
-//      wizard /pesan-cepat dengan tujuan terisi (goWithDest,
-//      pola pill). Masuk tapi keduanya kosong -> keadaan kosong
-//      jujur + ajakan tambah alamat (/dashboard/alamat); tamu ->
-//      bagian disembunyikan. Tidak ada alamat karangan.
-//   6. banner promo gradasi biru dari voucher asli (PROMOS).
-//   7. "Jelajahi T-Food" HANYA bila GET /food/merchants
-//      mengembalikan merchant aktif (publik: APPROVED + aktif);
-//      kosong/gagal -> bagian ini tidak tampil sama sekali.
-// Menu bawah floating yang ada tetap (BottomNav di AppShell).
+// Beranda rebuild monokrom (Andrea 18 Des 2026, pratinjau
+// pratinjau-rebuild-tinulung-customer — simpel, tanpa header
+// gradasi/kartu tumpuk/banner bergambar/kartu poin besar):
+//   1. avatar + sapaan jam + nama + lonceng (ke Aktivitas; titik
+//      hanya bila ada order aktif ASLI) + label lokasi asli.
+//   2. search pill berfungsi (AddressInput yang ada: saran TomTom
+//      + alamat tersimpan -> /pesan-cepat tujuan terisi).
+//   3. satu baris saldo/poin ASLI (GET /wallet + GET /points,
+//      pola lama: gagal -> saldo perangkat + catatan jujur;
+//      tamu -> ajakan masuk) + tombol Top Up hitam.
+//   4. kartu order aktif HANYA bila GET /rides/history memuat
+//      order berstatus aktif (SEARCHING/ASSIGNED/ARRIVED/
+//      IN_TRIP/SCHEDULED) — ketuk ke Aktivitas order itu.
+//   5. grid 3 kolom 6 ubin layanan ikon garis lingkaran chip.
+//   6. satu baris voucher ASLI (PROMOS) -> /dashboard/promo.
+//   7. alamat terakhir: alamat tersimpan + tujuan terakhir ASLI
+//      (maks 3 baris); kosong jujur + ajakan tambah alamat;
+//      tamu tidak melihat bagian ini.
+// "Jelajahi T-Food" lama dibuang mengikuti pratinjau simpel;
+// T-Food tetap terjangkau dari ubinnya.
 export default function BerandaHome() {
   const router = useRouter();
   const { lang, t } = useLanguage();
@@ -127,9 +112,6 @@ export default function BerandaHome() {
 
   // --- Sapaan + avatar: nama dari sesi lokal/akun perangkat yang
   // sudah ada (pola Profil); belum masuk -> sapaan umum. ---
-  const { quotes: foodQuotes } = useFareQuotes([{ service: "tfood", km: 0 }]);
-  const foodQuote = foodQuotes.get(quoteKey("tfood", 0));
-  const foodFrom = foodQuote?.available ? foodQuote.total : null;
   const [firstName, setFirstName] = useState("");
   const [greetingKey, setGreetingKey] = useState("home.greetMorning");
   // Sesi belum pasti: sapaan skeleton, BUKAN sapaan tamu yang lalu
@@ -374,6 +356,9 @@ export default function BerandaHome() {
   // keadaan kosong tidak berkedip sebelum data asli tiba.
   const [placesLoaded, setPlacesLoaded] = useState(false);
   const [recentDests, setRecentDests] = useState([]);
+  // Order aktif ASLI dari respons riwayat yang sama (tanpa fetch
+  // tambahan): status aktif pola Aktivitas.
+  const [activeOrder, setActiveOrder] = useState(null);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   useEffect(() => {
     if (!getSession()) return;
@@ -400,6 +385,16 @@ export default function BerandaHome() {
       setHistoryLoaded(true);
       if (!r.ok) return;
       const raw = Array.isArray(r.data) ? r.data : r.data?.rides || r.data?.orders || [];
+      const ACTIVE = ["SEARCHING", "ASSIGNED", "ARRIVED", "IN_TRIP", "SCHEDULED"];
+      const active = raw.find((o) => o && ACTIVE.includes(o.status));
+      if (active) {
+        setActiveOrder({
+          id: active.id,
+          service: active.service_type || active.name || "",
+          status: active.status,
+          dest: active.destination_address || active.tujuan || "",
+        });
+      }
       const seen = new Set();
       const dests = [];
       for (const o of raw) {
@@ -526,21 +521,6 @@ export default function BerandaHome() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [walletNonce]);
 
-  // --- Jelajahi T-Food: hanya merchant aktif dari API publik ---
-  const [merchants, setMerchants] = useState([]);
-  useEffect(() => {
-    let cancelled = false;
-    apiFetch("/food/merchants").then((r) => {
-      if (cancelled) return;
-      if (r.ok && Array.isArray(r.data?.merchants)) {
-        setMerchants(r.data.merchants.filter((m) => m && m.aktif !== false));
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   // Baris Akses Cepat: alamat tersimpan dulu, lalu tujuan
   // terakhir yang belum terwakili alamat tersimpan; maks 4 baris.
   const QUICK_ICON = {
@@ -575,7 +555,7 @@ export default function BerandaHome() {
         icon: "clock",
         tone: "gray",
       })),
-  ].slice(0, 4);
+  ].slice(0, 3);
   const quickSettled = placesLoaded && historyLoaded;
 
   const promoTitle = lang === "en" ? PROMO.bannerTitle_en || PROMO.bannerTitle : PROMO.bannerTitle;
@@ -584,21 +564,37 @@ export default function BerandaHome() {
   const promoService =
     lang === "en" ? PROMO.serviceLabel_en || PROMO.serviceLabel : PROMO.serviceLabel;
 
+  const greetWord = t(greetingKey).replace("{name}", "").replace(/,\s*$/, ",");
+
   return (
-    <>
-      {/* 1. Header gradasi biru + pill pencarian. */}
-      <section className="hb-head" aria-label={t("home.heroAria")}>
-        <div className="hb-head-row">
-          <div className="hb-head-text">
-            <p className="hb-greet">
-              {firstName
-                ? t(greetingKey).replace("{name}", firstName)
-                : sessionKnown
-                  ? t("home.greetGuest")
-                  : <span className="hb-skel hb-skel--greet" aria-hidden="true" />}
-            </p>
-            <button type="button" className="hb-location" onClick={onLocationTap} aria-label={t("home.locationAria")}>
-              <ServiceIcon name="pin" size={16} />
+    <div className="rb-home">
+      {/* 1. Avatar + sapaan jam + nama + lonceng. */}
+      <section className="rb-home-head" aria-label={t("home.heroAria")}>
+        <div className="rb-home-top">
+          <Link
+            className="rb-home-avatar"
+            href={loggedIn ? "/dashboard/profil" : "/masuk"}
+            aria-label={t("home.profileAria")}
+          >
+            {firstName ? (
+              <span aria-hidden="true">{firstName.charAt(0).toUpperCase()}</span>
+            ) : (
+              <ServiceIcon name="user" size={22} />
+            )}
+          </Link>
+          <div className="rb-home-greet">
+            {firstName ? (
+              <>
+                <small>{greetWord}</small>
+                <b>{firstName}</b>
+              </>
+            ) : sessionKnown ? (
+              <b>{t("home.greetGuest")}</b>
+            ) : (
+              <span className="hb-skel hb-skel--greet" aria-hidden="true" />
+            )}
+            <button type="button" className="hb-location rb-home-location" onClick={onLocationTap} aria-label={t("home.locationAria")}>
+              <ServiceIcon name="pin" size={14} />
               <span className="hb-location-label">
                 {locState === "ok" && locationLabel
                   ? locationLabel +
@@ -611,167 +607,143 @@ export default function BerandaHome() {
             </button>
           </div>
           <Link
-            className="hb-avatar"
-            href={loggedIn ? "/dashboard/profil" : "/masuk"}
-            aria-label={t("home.profileAria")}
+            className="rb-home-bell"
+            href="/dashboard/aktivitas"
+            aria-label={lang === "en" ? "Notifications" : "Notifikasi"}
           >
-            {firstName ? (
-              <span aria-hidden="true">{firstName.charAt(0).toUpperCase()}</span>
-            ) : (
-              <ServiceIcon name="user" size={22} />
-            )}
+            <ServiceIcon name="bell" size={22} />
+            {activeOrder && <span className="rb-home-bell-dot" aria-hidden="true" />}
           </Link>
         </div>
-        <form className="hb-search hb-head-search" onSubmit={onSearchSubmit} role="search">
+
+        {/* 2. Search pill berfungsi (AddressInput yang ada). */}
+        <form className="hb-search rb-home-search" onSubmit={onSearchSubmit} role="search">
           <span className="hb-search-icon" aria-hidden="true">
             <ServiceIcon name="search" size={20} />
           </span>
           <AddressInput
-            label={t("home.searchPill")}
-            ariaLabel={t("home.searchPill")}
+            label={t("home.searchLabel")}
+            ariaLabel={t("home.searchLabel")}
             value={query}
             onChange={setQuery}
             onSelect={onPickSuggestion}
-            placeholder={t("home.searchPill")}
+            placeholder={t("home.searchLabel")}
             saved={savedPlaces}
             onSavedSelect={onPickSaved}
           />
         </form>
-      </section>
 
-      {/* 2. Kartu saldo tumpang tindih di bawah header. */}
-      <section className="hb-wallet2" aria-label={t("home.walletTitle")}>
-        <div className="hb-wallet2-top">
-          <div className="hb-wallet2-main">
-            <p className="hb-wallet2-label">
-              <ServiceIcon name="wallet" size={18} /> {t("home.walletTitle")}
-            </p>
-            {walletLoading && (
-              <p className="hb-wallet2-balance" role="status" aria-label={t("home.walletLoading")}>
+        {/* 3. Satu baris saldo/poin + Top Up. */}
+        <div className="rb-saldo-row">
+          <Link className="rb-saldo-main" href="/dashboard/dompet" aria-label={t("home.walletTitle")}>
+            <small>
+              {t("home.walletTitle")}
+              {loggedIn && points !== null && (
+                <> · {points.toLocaleString(lang === "en" ? "en-US" : "id-ID")} {t("home.pointsLabel")}</>
+              )}
+            </small>
+            {walletLoading ? (
+              <b role="status" aria-label={t("home.walletLoading")}>
                 <span className="hb-skel hb-skel--balance" aria-hidden="true" />
-              </p>
+              </b>
+            ) : !loggedIn ? (
+              <b className="rb-saldo-login">{t("home.walletLogin")}</b>
+            ) : (
+              <b>{rupiah(balance)}</b>
             )}
-            {!walletLoading && !loggedIn && (
-              <>
-                <p className="hb-wallet2-balance hb-wallet2-balance--text">{t("home.walletLogin")}</p>
-                <p className="hb-wallet2-note">
-                  <Link href="/masuk">{t("home.walletLoginCta")}</Link> {t("home.walletLoginSuffix")}
-                </p>
-              </>
+            {loggedIn && walletSettled && !synced && (
+              <small className="rb-saldo-note">{t("home.walletNotSynced")}</small>
             )}
-            {!walletLoading && loggedIn && (
-              <>
-                <p className="hb-wallet2-balance">{rupiah(balance)}</p>
-                {walletSettled && !synced && <p className="hb-wallet2-note">{t("home.walletNotSynced")}</p>}
-              </>
-            )}
-          </div>
-          {loggedIn && points !== null && (
-            <Link className="hb-points" href="/dashboard/dompet#tukar-poin">
-              <span className="hb-points-value">
-                <ServiceIcon name="star" size={16} />
-                {points.toLocaleString(lang === "en" ? "en-US" : "id-ID")}
+          </Link>
+          <Link className="rb-topup" href={loggedIn ? "/dashboard/dompet#topup" : "/masuk"}>
+            <ServiceIcon name="plus" size={16} />
+            {t("home.topUpTile")}
+          </Link>
+        </div>
+
+        {/* 4. Kartu order aktif — hanya dari data asli. */}
+        {activeOrder && (
+          <Link
+            className="rb-active-order"
+            href={`/dashboard/aktivitas?order=${encodeURIComponent(activeOrder.id)}`}
+          >
+            <span className="rb-active-icon" aria-hidden="true">
+              <ServiceIcon name="activity" size={22} />
+            </span>
+            <span className="rb-active-main">
+              <b>{activeOrder.service || statusLabel(activeOrder.status, lang)}</b>
+              <span>
+                {statusLabel(activeOrder.status, lang)}
+                {activeOrder.dest ? ` · ${activeOrder.dest}` : ""}
               </span>
-              <span className="hb-points-label">{t("home.pointsLabel")}</span>
-            </Link>
-          )}
-        </div>
-        <div className="hb-wallet2-divider" aria-hidden="true" />
-        <div className="hb-wallet2-actions">
-          <Link className="hb-wallet2-action" href="/dashboard/dompet">
-            <span className="hb-wallet2-circle"><ServiceIcon name="scan" size={22} /></span>
-            <span>{t("home.pay")}</span>
+            </span>
+            <ServiceIcon name="chevron" size={18} />
           </Link>
-          <Link className="hb-wallet2-action" href="/dashboard/dompet#topup">
-            <span className="hb-wallet2-circle"><ServiceIcon name="plus" size={22} /></span>
-            <span>{t("home.topUpTile")}</span>
-          </Link>
-          <Link className="hb-wallet2-action" href="/dashboard/dompet#tukar-poin">
-            <span className="hb-wallet2-circle"><ServiceIcon name="star" size={22} /></span>
-            <span>{t("home.pointsLabel")}</span>
-          </Link>
-        </div>
+        )}
       </section>
 
-      {/* 3. Grid layanan 4×2 ikon pastel. */}
-      <nav className="hb-grid" aria-label={t("home.services")}>
+      {/* 5. Grid 3 kolom 6 ubin layanan. */}
+      <nav className="rb-tiles" aria-label={t("home.services")}>
         {SERVICE_GRID.map((s) => (
-          <Link key={s.key} className="hb-tile" href={s.href} prefetch aria-label={t(s.aria)}>
-            <PastelServiceIcon name={s.icon} tone={s.tone} size={26} />
-            <span className="hb-tile-name">{s.label || t(s.labelKey)}</span>
+          <Link key={s.key} className="rb-tile" href={s.href} prefetch aria-label={t(s.aria)}>
+            <PastelServiceIcon name={s.icon} size={28} />
+            <span>{s.label}</span>
           </Link>
         ))}
       </nav>
 
-      {/* 4. Bar Poin Tinulung — poin asli GET /points yang sama
-          seperti kartu saldo; tanpa data asli bar tidak tampil. */}
-      {loggedIn && points !== null && (
-        <Link className="hb-pointsbar" href="/dashboard/dompet#tukar-poin" aria-label={t("home.pointsBarAria")}>
-          <span className="ui-tile ui-tile--yellow" aria-hidden="true">
-            <ServiceIcon name="star" size={24} />
+      {/* 6. Satu baris voucher asli. */}
+      <div className="rb-home-divider" aria-hidden="true" />
+      <Link className="rb-voucher-row" href="/dashboard/promo" aria-label={`${promoTitle} — ${promoService}`}>
+        <ServiceIcon name="percent" size={24} />
+        <span className="rb-voucher-main">
+          <b>{promoTitle}</b>
+          <span>
+            {promoService} · {promoTerms}
           </span>
-          <span className="hb-pointsbar-main">
-            <span className="hb-pointsbar-title">{t("home.pointsBarTitle")}</span>
-            <span className="hb-pointsbar-rule">{t("home.pointsBarRule")}</span>
-          </span>
-          <span className="hb-pointsbar-value">
-            {t("home.pointsBarValue").replace(
-              "{points}",
-              points.toLocaleString(lang === "en" ? "en-US" : "id-ID")
-            )}
-          </span>
-          <span className="hb-pointsbar-chevron" aria-hidden="true">
-            <ServiceIcon name="chevron" size={18} />
-          </span>
-        </Link>
-      )}
+        </span>
+        <ServiceIcon name="chevron" size={18} />
+      </Link>
 
-      {/* 5. Akses Cepat — alamat tersimpan + tujuan terakhir asli;
-          tamu tidak melihat bagian ini. */}
+      {/* 7. Alamat terakhir asli; tamu tidak melihat bagian ini. */}
       {loggedIn && !quickSettled && (
-        <section className="hb-quick" aria-hidden="true">
-          <div className="ui-section-head">
-            <h2 className="ui-section-title">{t("home.quickTitle")}</h2>
-          </div>
-          <div className="ui-card ui-card--flush hb-quick-card hb-quick-skel">
+        <section aria-hidden="true">
+          <h2 className="rb-home-sec">{t("home.quickTitle")}</h2>
+          <div className="hb-quick-skel">
             <span className="hb-skel hb-skel--row" />
             <span className="hb-skel hb-skel--row" />
           </div>
         </section>
       )}
       {loggedIn && quickSettled && (
-        <section className="hb-quick" aria-label={t("home.quickTitle")}>
-          <div className="ui-section-head">
-            <h2 className="ui-section-title">{t("home.quickTitle")}</h2>
-            <Link className="ui-section-link hb-quick-manage" href="/dashboard/alamat">
+        <section aria-label={t("home.quickTitle")}>
+          <div className="rb-home-sec-row">
+            <h2 className="rb-home-sec">{t("home.quickTitle")}</h2>
+            <Link className="rb-home-manage" href="/dashboard/alamat">
               {t("home.quickManage")}
             </Link>
           </div>
           {quickItems.length > 0 ? (
-            <div className="ui-card ui-card--flush hb-quick-card">
-              {quickItems.map((q) => (
-                <button
-                  key={q.key}
-                  type="button"
-                  className="ui-row"
-                  onClick={() => goWithDest(q.label, q.lat, q.lng)}
-                  aria-label={t("home.quickGoAria").replace("{name}", q.title)}
-                >
-                  <span className={`ui-tile ui-tile--${q.tone}`} aria-hidden="true">
-                    <ServiceIcon name={q.icon} size={22} />
-                  </span>
-                  <span className="ui-row-main">
-                    <span className="ui-row-title">{q.title}</span>
-                    {q.sub && <span className="ui-row-sub">{q.sub}</span>}
-                  </span>
-                  <span className="ui-row-chevron" aria-hidden="true">
-                    <ServiceIcon name="chevron" size={18} />
-                  </span>
-                </button>
-              ))}
-            </div>
+            quickItems.map((q) => (
+              <button
+                key={q.key}
+                type="button"
+                className="rb-place-row"
+                onClick={() => goWithDest(q.label, q.lat, q.lng)}
+                aria-label={t("home.quickGoAria").replace("{name}", q.title)}
+              >
+                <span className="rb-place-icon" aria-hidden="true">
+                  <ServiceIcon name={q.icon} size={20} />
+                </span>
+                <span className="rb-place-main">
+                  <b>{q.title}</b>
+                  {q.sub && <span>{q.sub}</span>}
+                </span>
+                <ServiceIcon name="chevron" size={18} />
+              </button>
+            ))
           ) : (
-            <div className="ui-card hb-quick-empty">
+            <div className="hb-quick-empty">
               <p>{t("home.quickEmpty")}</p>
               <Link className="hb-quick-add" href="/dashboard/alamat">
                 <ServiceIcon name="plus" size={16} /> {t("home.quickAdd")}
@@ -780,69 +752,6 @@ export default function BerandaHome() {
           )}
         </section>
       )}
-
-      {/* 6. Banner promo gradasi biru — voucher asli PROMOS. */}
-      <Link className="hb-promo" href="/dashboard/promo" aria-label={`${promoTitle} — ${promoService}`}>
-        <span className="hb-promo-icon" aria-hidden="true">
-          <ServiceIcon name="percent" size={26} />
-        </span>
-        <span className="hb-promo-text">
-          <strong>{promoTitle}</strong>
-          <small>
-            {promoService} · {promoTerms}
-          </small>
-        </span>
-        <span className="hb-promo-cta">{t("home.promoCta")}</span>
-      </Link>
-
-      {/* 7. Jelajahi T-Food — hanya bila ada merchant aktif. */}
-      {merchants.length > 0 && (
-        <section className="hb-food" aria-label={t("home.exploreFood")}>
-          <div className="hb-food-head">
-            <h2>{t("home.exploreFood")}</h2>
-            <Link href="/t-food">{t("home.promoSeeAll")}</Link>
-          </div>
-          <div className="hb-food-row">
-            {merchants.map((m) => {
-              const rating = [m.rating, m.avg_rating, m.average_rating].find(
-                (v) => typeof v === "number" && v > 0
-              );
-              return (
-                <Link key={m.id} className="hb-merchant" href={`/t-food/${m.id}`}>
-                  {m.foto_url ? (
-                    // Foto merchant asli dari API (bukan aset contoh).
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img className="hb-merchant-img" src={m.foto_url} alt="" loading="lazy" />
-                  ) : (
-                    <span className="hb-merchant-img hb-merchant-img--empty" aria-hidden="true">
-                      <ServiceIcon name="food" size={30} />
-                    </span>
-                  )}
-                  <span className="hb-merchant-name">{m.nama}</span>
-                  <span className="hb-merchant-meta">
-                    {rating !== undefined && (
-                      <span className="hb-merchant-rating">
-                        <ServiceIcon name="star" size={13} />
-                        {rating.toLocaleString(lang === "en" ? "en-US" : "id-ID", {
-                          maximumFractionDigits: 1,
-                        })}
-                      </span>
-                    )}
-                    {foodFrom != null && (
-                      <span>
-                        {t("home.deliveryFrom")} {rupiah(foodFrom)}
-                      </span>
-                    )}
-                  </span>
-                  {m.is_open === false && (
-                    <span className="hb-merchant-closed">{t("home.merchantClosed")}</span>
-                  )}
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      )}
-    </>
+    </div>
   );
 }

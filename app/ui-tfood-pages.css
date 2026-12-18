@@ -1,6 +1,5 @@
 /* Halaman T-Food Paket C (Promo/Riwayat/Koleksi) — prefix tfp-.
-   Biru Tinulung #274BA7 -> #1B9BFF lewat --grad1/--grad2 (tetap di
-   tema malam); permukaan/teks lewat --card/--ink/--muted/--line
+   Monokrom hitam/abu/putih (token app/rebuild.css); permukaan/teks lewat --card/--ink/--muted/--line
    supaya tema terang+malam mengikuti globals.css. Font SF Pro
    sistem diwarisi dari body. Sentuh >= 44px. Tanpa menu bawah
    (koordinator) — padding bawah memberi ruang untuknya. */
@@ -46,15 +45,15 @@
 .tfp-note { color: var(--muted); font-size: .875rem; margin: .5rem 0; }
 .tfp-list { display: flex; flex-direction: column; gap: .75rem; }
 
-/* Banner gradasi biru (Promo). */
+/* Banner promo polos. */
 .tfp-banner {
   display: flex;
   align-items: center;
   gap: .875rem;
   padding: 1.125rem 1rem;
   border-radius: 20px;
-  background: linear-gradient(135deg, var(--grad1), var(--grad2));
-  color: #fff;
+  background: var(--rb-cta, #111111);
+  color: var(--rb-on-cta, #ffffff);
 }
 .tfp-banner-icon {
   flex: none;
@@ -80,7 +79,7 @@
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--card);
-  color: var(--blue1);
+  color: var(--ink);
   font-size: .875rem;
   font-weight: 700;
   text-decoration: none;
@@ -88,8 +87,8 @@
 }
 .tfp-btn--primary {
   border-color: transparent;
-  background: linear-gradient(135deg, var(--grad1), var(--grad2));
-  color: #fff;
+  background: var(--rb-cta, #111111);
+  color: var(--rb-on-cta, #ffffff);
 }
 .tfp-btn--small { padding: .5rem .9375rem; flex: none; }
 .tfp-btn:disabled { opacity: .55; cursor: default; }
@@ -109,9 +108,9 @@
   font-weight: 600;
   line-height: 1.3;
 }
-.tfp-chip--on { background: rgba(27, 155, 255, .14); color: var(--blue1); }
-.tfp-chip--off { background: rgba(234, 88, 12, .12); color: #c2410c; }
-html[data-theme="dark"] .tfp-chip--off { color: #fdba74; }
+.tfp-chip--on { background: color-mix(in srgb, var(--ink) 14%, transparent); color: var(--ink); }
+.tfp-chip--off { background: var(--chip, #f2f2f2); color: var(--muted); }
+html[data-theme="dark"] .tfp-chip--off { color: var(--muted); }
 
 /* Kartu voucher. */
 .tfp-voucher {
@@ -132,8 +131,8 @@ html[data-theme="dark"] .tfp-chip--off { color: #fdba74; }
   align-items: center;
   justify-content: center;
   border-radius: 14px;
-  background: linear-gradient(135deg, var(--grad1), var(--grad2));
-  color: #fff;
+  background: var(--rb-cta, #111111);
+  color: var(--rb-on-cta, #ffffff);
 }
 .tfp-voucher-main { display: flex; flex-direction: column; min-width: 0; }
 .tfp-voucher-title { font-size: 1rem; font-weight: 800; letter-spacing: -0.01em; }
@@ -145,7 +144,7 @@ html[data-theme="dark"] .tfp-chip--off { color: #fdba74; }
   align-items: center;
   font-size: .8125rem;
   font-weight: 700;
-  color: var(--blue1);
+  color: var(--ink);
   cursor: pointer;
 }
 .tfp-terms ul {
@@ -178,10 +177,10 @@ html[data-theme="dark"] .tfp-chip--off { color: #fdba74; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgba(234, 88, 12, .12);
-  color: #ea580c;
+  background: var(--chip, #f2f2f2);
+  color: var(--muted);
 }
-html[data-theme="dark"] .tfp-merchant-img--empty { color: #fdba74; }
+html[data-theme="dark"] .tfp-merchant-img--empty { color: var(--muted); }
 .tfp-merchant-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .tfp-merchant-name {
   font-size: .9375rem;
@@ -191,7 +190,7 @@ html[data-theme="dark"] .tfp-merchant-img--empty { color: #fdba74; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.tfp-merchant-label { font-size: .8125rem; color: var(--blue1); font-weight: 700; line-height: 1.4; }
+.tfp-merchant-label { font-size: .8125rem; color: var(--ink); font-weight: 700; line-height: 1.4; }
 
 /* Kartu riwayat order. */
 .tfp-order {
@@ -215,10 +214,10 @@ html[data-theme="dark"] .tfp-merchant-img--empty { color: #fdba74; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgba(234, 88, 12, .12);
-  color: #ea580c;
+  background: var(--chip, #f2f2f2);
+  color: var(--muted);
 }
-html[data-theme="dark"] .tfp-order-img--empty { color: #fdba74; }
+html[data-theme="dark"] .tfp-order-img--empty { color: var(--muted); }
 .tfp-order-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .125rem; }
 .tfp-order-name { font-size: .9375rem; font-weight: 800; letter-spacing: -0.01em; }
 .tfp-order-meta { font-size: .75rem; color: var(--muted); line-height: 1.4; }
@@ -263,8 +262,8 @@ html[data-theme="dark"] .tfp-order-img--empty { color: #fdba74; }
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: rgba(27, 155, 255, .12);
-  color: var(--blue1);
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  color: var(--ink);
   margin-bottom: .5rem;
 }
 .tfp-empty-title { font-size: 1rem; font-weight: 800; letter-spacing: -0.01em; margin: 0; }
@@ -279,8 +278,8 @@ html[data-theme="dark"] .tfp-order-img--empty { color: #fdba74; }
 
 /* Ilustrasi Koleksi (SVG). */
 .tfp-illustration { width: 160px; height: 120px; margin-bottom: .75rem; }
-.tfp-illu-bg { fill: rgba(27, 155, 255, .12); }
-.tfp-illu-bowl { fill: var(--grad2); opacity: .9; }
+.tfp-illu-bg { fill: color-mix(in srgb, var(--ink) 12%, transparent); }
+.tfp-illu-bowl { fill: var(--ink); opacity: .9; }
 .tfp-illu-line {
   stroke: var(--muted);
   stroke-width: 4;
@@ -289,10 +288,52 @@ html[data-theme="dark"] .tfp-order-img--empty { color: #fdba74; }
   opacity: .5;
 }
 .tfp-illu-steam {
-  stroke: var(--blue2);
+  stroke: var(--ink);
   stroke-width: 4;
   stroke-linecap: round;
   fill: none;
   opacity: .75;
 }
-.tfp-illu-bookmark { fill: var(--grad1); }
+.tfp-illu-bookmark { fill: var(--ink); }
+
+/* ============================================================
+   REBUILD MONOKROM (Andrea 18 Des 2026): banner promo polos,
+   kartu datar, placeholder abu + ikon garis, CTA 54px r14.
+   ============================================================ */
+.tfp-page { overflow-x: clip; }
+.tfp-back { border-color: var(--line); }
+.tfp-banner {
+  background: var(--card); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 16px;
+}
+.tfp-banner-icon { background: var(--chip, #f2f2f2); color: var(--ink); }
+.tfp-banner-text small { color: var(--muted); opacity: 1; }
+.tfp-btn { color: var(--ink); border-color: var(--line); }
+.tfp-btn--primary {
+  min-height: 54px; border-radius: 14px; border-color: transparent;
+  background: var(--rb-cta, #111111); color: var(--rb-on-cta, #ffffff);
+}
+.tfp-chip--on { background: var(--chip, #f2f2f2); color: var(--ink); }
+.tfp-chip--off { background: var(--chip, #f2f2f2); color: var(--muted); }
+html[data-theme="dark"] .tfp-chip--off { color: var(--muted); }
+.tfp-voucher, .tfp-merchant-promo, .tfp-order, .tfp-empty {
+  border-color: var(--line); border-radius: 16px;
+}
+.tfp-voucher-icon {
+  background: var(--chip, #f2f2f2); color: var(--ink);
+}
+.tfp-terms summary { color: var(--ink); }
+.tfp-merchant-img--empty, .tfp-order-img--empty {
+  background: var(--chip, #f2f2f2); color: var(--muted);
+}
+html[data-theme="dark"] .tfp-merchant-img--empty,
+html[data-theme="dark"] .tfp-order-img--empty { color: var(--muted); }
+.tfp-merchant-label { color: var(--ink); }
+.tfp-empty-icon { background: var(--chip, #f2f2f2); color: var(--ink); }
+.tfp-illu-bg { fill: var(--chip, #f2f2f2); }
+.tfp-illu-bowl { fill: var(--muted); }
+.tfp-illu-steam { stroke: var(--muted); }
+.tfp-illu-bookmark { fill: var(--ink); }
+@media (max-width: 380px) {
+  .tfp-order-foot { flex-wrap: wrap; }
+}

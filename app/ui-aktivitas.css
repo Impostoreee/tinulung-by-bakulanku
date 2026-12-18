@@ -261,3 +261,151 @@ html[data-theme="dark"] .act-cancel-text.act-pos { color: #4ade80; }
   line-height: 1.45;
   color: var(--muted, #5b6b8c);
 }
+
+/* ============================================================
+   REBUILD MONOKROM CUSTOMER (Andrea 18 Des 2026) — Aktivitas +
+   Chat. SEMUA ter-scope .rb-customer: file ini juga diimpor
+   dashboard driver, tampilan driver TIDAK berubah. Token dari
+   rebuild.css (--rb-cta hitam/putih, --chip, --line, dst).
+   ============================================================ */
+.rb-customer .act-page {
+  --ui-hairline: var(--line);
+  --ui-selected: var(--chip);
+  --ui-shadow: none;
+  --ui-shadow-float: none;
+}
+.rb-customer .act-page .ui-card {
+  background: var(--surface); border: 1px solid var(--line); box-shadow: none;
+}
+.rb-customer .act-page .ui-card--flush { border-radius: 16px; }
+/* Ubin layanan: abu polos, ikon tinta (bukan pastel warna). */
+.rb-customer .act-page .svc-pastel {
+  --pt: var(--chip); --pc: var(--ink);
+  background: var(--chip); color: var(--ink);
+}
+/* Kepala halaman menyatu latar. */
+.rb-customer .act-head { background: var(--bg); border-bottom: 1px solid var(--line); }
+.rb-customer .act-back {
+  color: var(--ink); min-width: 44px; min-height: 44px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.rb-customer .act-back:hover { background: var(--chip); }
+.rb-customer .act-help, .rb-customer .act-status {
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+  min-height: 44px;
+}
+.rb-customer .act-help:hover { border-color: var(--ink); color: var(--ink); }
+/* Segmented tab: trek abu, aktif hitam/putih penuh. */
+.rb-customer .act-seg { background: var(--chip); }
+.rb-customer .act-seg button { color: var(--muted); }
+.rb-customer .act-seg .ui-seg-on {
+  background: var(--rb-cta); color: var(--rb-on-cta); box-shadow: none;
+}
+/* Chip filter aktif hitam/putih. */
+.rb-customer .act-filters .ui-chip {
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+}
+.rb-customer .act-filters .ui-chip--on {
+  background: var(--rb-cta); color: var(--rb-on-cta); border-color: var(--rb-cta);
+}
+/* Baris order polos; order aktif/detail terbuka abu sangat muda. */
+.rb-customer .act-order--tint { background: var(--surface-muted); }
+.rb-customer .act-status-ribbon {
+  background: var(--rb-cta); color: var(--rb-on-cta);
+}
+.rb-customer .act-status-ribbon.ui-ribbon--soft {
+  background: var(--chip); color: var(--ink);
+}
+.rb-customer .act-ribbon--grey { background: var(--chip); color: var(--muted); }
+.rb-customer .act-action {
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+}
+.rb-customer .act-action--primary {
+  background: var(--rb-cta); color: var(--rb-on-cta); border: 1px solid var(--rb-cta);
+  box-shadow: none;
+}
+.rb-customer .act-action--danger { color: var(--ink); border-color: var(--ink); }
+.rb-customer .act-pos { color: var(--ink); }
+.rb-customer .act-warn { color: var(--muted); }
+.rb-customer .act-load-more {
+  background: var(--rb-cta); color: var(--rb-on-cta); border: 1px solid var(--rb-cta);
+}
+/* Keadaan kosong: ikon garis dalam lingkaran abu + teks polos. */
+.rb-customer .act-empty-card { padding: 2rem 1.25rem; }
+.rb-customer .act-empty-icon {
+  width: 72px; height: 72px; border-radius: 50%; margin: 0 auto 1rem;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--chip); color: var(--ink);
+}
+.rb-customer .act-empty-sub { color: var(--muted); margin: .35rem 0 1.1rem; }
+.rb-customer .act-empty-card .btn { min-height: 54px; border-radius: 14px; }
+/* Inbox chat: lencana belum dibaca hitam/putih. */
+.rb-customer .act-inbox-right .ui-badge-count {
+  background: var(--rb-cta); color: var(--rb-on-cta);
+}
+.rb-customer .act-inbox-status {
+  background: var(--chip); color: var(--muted);
+  max-width: 9.5rem; text-align: right; justify-content: flex-end; line-height: 1.3;
+}
+.rb-customer .act-inbox-status--active { background: var(--rb-cta); color: var(--rb-on-cta); }
+/* Ruang chat (customer saja; driver tanpa .rb-customer). */
+.rb-customer .chat-box.act-chat { background: var(--surface); border: 1px solid var(--line); }
+.rb-customer .act-chat .chat-mine { background: var(--rb-cta); }
+.rb-customer .act-chat .chat-mine p { color: var(--rb-on-cta); }
+.rb-customer .act-chat .chat-mine span { color: var(--rb-on-cta); opacity: .72; }
+.rb-customer .act-chat .chat-mine .chat-attach-file { color: var(--rb-on-cta); }
+.rb-customer .act-chat .chat-theirs { background: var(--surface-muted); color: var(--ink); }
+.rb-customer .act-chat .chat-theirs span { color: var(--muted); }
+.rb-customer .act-chat .chat-notice {
+  background: var(--chip); color: var(--ink); border: 1px solid var(--line);
+}
+.rb-customer .act-chat .chat-error { color: var(--ink); }
+.rb-customer .act-quick-chip {
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+}
+.rb-customer .act-chat-older {
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+}
+.rb-customer .act-attach {
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+}
+.rb-customer .act-chat .act-chat-input {
+  background: var(--surface); color: var(--ink); border: 1.5px solid var(--line);
+  border-radius: 999px;
+}
+.rb-customer .act-send {
+  background: var(--rb-cta); color: var(--rb-on-cta); box-shadow: none;
+}
+.rb-customer .act-file-remove { color: var(--ink); }
+/* Dialog batal: overlay hitam netral, kartu permukaan, tombol 54/14. */
+.rb-customer .act-cancel-overlay { background: rgba(0, 0, 0, .55); }
+.rb-customer .act-cancel-card {
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 24px; box-shadow: none;
+}
+.rb-customer .act-cancel-text.act-pos { color: var(--ink); }
+.rb-customer .act-cancel-keep, .rb-customer .act-cancel-yes {
+  min-height: 54px; border-radius: 14px;
+}
+.rb-customer .act-cancel-yes { background: var(--rb-cta); color: var(--rb-on-cta); }
+/* Fokus keyboard tinta. */
+.rb-customer .act-page :is(.act-back, .act-help, .act-status, .act-action,
+  .act-load-more, .act-filters .ui-chip, .act-seg button, .act-quick-chip,
+  .act-chat-older, .act-attach, .act-send, .act-cancel-keep,
+  .act-cancel-yes):focus-visible {
+  outline: 2px solid var(--ink); outline-offset: 2px;
+}
+/* 360px: pita status + aksi tidak meluber. */
+@media (max-width: 380px) {
+  .rb-customer .act-status-ribbon, .rb-customer .act-inbox-status { max-width: 7.25rem; }
+  .rb-customer .act-actions { padding-left: 1rem; }
+  .rb-customer .act-row { gap: .6rem; }
+  .rb-customer .act-cancel-actions { flex-direction: column; }
+}
+/* Tema malam: kalahkan aturan warna semantik lama yang
+   spesifisitasnya lebih tinggi (html[data-theme] ...). */
+html[data-theme="dark"] .rb-customer .act-pos,
+html[data-theme="dark"] .rb-customer .act-cancel-text.act-pos { color: var(--ink); }
+html[data-theme="dark"] .rb-customer .act-warn { color: var(--muted); }
+html[data-theme="dark"] .rb-customer .act-action--danger,
+html[data-theme="dark"] .rb-customer .act-file-remove { color: var(--ink); }

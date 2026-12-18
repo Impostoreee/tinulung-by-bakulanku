@@ -1,8 +1,7 @@
 /* Ringkasan pengiriman T-Delivere (Paket C) — prefix tdvs-.
-   Ramping persis koreksi Andrea: header biru tipis 68px, judul
+   Ramping persis koreksi Andrea: header polos tipis 68px, judul
    rata kiri, tanpa menu bawah, konten gulir terpisah, tombol
-   Pesan menempel paling bawah + safe-area. Identitas biru
-   #274BA7 -> #1B9BFF, font SF Pro sistem (warisan globals),
+   Pesan menempel paling bawah + safe-area. Monokrom hitam/putih, font SF Pro sistem (warisan globals),
    mobile maks 560px, tema terang+malam lewat variabel tema
    (--bg/--card/--ink/--muted/--line/--surface-muted), target
    sentuh >= 44px. Diimpor TDelivereSummary.jsx; koordinator
@@ -22,7 +21,7 @@
   -webkit-font-smoothing: antialiased;
 }
 
-/* Header biru tipis 68px (+ safe-area atas perangkat) */
+/* Header polos tipis 68px (+ safe-area atas perangkat) */
 .tdvs-header {
   flex: none;
   display: flex;
@@ -30,8 +29,8 @@
   gap: 0.25rem;
   height: calc(68px + env(safe-area-inset-top, 0px));
   padding: env(safe-area-inset-top, 0px) 1rem 0 0.5rem;
-  background: linear-gradient(135deg, #274ba7, #1b9bff);
-  color: #fff;
+  background: var(--rb-cta, #111111);
+  color: var(--rb-on-cta, #ffffff);
 }
 .tdvs-back {
   flex: none;
@@ -42,7 +41,7 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #fff;
+  color: var(--rb-on-cta, #ffffff);
   cursor: pointer;
 }
 .tdvs-back:active { background: rgba(255, 255, 255, 0.18); }
@@ -90,11 +89,11 @@
   flex: none;
   font-size: 0.85rem;
   font-weight: 700;
-  color: #274ba7;
+  color: var(--ink);
 }
-html[data-theme="dark"] .tdvs-distance { color: #93b8ff; }
+html[data-theme="dark"] .tdvs-distance { color: var(--ink); }
 
-/* Rute: titik biru + garis putus */
+/* Rute: titik tinta + garis putus */
 .tdvs-route {
   position: relative;
   list-style: none;
@@ -124,12 +123,12 @@ html[data-theme="dark"] .tdvs-distance { color: #93b8ff; }
   height: 12px;
   margin-top: 0.3rem;
   border-radius: 50%;
-  background: linear-gradient(135deg, #274ba7, #1b9bff);
+  background: var(--rb-cta, #111111);
   box-shadow: 0 0 0 3px var(--card);
 }
 .tdvs-dot--stop {
   background: var(--card);
-  border: 2.5px solid #1b9bff;
+  border: 2.5px solid var(--ink);
   width: 9px;
   height: 9px;
   margin-left: 1.5px;
@@ -174,9 +173,9 @@ html[data-theme="dark"] .tdvs-distance { color: #93b8ff; }
   place-items: center;
   border-radius: 14px;
   background: var(--surface-muted);
-  color: #274ba7;
+  color: var(--ink);
 }
-html[data-theme="dark"] .tdvs-service-icon { color: #93b8ff; }
+html[data-theme="dark"] .tdvs-service-icon { color: var(--ink); }
 .tdvs-service-text {
   flex: 1 1 auto;
   min-width: 0;
@@ -205,13 +204,13 @@ html[data-theme="dark"] .tdvs-service-icon { color: #93b8ff; }
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--card);
-  color: #274ba7;
+  color: var(--ink);
   font: inherit;
   font-size: 0.85rem;
   font-weight: 800;
   cursor: pointer;
 }
-html[data-theme="dark"] .tdvs-change { color: #93b8ff; }
+html[data-theme="dark"] .tdvs-change { color: var(--ink); }
 .tdvs-change:disabled { opacity: 0.55; cursor: default; }
 
 /* Bar voucher */
@@ -222,7 +221,7 @@ html[data-theme="dark"] .tdvs-change { color: #93b8ff; }
   width: 100%;
   min-height: 52px;
   padding: 0.6rem 1rem;
-  border: 1px dashed #1b9bff;
+  border: 1px dashed var(--ink);
   border-radius: 16px;
   background: var(--card);
   color: var(--ink);
@@ -231,8 +230,8 @@ html[data-theme="dark"] .tdvs-change { color: #93b8ff; }
   cursor: pointer;
 }
 .tdvs-voucher:disabled { opacity: 0.55; cursor: default; }
-.tdvs-voucher-icon { flex: none; display: grid; place-items: center; color: #274ba7; }
-html[data-theme="dark"] .tdvs-voucher-icon { color: #93b8ff; }
+.tdvs-voucher-icon { flex: none; display: grid; place-items: center; color: var(--ink); }
+html[data-theme="dark"] .tdvs-voucher-icon { color: var(--ink); }
 .tdvs-voucher-text {
   flex: 1 1 auto;
   min-width: 0;
@@ -263,15 +262,15 @@ html[data-theme="dark"] .tdvs-voucher-icon { color: #93b8ff; }
   pointer-events: none;
 }
 .tdvs-pay--checked {
-  border-color: #1b9bff;
+  border-color: var(--ink);
   background: var(--surface-muted);
 }
 .tdvs-pay:focus-within {
-  outline: 2px solid #1b9bff;
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
-.tdvs-pay-icon { flex: none; display: grid; place-items: center; color: #274ba7; }
-html[data-theme="dark"] .tdvs-pay-icon { color: #93b8ff; }
+.tdvs-pay-icon { flex: none; display: grid; place-items: center; color: var(--ink); }
+html[data-theme="dark"] .tdvs-pay-icon { color: var(--ink); }
 .tdvs-pay-text {
   flex: 1 1 auto;
   min-width: 0;
@@ -290,13 +289,13 @@ html[data-theme="dark"] .tdvs-pay-icon { color: #93b8ff; }
   background: var(--card);
   position: relative;
 }
-.tdvs-pay--checked .tdvs-radio { border-color: #274ba7; }
+.tdvs-pay--checked .tdvs-radio { border-color: var(--ink); }
 .tdvs-pay--checked .tdvs-radio::after {
   content: "";
   position: absolute;
   inset: 3px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #274ba7, #1b9bff);
+  background: var(--rb-cta, #111111);
 }
 
 /* Kode terima */
@@ -309,8 +308,8 @@ html[data-theme="dark"] .tdvs-pay-icon { color: #93b8ff; }
   border-radius: 16px;
   background: var(--surface-muted);
 }
-.tdvs-code-icon { flex: none; display: grid; place-items: center; color: #274ba7; margin-top: 0.1rem; }
-html[data-theme="dark"] .tdvs-code-icon { color: #93b8ff; }
+.tdvs-code-icon { flex: none; display: grid; place-items: center; color: var(--ink); margin-top: 0.1rem; }
+html[data-theme="dark"] .tdvs-code-icon { color: var(--ink); }
 .tdvs-code strong { display: block; font-size: 0.92rem; font-weight: 800; }
 .tdvs-code small { display: block; margin-top: 0.1rem; font-size: 0.82rem; line-height: 1.4; color: var(--muted); }
 
@@ -325,8 +324,8 @@ html[data-theme="dark"] .tdvs-code-icon { color: #93b8ff; }
 }
 .tdvs-row dt { color: var(--muted); }
 .tdvs-row dd { margin: 0; font-weight: 700; white-space: nowrap; }
-.tdvs-row--discount dd { color: #16a34a; }
-html[data-theme="dark"] .tdvs-row--discount dd { color: #4ade80; }
+.tdvs-row--discount dd { color: var(--ink); }
+html[data-theme="dark"] .tdvs-row--discount dd { color: var(--ink); }
 .tdvs-row--total {
   border-top: 1px dashed var(--line);
   padding-top: 0.6rem;
@@ -334,8 +333,8 @@ html[data-theme="dark"] .tdvs-row--discount dd { color: #4ade80; }
   font-size: 1rem;
 }
 .tdvs-row--total dt { color: var(--ink); font-weight: 800; }
-.tdvs-row--total dd { font-weight: 800; color: #274ba7; }
-html[data-theme="dark"] .tdvs-row--total dd { color: #93b8ff; }
+.tdvs-row--total dd { font-weight: 800; color: var(--ink); }
+html[data-theme="dark"] .tdvs-row--total dd { color: var(--ink); }
 
 /* Tombol Pesan menempel paling bawah */
 .tdvs-footer {
@@ -343,27 +342,27 @@ html[data-theme="dark"] .tdvs-row--total dd { color: #93b8ff; }
   padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
   background: var(--card);
   border-top: 1px solid var(--line);
-  box-shadow: 0 -8px 24px rgba(15, 30, 61, 0.08);
+  box-shadow: none;
 }
 .tdvs-error {
   margin: 0 0 0.6rem;
   padding: 0.6rem 0.8rem;
   border-radius: 12px;
-  background: rgba(220, 38, 38, 0.1);
-  color: #b91c1c;
+  background: var(--chip, #f2f2f2);
+  color: var(--ink);
   font-size: 0.87rem;
   font-weight: 600;
   line-height: 1.45;
 }
-html[data-theme="dark"] .tdvs-error { color: #fca5a5; }
+html[data-theme="dark"] .tdvs-error { color: var(--ink); }
 .tdvs-order-btn {
   width: 100%;
   min-height: 54px;
   padding: 0.8rem 1rem;
   border: 0;
   border-radius: 14px;
-  background: linear-gradient(135deg, #274ba7, #1b9bff);
-  color: #fff;
+  background: var(--rb-cta, #111111);
+  color: var(--rb-on-cta, #ffffff);
   font: inherit;
   font-size: 1rem;
   font-weight: 800;
@@ -381,7 +380,7 @@ html[data-theme="dark"] .tdvs-error { color: #fca5a5; }
   font-weight: 700;
   color: var(--muted);
 }
-.tdvs-points svg { color: #f59e0b; }
+.tdvs-points svg { color: var(--ink); }
 
 .tdvs-pay--disabled { opacity: .55; cursor: not-allowed; }
 
@@ -394,3 +393,57 @@ html[data-theme="dark"] .tdvs-error { color: #fca5a5; }
 .tdvs-route-label { font-size: 11px; }
 .tdvs-route-text strong { font-size: 14px; line-height: 1.3; }
 .tdvs-route-text small { font-size: 12.5px; line-height: 1.35; }
+
+/* ============================================================
+   REBUILD MONOKROM (Andrea 18 Des 2026): header polos, kartu
+   datar, radio/CTA hitam-putih, QRIS nonaktif tetap jujur.
+   ============================================================ */
+.tdvs-page { overflow-x: clip; }
+.tdvs-header {
+  background: var(--bg); color: var(--ink);
+  border-bottom: 1px solid var(--line);
+}
+.tdvs-back { background: var(--chip, #f2f2f2); color: var(--ink); }
+.tdvs-back:active { background: var(--surface-muted); }
+.tdvs-title { color: var(--ink); }
+.tdvs-card { border-color: var(--line); }
+.tdvs-distance { color: var(--ink); }
+html[data-theme="dark"] .tdvs-distance { color: var(--ink); }
+.tdvs-dot { background: var(--rb-cta, #111111); }
+.tdvs-dot--stop { border-color: var(--ink); }
+.tdvs-service-icon {
+  background: var(--chip, #f2f2f2); color: var(--ink);
+}
+html[data-theme="dark"] .tdvs-service-icon { color: var(--ink); }
+.tdvs-change { color: var(--ink); border-color: var(--line); }
+html[data-theme="dark"] .tdvs-change { color: var(--ink); }
+.tdvs-voucher { border: 1.5px dashed var(--faint); }
+.tdvs-voucher-icon, .tdvs-pay-icon, .tdvs-code-icon { color: var(--ink); }
+html[data-theme="dark"] .tdvs-voucher-icon,
+html[data-theme="dark"] .tdvs-pay-icon,
+html[data-theme="dark"] .tdvs-code-icon { color: var(--ink); }
+.tdvs-pay--checked {
+  border-color: var(--ink); background: var(--surface-muted);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.tdvs-pay:focus-within { outline: 2px solid var(--ink); }
+.tdvs-pay--checked .tdvs-radio { border-color: var(--ink); }
+.tdvs-pay--checked .tdvs-radio::after { background: var(--rb-cta, #111111); }
+.tdvs-row--discount dd, .tdvs-row--total dd { color: var(--ink); }
+html[data-theme="dark"] .tdvs-row--discount dd,
+html[data-theme="dark"] .tdvs-row--total dd { color: var(--ink); }
+.tdvs-footer {
+  background: var(--bg); border-top: 1px solid var(--line); box-shadow: none;
+}
+.tdvs-error {
+  background: var(--chip, #f2f2f2); color: var(--ink);
+  border-left: 3px solid var(--ink);
+}
+html[data-theme="dark"] .tdvs-error { color: var(--ink); }
+.tdvs-order-btn {
+  min-height: 54px; border-radius: 14px;
+  background: var(--rb-cta, #111111); color: var(--rb-on-cta, #ffffff);
+}
+.tdvs-order-btn:active:not(:disabled) { filter: none; opacity: .88; }
+.tdvs-points svg { color: var(--ink); }
+.tdvs-chip { background: var(--chip, #f2f2f2); color: var(--ink); }

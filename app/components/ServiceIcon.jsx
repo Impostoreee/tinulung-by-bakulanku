@@ -331,25 +331,36 @@ const PATHS = {
       <path d="M7 12h10" />
     </>
   ),
+  // Lonceng notifikasi (lucide "bell") untuk kepala Beranda
+  // rebuild monokrom (18 Des 2026).
+  bell: (
+    <>
+      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+      <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+    </>
+  ),
 };
 
-// Ubin ikon pastel (penyelarasan Figma 11 Des 2026, Kelompok A) —
-// dipakai bersama Beranda + kelompok B/C/D (layanan, aktivitas,
-// dompet/profil). Props:
-//   name  = nama ikon ServiceIcon (motor, car, box, food, store,
-//           bag, percent, grid, wallet, scan, plus, star, ...)
-//   tone  = "blue" | "sky" | "violet" | "peach" | "teal" | "pink"
-//           | "yellow" | "gray"  (tint pastel + ikon berwarna,
-//           gaya .svc-pastel di app/features.css, terbaca di tema
-//           terang + malam)
+// Ubin ikon layanan — rebuild monokrom customer (Andrea
+// 18 Des 2026): pastel per layanan dibuang, semua ubin satu gaya
+// lingkaran chip abu + ikon garis hitam/putih (token .rb-customer
+// di app/rebuild.css; fallback terang di luar wrapper customer).
+// Props lama dipertahankan supaya pemanggil tidak berubah:
+//   name  = nama ikon ServiceIcon
+//   tone  = diterima tapi TIDAK lagi mewarnai (kompatibilitas)
 //   size  = ukuran ikon SVG di dalam ubin (bawaan 28)
 //   className = kelas tambahan untuk ubin (opsional)
-// Pemetaan layanan Beranda: T-Bike blue, T-Car sky, T-Delivere
-// violet, T-Food peach, T-Mart teal, T-Shop pink, Promo yellow,
-// Lainnya gray.
+// Variabel --pt/--pc ditimpa inline karena definisi pastelnya ada
+// di app/features.css (bukan file rebuild); bentuk lingkaran
+// diatur CSS segmen pemanggil (.rb-customer .svc-pastel).
 export function PastelServiceIcon({ name, tone = "blue", size = 28, className = "" }) {
+  void tone;
   return (
-    <span className={`svc-pastel svc-pastel--${tone}${className ? ` ${className}` : ""}`} aria-hidden="true">
+    <span
+      className={`svc-pastel${className ? ` ${className}` : ""}`}
+      style={{ "--pt": "var(--chip, #f2f2f2)", "--pc": "var(--ink, #111111)" }}
+      aria-hidden="true"
+    >
       <ServiceIcon name={name} size={size} />
     </span>
   );

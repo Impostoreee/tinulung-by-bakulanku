@@ -268,3 +268,100 @@ html[data-theme="dark"] .dm-status--rejected { background: rgba(220, 38, 38, .22
 }
 .dm-sim-badge--head { margin-left: 0; }
 html[data-theme="dark"] .dm-sim-badge { background: rgba(27, 155, 255, .2); color: #7cc4ff; }
+
+/* ============================================================
+   REBUILD MONOKROM CUSTOMER (Andrea 18 Des 2026) — Dompet.
+   Ter-scope .rb-customer; token rebuild.css. Kartu saldo hitam
+   (terang) / putih (malam) dengan teks kebalikannya — bukan
+   gradasi biru, tanpa bayangan berwarna.
+   ============================================================ */
+.rb-customer .dm-page {
+  --ui-hairline: var(--line);
+  --ui-selected: var(--chip);
+  --ui-shadow: none;
+  --ui-shadow-float: none;
+}
+.rb-customer .dm-page .ui-card {
+  background: var(--surface); border: 1px solid var(--line); box-shadow: none;
+}
+.rb-customer .dm-page .ui-tile {
+  --pt: var(--chip); --pc: var(--ink);
+  background: var(--chip); color: var(--ink);
+}
+/* Logo poin emas -> grayscale. */
+.rb-customer .dm-page .ui-tile img { filter: grayscale(1); }
+.rb-customer .dm-wallet {
+  background: var(--rb-cta); color: var(--rb-on-cta); box-shadow: none;
+  border-radius: 18px;
+}
+.rb-customer .dm-wallet::after { background: transparent; border: 1px solid var(--rb-on-cta); opacity: .18; }
+.rb-customer .dm-wallet-label, .rb-customer .dm-wallet-balance { color: var(--rb-on-cta); }
+.rb-customer .dm-wallet-sub { color: var(--rb-on-cta); opacity: .75; }
+.rb-customer .dm-wallet-points {
+  background: transparent; color: var(--rb-on-cta);
+  border: 1px solid var(--rb-on-cta);
+}
+.rb-customer .dm-wallet-actions { border-top: 1px solid var(--rb-on-cta); }
+.rb-customer .dm-wallet-action { color: var(--rb-on-cta); min-height: 44px; }
+.rb-customer .dm-wallet-action-icon {
+  background: transparent; color: var(--rb-on-cta);
+  border: 1.5px solid var(--rb-on-cta);
+}
+.rb-customer .dm-wallet-action:active .dm-wallet-action-icon { background: var(--rb-on-cta); color: var(--rb-cta); }
+/* Chip nominal/metode: aktif hitam/putih, muat 360px. */
+.rb-customer .dm-page .ui-chip {
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+  min-height: 44px;
+}
+.rb-customer .dm-amount-grid .ui-chip--on, .rb-customer .dm-chips .ui-chip--on {
+  background: var(--rb-cta); color: var(--rb-on-cta);
+  border-color: var(--rb-cta); box-shadow: none;
+}
+.rb-customer .dm-amount-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.rb-customer .dm-chip-btn {
+  min-width: 0; padding-left: .25rem; padding-right: .25rem;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+@media (max-width: 380px) {
+  .rb-customer .dm-chip-btn { font-size: .78rem; }
+  .rb-customer .dm-wallet { padding: 1.1rem 1rem 1rem; }
+  .rb-customer .dm-wallet-balance { font-size: 1.65rem; overflow-wrap: anywhere; }
+}
+/* Kolom isian + CTA 54px radius 14 hitam/putih. */
+.rb-customer .dm-page .ui-field {
+  background: var(--surface); color: var(--ink);
+  border: 1.5px solid var(--line); border-radius: 14px; min-height: 54px;
+}
+.rb-customer .dm-page .ui-field::placeholder { color: var(--faint); }
+.rb-customer .dm-page .ui-cta {
+  background: var(--rb-cta); color: var(--rb-on-cta);
+  border-radius: 14px; min-height: 54px; box-shadow: none;
+}
+.rb-customer .dm-page .ui-cta:hover { filter: none; opacity: .88; }
+.rb-customer .dm-page .ui-cta:disabled { opacity: .45; }
+.rb-customer .dm-page .ui-cta-sub { color: var(--rb-on-cta); opacity: .75; }
+.rb-customer .dm-page .ui-cta-arrow {
+  background: transparent; color: var(--rb-on-cta);
+  border: 1.5px solid var(--rb-on-cta);
+}
+/* Nominal mutasi: tanda +/- yang membedakan, bukan warna. */
+.rb-customer .dm-amt-pos { color: var(--ink); font-weight: 800; }
+.rb-customer .dm-amt-neg { color: var(--muted); }
+/* Chip status penarikan monokrom (teks yang membedakan). */
+.rb-customer .dm-status--pending { background: var(--chip); color: var(--muted); border: 1px solid var(--line); }
+.rb-customer .dm-status--paid { background: var(--rb-cta); color: var(--rb-on-cta); }
+.rb-customer .dm-status--rejected { background: var(--surface); color: var(--ink); border: 1px dashed var(--ink); }
+.rb-customer .dm-sim-badge { background: var(--chip); color: var(--ink); }
+.rb-customer .dm-warn { color: var(--ink); font-weight: 600; }
+.rb-customer .dm-page .auth-msg-error, .rb-customer .dm-page .auth-msg-info {
+  background: var(--chip); color: var(--ink); border: 1px solid var(--line);
+}
+.rb-customer .dm-page :is(.ui-chip, .ui-cta, .dm-wallet-action):focus-visible {
+  outline: 2px solid var(--ink); outline-offset: 2px;
+}
+html[data-theme="dark"] .rb-customer .dm-amt-pos { color: var(--ink); }
+html[data-theme="dark"] .rb-customer .dm-amt-neg { color: var(--muted); }
+html[data-theme="dark"] .rb-customer .dm-status--pending { background: var(--chip); color: var(--muted); }
+html[data-theme="dark"] .rb-customer .dm-status--paid { background: var(--rb-cta); color: var(--rb-on-cta); }
+html[data-theme="dark"] .rb-customer .dm-status--rejected { background: var(--surface); color: var(--ink); }
+html[data-theme="dark"] .rb-customer .dm-sim-badge { background: var(--chip); color: var(--ink); }

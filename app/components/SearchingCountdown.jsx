@@ -14,7 +14,8 @@ const CYCLE_SECONDS = 30;
 
 // Tampilan sheet pola referensi (Kelompok F, 11 Des 2026): handle,
 // judul bold, teks jujur pencarian, ringkasan order sebagai baris
-// daftar (.ui-list) dan tombol Batalkan pill outline merah —
+// daftar (.ui-list) dan tombol Batalkan monokrom (override
+// .rb-customer di ui-trip.css) —
 // keduanya OPSIONAL lewat prop supaya pemanggil lama tidak berubah:
 //   summary = [{ label, value }]  (mis. jemput/tujuan/total asli)
 //   onCancel + cancelLabel + cancelling

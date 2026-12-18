@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { apiFetch, CHAT_POLL_MS, formatDateTime, customerHeaders, driverHeaders } from "../lib/tinulung-api";
+import { apiFetch, CHAT_POLL_MS, formatDateTime, customerHeaders, driverHeaders, statusLabel, merchantStageLabel } from "../lib/tinulung-api";
 import { useTinulungRealtime } from "../lib/tinulung-realtime-client";
 import { useLanguage } from "./LanguageProvider";
 import { moderateChatMessage, moderateChatFileName } from "../lib/tinulung-chat-moderation";
@@ -78,7 +78,42 @@ function formatBytes(n) {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export default function OrderChat({ orderId, role = "customer" }) {
+// Label status header chat per layanan (cerminan Aktivitas):
+// layanan antar memakai "kurir", T-Food tahap merchant memakai
+// label warung — order selesai tidak pernah berbunyi driver
+// masih meluncur. Null bila pemanggil tidak memberi status
+// (mis. portal driver) sehingga header lama tidak berubah.
+const DELIVERY_SERVICES = ["T-Delivere", "T-Food", "T-Mart", "T-Shop"];
+const DELIVERY_STATUS_LABEL = {
+  SEARCHING: { id: "Mencari kurir", en: "Finding a courier" },
+  ASSIGNED: { id: "Kurir ditemukan", en: "Courier found" },
+  ARRIVED: { id: "Kurir sudah tiba", en: "Courier has arrived" },
+  IN_TRIP: { id: "Dalam pengantaran", en: "On its way to you" },
+  COMPLETED: { id: "Selesai", en: "Completed" },
+};
+function chatStatusLabel({ orderStatus, serviceType, merchantStatus, merchantPrepMinutes }, lang) {
+  if (!orderStatus) return null;
+  const status = String(orderStatus).toUpperCase();
+  if (
+    merchantStatus &&
+    (status === "SEARCHING" || status === "SCHEDULED") &&
+    ["PENDING", "ACCEPTED", "PREPARING", "READY"].includes(String(merchantStatus).toUpperCase())
+  ) {
+    if (String(merchantStatus).toUpperCase() === "READY") {
+      return lang === "en" ? "Ready — finding a courier" : "Siap — mencari kurir";
+    }
+    return merchantStageLabel(
+      { merchant_status: merchantStatus, merchant_prep_minutes: merchantPrepMinutes },
+      lang,
+    );
+  }
+  if (DELIVERY_SERVICES.includes(serviceType) && DELIVERY_STATUS_LABEL[status]) {
+    return DELIVERY_STATUS_LABEL[status][lang === "en" ? "en" : "id"];
+  }
+  return statusLabel(status, lang);
+}
+
+export default function OrderChat({ orderId, role = "customer", orderStatus = null, serviceType = null, merchantStatus = null, merchantPrepMinutes = null }) {
   const { lang, t } = useLanguage();
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -89,6 +124,10 @@ export default function OrderChat({ orderId, role = "customer" }) {
   const sendingRef = useRef(false); // kunci sinkron anti klik-ganda
   const [error, setError] = useState("");
   const [chatClosed, setChatClosed] = useState(false);
+  // Status order untuk header: dari prop pemanggil (satu sumber
+  // dengan daftar Aktivitas, ikut polling-nya) + event realtime.
+  const [liveStatus, setLiveStatus] = useState(orderStatus);
+  useEffect(() => { if (orderStatus) setLiveStatus(orderStatus); }, [orderStatus]);
   // Retensi 24 jam: chat_delete_at (banner sisa waktu) + chat_deleted
   // (sudah terhapus permanen) dari GET /orders/[id]/chat.
   const [chatDeleteAt, setChatDeleteAt] = useState(null);
@@ -161,6 +200,7 @@ export default function OrderChat({ orderId, role = "customer" }) {
       setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
     },
     onOrderStatus: (s) => {
+      if (s?.status) setLiveStatus(s.status);
       if (s?.status === "COMPLETED" || s?.status === "CANCELLED") setChatClosed(true);
     },
   });
@@ -182,6 +222,12 @@ export default function OrderChat({ orderId, role = "customer" }) {
         setChatDeleted(Boolean(r.data?.chat_deleted));
         if (r.data?.chat_deleted) setChatClosed(true);
         setApiDown(false);
+        // GET chat menandai pesan lawan sebagai sudah dibaca di
+        // server — beri tahu menu bawah supaya lencana Chat hilang
+        // tanpa menunggu polling berikutnya.
+        if (role === "customer") {
+          try { window.dispatchEvent(new Event("tinulung-chat-read")); } catch { /* abaikan */ }
+        }
       } else {
         setApiDown(true);
       }
@@ -366,9 +412,14 @@ export default function OrderChat({ orderId, role = "customer" }) {
       )}
     <div className={`chat-box ui-card act-chat${role === "driver" ? " drv2-chat" : ""}`}>
       <h3 className="ui-section-title">{t("dash.orderchat.title")}</h3>
+      {chatStatusLabel({ orderStatus: liveStatus, serviceType, merchantStatus, merchantPrepMinutes }, lang) && (
+        <p className="ui-meta">
+          {chatStatusLabel({ orderStatus: liveStatus, serviceType, merchantStatus, merchantPrepMinutes }, lang)}
+        </p>
+      )}
       {!loading && !apiDown && !chatDeleted && (
         <p className="ui-meta">
-          {chatClosed
+          {chatClosed || liveStatus === "COMPLETED" || liveStatus === "CANCELLED"
             ? t("dash.orderchat.historyLabel")
             : connected
               ? t("dash.orderchat.live")

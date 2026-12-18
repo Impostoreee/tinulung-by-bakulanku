@@ -13,8 +13,8 @@ import { useLanguage } from "./LanguageProvider";
 import ServiceIcon from "./ServiceIcon";
 import { tfoodPagesDict } from "../lib/i18n/tfood-pages";
 
-// Halaman T-Food Paket C: Promo, Riwayat, Koleksi (pola GoFood,
-// biru Tinulung #274BA7 -> #1B9BFF, judul rata kiri + chip kembali,
+// Halaman T-Food Paket C: Promo, Riwayat, Koleksi (rebuild
+// monokrom hitam/abu/putih, judul rata kiri + chip kembali,
 // TANPA menu bawah — itu milik koordinator). CSS: app/ui-tfood-pages.css
 // (prefix tfp-, di-import tiap page.jsx; koordinator boleh memindahkannya
 // ke layout.jsx).
@@ -132,7 +132,7 @@ export function TFoodPromo() {
     <div className="tfp-page">
       <TFoodHead title={tt("tfoodpages.promo.title")} tt={tt} />
 
-      {/* Banner gradasi biru Tinulung. */}
+      {/* Banner promo polos monokrom. */}
       <section className="tfp-banner">
         <span className="tfp-banner-icon" aria-hidden="true">
           <ServiceIcon name="percent" size={30} />

@@ -1,8 +1,7 @@
 "use client";
-// Beranda T-Delivere (Paket A, 11 Des 2026) — tampilan mengikuti
-// pratinjau artifact pratinjau-t-delivere: banner carousel + dots
-// di gradasi biru Tinulung #274BA7 -> #1B9BFF dengan tombol
-// kembali bundar, kartu ambil/tujuan tumpang tindih + tombol
+// Beranda T-Delivere (Paket A, 11 Des 2026; rebuild monokrom
+// 18 Des 2026) — banner carousel polos + dots dengan tombol
+// kembali bundar chip abu, kartu ambil/kirim 62px + tombol
 // tukar, alamat terakhir + favorit, bar "Minta lokasi dari
 // temanmu" (label Baru), kartu voucher, lalu "T-Delivere siap
 // bantuin kamu" + kartu gulir horizontal. TANPA menu bawah,
@@ -76,30 +75,6 @@ function normalizePlaces(places) {
   return (Array.isArray(places) ? places : []).map(normalizePlace).filter(Boolean);
 }
 
-// Ilustrasi banner: paket + motor, SVG garis putih di atas gradasi
-// biru (bukan emoji, bukan aset merek lain).
-function BannerArt() {
-  return (
-    <svg
-      className="tdv-banner-art"
-      viewBox="0 0 120 84"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="3"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path d="M14 30h34M8 42h28M18 54h22" strokeOpacity=".55" />
-      <path d="M62 18l20-9 20 9v22l-20 9-20-9Z" />
-      <path d="M62 18l20 9 20-9M82 27v22" />
-      <circle cx="52" cy="68" r="9" />
-      <circle cx="102" cy="68" r="9" />
-      <path d="M61 68h32M74 68l8-19h9M66 49h13" />
-    </svg>
-  );
-}
 
 // Banner carousel voucher asli + dots. Tanpa voucher, satu banner
 // judul T-Delivere saja (tanpa klaim promo).
@@ -146,7 +121,6 @@ function BannerCarousel({ lang, vouchers, onBack, tt }) {
                   <h1 className="tdv-banner-title">{tt("tdelivere.title")}</h1>
                   <p className="tdv-banner-sub">{tt("tdelivere.tagline")}</p>
                 </div>
-                <BannerArt />
               </div>
             );
           }
@@ -177,7 +151,6 @@ function BannerCarousel({ lang, vouchers, onBack, tt }) {
                   {validity ? ` · ${validity}` : ""}
                 </p>
               </div>
-              <BannerArt />
             </div>
           );
         })}

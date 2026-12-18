@@ -333,6 +333,15 @@ export default function DashboardPromo() {
                 <li key={i}>{term}</li>
               ))}
             </ol>
+            {/* Penjelasan kelayakan: voucher tidak berlaku untuk
+                layanan filter yang sedang dipilih — jangan diam. */}
+            {serviceFilter !== "Semua" && !detail.services.includes(serviceFilter) && (
+              <p className="prx-detail-meta" role="note">
+                {lang === "en"
+                  ? `Not valid for ${serviceFilter} — valid for ${pv(detail, "serviceLabel")}.`
+                  : `Tidak berlaku untuk ${serviceFilter} — berlaku untuk ${pv(detail, "serviceLabel")}.`}
+              </p>
+            )}
             <Link className="ui-cta" href={pakaiHref(detail)} onClick={() => setDetailId(null)}>
               <span className="ui-cta-main">
                 <span className="ui-cta-label">{t("dash.promo.use")}</span>

@@ -2,10 +2,12 @@
 // Kartu warung T-Food + chip saring + daftar (Paket A,
 // 11 Des 2026). Data kartu = hasil enrichMerchant()
 // (app/lib/tfood-client.js) dari GET /food/merchants asli:
-// foto asli (placeholder gradasi + inisial bila tidak ada/gagal
-// muat), rating asli hanya bila rating_count > 0, rentang harga
-// menu asli, kategori menu asli, promo warung asli, ongkir +
-// menit + jarak estimasi garis lurus hanya bila koordinat ada,
+// foto asli (placeholder abu polos + ikon garis bila tidak ada/
+// gagal muat), rating asli hanya bila rating_count > 0, rentang
+// harga menu asli, kategori menu asli, promo warung asli, ongkir
+// estimasi + jarak garis lurus hanya bila koordinat ada (tanpa
+// menit tiba: tidak ada data persiapan warung asli, jadi tidak
+// dikarang),
 // "Tutup dalam X mnt" dari jam operasional asli. Kartu menaut ke
 // /t-food/[id] (halaman warung Paket B).
 import { useState } from "react";
@@ -13,11 +15,6 @@ import Link from "next/link";
 import ServiceIcon from "./ServiceIcon";
 import { useTfoodT } from "./TFoodShared";
 import { formatRupiah, matchedMenu } from "../lib/tfood-client";
-
-function initialOf(name) {
-  const clean = String(name || "").trim();
-  return clean ? clean.charAt(0).toUpperCase() : "T";
-}
 
 function MerchantPhoto({ merchant, className }) {
   const { tt } = useTfoodT();
@@ -38,8 +35,7 @@ function MerchantPhoto({ merchant, className }) {
         />
       ) : (
         <span className="tf-photo-placeholder" aria-hidden="true">
-          <span className="tf-photo-initial">{initialOf(merchant.nama)}</span>
-          <ServiceIcon name="food" size={22} />
+          <ServiceIcon name="food" size={30} />
         </span>
       )}
       {merchant.closingIn != null && (
@@ -106,12 +102,6 @@ function MerchantMeta({ merchant, query }) {
             ? tt("tfood.ongkirEstimate", { price: formatRupiah(merchant.ongkir) })
             : tt("tfood.ongkirLater")}
         </span>
-        {merchant.etaMinutes != null && (
-          <span className="tf-card-eta">
-            <ServiceIcon name="clock" size={14} />
-            {tt("tfood.eta", { n: merchant.etaMinutes })}
-          </span>
-        )}
         {merchant.distanceKm != null && (
           <span className="tf-card-distance">
             {tt("tfood.distance", { km: formatKm(merchant.distanceKm, lang) })}

@@ -130,6 +130,7 @@ export default function OrderMapPanel({
         onlineDrivers={onlineDrivers}
         accuracyCircle={accuracyCircle}
         focusPoint={focusPoint}
+        mono
       />
       {(showTools || darkOnly) && (
         <div className={`map-tools${locate ? " map-tools--stack" : ""}`}>
@@ -148,7 +149,7 @@ export default function OrderMapPanel({
           </button>
           {/* Tombol akuratkan lokasi (Andrea 11 Des 19:09 WIB): ikon
               target yang sama dengan tombol lokasi layar trip,
-              lingkaran putih 44px biru Tinulung di bawah tombol
+              lingkaran 44px monokrom di bawah tombol
               bulan. Diketuk -> GPS akurasi tinggi memperbarui titik
               jemput (logika di QuickOrder). Saat memuat ikon
               berdenyut dan tombol nonaktif. */}

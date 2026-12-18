@@ -1,11 +1,11 @@
 /* Detail pengiriman T-Delivere (Paket B, 11 Des 2026).
-   Semua kelas prefix tdvd-. Identitas biru Tinulung gradasi
-   #274BA7 -> #1B9BFF (--grad1/--grad2 tetap di kedua tema),
+   Semua kelas prefix tdvd-. Rebuild monokrom hitam/abu/putih
+   (token app/rebuild.css, terang+malam),
    permukaan/teks lewat variabel tema yang ada
    (--card/--ink/--muted/--bg/--surface-muted/--line + --ui-*
    ui-reference.css) supaya tema terang+malam jalan. Mobile saja:
    kolom maks 560px di tengah, TANPA menu bawah (bar bawah adalah
-   kartu layanan + Lanjut). Header biru TIPIS 68px. Target sentuh
+   kartu layanan + Lanjut). Header polos tipis 68px. Target sentuh
    >= 44px. Font SF Pro sistem diwarisi dari globals.css.
    IMPORT: koordinator menambahkan file ini di app/layout.jsx. */
 
@@ -20,12 +20,12 @@
 }
 .tdvd-page button { font: inherit; }
 .tdvd-page :focus-visible {
-  outline: 3px solid rgba(27, 155, 255, .55);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 .tdvd-chevron { flex: none; color: var(--muted); }
 
-/* ---------- Header biru tipis 68px ---------- */
+/* ---------- Header polos tipis 68px ---------- */
 .tdvd-header {
   position: sticky;
   top: 0;
@@ -35,21 +35,21 @@
   gap: .5rem;
   min-height: calc(68px + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) 1rem 0 .5rem;
-  background: linear-gradient(135deg, var(--grad1), var(--grad2));
-  color: #fff;
-  box-shadow: 0 4px 18px rgba(39, 75, 167, .28);
+  background: var(--rb-cta, #111111);
+  color: var(--rb-on-cta, #ffffff);
+  box-shadow: none;
 }
 .tdvd-back {
   width: 44px; height: 44px; flex: none;
   display: inline-flex; align-items: center; justify-content: center;
   border: 0; border-radius: 50%;
-  background: rgba(255, 255, 255, .16); color: #fff; cursor: pointer;
+  background: rgba(255, 255, 255, .16); color: var(--rb-on-cta, #ffffff); cursor: pointer;
 }
 .tdvd-title {
   margin: 0;
   font-size: 1.125rem; font-weight: 800;
   letter-spacing: -0.01em; line-height: 1.25;
-  color: #fff; text-align: left;
+  color: var(--rb-on-cta, #ffffff); text-align: left;
 }
 
 .tdvd-main {
@@ -61,7 +61,7 @@
 .tdvd-card {
   background: var(--card);
   border-radius: 18px;
-  box-shadow: var(--ui-shadow, 0 4px 16px rgba(15, 30, 61, .07));
+  box-shadow: none;
   padding: 1rem;
   color: var(--ink);
 }
@@ -78,14 +78,14 @@
   font-size: .625rem; font-weight: 800; letter-spacing: .02em;
   line-height: 1.3; white-space: nowrap;
 }
-.tdvd-badge--new { background: var(--ui-selected, #eaf4ff); color: var(--blue1); }
-.tdvd-badge--free { background: rgba(22, 163, 74, .14); color: var(--green, #16a34a); }
-.tdvd-badge--sameday { background: rgba(27, 155, 255, .16); color: var(--blue1); }
+.tdvd-badge--new { background: var(--chip, #f2f2f2); color: var(--ink); }
+.tdvd-badge--free { background: var(--chip, #f2f2f2); color: var(--ink); }
+.tdvd-badge--sameday { background: color-mix(in srgb, var(--ink) 16%, transparent); color: var(--ink); }
 .tdvd-badge--best {
-  background: linear-gradient(135deg, var(--grad1), var(--grad2));
-  color: #fff;
+  background: var(--rb-cta, #111111);
+  color: var(--rb-on-cta, #ffffff);
 }
-html[data-theme="dark"] .tdvd-badge--free { background: rgba(74, 222, 128, .16); color: #4ade80; }
+html[data-theme="dark"] .tdvd-badge--free { background: var(--chip, #f2f2f2); color: var(--ink); }
 
 /* ---------- Kartu pengirim / penerima ---------- */
 .tdvd-route-cards { display: flex; flex-direction: column; gap: .65rem; }
@@ -96,7 +96,7 @@ html[data-theme="dark"] .tdvd-badge--free { background: rgba(74, 222, 128, .16);
   padding: .9rem 1rem;
   background: var(--card); color: var(--ink);
   border: 0; border-radius: 18px;
-  box-shadow: var(--ui-shadow, 0 4px 16px rgba(15, 30, 61, .07));
+  box-shadow: none;
   text-align: left; cursor: pointer;
 }
 .tdvd-address-card--dest { flex-direction: column; align-items: stretch; gap: 0; cursor: default; padding: 0; overflow: hidden; }
@@ -113,9 +113,9 @@ html[data-theme="dark"] .tdvd-badge--free { background: rgba(74, 222, 128, .16);
 }
 .tdvd-address-icon--pickup { background: var(--surface-muted); color: var(--ink); }
 .tdvd-address-icon--dest {
-  background: linear-gradient(135deg, var(--grad1), var(--grad2));
-  color: #fff;
-  box-shadow: 0 6px 14px rgba(39, 75, 167, .3);
+  background: var(--rb-cta, #111111);
+  color: var(--rb-on-cta, #ffffff);
+  box-shadow: none;
 }
 .tdvd-address-main {
   flex: 1; min-width: 0;
@@ -131,7 +131,7 @@ html[data-theme="dark"] .tdvd-badge--free { background: rgba(74, 222, 128, .16);
 }
 .tdvd-phone-chip {
   padding: .18rem .55rem; border-radius: 999px;
-  background: var(--ui-selected, #eaf4ff); color: var(--blue1);
+  background: var(--chip, #f2f2f2); color: var(--ink);
   font-size: .6875rem; font-weight: 700; line-height: 1.3; white-space: nowrap;
 }
 .tdvd-address-text { font-size: .875rem; line-height: 1.45; color: var(--muted); }
@@ -145,9 +145,9 @@ html[data-theme="dark"] .tdvd-badge--free { background: rgba(74, 222, 128, .16);
   z-index: 2;
   width: 44px; height: 44px; border-radius: 50%;
   display: inline-flex; align-items: center; justify-content: center;
-  border: 1.5px solid var(--ui-hairline, #e5e9f2);
-  background: var(--card); color: var(--blue1); cursor: pointer;
-  box-shadow: var(--ui-shadow-float, 0 8px 24px rgba(15, 30, 61, .14));
+  border: 1.5px solid var(--line);
+  background: var(--card); color: var(--ink); cursor: pointer;
+  box-shadow: none;
 }
 .tdvd-swap:active { transform: translateY(-50%) scale(.94); }
 
@@ -155,8 +155,8 @@ html[data-theme="dark"] .tdvd-badge--free { background: rgba(74, 222, 128, .16);
   display: flex; align-items: center; gap: .65rem;
   width: 100%; min-height: 52px;
   padding: .6rem 1rem;
-  border: 0; border-top: 1px solid var(--ui-hairline, #e5e9f2);
-  background: none; color: var(--blue1);
+  border: 0; border-top: 1px solid var(--line);
+  background: none; color: var(--ink);
   text-align: left; cursor: pointer;
 }
 .tdvd-recipient-detail-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .05rem; }
@@ -170,8 +170,8 @@ html[data-theme="dark"] .tdvd-badge--free { background: rgba(74, 222, 128, .16);
   flex: none;
   display: inline-flex; align-items: center; gap: .35rem;
   min-height: 44px; padding: .55rem .95rem;
-  border: 1.5px solid rgba(39, 75, 167, .35); border-radius: 999px;
-  background: var(--ui-selected, #eaf4ff); color: var(--blue1);
+  border: 1.5px solid color-mix(in srgb, var(--ink) 35%, transparent); border-radius: 999px;
+  background: var(--chip, #f2f2f2); color: var(--ink);
   font-size: .8125rem; font-weight: 700; cursor: pointer; white-space: nowrap;
 }
 .tdvd-add-stop:disabled { opacity: .55; cursor: not-allowed; }
@@ -180,7 +180,7 @@ html[data-theme="dark"] .tdvd-badge--free { background: rgba(74, 222, 128, .16);
 .tdvd-stop-icon {
   width: 32px; height: 32px; flex: none; border-radius: 50%;
   display: inline-flex; align-items: center; justify-content: center;
-  background: var(--ui-selected, #eaf4ff); color: var(--blue1);
+  background: var(--chip, #f2f2f2); color: var(--ink);
 }
 .tdvd-stop-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .05rem; }
 .tdvd-stop-main small {
@@ -198,7 +198,7 @@ html[data-theme="dark"] .tdvd-badge--free { background: rgba(74, 222, 128, .16);
 .tdvd-row-icon {
   width: 46px; height: 46px; flex: none; border-radius: 14px;
   display: inline-flex; align-items: center; justify-content: center;
-  background: var(--ui-selected, #eaf4ff); color: var(--blue1);
+  background: var(--chip, #f2f2f2); color: var(--ink);
 }
 .tdvd-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .12rem; }
 .tdvd-row-main strong { font-size: .9375rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1.3; }
@@ -207,11 +207,11 @@ html[data-theme="dark"] .tdvd-badge--free { background: rgba(74, 222, 128, .16);
   flex: none; min-height: 44px;
   display: inline-flex; align-items: center;
   padding: .5rem 1rem; border-radius: 999px;
-  background: linear-gradient(135deg, var(--grad1), var(--grad2));
-  color: #fff; font-size: .8125rem; font-weight: 700;
-  box-shadow: 0 6px 14px rgba(39, 75, 167, .28);
+  background: var(--rb-cta, #111111);
+  color: var(--rb-on-cta, #ffffff); font-size: .8125rem; font-weight: 700;
+  box-shadow: none;
 }
-.tdvd-row-value { flex: none; font-size: .875rem; font-weight: 800; color: var(--blue1); white-space: nowrap; }
+.tdvd-row-value { flex: none; font-size: .875rem; font-weight: 800; color: var(--ink); white-space: nowrap; }
 
 .tdvd-code-card { display: flex; align-items: center; gap: .8rem; }
 .tdvd-code-hit {
@@ -222,7 +222,7 @@ html[data-theme="dark"] .tdvd-badge--free { background: rgba(74, 222, 128, .16);
   text-align: left; cursor: pointer;
 }
 .tdvd-code-title-row { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; }
-.tdvd-code-state { font-weight: 700; color: var(--blue1) !important; }
+.tdvd-code-state { font-weight: 700; color: var(--ink) !important; }
 .tdvd-switch {
   flex: none;
   width: 56px; min-height: 44px;
@@ -235,10 +235,10 @@ html[data-theme="dark"] .tdvd-badge--free { background: rgba(74, 222, 128, .16);
 .tdvd-switch-knob {
   width: 26px; height: 26px; border-radius: 50%;
   background: var(--card);
-  box-shadow: 0 2px 6px rgba(15, 30, 61, .25);
+  box-shadow: none;
   transition: transform .2s ease;
 }
-.tdvd-switch--on { background: linear-gradient(135deg, var(--grad1), var(--grad2)); }
+.tdvd-switch--on { background: var(--rb-cta, #111111); }
 .tdvd-switch--on .tdvd-switch-knob { transform: translateX(22px); background: #fff; }
 
 /* ---------- Kartu peta rute ---------- */
@@ -246,7 +246,7 @@ html[data-theme="dark"] .tdvd-badge--free { background: rgba(74, 222, 128, .16);
 .tdvd-map-wrap {
   margin-top: .75rem;
   border-radius: 14px; overflow: hidden;
-  border: 1px solid var(--ui-hairline, #e5e9f2);
+  border: 1px solid var(--line);
 }
 .tdvd-map-empty {
   margin: .75rem 0 0; padding: 1rem;
@@ -258,10 +258,10 @@ html[data-theme="dark"] .tdvd-badge--free { background: rgba(74, 222, 128, .16);
   margin: .8rem 0 0;
   font-size: .9375rem; font-weight: 800; letter-spacing: -0.01em; color: var(--ink);
 }
-.tdvd-distance svg { color: var(--blue1); flex: none; }
+.tdvd-distance svg { color: var(--ink); flex: none; }
 .tdvd-distance-duration {
   padding: .2rem .6rem; border-radius: 999px;
-  background: var(--ui-selected, #eaf4ff); color: var(--blue1);
+  background: var(--chip, #f2f2f2); color: var(--ink);
   font-size: .75rem; font-weight: 700;
 }
 .tdvd-route-state {
@@ -275,9 +275,9 @@ html[data-theme="dark"] .tdvd-badge--free { background: rgba(74, 222, 128, .16);
 .tdvd-retry {
   min-height: 44px; padding: .55rem 1.1rem;
   border: 0; border-radius: 999px;
-  background: linear-gradient(135deg, var(--grad1), var(--grad2));
-  color: #fff; font-size: .875rem; font-weight: 700; cursor: pointer;
-  box-shadow: 0 6px 14px rgba(39, 75, 167, .28);
+  background: var(--rb-cta, #111111);
+  color: var(--rb-on-cta, #ffffff); font-size: .875rem; font-weight: 700; cursor: pointer;
+  box-shadow: none;
 }
 
 /* ---------- Bar bawah layanan + Lanjut ---------- */
@@ -288,8 +288,8 @@ html[data-theme="dark"] .tdvd-badge--free { background: rgba(74, 222, 128, .16);
   width: min(560px, 100%);
   z-index: 40;
   background: var(--card);
-  border-top: 1px solid var(--ui-hairline, #e5e9f2);
-  box-shadow: 0 -8px 28px rgba(15, 30, 61, .14);
+  border-top: 1px solid var(--line);
+  box-shadow: none;
   padding: .75rem 1rem calc(.75rem + env(safe-area-inset-bottom));
 }
 html[data-theme="dark"] .tdvd-bottombar { box-shadow: 0 -8px 28px rgba(0, 0, 0, .5); }
@@ -298,14 +298,14 @@ html[data-theme="dark"] .tdvd-bottombar { box-shadow: 0 -8px 28px rgba(0, 0, 0, 
   display: flex; align-items: center; gap: .75rem;
   width: 100%; min-height: 56px;
   padding: .55rem .8rem;
-  border: 1.5px solid rgba(39, 75, 167, .3); border-radius: 16px;
-  background: var(--ui-selected, #eaf4ff); color: var(--ink);
+  border: 1.5px solid color-mix(in srgb, var(--ink) 30%, transparent); border-radius: 16px;
+  background: var(--chip, #f2f2f2); color: var(--ink);
   text-align: left; cursor: pointer;
 }
 .tdvd-selected-icon {
   width: 46px; height: 46px; flex: none; border-radius: 14px;
   display: inline-flex; align-items: center; justify-content: center;
-  background: var(--card); color: var(--blue1);
+  background: var(--card); color: var(--ink);
 }
 .tdvd-selected-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .05rem; }
 .tdvd-selected-main small {
@@ -322,17 +322,17 @@ html[data-theme="dark"] .tdvd-bottombar { box-shadow: 0 -8px 28px rgba(0, 0, 0, 
   display: inline-flex; align-items: center;
   min-height: 44px; padding: .5rem .9rem;
   border-radius: 999px;
-  background: linear-gradient(135deg, var(--grad1), var(--grad2));
-  color: #fff; font-size: .8125rem; font-weight: 700; white-space: nowrap;
-  box-shadow: 0 6px 14px rgba(39, 75, 167, .3);
+  background: var(--rb-cta, #111111);
+  color: var(--rb-on-cta, #ffffff); font-size: .8125rem; font-weight: 700; white-space: nowrap;
+  box-shadow: none;
 }
 .tdvd-continue {
   width: 100%; min-height: 52px;
   border: 0; border-radius: 999px;
-  background: linear-gradient(135deg, var(--grad1), var(--grad2));
-  color: #fff; font-size: 1rem; font-weight: 800; letter-spacing: -0.01em;
+  background: var(--rb-cta, #111111);
+  color: var(--rb-on-cta, #ffffff); font-size: 1rem; font-weight: 800; letter-spacing: -0.01em;
   cursor: pointer;
-  box-shadow: 0 8px 20px rgba(39, 75, 167, .32);
+  box-shadow: none;
 }
 .tdvd-continue:disabled {
   background: var(--surface-muted); color: var(--muted);
@@ -340,8 +340,8 @@ html[data-theme="dark"] .tdvd-bottombar { box-shadow: 0 -8px 28px rgba(0, 0, 0, 
 }
 .tdvd-secondary-btn {
   width: 100%; min-height: 52px;
-  border: 1.5px solid var(--ui-hairline, #e5e9f2); border-radius: 999px;
-  background: var(--card); color: var(--blue1);
+  border: 1.5px solid var(--line); border-radius: 999px;
+  background: var(--card); color: var(--ink);
   font-size: .9375rem; font-weight: 700; cursor: pointer;
 }
 
@@ -349,7 +349,7 @@ html[data-theme="dark"] .tdvd-bottombar { box-shadow: 0 -8px 28px rgba(0, 0, 0, 
 .tdvd-skeleton {
   display: inline-block;
   border-radius: 8px;
-  background: linear-gradient(100deg, var(--surface-muted) 40%, var(--ui-selected, #eaf4ff) 50%, var(--surface-muted) 60%);
+  background: linear-gradient(100deg, var(--surface-muted) 40%, var(--chip, #f2f2f2) 50%, var(--surface-muted) 60%);
   background-size: 200% 100%;
   animation: tdvd-skeleton 1.4s ease-in-out infinite;
 }
@@ -362,7 +362,7 @@ html[data-theme="dark"] .tdvd-bottombar { box-shadow: 0 -8px 28px rgba(0, 0, 0, 
 /* ---------- Sheet bersama ---------- */
 .tdvd-sheet-backdrop {
   position: fixed; inset: 0; z-index: 80;
-  background: rgba(8, 18, 38, .55);
+  background: rgba(0, 0, 0, .45);
   display: flex; align-items: flex-end; justify-content: center;
   animation: tdvd-fade .18s ease;
 }
@@ -372,7 +372,7 @@ html[data-theme="dark"] .tdvd-bottombar { box-shadow: 0 -8px 28px rgba(0, 0, 0, 
   display: flex; flex-direction: column;
   background: var(--card); color: var(--ink);
   border-radius: 24px 24px 0 0;
-  box-shadow: var(--ui-shadow-float, 0 8px 24px rgba(15, 30, 61, .14));
+  box-shadow: none;
   animation: tdvd-slide-up .22s ease;
 }
 @keyframes tdvd-slide-up {
@@ -432,7 +432,7 @@ html[data-theme="dark"] .tdvd-bottombar { box-shadow: 0 -8px 28px rgba(0, 0, 0, 
   flex: none;
   display: flex; flex-direction: column; gap: .65rem;
   padding: .75rem 1rem calc(.9rem + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--ui-hairline, #e5e9f2);
+  border-top: 1px solid var(--line);
   background: var(--card);
 }
 
@@ -442,10 +442,10 @@ html[data-theme="dark"] .tdvd-bottombar { box-shadow: 0 -8px 28px rgba(0, 0, 0, 
   display: flex; align-items: center; gap: .75rem; flex-wrap: wrap;
   margin: 0 1rem .7rem; padding: .8rem .95rem;
   border-radius: 14px;
-  background: rgba(185, 28, 28, .08);
+  background: var(--chip, #f2f2f2);
 }
 .tdvd-quotes-error p { flex: 1; min-width: 180px; margin: 0; font-size: .875rem; line-height: 1.45; color: var(--ink); }
-html[data-theme="dark"] .tdvd-quotes-error { background: rgba(248, 113, 113, .12); }
+html[data-theme="dark"] .tdvd-quotes-error { background: var(--chip, #f2f2f2); }
 .tdvd-service-list {
   flex: 1; min-height: 0;
   overflow-y: auto;
@@ -460,24 +460,24 @@ html[data-theme="dark"] .tdvd-quotes-error { background: rgba(248, 113, 113, .12
   display: flex; align-items: center; gap: .8rem;
   width: 100%; min-height: 72px;
   padding: .8rem .95rem;
-  border: 1.5px solid var(--ui-hairline, #e5e9f2); border-radius: 18px;
+  border: 1.5px solid var(--line); border-radius: 18px;
   background: var(--card); color: var(--ink);
   text-align: left; cursor: pointer;
 }
 .tdvd-service-card--selected {
-  border-color: var(--grad2);
-  background: var(--ui-selected, #eaf4ff);
-  box-shadow: 0 0 0 3px rgba(27, 155, 255, .18);
+  border-color: var(--ink);
+  background: var(--chip, #f2f2f2);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 18%, transparent);
 }
 .tdvd-service-card--unavailable { opacity: .62; cursor: not-allowed; }
 .tdvd-service-icon {
   width: 54px; height: 54px; flex: none; border-radius: 16px;
   display: inline-flex; align-items: center; justify-content: center;
-  background: var(--ui-selected, #eaf4ff); color: var(--blue1);
+  background: var(--chip, #f2f2f2); color: var(--ink);
 }
 .tdvd-service-card--selected .tdvd-service-icon {
-  background: linear-gradient(135deg, var(--grad1), var(--grad2));
-  color: #fff;
+  background: var(--rb-cta, #111111);
+  color: var(--rb-on-cta, #ffffff);
 }
 .tdvd-service-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .28rem; }
 .tdvd-service-name-row { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; }
@@ -485,8 +485,8 @@ html[data-theme="dark"] .tdvd-quotes-error { background: rgba(248, 113, 113, .12
 .tdvd-service-check {
   width: 22px; height: 22px; flex: none; border-radius: 50%;
   display: inline-flex; align-items: center; justify-content: center;
-  background: linear-gradient(135deg, var(--grad1), var(--grad2));
-  color: #fff;
+  background: var(--rb-cta, #111111);
+  color: var(--rb-on-cta, #ffffff);
 }
 .tdvd-service-meta {
   display: flex; align-items: center; gap: .55rem; flex-wrap: wrap;
@@ -498,8 +498,8 @@ html[data-theme="dark"] .tdvd-quotes-error { background: rgba(248, 113, 113, .12
   font-size: .6875rem; font-weight: 700; line-height: 1.3;
 }
 .tdvd-service-note { font-size: .75rem; line-height: 1.4; color: var(--muted); }
-.tdvd-service-note--unavailable { color: #b91c1c; font-weight: 600; }
-html[data-theme="dark"] .tdvd-service-note--unavailable { color: #f87171; }
+.tdvd-service-note--unavailable { color: var(--ink); font-weight: 600; }
+html[data-theme="dark"] .tdvd-service-note--unavailable { color: var(--ink); }
 .tdvd-service-price {
   flex: none; align-self: flex-start;
   padding-top: .15rem;
@@ -511,15 +511,15 @@ html[data-theme="dark"] .tdvd-service-note--unavailable { color: #f87171; }
   display: flex; align-items: center; gap: .7rem;
   width: 100%; min-height: 56px;
   padding: .6rem .9rem;
-  border: 1.5px dashed rgba(39, 75, 167, .45); border-radius: 16px;
-  background: var(--ui-selected, #eaf4ff); color: var(--ink);
+  border: 1.5px dashed color-mix(in srgb, var(--ink) 45%, transparent); border-radius: 16px;
+  background: var(--chip, #f2f2f2); color: var(--ink);
   text-align: left; cursor: pointer;
 }
 .tdvd-voucher-bar:disabled { cursor: default; }
 .tdvd-voucher-icon {
   width: 42px; height: 42px; flex: none; border-radius: 13px;
   display: inline-flex; align-items: center; justify-content: center;
-  background: var(--card); color: var(--blue1);
+  background: var(--card); color: var(--ink);
 }
 .tdvd-voucher-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .05rem; }
 .tdvd-voucher-main strong {
@@ -538,23 +538,23 @@ html[data-theme="dark"] .tdvd-service-note--unavailable { color: #f87171; }
   display: flex; align-items: center; gap: .8rem;
   width: 100%; min-height: 68px;
   padding: .8rem .95rem;
-  border: 1.5px solid var(--ui-hairline, #e5e9f2); border-radius: 18px;
+  border: 1.5px solid var(--line); border-radius: 18px;
   background: var(--card); color: var(--ink);
   text-align: left; cursor: pointer;
 }
 .tdvd-tier-card--selected {
-  border-color: var(--grad2);
-  background: var(--ui-selected, #eaf4ff);
-  box-shadow: 0 0 0 3px rgba(27, 155, 255, .18);
+  border-color: var(--ink);
+  background: var(--chip, #f2f2f2);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 18%, transparent);
 }
 .tdvd-tier-icon {
   width: 52px; height: 52px; flex: none; border-radius: 16px;
   display: inline-flex; align-items: center; justify-content: center;
-  background: var(--ui-selected, #eaf4ff); color: var(--blue1);
+  background: var(--chip, #f2f2f2); color: var(--ink);
 }
 .tdvd-tier-card--selected .tdvd-tier-icon {
-  background: linear-gradient(135deg, var(--grad1), var(--grad2));
-  color: #fff;
+  background: var(--rb-cta, #111111);
+  color: var(--rb-on-cta, #ffffff);
 }
 .tdvd-tier-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .12rem; }
 .tdvd-tier-main strong { font-size: .9375rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1.3; }
@@ -562,15 +562,15 @@ html[data-theme="dark"] .tdvd-service-note--unavailable { color: #f87171; }
 .tdvd-range-chips { display: flex; gap: .55rem; flex-wrap: wrap; }
 .tdvd-range-chip {
   min-height: 44px; padding: .55rem 1rem;
-  border: 1.5px solid var(--ui-hairline, #e5e9f2); border-radius: 999px;
+  border: 1.5px solid var(--line); border-radius: 999px;
   background: var(--card); color: var(--ink);
   font-size: .875rem; font-weight: 700; cursor: pointer;
 }
 .tdvd-range-chip--on {
   border-color: transparent;
-  background: linear-gradient(135deg, var(--grad1), var(--grad2));
-  color: #fff;
-  box-shadow: 0 6px 14px rgba(39, 75, 167, .28);
+  background: var(--rb-cta, #111111);
+  color: var(--rb-on-cta, #ffffff);
+  box-shadow: none;
 }
 .tdvd-frequent { margin: .85rem 0 0; font-size: .8125rem; line-height: 1.5; color: var(--muted); }
 .tdvd-frequent strong { color: var(--ink); }
@@ -581,7 +581,7 @@ html[data-theme="dark"] .tdvd-service-note--unavailable { color: #f87171; }
 .tdvd-field input, .tdvd-field textarea {
   width: 100%; min-height: 52px;
   padding: .7rem .95rem;
-  border: 1.5px solid var(--ui-hairline, #e5e9f2); border-radius: 14px;
+  border: 1.5px solid var(--line); border-radius: 14px;
   background: var(--card); color: var(--ink);
   font: inherit; font-size: .9375rem; line-height: 1.4;
   box-sizing: border-box;
@@ -589,12 +589,12 @@ html[data-theme="dark"] .tdvd-service-note--unavailable { color: #f87171; }
 .tdvd-field textarea { min-height: 84px; resize: vertical; }
 .tdvd-field input:focus, .tdvd-field textarea:focus {
   outline: none;
-  border-color: var(--blue2);
-  box-shadow: 0 0 0 3px rgba(27, 155, 255, .18);
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 18%, transparent);
 }
 .tdvd-field small { font-size: .75rem; line-height: 1.45; color: var(--muted); }
-.tdvd-form-error { margin: .8rem 0 0; font-size: .8125rem; font-weight: 600; line-height: 1.45; color: #b91c1c; }
-html[data-theme="dark"] .tdvd-form-error { color: #f87171; }
+.tdvd-form-error { margin: .8rem 0 0; font-size: .8125rem; font-weight: 600; line-height: 1.45; color: var(--ink); }
+html[data-theme="dark"] .tdvd-form-error { color: var(--ink); }
 
 /* ---------- Sheet kode terima ---------- */
 .tdvd-code-steps { list-style: none; margin: .25rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .9rem; }
@@ -603,14 +603,14 @@ html[data-theme="dark"] .tdvd-form-error { color: #f87171; }
   position: relative;
   width: 48px; height: 48px; flex: none; border-radius: 15px;
   display: inline-flex; align-items: center; justify-content: center;
-  background: var(--ui-selected, #eaf4ff); color: var(--blue1);
+  background: var(--chip, #f2f2f2); color: var(--ink);
 }
 .tdvd-code-step-num {
   position: absolute; top: -6px; right: -6px;
   width: 20px; height: 20px; border-radius: 50%;
   display: inline-flex; align-items: center; justify-content: center;
-  background: linear-gradient(135deg, var(--grad1), var(--grad2));
-  color: #fff; font-size: .6875rem; font-weight: 800;
+  background: var(--rb-cta, #111111);
+  color: var(--rb-on-cta, #ffffff); font-size: .6875rem; font-weight: 800;
   border: 2px solid var(--card);
 }
 .tdvd-code-step-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .12rem; padding-top: .15rem; }
@@ -620,15 +620,15 @@ html[data-theme="dark"] .tdvd-form-error { color: #f87171; }
   display: flex; align-items: center; gap: .55rem;
   margin: 1rem 0 0; padding: .8rem .95rem;
   border-radius: 14px;
-  background: rgba(217, 119, 6, .1); color: var(--ink);
+  background: var(--chip, #f2f2f2); color: var(--ink);
   font-size: .875rem; font-weight: 700; line-height: 1.45;
 }
-.tdvd-code-warn svg { flex: none; color: #d97706; }
-html[data-theme="dark"] .tdvd-code-warn { background: rgba(251, 191, 36, .12); }
+.tdvd-code-warn svg { flex: none; color: var(--ink); }
+html[data-theme="dark"] .tdvd-code-warn { background: var(--chip, #f2f2f2); }
 .tdvd-faq-list { display: flex; flex-direction: column; gap: .8rem; }
 .tdvd-faq-item {
   padding: .85rem .95rem;
-  border: 1px solid var(--ui-hairline, #e5e9f2); border-radius: 14px;
+  border: 1px solid var(--line); border-radius: 14px;
 }
 .tdvd-faq-item strong { font-size: .875rem; font-weight: 800; line-height: 1.35; }
 .tdvd-faq-item p { margin: .3rem 0 0; font-size: .8125rem; line-height: 1.55; color: var(--muted); }
@@ -674,3 +674,121 @@ html[data-theme="dark"] .tdvd-code-warn { background: rgba(251, 191, 36, .12); }
 .tdvd-address-text { font-size: 13px; line-height: 1.4; }
 .tdvd-address-note { font-size: 12px; }
 .tdvd-address-card > .tdvd-chevron, .tdvd-address-hit > .tdvd-chevron { margin-top: .3rem; }
+
+/* ============================================================
+   REBUILD MONOKROM (Andrea 18 Des 2026): header polos, kartu
+   datar bergaris, terpilih = garis tinta, CTA 54px radius 14.
+   ============================================================ */
+.tdvd-page { overflow-x: clip; }
+.tdvd-header {
+  background: var(--bg); color: var(--ink);
+  border-bottom: 1px solid var(--line); box-shadow: none;
+}
+.tdvd-back { background: var(--chip, #f2f2f2); color: var(--ink); }
+.tdvd-title { color: var(--ink); }
+.tdvd-card, .tdvd-address-card {
+  border: 1px solid var(--line); box-shadow: none; border-radius: 16px;
+}
+.tdvd-address-card--dest { border-radius: 16px; }
+.tdvd-badge--new, .tdvd-badge--free, .tdvd-badge--sameday {
+  background: var(--chip, #f2f2f2); color: var(--ink);
+}
+.tdvd-address-icon--pickup { background: var(--chip, #f2f2f2); color: var(--ink); }
+.tdvd-address-icon--dest {
+  background: var(--rb-cta, #111111); color: var(--rb-on-cta, #ffffff);
+  box-shadow: none;
+}
+.tdvd-phone-chip { background: var(--chip, #f2f2f2); color: var(--ink); }
+.tdvd-swap { border-color: var(--line); color: var(--ink); box-shadow: none; }
+.tdvd-recipient-detail { border-top-color: var(--line); color: var(--ink); }
+.tdvd-add-stop {
+  border-color: var(--line); background: var(--chip, #f2f2f2); color: var(--ink);
+}
+.tdvd-stop-icon, .tdvd-row-icon, .tdvd-service-icon, .tdvd-tier-icon,
+.tdvd-code-step-icon, .tdvd-voucher-icon {
+  background: var(--chip, #f2f2f2); color: var(--ink);
+}
+.tdvd-row-choose { box-shadow: none; }
+.tdvd-switch { background: var(--chip, #f2f2f2); }
+.tdvd-switch-knob {
+  background: var(--surface); border: 1px solid var(--line); box-shadow: none;
+}
+.tdvd-switch--on { background: var(--rb-cta, #111111); }
+.tdvd-switch--on .tdvd-switch-knob {
+  background: var(--rb-on-cta, #ffffff); border-color: transparent;
+}
+.tdvd-map-wrap { border-color: var(--line); }
+.tdvd-distance svg { color: var(--ink); }
+.tdvd-distance-duration { background: var(--chip, #f2f2f2); color: var(--ink); }
+.tdvd-retry { box-shadow: none; min-height: 48px; border-radius: 14px; }
+.tdvd-bottombar {
+  background: var(--bg); border-top: 1px solid var(--line); box-shadow: none;
+}
+html[data-theme="dark"] .tdvd-bottombar { box-shadow: none; }
+.tdvd-selected-service {
+  border-color: var(--line); background: var(--surface-muted);
+}
+.tdvd-selected-icon { background: var(--chip, #f2f2f2); color: var(--ink); }
+.tdvd-change-service {
+  background: var(--chip, #f2f2f2); color: var(--ink); box-shadow: none;
+}
+.tdvd-continue {
+  min-height: 54px; border-radius: 14px;
+  background: var(--rb-cta, #111111); color: var(--rb-on-cta, #ffffff);
+  box-shadow: none;
+}
+.tdvd-continue:disabled { background: var(--chip, #f2f2f2); color: var(--faint); }
+.tdvd-secondary-btn {
+  min-height: 54px; border-radius: 14px;
+  border-color: var(--line); color: var(--ink);
+}
+.tdvd-sheet { box-shadow: none; border-top: 1px solid var(--line); }
+.tdvd-sheet-footer { border-top-color: var(--line); background: var(--card); }
+.tdvd-quotes-error, .tdvd-code-warn {
+  background: var(--chip, #f2f2f2); border-left: 3px solid var(--ink);
+}
+html[data-theme="dark"] .tdvd-quotes-error,
+html[data-theme="dark"] .tdvd-code-warn { background: var(--chip, #262626); }
+.tdvd-service-card, .tdvd-tier-card { border-color: var(--line); }
+.tdvd-service-card--selected, .tdvd-tier-card--selected {
+  border-color: var(--ink); background: var(--surface-muted);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.tdvd-service-card--selected .tdvd-service-icon,
+.tdvd-tier-card--selected .tdvd-tier-icon {
+  background: var(--rb-cta, #111111); color: var(--rb-on-cta, #ffffff);
+}
+.tdvd-service-check {
+  background: var(--rb-cta, #111111); color: var(--rb-on-cta, #ffffff);
+}
+.tdvd-estimate-chip { background: var(--chip, #f2f2f2); color: var(--ink); }
+.tdvd-voucher-bar {
+  border: 1.5px dashed var(--faint); background: transparent;
+}
+.tdvd-range-chips { flex-wrap: nowrap; }
+.tdvd-range-chip {
+  flex: 1 1 0; min-width: 0; padding-inline: .35rem;
+  border-color: var(--line); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.tdvd-range-chip--on {
+  background: var(--rb-cta, #111111); color: var(--rb-on-cta, #ffffff);
+  box-shadow: none;
+}
+.tdvd-field input, .tdvd-field textarea { border-color: var(--line); }
+.tdvd-field input:focus, .tdvd-field textarea:focus {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.tdvd-form-error { color: var(--ink); }
+html[data-theme="dark"] .tdvd-form-error { color: var(--ink); }
+.tdvd-code-step-num {
+  background: var(--rb-cta, #111111); color: var(--rb-on-cta, #ffffff);
+}
+.tdvd-faq-item { border-color: var(--line); }
+@media (max-width: 380px) {
+  .tdvd-service-card, .tdvd-tier-card { gap: .6rem; padding: .75rem; }
+  .tdvd-service-icon, .tdvd-tier-icon { width: 46px; height: 46px; }
+  .tdvd-range-chip { font-size: .8125rem; }
+  .tdvd-selected-price { font-size: .9375rem; }
+}

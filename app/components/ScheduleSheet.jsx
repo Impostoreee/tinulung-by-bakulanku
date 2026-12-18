@@ -5,7 +5,7 @@ import ServiceIcon from "./ServiceIcon";
 // Bottom sheet pilih jadwal ala Gojek (Andrea 11 Des 03:18 WIB):
 // dibuka dari ikon kalender di footer langkah 4, meluncur naik dari
 // bawah di atas peta yang meredup. Identitas tetap BIRU Tinulung
-// (bukan hijau Gojek): bar atas + tombol "Set jadwal" gradasi biru.
+// rebuild monokrom: bar atas + tombol "Set jadwal" hitam/putih.
 // Isi: chip Hari ini / Besok / Pilih tanggal, kotak estimasi waktu
 // jemput, roda pemilih jam (rentang 5 menitan) + AM/PM, dan bila
 // "Pilih tanggal" aktif, roda tanggal ikut muncul di kolom kiri.

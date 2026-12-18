@@ -1,5 +1,5 @@
 /* Halaman warung + keranjang/checkout T-Food (Paket B) — prefix
-   tfs-. Pola GoFood, identitas biru Tinulung #274BA7 -> #1B9BFF,
+   tfs-. Pola GoFood, monokrom hitam/abu/putih,
    font SF Pro sistem (warisan globals), judul rata kiri, tanpa
    menu bawah (koordinator), mobile, tema terang+malam lewat
    variabel tema yang ada (--bg/--card/--ink/--muted/--line/
@@ -24,7 +24,7 @@
   position: relative;
   height: 190px;
   margin: -1rem -1rem 0;
-  background: linear-gradient(135deg, #274ba7, #1b9bff);
+  background: var(--rb-cta, #111111);
   overflow: hidden;
 }
 .tfs-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -39,10 +39,10 @@
   display: grid; place-items: center;
   border-radius: 50%;
   background: var(--card); color: var(--ink);
-  box-shadow: var(--ui-shadow-float, 0 8px 24px rgba(15, 30, 61, 0.14));
+  box-shadow: none;
   text-decoration: none;
 }
-.tfs-back--inline { position: static; box-shadow: var(--ui-shadow, 0 4px 16px rgba(15, 30, 61, 0.07)); flex: none; }
+.tfs-back--inline { position: static; box-shadow: none; flex: none; }
 
 /* Kepala warung */
 .tfs-head { padding: 1rem 0 0.25rem; }
@@ -52,25 +52,25 @@
   margin: 0.45rem 0 0; font-size: 0.85rem; color: var(--muted);
 }
 .tfs-rating { display: inline-flex; align-items: center; gap: 0.25rem; font-weight: 700; color: var(--ink); }
-.tfs-rating svg { color: #f59e0b; }
-.tfs-open { font-weight: 700; color: #16a34a; }
-html[data-theme="dark"] .tfs-open { color: #4ade80; }
+.tfs-rating svg { color: var(--ink); }
+.tfs-open { font-weight: 700; color: var(--ink); }
+html[data-theme="dark"] .tfs-open { color: var(--ink); }
 .tfs-hours { display: inline-flex; align-items: center; gap: 0.25rem; }
 .tfs-address {
   display: flex; gap: 0.4rem; align-items: flex-start;
   margin: 0.45rem 0 0; font-size: 0.88rem; color: var(--muted); line-height: 1.45;
 }
-.tfs-address svg { flex: none; margin-top: 0.12rem; color: #274ba7; }
-html[data-theme="dark"] .tfs-address svg { color: #93b8ff; }
+.tfs-address svg { flex: none; margin-top: 0.12rem; color: var(--ink); }
+html[data-theme="dark"] .tfs-address svg { color: var(--ink); }
 .tfs-promos { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.7rem; }
 .tfs-promo {
   display: inline-flex; align-items: center; gap: 0.35rem;
   min-height: 32px; padding: 0.3rem 0.65rem;
   border-radius: 999px;
-  background: var(--ui-selected, #eaf4ff); color: #274ba7;
+  background: var(--chip, #f2f2f2); color: var(--ink);
   font-size: 0.8rem; font-weight: 700;
 }
-html[data-theme="dark"] .tfs-promo { color: #93b8ff; }
+html[data-theme="dark"] .tfs-promo { color: var(--ink); }
 .tfs-promo small { font-weight: 600; opacity: 0.85; }
 
 /* Tab kategori */
@@ -89,8 +89,8 @@ html[data-theme="dark"] .tfs-promo { color: #93b8ff; }
   font-size: 0.88rem; font-weight: 700; cursor: pointer;
 }
 .tfs-tab--on {
-  border-color: transparent; color: #fff;
-  background: linear-gradient(135deg, #274ba7, #1b9bff);
+  border-color: transparent; color: var(--rb-on-cta, #ffffff);
+  background: var(--rb-cta, #111111);
 }
 
 /* Daftar menu */
@@ -98,13 +98,13 @@ html[data-theme="dark"] .tfs-promo { color: #93b8ff; }
 .tfs-menu h2, .tfs-card h2 {
   margin: 0 0 0.6rem; font-size: 1.05rem; font-weight: 800; text-align: left;
 }
-.tfs-cat { margin: 1.1rem 0 0.2rem; font-size: 0.95rem; font-weight: 800; color: #274ba7; }
-html[data-theme="dark"] .tfs-cat { color: #93b8ff; }
+.tfs-cat { margin: 1.1rem 0 0.2rem; font-size: 0.95rem; font-weight: 800; color: var(--ink); }
+html[data-theme="dark"] .tfs-cat { color: var(--ink); }
 .tfs-empty, .tfs-hint { color: var(--muted); font-size: 0.88rem; line-height: 1.5; margin: 0.4rem 0; }
 .tfs-item {
   display: flex; gap: 0.9rem; align-items: flex-start;
   padding: 0.95rem 0;
-  border-bottom: 1px solid var(--ui-hairline, var(--line));
+  border-bottom: 1px solid var(--line);
 }
 .tfs-item--off { opacity: 0.55; }
 .tfs-item-main { flex: 1; min-width: 0; }
@@ -125,31 +125,31 @@ html[data-theme="dark"] .tfs-cat { color: #93b8ff; }
 }
 .tfs-item-placeholder {
   display: grid; place-items: center;
-  background: linear-gradient(135deg, rgba(39, 75, 167, 0.14), rgba(27, 155, 255, 0.2));
-  color: #274ba7;
+  background: var(--chip, #f2f2f2);
+  color: var(--ink);
 }
-html[data-theme="dark"] .tfs-item-placeholder { color: #93b8ff; }
+html[data-theme="dark"] .tfs-item-placeholder { color: var(--ink); }
 .tfs-item-placeholder--sm { width: 52px; height: 52px; border-radius: 12px; }
 
 /* Tombol tambah + stepper (sentuh >= 44px) */
 .tfs-add {
   width: 44px; height: 44px; border: none; border-radius: 50%;
   display: grid; place-items: center; cursor: pointer;
-  color: #fff; background: linear-gradient(135deg, #274ba7, #1b9bff);
-  box-shadow: var(--ui-shadow, 0 4px 16px rgba(15, 30, 61, 0.07));
+  color: var(--rb-on-cta, #ffffff); background: var(--rb-cta, #111111);
+  box-shadow: none;
 }
 .tfs-add:disabled { opacity: 0.4; cursor: default; }
 .tfs-stepper {
   display: inline-flex; align-items: center; gap: 0.15rem;
-  border: 1.5px solid #1b9bff; border-radius: 999px; padding: 0.15rem;
+  border: 1.5px solid var(--ink); border-radius: 999px; padding: 0.15rem;
   background: var(--card);
 }
 .tfs-stepper button {
   width: 44px; height: 44px; border: none; border-radius: 50%;
   display: grid; place-items: center; cursor: pointer;
-  background: transparent; color: #274ba7;
+  background: transparent; color: var(--ink);
 }
-html[data-theme="dark"] .tfs-stepper button { color: #93b8ff; }
+html[data-theme="dark"] .tfs-stepper button { color: var(--ink); }
 .tfs-stepper button:disabled { opacity: 0.35; cursor: default; }
 .tfs-stepper span { min-width: 1.6rem; text-align: center; font-weight: 800; font-size: 0.95rem; }
 
@@ -179,10 +179,10 @@ html[data-theme="dark"] .tfs-stepper button { color: #93b8ff; }
   width: 100%; max-width: 528px; margin: 0 auto; box-sizing: border-box;
   min-height: 56px; padding: 0.85rem 1.15rem;
   border: none; border-radius: 16px;
-  background: linear-gradient(135deg, #274ba7, #1b9bff);
-  color: #fff; font-size: 0.98rem; font-weight: 700;
+  background: var(--rb-cta, #111111);
+  color: var(--rb-on-cta, #ffffff); font-size: 0.98rem; font-weight: 700;
   text-decoration: none; cursor: pointer;
-  box-shadow: var(--ui-shadow-float, 0 8px 24px rgba(15, 30, 61, 0.14));
+  box-shadow: none;
 }
 .tfs-order:disabled { opacity: 0.55; cursor: default; }
 .tfs-cartbar strong, .tfs-order strong { font-size: 1.02rem; font-weight: 800; white-space: nowrap; }
@@ -195,23 +195,23 @@ html[data-theme="dark"] .tfs-stepper button { color: #93b8ff; }
 .tfs-state-icon {
   width: 64px; height: 64px; border-radius: 20px;
   display: grid; place-items: center;
-  background: var(--ui-selected, #eaf4ff); color: #274ba7;
+  background: var(--chip, #f2f2f2); color: var(--ink);
 }
-html[data-theme="dark"] .tfs-state-icon { color: #93b8ff; }
+html[data-theme="dark"] .tfs-state-icon { color: var(--ink); }
 .tfs-state h1, .tfs-state h2 { margin: 0.4rem 0 0; font-size: 1.3rem; font-weight: 800; text-align: left; }
 .tfs-state p { margin: 0; color: var(--muted); line-height: 1.55; font-size: 0.95rem; }
 .tfs-btn {
   display: inline-flex; align-items: center; justify-content: center;
   min-height: 48px; padding: 0.7rem 1.3rem; margin-top: 0.5rem;
   border: none; border-radius: 14px; cursor: pointer;
-  background: linear-gradient(135deg, #274ba7, #1b9bff);
-  color: #fff; font-size: 0.95rem; font-weight: 700; text-decoration: none;
+  background: var(--rb-cta, #111111);
+  color: var(--rb-on-cta, #ffffff); font-size: 0.95rem; font-weight: 700; text-decoration: none;
 }
 .tfs-btn--ghost {
-  background: var(--card); color: #274ba7;
-  border: 1.5px solid #1b9bff;
+  background: var(--card); color: var(--ink);
+  border: 1.5px solid var(--ink);
 }
-html[data-theme="dark"] .tfs-btn--ghost { color: #93b8ff; }
+html[data-theme="dark"] .tfs-btn--ghost { color: var(--ink); }
 
 /* Keranjang / checkout */
 .tfs-cart-head { display: flex; align-items: center; gap: 0.85rem; padding-bottom: 0.9rem; }
@@ -220,14 +220,14 @@ html[data-theme="dark"] .tfs-btn--ghost { color: #93b8ff; }
 .tfs-card {
   background: var(--card);
   border-radius: var(--ui-radius-card, 16px);
-  box-shadow: var(--ui-shadow, 0 4px 16px rgba(15, 30, 61, 0.07));
+  box-shadow: none;
   padding: 1rem;
   margin-bottom: 0.9rem;
 }
 .tfs-cart-item {
   display: flex; align-items: center; gap: 0.7rem;
   padding: 0.7rem 0;
-  border-bottom: 1px solid var(--ui-hairline, var(--line));
+  border-bottom: 1px solid var(--line);
 }
 .tfs-cart-img { width: 52px; height: 52px; border-radius: 12px; object-fit: cover; flex: none; }
 .tfs-cart-main { flex: 1; min-width: 0; }
@@ -242,17 +242,17 @@ html[data-theme="dark"] .tfs-btn--ghost { color: #93b8ff; }
 .tfs-dest-icon {
   flex: none; width: 40px; height: 40px; border-radius: 12px;
   display: grid; place-items: center;
-  background: var(--ui-selected, #eaf4ff); color: #274ba7;
+  background: var(--chip, #f2f2f2); color: var(--ink);
 }
-html[data-theme="dark"] .tfs-dest-icon { color: #93b8ff; }
+html[data-theme="dark"] .tfs-dest-icon { color: var(--ink); }
 .tfs-dest p { flex: 1; margin: 0; font-size: 0.92rem; font-weight: 600; line-height: 1.45; }
 .tfs-change {
   flex: none; min-height: 44px; padding: 0.55rem 0.95rem;
-  border: 1.5px solid #1b9bff; border-radius: 999px;
-  background: var(--card); color: #274ba7;
+  border: 1.5px solid var(--ink); border-radius: 999px;
+  background: var(--card); color: var(--ink);
   font-size: 0.85rem; font-weight: 700; cursor: pointer;
 }
-html[data-theme="dark"] .tfs-change { color: #93b8ff; }
+html[data-theme="dark"] .tfs-change { color: var(--ink); }
 .tfs-picker { display: flex; flex-direction: column; gap: 0.5rem; }
 .tfs-picker-title { margin: 0.7rem 0 0.1rem; font-size: 0.88rem; font-weight: 800; }
 .tfs-search {
@@ -276,19 +276,19 @@ html[data-theme="dark"] .tfs-change { color: #93b8ff; }
   font: inherit; cursor: pointer;
 }
 .tfs-card .tfs-choice { margin-top: 0.5rem; }
-.tfs-choice--on { border-color: #1b9bff; background: var(--ui-selected, #eaf4ff); }
+.tfs-choice--on { border-color: var(--ink); background: var(--chip, #f2f2f2); }
 .tfs-choice:disabled { opacity: 0.55; cursor: default; }
 .tfs-choice-icon {
   flex: none; width: 40px; height: 40px; border-radius: 12px;
   display: grid; place-items: center;
-  background: var(--surface-muted); color: #274ba7;
+  background: var(--surface-muted); color: var(--ink);
 }
-html[data-theme="dark"] .tfs-choice-icon { color: #93b8ff; }
+html[data-theme="dark"] .tfs-choice-icon { color: var(--ink); }
 .tfs-choice-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.12rem; }
 .tfs-choice-main strong { font-size: 0.93rem; font-weight: 700; line-height: 1.35; }
 .tfs-choice-main small { font-size: 0.8rem; color: var(--muted); line-height: 1.4; }
-.tfs-choice > svg { flex: none; color: #274ba7; }
-html[data-theme="dark"] .tfs-choice > svg { color: #93b8ff; }
+.tfs-choice > svg { flex: none; color: var(--ink); }
+html[data-theme="dark"] .tfs-choice > svg { color: var(--ink); }
 
 /* Rincian */
 .tfs-summary { margin: 0; }
@@ -298,10 +298,10 @@ html[data-theme="dark"] .tfs-choice > svg { color: #93b8ff; }
 }
 .tfs-summary dt { color: var(--muted); }
 .tfs-summary dd { margin: 0; font-weight: 700; white-space: nowrap; }
-.tfs-summary--minus dd { color: #16a34a; }
-html[data-theme="dark"] .tfs-summary--minus dd { color: #4ade80; }
+.tfs-summary--minus dd { color: var(--ink); }
+html[data-theme="dark"] .tfs-summary--minus dd { color: var(--ink); }
 .tfs-summary-total {
-  border-top: 1px solid var(--ui-hairline, var(--line));
+  border-top: 1px solid var(--line);
   margin-top: 0.35rem; padding-top: 0.7rem !important;
   font-size: 1rem !important;
 }
@@ -310,9 +310,9 @@ html[data-theme="dark"] .tfs-summary--minus dd { color: #4ade80; }
 .tfs-error {
   margin: 0 0 0.9rem; padding: 0.8rem 0.95rem;
   border-radius: 14px; font-size: 0.9rem; line-height: 1.5;
-  background: rgba(220, 38, 38, 0.09); color: #b91c1c;
+  background: var(--chip, #f2f2f2); color: var(--ink);
 }
-html[data-theme="dark"] .tfs-error { color: #fca5a5; }
+html[data-theme="dark"] .tfs-error { color: var(--ink); }
 .tfs-error a { color: inherit; font-weight: 800; }
 
 /* Jalur A #1: cara bayar belum tersedia (QRIS order). */
@@ -334,3 +334,115 @@ html[data-theme="dark"] .tfs-error { color: #fca5a5; }
   content: ""; position: absolute; left: 0; right: 0; top: -7px; bottom: -7px;
 }
 .tfs-address { font-size: 13.5px; line-height: 1.4; }
+
+/* ============================================================
+   REBUILD MONOKROM (Andrea 18 Des 2026): sampul foto asli tetap,
+   tanpa foto = abu polos + ikon garis); stepper pratinjau (kurang
+   chip, tambah CTA), bar keranjang CTA radius 14, kartu datar.
+   ============================================================ */
+.tfs-page { overflow-x: clip; }
+.tfs-cover { background: var(--surface-muted); }
+.tfs-cover--empty { height: 112px; }
+.tfs-cover-placeholder { color: var(--muted); }
+.tfs-back {
+  background: var(--card); color: var(--ink);
+  border: 1px solid var(--line); box-shadow: none;
+}
+.tfs-back--inline { box-shadow: none; }
+.tfs-rating svg { color: var(--ink); }
+.tfs-open { color: var(--ink); }
+html[data-theme="dark"] .tfs-open { color: var(--ink); }
+.tfs-address svg { color: var(--ink); }
+html[data-theme="dark"] .tfs-address svg { color: var(--ink); }
+.tfs-promo { background: var(--chip, #f2f2f2); color: var(--ink); }
+html[data-theme="dark"] .tfs-promo { color: var(--ink); }
+.tfs-tab { border-color: var(--line); }
+.tfs-tab--on {
+  background: var(--rb-cta, #111111); color: var(--rb-on-cta, #ffffff);
+  border-color: transparent;
+}
+.tfs-cat { color: var(--ink); }
+html[data-theme="dark"] .tfs-cat { color: var(--ink); }
+.tfs-item { border-bottom-color: var(--line); }
+.tfs-item-placeholder {
+  background: var(--chip, #f2f2f2); color: var(--muted);
+}
+html[data-theme="dark"] .tfs-item-placeholder { color: var(--muted); }
+.tfs-add {
+  background: var(--rb-cta, #111111); color: var(--rb-on-cta, #ffffff);
+  box-shadow: none;
+}
+.tfs-stepper { border-color: var(--line); background: var(--card); }
+.tfs-stepper button { background: var(--chip, #f2f2f2); color: var(--ink); }
+html[data-theme="dark"] .tfs-stepper button { color: var(--ink); }
+.tfs-stepper button:last-child {
+  background: var(--rb-cta, #111111); color: var(--rb-on-cta, #ffffff);
+}
+.tfs-stepper button:disabled { opacity: .35; }
+.tfs-note textarea { border-color: var(--line); }
+.tfs-note textarea:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
+.tfs-cartbar, .tfs-order {
+  background: var(--rb-cta, #111111); color: var(--rb-on-cta, #ffffff);
+  border-radius: 14px; box-shadow: none;
+}
+.tfs-cartbar { min-height: 60px; }
+.tfs-order { min-height: 54px; }
+.tfs-cartbar span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tfs-state-icon { background: var(--chip, #f2f2f2); color: var(--ink); }
+html[data-theme="dark"] .tfs-state-icon { color: var(--ink); }
+.tfs-btn {
+  min-height: 54px; border-radius: 14px;
+  background: var(--rb-cta, #111111); color: var(--rb-on-cta, #ffffff);
+}
+.tfs-btn--ghost {
+  background: var(--card); color: var(--ink); border: 1.5px solid var(--line);
+}
+html[data-theme="dark"] .tfs-btn--ghost { color: var(--ink); }
+.tfs-card { border: 1px solid var(--line); box-shadow: none; }
+.tfs-cart-item { border-bottom-color: var(--line); }
+.tfs-dest-icon { background: var(--chip, #f2f2f2); color: var(--ink); }
+html[data-theme="dark"] .tfs-dest-icon { color: var(--ink); }
+.tfs-change { border-color: var(--line); color: var(--ink); }
+html[data-theme="dark"] .tfs-change { color: var(--ink); }
+.tfs-search { border-color: var(--line); }
+.tfs-search:focus-within { border-color: var(--ink); }
+.tfs-choice { border-color: var(--line); }
+.tfs-choice--on {
+  border-color: var(--ink); background: var(--surface-muted);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.tfs-choice-icon { background: var(--chip, #f2f2f2); color: var(--ink); }
+html[data-theme="dark"] .tfs-choice-icon { color: var(--ink); }
+.tfs-choice > svg { color: var(--ink); }
+html[data-theme="dark"] .tfs-choice > svg { color: var(--ink); }
+.tfs-summary--minus dd { color: var(--ink); }
+html[data-theme="dark"] .tfs-summary--minus dd { color: var(--ink); }
+.tfs-error {
+  background: var(--chip, #f2f2f2); color: var(--ink);
+  border-left: 3px solid var(--ink);
+}
+html[data-theme="dark"] .tfs-error { color: var(--ink); }
+/* Konfirmasi ganti warung (keranjang terkunci satu warung) */
+.tfs-confirm-backdrop {
+  position: fixed; inset: 0; z-index: 90;
+  background: rgba(0, 0, 0, .45);
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.tfs-confirm {
+  width: 100%; max-width: 560px;
+  background: var(--card); color: var(--ink);
+  border-top: 1px solid var(--line); border-radius: 24px 24px 0 0;
+  padding: 1.25rem 1rem calc(1.1rem + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+.tfs-confirm h2 { margin: 0; font-size: 1.0625rem; font-weight: 800; text-align: left; }
+.tfs-confirm p { margin: .5rem 0 0; font-size: .875rem; line-height: 1.55; color: var(--muted); }
+.tfs-confirm-actions { display: flex; flex-direction: column; gap: .65rem; margin-top: 1.1rem; }
+.tfs-confirm-actions .tfs-btn { margin-top: 0; width: 100%; }
+@media (max-width: 400px) {
+  .tfs-item-img, .tfs-item-placeholder { width: 72px; height: 72px; }
+  .tfs-item-placeholder--sm { width: 52px; height: 52px; }
+  .tfs-cart-item { flex-wrap: wrap; }
+  .tfs-cart-main { flex: 1 1 110px; }
+  .tfs-cart-item .tfs-stepper { margin-left: auto; }
+}

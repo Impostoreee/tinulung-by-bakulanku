@@ -1,4 +1,6 @@
-// Ilustrasi hero Beranda — gambar SVG datar buatan sendiri (langit,
+// Ilustrasi hero — SVG datar grayscale (rebuild monokrom
+// 18 Des 2026; komponen ini saat ini tidak dipakai halaman mana
+// pun). Gambar buatan sendiri (langit,
 // gedung, pohon, jalan, dan pengendara motor). Bukan aset Gojek atau
 // gambar berlisensi lain. Murni dekoratif (aria-hidden), jadi tidak
 // menambah beban gambar eksternal dan tidak merusak bila SVG gagal.
@@ -13,17 +15,17 @@ export default function HeroScene() {
     >
       <defs>
         <linearGradient id="hs-sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#4fb3f2" />
-          <stop offset="60%" stopColor="#9fd8fa" />
-          <stop offset="100%" stopColor="#cfeefc" />
+          <stop offset="0%" stopColor="#d4d4d4" />
+          <stop offset="60%" stopColor="#e5e5e5" />
+          <stop offset="100%" stopColor="#f5f5f5" />
         </linearGradient>
         <linearGradient id="hs-road" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#7d9cc4" />
-          <stop offset="100%" stopColor="#5f83ad" />
+          <stop offset="0%" stopColor="#a3a3a3" />
+          <stop offset="100%" stopColor="#737373" />
         </linearGradient>
       </defs>
       <rect width="800" height="460" fill="url(#hs-sky)" />
-      <circle cx="668" cy="72" r="34" fill="#fff7c0" />
+      <circle cx="668" cy="72" r="34" fill="#e5e5e5" />
       <g fill="#ffffff" opacity="0.9">
         <ellipse cx="150" cy="70" rx="52" ry="18" />
         <ellipse cx="190" cy="58" rx="38" ry="15" />
@@ -31,7 +33,7 @@ export default function HeroScene() {
         <ellipse cx="520" cy="96" rx="40" ry="13" />
       </g>
       {/* Gedung-gedung kota di kejauhan */}
-      <g fill="#7fb0e6">
+      <g fill="#c4c4c4">
         <rect x="30" y="220" width="70" height="140" rx="6" />
         <rect x="115" y="190" width="60" height="170" rx="6" />
         <rect x="620" y="200" width="66" height="160" rx="6" />
@@ -51,12 +53,12 @@ export default function HeroScene() {
       </g>
       {/* Pohon dan palem */}
       <g>
-        <rect x="238" y="300" width="10" height="60" fill="#8a6b46" />
-        <circle cx="243" cy="280" r="42" fill="#2f9e44" />
-        <circle cx="210" cy="298" r="28" fill="#40b34a" />
-        <circle cx="276" cy="298" r="28" fill="#27913a" />
-        <path d="M560 360 Q566 300 560 260" stroke="#8a6b46" strokeWidth="8" fill="none" strokeLinecap="round" />
-        <g stroke="#27913a" strokeWidth="7" fill="none" strokeLinecap="round">
+        <rect x="238" y="300" width="10" height="60" fill="#525252" />
+        <circle cx="243" cy="280" r="42" fill="#404040" />
+        <circle cx="210" cy="298" r="28" fill="#525252" />
+        <circle cx="276" cy="298" r="28" fill="#333333" />
+        <path d="M560 360 Q566 300 560 260" stroke="#525252" strokeWidth="8" fill="none" strokeLinecap="round" />
+        <g stroke="#333333" strokeWidth="7" fill="none" strokeLinecap="round">
           <path d="M560 262 Q520 240 496 258" />
           <path d="M560 262 Q600 238 626 256" />
           <path d="M560 262 Q540 224 516 214" />
@@ -69,19 +71,19 @@ export default function HeroScene() {
       <g stroke="#ffffff" strokeWidth="6" strokeDasharray="26 22" opacity="0.85">
         <line x1="0" y1="412" x2="800" y2="412" />
       </g>
-      {/* Pengendara motor (siluet biru Bakulanku) */}
-      <g fill="#274ba7">
+      {/* Pengendara motor (siluet hitam) */}
+      <g fill="#111111">
         <circle cx="330" cy="386" r="20" />
-        <circle cx="330" cy="386" r="9" fill="#dbeafe" />
+        <circle cx="330" cy="386" r="9" fill="#e5e5e5" />
         <circle cx="470" cy="386" r="20" />
-        <circle cx="470" cy="386" r="9" fill="#dbeafe" />
+        <circle cx="470" cy="386" r="9" fill="#e5e5e5" />
         <path d="M330 386 L392 330 L452 336 L470 386 L440 386 L420 352 L398 352 L360 386 Z" />
         <path d="M392 330 L410 296 L436 296 L452 336 Z" />
         <circle cx="420" cy="272" r="17" />
         <path d="M404 288 L388 330 L420 330 L436 296 L428 282 Z" />
       </g>
-      <path d="M404 288 L372 316 L396 330" stroke="#274ba7" strokeWidth="9" fill="none" strokeLinecap="round" />
-      <path d="M428 282 L452 300 L446 336" stroke="#274ba7" strokeWidth="9" fill="none" strokeLinecap="round" />
+      <path d="M404 288 L372 316 L396 330" stroke="#111111" strokeWidth="9" fill="none" strokeLinecap="round" />
+      <path d="M428 282 L452 300 L446 336" stroke="#111111" strokeWidth="9" fill="none" strokeLinecap="round" />
     </svg>
   );
 }

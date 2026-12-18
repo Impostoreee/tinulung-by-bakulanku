@@ -1,7 +1,7 @@
 "use client";
 // Beranda T-Food (/t-food) + Warung Terdekat (/t-food/terdekat)
 // — Paket A, 11 Des 2026. Pola layar mengikuti pratinjau T-Food
-// (header gradasi biru Tinulung #274BA7 -> #1B9BFF, pill alamat
+// (header polos monokrom, pill alamat
 // antar, banner promo carousel + dots, pill pencarian tumpang
 // tindih, 4 ubin, "Pilihan untukmu" horizontal, kategori bundar
 // 2 baris, daftar warung + chip saring), TANPA menu bawah (chrome

@@ -1,11 +1,11 @@
 "use client";
 // Detail pengiriman T-Delivere (Paket B, 11 Des 2026) — 100%
-// pratinjau artifact pratinjau-t-delivere: header biru TIPIS 68px,
+// pratinjau rebuild monokrom: header polos tipis 68px,
 // kartu pengirim/penerima + tukar, Kirim sekaligus, Ukuran & berat,
 // Kode terima paket, kartu peta rute asli, bar bawah layanan +
 // Lanjut, sheet layanan 9 varian yang bisa digeser sentuh.
-// TANPA menu bawah. Identitas biru gradasi #274BA7 -> #1B9BFF
-// (pin tujuan BIRU Tinulung, bukan oranye/merah — perintah Andrea),
+// TANPA menu bawah. Monokrom hitam/abu/putih (pin tujuan tinta,
+// bukan oranye/merah),
 // ikon SVG (tanpa emoji), judul rata kiri, tema terang+malam lewat
 // variabel tema yang ada, target sentuh >= 44px, kolom maks 560px.
 // CSS: app/ui-tdelivere-detail.css (prefix tdvd-, koordinator
@@ -396,6 +396,14 @@ export default function TDelivereDetail({
   const weightKg = effectiveWeightKg(size);
   const distanceKm = route && Number.isFinite(route.distanceKm) ? route.distanceKm : null;
   const durationMin = route && Number.isFinite(route.durationMin) ? route.durationMin : null;
+  // Jam sampai dari durasi rute ASLI (sekarang + durationMin).
+  // Waktu jemput tidak ditampilkan: tidak ada data jemput asli.
+  const arrivalClock = durationMin !== null
+    ? new Date(Date.now() + durationMin * 60000).toLocaleTimeString(
+        lang === "en" ? "en-GB" : "id-ID",
+        { hour: "2-digit", minute: "2-digit" },
+      ).replace(":", ".")
+    : null;
 
   // Kelayakan tiap varian: berat -> jarak -> ketersediaan harga.
   const evaluated = useMemo(
@@ -732,6 +740,7 @@ export default function TDelivereDetail({
           quotesPending={quotesPending}
           onRetryQuotes={onRetryQuotes}
           durationMin={durationMin}
+          arrivalClock={arrivalClock}
           distanceKm={distanceKm}
           fmtKm={fmtKm}
           voucherInfo={voucherInfo}
@@ -834,6 +843,7 @@ function ServiceSheet({
   quotesPending = false,
   onRetryQuotes,
   durationMin,
+  arrivalClock = null,
   distanceKm,
   fmtKm,
   voucherInfo,
@@ -938,7 +948,7 @@ function ServiceSheet({
                     {v.sameDay
                       ? tt("tdvdetail.sameDay")
                       : durationMin !== null
-                        ? tt("tdvdetail.estimateDuration", { duration: formatDuration(durationMin) })
+                        ? `${tt("tdvdetail.estimateDuration", { duration: formatDuration(durationMin) })}${arrivalClock ? ` · ±${arrivalClock}` : ""}`
                         : tt("tdvdetail.estimatePending")}
                   </span>
                   <span>{tt("tdvdetail.maxKg", { kg: fmtKg(v.maxWeightKg) })}</span>
@@ -1211,7 +1221,9 @@ function RecipientSheet({ tt, recipient, onSave, onClose }) {
 
   const save = () => {
     const digits = phone.replace(/\D/g, "");
-    if (!name.trim() || digits.length < 9) {
+    // HP Indonesia: 08… / 628… / +628…, total 10-15 digit.
+    const phoneOk = /^(0|62)8\d{8,12}$/.test(digits);
+    if (!name.trim() || !phoneOk) {
       setError(true);
       return;
     }

@@ -5,9 +5,8 @@
    Tinulung + bagian Akses Cepat (urutan pratinjau: grid -> bar
    Poin -> Akses Cepat -> banner promo) dan menyelaraskan target
    sentuh Beranda ke >= 44px. Identitas biru Tinulung
-   #274BA7 -> #1B9BFF; tema terang+malam lewat variabel yang sama
-   dengan ui-reference.css. IMPORT: koordinator menambahkan
-   `import "./ui-beranda.css";` di app/layout.jsx (setelah
+   biru lama diganti rebuild monokrom di blok akhir file ini. IMPORT: koordinator menambahkan
+   `import "./ui-beranda.css");` di app/layout.jsx (setelah
    ui-reference.css). */
 
 /* Target sentuh >= 44px (features.css: .hb-location 32px,
@@ -65,7 +64,7 @@
   min-height: 44px; padding: .55rem 1.1rem; border-radius: 999px;
   background: linear-gradient(135deg, var(--grad1), var(--grad2));
   color: #fff; font-size: .875rem; font-weight: 700; text-decoration: none;
-  box-shadow: 0 6px 18px rgba(39, 75, 167, .28);
+  box-shadow: none;
 }
 .hb-quick-add:hover { text-decoration: none; filter: brightness(1.05); }
 
@@ -88,7 +87,7 @@
 .hb-search-icon { left: .875rem; }
 .hb-head-search .field input {
   min-height: 48px; padding-left: 2.75rem;
-  box-shadow: 0 4px 14px rgba(15, 30, 61, .16);
+  box-shadow: none;
 }
 .hb-wallet2 {
   margin-top: -2rem; padding: 1rem; border: 0; border-radius: 18px;
@@ -170,9 +169,187 @@
    lompatan tata letak saat data asli tiba. */
 .hb-skel {
   display: inline-block; border-radius: 8px; vertical-align: middle;
-  background: rgba(127, 152, 190, .28);
+  background: var(--chip);
 }
-.hb-skel--greet { width: 168px; height: 20px; background: rgba(255, 255, 255, .35); }
+.hb-skel--greet { width: 168px; height: 20px; background: var(--chip); }
 .hb-skel--balance { width: 118px; height: 26px; }
 .hb-quick-skel { padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
 .hb-skel--row { display: block; width: 72%; height: 28px; }
+
+/* ============================================================
+   REBUILD MONOKROM CUSTOMER (Andrea 18 Des 2026) — Beranda
+   simpel pratinjau + ubin .hb-grid halaman Layanan.
+   Token app/rebuild.css; ter-scope .rb-customer.
+   ============================================================ */
+.rb-customer {
+  --ui-hairline: var(--line);
+  --ui-selected: var(--chip);
+  --ui-shadow: none;
+  --ui-shadow-float: 0 8px 24px rgba(0, 0, 0, .14);
+}
+/* Ubin layanan satu gaya: lingkaran chip + ikon garis tinta
+   (PastelServiceIcon menimpa --pt/--pc inline). */
+.rb-customer .svc-pastel { border-radius: 999px; }
+.rb-customer .hb-tile { color: var(--ink); }
+.rb-customer .hb-tile-name { font-size: .8125rem; font-weight: 600; }
+
+.rb-home { max-width: 560px; margin: 0 auto; }
+.rb-home-top { display: flex; align-items: center; gap: 12px; }
+.rb-home-avatar {
+  width: 48px; height: 48px; border-radius: 999px; flex: none;
+  background: var(--chip); color: var(--ink); font-weight: 800; font-size: 1.05rem;
+  display: inline-flex; align-items: center; justify-content: center;
+  text-decoration: none;
+}
+.rb-home-avatar:hover { text-decoration: none; }
+.rb-home-greet { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rb-home-greet small { color: var(--muted); font-size: 13px; line-height: 1.35; }
+.rb-home-greet b {
+  font-size: 18px; letter-spacing: -.2px; color: var(--ink); line-height: 1.3;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rb-customer .rb-home-location {
+  color: var(--muted); font-size: .8125rem; min-height: 44px;
+  margin: -6px 0 -10px; padding: 0; align-self: flex-start; max-width: 100%;
+}
+.rb-home-bell {
+  position: relative; width: 48px; height: 48px; border-radius: 999px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--ink); text-decoration: none;
+}
+.rb-home-bell:hover { background: var(--chip); text-decoration: none; }
+.rb-home-bell-dot {
+  position: absolute; top: 10px; right: 11px; width: 8px; height: 8px;
+  border-radius: 999px; background: var(--ink);
+}
+/* Search pill chip abu pratinjau; saran alamat permukaan tema. */
+.rb-customer .rb-home-search { position: relative; margin: 16px 0 0; }
+.rb-customer .rb-home-search .hb-search-icon { color: var(--muted); left: 18px; }
+.rb-customer .rb-home-search .field { margin: 0; }
+.rb-customer .rb-home-search .field input {
+  width: 100%; min-height: 54px; border: 0; border-radius: 999px;
+  background: var(--chip); color: var(--ink);
+  padding: 0 18px 0 48px; font-size: 15px; font-weight: 600; box-shadow: none;
+}
+html[data-theme="dark"] .rb-customer .rb-home-search .field input {
+  background: var(--chip); color: var(--ink);
+}
+.rb-customer .rb-home-search .field input::placeholder { color: var(--muted); }
+.rb-customer .rb-home-search .field input:focus {
+  outline: none; box-shadow: 0 0 0 2px var(--ink);
+}
+.rb-customer .addr-suggest {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: 16px; box-shadow: 0 8px 24px rgba(0, 0, 0, .14);
+}
+.rb-customer .addr-suggest button {
+  background: var(--surface); color: var(--ink);
+  border-bottom: 1px solid var(--line); min-height: 48px;
+}
+.rb-customer .addr-suggest button:hover { background: var(--chip); }
+.rb-customer .addr-suggest-text span,
+.rb-customer .addr-suggest-loading { color: var(--muted); }
+.rb-customer .addr-saved-title { color: var(--muted); }
+
+/* Satu baris saldo/poin + Top Up hitam. */
+.rb-saldo-row {
+  display: flex; align-items: center; gap: 12px; padding: 18px 2px 4px;
+}
+.rb-saldo-main {
+  flex: 1; min-width: 0; display: flex; flex-direction: column;
+  color: var(--ink); text-decoration: none; min-height: 44px; justify-content: center;
+}
+.rb-saldo-main:hover { text-decoration: none; }
+.rb-saldo-main small { color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.rb-saldo-main b { font-size: 21px; letter-spacing: -.4px; line-height: 1.25; }
+.rb-saldo-main b.rb-saldo-login { font-size: 16px; letter-spacing: -.2px; }
+.rb-saldo-main small.rb-saldo-note { font-weight: 500; }
+.rb-topup {
+  min-height: 44px; padding: 9px 16px; border-radius: 999px; flex: none;
+  background: var(--rb-cta); color: var(--rb-on-cta);
+  font-weight: 700; font-size: 13.5px; text-decoration: none;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.rb-topup:hover { text-decoration: none; opacity: .88; }
+
+/* Kartu order aktif datar. */
+.rb-active-order {
+  display: flex; align-items: center; gap: 12px; margin-top: 14px;
+  padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px;
+  background: var(--card); color: var(--ink); text-decoration: none;
+  min-height: 64px;
+}
+.rb-active-order:hover { text-decoration: none; }
+.rb-active-icon {
+  width: 44px; height: 44px; border-radius: 999px; flex: none;
+  background: var(--rb-cta); color: var(--rb-on-cta);
+  display: grid; place-items: center;
+}
+.rb-active-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.rb-active-main b { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rb-active-main span {
+  font-size: 12.5px; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* Grid 3 kolom 6 ubin pratinjau. */
+.rb-tiles {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 10px;
+  margin-top: 14px;
+}
+.rb-tile {
+  min-height: 96px; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 10px; font-weight: 600; font-size: 13.5px;
+  border-radius: 14px; color: var(--ink); text-decoration: none; text-align: center;
+}
+.rb-tile:hover { text-decoration: none; }
+.rb-tile:active { background: var(--surface-2); }
+.rb-tile .svc-pastel { width: 56px; height: 56px; }
+
+.rb-home-divider { height: 1px; background: var(--line); margin: 14px 0 4px; }
+/* Satu baris voucher. */
+.rb-voucher-row {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  min-height: 56px; padding: 10px 2px; color: var(--ink); text-decoration: none;
+}
+.rb-voucher-row:hover { text-decoration: none; }
+.rb-voucher-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rb-voucher-main b { font-size: 14.5px; }
+.rb-voucher-main span { font-size: 12.5px; color: var(--muted); }
+
+/* Alamat terakhir: baris polos pratinjau. */
+.rb-home-sec {
+  font-size: 15px; font-weight: 800; letter-spacing: -.2px;
+  color: var(--ink); margin: 18px 0 4px;
+}
+.rb-home-sec-row {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+}
+.rb-home-manage {
+  display: inline-flex; align-items: center; min-height: 44px;
+  font-size: .8125rem; font-weight: 600; color: var(--ink);
+}
+.rb-place-row {
+  display: flex; align-items: center; gap: 14px; width: 100%;
+  min-height: 62px; padding: 10px 2px; background: none; border: 0;
+  font: inherit; text-align: left; color: var(--ink); cursor: pointer;
+}
+.rb-place-icon {
+  width: 40px; height: 40px; border-radius: 999px; flex: none;
+  background: var(--chip); color: var(--ink); display: grid; place-items: center;
+}
+.rb-place-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rb-place-main b {
+  font-size: 14.5px; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rb-place-main span {
+  font-size: 12.5px; color: var(--muted); margin-top: 1px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rb-customer .hb-quick-empty p { color: var(--muted); }
+.rb-customer .hb-quick-add {
+  background: var(--rb-cta); color: var(--rb-on-cta); box-shadow: none;
+  border-radius: 999px;
+}
+.rb-customer .hb-skel { background: var(--chip); }

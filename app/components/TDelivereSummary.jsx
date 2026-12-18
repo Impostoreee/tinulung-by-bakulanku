@@ -1,11 +1,11 @@
 "use client";
 
 // Ringkasan pengiriman T-Delivere (Paket C) — RAMPING persis
-// koreksi Andrea atas pratinjau pratinjau-t-delivere: header biru
+// koreksi Andrea atas pratinjau rebuild monokrom: header polos
 // tipis 68px, judul rata kiri, tanpa menu bawah, konten gulir
 // terpisah, tombol "Pesan T-Delivere · RpTotal" menempel paling
-// bawah (safe-area) dan tidak menutup konten. Biru #274BA7 ->
-// #1B9BFF, font SF Pro sistem (warisan globals), ikon SVG
+// bawah (safe-area) dan tidak menutup konten. Monokrom
+// hitam/abu/putih, font SF Pro sistem (warisan globals), ikon SVG
 // ServiceIcon (tanpa emoji), tema terang+malam lewat variabel
 // tema, target sentuh >= 44px, mobile maks 560px.
 // Komponen murni tampilan: semua angka (jarak/ongkir/jasa/diskon/
@@ -61,6 +61,7 @@ export default function TDelivereSummary({
   destination,
   stops = [],
   distanceKm = null,
+  durationMin = null,
   service,
   size = null,
   recipient = null,
@@ -102,10 +103,27 @@ export default function TDelivereSummary({
     (typeof service === "object" && (service?.variant || service?.name)) ||
     tdv?.variant ||
     "T-Delivere";
-  const estimateChip =
-    typeof service === "object"
-      ? service?.etaLabel || service?.estimate || service?.eta || ""
-      : "";
+  // Estimasi hanya dari durasi rute asli (durationMin dari App):
+  // durasi + jam sampai (sekarang + durasi). Tanpa data rute,
+  // chip tidak tampil — tidak ada menit karangan.
+  const routeMinutes =
+    durationMin != null && Number.isFinite(Number(durationMin)) && Number(durationMin) > 0
+      ? Math.round(Number(durationMin))
+      : null;
+  const estimateChip = routeMinutes !== null
+    ? (() => {
+        const arrival = new Date(Date.now() + routeMinutes * 60000)
+          .toLocaleTimeString(lang === "en" ? "en-GB" : "id-ID", {
+            hour: "2-digit", minute: "2-digit",
+          }).replace(":", ".");
+        const dur = routeMinutes < 60
+          ? `${routeMinutes} ${lang === "en" ? "min" : "mnt"}`
+          : `${Math.floor(routeMinutes / 60)} ${lang === "en" ? "h" : "jam"}${routeMinutes % 60 ? ` ${routeMinutes % 60} ${lang === "en" ? "min" : "mnt"}` : ""}`;
+        return `±${dur} · ±${arrival}`;
+      })()
+    : (typeof service === "object"
+        ? service?.etaLabel || service?.estimate || service?.eta || ""
+        : "");
 
   const sizeLabel =
     size == null

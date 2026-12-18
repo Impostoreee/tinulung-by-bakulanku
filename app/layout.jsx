@@ -1,6 +1,7 @@
 import "./globals.css";
 import "./features.css"; // Blok Promo & Bantuan (dulu di globals.css) — dipisah 10 Des 2026 karena globals.css melewati batas argumen CLI skrip deploy (~96 KB/file).
 import "./ui-reference.css"; // Pola komponen referensi UI untuk semua halaman customer (Andrea 11 Des 2026).
+import "./rebuild.css"; // Rebuild monokrom customer (Andrea 18 Des 2026): token + override ter-scope .rb-customer, portal tidak tersentuh.
 // CSS per segmen (performa 12 Des 2026): ui-beranda, ui-aktivitas,
 // ui-profil, ui-wizard, ui-auth, ui-trip, ui-fake-order, ui-merchant,
 // ui-tfood*, ui-tdelivere*, ui-tbike, ui-dompet, ui-promo diimpor
@@ -87,7 +88,7 @@ export default async function RootLayout({ children }) {
         <link rel="manifest" href="/manifest.webmanifest" />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("tinulung-theme");if(t!=="light"&&t!=="dark"){var m=document.cookie.match(/(?:^|; )tinulung-theme=([^;]*)/);t=m?decodeURIComponent(m[1]):"light";if(t!=="light"&&t!=="dark")t="light";}document.documentElement.dataset.theme=t;document.cookie="tinulung-theme="+t+"; path=/; max-age=31536000";var blue=${JSON.stringify(BLUE_HEADER_PREFIXES)};var path=location.pathname;var isBlue=blue.some(function(p){return path===p||path.indexOf(p+"/")===0;});var color=isBlue?"${THEME_COLORS.headerBlue}":(t==="dark"?"${THEME_COLORS.dark}":"${THEME_COLORS.light}");var metas=document.querySelectorAll('meta[name="theme-color"]');var meta=metas[0];for(var i=1;i<metas.length;i++)metas[i].remove();if(!meta){meta=document.createElement("meta");meta.setAttribute("name","theme-color");document.head.appendChild(meta);}meta.setAttribute("content",color);}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem("tinulung-theme");if(t!=="light"&&t!=="dark"){var m=document.cookie.match(/(?:^|; )tinulung-theme=([^;]*)/);t=m?decodeURIComponent(m[1]):"light";if(t!=="light"&&t!=="dark")t="light";}document.documentElement.dataset.theme=t;document.cookie="tinulung-theme="+t+"; path=/; max-age=31536000";var blue=${JSON.stringify(BLUE_HEADER_PREFIXES)};var path=location.pathname;var isBlue=blue.some(function(p){return path===p||path.indexOf(p+"/")===0;});var isPortal=["/driver","/merchant","/admin"].some(function(p){return path===p||path.indexOf(p+"/")===0;});var color=isBlue?"${THEME_COLORS.headerBlue}":(!isPortal?(t==="dark"?"${THEME_COLORS.customerDark}":"${THEME_COLORS.customerLight}"):(t==="dark"?"${THEME_COLORS.dark}":"${THEME_COLORS.light}"));var metas=document.querySelectorAll('meta[name="theme-color"]');var meta=metas[0];for(var i=1;i<metas.length;i++)metas[i].remove();if(!meta){meta=document.createElement("meta");meta.setAttribute("name","theme-color");document.head.appendChild(meta);}meta.setAttribute("content",color);}catch(e){}})();`,
           }}
         />
       </head>

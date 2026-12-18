@@ -142,7 +142,7 @@ html[data-theme="dark"] .bottomnav a.active {
    atas (mask), jadi konten yang menggulir ke belakang area
    menu bawah tidak terbaca. Tidak menangkap sentuhan.
    z-index 1190: di bawah pill (1200), drawer (1300) dan modal
-   (1500), di atas konten biasa; footer/sheet wizard (1100/
+   (1500), di atas konten biasa); footer/sheet wizard (1100/
    1150) tidak tertutup karena menu bawah tidak tampil di sana.
    Hanya mobile, sama seperti pill-nya. */
 .bottomnav-backdrop { display: none; }
@@ -514,7 +514,7 @@ html[data-theme="dark"] .posttrip .trip-form-error { color: #f87171; }
 }
 .posttrip .trip-driver-avatar {
   width: 56px; height: 56px; border-radius: 50%; flex: none;
-  background: linear-gradient(135deg, var(--grad1), var(--grad2)); color: #fff;
+  background: linear-gradient(135deg, var(--grad1), var(--grad2); color: #fff);
   display: flex; align-items: center; justify-content: center;
   font-size: 1.375rem; font-weight: 700;
 }
@@ -721,3 +721,151 @@ html[data-theme="dark"] .lc-eta--stale { color: #fbbf24; }
 }
 .posttrip .trip-route-label { font-size: 11px; line-height: 1.3; }
 .posttrip .trip-route-addr { font-size: 14px; line-height: 1.3; }
+
+/* ===== Rebuild monokrom customer (Andrea 18 Des 2026) =====
+   SEMUA aturan blok ini ter-scope .rb-customer: dashboard driver
+   yang ikut mengimpor file ini TIDAK berubah (driver tidak berada
+   di dalam .rb-customer). CTA hitam terang / putih malam. */
+.rb-customer .trip-sheet {
+  border: 1px solid var(--line); border-radius: 24px; box-shadow: none;
+}
+.rb-customer .trip-searching .ui-screen-title { color: var(--ink); }
+.rb-customer .trip-searching-pulse {
+  background: var(--rb-cta); color: var(--rb-on-cta); box-shadow: none;
+}
+.rb-customer .trip-cancel-btn {
+  min-height: 54px; border-radius: 14px;
+  border: 1.5px solid var(--line); background: var(--surface); color: var(--ink);
+}
+.rb-customer .trip-cancel-btn:hover { background: var(--surface-muted); }
+.rb-customer .trip-map { border: 1px solid var(--line); border-radius: 24px; box-shadow: none; }
+.rb-customer .trip-addr {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: 14px; box-shadow: none;
+}
+.rb-customer .trip-addr .ui-route-dot--from { background: var(--rb-cta); color: var(--rb-on-cta); }
+.rb-customer .trip-addr .ui-route-dot--to { background: var(--rb-cta); }
+.rb-customer .trip-addr .ui-route-dot--to::after { background: var(--rb-on-cta); }
+.rb-customer .trip-eta { background: var(--rb-cta); color: var(--rb-on-cta); }
+.rb-customer .trip-eta-ico { background: var(--chip); color: var(--ink); }
+.rb-customer .trip-round {
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); box-shadow: none;
+}
+.rb-customer .trip-round--sos { background: var(--rb-cta); color: var(--rb-on-cta); border: 0; }
+.rb-customer .trip-badge { background: var(--chip); color: var(--muted); }
+.rb-customer .trip-badge--ok,
+html[data-theme="dark"] .rb-customer .trip-badge--ok {
+  background: var(--chip); color: var(--ink);
+}
+.rb-customer .order-map .route-pill {
+  min-height: 44px; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); box-shadow: none;
+}
+.rb-customer .order-map .map-tool-btn--icon {
+  width: 44px; height: 44px; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); box-shadow: none;
+}
+.rb-customer .order-map .pick-hint {
+  background: var(--rb-cta); color: var(--rb-on-cta); border-radius: 14px;
+}
+.rb-customer .order-map .pick-hint button { color: var(--rb-on-cta); min-height: 44px; }
+/* SOS customer hitam/putih; SOS driver (tanpa class ini) tetap merah */
+.rb-customer .sos-box--customer .sos-btn {
+  min-height: 54px; border-radius: 14px;
+  background: var(--rb-cta); color: var(--rb-on-cta); box-shadow: none;
+}
+.rb-customer .ui-card.sos-confirm.sos-box--customer,
+.rb-customer .ui-card.sos-sent.sos-box--customer,
+html[data-theme="dark"] .rb-customer .ui-card.sos-confirm.sos-box--customer,
+html[data-theme="dark"] .rb-customer .ui-card.sos-sent.sos-box--customer {
+  background: var(--surface-muted); border: 1px solid var(--line); box-shadow: none;
+}
+.rb-customer .sos-box--customer .sos-actions .btn-ghost {
+  min-height: 54px; border-radius: 14px;
+  border: 1.5px solid var(--line); background: var(--surface); color: var(--ink);
+}
+.rb-customer .sos-box--customer .sos-numbers a,
+.rb-customer .sos-box--customer .sos-numbers-inline a { color: var(--ink); }
+.rb-customer .sos-box--customer .sos-error,
+html[data-theme="dark"] .rb-customer .sos-box--customer .sos-error {
+  color: var(--ink); font-weight: 700;
+}
+/* Selesai trip: bintang hitam, chip/tip monokrom, poin grayscale */
+.rb-customer .posttrip .star { color: var(--faint); }
+.rb-customer .posttrip .star.on { color: var(--ink); }
+.rb-customer .posttrip .chip { background: var(--chip); color: var(--ink); }
+.rb-customer .posttrip .chip.active {
+  background: var(--surface); color: var(--ink);
+  border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink) inset;
+}
+.rb-customer .posttrip .trip-driver-avatar {
+  background: var(--rb-cta); color: var(--rb-on-cta);
+}
+.rb-customer .posttrip .trip-points-img { filter: grayscale(1); }
+.rb-customer .posttrip .trip-route-ico { color: var(--rb-on-cta); }
+.rb-customer .posttrip .trip-route-ico--from,
+.rb-customer .posttrip .trip-route-ico--to { background: var(--rb-cta); }
+.rb-customer .posttrip .trip-route-ico--to span { background: var(--rb-on-cta); }
+.rb-customer .posttrip .trip-pay-total { background: var(--chip); }
+.rb-customer .posttrip .trip-actions .btn,
+.rb-customer .posttrip .trip-tip-pending .btn {
+  min-height: 54px; border-radius: 14px;
+}
+.rb-customer .posttrip .trip-actions .btn-ghost {
+  border: 1.5px solid var(--line); background: var(--surface); color: var(--ink);
+}
+.rb-customer .posttrip .trip-tip-pending,
+html[data-theme="dark"] .rb-customer .posttrip .trip-tip-pending {
+  background: var(--surface-muted); color: var(--ink);
+  border: 1px solid var(--line); box-shadow: none;
+}
+.rb-customer .posttrip .trip-tip-cancel { color: var(--ink); min-height: 44px; }
+.rb-customer .posttrip .trip-tip-yes {
+  background: var(--rb-cta); color: var(--rb-on-cta); box-shadow: none;
+}
+.rb-customer .posttrip .trip-form-error,
+.rb-customer .posttrip .trip-tip-error,
+html[data-theme="dark"] .rb-customer .posttrip .trip-form-error,
+html[data-theme="dark"] .rb-customer .posttrip .trip-tip-error {
+  color: var(--ink); font-weight: 700;
+}
+/* Lacak publik: ETA basi + lencana kesegaran monokrom */
+.rb-customer .lc-eta--stale,
+html[data-theme="dark"] .rb-customer .lc-eta--stale { color: var(--muted); }
+.rb-customer .fresh-badge, .rb-customer [class*="fresh-"] {
+  background: var(--chip); color: var(--ink); border-color: var(--line);
+}
+.rb-customer .tt-pulse-marker--mono span { background: rgba(17, 17, 17, .26); }
+html[data-theme="dark"] .rb-customer .tt-pulse-marker--mono span { background: rgba(255, 255, 255, .26); }
+.rb-customer button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.rb-customer .lc-sheet { border: 1px solid var(--line); border-radius: 24px; box-shadow: none; }
+.rb-customer .lc-map { border: 1px solid var(--line); border-radius: 24px; overflow: hidden; }
+.rb-customer .lc-eta {
+  background: var(--chip); color: var(--ink);
+  border-radius: 999px; padding: .35rem .75rem; font-weight: 700;
+}
+.rb-customer .lc-route .ui-route-dot--from,
+.rb-customer .lc-route .ui-route-dot--to { background: var(--rb-cta); }
+.rb-customer .lc-driver .ui-tile--blue {
+  background: var(--rb-cta); color: var(--rb-on-cta);
+}
+.rb-customer .bottomnav {
+  background: var(--surface); border: 1px solid var(--line); box-shadow: none;
+}
+.rb-customer .bottomnav a:hover, .rb-customer .bottomnav a.active,
+html[data-theme="dark"] .rb-customer .bottomnav a.active { color: var(--ink); }
+.rb-customer .bottomnav a.active { background: transparent; }
+.rb-customer .bottomnav a.active .bn-dot { background: var(--ink); }
+.rb-customer .topbar--ref { box-shadow: none; border-bottom: 1px solid var(--line); }
+.rb-customer .topbar--ref nav a:hover, .rb-customer .topbar--ref nav a.active {
+  color: var(--ink); background: var(--chip);
+}
+.rb-customer .topbar--ref .hamburger-btn { color: var(--ink); box-shadow: none; }
+.rb-customer .topbar--ref .btn-ghost {
+  background: var(--rb-cta); color: var(--rb-on-cta); box-shadow: none; border-radius: 14px;
+}
+.rb-customer .topbar--ref .btn:not(.btn-ghost) { color: var(--ink); border-radius: 14px; }
+.rb-customer .drawer--ref .drawer-ico { background: var(--chip); color: var(--ink); }
+.rb-customer .pub-back { color: var(--ink); box-shadow: none; }
+.rb-customer .pub-back:focus-visible { outline-color: var(--ink); }

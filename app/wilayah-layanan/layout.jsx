@@ -5,6 +5,7 @@
 // auth < trip < fake-order) supaya cascade tidak berubah.
 import "../ui-wizard.css";
 import "../ui-trip.css";
+import "../ui-profil.css"; // Rebuild monokrom: dasar halaman publik (18 Des 2026).
 
 export default function WilayahLayananLayout({ children }) {
   return children;

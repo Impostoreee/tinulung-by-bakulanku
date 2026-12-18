@@ -10,11 +10,6 @@ export default function TFoodLayout({ children }) {
   return children;
 }
 
-// Header gradasi biru di kedua tema: bar browser #274BA7 sejak
-// render pertama, menyatu dengan header (Andrea 19:54 WIB).
-export const viewport = {
-  width: "device-width",
-  initialScale: 1,
-  viewportFit: "cover",
-  themeColor: "#274BA7",
-};
+// Rebuild monokrom (18 Des 2026): header polos putih/hitam, jadi
+// TIDAK ada viewport segmen — bar browser mengikuti tema customer
+// dari root layout (#ffffff terang / #0a0a0a malam).

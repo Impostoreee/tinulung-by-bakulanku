@@ -1,14 +1,21 @@
 "use client";
 
-// T-Bike/T-Car customer layar penuh pola pratinjau final
-// (Andrea 12 Des 2026 12:45 WIB "sudah bagus terapkan… 100%
-// samakan bentuk gaya dan animasinya"): Mau pergi -> Set lokasi
-// jemput -> peta rute + sheet layanan tiga posisi, tab
-// T-Bike|T-Car swipe, CEPAT/HEMAT (Hemat 90% Cepat, server),
-// kartu kedua Comfort/XL, sheet pembayaran, halaman Voucher,
-// sheet jadwal kalender T-Car. Data asli: GPS, TomTom, fare-quote
-// server, voucher server, saldo/poin asli, order sungguhan pola
-// QuickOrder. Split bill belum ada servernya -> sheet jujur.
+// T-Bike/T-Car customer layar penuh, rebuild monokrom
+// (Andrea 18 Des 2026, patokan pratinjau-rebuild-tinulung-customer):
+// Mau pergi (header polos, tanpa hero ilustrasi) -> Set lokasi
+// jemput (pin tengah, peta bergerak di bawahnya) -> peta rute abu
+// + kartu alamat 62px + sheet layanan tiga posisi, tab
+// T-Bike|T-Car swipe, Cepat/Hemat (Hemat 90% Cepat, server),
+// kartu kedua Comfort/XL, rincian tarif + jasa Rp2.000, sheet
+// pembayaran, halaman Voucher, sheet jadwal kalender T-Car.
+// Estimasi dari data asli: durasi rute TomTom
+// (routeVia -> minutes dari travelTimeInSeconds) -> jam sampai
+// = berangkat + durasi. Menit jemput TIDAK ditampilkan sebelum
+// driver ditugaskan (belum ada data dispatch untuk customer),
+// jadi tidak ada angka karangan. Data asli: GPS, TomTom,
+// fare-quote server, voucher server, saldo/poin asli, order
+// sungguhan pola QuickOrder. Split bill belum ada servernya ->
+// sheet jujur. QRIS trip nonaktif jujur.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLanguage } from "./LanguageProvider";
@@ -31,6 +38,13 @@ import {
 
 const APP_FEE = 2000;
 const MAX_STOPS = 5;
+
+// Jam HH.MM dari waktu acuan + durasi rute asli (menit).
+function arrivalClock(baseDate, durationMin) {
+  if (!baseDate || durationMin == null || !Number.isFinite(Number(durationMin))) return null;
+  const d = new Date(baseDate.getTime() + Number(durationMin) * 60000);
+  return `${String(d.getHours()).padStart(2, "0")}.${String(d.getMinutes()).padStart(2, "0")}`;
+}
 
 function placeOf(p) {
   if (!p) return null;
@@ -89,37 +103,10 @@ function Icon({ name, size = 20 }) {
   );
 }
 
-// Ilustrasi kendaraan persis pratinjau (motorSVG/carSVG).
-function VehicleArt({ kind, body, dark, xl = false }) {
-  if (kind === "car") {
-    return (
-      <svg viewBox="0 0 100 64" aria-hidden="true">
-        <path d={xl
-          ? "M6 46c0-7 3-10 10-12l7-15c1.6-3.4 4.6-5 9-5h34c4.4 0 7.4 1.6 9 5l7 14c7 2 12 5 12 13v4H6Z"
-          : "M8 44c0-6 4-9 12-11l9-13c2-3 5-4 9-4h24c4 0 7 1 10 4l9 12c7 2 11 5 11 12v6H8Z"} fill={body} />
-        <path d="M32 31l7-10h11v10Zm22 0V21h8l8 10Z" fill="#17356E" opacity=".85" />
-        <path d="M14 40h72" stroke="#fff" strokeWidth="2.4" opacity=".35" />
-        <rect x="56" y="35" width="9" height="3" rx="1.5" fill="#17356E" opacity=".55" />
-        <circle cx="26" cy="50" r="9" fill="#22304A" /><circle cx="26" cy="50" r="4" fill="#C9D6E8" />
-        <circle cx="74" cy="50" r="9" fill="#22304A" /><circle cx="74" cy="50" r="4" fill="#C9D6E8" />
-        <rect x="84" y="38" width="7" height="4" rx="2" fill="#FFD66B" />
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 96 68" aria-hidden="true">
-      <circle cx="20" cy="54" r="11" fill="#22304A" /><circle cx="20" cy="54" r="5" fill="#C9D6E8" />
-      <circle cx="78" cy="54" r="11" fill="#22304A" /><circle cx="78" cy="54" r="5" fill="#C9D6E8" />
-      <path d="M20 54 36 34h14l10 12 18 8-6 2H58L46 42H34L26 54Z" fill={body} />
-      <path d="M62 22l10 14 8 18h-8L62 34Z" fill={dark} />
-      <rect x="30" y="28" width="24" height="7" rx="3.5" fill="#17356E" />
-      <path d="M36 40h14l4 6H40Z" fill="#fff" opacity=".35" />
-      <circle cx="84" cy="42" r="3.4" fill="#FFD66B" />
-      <circle cx="46" cy="12" r="7" fill="#F2C49B" /><path d="M39 12a7 7 0 0 1 14 0Z" fill={dark} />
-      <rect x="46" y="10.5" width="7" height="3" rx="1.5" fill="#17356E" />
-      <path d="M42 19l-4 12h10l4-8 8 4 3-5-10-6Z" fill={dark} />
-    </svg>
-  );
+// Ikon kendaraan garis monokrom pratinjau rebuild (chip abu di
+// CSS .tbk-svc-veh); warna mengikuti currentColor tema.
+function VehicleArt({ kind }) {
+  return <Icon name={kind === "car" ? "car" : "bike"} size={27} />;
 }
 
 export default function TBikeApp() {
@@ -155,8 +142,14 @@ export default function TBikeApp() {
   const [quotes, setQuotes] = useState({});
   const [fares, setFares] = useState({});
   const [quotesState, setQuotesState] = useState("idle");
-  const [paymentMethod, setPaymentMethod] = useState(() => loadPrimaryPayment());
-  const [primaryPayment, setPrimaryPayment] = useState(() => loadPrimaryPayment());
+  // QRIS trip belum tersedia: preferensi lama "QRIS" tidak boleh
+  // menjadi metode terpilih (footer/order akan menjanjikan QRIS).
+  const initialPay = () => {
+    const v = loadPrimaryPayment();
+    return v === "QRIS" ? "Tunai" : v;
+  };
+  const [paymentMethod, setPaymentMethod] = useState(initialPay);
+  const [primaryPayment, setPrimaryPayment] = useState(initialPay);
   const [promoId, setPromoId] = useState(null);
   const [promoCheck, setPromoCheck] = useState(null);
   const [promoChecking, setPromoChecking] = useState(false);
@@ -644,16 +637,15 @@ export default function TBikeApp() {
     <div className={`tbk-app${dark ? " tbk-dark" : ""}`}>
       {screen === "home" && (
         <HomeScreen
-          tt={tt} lang={lang} dark={dark} tab={tab}
-          firstName={firstName} greetKey={greetKey} hour={hour}
-          pickup={pickup} pickupLocating={pickupLocating}
+          tt={tt} lang={lang} dark={dark}
+          firstName={firstName} greetKey={greetKey}
+          pickup={pickup}
           recentPlaces={recentPlaces} savedPlaces={savedPlaces}
           onBookmark={toggleBookmark}
           onPickPlace={(p) => { rememberPlace(p); setDestination(placeOf(p)); setScreen("setpickup"); }}
           homePlace={savedByCategory("Rumah")}
           officePlace={savedByCategory("Kantor")}
           onBack={() => router.push("/beranda")}
-          onSearch={() => { setSearchMode("dest"); setScreen("search"); }}
           onSetPickup={() => setScreen("setpickup")}
           onPickRecent={pickRecent}
           onSaveChip={(cat) => {
@@ -701,7 +693,7 @@ export default function TBikeApp() {
           onSwitchTab={switchTab}
           tabSkeleton={tabSkeleton}
           priceFor={priceFor}
-          total={total} discount={discount} pointsEarn={pointsEarn}
+          total={total} discount={discount} pointsEarn={pointsEarn} fare={fare} appFee={APP_FEE}
           paymentMethod={paymentMethod} walletBalance={walletBalance}
           voucherPillLabel={voucherPillLabel}
           promoApplied={promoApplies ? appliedPromo : null}
@@ -828,11 +820,11 @@ export default function TBikeApp() {
 }
 
 // ---------- Layar 1: Mau pergi ----------
-// Geometri + ilustrasi persis pratinjau final: hero langit/bukit
-// per waktu (pagi-siang day, sore dusk, malem night), kampanye
-// YUK t-bike/t-car HEMAT, banner voucher menimpa -66, kartu utama
-// -20 berisi peta mini + cari inline + chip simpan + riwayat.
-function HomeScreen({ tt, lang, dark, tab, firstName, greetKey, hour, pickup, pickupLocating, recentPlaces, savedPlaces, onBookmark, onPickPlace, homePlace, officePlace, onBack, onSearch, onSetPickup, onPickRecent, onSaveChip, onVoucher }) {
+// Rebuild monokrom: header polos sapaan + "Mau pergi" (hero
+// ilustrasi langit/kampanye dibuang), banner voucher chip abu,
+// kartu berisi peta mini abu + cari inline + chip simpan +
+// riwayat. Pull-to-refresh elastis dipertahankan.
+function HomeScreen({ tt, lang, dark, firstName, greetKey, pickup, recentPlaces, savedPlaces, onBookmark, onPickPlace, homePlace, officePlace, onBack, onSetPickup, onPickRecent, onSaveChip, onVoucher }) {
   const scrollRef = useRef(null);
   const pullRef = useRef({ startY: null, dy: 0 });
   const [query, setQuery] = useState("");
@@ -841,7 +833,6 @@ function HomeScreen({ tt, lang, dark, tab, firstName, greetKey, hour, pickup, pi
   const [searched, setSearched] = useState(false);
   const seqRef = useRef(0);
   const promo = PROMOS[0];
-  const heroKind = hour >= 15 && hour < 19 ? "dusk" : hour >= 4 && hour < 15 ? "day" : "night";
 
   // Cari tujuan inline seperti pratinjau: ketikan menyaring daftar
   // di kartu yang sama (hasil TomTom asli, bukan pindah layar).
@@ -924,84 +915,17 @@ function HomeScreen({ tt, lang, dark, tab, firstName, greetKey, hour, pickup, pi
 
   return (
     <div className="tbk-home" ref={scrollRef} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
-      <header className={`tbk-hero tbk-hero--${heroKind}`}>
-        <svg className="tbk-hero-sky" viewBox="0 0 402 330" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
-          {heroKind === "night" ? (
-            <g>
-              <g fill="#fff"><circle cx="52" cy="26" r="1.8" /><circle cx="128" cy="44" r="1.4" /><circle cx="216" cy="20" r="1.8" />
-                <circle cx="300" cy="50" r="1.4" /><circle cx="368" cy="30" r="1.7" /><circle cx="172" cy="66" r="1.3" /><circle cx="338" cy="78" r="1.3" /></g>
-              <path d="M118 18a17 17 0 1 0 12 29 13.5 13.5 0 1 1-12-29Z" fill="#fff" />
-            </g>
-          ) : (
-            <g>
-              <circle cx="118" cy="34" r="26" fill="#FFE9A8" opacity=".55" />
-              <circle cx="118" cy="34" r="16" fill="#FFD66B" />
-              <g fill="#fff" opacity=".92"><ellipse cx="56" cy="52" rx="24" ry="9" /><ellipse cx="72" cy="45" rx="17" ry="8" />
-                <ellipse cx="322" cy="42" rx="27" ry="10" /><ellipse cx="340" cy="35" rx="18" ry="8" />
-                <ellipse cx="238" cy="72" rx="20" ry="7" /></g>
-            </g>
-          )}
-          <path fill="#0A2C63" opacity=".85" d="M0 168V104h24V78h18v26h13V62h22v42h15V88h20v16h16V70h24v34h14V92h22v12h15V76h23v28h14V90h21v14h16V66h22v38h14V84h20v20h18v64Z" />
-          <g fill="#FFD66B" opacity=".9"><rect x="30" y="92" width="4" height="5" /><rect x="68" y="78" width="4" height="5" />
-            <rect x="140" y="86" width="4" height="5" /><rect x="188" y="100" width="4" height="5" /><rect x="240" y="90" width="4" height="5" />
-            <rect x="296" y="98" width="4" height="5" /><rect x="344" y="82" width="4" height="5" /></g>
-        </svg>
-        <div className="tbk-hero-hill" aria-hidden="true" />
+      <header className="tbk-hero">
         <button type="button" className="tbk-chip-back tbk-hero-back" onClick={onBack} aria-label={tt("tbk.back")}>
           <Icon name="back" size={21} />
         </button>
-        <div className="tbk-campaign" aria-hidden="true">
-          <svg viewBox="0 0 370 118">
-            <g>
-              <circle cx="86" cy="30" r="10" fill="#F2C49B" />
-              <path d="M76 28a10 10 0 0 1 20 0l-2-9a12 8 0 0 0-16 0Z" fill="#16233C" />
-              <path d="M78 42h16l3 34H75Z" fill="#1273D6" />
-              <path d="M79 46 62 30l6-6 14 13Z" fill="#1273D6" />
-              <circle cx="63" cy="26" r="5" fill="#F2C49B" />
-              <path d="M94 46l13 12-4 6-12-10Z" fill="#0E63D8" />
-              <path d="M78 76l-3 30h8l4-24 5 24h8l-4-30Z" fill="#16233C" />
-              <rect x="71" y="104" width="13" height="5" rx="2.5" fill="#fff" />
-              <rect x="91" y="104" width="13" height="5" rx="2.5" fill="#fff" />
-            </g>
-            <text x="185" y="72" textAnchor="middle" fontFamily="-apple-system,'SF Pro Display',Arial,sans-serif"
-              fontSize="62" fontWeight="900" letterSpacing="1" fill="#fff"
-              stroke="rgba(255,255,255,.35)" strokeWidth="6" paintOrder="stroke">{tt("tbk.campaign")}</text>
-            <g transform="rotate(-3 150 92)">
-              <rect x="116" y="80" width="66" height="23" rx="11.5" fill="#fff" />
-              <text x="149" y="96" textAnchor="middle" fontSize="14" fontWeight="800" fill="#1273D6"
-                fontFamily="-apple-system,Arial,sans-serif">{tab === "car" ? "t-car" : "t-bike"}</text>
-            </g>
-            <g transform="rotate(-6 222 90)">
-              <path d="M184 78h80l-7 23h-80Z" fill="#0B2A5B" />
-              <text x="223" y="95" textAnchor="middle" fontSize="14.5" fontWeight="900" letterSpacing="1.5"
-                fill="#fff" fontFamily="-apple-system,Arial,sans-serif">{tt("tbk.campaignSub")}</text>
-            </g>
-            <g>
-              <circle cx="282" cy="96" r="13" fill="#16233C" /><circle cx="282" cy="96" r="6" fill="#C9D6E8" />
-              <circle cx="340" cy="96" r="13" fill="#16233C" /><circle cx="340" cy="96" r="6" fill="#C9D6E8" />
-              <path d="M282 96 300 70h16l10 14 14 12-8 3h-14l-9-13h-13l-8 10Z" fill="#fff" />
-              <path d="M324 52l12 18 8 26h-9l-12-26Z" fill="#DFF2FF" />
-              <rect x="292" y="62" width="26" height="8" rx="4" fill="#0B2A5B" />
-              <circle cx="306" cy="34" r="10" fill="#F2C49B" />
-              <path d="M295 34a11 11 0 0 1 22 0Z" fill="#1B9BFF" />
-              <path d="M300 45l-5 20h12l5-13 11 6 4-7-13-8Z" fill="#0E63D8" />
-            </g>
-          </svg>
-        </div>
         <p className="tbk-hero-sub">{tt(greetKey, { name: firstName })}</p>
         <h1 className="tbk-hero-greet">{tt("tbk.wantGo", { name: firstName })}</h1>
       </header>
 
       <button type="button" className="tbk-home-voucher" onClick={onVoucher}>
         <span className="tbk-home-voucher-icon">
-          <svg width="24" height="24" viewBox="0 0 96 68" aria-hidden="true">
-            <circle cx="20" cy="54" r="11" fill="#16233C" /><circle cx="78" cy="54" r="11" fill="#16233C" />
-            <path d="M20 54 36 34h14l10 12 18 8-6 2H58L46 42H34L26 54Z" fill="#1B9BFF" />
-            <path d="M62 22l10 14 8 18h-8L62 34Z" fill="#274BA7" />
-            <rect x="30" y="28" width="24" height="7" rx="3.5" fill="#17356E" />
-            <circle cx="46" cy="12" r="7" fill="#F2C49B" /><path d="M39 12a7 7 0 0 1 14 0Z" fill="#274BA7" />
-            <path d="M42 19l-4 12h10l4-8 8 4 3-5-10-6Z" fill="#274BA7" />
-          </svg>
+          <Icon name="ticket" size={22} />
         </span>
         <span className="tbk-home-voucher-body">
           <strong>{lang === "en" ? promo.title_en : promo.title} {tt("tbk.voucherFor", { service: lang === "en" ? promo.serviceLabel_en : promo.serviceLabel }).replace(/^Buat/, "buat").replace(/^For/, "for")}</strong>
@@ -1015,7 +939,7 @@ function HomeScreen({ tt, lang, dark, tab, firstName, greetKey, hour, pickup, pi
           <div className="tbk-home-map-inner">
             <TomTomMap
               pickup={pickup ? { lat: pickup.lat, lon: pickup.lng, label: pickup.label } : null}
-              dest={null} route={null} height={150} dark={dark} hideControls oneFingerPan pinStyle="dot"
+              dest={null} route={null} height={150} dark={dark} hideControls oneFingerPan pinStyle="dot" mono
               accuracyCircle={pickup?.mine && pickup.accuracy ? { lat: pickup.lat, lon: pickup.lng, radiusM: pickup.accuracy } : null}
             />
           </div>
@@ -1222,7 +1146,7 @@ function SetPickupScreen({ tt, dark, pickup, pickupLocating, onBack, onEdit, onN
       <div className="tbk-map-full">
         <TomTomMap
           pickup={null} dest={null} route={null} height="100%" dark={dark}
-          hideControls oneFingerPan preserveCamera cameraKey="setpickup"
+          hideControls oneFingerPan preserveCamera cameraKey="setpickup" mono
           initialCenter={center ? { lat: center.lat, lon: center.lng } : null}
           initialZoom={15.5}
           focusPoint={center && focusNonce ? { lat: center.lat, lon: center.lng, nonce: focusNonce } : null}
@@ -1278,7 +1202,7 @@ function ServiceScreen(props) {
   const {
     tt, lang, dark, tab, pickup, destination, stops, route, routeState, quotesState,
     selectedService, onSelectService, onSwitchTab, tabSkeleton, priceFor,
-    total, discount, pointsEarn, paymentMethod, walletBalance, voucherPillLabel, promoApplied, scheduledAt,
+    total, discount, pointsEarn, fare, appFee, paymentMethod, walletBalance, voucherPillLabel, promoApplied, scheduledAt,
     submitting, submitError, createdOrderId, tooFar, refitNonce, focusPoint,
     onBack, onEditPickup, onEditDest, onAddStop, onRemoveStop, onSplit, onTripType, onTarget,
     onPayment, onVoucher, onSchedule, onRemoveSchedule, onMore, onRetry, onSubmit, onViewActivity,
@@ -1548,7 +1472,21 @@ function ServiceScreen(props) {
     );
   };
 
-  const eta = route?.durationMin != null ? tt("tbk.minutes", { min: route.durationMin }) : "";
+  // Jam sampai segar selama sheet terbuka (tick 30 dtk).
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(Date.now()), 30000);
+    return () => clearInterval(id);
+  }, []);
+  // Estimasi asli: durasi rute TomTom (route.durationMin dari
+  // travelTimeInSeconds). Jam sampai = jam berangkat acuan +
+  // durasi (sekarang, atau jam jemput terjadwal T-Car). Menit
+  // jemput tidak dikarang: belum ada data dispatch customer.
+  const durationMin = route?.durationMin ?? null;
+  const arriveClock = arrivalClock(scheduledAt || new Date(nowTick), durationMin);
+  const tripEstimate = durationMin != null
+    ? `${lang === "en" ? "Trip" : "Perjalanan"} \u00b1${tt("tbk.minutes", { min: durationMin })}${arriveClock ? ` \u00b7 ${lang === "en" ? "arrive" : "sampai"} ${arriveClock}` : ""}`
+    : "";
   // Label awal tidak menjanjikan Saldo sebelum saldo diketahui cukup.
   const displayMethod = paymentMethod === "Saldo"
     && (walletBalance == null || (total != null && walletBalance < total)) ? "Tunai" : paymentMethod;
@@ -1571,7 +1509,7 @@ function ServiceScreen(props) {
   const saldoInsufficient = walletBalance != null && total != null && walletBalance < total;
   const paySub = displayMethod === "Saldo"
     ? (walletBalance != null ? tt("tbk.saldoHint", { balance: formatRupiah(walletBalance) }) : tt("tbk.saldoUnknown"))
-    : displayMethod === "QRIS" ? tt("tbk.qrisFooterSub") : tt("tbk.cashFooterSub");
+    : displayMethod === "QRIS" ? tt("tbk.qrisHint") : tt("tbk.cashFooterSub");
 
   const mapPickup = useMemo(
     () => (pickup ? { lat: pickup.lat, lon: pickup.lng, label: pickup.label } : null),
@@ -1605,7 +1543,7 @@ function ServiceScreen(props) {
           pickup={mapPickup}
           dest={mapDest}
           route={route?.geometry || null}
-          height="100%" dark={dark} hideControls oneFingerPan preserveCamera pinStyle="preview"
+          height="100%" dark={dark} hideControls oneFingerPan preserveCamera pinStyle="preview" mono
           cameraKey={mapCameraKey}
           fitPadding={mapFitPadding}
           accuracyCircle={mapAccuracy}
@@ -1709,7 +1647,7 @@ function ServiceScreen(props) {
               <div className={`tbk-svc-card${selectedService !== second.id ? " selected" : ""}`} ref={card1Ref}>
                 <button type="button" className="tbk-svc-head" onClick={() => onSelectService(cepat.id)}>
                   <span className="tbk-svc-veh">
-                    <VehicleArt kind={tab === "bike" ? "bike" : "car"} body="#1B9BFF" dark="#274BA7" />
+                    <VehicleArt kind={tab === "bike" ? "bike" : "car"} />
                   </span>
                   <span>
                     <b>{tab === "bike" ? tt("tbk.bikeName") : tt("tbk.carName")} <i className="tbk-info-ic">i</i></b>
@@ -1732,7 +1670,7 @@ function ServiceScreen(props) {
                         <span className={`tbk-tag tbk-tag--${tag}`}>{label}</span>
                         {distChip && <span className="tbk-min-chip">{distChip}</span>}
                       </span>
-                      <span className="tbk-tier-desc">{desc}</span>
+                      <span className="tbk-tier-desc">{desc}{tripEstimate ? ` \u00b7 ${tripEstimate}` : ""}</span>
                     </span>
                     {priceRow(svc)}
                     <span className="tbk-radio" aria-hidden="true" />
@@ -1747,8 +1685,8 @@ function ServiceScreen(props) {
                 >
                   <span className="tbk-svc-veh">
                     {tab === "bike"
-                      ? <VehicleArt kind="bike" body="#3A465C" dark="#22304A" />
-                      : <VehicleArt kind="car" body="#274BA7" xl />}
+                      ? <VehicleArt kind="bike" />
+                      : <VehicleArt kind="car" />}
                   </span>
                   <span className="tbk-tier-grow">
                     <b>{tab === "bike" ? tt("tbk.comfort") : tt("tbk.xl")}</b>
@@ -1759,13 +1697,39 @@ function ServiceScreen(props) {
                         {tt("tbk.passengers", { n: tab === "bike" ? 1 : 6 })}
                       </span>
                     </span>
-                    <span className="tbk-svc-desc">{tab === "bike" ? tt("tbk.comfortDesc") : tt("tbk.xlDesc")}</span>
+                    <span className="tbk-svc-desc">{tab === "bike" ? tt("tbk.comfortDesc") : tt("tbk.xlDesc")}{tripEstimate ? ` \u00b7 ${tripEstimate}` : ""}</span>
                   </span>
                   {priceRow(second)}
                 </button>
               </div>
             </>
           )}
+        {fare != null && total != null && (
+          <div className="tbk-fare-detail" aria-label={lang === "en" ? "Fare details" : "Rincian tarif"}>
+            <div className="tbk-fare-row">
+              <span>{lang === "en" ? "Route" : "Rute"}</span>
+              <b>{[distChip, tripEstimate].filter(Boolean).join(" \u00b7 ") || "\u2014"}</b>
+            </div>
+            <div className="tbk-fare-row">
+              <span>{lang === "en" ? "Fare" : "Tarif perjalanan"}</span>
+              <b>{formatRupiah(fare)}</b>
+            </div>
+            <div className="tbk-fare-row">
+              <span>{tt("tbk.searchAppFee")}</span>
+              <b>{formatRupiah(appFee)}</b>
+            </div>
+            {discount > 0 && (
+              <div className="tbk-fare-row">
+                <span>{tt("tbk.searchVoucher")}</span>
+                <b>-{formatRupiah(discount)}</b>
+              </div>
+            )}
+            <div className="tbk-fare-row tbk-fare-row--total">
+              <span>{tt("tbk.searchTotal")}</span>
+              <b>{formatRupiah(total)}</b>
+            </div>
+          </div>
+        )}
         </div>
         <p className="tbk-tariff-note" ref={tariffRef}>
           <Icon name="doc" size={17} /> {tt("tbk.tariffNote")}
@@ -1824,7 +1788,10 @@ function ServiceScreen(props) {
             <span className="tbk-order-lbl">{tt("tbk.order")}</span>
             <span className="tbk-order-total">
               {discount > 0 && total != null && <s>{formatRupiah(total + discount)}</s>}
-              {total != null ? formatRupiah(total) : "—"}
+              {total != null ? formatRupiah(total) : "\u2014"}
+              {pointsEarn > 0 && (
+                <span className="tbk-order-points">{tt("tbk.pointsEarn", { points: pointsEarn })}</span>
+              )}
             </span>
             <span className="tbk-order-arr"><Icon name="arrowRight" size={18} /></span>
           </button>

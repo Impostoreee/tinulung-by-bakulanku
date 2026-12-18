@@ -7,8 +7,8 @@
    contain di features.css tidak diubah), logo bawah sambutan 72px,
    logo header form 60px di tengah, tombol kembali chip bundar
    44x44 panah saja di kiri atas, kotak OTP enam digit, chip bahasa.
-   Identitas biru Tinulung #274BA7 -> #1B9BFF; tema terang+malam
-   memakai variabel tema yang sama dengan ui-reference.css. */
+   Identitas lama biru diganti rebuild monokrom di blok akhir
+   file ini (18 Des 2026). */
 
 /* ---------- Sambutan ---------- */
 .auth-wrap .ao-lang {
@@ -28,7 +28,7 @@
 .auth-wrap .ao-consent a { display: inline-flex; align-items: center; min-height: 44px; margin: -.65rem 0; }
 /* Pill akun = CTA pill pola .ui-cta (gradasi + bayangan), avatar tetap. */
 .auth-wrap .ao-account {
-  min-height: 60px; box-shadow: 0 8px 22px rgba(39, 75, 167, .3);
+  min-height: 60px; box-shadow: none;
 }
 .auth-wrap .ao-account-name { font-size: .9375rem; font-weight: 800; }
 .auth-wrap .ao-account-phone { font-size: .8125rem; }
@@ -40,9 +40,9 @@
 .auth-wrap .ao-sheet { border-radius: var(--ui-radius-sheet) var(--ui-radius-sheet) 0 0; box-shadow: var(--ui-shadow-float); }
 .auth-wrap .ao-sheet::before {
   content: ""; display: block; width: 44px; height: 5px; border-radius: 999px;
-  background: #cbd5e1; margin: 0 auto .8rem;
+  background: var(--line); margin: 0 auto .8rem;
 }
-html[data-theme="dark"] .auth-wrap .ao-sheet::before { background: rgba(148, 170, 220, .4); }
+html[data-theme="dark"] .auth-wrap .ao-sheet::before { background: var(--line); }
 .auth-wrap .ao-sheet-title { font-size: 1.0625rem; font-weight: 800; color: var(--ink); }
 .auth-wrap .ao-sheet .qo-rider-row {
   background: transparent; border-bottom: 1px solid var(--ui-hairline);
@@ -51,9 +51,9 @@ html[data-theme="dark"] .auth-wrap .ao-sheet::before { background: rgba(148, 170
 .auth-wrap .ao-sheet .qo-rider-row:last-child { border-bottom: 0; }
 .auth-wrap .ao-sheet .qo-avatar {
   width: 46px; height: 46px; border-radius: 14px;
-  background: #e3edff; color: #274ba7; font-weight: 800;
+  background: var(--chip); color: var(--ink); font-weight: 800;
 }
-html[data-theme="dark"] .auth-wrap .ao-sheet .qo-avatar { background: rgba(59, 110, 246, .22); color: #93b8ff; }
+html[data-theme="dark"] .auth-wrap .ao-sheet .qo-avatar { background: var(--chip); color: var(--ink); }
 .auth-wrap .ao-sheet-row-name { font-size: .875rem; font-weight: 700; }
 .auth-wrap .ao-sheet-row-sub { font-size: .75rem; }
 .auth-wrap .ao-sheet-foot .btn { min-height: 48px; padding-inline: 1.4rem; }
@@ -70,7 +70,7 @@ html[data-theme="dark"] .auth-wrap .ao-sheet .qo-avatar { background: rgba(59, 1
 }
 .auth-wrap .auth-msg { border-radius: var(--ui-radius-card); font-size: .875rem; line-height: 1.45; }
 html[data-theme="dark"] .auth-wrap .auth-msg-error {
-  color: #fda29b; background: rgba(217, 45, 32, .14); border-color: rgba(217, 45, 32, .35);
+  color: var(--ink); background: var(--chip); border-color: var(--ink);
 }
 
 /* ---------- Layar nomor HP + OTP ---------- */
@@ -94,16 +94,16 @@ html[data-theme="dark"] .auth-wrap .auth-msg-error {
   font-size: 1.0625rem; font-weight: 700;
 }
 .auth-wrap .ao-phone-row input:focus {
-  border-color: var(--blue2); box-shadow: 0 0 0 3px rgba(27, 155, 255, .18);
+  border-color: var(--blue2); box-shadow: 0 0 0 2px var(--ink);
 }
-.auth-wrap .ao-field.invalid .ao-phone-row input { border-color: #d92d20; }
+.auth-wrap .ao-field.invalid .ao-phone-row input { border-color: var(--ink); }
 .auth-wrap .ao-trouble {
   display: inline-flex; align-items: center; min-height: 44px;
   font-size: .875rem; font-weight: 700;
 }
 .auth-wrap .ao-code-links { font-size: .875rem; color: var(--muted); }
 
-/* Kotak OTP enam digit (hanya di layar auth; pemakaian OtpBoxes di
+/* Kotak OTP enam digit (hanya di layar auth); pemakaian OtpBoxes di
    Profil/Keamanan/driver tidak ikut berubah): radius kartu kecil,
    border hairline, terisi = latar terpilih, fokus = cincin biru. */
 .auth-wrap .otp-boxes { gap: .45rem; }
@@ -113,7 +113,7 @@ html[data-theme="dark"] .auth-wrap .auth-msg-error {
 }
 .auth-wrap .otp-boxes .otp-box.filled { border-color: var(--blue2); background: var(--ui-selected); }
 .auth-wrap .otp-boxes .otp-box:focus {
-  border-color: var(--blue2); box-shadow: 0 0 0 3px rgba(27, 155, 255, .18); outline: none;
+  border-color: var(--blue2); box-shadow: 0 0 0 2px var(--ink); outline: none;
 }
 
 /* ---------- Form Masuk/Daftar (email/Google/reset) ---------- */
@@ -132,13 +132,13 @@ html[data-theme="dark"] .auth-wrap .auth-msg-error {
 }
 .auth-wrap .field input:not(.otp-box):focus, .auth-wrap .field select:focus {
   outline: none; border-color: var(--blue2);
-  box-shadow: 0 0 0 3px rgba(27, 155, 255, .18);
+  box-shadow: 0 0 0 2px var(--ink);
 }
-.auth-wrap .field.invalid input:not(.otp-box) { border-color: #d92d20; }
+.auth-wrap .field.invalid input:not(.otp-box) { border-color: var(--ink); }
 .auth-wrap .field-error { font-size: .8125rem; }
 .auth-wrap .pw-hints { font-size: .8125rem; color: var(--muted); }
 .auth-wrap .agree { font-size: .875rem; line-height: 1.45; color: var(--ink); align-items: center; }
-.auth-wrap .agree input { width: 20px; height: 20px; margin: 0; accent-color: #274ba7; flex: none; }
+.auth-wrap .agree input { width: 20px; height: 20px; margin: 0; accent-color: var(--rb-cta, #111111); flex: none; }
 /* Tombol Google: pill lebar penuh di tengah kartu; handler/hasil
    render GIS tidak diubah, hanya rangka + skeleton-nya. */
 .auth-wrap .google-btn { justify-content: center; margin-bottom: .65rem; }
@@ -212,7 +212,7 @@ html[data-theme="dark"] .auth-wrap .auth-msg-error {
    (menggantikan navy gelap lama di features.css), logo lockup
    putih (infinity + titik cyan + wordmark) di tengah layar. */
 .auth-wrap .ao-splash {
-  background: linear-gradient(160deg, #274ba7, #1b9bff);
+  background: var(--bg);
   padding: max(1.5rem, env(safe-area-inset-top)) 1.5rem
     max(1.5rem, env(safe-area-inset-bottom));
 }
@@ -284,7 +284,7 @@ html[data-theme="dark"] .auth-wrap .auth-msg-error {
 /* Fokus keyboard terlihat di semua kontrol auth. */
 .auth-wrap :is(.ao-lang, .ao-back, .ao-form-back, .ao-help, .ao-account,
   .ao-dot, .btn, .link-btn):focus-visible {
-  outline: 3px solid rgba(27, 155, 255, .55); outline-offset: 2px;
+  outline: 2px solid var(--ink); outline-offset: 2px;
 }
 
 /* ---------- Kelompok B (11 Des 2026 18:23 WIB): pengetatan
@@ -324,8 +324,9 @@ html[data-theme="dark"] .auth-wrap .ao-lang { border-color: var(--ui-hairline); 
   line-height: 1.45; min-height: 2.5375rem;
 }
 .auth-wrap .ao-dots { gap: .375rem; margin-top: .875rem; }
-.auth-wrap .ao-dot { width: 7px; height: 7px; background: #ccd6e4; }
-html[data-theme="dark"] .auth-wrap .ao-dot { background: rgba(148, 170, 220, .35); }
+.auth-wrap .ao-dot { width: 7px; height: 7px; background: var(--line); }
+html[data-theme="dark"] .auth-wrap .ao-dot { background: #3a3a3a; }
+html[data-theme="dark"] .auth-wrap .ao-dot.on { background: #ffffff; }
 .auth-wrap .ao-dot.on { width: 22px; }
 .auth-wrap .ao-account { min-height: 56px; margin-top: 1.25rem; padding: .4375rem 1rem .4375rem .4375rem; }
 .auth-wrap .ao-avatar { width: 44px; height: 44px; font-size: 1rem; font-weight: 700; }
@@ -418,3 +419,224 @@ html[data-theme="dark"] .auth-wrap .auth-card { border-color: var(--ui-hairline)
 }
 .lc-route-label { font-size: 11px; line-height: 1.3; }
 .lc-route-addr { font-size: 14px; line-height: 1.3; }
+
+/* ============================================================
+   REBUILD MONOKROM CUSTOMER (Andrea 18 Des 2026) — sambutan,
+   Masuk/Daftar, Ketentuan, Privasi, lacak publik.
+   Patokan pratinjau-rebuild-tinulung-customer: putih/hitam,
+   chip abu, CTA hitam (malam putih), radius 14, tanpa bayangan
+   berwarna. Ter-scope .rb-customer (wrapper AppShell rute
+   customer); token dari app/rebuild.css (koordinator).
+   ============================================================ */
+.rb-customer {
+  --ui-hairline: var(--line);
+  --ui-selected: var(--chip);
+  --ui-shadow: none;
+  --ui-shadow-float: 0 8px 24px rgba(0, 0, 0, .14);
+  --ui-radius-card: 16px;
+  --ui-radius-sheet: 24px;
+}
+/* Logo monokrom: varian terang/malam ditukar tema. */
+.rb-logo-row { display: inline-flex; align-items: center; gap: .6rem; }
+.rb-logo-mark { height: auto; display: block; }
+.rb-logo-word { width: 112px; height: auto; display: block; }
+.rb-logo-dark { display: none; }
+html[data-theme="dark"] .rb-logo-light { display: none; }
+html[data-theme="dark"] .rb-logo-dark { display: block; }
+.rb-muted { color: var(--muted); }
+
+/* Splash: latar tema + logo tengah (bukan gradasi). */
+.rb-customer .ao-splash { background: var(--bg); color: var(--ink); }
+.rb-customer .ao-splash-logo { width: auto; }
+
+/* Sambutan pratinjau: logo kiri atas + chip bahasa, carousel
+   ikon lingkaran chip, judul 27px, dots pill, Masuk hitam,
+   outline "Saya baru, daftar", legal kecil tengah. */
+.rb-customer .rb-welcome { padding-top: .5rem; }
+.rb-customer .rb-welcome-top {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+}
+.rb-customer .ao-lang {
+  background: var(--chip); border: 0; box-shadow: none; color: var(--ink);
+  border-radius: 999px; font-size: .75rem; padding: .4rem .65rem; flex: none;
+}
+html[data-theme="dark"] .rb-customer .ao-lang { border: 0; }
+.rb-customer .ao-carousel {
+  flex: 1; display: flex; flex-direction: column; justify-content: center;
+  min-height: 280px; margin-top: 1rem; text-align: left;
+}
+.rb-slide-icon {
+  width: 64px; height: 64px; border-radius: 999px; background: var(--chip);
+  color: var(--ink); display: grid; place-items: center; margin-bottom: 24px;
+}
+.rb-customer .ao-slide-title {
+  font-size: 27px; line-height: 1.25; letter-spacing: -.4px;
+  margin: 0 0 10px; min-height: 0; color: var(--ink);
+}
+.rb-customer .ao-slide-sub {
+  font-size: 15px; line-height: 1.6; color: var(--muted);
+  margin: 0; min-height: 0; max-width: none; text-align: left;
+}
+.rb-customer .ao-dots { display: flex; gap: 2px; margin: 18px 0 8px; justify-content: flex-start; }
+.rb-customer .ao-dot {
+  width: 8px; height: 8px; border-radius: 999px; background: var(--line);
+  border: 0; padding: 0;
+}
+.rb-customer .ao-dot.on { width: 24px; background: var(--ink); }
+.rb-customer .ao-account {
+  width: 100%; min-height: 54px; margin-top: 1rem; border: 0; border-radius: 14px;
+  background: var(--rb-cta); color: var(--rb-on-cta); box-shadow: none;
+  display: flex; align-items: center; gap: .75rem; padding: .45rem 1rem;
+  font: inherit; cursor: pointer; text-align: left;
+}
+.rb-customer .ao-account .ao-avatar {
+  background: var(--chip); color: var(--ink); border-radius: 999px;
+  width: 42px; height: 42px; display: grid; place-items: center; flex: none;
+  font-weight: 800;
+}
+.rb-customer .ao-account-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rb-customer .rb-account-plain { align-items: center; text-align: center; }
+.rb-customer .ao-account-name { font-size: .9375rem; font-weight: 700; }
+.rb-customer .ao-account-phone { font-size: .8125rem; opacity: .75; }
+.rb-customer .ao-other {
+  width: 100%; min-height: 54px; margin-top: 11px; border-radius: 14px;
+  background: var(--surface); color: var(--ink);
+  border: 1.5px solid var(--line); box-shadow: none; font-weight: 700;
+}
+html[data-theme="dark"] .rb-customer .ao-other { border-color: var(--line); }
+.rb-customer .ao-consent {
+  font-size: 12px; color: var(--faint); text-align: center;
+  line-height: 1.55; margin: 16px 4px 0; padding: 0;
+}
+.rb-customer .ao-consent a { color: var(--ink); font-weight: 700; min-height: 44px; }
+.rb-customer .ao-other-link { color: var(--ink); }
+
+/* Tombol/tautan/pesan auth monokrom; error = hitam tebal + ikon
+   "!" lingkaran (bukan merah), info = chip abu. */
+.rb-customer .auth-wrap .btn {
+  min-height: 54px; border-radius: 14px; box-shadow: none; font-weight: 700;
+}
+.rb-customer .auth-wrap .btn-ghost {
+  background: var(--surface); color: var(--ink);
+  border: 1.5px solid var(--line); box-shadow: none;
+}
+html[data-theme="dark"] .rb-customer .auth-wrap .btn-ghost { border-color: var(--line); }
+.rb-customer .link-btn { color: var(--ink); font-weight: 700; }
+.rb-customer .auth-msg {
+  border-radius: 14px; padding: .7rem .9rem; font-size: .875rem;
+  display: flex; gap: .55rem; align-items: flex-start;
+}
+.rb-customer .auth-msg-error {
+  color: var(--ink); background: var(--chip);
+  border: 1.5px solid var(--ink); font-weight: 700;
+}
+.rb-customer .auth-msg-error::before {
+  content: "!"; flex: none; width: 20px; height: 20px; border-radius: 999px;
+  background: var(--rb-cta); color: var(--rb-on-cta);
+  display: grid; place-items: center; font-weight: 800; font-size: 13px;
+}
+.rb-customer .auth-msg-info {
+  color: var(--ink); background: var(--chip); border: 1px solid var(--line);
+}
+.rb-customer .field-error { color: var(--ink); font-weight: 700; }
+.rb-customer .pw-hints { color: var(--muted); }
+.rb-customer .pw-hints li.ok { color: var(--ink); font-weight: 700; }
+
+/* Kepala layar nomor HP/form: chip kembali bundar + logo kiri. */
+.rb-customer .ao-back, .rb-customer .ao-form-back {
+  width: 44px; height: 44px; border-radius: 999px; flex: none;
+  border: 1px solid var(--line); background: var(--surface);
+  color: var(--ink); box-shadow: none;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.rb-customer .ao-help { color: var(--ink); min-width: 44px; min-height: 44px; }
+.rb-customer .ao-phone-title { color: var(--ink); text-align: left; }
+.rb-customer .ao-phone-sub { color: var(--muted); text-align: left; }
+.rb-customer .ao-cc {
+  border: 1.5px solid var(--line); border-radius: 14px;
+  background: var(--surface); color: var(--ink); font-weight: 800;
+}
+.rb-customer .ao-phone-row input,
+.rb-customer .auth-wrap .field input:not(.otp-box),
+.rb-customer .auth-wrap .field select {
+  border: 1.5px solid var(--line); border-radius: 14px;
+  background: var(--surface); color: var(--ink); min-height: 54px;
+}
+.rb-customer .ao-phone-row input:focus,
+.rb-customer .auth-wrap .field input:not(.otp-box):focus,
+.rb-customer .auth-wrap .field select:focus {
+  border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); outline: none;
+}
+.rb-customer .ao-field.invalid .ao-phone-row input,
+.rb-customer .auth-wrap .field.invalid input:not(.otp-box) {
+  border-color: var(--ink); border-width: 2px;
+}
+.rb-customer .ao-required { color: var(--ink); font-weight: 800; }
+.rb-customer .ao-trouble { color: var(--ink); }
+.rb-customer .ao-or { color: var(--faint); }
+.rb-customer .ao-or::before, .rb-customer .ao-or::after { background: var(--line); }
+.rb-customer .ao-google { border: 1.5px solid var(--line); box-shadow: none; }
+.rb-customer .google-skeleton {
+  border: 1px solid var(--line); border-radius: 14px;
+  background: var(--chip); color: var(--muted);
+}
+.rb-customer .otp-boxes .otp-box {
+  border: 1.5px solid var(--line); border-radius: 14px;
+  background: var(--surface); color: var(--ink);
+}
+.rb-customer .otp-boxes .otp-box.filled { border-color: var(--ink); background: var(--chip); }
+.rb-customer .otp-boxes .otp-box:focus {
+  border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); outline: none;
+}
+.rb-customer .auth-card {
+  border: 1px solid var(--line); border-radius: 16px; box-shadow: none;
+  background: var(--card);
+}
+html[data-theme="dark"] .rb-customer .auth-card { border-color: var(--line); }
+.rb-customer .auth-wrap > h1 { color: var(--ink); text-align: left; }
+.rb-customer .auth-wrap > .lead { color: var(--muted); text-align: left; }
+
+/* Sheet pilih akun + sheet bahasa/tema: permukaan tema, baris
+   polos, avatar chip. */
+.rb-customer .qo-overlay { background: rgba(0, 0, 0, .45); }
+.rb-customer .qo-dialog, .rb-customer .ao-sheet {
+  background: var(--surface); color: var(--ink);
+  border-radius: 24px 24px 0 0; box-shadow: none;
+  border-top: 1px solid var(--line);
+}
+.rb-customer .qo-dialog-x { color: var(--ink); min-width: 44px; min-height: 44px; }
+.rb-customer .ao-sheet::before { background: var(--line); }
+html[data-theme="dark"] .rb-customer .ao-sheet::before { background: var(--line); }
+.rb-customer .ao-sheet .qo-rider-row { border-bottom: 1px solid var(--line); color: var(--ink); }
+.rb-customer .ao-sheet .qo-avatar { background: var(--chip); color: var(--ink); border-radius: 999px; }
+html[data-theme="dark"] .rb-customer .ao-sheet .qo-avatar { background: var(--chip); color: var(--ink); }
+.rb-customer .lg-title { color: var(--ink); text-align: left; }
+.rb-customer .lg-row { color: var(--ink); min-height: 52px; }
+.rb-customer .lg-row-active { background: var(--chip); }
+.rb-customer .lg-check { color: var(--ink); }
+
+/* Ketentuan + Privasi: kepala menyatu latar, judul kiri, chip
+   kembali, kartu datar garis tipis. */
+.rb-customer .kl-head {
+  background: var(--bg); border-bottom: 1px solid var(--line); box-shadow: none;
+}
+.rb-customer .kl-back {
+  width: 44px; height: 44px; border-radius: 999px; flex: none;
+  border: 1px solid var(--line); background: var(--surface);
+  color: var(--ink); box-shadow: none;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.rb-customer .kl-title { color: var(--ink); text-align: left; }
+.rb-customer .kl-summary, .rb-customer .kl-section {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: 16px; box-shadow: none;
+}
+.rb-customer .kl-summary li { border-bottom: 1px solid var(--line); }
+.rb-customer .kl-summary li::before { background: var(--ink); }
+.rb-customer .kl-section a, .rb-customer .kl-intro a { color: var(--ink); }
+
+/* Lacak publik: kartu datar, ETA tinta, titik rute hitam/putih. */
+.rb-customer .lc-map { border-radius: 16px; box-shadow: none; border: 1px solid var(--line); }
+.rb-customer .lc-eta { color: var(--ink); }
+.rb-customer .lc-route .ui-route-dot { background: var(--ink); }
+.rb-customer .lc-route .ui-route-dot--to::after { background: var(--bg); }

@@ -1,7 +1,7 @@
 "use client";
 
-// Halaman warung + keranjang/checkout T-Food (Paket B, pola GoFood,
-// identitas biru Tinulung). DATA ASLI saja: GET /food/merchants
+// Halaman warung + keranjang/checkout T-Food (Paket B; rebuild
+// monokrom 18 Des 2026). DATA ASLI saja: GET /food/merchants
 // (apiFetch) — API publik hanya mengirim warung yang sedang buka
 // efektif + menu aktif & tersedia + promo warung yang berlaku +
 // rating_avg/rating_count asli. Tidak ditemukan/tutup = keadaan
@@ -37,6 +37,8 @@ import { tfoodShopDict } from "../lib/i18n/tfood-shop";
 import "../ui-tfood-shop.css";
 
 const CART_KEY = "tinulung-tfood-cart";
+// Batas wajar per menu (stepper + baca keranjang sesi).
+const MAX_QTY = 20;
 const DEST_KEY = "tinulung-tfood-destination";
 const SERVICE = findServicePublic("tfood");
 // Cara bayar tampil -> nilai server (pola PAYMENT_VALUE QuickOrder).
@@ -95,7 +97,7 @@ function readCart() {
     if (!raw || typeof raw !== "object" || !raw.merchantId) return null;
     const items = {};
     for (const [id, qty] of Object.entries(raw.items || {})) {
-      const n = Math.min(99, Math.max(0, Math.floor(Number(qty) || 0)));
+      const n = Math.min(MAX_QTY, Math.max(0, Math.floor(Number(qty) || 0)));
       if (n > 0) items[id] = n;
     }
     return { merchantId: String(raw.merchantId), items, note: String(raw.note || "").slice(0, 200) };
@@ -219,8 +221,8 @@ function Stepper({ qty, habis, name, tt, onChange }) {
       <button
         type="button"
         aria-label={tt("tfoodshop.qtyMore", { name })}
-        disabled={habis || qty >= 99}
-        onClick={() => onChange(Math.min(99, qty + 1))}
+        disabled={habis || qty >= MAX_QTY}
+        onClick={() => onChange(Math.min(MAX_QTY, qty + 1))}
       >
         <Icon name="plus" size={16} />
       </button>
@@ -244,16 +246,22 @@ function StateBox({ title, body, tt, onRetry }) {
 
 // ================= Halaman warung =================
 export function TFoodShop({ merchantId }) {
-  const { tt } = useShopT();
+  const { lang, tt } = useShopT();
   const authed = useAuthGate();
   const { status, merchant, reload } = useMerchant(merchantId, authed === true);
   const [cart, setCart] = useState(null); // { merchantId, items, note } | null belum dibaca
   const [category, setCategory] = useState(null); // null = Semua
+  // Keranjang warung lain yang masih berisi: terkunci sampai
+  // pengguna mengonfirmasi ganti warung (tidak dibuang diam-diam).
+  const [otherCart, setOtherCart] = useState(null); // { merchantId, count }
+  const [pendingAdd, setPendingAdd] = useState(null); // { menuId, qty }
 
   useEffect(() => {
     const saved = readCart();
-    // Keranjang warung lain tidak ditampilkan di sini; memilih menu
-    // di warung ini menggantinya (satu keranjang, satu warung).
+    const otherCount = saved && saved.merchantId !== String(merchantId)
+      ? Object.values(saved.items).reduce((sum, n) => sum + n, 0)
+      : 0;
+    setOtherCart(otherCount > 0 ? { merchantId: saved.merchantId, count: otherCount } : null);
     setCart(saved && saved.merchantId === String(merchantId)
       ? saved
       : { merchantId: String(merchantId), items: {}, note: "" });
@@ -263,33 +271,20 @@ export function TFoodShop({ merchantId }) {
     setCart(next);
     writeCart(next);
   };
-  const setQty = (menuId, qty) => {
-    if (!cart) return;
+  const applyQty = (menuId, qty) => {
     const items = { ...cart.items };
     if (qty <= 0) delete items[menuId];
-    else items[menuId] = Math.min(99, qty);
+    else items[menuId] = Math.min(MAX_QTY, qty);
     updateCart({ ...cart, items });
   };
-
-  if (searchingOrder) {
-    return (
-      <SearchingDriverScreen
-        orderId={searchingOrder.id}
-        pickup={merchantLat != null && merchantLng != null
-          ? { label: merchant?.nama || merchant?.alamat || "", lat: merchantLat, lng: merchantLng }
-          : dest}
-        destination={dest}
-        chipLabel={merchant?.nama ? `T-Food \u00b7 ${merchant.nama}` : "T-Food"}
-        vehicleKind="food"
-        paymentLabel={pay}
-        total={searchingOrder.total}
-        appFee={APP_FEE}
-        merchantStage
-        onAssigned={(o) => { window.location.href = `/dashboard/aktivitas?order=${encodeURIComponent(o.id)}`; }}
-        onGoHome={() => { window.location.href = "/beranda"; }}
-      />
-    );
-  }
+  const setQty = (menuId, qty) => {
+    if (!cart) return;
+    if (otherCart && qty > 0) {
+      setPendingAdd({ menuId, qty });
+      return;
+    }
+    applyQty(menuId, qty);
+  };
 
   if (authed !== true || status === "loading" || !cart) {
     return <main className="tfs-page"><p className="tfs-loading" role="status">{tt("tfoodshop.loading")}</p></main>;
@@ -333,7 +328,7 @@ export function TFoodShop({ merchantId }) {
 
   return (
     <main className="tfs-page">
-      <div className="tfs-cover">
+      <div className={`tfs-cover${merchant.foto_url ? "" : " tfs-cover--empty"}`}>
         {merchant.foto_url ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={merchant.foto_url} alt={merchant.nama} />
@@ -468,6 +463,49 @@ export function TFoodShop({ merchantId }) {
           </Link>
         </div>
       )}
+
+      {pendingAdd && otherCart && (
+        <div className="tfs-confirm-backdrop" onClick={() => setPendingAdd(null)}>
+          <div
+            className="tfs-confirm"
+            role="alertdialog"
+            aria-modal="true"
+            aria-label={lang === "en" ? "Switch restaurant?" : "Ganti warung?"}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2>{lang === "en" ? "Switch restaurant?" : "Ganti warung?"}</h2>
+            <p>
+              {lang === "en"
+                ? `Your cart still has ${otherCart.count} item(s) from another restaurant. Ordering here will clear that cart — one cart, one restaurant.`
+                : `Keranjangmu masih berisi ${otherCart.count} menu dari warung lain. Pesan di warung ini akan mengosongkan keranjang lama — satu keranjang, satu warung.`}
+            </p>
+            <div className="tfs-confirm-actions">
+              <button
+                type="button"
+                className="tfs-btn"
+                onClick={() => {
+                  const next = pendingAdd;
+                  setOtherCart(null);
+                  setPendingAdd(null);
+                  applyQty(next.menuId, next.qty);
+                }}
+              >
+                {lang === "en" ? "Switch & clear old cart" : "Ganti warung & kosongkan"}
+              </button>
+              <Link href={`/t-food/${otherCart.merchantId}`} className="tfs-btn tfs-btn--ghost">
+                {lang === "en" ? "Back to previous restaurant" : "Kembali ke warung sebelumnya"}
+              </Link>
+              <button
+                type="button"
+                className="tfs-btn tfs-btn--ghost"
+                onClick={() => setPendingAdd(null)}
+              >
+                {lang === "en" ? "Cancel" : "Batal"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
@@ -559,7 +597,7 @@ export function TFoodCart({ merchantId }) {
     if (!cartHere) return;
     const nextItems = { ...cartHere.items };
     if (qty <= 0) delete nextItems[menuId];
-    else nextItems[menuId] = Math.min(99, qty);
+    else nextItems[menuId] = Math.min(MAX_QTY, qty);
     updateCart({ ...cartHere, items: nextItems });
   };
 
@@ -751,7 +789,7 @@ export function TFoodCart({ merchantId }) {
         menuGone = true;
         continue;
       }
-      keptItems[menuId] = Math.min(99, qty);
+      keptItems[menuId] = Math.min(MAX_QTY, qty);
       const old = oldMenus.get(menuId);
       if (old && Number(old.harga) !== Number(menu.harga)) priceChanged = true;
     }
@@ -853,6 +891,26 @@ export function TFoodCart({ merchantId }) {
     // Sesudah order: tetap di peta (tahap warung -> cari driver)
     // pola video Andrea 20:05 WIB — BUKAN ke Aktivitas.
     setSearchingOrder({ id: res.data.order.id, total: res.data.order.total_fare ?? grandTotal });
+  }
+
+  if (searchingOrder) {
+    return (
+      <SearchingDriverScreen
+        orderId={searchingOrder.id}
+        pickup={merchantLat != null && merchantLng != null
+          ? { label: merchant?.nama || merchant?.alamat || "", lat: merchantLat, lng: merchantLng }
+          : dest}
+        destination={dest}
+        chipLabel={merchant?.nama ? `T-Food \u00b7 ${merchant.nama}` : "T-Food"}
+        vehicleKind="food"
+        paymentLabel={pay}
+        total={searchingOrder.total}
+        appFee={APP_FEE}
+        merchantStage
+        onAssigned={(o) => { window.location.href = `/dashboard/aktivitas?order=${encodeURIComponent(o.id)}`; }}
+        onGoHome={() => { window.location.href = "/beranda"; }}
+      />
+    );
   }
 
   if (authed !== true || status === "loading" || cart === null || !destReady) {

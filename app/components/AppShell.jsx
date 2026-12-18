@@ -66,7 +66,7 @@ function AppShellInner({ nav, driverHost, merchantHost, children }) {
     return () => { root.classList.remove("drv-locked", "drv-scroll"); };
   }, [isDriver, isDriverLanding, isDriverDashboard]);
   if (BARE_ROUTES.includes(pathname)) {
-    return <main className="content content-auth">{children}</main>;
+    return <div className="rb-customer"><main className="content content-auth">{children}</main></div>;
   }
   if (isDriver) {
     // Beranda portal driver (Andrea, 11 Des 2026): HANYA kartu
@@ -147,7 +147,7 @@ function AppShellInner({ nav, driverHost, merchantHost, children }) {
     !sessionReady ||
     Boolean(session);
   return (
-    <>
+    <div className="rb-customer">
       <div className="shell">
         {!hideChrome && <Sidebar nav={nav} />}
         <div className="main">
@@ -171,7 +171,7 @@ function AppShellInner({ nav, driverHost, merchantHost, children }) {
         </div>
       </div>
       {!hideChrome && <BottomNav />}
-    </>
+    </div>
   );
 }
 

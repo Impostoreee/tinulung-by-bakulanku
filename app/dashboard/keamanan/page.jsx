@@ -439,7 +439,7 @@ export default function DashboardKeamanan() {
 
   return (
     <div className="pf-page">
-      {/* Hero gradasi biru (pola header Profil), tombol kembali ke Profil. */}
+      {/* Kepala datar monokrom, tombol kembali ke Profil. */}
       <div className="sec-hero">
         <Link href="/dashboard/profil" className="sec-back" aria-label={t("dash.security.back")}>
           <ServiceIcon name="back" size={24} />
@@ -447,7 +447,7 @@ export default function DashboardKeamanan() {
         <h1 className="pf-title">{t("dash.security.title")}</h1>
       </div>
 
-      {/* Kartu skor — gradasi biru, ring progres dari data asli. */}
+      {/* Kartu skor datar, ring progres tinta dari data asli. */}
       <div className="ui-card sec-score">
         {securityError ? (
           <p className="sec-score-error">{t("dash.security.scoreError")}</p>
@@ -464,13 +464,13 @@ export default function DashboardKeamanan() {
                 role="img"
                 aria-label={t("dash.security.scoreAria").replace("{pct}", String(pct))}
               >
-                <circle cx="66" cy="66" r={RING_R} fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="10" />
+                <circle cx="66" cy="66" r={RING_R} fill="none" stroke="rgba(127,127,127,0.35)" strokeWidth="10" />
                 <circle
                   cx="66"
                   cy="66"
                   r={RING_R}
                   fill="none"
-                  stroke="#ffffff"
+                  stroke="currentColor"
                   strokeWidth="10"
                   strokeLinecap="round"
                   strokeDasharray={RING_C}

@@ -198,7 +198,7 @@ html[data-theme="dark"] .wz-dash .addr-suggest-ic { background: rgba(59, 110, 24
 }
 .wz-schedule .qo-cal-grid button { min-height: 44px; }
 .wz-schedule .qo-cal-grid button.selected {
-  background: linear-gradient(135deg, var(--grad1), var(--grad2)); color: #fff;
+  background: linear-gradient(135deg, var(--grad1), var(--grad2); color: #fff);
 }
 .wz-schedule .qo-cal-head button { background: var(--surface-muted); }
 .wz-schedule .qo-time-list button[aria-pressed="true"] { background: var(--ui-selected); color: var(--blue1); }
@@ -1355,3 +1355,253 @@ html[data-theme="dark"] .qo-locate-status--error { color: #fbbf24; }
 }
 .wz-route-mini .qo-route-mini-line { font-size: 14px; }
 .wz-route-mini .qo-route-mini-meta { font-size: 12px; margin-top: 2px; }
+
+/* ===== Rebuild monokrom customer (Andrea 18 Des 2026) =====
+   SEMUA aturan di blok ini ter-scope .rb-customer: halaman info
+   non-customer yang ikut mengimpor file ini tidak berubah.
+   Token dari rebuild.css; CTA hitam terang / putih malam. */
+.rb-customer .wz-btn-secondary {
+  min-height: 54px; border-radius: 14px;
+  border: 1.5px solid var(--line); background: var(--surface); color: var(--ink);
+}
+.rb-customer .wz-btn-secondary:hover { background: var(--surface-muted); }
+.rb-customer .wz-cat-tabs .pill-tab, .rb-customer .wz-chips .chip {
+  background: var(--chip); color: var(--muted); border: 1px solid transparent;
+}
+.rb-customer .wz-cat-tabs .pill-tab[aria-pressed="true"],
+.rb-customer .wz-cat-tabs .pill-tab.active,
+.rb-customer .wz-chips .chip.active {
+  background: var(--surface); color: var(--ink);
+  border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink) inset;
+}
+.rb-customer .wz-cat-tabs .pill-tab:hover, .rb-customer .wz-chips .chip:hover { border-color: var(--line); }
+.rb-customer .wz-svc-list .badge, .rb-customer .wz-calc .badge,
+.rb-customer .wz-fare-wrap .badge, .rb-customer .wz-fare-cards .badge {
+  background: var(--chip); color: var(--ink);
+}
+.rb-customer .wz-svc-list .badge .dot, .rb-customer .wz-calc .badge .dot,
+.rb-customer .wz-fare-wrap .badge .dot, .rb-customer .wz-fare-cards .badge .dot { background: var(--ink); }
+.rb-customer .wz-svc-list .svc-row, .rb-customer .wz-all-list, .rb-customer .wz-all-row {
+  border-color: var(--line); box-shadow: none;
+}
+.rb-customer .wz-svc-list .svc-row[aria-pressed="true"],
+.rb-customer .wz-all-row:hover {
+  background: var(--surface-muted); border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink) inset;
+}
+/* Ubin ikon layanan: chip abu + ikon ink, semua tone pastel lama */
+.rb-customer .svc-pastel {
+  background: var(--chip) !important; color: var(--ink) !important;
+  border-radius: 50%;
+}
+.rb-customer .wz-book-btn {
+  min-height: 54px; border-radius: 14px;
+  background: var(--rb-cta); color: var(--rb-on-cta); box-shadow: none;
+}
+.rb-customer .wz-book-btn:hover { filter: none; }
+.rb-customer .wz-book-btn--off, .rb-customer .wz-book-btn.qo-order-off {
+  background: var(--chip); color: var(--muted);
+}
+.rb-customer .wz-route-card .addr-uber-field .field input:focus {
+  background: var(--surface-muted);
+}
+.rb-customer .wz-route-card > .addr-uber-field:first-child .addr-icon,
+.rb-customer .wz-route-card > .addr-uber-field:nth-of-type(2) .addr-icon,
+.rb-customer .wz-route-card .qo-stop-field .addr-icon { color: var(--ink); }
+.rb-customer .wz-plan .qo-chip, .rb-customer .qo-sheet .qo-chip,
+.rb-customer .wz-step4 .qo-chip {
+  background: var(--chip); border: 1px solid var(--line); color: var(--ink);
+  min-height: 44px;
+}
+.rb-customer .wz-plan .qo-chip > svg, .rb-customer .qo-sheet .qo-chip > svg { color: var(--ink); }
+.rb-customer .wz-plan .addr-suggest, .rb-customer .wz-dash .addr-suggest { box-shadow: none; border: 1px solid var(--line); }
+.rb-customer .addr-suggest-ic, .rb-customer .wz-benefits .qo-benefit > svg {
+  background: var(--chip); color: var(--ink);
+}
+html[data-theme="dark"] .rb-customer .wz-dash .addr-suggest-ic,
+html[data-theme="dark"] .rb-customer .wz-benefits .qo-benefit > svg { background: var(--chip); }
+.rb-customer .wz-rider-sheet .field input:focus,
+.rb-customer .wz-dash-route .field input:focus,
+.rb-customer .wz-step4 .field input:focus,
+.rb-customer .wz-step4 .field select:focus,
+.rb-customer .wz-step4 .field textarea:focus {
+  border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink);
+}
+.rb-customer .wz-route-mini .qo-route-mini-dot,
+.rb-customer .wz-route-row--from .field label::before { background: var(--ink); }
+.rb-customer .wz-route-row--to .field label::before { background: var(--rb-cta); }
+.rb-customer .wz-msg, .rb-customer .qo-error {
+  background: var(--surface-muted); color: var(--ink);
+  border: 1px solid var(--line); font-weight: 600;
+}
+html[data-theme="dark"] .rb-customer .wz-msg,
+html[data-theme="dark"] .rb-customer .wz-plan .qo-error,
+html[data-theme="dark"] .rb-customer .wz-schedule .qo-error,
+html[data-theme="dark"] .rb-customer .wz-step4 .qo-error,
+html[data-theme="dark"] .rb-customer .wz-rider-sheet .qo-error {
+  background: var(--surface-muted); color: var(--ink);
+}
+.rb-customer .wz-calc-total, .rb-customer .wz-all-points {
+  background: var(--rb-cta); color: var(--rb-on-cta); box-shadow: none; border-radius: 14px;
+}
+.rb-customer .wz-calc-total p, .rb-customer .wz-all-points-rule { color: var(--rb-on-cta); opacity: .8; }
+.rb-customer .wz-all-points-icon { background: var(--chip); color: var(--ink); }
+.rb-customer .wz-all-points-icon img, .rb-customer .qo-book-points img { filter: grayscale(1); }
+.rb-customer .wz-all-points-cta {
+  background: var(--rb-on-cta); color: var(--rb-cta); border-radius: 14px;
+}
+.rb-customer .wz-all-back { color: var(--ink); box-shadow: none; border-color: var(--line); }
+.rb-customer .wz-all-back:hover { background: var(--surface-muted); }
+.rb-customer .wz-rider-sheet .qo-rider-row { box-shadow: none; border: 1px solid var(--line); }
+.rb-customer .wz-rider-sheet .qo-rider-row[aria-pressed="true"] {
+  background: var(--surface-muted); border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink) inset;
+}
+.rb-customer .wz-schedule .qo-datetime-field.active { border-color: var(--ink); }
+.rb-customer .wz-schedule .qo-cal-picker button.selected,
+.rb-customer .wz-schedule .qo-cal-grid button.selected,
+.rb-customer .wz-schedule .qo-time-list button[aria-pressed="true"] {
+  background: var(--rb-cta); border-color: var(--rb-cta); color: var(--rb-on-cta);
+}
+.rb-customer .wz-seg { background: var(--chip); border-radius: 999px; padding: 4px; }
+.rb-customer .wz-seg button { min-height: 44px; border-radius: 999px; color: var(--muted); }
+.rb-customer .wz-seg button.ui-seg-on {
+  background: var(--surface); color: var(--ink);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, .12);
+}
+/* Sheet jadwal (ScheduleSheet) */
+.rb-customer .wz-sch-sheet { border-radius: 24px 24px 0 0; }
+.rb-customer .wz-sch-sheet .sch-head {
+  background: var(--rb-cta); color: var(--rb-on-cta); border-radius: 14px;
+}
+.rb-customer .wz-sch-sheet .sch-chip {
+  background: var(--chip); color: var(--ink); min-height: 44px;
+}
+.rb-customer .wz-sch-sheet .sch-chip.on {
+  background: var(--rb-cta); color: var(--rb-on-cta);
+}
+html[data-theme="dark"] .rb-customer .wz-sch-sheet .sch-chip { background: var(--chip); }
+html[data-theme="dark"] .rb-customer .wz-sch-sheet .sch-chip.on {
+  background: var(--rb-cta); color: var(--rb-on-cta);
+}
+.rb-customer .wz-sch-sheet .sch-est { background: var(--surface-muted); border-radius: 14px; }
+.rb-customer .wz-sch-sheet .sch-wheels { box-shadow: none; border: 1px solid var(--line); }
+.rb-customer .wz-sch-sheet .sch-wheel-row { min-height: 44px; color: var(--muted); }
+.rb-customer .wz-sch-sheet .sch-wheel-row.on { color: var(--ink); }
+.rb-customer .wz-sch-sheet .sch-btn-cancel {
+  min-height: 54px; border-radius: 14px;
+  border: 1.5px solid var(--line); background: var(--surface); color: var(--ink);
+}
+.rb-customer .wz-sch-sheet .sch-btn-set, .rb-customer .wz-sch-sheet .sch-clear { min-height: 44px; }
+/* Langkah 4: kartu alamat, sheet, kartu layanan, footer */
+.rb-customer .wz-step4 .qo-addr-card {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: 14px; box-shadow: none; min-height: 62px;
+}
+.rb-customer .wz-step4 .qo-addr-add-plus { background: var(--rb-cta); color: var(--rb-on-cta); }
+.rb-customer .wz-step4 .qo-sheet-back {
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); box-shadow: none;
+}
+.rb-customer .wz-step4 .qo-sheet-handle { background: #d9d9d9; }
+html[data-theme="dark"] .rb-customer .wz-step4 .qo-sheet-handle { background: #333333; }
+.rb-customer .wz-step4 .qo-ride {
+  border: 1px solid var(--line); border-radius: 14px;
+  background: var(--surface); box-shadow: none; min-height: 68px;
+}
+.rb-customer .wz-step4 .qo-ride[aria-pressed="true"]:not(:disabled) {
+  background: var(--surface); border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink) inset;
+}
+.rb-customer .wz-step4 .qo-ride:disabled { background: var(--surface-muted); }
+.rb-customer .wz-step4 .field input, .rb-customer .wz-step4 .field select {
+  border-radius: 14px; border-color: var(--line);
+}
+.rb-customer .wz-step4 .wz-food-soldout,
+html[data-theme="dark"] .rb-customer .wz-step4 .wz-food-soldout { color: var(--ink); }
+.rb-customer .wz-step4 .wz-merchant-open,
+html[data-theme="dark"] .rb-customer .wz-step4 .wz-merchant-open { color: var(--ink); }
+.rb-customer .wz-step4 .wz-pay-grid .qo-pay-row,
+.rb-customer .wz-step4 .qo-pay-option {
+  border: 1px solid var(--line); border-radius: 14px;
+  background: var(--surface); box-shadow: none;
+}
+.rb-customer .wz-step4 .qo-pay-option[aria-pressed="true"] {
+  background: var(--surface-muted); border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink) inset;
+}
+.rb-customer .wz-pay-tile { background: var(--chip); color: var(--ink); }
+.rb-customer .wz-step4 .wz-voucher-banner {
+  background: var(--chip); border: 1px solid var(--line);
+  border-radius: 14px; color: var(--ink);
+}
+.rb-customer .wz-step4 .pv-pill-icon, .rb-customer .wz-step4 .pv-applied-icon {
+  background: var(--surface); color: var(--ink);
+}
+.rb-customer .wz-step4 .qo-book-footer {
+  background: var(--surface); border-top: 1px solid var(--line); box-shadow: none;
+}
+.rb-customer .wz-step4 .qo-book-cal {
+  width: 54px; height: 54px; border-radius: 14px;
+  border: 1.5px solid var(--line); background: var(--surface);
+  color: var(--ink); box-shadow: none;
+}
+.rb-customer .wz-step4 .qo-book-cal.on {
+  background: var(--rb-cta); border-color: var(--rb-cta); color: var(--rb-on-cta);
+}
+.rb-customer .wz-step4 .qo-book-arrow {
+  background: var(--rb-on-cta); color: var(--rb-cta);
+}
+.rb-customer .wz-voucher-sheet { border-radius: 24px 24px 0 0; box-shadow: none; }
+.rb-customer .wz-voucher-sheet .pv-card {
+  border: 1px solid var(--line); border-radius: 14px; box-shadow: none;
+}
+.rb-customer .wz-voucher-sheet .pv-use { border-radius: 14px; min-height: 44px; }
+.rb-customer .qo-locate-status--poor, .rb-customer .qo-locate-status--error,
+html[data-theme="dark"] .rb-customer .qo-locate-status--error {
+  color: var(--ink); font-weight: 700;
+}
+.rb-customer button:focus-visible, .rb-customer input:focus-visible,
+.rb-customer select:focus-visible, .rb-customer textarea:focus-visible {
+  outline: 2px solid var(--ink); outline-offset: 2px;
+}
+@media (max-width: 380px) {
+  .rb-customer .wz-step4 .qo-ride { padding: .75rem .8rem; gap: .6rem; }
+  .rb-customer .wz-step4 .qo-book-footer { padding-left: .75rem; padding-right: .75rem; gap: .45rem; }
+  .rb-customer .wz-pay-grid { gap: .45rem; }
+}
+.rb-customer .wz-step4 .qo-addr-card { padding: 6px 12px; }
+.rb-customer .wz-step4 .qo-addr-row { min-height: 25px; }
+.rb-customer .wz-step4 .wz-addr-dot::after { background: var(--ink); }
+.rb-customer .wz-step4 .wz-addr-pin::before { background: var(--rb-cta); }
+.rb-customer .wz-step4 .wz-addr-pin::after { background: var(--rb-on-cta); }
+.rb-customer .wz-step4 .qo-addr-icon--stop { background: var(--rb-cta); color: var(--rb-on-cta); }
+.rb-customer .wz-step4 .qo-addr-add {
+  border: 1.5px solid var(--line); background: var(--surface); color: var(--ink);
+}
+.rb-customer .wz-step4 .qo-sheet--float {
+  background: var(--surface); border-radius: 24px 24px 0 0;
+  border-top: 1px solid var(--line); box-shadow: none;
+}
+.rb-customer .qo-locate-status {
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); box-shadow: none; border-radius: 14px;
+}
+.rb-customer .wz-calc-chip.active {
+  background: var(--surface-muted); border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink) inset;
+}
+.rb-customer .wz-calc-variant, .rb-customer .wz-calc-max { color: var(--ink); }
+.rb-customer .wz-calc-max { background: var(--chip); }
+.rb-customer .wz-range { accent-color: var(--ink); }
+.rb-customer .wz-step { border: 1px solid var(--line); box-shadow: none; border-radius: 14px; }
+.rb-customer .wz-step::before {
+  background: var(--rb-cta); color: var(--rb-on-cta); box-shadow: none;
+}
+.rb-customer .wz-schedule .qo-cal-now {
+  background: var(--chip); color: var(--ink); min-height: 44px;
+}
+.rb-customer .wz-step4 .wz-food-retry {
+  border: 1.5px solid var(--line); background: var(--surface); color: var(--ink);
+  border-radius: 14px;
+}

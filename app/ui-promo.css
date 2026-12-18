@@ -177,3 +177,95 @@ html[data-theme="dark"] .prx-dot > span { background: rgba(148, 170, 220, .35); 
 .pr-page .prx-terms-btn:focus-visible {
   outline: 3px solid rgba(27, 155, 255, .55); outline-offset: 2px;
 }
+
+/* ============================================================
+   REBUILD MONOKROM CUSTOMER (Andrea 18 Des 2026) — Promo.
+   Ter-scope .rb-customer; banner voucher hitam (terang) /
+   putih (malam), ribbon kebalikannya, logo poin grayscale.
+   ============================================================ */
+.rb-customer .pr-page, .rb-customer .prx-code-page {
+  --ui-hairline: var(--line);
+  --ui-selected: var(--chip);
+  --ui-shadow: none;
+  --ui-shadow-float: none;
+}
+.rb-customer .pr-head {
+  background: var(--bg); border-bottom: 1px solid var(--line); box-shadow: none;
+}
+.rb-customer .pr-back, .rb-customer .pr-code-back {
+  color: var(--ink); min-width: 44px; min-height: 44px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.rb-customer .pr-code-back { background: var(--surface); border: 1px solid var(--line); box-shadow: none; }
+.rb-customer .pr-title, .rb-customer .prx-code-title { color: var(--ink); }
+.rb-customer .pr-page .ui-card, .rb-customer .prx-code-page .ui-card {
+  background: var(--surface); border: 1px solid var(--line); box-shadow: none;
+}
+.rb-customer .pr-page .ui-tile, .rb-customer .prx-code-page .ui-tile {
+  --pt: var(--chip); --pc: var(--ink);
+  background: var(--chip); color: var(--ink);
+}
+.rb-customer .prx-points .ui-tile img { filter: grayscale(1); }
+/* Carousel + banner voucher. */
+.rb-customer .prx-carousel { box-shadow: none; border: 1px solid var(--line); }
+.rb-customer .prx-slide, .rb-customer .prx-voucher-banner {
+  background: var(--rb-cta); color: var(--rb-on-cta);
+}
+.rb-customer .prx-slide::after, .rb-customer .prx-voucher-banner::after {
+  background: transparent; border: 1px solid var(--rb-on-cta); opacity: .18;
+}
+.rb-customer .prx-slide-disc, .rb-customer .prx-voucher-disc { color: var(--rb-on-cta); }
+.rb-customer .prx-slide-sub { color: var(--rb-on-cta); opacity: .78; }
+.rb-customer .prx-ribbon { background: var(--rb-on-cta); color: var(--rb-cta); }
+.rb-customer .prx-dot > span { background: var(--faint); opacity: .45; }
+.rb-customer .prx-dot--on > span { background: var(--ink); opacity: 1; }
+/* Chip filter aktif hitam/putih. */
+.rb-customer .prx-filters .ui-chip {
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+  min-height: 44px;
+}
+.rb-customer .prx-filters .ui-chip--on {
+  background: var(--rb-cta); color: var(--rb-on-cta);
+  border-color: var(--rb-cta); box-shadow: none;
+}
+/* Kartu poin + voucher: baris boleh membungkus di 360px. */
+.rb-customer .prx-points { flex-wrap: wrap; }
+.rb-customer .prx-points-btn, .rb-customer .prx-pakai {
+  min-height: 48px; border-radius: 14px;
+}
+.rb-customer .prx-voucher-body { flex-wrap: wrap; }
+.rb-customer .prx-voucher-actions { margin-left: auto; }
+.rb-customer .prx-terms-btn { color: var(--ink); }
+.rb-customer .prx-terms-btn:hover { background: var(--chip); }
+@media (max-width: 380px) {
+  .rb-customer .prx-points-btn { padding: .6rem .95rem; }
+  .rb-customer .prx-slide-disc { font-size: 1.3rem; overflow-wrap: anywhere; }
+  .rb-customer .prx-voucher-disc { overflow-wrap: anywhere; }
+}
+/* Sheet S&K + CTA Pakai. */
+.rb-customer .qo-overlay { background: rgba(0, 0, 0, .55); }
+.rb-customer .prx-sheet {
+  background: var(--surface); color: var(--ink);
+  border-radius: 24px 24px 0 0; box-shadow: none;
+}
+.rb-customer .prx-sheet .qo-dialog-x {
+  color: var(--ink); min-width: 44px; min-height: 44px;
+}
+.rb-customer .pr-page .ui-cta, .rb-customer .prx-code-page .ui-cta {
+  background: var(--rb-cta); color: var(--rb-on-cta);
+  border-radius: 14px; min-height: 54px; box-shadow: none;
+}
+.rb-customer .pr-page .ui-cta:hover, .rb-customer .prx-code-page .ui-cta:hover {
+  filter: none; opacity: .88;
+}
+.rb-customer .pr-page .ui-cta-arrow, .rb-customer .prx-code-page .ui-cta-arrow {
+  background: transparent; color: var(--rb-on-cta);
+  border: 1.5px solid var(--rb-on-cta);
+}
+.rb-customer .pr-page :is(.pr-back, .prx-slide, .prx-dot, .prx-filter,
+  .prx-points-btn, .prx-pakai, .prx-terms-btn, .ui-cta):focus-visible,
+.rb-customer .prx-code-page :is(.pr-code-back, .ui-cta):focus-visible {
+  outline: 2px solid var(--ink); outline-offset: 2px;
+}
+html[data-theme="dark"] .rb-customer .prx-dot > span { background: var(--faint); }
+html[data-theme="dark"] .rb-customer .prx-dot--on > span { background: var(--ink); }

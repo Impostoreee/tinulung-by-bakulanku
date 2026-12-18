@@ -53,11 +53,12 @@ import {
 // Pindah panel (OTP / reset / daftar-OTP) selalu membersihkan pesan
 // status supaya error basi tidak bocor antar-panel.
 //
-// LAYAR SAMBUTAN ALA ONBOARDING APLIKASI OJEK (10 Des 2026):
-// /masuk & /daftar membuka layar sambutan dulu — splash singkat
-// (layar navy + logo lockup, ~1 detik, sekali per sesi browser,
-// bisa dilewati), lalu carousel 4 slide (ilustrasi beruang
-// Tinulung / ikon SVG layanan), pill akun terakhir (dari cache
+// LAYAR SAMBUTAN (rebuild monokrom 18 Des 2026, pratinjau
+// pratinjau-rebuild-tinulung-customer): /masuk & /daftar membuka
+// layar sambutan dulu — splash singkat (latar putih/hitam + logo
+// gradasi abu, ~1 detik, sekali per sesi browser, bisa dilewati),
+// lalu carousel 3 slide ikon garis, tombol Masuk hitam (pill akun
+// terakhir dari cache bila ada), outline "Saya baru, daftar".
 // tampilan, bila ada) atau "Masuk pakai nomor HP", pemisah "atau",
 // tombol "Lanjut dengan Akun Lain" ke form lama, dan logo lockup
 // di bawah. Ketuk pill akun -> sheet "Pilih akun untuk lanjut"
@@ -146,11 +147,50 @@ function friendlyServerError(res, t) {
 // "form" dan dibuka lewat "Lanjut dengan Akun Lain".
 // Judul + sub tiap slide ada di kamus (auth.slide.<key>.title/.sub);
 // di sini hanya kunci + jenis ilustrasi.
+// Rebuild monokrom (Andrea 18 Des 2026): carousel sambutan 3 slide
+// persis pratinjau-rebuild-tinulung-customer — ikon garis dalam
+// lingkaran chip, judul + subteks pratinjau. Teks slide pratinjau
+// belum ada di kamus i18n (app/lib/i18n/auth-*.js bukan file
+// rebuild ini), jadi pasangan id/en ditulis di sini; koordinator
+// bisa memindahkannya ke kamus nanti. Slide 2 menyebut voucher
+// ASLI (Diskon Rp5.000 + Diskon 50% pengguna baru, app/lib/promos.js).
 const SLIDES = [
-  { key: "welcome", art: "hero" },
-  { key: "transport", art: "transport" },
-  { key: "shop", art: "shop" },
-  { key: "pay", art: "pay" },
+  {
+    key: "welcome",
+    icon: "motor",
+    title: {
+      id: "Antar, kirim, dan pesan — dibantu sampai tujuan",
+      en: "Ride, send, and order — helped all the way",
+    },
+    sub: {
+      id: "T-Bike, T-Car, T-Delivere, dan T-Food dalam satu aplikasi untuk Karesidenan Madiun.",
+      en: "T-Bike, T-Car, T-Delivere, and T-Food in one app for the Madiun residency.",
+    },
+  },
+  {
+    key: "promo",
+    icon: "percent",
+    title: {
+      id: "Diskon Rp5.000 tiap hari",
+      en: "Rp5,000 off every day",
+    },
+    sub: {
+      id: "Buat T-Bike & T-Car, min. order Rp15.000. Pengguna baru juga dapat Diskon 50% untuk perjalanan pertama.",
+      en: "For T-Bike & T-Car, min. order Rp15,000. New users also get 50% off their first trip.",
+    },
+  },
+  {
+    key: "safe",
+    icon: "shield",
+    title: {
+      id: "Aman dan jelas dari awal",
+      en: "Safe and clear from the start",
+    },
+    sub: {
+      id: "Tarif terlihat sebelum pesan, kode terima paket untuk kiriman, dan tombol SOS di trip aktif.",
+      en: "Fares shown before you order, a delivery code for packages, and an SOS button on active trips.",
+    },
+  },
 ];
 
 // Inisial nama untuk avatar lingkaran (foto Google tidak tersimpan
@@ -188,181 +228,19 @@ function GoogleG({ size = 22 }) {
   );
 }
 
-// Bendera Indonesia (SVG, bukan emoji) untuk pill kode negara +62.
-function FlagID() {
+// Logo rebuild monokrom: mark gradasi abu file asli + wordmark
+// hitam; tema malam memakai varian dark/putih. Kedua varian
+// dirender, CSS ui-auth.css menampilkan yang sesuai tema
+// (html[data-theme]) — tanpa JS tema di komponen ini.
+function MonoLogo({ mark = 62, priority = false }) {
   return (
-    <span className="ao-flag" aria-hidden="true">
-      <svg width="20" height="14" viewBox="0 0 20 14">
-        <rect width="20" height="7" fill="#e70011" />
-        <rect y="7" width="20" height="7" fill="#ffffff" />
-      </svg>
+    <span className="rb-logo-row" aria-hidden="true">
+      <Image src="/tinulung-logo-mono.png" alt="" width={512} height={404} sizes={`${mark}px`} priority={priority} className="rb-logo-mark rb-logo-light" style={{ width: mark }} />
+      <Image src="/tinulung-logo-mono-dark.png" alt="" width={512} height={404} sizes={`${mark}px`} priority={priority} className="rb-logo-mark rb-logo-dark" style={{ width: mark }} />
+      <Image src="/tinulung-wordmark-mono.png" alt="" width={840} height={300} sizes="150px" priority={priority} className="rb-logo-word rb-logo-light" />
+      <Image src="/tinulung-wordmark-mono-white.png" alt="" width={840} height={300} sizes="150px" priority={priority} className="rb-logo-word rb-logo-dark" />
     </span>
   );
-}
-
-// Ilustrasi tiap slide carousel (10 Des 2026): slide sambutan memakai
-// ilustrasi beruang Tinulung yang sudah ada; slide 2–4 memakai
-// adegan SVG datar bertema layanan Tinulung (warna biru, viewBox
-// 800×450 = 16:9 sama seperti kartu, tampil penuh tanpa terpotong).
-// Bukan artwork referensi/aplikasi lain.
-function ArtTransport() {
-  return (
-    <svg viewBox="0 0 800 450" className="ao-art-scene" aria-hidden="true" focusable="false">
-      <rect width="800" height="450" fill="#DCEAFF" />
-      <circle cx="690" cy="70" r="34" fill="#FFD66B" />
-      <g fill="#FFFFFF" opacity="0.9">
-        <ellipse cx="140" cy="80" rx="64" ry="22" />
-        <ellipse cx="190" cy="62" rx="46" ry="17" />
-        <ellipse cx="470" cy="56" rx="56" ry="18" />
-        <ellipse cx="520" cy="72" rx="38" ry="13" />
-      </g>
-      <path d="M0 310 Q180 250 380 305 T800 295 V450 H0 Z" fill="#B7D2F6" />
-      <rect x="0" y="330" width="800" height="120" fill="#7E96BC" />
-      <rect x="0" y="330" width="800" height="8" fill="#EAF2FF" />
-      <line x1="0" y1="392" x2="800" y2="392" stroke="#FFFFFF" strokeWidth="8" strokeDasharray="42 34" />
-      <path d="M400 108 c-22 0 -38 16 -38 38 c0 28 38 62 38 62 s38 -34 38 -62 c0 -22 -16 -38 -38 -38 z" fill="#274BA7" />
-      <circle cx="400" cy="146" r="13" fill="#FFFFFF" />
-      <rect x="64" y="322" width="72" height="56" rx="8" fill="#274BA7" />
-      <rect x="95" y="322" width="10" height="56" fill="#1B9BFF" />
-      <circle cx="165" cy="388" r="22" fill="#16233D" />
-      <circle cx="165" cy="388" r="8" fill="#EAF2FF" />
-      <circle cx="315" cy="388" r="22" fill="#16233D" />
-      <circle cx="315" cy="388" r="8" fill="#EAF2FF" />
-      <rect x="170" y="352" width="130" height="20" rx="10" fill="#274BA7" />
-      <path d="M300 372 L330 300 L348 300 L322 372 Z" fill="#1B9BFF" />
-      <line x1="330" y1="300" x2="360" y2="288" stroke="#16233D" strokeWidth="7" strokeLinecap="round" />
-      <rect x="150" y="330" width="52" height="14" rx="7" fill="#16233D" />
-      <path d="M225 350 L235 300 L265 300 L258 350 Z" fill="#1B9BFF" />
-      <circle cx="248" cy="282" r="19" fill="#274BA7" />
-      <circle cx="258" cy="280" r="7" fill="#CFE8FF" />
-      <rect x="530" y="208" width="120" height="58" rx="18" fill="#274BA7" />
-      <rect x="544" y="220" width="44" height="34" rx="8" fill="#CFE8FF" />
-      <rect x="596" y="220" width="40" height="34" rx="8" fill="#CFE8FF" />
-      <rect x="470" y="262" width="250" height="62" rx="26" fill="#1B9BFF" />
-      <circle cx="712" cy="282" r="8" fill="#FFF3C4" />
-      <circle cx="525" cy="326" r="24" fill="#16233D" />
-      <circle cx="525" cy="326" r="10" fill="#EAF2FF" />
-      <circle cx="665" cy="326" r="24" fill="#16233D" />
-      <circle cx="665" cy="326" r="10" fill="#EAF2FF" />
-    </svg>
-  );
-}
-
-function ArtShop() {
-  return (
-    <svg viewBox="0 0 800 450" className="ao-art-scene" aria-hidden="true" focusable="false">
-      <rect width="800" height="450" fill="#DCEAFF" />
-      <circle cx="690" cy="70" r="34" fill="#FFD66B" />
-      <g fill="#FFFFFF" opacity="0.9">
-        <ellipse cx="140" cy="80" rx="64" ry="22" />
-        <ellipse cx="190" cy="62" rx="46" ry="17" />
-        <ellipse cx="520" cy="60" rx="56" ry="18" />
-      </g>
-      <rect x="0" y="380" width="800" height="70" fill="#C9DDF7" />
-      <rect x="330" y="80" width="140" height="40" rx="20" fill="#274BA7" />
-      <path d="M396 96 a6 6 0 0 1 12 0" stroke="#FFFFFF" strokeWidth="3" fill="none" />
-      <rect x="390" y="96" width="20" height="16" rx="3" fill="#FFFFFF" />
-      <rect x="190" y="130" width="420" height="250" rx="18" fill="#FFFFFF" stroke="#D7E3F5" strokeWidth="3" />
-      <rect x="180" y="130" width="440" height="46" fill="#1B9BFF" />
-      <g fill="#FFFFFF">
-        <rect x="207" y="130" width="27" height="46" />
-        <rect x="262" y="130" width="27" height="46" />
-        <rect x="317" y="130" width="27" height="46" />
-        <rect x="372" y="130" width="27" height="46" />
-        <rect x="427" y="130" width="27" height="46" />
-        <rect x="482" y="130" width="27" height="46" />
-        <rect x="537" y="130" width="27" height="46" />
-        <rect x="592" y="130" width="27" height="46" />
-      </g>
-      <g fill="#1B9BFF">
-        <circle cx="207" cy="176" r="14" />
-        <circle cx="262" cy="176" r="14" />
-        <circle cx="317" cy="176" r="14" />
-        <circle cx="372" cy="176" r="14" />
-        <circle cx="427" cy="176" r="14" />
-        <circle cx="482" cy="176" r="14" />
-        <circle cx="537" cy="176" r="14" />
-        <circle cx="592" cy="176" r="14" />
-      </g>
-      <rect x="222" y="220" width="96" height="80" rx="10" fill="#BFE3FF" />
-      <line x1="270" y1="220" x2="270" y2="300" stroke="#FFFFFF" strokeWidth="5" />
-      <line x1="222" y1="260" x2="318" y2="260" stroke="#FFFFFF" strokeWidth="5" />
-      <rect x="482" y="220" width="96" height="80" rx="10" fill="#BFE3FF" />
-      <line x1="530" y1="220" x2="530" y2="300" stroke="#FFFFFF" strokeWidth="5" />
-      <line x1="482" y1="260" x2="578" y2="260" stroke="#FFFFFF" strokeWidth="5" />
-      <rect x="370" y="270" width="60" height="110" rx="8" fill="#274BA7" />
-      <circle cx="422" cy="325" r="4" fill="#FFFFFF" />
-      <path d="M70 330 h90 l-10 70 a10 10 0 0 1 -10 8 h-50 a10 10 0 0 1 -10 -8 z" fill="#1B9BFF" />
-      <path d="M95 330 a15 15 0 0 1 30 0" stroke="#274BA7" strokeWidth="5" fill="none" />
-      <path d="M640 330 a50 50 0 0 1 100 0 z" fill="#274BA7" />
-      <rect x="630" y="330" width="120" height="12" rx="6" fill="#16233D" />
-      <circle cx="690" cy="276" r="6" fill="#FFD66B" />
-      <rect x="600" y="344" width="48" height="36" rx="6" fill="#FFD66B" />
-      <rect x="612" y="316" width="36" height="28" rx="6" fill="#274BA7" />
-    </svg>
-  );
-}
-
-function ArtPay() {
-  return (
-    <svg viewBox="0 0 800 450" className="ao-art-scene" aria-hidden="true" focusable="false">
-      <rect width="800" height="450" fill="#DCEAFF" />
-      <g fill="#FFFFFF" opacity="0.9">
-        <ellipse cx="140" cy="70" rx="64" ry="22" />
-        <ellipse cx="520" cy="56" rx="56" ry="18" />
-      </g>
-      <circle cx="120" cy="90" r="26" fill="#FFD66B" stroke="#F2B705" strokeWidth="4" />
-      <circle cx="120" cy="90" r="13" fill="none" stroke="#D99A06" strokeWidth="3" />
-      <circle cx="680" cy="120" r="20" fill="#FFD66B" stroke="#F2B705" strokeWidth="4" />
-      <circle cx="680" cy="120" r="10" fill="none" stroke="#D99A06" strokeWidth="3" />
-      <rect x="150" y="140" width="150" height="64" rx="10" fill="#FFFFFF" stroke="#D7E3F5" strokeWidth="3" />
-      <rect x="150" y="158" width="150" height="14" fill="#1B9BFF" />
-      <rect x="166" y="184" width="40" height="8" rx="4" fill="#D7E3F5" />
-      <rect x="110" y="180" width="320" height="170" rx="30" fill="#274BA7" />
-      <rect x="110" y="180" width="320" height="70" rx="30" fill="#1B9BFF" />
-      <circle cx="390" cy="265" r="24" fill="#FFD66B" />
-      <path d="M380 265 l7 7 l13 -14" stroke="#16233D" strokeWidth="5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      <rect x="490" y="150" width="180" height="180" rx="18" fill="#FFFFFF" stroke="#D7E3F5" strokeWidth="3" />
-      <g fill="#16233D">
-        <rect x="510" y="170" width="44" height="44" />
-        <rect x="606" y="170" width="44" height="44" />
-        <rect x="510" y="266" width="44" height="44" />
-        <rect x="566" y="176" width="14" height="14" />
-        <rect x="586" y="196" width="14" height="14" />
-        <rect x="566" y="216" width="14" height="14" />
-        <rect x="606" y="226" width="14" height="14" />
-        <rect x="626" y="246" width="14" height="14" />
-        <rect x="566" y="246" width="14" height="14" />
-        <rect x="586" y="266" width="14" height="14" />
-        <rect x="626" y="286" width="14" height="14" />
-        <rect x="566" y="286" width="14" height="14" />
-        <rect x="606" y="286" width="14" height="14" />
-        <rect x="646" y="176" width="14" height="14" />
-        <rect x="646" y="206" width="14" height="14" />
-      </g>
-      <g fill="#FFFFFF">
-        <rect x="522" y="182" width="20" height="20" />
-        <rect x="618" y="182" width="20" height="20" />
-        <rect x="522" y="278" width="20" height="20" />
-      </g>
-      <g fill="#16233D">
-        <rect x="528" y="188" width="8" height="8" />
-        <rect x="624" y="188" width="8" height="8" />
-        <rect x="528" y="284" width="8" height="8" />
-      </g>
-      <circle cx="660" cy="350" r="28" fill="#1B9BFF" />
-      <path d="M648 350 l8 8 l16 -16" stroke="#FFFFFF" strokeWidth="6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function SlideArt({ art, alt }) {
-  if (art === "hero") {
-    return <Image src="/hero-banner.jpg" alt={alt} width={800} height={450} sizes="(max-width: 600px) calc(100vw - 40px), 560px" quality={85} priority className="ao-art-img" />;
-  }
-  if (art === "transport") return <ArtTransport />;
-  if (art === "shop") return <ArtShop />;
-  return <ArtPay />;
 }
 
 export default function DashboardAuth({ mode, authBase = "/dashboard", initialStage = "welcome" }) {
@@ -459,8 +337,8 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
   const gisInitDone = useRef(false);
   const touchX = useRef(null);
 
-  // Tampilkan pesan status; isError = true untuk kegagalan (merah),
-  // false untuk info/progres (biru). say("") membersihkan pesan.
+  // Tampilkan pesan status; isError = true untuk kegagalan
+  // (hitam tebal + ikon, monokrom), false untuk info/progres.
   function say(text, isError = false) {
     setMsg(text);
     setMsgError(Boolean(text) && isError);
@@ -727,8 +605,8 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Splash singkat (pratinjau aplikasi): gradasi biru Tinulung
-  // #274BA7 -> #1B9BFF + logo lockup putih di tengah, maks ~1 detik,
+  // Splash singkat (rebuild monokrom): latar putih/hitam + logo
+  // gradasi abu + wordmark di tengah, maks ~1 detik,
   // bisa dilewati dengan ketuk. Tampil di /masuk DAN /daftar (tamu
   // yang membuka / atau /beranda dialihkan middleware ke /masuk,
   // jadi alur tamu selalu splash -> sambutan -> masuk), sekali per
@@ -773,11 +651,13 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [splash, sessionPending]);
 
-  // Carousel sambutan jalan otomatis tiap 4,5 detik (berhenti saat
-  // pindah stage); geser/dots mengubah slide manual.
+  // Carousel sambutan jalan otomatis tiap 4,2 detik (pratinjau;
+  // berhenti saat pindah stage); geser/dots mengubah slide manual.
+  // Hormati prefers-reduced-motion: tidak jalan otomatis.
   useEffect(() => {
     if (stage !== "welcome") return;
-    const t = setInterval(() => setSlide((s) => (s + 1) % SLIDES.length), 4500);
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setInterval(() => setSlide((s) => (s + 1) % SLIDES.length), 4200);
     return () => clearInterval(t);
   }, [stage]);
 
@@ -1190,20 +1070,15 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
             if (e.key === "Enter" || e.key === " ") dismissSplash();
           }}
         >
-          <Image
-            src="/tinulung-logo-lockup-white.png"
-            alt="Tinulung by Bakulanku"
-            width={547}
-            height={640}
-            sizes="200px"
-            priority
-            className="ao-splash-logo"
-          />
+          <span className="ao-splash-logo">
+            <MonoLogo mark={84} priority />
+          </span>
         </div>
       )}
       {!sessionPending && stage === "welcome" && (
-        <div className="ao-wrap">
-          <div className="ao-top">
+        <div className="ao-wrap rb-welcome">
+          <div className="ao-top rb-welcome-top">
+            <MonoLogo mark={48} priority />
             <button type="button" className="ao-lang" onClick={() => setShowLangSheet(true)} aria-label={t("auth.lang.choose")}>
               <ServiceIcon name="languages" size={18} /> {lang === "en" ? t("auth.lang.en") : t("auth.lang.id")}
             </button>
@@ -1213,18 +1088,18 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
             onTouchStart={onCarouselTouchStart}
             onTouchEnd={onCarouselTouchEnd}
           >
-            <div className="ao-art">
-              <SlideArt art={SLIDES[slide].art} alt={t("auth.slide.artAlt")} />
-            </div>
-            <h1 className="ao-slide-title">{t("auth.slide." + SLIDES[slide].key + ".title")}</h1>
-            <p className="ao-slide-sub">{t("auth.slide." + SLIDES[slide].key + ".sub")}</p>
+            <span className="rb-slide-icon" aria-hidden="true">
+              <ServiceIcon name={SLIDES[slide].icon} size={32} />
+            </span>
+            <h1 className="ao-slide-title">{SLIDES[slide].title[lang === "en" ? "en" : "id"]}</h1>
+            <p className="ao-slide-sub">{SLIDES[slide].sub[lang === "en" ? "en" : "id"]}</p>
             <div className="ao-dots" role="tablist" aria-label={t("auth.carousel.label")}>
               {SLIDES.map((s, i) => (
                 <button
                   key={s.key}
                   type="button"
                   className={`ao-dot${i === slide ? " on" : ""}`}
-                  aria-label={t("auth.carousel.slideLabel").replace("{n}", String(i + 1)).replace("{title}", t("auth.slide." + s.key + ".title"))}
+                  aria-label={t("auth.carousel.slideLabel").replace("{n}", String(i + 1)).replace("{title}", s.title[lang === "en" ? "en" : "id"])}
                   onClick={() => setSlide(i)}
                 />
               ))}
@@ -1243,16 +1118,14 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
               </>
             ) : (
               <>
-                <span className="ao-avatar" aria-hidden="true">
-                  <ServiceIcon name="smartphone" size={22} />
-                </span>
-                <span className="ao-account-text">
-                  <span className="ao-account-name">{t(isLogin ? "auth.welcome.phoneTitle" : "auth.welcome.phoneTitleSignup")}</span>
-                  <span className="ao-account-phone">{t("auth.welcome.phoneSub")}</span>
+                <span className="ao-account-text rb-account-plain">
+                  <span className="ao-account-name">{t(isLogin ? "auth.form.submitLogin" : "auth.form.submitSignup")}</span>
                 </span>
               </>
             )}
-            <ServiceIcon name="chevron" size={24} className="ao-account-chev" />
+            {lastAccount?.hp && (
+              <ServiceIcon name="chevron" size={24} className="ao-account-chev" />
+            )}
           </button>
           <button type="button" className="btn btn-ghost ao-other" onClick={openSwitchMode}>
             {t(isLogin ? "auth.welcome.newHere" : "auth.welcome.haveAccount")}
@@ -1270,7 +1143,6 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
               {msg}
             </p>
           )}
-          <Image src="/tinulung-logo-lockup.png" alt="Tinulung by Bakulanku" width={307} height={360} sizes="72px" className="ao-lockup" />
         </div>
       )}
       {!sessionPending && stage === "phone" && (
@@ -1296,7 +1168,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
               </button>
             </span>
           </div>
-          <Image src="/tinulung-logo-lockup.png" alt="Tinulung by Bakulanku" width={307} height={360} sizes="72px" loading="eager" className="ao-lockup ao-phone-logo" />
+          <MonoLogo mark={50} />
           {!phoneSent ? (
             <>
               <h1 className="ao-phone-title">{t("auth.phone.title")}</h1>
@@ -1332,9 +1204,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
                     {t("auth.phone.phoneLabel")}<span className="ao-required">*</span>
                   </label>
                   <div className="ao-phone-row">
-                    <span className="ao-cc">
-                      <FlagID /> +62
-                    </span>
+                    <span className="ao-cc">+62</span>
                     <input
                       id="ao-hp"
                       value={phoneValue}
@@ -1418,7 +1288,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
       <button type="button" className="ao-form-back" aria-label={t("auth.common.backToWelcome")} onClick={() => { say(""); setStage("welcome"); }}>
         <ServiceIcon name="back" size={22} />
       </button>
-      <Image src="/tinulung-logo-hd.png" alt="Tinulung" width={256} height={256} sizes="68px" loading="eager" className="ao-form-logo" />
+      <MonoLogo mark={50} />
       <h1>{isLogin ? t("auth.form.loginTitle") : t("auth.form.signupTitle")}</h1>
       <p className="lead">
         {isLogin
@@ -1438,7 +1308,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
             {t("auth.form.continueGoogle")}
           </button>
         )}
-        <p style={{ textAlign: "center", color: "#5b6b8c" }}>{t("auth.form.orEmail")}</p>
+        <p style={{ textAlign: "center" }} className="rb-muted">{t("auth.form.orEmail")}</p>
         <form onSubmit={submit} noValidate>
           {!isLogin && (
             <>
@@ -1504,7 +1374,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
           </button>
         </form>
         {isLogin && (
-          <div style={{ marginTop: "1rem", borderTop: "1px solid #e5e9f2", paddingTop: "1rem" }}>
+          <div style={{ marginTop: "1rem", borderTop: "1px solid var(--line)", paddingTop: "1rem" }}>
             {showReset ? (
               // Panel reset kata sandi (3 langkah). Terpisah dari masuk OTP:
               // reset mengganti kata sandi, masuk OTP tidak.
@@ -1542,7 +1412,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
                     <p style={{ fontSize: "0.9rem" }}>{t("auth.reset.step3Text")}</p>
                     <div className="field"><label>{t("auth.reset.newPasswordLabel")}</label><input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} /></div>
                     <div className="field"><label>{t("auth.reset.confirmPasswordLabel")}</label><input type="password" value={newPasswordConfirm} onChange={(e) => setNewPasswordConfirm(e.target.value)} /></div>
-                    <ul style={{ fontSize: "0.85rem", margin: "0 0 0.75rem", paddingLeft: "1.25rem", color: "#5b6b8c" }}>
+                    <ul style={{ fontSize: "0.85rem", margin: "0 0 0.75rem", paddingLeft: "1.25rem", color: "var(--muted)" }}>
                       <li>{resetStrength(newPassword).len ? "✓" : "•"} {t("auth.common.minLength")}</li>
                       <li>{resetStrength(newPassword).mix ? "✓" : "•"} {t("auth.common.mixLettersNumbers")}</li>
                       <li>{newPassword && newPassword === newPasswordConfirm ? "✓" : "•"} {t("auth.form.pwMatch")}</li>
@@ -1574,7 +1444,7 @@ export default function DashboardAuth({ mode, authBase = "/dashboard", initialSt
           </div>
         )}
         {!isLogin && (
-          <div style={{ marginTop: "1rem", borderTop: "1px solid #e5e9f2", paddingTop: "1rem" }}>
+          <div style={{ marginTop: "1rem", borderTop: "1px solid var(--line)", paddingTop: "1rem" }}>
             {!showRegOtp ? (
               <button type="button" className="btn btn-ghost" style={{ width: "100%" }} onClick={openRegOtp}>
                 {t("auth.otp.signupButton")}

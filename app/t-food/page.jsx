@@ -6,7 +6,7 @@ import "../ui-tfood.css";
 
 export const metadata = { title: "T-Food | Tinulung" };
 
-// Beranda T-Food (Paket A, 11 Des 2026): header gradasi biru +
+// Beranda T-Food (Paket A, 11 Des 2026; monokrom 18 Des): header polos +
 // pill alamat antar (sheet Pilih lokasi), Koleksiku + Riwayat,
 // banner voucher asli carousel, pencarian warung/menu asli, 4
 // ubin, Pilihan untukmu, kategori kuliner, daftar warung yang

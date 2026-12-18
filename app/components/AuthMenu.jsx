@@ -42,7 +42,7 @@ export default function AuthMenu() {
         <span className="auth-name">{name}</span>
       </Link>
       <Link className="header-wallet" href="/dashboard/dompet" aria-label={t("dash.auth.openWallet").replace("{balance}", rupiah(balance))}>
-        <Image src="/dompet-bakulanku-tinulung.png" alt="" width={24} height={24} className="header-wallet-logo" />
+        <Image src="/dompet-bakulanku-tinulung.png" alt="" width={24} height={24} className="header-wallet-logo" style={{ filter: "grayscale(1)" }} />
         <span className="header-wallet-balance">{rupiah(balance)}</span>
       </Link>
     </span>

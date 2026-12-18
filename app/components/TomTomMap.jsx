@@ -15,16 +15,45 @@ import { useLanguage } from "./LanguageProvider";
 // "Memuat peta…" supaya tidak ada kotak biru kosong yang terlihat
 // rusak; bila gagal, tampilkan pesan ramah + tombol muat ulang.
 
-function dotElement(color, label) {
+function dotElement(color, label, ring = "#fff") {
   const el = document.createElement("div");
   el.className = "tt-dot-marker";
-  el.innerHTML = `<span title="${label}" style="display:block;width:18px;height:18px;border-radius:50%;background:${color};border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.4)"></span>`;
+  el.innerHTML = `<span title="${label}" style="display:block;width:18px;height:18px;border-radius:50%;background:${color};border:3px solid ${ring};box-shadow:0 1px 6px rgba(0,0,0,.4)"></span>`;
   return el;
 }
 
-// Pin T-Bike/T-Car persis pratinjau: jemput tetes biru tua panah
-// naik + halo, tujuan tetes biru langit titik putih, dot Beranda.
-function previewPinElement(kind, label) {
+// Palet peta. mono=true HANYA customer rebuild monokrom (prop mono
+// dari pemanggil customer, atau terdeteksi dari leluhur
+// .rb-customer): pin jemput/tujuan hitam-putih, rute hitam/putih,
+// titik lokasi hitam ring putih (malam kebalikannya). Tanpa mono
+// (portal driver/merchant) palet biru lama TIDAK berubah.
+function mapPalette(mono, dark) {
+  if (!mono) {
+    return {
+      pickup: "#274BA7", dest: "#1B9BFF", dot: "#1B9BFF", self: "#1B9BFF",
+      halo: "rgba(27,155,255,.25)", haloSoft: "rgba(27,155,255,.2)",
+      ring: "#fff", inner: "#fff", route: null, casing: "#ffffff",
+      accuracyFill: "#1b9bff", accuracyLine: "#274ba7", driver: "#274ba7",
+    };
+  }
+  return dark
+    ? {
+      pickup: "#ffffff", dest: "#ffffff", dot: "#ffffff", self: "#ffffff",
+      halo: "rgba(255,255,255,.22)", haloSoft: "rgba(255,255,255,.18)",
+      ring: "#111111", inner: "#111111", route: "#ffffff", casing: "#111111",
+      accuracyFill: "#ffffff", accuracyLine: "#ffffff", driver: "#ffffff",
+    }
+    : {
+      pickup: "#111111", dest: "#111111", dot: "#111111", self: "#111111",
+      halo: "rgba(17,17,17,.16)", haloSoft: "rgba(17,17,17,.12)",
+      ring: "#ffffff", inner: "#ffffff", route: "#111111", casing: "#ffffff",
+      accuracyFill: "#111111", accuracyLine: "#111111", driver: "#111111",
+    };
+}
+
+// Pin jemput tetes panah naik + halo, tujuan tetes titik tengah,
+// dot Beranda — warna dari palet (mono customer / biru driver).
+function previewPinElement(kind, label, pal = mapPalette(false, false)) {
   const el = document.createElement("div");
   el.className = `tt-pin-marker tt-pin-marker--${kind}`;
   el.setAttribute("title", label || "");
@@ -34,8 +63,8 @@ function previewPinElement(kind, label) {
     el.style.zIndex = "5";
     el.style.pointerEvents = "none";
     el.innerHTML =
-      '<span style="display:block;width:44px;height:44px;border-radius:50%;background:rgba(27,155,255,.25);position:relative">' +
-      '<span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:22px;height:22px;border-radius:50%;background:#1B9BFF;border:4px solid #fff;box-sizing:border-box;box-shadow:0 1px 6px rgba(0,0,0,.35)"></span></span>';
+      `<span style="display:block;width:44px;height:44px;border-radius:50%;background:${pal.halo};position:relative">` +
+      `<span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:22px;height:22px;border-radius:50%;background:${pal.dot};border:4px solid ${pal.ring};box-sizing:border-box;box-shadow:0 1px 6px rgba(0,0,0,.35)"></span></span>`;
     return el;
   }
   // Titik lokasi sendiri driver (Andrea 12 Des 19:01 WIB: besarkan
@@ -51,23 +80,23 @@ function previewPinElement(kind, label) {
     el.style.zIndex = "5";
     el.style.pointerEvents = "none";
     el.innerHTML =
-      '<span style="display:block;width:60px;height:60px;border-radius:50%;background:rgba(27,155,255,.28);position:relative">' +
-      '<span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:36px;height:36px;border-radius:50%;background:#fff"></span>' +
-      '<span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:33px;height:33px;border-radius:50%;background:#1B9BFF;border:5px solid #fff;box-sizing:border-box;box-shadow:0 1px 8px rgba(0,0,0,.4)"></span></span>';
+      `<span style="display:block;width:60px;height:60px;border-radius:50%;background:${pal.halo};position:relative">` +
+      `<span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:36px;height:36px;border-radius:50%;background:${pal.ring}"></span>` +
+      `<span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:33px;height:33px;border-radius:50%;background:${pal.self};border:5px solid ${pal.ring};box-sizing:border-box;box-shadow:0 1px 8px rgba(0,0,0,.4)"></span></span>`;
     return el;
   }
   if (kind === "pickup") {
     el.innerHTML =
       '<svg width="44" height="46" viewBox="-22 -38 44 46" aria-hidden="true">' +
-      '<circle r="20" fill="rgba(27,155,255,.2)"/>' +
-      '<path d="M0 6C-13-8-15-14-15-21a15 15 0 1 1 30 0c0 7-2 13-15 27Z" fill="#274BA7" stroke="#fff" stroke-width="2.5"/>' +
-      '<path d="M0-28v13m-5-5 5-5 5 5" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      `<circle r="20" fill="${pal.haloSoft}"/>` +
+      `<path d="M0 6C-13-8-15-14-15-21a15 15 0 1 1 30 0c0 7-2 13-15 27Z" fill="${pal.pickup}" stroke="${pal.ring}" stroke-width="2.5"/>` +
+      `<path d="M0-28v13m-5-5 5-5 5 5" stroke="${pal.inner}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
     return el;
   }
   el.innerHTML =
     '<svg width="34" height="48" viewBox="-17 -40 34 48" aria-hidden="true">' +
-    '<path d="M0 8C-14-8-16-15-16-23a16 16 0 1 1 32 0c0 8-2 15-16 31Z" fill="#1B9BFF" stroke="#fff" stroke-width="2.5"/>' +
-    '<circle cy="-23" r="6" fill="#fff"/></svg>';
+    `<path d="M0 8C-14-8-16-15-16-23a16 16 0 1 1 32 0c0 8-2 15-16 31Z" fill="${pal.dest}" stroke="${pal.ring}" stroke-width="2.5"/>` +
+    `<circle cy="-23" r="6" fill="${pal.inner}"/></svg>`;
   return el;
 }
 
@@ -84,14 +113,14 @@ const DRIVER_ICON_PATHS = {
     '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
 };
 
-function driverIconElement(vehicleType) {
+function driverIconElement(vehicleType, pal = mapPalette(false, false)) {
   const kind = vehicleType === "MOBIL" ? "MOBIL" : vehicleType === "MOTOR" ? "MOTOR" : "TRUCK";
   const el = document.createElement("div");
   el.className = "tt-driver-marker";
   el.setAttribute("aria-hidden", "true");
   el.innerHTML =
-    `<span style="display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:#274ba7;border:2px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.45)">` +
-    `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${DRIVER_ICON_PATHS[kind]}</svg></span>`;
+    `<span style="display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:${pal.driver};border:2px solid ${pal.ring};box-shadow:0 1px 6px rgba(0,0,0,.45)">` +
+    `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${pal.inner}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${DRIVER_ICON_PATHS[kind]}</svg></span>`;
   return el;
 }
 
@@ -125,7 +154,7 @@ function accuracyCircleCoords(lat, lon, radiusM) {
 // cameraKey berubah (mis. status trip) — polling posisi driver yang
 // menggambar ulang marker tidak me-reset zoom/geser manual. Tanpa
 // preserveCamera perilaku lama tidak berubah (wizard pemesanan).
-export default function TomTomMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick, fitPadding = 40, onlineDrivers = [], accuracyCircle = null, focusPoint = null, preserveCamera = false, cameraKey = null, oneFingerPan = false, hideControls = false, onMoveEnd = null, refitNonce = null, centerOnce = false, initialCenter = null, initialZoom = null, pinStyle = null, selfLocation = null, pulsePoint = null }) {
+export default function TomTomMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick, fitPadding = 40, onlineDrivers = [], accuracyCircle = null, focusPoint = null, preserveCamera = false, cameraKey = null, oneFingerPan = false, hideControls = false, onMoveEnd = null, refitNonce = null, centerOnce = false, initialCenter = null, initialZoom = null, pinStyle = null, selfLocation = null, pulsePoint = null, mono = null }) {
   const { t, lang } = useLanguage();
   const elRef = useRef(null);
   const mapRef = useRef(null);
@@ -140,12 +169,24 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
   const pickRef = useRef(null);
   pickRef.current = pickMode;
   const [status, setStatus] = useState(() => (isTomTomConfigured() ? "loading" : "not-configured"));
+  // mono: prop eksplisit menang; tanpa prop, deteksi leluhur
+  // .rb-customer (customer) — portal driver/merchant tidak punya
+  // leluhur itu, jadi tampilannya tetap biru lama.
+  const [monoAuto, setMonoAuto] = useState(false);
+  const monoOn = mono != null ? Boolean(mono) : monoAuto;
+  const pal = mapPalette(monoOn, dark);
+  const palRef = useRef(pal);
+  palRef.current = pal;
   const [mapReady, setMapReady] = useState(false);
   // Nonce fokus terakhir yang sudah diterapkan — selama titik jemput
   // masih titik fokus ini, efek marker/rute tidak menggerakkan kamera.
   const focusHoldRef = useRef(null);
   // Kunci fit kamera terakhir (preserveCamera): fit hanya bila berubah.
   const fittedKeyRef = useRef(null);
+  // Kunci kamera terakhir (jemput/tujuan/cameraKey): gambar ulang
+  // marker karena driver online/palet tema berubah TIDAK boleh
+  // menarik kamera kembali (geser manual pengguna hilang).
+  const lastCamKeyRef = useRef(null);
   const centeredOnceRef = useRef(false);
   // Titik biru lokasi sendiri (Andrea 12 Des 18:18 WIB): marker
   // persisten terpisah dari marker pickup/dest yang digambar ulang,
@@ -155,6 +196,7 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
   const pulseMarkerRef = useRef(null);
 
   useEffect(() => {
+    if (mono == null && elRef.current?.closest?.(".rb-customer")) setMonoAuto(true);
     if (!isTomTomConfigured()) {
       setStatus("not-configured");
       return undefined;
@@ -259,6 +301,16 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Tile TomTom berwarna -> abu monokrom customer (filter hanya
+  // kanvas; marker DOM di atasnya tidak ikut terfilter).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map) return;
+    try {
+      map.getCanvas().style.filter = monoOn ? "grayscale(1) contrast(1.03)" : "";
+    } catch { /* kanvas sudah dilepas */ }
+  }, [monoOn, mapReady]);
+
   // Ganti tile terang/gelap tanpa membuat ulang peta.
   useEffect(() => {
     const map = mapRef.current;
@@ -292,6 +344,7 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
     if (refitSeenRef.current === refitNonce) return;
     refitSeenRef.current = refitNonce;
     fittedKeyRef.current = null;
+    lastCamKeyRef.current = null;
     const pts = [];
     if (pickup) pts.push([pickup.lon, pickup.lat]);
     if (dest) pts.push([dest.lon, dest.lat]);
@@ -333,9 +386,9 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
         map.addSource("tt-self", { type: "geojson", data });
       }
       if (!map.getLayer("tt-self-halo")) {
-        map.addLayer({ id: "tt-self-halo", type: "circle", source: "tt-self", paint: { "circle-radius": 30, "circle-color": "#1b9bff", "circle-opacity": 0.28 } });
-        map.addLayer({ id: "tt-self-white", type: "circle", source: "tt-self", paint: { "circle-radius": 18, "circle-color": "#ffffff", "circle-opacity": 1 } });
-        map.addLayer({ id: "tt-self-core", type: "circle", source: "tt-self", paint: { "circle-radius": 14, "circle-color": "#1b9bff", "circle-opacity": 1, "circle-stroke-color": "#ffffff", "circle-stroke-width": 5 } });
+        map.addLayer({ id: "tt-self-halo", type: "circle", source: "tt-self", paint: { "circle-radius": 30, "circle-color": pal.self, "circle-opacity": 0.28 } });
+        map.addLayer({ id: "tt-self-white", type: "circle", source: "tt-self", paint: { "circle-radius": 18, "circle-color": pal.ring, "circle-opacity": 1 } });
+        map.addLayer({ id: "tt-self-core", type: "circle", source: "tt-self", paint: { "circle-radius": 14, "circle-color": pal.self, "circle-opacity": 1, "circle-stroke-color": pal.ring, "circle-stroke-width": 5 } });
       } else {
         // Layer dari versi sebelumnya dalam sesi yang sama: paksa
         // ukuran baru, jangan tertahan radius lama.
@@ -343,6 +396,10 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
         map.setPaintProperty("tt-self-white", "circle-radius", 18);
         map.setPaintProperty("tt-self-core", "circle-radius", 14);
         map.setPaintProperty("tt-self-core", "circle-stroke-width", 5);
+        map.setPaintProperty("tt-self-halo", "circle-color", pal.self);
+        map.setPaintProperty("tt-self-white", "circle-color", pal.ring);
+        map.setPaintProperty("tt-self-core", "circle-color", pal.self);
+        map.setPaintProperty("tt-self-core", "circle-stroke-color", pal.ring);
       }
       // Selalu paling atas: lingkaran akurasi yang digambar ulang
       // efek marker tidak boleh menutup titik lokasi.
@@ -354,11 +411,17 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
       if (selfMarkerRef.current) { selfMarkerRef.current.remove(); selfMarkerRef.current = null; }
       return;
     }
+    const selfPalKey = `${pal.self}|${pal.ring}`;
+    if (selfMarkerRef.current && selfMarkerRef.current.__palKey !== selfPalKey) {
+      selfMarkerRef.current.remove();
+      selfMarkerRef.current = null;
+    }
     if (!selfMarkerRef.current) {
       selfMarkerRef.current = new window.maplibregl.Marker({
-        element: previewPinElement("self", selfLocation.label || ""),
+        element: previewPinElement("self", selfLocation.label || "", pal),
         anchor: "center",
       }).setLngLat([Number(selfLocation.lon), Number(selfLocation.lat)]).addTo(map);
+      selfMarkerRef.current.__palKey = selfPalKey;
     } else {
       selfMarkerRef.current.setLngLat([Number(selfLocation.lon), Number(selfLocation.lat)]);
     }
@@ -367,7 +430,7 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
       map.setCenter([Number(selfLocation.lon), Number(selfLocation.lat)]);
       if (map.getZoom() < 15.5) map.setZoom(15.5);
     }
-  }, [selfLocation, mapReady, centerOnce]);
+  }, [selfLocation, mapReady, centerOnce, monoOn, dark]);
 
   // Denyut radar mencari driver (video 20:22 WIB): marker MapLibre
   // di KOORDINAT jemput, bukan lapisan tetap di tengah layar —
@@ -384,7 +447,7 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
     const [lat, lon] = pulseKey.split(",").map(Number);
     if (!pulseMarkerRef.current) {
       const el = document.createElement("div");
-      el.className = "tt-pulse-marker";
+      el.className = `tt-pulse-marker${palRef.current.route ? " tt-pulse-marker--mono" : ""}`;
       el.setAttribute("aria-hidden", "true");
       el.innerHTML = "<span></span><span></span><span></span>";
       pulseMarkerRef.current = new window.maplibregl.Marker({ element: el, anchor: "center" })
@@ -431,15 +494,15 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
           },
         },
       });
-      map.addLayer({ id: "tt-accuracy-fill", type: "fill", source: "tt-accuracy", paint: { "fill-color": "#1b9bff", "fill-opacity": 0.15 } });
-      map.addLayer({ id: "tt-accuracy-line", type: "line", source: "tt-accuracy", paint: { "line-color": "#274ba7", "line-width": 1.5, "line-opacity": 0.55 } });
+      map.addLayer({ id: "tt-accuracy-fill", type: "fill", source: "tt-accuracy", paint: { "fill-color": pal.accuracyFill, "fill-opacity": 0.15 } });
+      map.addLayer({ id: "tt-accuracy-line", type: "line", source: "tt-accuracy", paint: { "line-color": pal.accuracyLine, "line-width": 1.5, "line-opacity": 0.55 } });
     }
     const bounds = [];
     if (pickup) {
       const m = new maplibregl.Marker({
-        element: pinStyle === "preview" ? previewPinElement("pickup", pickup.label || t("dash.map.pickupLabel"))
-          : pinStyle === "dot" ? previewPinElement("dot", pickup.label || t("dash.map.pickupLabel"))
-          : dotElement("#274ba7", t("dash.map.pickupLabel")),
+        element: pinStyle === "preview" ? previewPinElement("pickup", pickup.label || t("dash.map.pickupLabel"), pal)
+          : pinStyle === "dot" ? previewPinElement("dot", pickup.label || t("dash.map.pickupLabel"), pal)
+          : dotElement(pal.pickup, t("dash.map.pickupLabel"), pal.ring),
         anchor: pinStyle === "preview" ? "bottom" : "center",
       })
         .setLngLat([pickup.lon, pickup.lat])
@@ -449,8 +512,8 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
     }
     if (dest) {
       const m = new maplibregl.Marker({
-        element: pinStyle === "preview" ? previewPinElement("dest", dest.label || t("dash.map.destLabel"))
-          : dotElement("#1b9bff", t("dash.map.destLabel")),
+        element: pinStyle === "preview" ? previewPinElement("dest", dest.label || t("dash.map.destLabel"), pal)
+          : dotElement(pal.dest, t("dash.map.destLabel"), pal.ring),
         anchor: pinStyle === "preview" ? "bottom" : "center",
       })
         .setLngLat([dest.lon, dest.lat])
@@ -463,7 +526,7 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
     // melebar/zoom-out hanya karena ada driver di tepi radius.
     (Array.isArray(onlineDrivers) ? onlineDrivers : []).forEach((d) => {
       if (!d || !Number.isFinite(d.lat) || !Number.isFinite(d.lng)) return;
-      const m = new maplibregl.Marker({ element: driverIconElement(d.vehicle_type), anchor: "center" })
+      const m = new maplibregl.Marker({ element: driverIconElement(d.vehicle_type, pal), anchor: "center" })
         .setLngLat([d.lng, d.lat])
         .addTo(map);
       markersRef.current.push(m);
@@ -478,11 +541,11 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
       // jelas di atas jalan.
       if (pinStyle === "preview") {
         // Garis rute pratinjau: biru tua 5px, casing tipis.
-        map.addLayer({ id: "tt-route-casing", type: "line", source: "tt-route", paint: { "line-color": "#ffffff", "line-width": 8, "line-opacity": 0.9 } });
-        map.addLayer({ id: "tt-route-blue", type: "line", source: "tt-route", paint: { "line-color": "#274BA7", "line-width": 5, "line-opacity": 1 } });
+        map.addLayer({ id: "tt-route-casing", type: "line", source: "tt-route", paint: { "line-color": pal.casing, "line-width": 8, "line-opacity": 0.9 } });
+        map.addLayer({ id: "tt-route-blue", type: "line", source: "tt-route", paint: { "line-color": pal.route || "#274BA7", "line-width": 5, "line-opacity": 1 } });
       } else {
-        map.addLayer({ id: "tt-route-casing", type: "line", source: "tt-route", paint: { "line-color": "#ffffff", "line-width": 9, "line-opacity": 0.95 } });
-        map.addLayer({ id: "tt-route-blue", type: "line", source: "tt-route", paint: { "line-color": "#1b9bff", "line-width": 6, "line-opacity": 0.95 } });
+        map.addLayer({ id: "tt-route-casing", type: "line", source: "tt-route", paint: { "line-color": pal.casing, "line-width": 9, "line-opacity": 0.95 } });
+        map.addLayer({ id: "tt-route-blue", type: "line", source: "tt-route", paint: { "line-color": pal.route || "#1b9bff", "line-width": 6, "line-opacity": 0.95 } });
       }
       coords.forEach((p) => bounds.push(p));
     }
@@ -506,13 +569,17 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
           cameraKey || "",
         ].join("#")
       : null;
+    const camKey = `${pickupKey}|${destKey}|${cameraKey || ""}`;
     if (centerOnce && centeredOnceRef.current) {
       // Kamera manual driver tidak ditarik ulang tiap GPS berubah.
+    } else if (lastCamKeyRef.current === camKey && bounds.length > 0) {
+      // Hanya marker/palet yang berubah: kamera diam.
     } else if (holdingFocus) {
       // kamera diam di titik jemput
     } else if (preserveCamera && fittedKeyRef.current === fitKey) {
       // kamera diam: polling posisi tidak me-reset zoom/geser manual
     } else if (bounds.length >= 2) {
+      lastCamKeyRef.current = camKey;
       if (centerOnce) centeredOnceRef.current = true;
       if (preserveCamera) fittedKeyRef.current = fitKey;
       const lons = bounds.map((p) => p[0]);
@@ -529,6 +596,7 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
         { padding: fitPaddingRef.current }
       );
     } else if (bounds.length === 1) {
+      lastCamKeyRef.current = camKey;
       if (centerOnce) centeredOnceRef.current = true;
       if (preserveCamera) fittedKeyRef.current = fitKey;
       map.setCenter(bounds[0]);
@@ -540,7 +608,7 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
       if (map.getLayer(id)) map.moveLayer(id);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pickupKey, destKey, routeKey, mapReady, driversKey, accuracyKey, focusNonce, preserveCamera, cameraKey, pinStyle]);
+  }, [pickupKey, destKey, routeKey, mapReady, driversKey, accuracyKey, focusNonce, preserveCamera, cameraKey, pinStyle, monoOn, dark]);
 
   return (
     <div className="tt-map-wrap" style={{ height }}>
