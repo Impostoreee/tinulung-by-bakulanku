@@ -77,6 +77,38 @@ export default async function RootLayout({ children }) {
   // di subdomain merchant.tinulung.web.id juga tampil TANPA chrome
   // aplikasi, pola yang sama dengan host driver di atas.
   const isMerchantHost = host === "merchant.tinulung.web.id";
+  // Manifest PWA per portal (Andrea 18 Des 2026): sebelumnya satu
+  // manifest biru start_url /driver/dashboard dipakai SEMUA layar,
+  // jadi customer yang memasang ke layar utama bisa splash biru
+  // dan membuka dashboard driver. Customer kini monokrom mulai
+  // /beranda; driver tetap persis manifest lama (biru, ikon biru,
+  // /driver/dashboard); merchant/admin manifest biru sendiri.
+  // Pathname diteruskan middleware (x-tinulung-pathname) supaya
+  // /admin + /driver/* + /merchant/* di host preview/utama tidak
+  // ikut manifest customer. themeColor TIDAK dideklarasikan di
+  // viewport (crash soft-navigation, lihat catatan di atas).
+  const pathname = (await headers()).get("x-tinulung-pathname") || "";
+  const isAdminPath =
+    pathname === "/admin" || pathname.startsWith("/admin/");
+  const isDriverPath =
+    isDriverHost ||
+    pathname === "/driver" ||
+    pathname.startsWith("/driver/");
+  const isMerchantPath =
+    isMerchantHost ||
+    pathname === "/merchant" ||
+    pathname.startsWith("/merchant/");
+  const manifestHref = isDriverPath
+    ? "/manifest-driver.webmanifest"
+    : isMerchantPath
+      ? "/manifest-merchant.webmanifest"
+      : isAdminPath
+        ? "/manifest-admin.webmanifest"
+        : "/manifest.webmanifest";
+  const appleTouchIcon =
+    isDriverPath || isMerchantPath || isAdminPath
+      ? "/tinulung-icon-192.png"
+      : "/apple-touch-icon-mono.png";
   return (
     <html lang={lang} data-theme={theme}>
       <head>
@@ -85,7 +117,8 @@ export default async function RootLayout({ children }) {
             lagi stylesheet Google Fonts render-blocking di semua
             halaman (performa 12 Des 2026). Font hanya diunduh
             halaman yang memakainya (driver/admin). */}
-        <link rel="manifest" href="/manifest.webmanifest" />
+        <link rel="manifest" href={manifestHref} />
+        <link rel="apple-touch-icon" href={appleTouchIcon} />
         <script
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var t=localStorage.getItem("tinulung-theme");if(t!=="light"&&t!=="dark"){var m=document.cookie.match(/(?:^|; )tinulung-theme=([^;]*)/);t=m?decodeURIComponent(m[1]):"light";if(t!=="light"&&t!=="dark")t="light";}document.documentElement.dataset.theme=t;document.cookie="tinulung-theme="+t+"; path=/; max-age=31536000";var blue=${JSON.stringify(BLUE_HEADER_PREFIXES)};var path=location.pathname;var isBlue=blue.some(function(p){return path===p||path.indexOf(p+"/")===0;});var isPortal=["/driver","/merchant","/admin"].some(function(p){return path===p||path.indexOf(p+"/")===0;});var color=isBlue?"${THEME_COLORS.headerBlue}":(!isPortal?(t==="dark"?"${THEME_COLORS.customerDark}":"${THEME_COLORS.customerLight}"):(t==="dark"?"${THEME_COLORS.dark}":"${THEME_COLORS.light}"));var metas=document.querySelectorAll('meta[name="theme-color"]');var meta=metas[0];for(var i=1;i<metas.length;i++)metas[i].remove();if(!meta){meta=document.createElement("meta");meta.setAttribute("name","theme-color");document.head.appendChild(meta);}meta.setAttribute("content",color);}catch(e){}})();`,

@@ -155,6 +155,20 @@ function csrfRejection(request, pathname, host) {
   );
 }
 
+// Teruskan pathname ke root layout (header permintaan) supaya
+// layout bisa memilih manifest PWA per portal: customer monokrom,
+// driver/merchant/admin biru (Andrea 18 Des 2026). Tanpa ini
+// layout hanya tahu host, dan /admin di domain utama akan ikut
+// manifest customer.
+function withPathname(request, pathname, init) {
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-tinulung-pathname", pathname);
+  return NextResponse.next({
+    ...init,
+    request: { headers: requestHeaders },
+  });
+}
+
 export function middleware(request) {
   const { pathname } = request.nextUrl;
   const host = (request.headers.get("host") || "")
@@ -184,7 +198,11 @@ export function middleware(request) {
     if (isPublicPath(mapped) || hasSession(request)) {
       const url = request.nextUrl.clone();
       url.pathname = mapped;
-      return NextResponse.rewrite(url);
+      const requestHeaders = new Headers(request.headers);
+      requestHeaders.set("x-tinulung-pathname", mapped);
+      return NextResponse.rewrite(url, {
+        request: { headers: requestHeaders },
+      });
     }
     const login = request.nextUrl.clone();
     login.pathname = "/masuk";
@@ -218,8 +236,10 @@ export function middleware(request) {
     if (noCache) res.headers.set("Cache-Control", "no-cache, must-revalidate");
     return res;
   };
-  if (isPublicPath(pathname)) return withNoCache(NextResponse.next());
-  if (hasSession(request)) return withNoCache(NextResponse.next());
+  if (isPublicPath(pathname))
+    return withNoCache(withPathname(request, pathname));
+  if (hasSession(request))
+    return withNoCache(withPathname(request, pathname));
   const url = request.nextUrl.clone();
   url.pathname = "/masuk";
   url.search = "";

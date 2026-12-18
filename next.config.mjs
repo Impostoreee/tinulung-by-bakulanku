@@ -43,6 +43,13 @@ const nextConfig = {
       { source: "/driver", headers: noCacheHtml },
       { source: "/driver/:path*", headers: noCacheHtml },
       { source: "/sw.js", headers: noCacheHtml },
+      // Manifest PWA per portal (18 Des 2026): wajib direvalidasi
+      // supaya browser mengambil manifest baru (customer monokrom
+      // /beranda), bukan salinan lama biru start /driver/dashboard.
+      { source: "/manifest.webmanifest", headers: noCacheHtml },
+      { source: "/manifest-driver.webmanifest", headers: noCacheHtml },
+      { source: "/manifest-merchant.webmanifest", headers: noCacheHtml },
+      { source: "/manifest-admin.webmanifest", headers: noCacheHtml },
       { source: "/:file(.*\\.(?:png|jpg|jpeg|webp|avif|svg|ico))", headers: publicAsset },
       { source: "/fonts/:file(.*)", headers: publicAsset },
     ];
