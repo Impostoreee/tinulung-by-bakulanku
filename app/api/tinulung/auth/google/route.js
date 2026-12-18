@@ -38,26 +38,26 @@ export async function POST(request) {
     const csrfCookie = (request.headers.get("cookie") || "")
       .split(";").map((s) => s.trim()).find((s) => s.startsWith("g_csrf_token="))?.slice("g_csrf_token=".length);
     if (csrfCookie && csrfBody && decodeURIComponent(csrfCookie) !== String(csrfBody)) {
-      return Response.redirect(new URL("/masuk?google=failed", request.url), 303);
+      return Response.redirect(new URL("/masuk?google=failed&reason=csrf", request.url), 303);
     }
     body = { id_token: form?.get("credential") || "" };
   } else {
     body = await readJson(request);
   }
   if (!body.id_token) {
-    if (isForm) return Response.redirect(new URL("/masuk?google=failed", request.url), 303);
+    if (isForm) return Response.redirect(new URL("/masuk?google=failed&reason=empty", request.url), 303);
     return fail(serverErr(lang, "srv.auth.google_token_required"), 400, "INVALID_BODY");
   }
   try {
     const profile = await verifyGoogleIdToken(body.id_token);
     if (!profile) {
-      if (isForm) return Response.redirect(new URL("/masuk?google=failed", request.url), 303);
+      if (isForm) return Response.redirect(new URL("/masuk?google=failed&reason=token", request.url), 303);
       return fail(serverErr(lang, "srv.auth.google_token_invalid"), 401, "INVALID_GOOGLE_TOKEN");
     }
     await assertDeviceNotBlocked(request, body);
     const user = await findOrCreateUserByGoogle(profile);
     if (!user) {
-      if (isForm) return Response.redirect(new URL("/masuk?google=failed", request.url), 303);
+      if (isForm) return Response.redirect(new URL("/masuk?google=failed&reason=user", request.url), 303);
       // Bukan 500 (inspeksi #37): penautan tidak menghasilkan akun
       // pelanggan — jawab 409 yang bisa ditindaklanjuti pengguna.
       return fail(serverErr(lang, "srv.auth.google_link_failed"), 409, "GOOGLE_LINK_FAILED");
@@ -81,7 +81,8 @@ export async function POST(request) {
     });
     return attachSessionCookies(res, tokens);
   } catch (err) {
-    if (isForm) return Response.redirect(new URL("/masuk?google=failed", request.url), 303);
+    console.error("[tinulung] google redirect login gagal:", err?.code || err?.message || err);
+    if (isForm) return Response.redirect(new URL(`/masuk?google=failed&reason=${encodeURIComponent(String(err?.code || "server").toLowerCase())}`, request.url), 303);
     // Akun driver/merchant (inspeksi #37): arahkan ke portal
     // masing-masing dengan pesan + portal_url, tanpa menerbitkan
     // sesi pelanggan dan tanpa membuka data akun.
