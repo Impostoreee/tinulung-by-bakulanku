@@ -72,7 +72,14 @@ export async function POST(request) {
       ...normalizeDeviceSignals(body),
     });
     if (isForm) {
-      const res = Response.redirect(new URL("/beranda", request.url), 303);
+      // Response.redirect() header-nya immutable: menempel cookie
+      // sesi padanya melempar TypeError "immutable" (penyebab
+      // terpental ke /masuk?google=failed, log live 19 Des 2026).
+      // Bangun respons 303 sendiri supaya cookie bisa ditempel.
+      const res = new Response(null, {
+        status: 303,
+        headers: { Location: new URL("/beranda", request.url).toString() },
+      });
       return attachSessionCookies(res, tokens);
     }
     const res = ok({
