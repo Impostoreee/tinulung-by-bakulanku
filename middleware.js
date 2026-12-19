@@ -175,6 +175,18 @@ export function middleware(request) {
     .split(":")[0]
     .toLowerCase();
 
+  // --- Domain Vercel dialihkan permanen ke domain utama ---
+  // (Andrea, 19 Des 2026: hapus/alihkan tinulung domain vercel.)
+  // Hanya dua host produksi Vercel; URL preview per-deployment
+  // tetap jalan untuk pengujian.
+  if (host === "tinulung.vercel.app" || host === "tinulung-impostoreee.vercel.app") {
+    const url = request.nextUrl.clone();
+    url.protocol = "https:";
+    url.host = "tinulung.web.id";
+    url.port = "";
+    return NextResponse.redirect(url, 308);
+  }
+
   // --- API: hanya cek CSRF, tidak pernah dialihkan/dipetakan ---
   if (pathname === "/api" || pathname.startsWith("/api/")) {
     return csrfRejection(request, pathname, host) || NextResponse.next();
