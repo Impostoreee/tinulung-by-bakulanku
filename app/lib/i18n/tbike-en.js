@@ -20,6 +20,8 @@ export const tbikeEn = {
   "tbk.recentEmpty": "No recent places yet. Search for a destination to start.",
   "tbk.myLocation": "My location",
   "tbk.locating": "Finding your location…",
+  "tbk.accuracy": "Accuracy ±{m} m",
+  "tbk.imprecise": "Location is not precise yet, drag the pin if needed",
   "tbk.setPickup": "Set pickup location",
   "tbk.confirmPickup": "Confirm pickup point",
   "tbk.pickupAt": "Pickup at",

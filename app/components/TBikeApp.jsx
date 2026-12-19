@@ -256,7 +256,19 @@ export default function TBikeApp() {
     // (mine !== true) tidak pernah ditimpa.
     let cancelled = false;
     if (!precise) setPickupLocating(true);
-    locatePrecise(t("tbk.myLocation")).then((res) => {
+    // Fix terbaik membaik -> geser titik jemput live (label nama
+    // jalan menyusul hasil akhir). Jemput manual tidak ditimpa.
+    const onFix = (fix) => {
+      if (cancelled) return;
+      const cur = pickupRef.current;
+      if (cur && !cur.mine) return;
+      setPickup({
+        address: cur?.address || t("tbk.myLocation"),
+        label: cur?.label || t("tbk.myLocation"),
+        lat: fix.lat, lng: fix.lon, mine: true, accuracy: fix.accuracy,
+      });
+    };
+    locatePrecise(t("tbk.myLocation"), onFix).then((res) => {
       if (cancelled) return;
       setPickupLocating(false);
       if (!res?.place) return;
@@ -617,14 +629,20 @@ export default function TBikeApp() {
     // jemput, tidak menghitung ulang rute, dan tidak ada flyTo
     // jemput yang bergantian zoom dengan fit rute (20:22 WIB).
     setRefitNonce(Date.now());
-    locatePrecise(tt("tbk.myLocation")).then((res) => {
+    const onFix = (fix) => {
+      const cur = pickupRef.current;
+      if (cur && !cur.mine) return;
+      setPickup({
+        address: cur?.address || tt("tbk.myLocation"),
+        label: cur?.label || tt("tbk.myLocation"),
+        lat: fix.lat, lng: fix.lon, mine: true, accuracy: fix.accuracy,
+      });
+    };
+    locatePrecise(tt("tbk.myLocation"), onFix).then((res) => {
       if (!res?.place) return;
       savePrecisePickup(res.place, res.accuracy);
       const cur = pickupRef.current;
-      if (cur && distanceMeters(
-        { lat: cur.lat, lon: cur.lng },
-        { lat: res.place.lat, lon: res.place.lon },
-      ) <= 75) return;
+      if (cur && !cur.mine) return;
       setPickup({
         address: res.place.label || "", label: res.place.short || res.place.label || "",
         lat: res.place.lat, lng: res.place.lon, mine: true, accuracy: res.accuracy,
@@ -829,6 +847,21 @@ export default function TBikeApp() {
 // ilustrasi langit/kampanye dibuang), banner voucher chip abu,
 // kartu berisi peta mini abu + cari inline + chip simpan +
 // riwayat. Pull-to-refresh elastis dipertahankan.
+// Chip akurasi GPS asli titik jemput "mine" (Andrea 19 Des 2026:
+// titik meleset jauh tanpa angka akurasi terlihat). Monokrom,
+// bukan tombol; peringatan jujur bila >100 m.
+function AccuracyChip({ tt, pickup }) {
+  const acc = pickup?.mine && Number.isFinite(Number(pickup.accuracy))
+    ? Math.round(Number(pickup.accuracy)) : null;
+  if (acc == null) return null;
+  return (
+    <div className="tbk-accuracy-chip" role="status">
+      <span>{tt("tbk.accuracy", { m: acc })}</span>
+      {acc > 100 && <span className="tbk-accuracy-warn">{tt("tbk.imprecise")}</span>}
+    </div>
+  );
+}
+
 function HomeScreen({ tt, lang, dark, firstName, greetKey, pickup, recentPlaces, savedPlaces, onBookmark, onPickPlace, homePlace, officePlace, onBack, onSetPickup, onPickRecent, onSaveChip, onVoucher }) {
   const scrollRef = useRef(null);
   const pullRef = useRef({ startY: null, dy: 0 });
@@ -959,6 +992,7 @@ function HomeScreen({ tt, lang, dark, firstName, greetKey, pickup, recentPlaces,
             />
           </div>
         </div>
+        <AccuracyChip tt={tt} pickup={pickup} />
 
         <form
           className="tbk-search-row"
@@ -1201,6 +1235,9 @@ function SetPickupScreen({ tt, dark, pickup, pickupLocating, onBack, onEdit, onN
             <Icon name="note" size={27} />
           </button>
         </div>
+        <AccuracyChip tt={tt} pickup={center && pickup
+          && Math.abs(center.lat - pickup.lat) < 1e-6
+          && Math.abs(center.lng - pickup.lng) < 1e-6 ? pickup : null} />
         <button
           type="button" className="tbk-cta" disabled={!center}
           onClick={() => center && onConfirm({
@@ -1698,6 +1735,7 @@ function ServiceScreen(props) {
             </button>
           )}
         </div>
+        <AccuracyChip tt={tt} pickup={pickup} />
         {tab === "car" && (
           <button type="button" className="tbk-split-banner" onClick={onSplit}>
             <Icon name="scissors" size={19} />

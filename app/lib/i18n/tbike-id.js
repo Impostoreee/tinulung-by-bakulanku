@@ -20,6 +20,8 @@ export const tbikeId = {
   "tbk.recentEmpty": "Belum ada alamat terakhir. Cari lokasi tujuan untuk mulai.",
   "tbk.myLocation": "Lokasi saya",
   "tbk.locating": "Mencari lokasi…",
+  "tbk.accuracy": "Akurasi ±{m} m",
+  "tbk.imprecise": "Lokasi kurang presisi, geser pin bila perlu",
   "tbk.setPickup": "Set lokasi jemput",
   "tbk.confirmPickup": "Konfirmasi titik jemput",
   "tbk.pickupAt": "Jemput di",

@@ -659,15 +659,20 @@ export async function locateMe() {
 // menampilkan pesan jujur dan TIDAK mengubah titik jemput lama.
 // Lokasi hanya dipakai untuk titik jemput order ini, tidak disimpan
 // atau dikirim ke tempat baru.
-export async function locatePrecise(fallbackLabel = "Lokasi saya") {
+export async function locatePrecise(fallbackLabel = "Lokasi saya", onFix = null) {
   if (typeof navigator === "undefined" || !navigator.geolocation) {
     return { error: "unsupported" };
   }
-  // Fix pertama GPS sering masih kasar (puluhan–ratusan meter)
-  // lalu menajam dalam beberapa detik. Ambil beberapa fix lewat
-  // watchPosition dan pakai yang akurasinya TERBAIK: berhenti
-  // cepat bila sudah <=15 m, paling lama menunggu 8 detik sejak
-  // fix pertama (15 detik bila belum ada fix sama sekali).
+  // Fix pertama GPS sering masih kasar (puluhan–ratusan meter,
+  // Andrea 19 Des 2026 titik jemput meleset jauh) lalu menajam
+  // dalam beberapa detik. Ambil beberapa fix lewat watchPosition
+  // dan pakai yang akurasinya TERBAIK: berhenti cepat bila sudah
+  // <=15 m; fix cukup baik (<=50 m) ditunggu sampai 8 detik sejak
+  // fix pertama; fix masih kasar (>50 m) JANGAN berhenti di situ —
+  // lanjutkan watch sampai 20 detik sejak fix pertama (25 detik
+  // bila belum ada fix sama sekali). onFix({lat,lon,accuracy})
+  // dipanggil tiap fix terbaik membaik supaya UI bisa menggeser
+  // titik jemput live selagi menajam, tanpa reverse geocode.
   const result = await new Promise((resolve) => {
     let best = null;
     let done = false;
@@ -678,23 +683,51 @@ export async function locatePrecise(fallbackLabel = "Lokasi saya") {
       try { navigator.geolocation.clearWatch(watchId); } catch {}
       clearTimeout(hardTimer);
       clearTimeout(softTimer);
+      clearTimeout(midTimer);
       resolve(value);
     };
     const hardTimer = setTimeout(
       () => finish(best ? { pos: best } : { err: { code: 3 } }),
-      15000
+      25000
     );
     let softTimer = null;
+    let midTimer = null;
+    let firstFixAt = null;
     const watchId = navigator.geolocation.watchPosition(
       (pos) => {
         const acc = Number(pos.coords.accuracy);
-        if (!best || (Number.isFinite(acc) && acc < Number(best.coords.accuracy))) {
+        const improved = !best
+          || (Number.isFinite(acc) && acc < Number(best.coords.accuracy));
+        if (improved) {
           best = pos;
+          if (onFix) {
+            try {
+              onFix({
+                lat: pos.coords.latitude,
+                lon: pos.coords.longitude,
+                accuracy: Number.isFinite(acc) ? acc : null,
+              });
+            } catch {}
+          }
         }
-        if (!softTimer) {
-          softTimer = setTimeout(() => finish({ pos: best }), 8000);
+        if (!firstFixAt) {
+          firstFixAt = Date.now();
+          // Batas luar sejak fix pertama: 20 detik, cukup untuk
+          // GPS menajam dari fix kasar ratusan meter.
+          softTimer = setTimeout(() => finish({ pos: best }), 20000);
+          // 8 detik sejak fix pertama: selesai hanya bila sudah
+          // cukup baik (<=50 m); masih kasar -> lanjut ke 20 detik.
+          midTimer = setTimeout(() => {
+            if (Number(best?.coords.accuracy) <= 50) finish({ pos: best });
+          }, 8000);
         }
-        if (Number.isFinite(acc) && acc <= 15 && Date.now() - startedAt >= 1200) {
+        const bestAcc = Number(best.coords.accuracy);
+        const sinceFirst = Date.now() - firstFixAt;
+        if (Number.isFinite(bestAcc) && bestAcc <= 15 && Date.now() - startedAt >= 1200) {
+          finish({ pos: best });
+        } else if (Number.isFinite(bestAcc) && bestAcc <= 50 && sinceFirst >= 8000) {
+          // Sudah cukup baik dan jendela 8 detik lewat: selesai.
+          // Bila masih >50 m, softTimer 20 detik yang mengakhiri.
           finish({ pos: best });
         }
       },
@@ -704,7 +737,7 @@ export async function locatePrecise(fallbackLabel = "Lokasi saya") {
         // timeout/unavailable sesaat: tetap menunggu fix sampai
         // batas keras, GPS kadang pulih sendiri.
       },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      { enableHighAccuracy: true, timeout: 25000, maximumAge: 0 }
     );
   });
   if (!result.pos) {
