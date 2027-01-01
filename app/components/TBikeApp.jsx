@@ -1475,7 +1475,9 @@ function SetPickupScreen({ tt, dark, pickup, pickupLocating, onRelocate, onManua
             <Icon name="note" size={27} />
           </button>
         </div>
-        <AccuracyChip tt={tt} pickup={!manualMoved ? pickup : null} />
+        {/* Kotak info akurasi dihapus dari layar ini atas
+            permintaan Diioskyy 1 Jan 2027; estimasi/target 4 m
+            tetap berjalan di belakang layar. */}
         <button
           type="button" className="tbk-cta" disabled={!center}
           onClick={() => center && onConfirm({
