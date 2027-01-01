@@ -154,7 +154,18 @@ function accuracyCircleCoords(lat, lon, radiusM) {
 // cameraKey berubah (mis. status trip) — polling posisi driver yang
 // menggambar ulang marker tidak me-reset zoom/geser manual. Tanpa
 // preserveCamera perilaku lama tidak berubah (wizard pemesanan).
-export default function TomTomMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick, fitPadding = 40, onlineDrivers = [], accuracyCircle = null, focusPoint = null, preserveCamera = false, cameraKey = null, oneFingerPan = false, hideControls = false, onMoveEnd = null, refitNonce = null, centerOnce = false, initialCenter = null, initialZoom = null, pinStyle = null, selfLocation = null, pulsePoint = null, mono = null }) {
+// centerPinRatio (opt-in, hanya layar Set lokasi jemput T-Bike/T-Car):
+// ujung pin visual tetap di rasio tinggi layar itu (0.33, di atas
+// sheet bawah), jadi padding bawah peta sebesar (1 - 2*ratio) tinggi
+// kontainer menggeser pusat tampak MapLibre ke titik pin yang sama.
+// Tanpa ini initialCenter/focusPoint/getCenter berada di 50% layar
+// dan pin menunjuk jalan lain dari koordinat terpilih (uji Diioskyy
+// 1 Jan 2027: GPS+label Jalan Anggrek benar, pin meleset ke utara).
+// onMoveEnd menerima (koordinat titik pin, { user, dragged }):
+// gerakan programatik (flyTo GPS, resize, padding) tidak punya
+// originalEvent, gerakan seret pengguna punya — pemanggil hanya
+// menandai titik manual untuk seretan pengguna sungguhan.
+export default function TomTomMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick, fitPadding = 40, onlineDrivers = [], accuracyCircle = null, focusPoint = null, preserveCamera = false, cameraKey = null, oneFingerPan = false, hideControls = false, onMoveEnd = null, onUserMoveStart = null, centerPinRatio = null, refitNonce = null, centerOnce = false, initialCenter = null, initialZoom = null, pinStyle = null, selfLocation = null, pulsePoint = null, mono = null }) {
   const { t, lang } = useLanguage();
   const elRef = useRef(null);
   const mapRef = useRef(null);
@@ -162,6 +173,14 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
   const clickRef = useRef(null);
   const moveEndRef = useRef(null);
   moveEndRef.current = onMoveEnd;
+  const userMoveStartRef = useRef(null);
+  userMoveStartRef.current = onUserMoveStart;
+  const centerPinRatioRef = useRef(null);
+  centerPinRatioRef.current = Number.isFinite(Number(centerPinRatio)) && Number(centerPinRatio) > 0 && Number(centerPinRatio) < 0.5
+    ? Number(centerPinRatio) : null;
+  // Seretan pengguna yang sedang berlangsung (dragstart ber-
+  // originalEvent) — dibaca moveend berikutnya lalu direset.
+  const userDraggedRef = useRef(false);
   const refitSeenRef = useRef(null);
   const fitPaddingRef = useRef(fitPadding);
   fitPaddingRef.current = fitPadding;
@@ -206,11 +225,19 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
     loadTomTomMap()
       .then((maplibregl) => {
         if (cancelled || !elRef.current || mapRef.current) return;
+        // Padding bawah menyelaraskan pusat tampak dengan ujung pin
+        // tetap (centerPinRatio) sejak frame pertama, supaya
+        // initialCenter tampil tepat di bawah ujung pin.
+        const pinRatio = centerPinRatioRef.current;
+        const pinPadding = pinRatio
+          ? { top: 0, bottom: Math.round(Math.max(0, 1 - 2 * pinRatio) * (elRef.current.clientHeight || 0)), left: 0, right: 0 }
+          : null;
         map = new maplibregl.Map({
           container: elRef.current,
           style: tomtomMapStyle(),
           center: initialCenter ? [initialCenter.lon, initialCenter.lat] : [MADIUN_CENTER.lon, MADIUN_CENTER.lat],
           zoom: initialZoom ?? MADIUN_ZOOM,
+          ...(pinPadding ? { padding: pinPadding } : {}),
           // oneFingerPan (T-Bike/T-Car pratinjau): peta digeser satu
           // jari seperti aplikasi ojek; pemakai lama tetap dua jari.
           cooperativeGestures: !oneFingerPan,
@@ -227,11 +254,28 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
         if (!hideControls) {
           map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
         }
-        map.on("moveend", () => {
-          if (moveEndRef.current) {
-            const c = map.getCenter();
-            moveEndRef.current({ lat: c.lat, lng: c.lng });
-          }
+        map.on("dragstart", (e) => {
+          if (!e?.originalEvent) return;
+          userDraggedRef.current = true;
+          if (userMoveStartRef.current) userMoveStartRef.current();
+        });
+        map.on("moveend", (e) => {
+          const dragged = userDraggedRef.current;
+          userDraggedRef.current = false;
+          if (!moveEndRef.current) return;
+          // Koordinat terpilih = titik di bawah ujung pin tetap,
+          // bukan pusat geometris layar. Dengan padding di atas
+          // keduanya sama; unproject menjaga kesamaan itu walau
+          // padding berubah karena resize.
+          const ratio = centerPinRatioRef.current;
+          const el = elRef.current;
+          const c = ratio && el
+            ? map.unproject([el.clientWidth / 2, el.clientHeight * ratio])
+            : map.getCenter();
+          moveEndRef.current(
+            { lat: c.lat, lng: c.lng },
+            { user: Boolean(e?.originalEvent), dragged },
+          );
         });
         map.on("click", (e) => {
           if (clickRef.current && pickRef.current) {
@@ -285,7 +329,25 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
           });
         }
         if (typeof ResizeObserver !== "undefined" && elRef.current) {
-          const ro = new ResizeObserver(() => { try { map.resize(); } catch { /* peta sudah dilepas */ } });
+          const ro = new ResizeObserver(() => {
+            try {
+              map.resize();
+              // Tinggi berubah (rotasi, bilah browser): padding pin
+              // dihitung ulang supaya ujung pin tetap di pusat
+              // tampak. moveend yang timbul programatik (tanpa
+              // originalEvent), jadi tidak menandai titik manual.
+              const ratio = centerPinRatioRef.current;
+              const el = elRef.current;
+              if (ratio && el && typeof map.setPadding === "function") {
+                map.setPadding({
+                  top: 0,
+                  bottom: Math.round(Math.max(0, 1 - 2 * ratio) * (el.clientHeight || 0)),
+                  left: 0,
+                  right: 0,
+                });
+              }
+            } catch { /* peta sudah dilepas */ }
+          });
           ro.observe(elRef.current);
           map.once("remove", () => ro.disconnect());
         }

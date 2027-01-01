@@ -1190,11 +1190,21 @@ function SetPickupScreen({ tt, dark, pickup, pickupLocating, onBack, onEdit, onN
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pickup]);
 
-  function onMoveEnd(c) {
+  // Hanya seretan pengguna sungguhan yang menandai titik manual.
+  // moveend programatik (flyTo mengikuti fix GPS live, resize,
+  // padding pin) diabaikan: center tetap persis titik GPS sehingga
+  // chip akurasi tetap tampil dan fix berikutnya tetap
+  // menyinkronkan titik jemput. Titik manual pengguna sebaliknya
+  // tidak pernah ditimpa GPS (movedRef dicek efek pickup di atas).
+  function onMoveEnd(c, meta) {
+    const userMoved = Boolean(meta?.dragged)
+      || Boolean(meta?.user && (!pickup
+        || distanceMeters({ lat: pickup.lat, lon: pickup.lng }, { lat: c.lat, lon: c.lng }) > 5));
+    if (!userMoved) return;
+    movedRef.current = true;
     setCenter(c);
     clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => {
-      movedRef.current = true;
       applyReverse(c.lat, c.lng);
     }, 450);
   }
@@ -1211,6 +1221,8 @@ function SetPickupScreen({ tt, dark, pickup, pickupLocating, onBack, onEdit, onN
           focusPoint={center && focusNonce ? { lat: center.lat, lon: center.lng, nonce: focusNonce } : null}
           accuracyCircle={pickup?.mine && pickup.accuracy ? { lat: pickup.lat, lon: pickup.lng, radiusM: pickup.accuracy } : null}
           onMoveEnd={onMoveEnd}
+          onUserMoveStart={() => { movedRef.current = true; }}
+          centerPinRatio={0.33}
         />
       </div>
       <div className="tbk-center-pin" aria-hidden="true">
