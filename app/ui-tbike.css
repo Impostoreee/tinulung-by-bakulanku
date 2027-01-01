@@ -1498,3 +1498,42 @@ html:has(.tbk-app), body:has(.tbk-app) {
   .tbk-center-pin--settling { animation: none; }
   .tbk-setpickup .tt-pulse-marker span { animation: none; opacity: .16; }
 }
+
+/* Batch poles customer 1 Jan 2027: loading, tukar titik,
+   target sentuh, micro-interaction, reduced-motion menyeluruh. */
+.tbk-auth-skeleton { padding: calc(28px + env(safe-area-inset-top)) 18px; display: grid; gap: 14px; }
+.tbk-auth-skel-card { height: 210px; border-radius: 20px; background: var(--tbk-chip); }
+.tbk-addr-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
+.tbk-swap-btn {
+  width: 44px; height: 44px; min-height: 44px; flex: none;
+  border: 1.5px solid var(--tbk-line); border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; color: var(--tbk-ink);
+  background: var(--tbk-card); transition: transform .18s ease, background .18s ease;
+}
+.tbk-swap-btn:active { transform: rotate(180deg) scale(.94); }
+.tbk-addr-remove { width: 44px; height: 44px; min-height: 44px; }
+.tbk-search-clear {
+  width: 44px; height: 44px; min-height: 44px; flex: none; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; color: var(--tbk-muted);
+}
+.tbk-spinner {
+  display: inline-block; width: 16px; height: 16px; margin-right: 8px; vertical-align: -3px;
+  border: 2.5px solid rgba(255,255,255,.35); border-top-color: currentColor; border-radius: 50%;
+  animation: tbk-spin .7s linear infinite;
+}
+@keyframes tbk-spin { to { transform: rotate(360deg); } }
+.tbk-toast { animation: tbk-toast-in .28s cubic-bezier(.22,1,.36,1); }
+@keyframes tbk-toast-in { from { opacity: 0; transform: translate(-50%, 10px); } }
+.tbk-app button { transition: transform .14s ease, opacity .14s ease, background-color .14s ease; }
+.tbk-app button:active:not(:disabled) { transform: scale(.97); }
+.tbk-order-btn:active:not(:disabled), .tbk-cta:active:not(:disabled) { transform: scale(.985); }
+.tbk-voucher-head-note { margin: 10px 2px 0; color: rgba(255,255,255,.88); font-size: 13.5px; line-height: 1.45; }
+.tbk-poin-auto { flex: none; font-size: 12px; font-weight: 700; color: var(--tbk-muted); }
+@media (prefers-reduced-motion: reduce) {
+  .tbk-app *, .tbk-app *::before, .tbk-app *::after {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important; scroll-behavior: auto !important;
+  }
+  .tbk-spinner { animation: none; border-top-color: rgba(255,255,255,.35); }
+  .tbk-swap-btn:active { transform: none; }
+}

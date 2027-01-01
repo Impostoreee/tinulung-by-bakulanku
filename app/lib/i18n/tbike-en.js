@@ -174,4 +174,12 @@ export const tbikeEn = {
   "tbk.searchNoDriver": "Sorry, no driver is available yet. Any deducted balance is refunded in full and your voucher can be used again.",
   "tbk.searchBackHome": "Back to Home",
   "tbk.searchRetryDispatch": "Try finding a driver again",
+  "tbk.loading": "Loading…",
+  "tbk.ordering": "Booking…",
+  "tbk.swapPoints": "Swap pickup and destination",
+  "tbk.saveFailed": "Couldn't save the place. Please try again.",
+  "tbk.voucherNotEligible": "This voucher can't be used for this trip yet.",
+  "tbk.voucherCheckFailed": "Voucher eligibility couldn't be checked. The options below follow each voucher's terms.",
+  "tbk.promoCodeUnavailable": "Promo codes can't be entered manually yet. Pick an available voucher below.",
+  "tbk.scheduleTooSoon": "Choose a pickup time at least 5 minutes from now.",
 };

@@ -217,6 +217,16 @@ export default function TBikeApp() {
       document.documentElement.style.removeProperty("--tbk-vh");
     };
   }, []);
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      if (sheet) setSheet(null);
+      else if (voucherOpen) setVoucherOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sheet, voucherOpen]);
+
   // Layar berganti: nolkan geseran horizontal sisa Safari.
   useEffect(() => { window.scrollTo(0, 0); }, [screen]);
 
@@ -277,8 +287,6 @@ export default function TBikeApp() {
         address: cur?.address || t("tbk.myLocation"),
         label: cur?.label || t("tbk.myLocation"),
         lat: fix.lat, lng: fix.lon, mine: true, accuracy: fix.accuracy, estimated: Boolean(fix.estimated),
-        displayLat: fix.displayLat ?? fix.lat, displayLng: fix.displayLon ?? fix.lon,
-        snappedToRoad: Boolean(fix.snappedToRoad),
         displayLat: fix.displayLat ?? fix.lat, displayLng: fix.displayLon ?? fix.lon,
         snappedToRoad: Boolean(fix.snappedToRoad),
       });
@@ -534,7 +542,7 @@ export default function TBikeApp() {
       if (res?.ok) {
         setSavedPlaces((prev) => prev.filter((x) => x.id !== existing.id));
         showNotice(tt("tbk.unsavedToast", { name }));
-      }
+      } else showNotice(tt("tbk.saveFailed"));
       return;
     }
     const res = await apiFetch("/places", {
@@ -547,7 +555,7 @@ export default function TBikeApp() {
         ...p, id: saved.id, name, category: "Lainnya", label: name,
       }]);
       showNotice(tt("tbk.savedToast", { name }));
-    }
+    } else showNotice(tt("tbk.saveFailed"));
   }
 
   function goService() {
@@ -564,8 +572,11 @@ export default function TBikeApp() {
         body: { type: category === "Kantor" ? "BUSINESS" : "PERSONAL", name: category, address: p.address, lat: p.lat, lng: p.lng, category },
       }).catch(() => null);
       if (res?.ok) {
-        setSavedPlaces((prev) => [...prev, { ...p, name: category, category, label: category }]);
-      }
+        const saved = res.data?.place || {};
+        setSavedPlaces((prev) => [...prev.filter((x) => (x.category || x.name) !== category),
+          { ...p, id: saved.id, name: category, category, label: category }]);
+        showNotice(tt("tbk.savedToast", { name: category }));
+      } else showNotice(tt("tbk.saveFailed"));
       setScreen("home");
       return;
     }
@@ -607,6 +618,7 @@ export default function TBikeApp() {
     }).catch(() => null);
     setPromoChecking(false);
     if (res && res.ok) setPromoCheck(res.data);
+    else setPromoCheck({ failed: true });
   }
 
   function voucherEntry(promo) {
@@ -631,7 +643,7 @@ export default function TBikeApp() {
     if (entry.eligible) {
       setPromoId(promo.id);
       setVoucherOpen(false);
-      return;
+      return "";
     }
     // Voucher bisa dipakai bila ganti ke Cepat tab ini (min tarif
     // terpenuhi di Cepat tapi tidak di Hemat) -> sheet ganti layanan.
@@ -641,7 +653,18 @@ export default function TBikeApp() {
       && promoAppliesToService(promo, cepat.id) && promoMeetsMinOrder(promo, cepatFare)) {
       setPendingPromo({ promo, targetService: cepat.id });
       setSheet("switch");
+      return "";
     }
+    return entry.reason || tt("tbk.voucherNotEligible");
+  }
+
+  function swapPoints() {
+    if (!pickup || !destination) return;
+    setPickup({ ...destination, mine: false });
+    setDestination({ ...pickup, mine: false });
+    setStops((prev) => [...prev].reverse());
+    pickupManualRef.current = true;
+    setPickupManual(true);
   }
 
   async function onSubmit() {
@@ -713,7 +736,16 @@ export default function TBikeApp() {
     }).catch(() => {});
   }
 
-  if (!authed) return null;
+  if (!authed) {
+    return (
+      <div className={`tbk-app${dark ? " tbk-dark" : ""}`} aria-busy="true">
+        <div className="tbk-auth-skeleton" role="status" aria-label={tt("tbk.loading")}>
+          <span className="tbk-skel-bar w40" /><span className="tbk-skel-bar w85" />
+          <span className="tbk-auth-skel-card" /><span className="tbk-skel-bar w65" />
+        </div>
+      </div>
+    );
+  }
 
   const firstName = (userName || "").trim().split(/\s+/)[0] || "";
   const hour = new Date().getHours();
@@ -794,6 +826,7 @@ export default function TBikeApp() {
           onEditDest={() => { setSearchMode("dest"); setScreen("search"); }}
           onAddStop={() => { if (stops.length < MAX_STOPS) { setSearchMode("stop"); setScreen("search"); } }}
           onRemoveStop={(i) => setStops((prev) => prev.filter((_, j) => j !== i))}
+          onSwap={swapPoints}
           onSplit={() => setSheet("split")}
           onTripType={() => setSheet("triptype")}
           onTarget={onTarget}
@@ -837,7 +870,7 @@ export default function TBikeApp() {
         <VoucherPage
           tt={tt} lang={lang} tab={tab} selectedService={selectedService}
           entries={PROMOS.map(voucherEntry)}
-          promoId={promoId} checking={promoChecking}
+          promoId={promoId} checking={promoChecking} checkFailed={Boolean(promoCheck?.failed)}
           onBack={() => setVoucherOpen(false)}
           onUse={tryUsePromo}
           onRemove={() => setPromoId(null)}
@@ -874,7 +907,7 @@ export default function TBikeApp() {
       )}
       {sheet === "split" && (
         <div className="tbk-scrim" onClick={() => setSheet(null)}>
-          <div className="tbk-sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+          <div className="tbk-sheet" role="dialog" aria-modal="true" aria-label={tt("tbk.close")} onClick={(e) => e.stopPropagation()}>
             <div className="tbk-handle" />
             <h2>{tt("tbk.splitTitle")}</h2>
             <p>{tt("tbk.splitBody")}</p>
@@ -884,7 +917,7 @@ export default function TBikeApp() {
       )}
       {sheet === "switch" && pendingPromo && (
         <div className="tbk-scrim" onClick={() => setSheet(null)}>
-          <div className="tbk-sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+          <div className="tbk-sheet" role="dialog" aria-modal="true" aria-label={tt("tbk.close")} onClick={(e) => e.stopPropagation()}>
             <div className="tbk-handle" />
             <h2>{tt("tbk.switchTitle")}</h2>
             <p>{tt("tbk.switchBody", { service: tab === "bike" ? "T-Bike CEPAT" : "T-Car CEPAT" })}</p>
@@ -1036,7 +1069,8 @@ function HomeScreen({ tt, lang, dark, firstName, greetKey, pickup, recentPlaces,
       </button>
 
       <main className="tbk-main-card">
-        <div className="tbk-home-map" onClick={onSetPickup} role="button" tabIndex={0} aria-label={tt("tbk.setPickup")}>
+        <div className="tbk-home-map" onClick={onSetPickup} role="button" tabIndex={0} aria-label={tt("tbk.setPickup")}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSetPickup(); } }}>
           <div className="tbk-home-map-inner">
             <TomTomMap
               pickup={pickup ? { lat: pickup.displayLat ?? pickup.lat, lon: pickup.displayLng ?? pickup.lng, label: pickup.label } : null}
@@ -1152,13 +1186,13 @@ function SearchScreen({ tt, mode, pickup, recentPlaces, savedPlaces, onBack, onS
             placeholder={title} aria-label={title}
           />
           {query ? (
-            <button type="button" onClick={() => setQuery("")} aria-label={tt("tbk.close")}><Icon name="x" size={16} /></button>
+            <button type="button" className="tbk-search-clear" onClick={() => setQuery("")} aria-label={tt("tbk.close")}><Icon name="x" size={16} /></button>
           ) : null}
         </div>
       </div>
       {(mode === "pickup" || mode === "dest") && (
         <button type="button" className="tbk-search-maprow" onClick={onUseMap}>
-          <span className="tbk-hist-clock"><Icon name="clock" size={16} /></span>
+          <span className="tbk-hist-clock"><Icon name="pin" size={16} /></span>
           <strong>{tt("tbk.useMap")}</strong>
           <Icon name="chevron" size={17} />
         </button>
@@ -1169,7 +1203,7 @@ function SearchScreen({ tt, mode, pickup, recentPlaces, savedPlaces, onBack, onS
         {results.map((r, i) => (
           <button type="button" key={`${r.lat}-${r.lon}-${i}`} className="tbk-search-row-item"
             onClick={() => onSelect({ address: r.label, label: r.short || r.label, lat: r.lat, lng: r.lon })}>
-            <span className="tbk-hist-clock"><Icon name="clock" size={16} /></span>
+            <span className="tbk-hist-clock"><Icon name="pin" size={16} /></span>
             <span className="tbk-hist-txt">
               <strong>{(r.short || r.label).split(",")[0]}</strong>
               <small>{r.label}</small>
@@ -1461,7 +1495,7 @@ function SetPickupScreen({ tt, dark, pickup, pickupLocating, onRelocate, onManua
             mine: Boolean(!manualMoved && pickup?.mine),
             accuracy: pickup?.accuracy ?? null,
           })}
-        >{tt("tbk.confirmPickup")}</button>
+        >{!center && pickupLocating ? tt("tbk.locating") : tt("tbk.confirmPickup")}</button>
       </div>
     </div>
   );
@@ -1480,7 +1514,7 @@ function ServiceScreen(props) {
     selectedService, onSelectService, onSwitchTab, tabSkeleton, priceFor,
     total, discount, pointsEarn, fare, appFee, paymentMethod, walletBalance, voucherPillLabel, promoApplied, scheduledAt,
     submitting, submitError, createdOrderId, tooFar, refitNonce, focusPoint,
-    onBack, onEditPickup, onEditDest, onAddStop, onRemoveStop, onSplit, onTripType, onTarget,
+    onBack, onEditPickup, onEditDest, onAddStop, onRemoveStop, onSwap, onSplit, onTripType, onTarget,
     onPayment, onVoucher, onSchedule, onRemoveSchedule, onMore, onRetry, onSubmit, onViewActivity,
   } = props;
 
@@ -1943,11 +1977,16 @@ function ServiceScreen(props) {
               <span className="tbk-addr-text">{(destination?.label || destination?.address || "").split(",")[0]}</span>
             </button>
           </div>
-          {stops.length < MAX_STOPS && (
-            <button type="button" className="tbk-add-pill" onClick={onAddStop}>
-              <span className="tbk-add-plus">+</span>{tt("tbk.addStop")}
+          <div className="tbk-addr-actions">
+            {stops.length < MAX_STOPS && (
+              <button type="button" className="tbk-add-pill" onClick={onAddStop}>
+                <span className="tbk-add-plus">+</span>{tt("tbk.addStop")}
+              </button>
+            )}
+            <button type="button" className="tbk-swap-btn" onClick={onSwap} aria-label={tt("tbk.swapPoints")}>
+              <Icon name="swap" size={17} />
             </button>
-          )}
+          </div>
         </div>
         {tab === "car" && (
           <button type="button" className="tbk-split-banner" onClick={onSplit}>
@@ -2157,8 +2196,10 @@ function ServiceScreen(props) {
               <Icon name="calendarClock" size={26} />
             </button>
           )}
-          <button type="button" className="tbk-order-btn" disabled={orderDisabled} onClick={onSubmit}>
-            <span className="tbk-order-lbl">{tt("tbk.order")}</span>
+          <button type="button" className="tbk-order-btn" disabled={orderDisabled} aria-busy={submitting} onClick={onSubmit}>
+            <span className="tbk-order-lbl">
+              {submitting ? <><span className="tbk-spinner" aria-hidden="true" />{tt("tbk.ordering")}</> : tt("tbk.order")}
+            </span>
             <span className="tbk-order-total">
               {discount > 0 && total != null && <s>{formatRupiah(total + discount)}</s>}
               {total != null ? formatRupiah(total) : "\u2014"}
@@ -2175,7 +2216,8 @@ function ServiceScreen(props) {
 }
 
 // ---------- Halaman Voucher layar penuh ----------
-function VoucherPage({ tt, lang, tab, selectedService, entries, promoId, checking, onBack, onUse, onRemove }) {
+function VoucherPage({ tt, lang, tab, selectedService, entries, promoId, checking, checkFailed, onBack, onUse, onRemove }) {
+  const [useMessage, setUseMessage] = useState("");
   const picked = entries.find((e) => e.promo.id === promoId) || null;
   const available = entries.filter((e) => e.eligible && e.promo.id !== promoId);
   const other = entries.filter((e) => !e.eligible && !e.applies && e.promo.id !== promoId);
@@ -2206,7 +2248,7 @@ function VoucherPage({ tt, lang, tab, selectedService, entries, promoId, checkin
             {!eligible && reason ? <span className="tbk-vcard-reason">{reason}</span> : null}
           </span>
           {!isPicked && (
-            <button type="button" className="tbk-pakai-btn" onClick={() => onUse(promo)}>
+            <button type="button" className="tbk-pakai-btn" onClick={() => setUseMessage(onUse(promo) || "")}>
               {tt("tbk.voucherUse")}
             </button>
           )}
@@ -2234,13 +2276,12 @@ function VoucherPage({ tt, lang, tab, selectedService, entries, promoId, checkin
           </button>
           <h2>{tt("tbk.voucherTitle")}</h2>
         </div>
-        <label className="tbk-promo-pill">
-          <input disabled placeholder={tt("tbk.promoCode")} aria-label={tt("tbk.promoCode")} />
-          <span className="tbk-promo-go"><Icon name="chevron" size={17} /></span>
-        </label>
+        <p className="tbk-voucher-head-note">{tt("tbk.promoCodeUnavailable")}</p>
       </header>
       <div className="tbk-voucher-scroll">
         {checking && <p className="tbk-vouch-note">{tt("tbk.voucherChecking")}</p>}
+        {checkFailed && !checking && <p className="tbk-vouch-note" role="status">{tt("tbk.voucherCheckFailed")}</p>}
+        {useMessage && <p className="tbk-vouch-note" role="alert">{useMessage}</p>}
         {picked && (
           <><p className="tbk-vouch-sec">{tt("tbk.voucherPickedSec")}</p><Card entry={picked} isPicked /></>
         )}
@@ -2408,7 +2449,7 @@ function PaymentSheet({ tt, paymentMethod, primaryPayment, walletBalance, points
 
   return (
     <div className="tbk-scrim" onClick={onClose}>
-      <div className="tbk-sheet tbk-pay-sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+      <div className="tbk-sheet tbk-pay-sheet" role="dialog" aria-modal="true" aria-label={tt("tbk.payTitle")} onClick={(e) => e.stopPropagation()}>
         <div className="tbk-grab"><div className="tbk-handle" /></div>
         <h2>{tt("tbk.payTitle")}</h2>
         <div className="tbk-pay-scroll">
@@ -2419,10 +2460,7 @@ function PaymentSheet({ tt, paymentMethod, primaryPayment, walletBalance, points
                 <b>{tt("tbk.pointsTitle")}</b>
                 <span>{tt("tbk.pointsSub", { points: pointsBalance.toLocaleString("id-ID") })} <span className="tbk-poin-check">✓</span></span>
               </span>
-              <button
-                type="button" className="tbk-switch" role="switch" aria-checked="true"
-                aria-label={tt("tbk.pointsAuto")} disabled
-              />
+              <span className="tbk-poin-auto">{tt("tbk.pointsAuto")}</span>
             </div>
           )}
           <div className="tbk-pay-sec">
@@ -2576,7 +2614,7 @@ function ScheduleSheetTbk({ tt, lang, initial, paymentMethod, onClose, onSet, on
 
   return (
     <div className="tbk-scrim" onClick={onClose}>
-      <div className="tbk-schedule-sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+      <div className="tbk-schedule-sheet" role="dialog" aria-modal="true" aria-label={tt("tbk.scheduleTitle")} onClick={(e) => e.stopPropagation()}>
         <div className="tbk-schedule-bar">{tt("tbk.scheduleBar")}</div>
         <div className="tbk-schedule-body">
           <h2>{tt("tbk.scheduleTitle")}</h2>
@@ -2622,8 +2660,11 @@ function ScheduleSheetTbk({ tt, lang, initial, paymentMethod, onClose, onSet, on
             <div className="tbk-wheel-lines" aria-hidden="true" />
           </div>
           {paymentMethod === "Saldo" && <p className="tbk-schedule-note">{tt("tbk.scheduleSaldoNote")}</p>}
+          {!valid && <p className="tbk-schedule-note" role="status">{tt("tbk.scheduleTooSoon")}</p>}
           <div className="tbk-schedule-actions">
-            <button type="button" className="tbk-sched-cancel" onClick={onClose}>{tt("tbk.cancel")}</button>
+            {initial
+              ? <button type="button" className="tbk-sched-cancel" onClick={onRemove}>{tt("tbk.removeSchedule")}</button>
+              : <button type="button" className="tbk-sched-cancel" onClick={onClose}>{tt("tbk.cancel")}</button>}
             <button type="button" className="tbk-sched-set" disabled={!valid} onClick={() => valid && onSet(chosen)}>
               {tt("tbk.setSchedule")}
             </button>

@@ -174,4 +174,12 @@ export const tbikeId = {
   "tbk.searchNoDriver": "Maaf, belum ada driver yang tersedia. Saldo yang terpotong kembali penuh dan voucher bisa dipakai lagi.",
   "tbk.searchBackHome": "Kembali ke Beranda",
   "tbk.searchRetryDispatch": "Coba cari driver lagi",
+  "tbk.loading": "Memuat…",
+  "tbk.ordering": "Memesan…",
+  "tbk.swapPoints": "Tukar titik jemput dan tujuan",
+  "tbk.saveFailed": "Alamat gagal disimpan. Coba lagi ya.",
+  "tbk.voucherNotEligible": "Voucher ini belum bisa dipakai untuk perjalanan ini.",
+  "tbk.voucherCheckFailed": "Kelayakan voucher belum bisa dicek. Pilihan di bawah berdasarkan syarat vouchernya.",
+  "tbk.promoCodeUnavailable": "Kode promo belum bisa dimasukkan manual. Pilih voucher yang tersedia di bawah.",
+  "tbk.scheduleTooSoon": "Pilih waktu jemput minimal 5 menit dari sekarang.",
 };
