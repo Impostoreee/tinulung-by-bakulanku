@@ -1,5 +1,7 @@
 import QuickOrder from "../components/QuickOrder";
+import ComingSoonService from "../components/ComingSoonService";
 import { SERVICES_PUBLIC as SERVICES } from "../lib/services-public";
+import { pesanCepatComingSoonName } from "../lib/tinulung-coming-soon";
 import { findPromo } from "../lib/promos";
 export const metadata = { title: "Pesan Cepat — Tinulung" };
 
@@ -69,6 +71,12 @@ function parseStops(sp) {
 
 export default async function PesanCepat({ searchParams }) {
   const sp = await searchParams;
+  // Gerbang Coming Soon (1 Jan 2027, Diioskyy): ?service=dmotor|
+  // tmart|tshop|tfood atau ?svc= varian Coming Soon menampilkan
+  // halaman Coming Soon, bukan wizard layanan itu. ?service=motor|
+  // hemat dan svc T-Bike/T-Car tetap membuka wizard seperti biasa.
+  const comingSoonName = pesanCepatComingSoonName(sp);
+  if (comingSoonName) return <ComingSoonService serviceName={comingSoonName} />;
   const service = sp?.service;
   const initialService = VALID_SERVICES.has(service) ? service : null;
   const svc = sp?.svc;

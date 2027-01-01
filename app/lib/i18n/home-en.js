@@ -24,6 +24,8 @@ export const homeEn = {
   "home.bookShop": "Book T-Shop",
   "home.from": "From",
   "home.soon": "Coming Soon",
+  "home.comingSoonBody": "{service} is not open yet. For now you can book T-Bike and T-Car.",
+  "home.comingSoonBack": "Back to Home",
   "home.checkFares": "Check fares",
   "home.more": "More",
   "home.greetMorning": "Good morning, {name}",

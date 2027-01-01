@@ -48,6 +48,10 @@ import { query, withTransaction } from "../../../lib/tinulung-db.js";
 import { resolveServiceKey, calculateFare, FALLBACK_TARIFFS, DERIVED_TARIFFS, APP_FEE, getCommissionPercent } from "../../../lib/tinulung-fare.js";
 import { commissionDueForOrder } from "../../../lib/tinulung-driver-balance.js";
 import { SERVICES_PUBLIC as SERVICES } from "../../../lib/services-public.js";
+import {
+  isComingSoonServiceKey,
+  comingSoonServiceName,
+} from "../../../lib/tinulung-coming-soon.js";
 import { findPromo, calculateDiscount } from "../../../lib/promos.js";
 import { validatePromoForUser, recordPromoRedemption } from "../../../lib/tinulung-promos.js";
 import {
@@ -161,6 +165,22 @@ export async function POST(request) {
       serverErr(lang, "srv.order.invalid_service"),
       400,
       "INVALID_SERVICE",
+    );
+  }
+  // Gerbang Coming Soon (1 Jan 2027, Diioskyy): order BARU untuk
+  // 12 varian Coming Soon (semua T-Delivere, T-Food, T-Mart,
+  // T-Shop) ditolak jujur di sini — sebelum validasi pembayaran,
+  // tahan Saldo, dan INSERT. Replay idempoten order lama di atas
+  // tidak kena gerbang ini; order lama/aktif, cancel, chat,
+  // dispatch, dan penyelesaian trip tidak diubah. Membuka lagi
+  // cukup menghapus flag comingSoon di services-public.js.
+  if (isComingSoonServiceKey(serviceKey)) {
+    return fail(
+      serverErr(lang, "srv.order.service_coming_soon", {
+        service: comingSoonServiceName(serviceKey) ?? serviceKey,
+      }),
+      400,
+      "SERVICE_COMING_SOON",
     );
   }
   const paymentMethod = String(body.payment_method ?? "").trim();

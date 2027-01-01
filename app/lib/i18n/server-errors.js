@@ -147,6 +147,8 @@ export const serverErrorDict = {
     "srv.order.id_required": "order_id wajib diisi.",
     "srv.order.invalid_service":
       "service_type/variant tidak dikenal atau belum punya tarif (T-Food masih Segera).",
+    "srv.order.service_coming_soon":
+      "{service} masih Coming Soon dan belum bisa dipesan. Saat ini yang tersedia T-Bike dan T-Car.",
     "srv.order.invalid_payment":
       "payment_method harus salah satu: {methods}.",
     "srv.order.qris_unavailable":
@@ -984,6 +986,8 @@ export const serverErrorDict = {
     "srv.order.id_required": "order_id is required.",
     "srv.order.invalid_service":
       "service_type/variant is unknown or has no tariff yet (T-Food is coming soon).",
+    "srv.order.service_coming_soon":
+      "{service} is still Coming Soon and cannot be booked yet. T-Bike and T-Car are currently available.",
     "srv.order.invalid_payment":
       "payment_method must be one of: {methods}.",
     "srv.order.qris_unavailable":

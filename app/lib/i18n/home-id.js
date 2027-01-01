@@ -24,6 +24,8 @@ export const homeId = {
   "home.bookShop": "Pesan T-Shop",
   "home.from": "Mulai",
   "home.soon": "Coming Soon",
+  "home.comingSoonBody": "{service} belum dibuka. Saat ini kamu bisa pesan T-Bike dan T-Car.",
+  "home.comingSoonBack": "Kembali ke Beranda",
   "home.checkFares": "Cek tarif",
   "home.more": "Lainnya",
   "home.greetMorning": "Selamat pagi, {name}",
