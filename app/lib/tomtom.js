@@ -760,6 +760,128 @@ export function snapToRoadPoint(estimate, place, maxM = 20) {
   return dist <= maxM ? { lat, lon, distM: dist } : null;
 }
 
+// --- Stabilisasi tampilan titik jemput (Diioskyy 1 Jan 2027
+// 20:36 WIB: pin "masih jumping-jumping", chip ±7 m). Penyebab:
+// penyempurnaan berlanjut mengirim estimasi tiap sampel bergeser
+// >0,5 m / akurasi berubah >0,3 m, layar jemput menjawab tiap
+// kiriman dengan flyTo kamera 600 ms, lingkaran akurasi + titik
+// posisi digambar ulang, chip ceil berkedip naik-turun, dan snap
+// jalan hanya diterapkan di hasil akhir sehingga titik melompat
+// ke jalan lalu kembali ke estimasi mentah saat refine mulai.
+// Perbaikannya deadband + throttle + hysteresis di bawah ini:
+// estimasi terbaik tetap dihitung di belakang layar (akurasi
+// <=4 m tetap dikejar), yang TERLIHAT hanya bergerak bila
+// pergeserannya berarti, sekali, dengan animasi halus.
+
+// Titik tampilan: pergeseran estimasi < deadbandM dari titik yang
+// sedang tampil ditahan (pin/kamera diam); pergeseran berarti
+// diterima paling cepat tiap minIntervalMs (kecuali lompatan
+// besar >= bigJumpM, mis. koreksi fix kasar awal, langsung
+// diterima). Titik yang ditahan tidak hilang: begitu estimasi
+// bergeser >= deadband dari titik tampil dan jeda lewat, titik
+// tampil meluncur sekali ke estimasi terbaru.
+export function createPointDisplayStabilizer(opts = null) {
+  const deadbandM = Number(opts?.deadbandM) > 0 ? Number(opts.deadbandM) : 4;
+  const minIntervalMs = Number(opts?.minIntervalMs) >= 0 ? Number(opts.minIntervalMs) : 2500;
+  const bigJumpM = Number(opts?.bigJumpM) > 0 ? Number(opts.bigJumpM) : 25;
+  let shown = null;
+  let lastMoveAt = 0;
+  return {
+    push(point, ts = Date.now(), force = false) {
+      const lat = Number(point?.lat), lon = Number(point?.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+        return shown ? { ...shown, moved: false, held: true, distM: 0 } : null;
+      }
+      if (!shown || force) {
+        shown = { lat, lon };
+        lastMoveAt = ts;
+        return { ...shown, moved: true, held: false, distM: 0 };
+      }
+      const distM = distanceMeters(shown, { lat, lon });
+      if (distM < deadbandM) return { ...shown, moved: false, held: true, distM };
+      if (distM < bigJumpM && ts - lastMoveAt < minIntervalMs) {
+        return { ...shown, moved: false, held: true, distM };
+      }
+      shown = { lat, lon };
+      lastMoveAt = ts;
+      return { ...shown, moved: true, held: false, distM };
+    },
+    current() { return shown ? { ...shown } : null; },
+    reset() { shown = null; lastMoveAt = 0; },
+  };
+}
+
+// Angka chip akurasi: hysteresis band 0,5 m + persistensi 2 sampel
+// supaya tidak berkedip 6<->7<->8 tiap sampel, tetap jujur:
+// tidak pernah menampilkan <=4 m bila akurasi asli >4 m (batas
+// target langsung ditampilkan apa adanya), perubahan besar
+// (>=3 m) langsung tampil, sisanya hanya berubah bila akurasi
+// asli melewati batas angka tampil sejauh band dan bertahan.
+export function createAccuracyDisplayStabilizer(opts = null) {
+  const bandM = Number(opts?.bandM) >= 0 ? Number(opts.bandM) : 0.5;
+  const persist = Number(opts?.persist) > 0 ? Number(opts.persist) : 2;
+  let shown = null;
+  let pending = null;
+  let pendingCount = 0;
+  const accept = (cand) => { shown = cand; pending = null; pendingCount = 0; return shown; };
+  return {
+    push(rawAcc) {
+      const raw = Number(rawAcc);
+      if (!Number.isFinite(raw) || raw <= 0) return shown;
+      const cand = Math.ceil(raw);
+      if (shown == null) return accept(cand);
+      if (cand === shown) { pending = null; pendingCount = 0; return shown; }
+      // Batas target 4 m tidak boleh dipalsukan/ditahan.
+      if (shown <= 4 && raw > 4) return accept(cand);
+      if (Math.abs(cand - shown) >= 3) return accept(cand);
+      // Turun ke <=4 m cukup akurasi asli <=4 m (tetap harus
+      // bertahan 2 sampel), selain itu harus melewati band.
+      const beyond = cand > shown
+        ? raw > shown + bandM
+        : cand <= 4 ? raw <= 4 : raw <= shown - 1 - bandM;
+      if (!beyond) { pending = null; pendingCount = 0; return shown; }
+      if (pending === cand) pendingCount += 1;
+      else { pending = cand; pendingCount = 1; }
+      return pendingCount >= persist ? accept(cand) : shown;
+    },
+    value() { return shown; },
+    reset() { shown = null; pending = null; pendingCount = 0; },
+  };
+}
+
+// Snap jalan lengket (hysteresis): masuk snap hanya bila titik
+// jalan <= enterM (20 m, aturan lama), tetapi sekali snap
+// diterapkan titik jalan yang SAMA dipertahankan selama estimasi
+// masih dalam exitM (28 m) darinya — tidak bolak-balik antara
+// titik jalan dan estimasi mentah tiap sampel/hasil akhir.
+// Estimasi bergeser berarti (> exitM) melepas snap dan menilai
+// ulang dari awal. peek() untuk kiriman live tanpa geocode baru.
+export function createSnapStabilizer(opts = null) {
+  const enterM = Number(opts?.enterM) > 0 ? Number(opts.enterM) : 20;
+  const exitM = Number(opts?.exitM) > enterM ? Number(opts.exitM) : 28;
+  const init = opts?.initial;
+  let current = init && Number.isFinite(Number(init.lat)) && Number.isFinite(Number(init.lon))
+    ? { lat: Number(init.lat), lon: Number(init.lon) } : null;
+  const held = (estimate) => {
+    if (!current || !estimate) return null;
+    const distM = distanceMeters(
+      { lat: estimate.lat, lon: estimate.lon }, current
+    );
+    return distM <= exitM ? { ...current, distM, sticky: true } : null;
+  };
+  return {
+    peek(estimate) { return held(estimate); },
+    push(estimate, place = null) {
+      const sticky = held(estimate);
+      if (sticky) return sticky;
+      current = snapToRoadPoint(estimate, place, enterM);
+      return current ? { ...current, sticky: false } : null;
+    },
+    current() { return current ? { ...current } : null; },
+    reset() { current = null; },
+  };
+}
+
 // Lokasi perangkat (bila diizinkan pengguna): geolokasi + balik geocoding
 // supaya kolom jemput terisi otomatis dan jarak rute bisa dihitung
 // TomTom tanpa menunggu pengguna mengetik jemput manual. Mengembalikan
@@ -808,6 +930,34 @@ export async function locatePrecise(fallbackLabel = "Lokasi saya", onFix = null,
     // Mode target (jemput T-Bike/T-Car): gabung semua sampel
     // segar lewat estimator multi-sampel, bukan satu fix terbaik.
     const estimator = targetM ? createGpsEstimator() : null;
+    // Kiriman live distabilkan (deadband 4 m + jeda 2,5 dtk +
+    // hysteresis chip): onFix hanya dipanggil bila titik tampil
+    // benar-benar bergerak, angka chip tampil berubah, atau
+    // status estimasi berubah — bukan tiap sampel GPS, supaya
+    // pin/kamera tidak jumping mengikuti jitter estimasi.
+    // lat/lon kiriman tetap estimasi terbaik; displayLat/Lon
+    // titik yang boleh terlihat bergerak.
+    const pointStab = createPointDisplayStabilizer();
+    const accStab = createAccuracyDisplayStabilizer();
+    let lastShownAcc = null;
+    let lastEstimated = null;
+    const emitFix = (fix) => {
+      if (!onFix) return;
+      const disp = pointStab.push({ lat: fix.lat, lon: fix.lon });
+      const shownAcc = accStab.push(fix.accuracy);
+      const estimated = Boolean(fix.estimated);
+      if (disp && !disp.moved && shownAcc === lastShownAcc && estimated === lastEstimated) return;
+      lastShownAcc = shownAcc;
+      lastEstimated = estimated;
+      try {
+        onFix({
+          ...fix,
+          displayLat: disp ? disp.lat : fix.lat,
+          displayLon: disp ? disp.lon : fix.lon,
+          displayAccuracy: shownAcc,
+        });
+      } catch {}
+    };
     let lastEstimate = null;
     let done = false;
     const startedAt = Date.now();
@@ -842,29 +992,20 @@ export async function locatePrecise(fallbackLabel = "Lokasi saya", onFix = null,
             speed: pos.coords.speed,
           });
           if (est) {
-            const moved = !lastEstimate
-              || distanceMeters(lastEstimate, est) > 0.5
-              || Math.abs((lastEstimate.accuracy || 0) - est.accuracy) > 0.3;
             lastEstimate = est;
-            if (moved && onFix) {
-              try {
-                onFix({
-                  lat: est.lat, lon: est.lon,
-                  accuracy: est.accuracy,
-                  sensorAccuracy: est.sensorAccuracy,
-                  estimated: est.estimated,
-                });
-              } catch {}
-            }
-          }
-        } else if (improved && onFix) {
-          try {
-            onFix({
-              lat: pos.coords.latitude,
-              lon: pos.coords.longitude,
-              accuracy: Number.isFinite(acc) ? acc : null,
+            emitFix({
+              lat: est.lat, lon: est.lon,
+              accuracy: est.accuracy,
+              sensorAccuracy: est.sensorAccuracy,
+              estimated: est.estimated,
             });
-          } catch {}
+          }
+        } else if (improved) {
+          emitFix({
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude,
+            accuracy: Number.isFinite(acc) ? acc : null,
+          });
         }
         if (!firstFixAt) {
           firstFixAt = Date.now();
@@ -931,6 +1072,11 @@ export async function locatePrecise(fallbackLabel = "Lokasi saya", onFix = null,
     sensorAccuracy: est ? est.sensorAccuracy : (Number.isFinite(accuracy) ? accuracy : null),
     estimated: Boolean(est?.estimated),
     snappedToRoad: Boolean(snapped),
+    // Titik tampil hasil akhir = titik tempat itu sendiri; layar
+    // jemput tetap menahan gerak kamera <5 m dan menganimasikan
+    // sisanya sekali (ease), jadi snap akhir tidak melompat.
+    displayLat: snapped ? snapped.lat : latitude,
+    displayLon: snapped ? snapped.lon : longitude,
   };
 }
 
@@ -971,29 +1117,51 @@ export function refinePickupEstimate(onEstimate, opts = null) {
   const targetM = Number(opts?.targetAccuracyM) > 0 ? Number(opts.targetAccuracyM) : 4;
   const maxMs = Number(opts?.maxMs) > 0 ? Number(opts.maxMs) : 60000;
   const estimator = createGpsEstimator();
+  // Stabilisasi tampilan yang sama seperti locatePrecise +
+  // snap lengket: seedSnap (titik jalan hasil akhir sebelumnya)
+  // dipertahankan selama estimasi dalam 28 m darinya, jadi
+  // titik tidak melompat balik ke estimasi mentah saat refine
+  // mulai lalu melompat lagi ke jalan di hasil akhir.
+  const pointStab = createPointDisplayStabilizer();
+  const accStab = createAccuracyDisplayStabilizer();
+  const snapStab = createSnapStabilizer({ initial: opts?.seedSnap || null });
+  let lastShownAcc = null;
+  let lastEstimated = null;
   if (opts?.seed && Number.isFinite(Number(opts.seed.lat))) {
     estimator.add({
       lat: Number(opts.seed.lat), lon: Number(opts.seed.lon),
       accuracy: Number(opts.seed.accuracy) || 15, ts: Date.now(),
     });
+    pointStab.push({ lat: Number(opts.seed.lat), lon: Number(opts.seed.lon) });
+    lastShownAcc = accStab.push(Number(opts.seed.accuracy) || null);
   }
   let stopped = false;
-  let lastSent = null;
   const startedAt = Date.now();
 
   const emit = (est, final, place = null, snapped = null) => {
     if (!est || !onEstimate) return;
+    const sticky = snapped || snapStab.peek(est);
+    const point = sticky ? { lat: sticky.lat, lon: sticky.lon } : { lat: est.lat, lon: est.lon };
+    const disp = pointStab.push(point, Date.now(), Boolean(final));
+    const shownAcc = accStab.push(est.accuracy);
+    const estimated = Boolean(est.estimated);
+    if (!final && disp && !disp.moved && shownAcc === lastShownAcc && estimated === lastEstimated) return;
+    lastShownAcc = shownAcc;
+    lastEstimated = estimated;
     try {
       onEstimate({
-        lat: snapped ? snapped.lat : est.lat,
-        lon: snapped ? snapped.lon : est.lon,
+        lat: point.lat,
+        lon: point.lon,
+        displayLat: disp ? disp.lat : point.lat,
+        displayLon: disp ? disp.lon : point.lon,
+        displayAccuracy: shownAcc,
         accuracy: est.accuracy,
         sensorAccuracy: est.sensorAccuracy,
-        estimated: est.estimated,
+        estimated,
         final: Boolean(final),
         label: place ? place.label : null,
         short: place ? place.short : null,
-        snappedToRoad: Boolean(snapped),
+        snappedToRoad: Boolean(sticky),
       });
     } catch {}
   };
@@ -1002,10 +1170,7 @@ export function refinePickupEstimate(onEstimate, opts = null) {
     if (stopped) return;
     const est = estimator.add(pos);
     if (!est) return;
-    const moved = !lastSent
-      || distanceMeters(lastSent, est) > 0.5
-      || Math.abs((lastSent.accuracy || 0) - est.accuracy) > 0.3;
-    if (moved) { lastSent = est; emit(est, false); }
+    emit(est, false);
     const sensorReady = est.sensorAccuracy <= targetM;
     const estReady = est.estimated && est.samples >= 8
       && est.spanMs >= 8000 && est.accuracy <= targetM;
@@ -1029,7 +1194,9 @@ export function refinePickupEstimate(onEstimate, opts = null) {
     if (stopped) return;
     stop();
     const place = await reverseGeocode(est.lat, est.lon).catch(() => null);
-    const snapped = snapToRoadPoint(est, place);
+    // Snap lengket: titik jalan lama dipertahankan bila estimasi
+    // masih dalam 28 m; snap baru hanya masuk pada <=20 m.
+    const snapped = snapStab.push(est, place);
     emit(est, true, place, snapped);
   }
 

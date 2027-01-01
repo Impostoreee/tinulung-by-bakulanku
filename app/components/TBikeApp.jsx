@@ -24,7 +24,7 @@ import { getAccount, getSession, syncSessionFromServer } from "../lib/dashboard"
 import { apiFetch, customerHeaders } from "../lib/tinulung-api";
 import {
   locatePrecise, readPrecisePickup, refinePickupEstimate, routeVia, savePrecisePickup,
-  geocodeAddress, reverseGeocode, distanceMeters,
+  geocodeAddress, reverseGeocode, distanceMeters, createAccuracyDisplayStabilizer,
 } from "../lib/tomtom";
 import { PROMOS, findPromo, promoAppliesToService, promoMeetsMinOrder, calculateDiscount } from "../lib/promos";
 import { fetchSavedPlaces } from "./savedPlaces";
@@ -254,6 +254,8 @@ export default function TBikeApp() {
       setPickup({
         address: precise.label || "", label: precise.short || precise.label || "",
         lat: precise.lat, lng: precise.lon, mine: true,
+        displayLat: precise.lat, displayLng: precise.lon,
+        snappedToRoad: Boolean(precise.snappedToRoad),
         accuracy: Number.isFinite(Number(precise.accuracy)) ? Number(precise.accuracy) : null,
       });
     }
@@ -275,6 +277,10 @@ export default function TBikeApp() {
         address: cur?.address || t("tbk.myLocation"),
         label: cur?.label || t("tbk.myLocation"),
         lat: fix.lat, lng: fix.lon, mine: true, accuracy: fix.accuracy, estimated: Boolean(fix.estimated),
+        displayLat: fix.displayLat ?? fix.lat, displayLng: fix.displayLon ?? fix.lon,
+        snappedToRoad: Boolean(fix.snappedToRoad),
+        displayLat: fix.displayLat ?? fix.lat, displayLng: fix.displayLon ?? fix.lon,
+        snappedToRoad: Boolean(fix.snappedToRoad),
       });
     };
     locatePrecise(t("tbk.myLocation"), onFix, { targetAccuracyM: PICKUP_TARGET_ACCURACY_M, maxWaitMs: 30000 }).then((res) => {
@@ -283,10 +289,12 @@ export default function TBikeApp() {
       if (!res?.place) return;
       const cur = pickupRef.current;
       if (cur && !cur.mine) return;
-      savePrecisePickup(res.place, res.accuracy);
+      savePrecisePickup({ ...res.place, snappedToRoad: Boolean(res.snappedToRoad) }, res.accuracy);
       setPickup({
         address: res.place.label || "", label: res.place.short || res.place.label || "",
         lat: res.place.lat, lng: res.place.lon, mine: true, accuracy: res.accuracy, estimated: Boolean(res.estimated),
+        displayLat: res.displayLat ?? res.place.lat, displayLng: res.displayLon ?? res.place.lon,
+        snappedToRoad: Boolean(res.snappedToRoad),
       });
     }).catch(() => { if (!cancelled) setPickupLocating(false); });
     return () => { cancelled = true; };
@@ -312,16 +320,21 @@ export default function TBikeApp() {
         address: est.label || now.address || tt("tbk.myLocation"),
         label: est.short || now.label || tt("tbk.myLocation"),
         lat: est.lat, lng: est.lon, mine: true,
+        displayLat: est.displayLat ?? est.lat, displayLng: est.displayLon ?? est.lon,
+        snappedToRoad: Boolean(est.snappedToRoad),
         accuracy: est.accuracy, estimated: Boolean(est.estimated),
       });
       if (est.final) savePrecisePickup(
-        { label: est.label || now.address, short: est.short || now.label, lat: est.lat, lon: est.lon },
+        { label: est.label || now.address, short: est.short || now.label, lat: est.lat, lon: est.lon, snappedToRoad: Boolean(est.snappedToRoad) },
         est.accuracy
       );
     }, {
       targetAccuracyM: PICKUP_TARGET_ACCURACY_M,
       maxMs: 60000,
       seed: { lat: cur.lat, lon: cur.lng, accuracy: cur.accuracy },
+      // Snap jalan hasil akhir dipertahankan lengket selama
+      // refine, tidak bolak-balik ke estimasi mentah.
+      seedSnap: cur.snappedToRoad ? { lat: cur.lat, lon: cur.lng } : null,
     });
     return () => { cancelled = true; stop(); };
     // pickup sengaja tidak jadi dependensi: seed cukup sekali
@@ -688,12 +701,14 @@ export default function TBikeApp() {
     };
     locatePrecise(tt("tbk.myLocation"), onFix, { targetAccuracyM: PICKUP_TARGET_ACCURACY_M, maxWaitMs: 30000 }).then((res) => {
       if (!res?.place) return;
-      savePrecisePickup(res.place, res.accuracy);
+      savePrecisePickup({ ...res.place, snappedToRoad: Boolean(res.snappedToRoad) }, res.accuracy);
       const cur = pickupRef.current;
       if (cur && !cur.mine) return;
       setPickup({
         address: res.place.label || "", label: res.place.short || res.place.label || "",
         lat: res.place.lat, lng: res.place.lon, mine: true, accuracy: res.accuracy, estimated: Boolean(res.estimated),
+        displayLat: res.displayLat ?? res.place.lat, displayLng: res.displayLon ?? res.place.lon,
+        snappedToRoad: Boolean(res.snappedToRoad),
       });
     }).catch(() => {});
   }
@@ -903,9 +918,23 @@ export default function TBikeApp() {
 function AccuracyChip({ tt, pickup }) {
   const rawAcc = pickup?.mine && Number.isFinite(Number(pickup.accuracy))
     ? Number(pickup.accuracy) : null;
-  // Bulatkan ke atas: akurasi 4,4 m tidak boleh tampil ±4 m.
-  const acc = rawAcc == null ? null : Math.ceil(rawAcc);
-  if (acc == null) return null;
+  // Angka tampil distabilkan hysteresis (band 0,5 m + bertahan
+  // 2 sampel) supaya tidak berkedip naik-turun tiap sampel GPS;
+  // tetap jujur: akurasi asli >4 m tidak pernah tampil <=4 m.
+  // Stabilizer hanya diberi makan saat nilai asli berubah,
+  // bukan tiap render.
+  const stabRef = useRef(null);
+  if (!stabRef.current) stabRef.current = createAccuracyDisplayStabilizer();
+  const fedRef = useRef({ raw: null, shown: null });
+  if (rawAcc == null) {
+    stabRef.current.reset();
+    fedRef.current = { raw: null, shown: null };
+    return null;
+  }
+  if (fedRef.current.raw !== rawAcc) {
+    fedRef.current = { raw: rawAcc, shown: stabRef.current.push(rawAcc) };
+  }
+  const acc = fedRef.current.shown ?? Math.ceil(rawAcc);
   return (
     <div className="tbk-accuracy-chip" role="status">
       <span>{tt(pickup.estimated ? "tbk.accuracyEstimated" : "tbk.accuracy", { m: acc })}</span>
@@ -1039,9 +1068,9 @@ function HomeScreen({ tt, lang, dark, firstName, greetKey, pickup, recentPlaces,
         <div className="tbk-home-map" onClick={onSetPickup} role="button" tabIndex={0} aria-label={tt("tbk.setPickup")}>
           <div className="tbk-home-map-inner">
             <TomTomMap
-              pickup={pickup ? { lat: pickup.lat, lon: pickup.lng, label: pickup.label } : null}
+              pickup={pickup ? { lat: pickup.displayLat ?? pickup.lat, lon: pickup.displayLng ?? pickup.lng, label: pickup.label } : null}
               dest={null} route={null} height={150} dark={dark} hideControls oneFingerPan pinStyle="dot" mono
-              accuracyCircle={pickup?.mine && pickup.accuracy ? { lat: pickup.lat, lon: pickup.lng, radiusM: pickup.accuracy } : null}
+              accuracyCircle={pickup?.mine && pickup.accuracy ? { lat: pickup.displayLat ?? pickup.lat, lon: pickup.displayLng ?? pickup.lng, radiusM: Math.ceil(pickup.accuracy) } : null}
             />
           </div>
         </div>
@@ -1205,7 +1234,21 @@ function SearchScreen({ tt, mode, pickup, recentPlaces, savedPlaces, onBack, onS
 
 // ---------- Layar 2: Set lokasi jemput ----------
 function SetPickupScreen({ tt, dark, pickup, pickupLocating, onRelocate, onManualMove, onBack, onEdit, onNote, onConfirm }) {
-  const [center, setCenter] = useState(pickup ? { lat: pickup.lat, lng: pickup.lng } : null);
+  // Titik tampil (displayLat/Lng) sudah distabilkan di sumber
+  // GPS; center di sini lapisan kedua: kamera hanya bergerak
+  // bila titik tampil bergeser >=5 m dari yang sedang terlihat,
+  // paling cepat tiap 2,5 detik (lompatan >=25 m langsung),
+  // dianimasikan ease sekali — pin tidak jumping mengikuti
+  // jitter estimasi. Estimasi terbaik tetap di pickup dan
+  // itulah yang dikonfirmasi bila titik belum manual.
+  const dispOf = (pk) => (pk
+    ? { lat: pk.displayLat ?? pk.lat, lng: pk.displayLng ?? pk.lng } : null);
+  const [center, setCenter] = useState(() => dispOf(pickup));
+  const [manualMoved, setManualMoved] = useState(false);
+  const displayRef = useRef(dispOf(pickup));
+  const lastCamRef = useRef(0);
+  const camTimerRef = useRef(null);
+  const pendingDispRef = useRef(null);
   const [label, setLabel] = useState(pickup?.label || pickup?.address || "");
   const [address, setAddress] = useState(pickup?.address || "");
   const [focusNonce, setFocusNonce] = useState(0);
@@ -1218,7 +1261,7 @@ function SetPickupScreen({ tt, dark, pickup, pickupLocating, onRelocate, onManua
   const movedRef = useRef(false);
 
   const applyReverse = useCallback((lat, lng) => {
-    const key = `${lat.toFixed(5)},${lng.toFixed(5)}`;
+    const key = `${lat.toFixed(4)},${lng.toFixed(4)}`;
     if (geocodedForRef.current === key) return;
     geocodedForRef.current = key;
     reverseGeocode(lat, lng).then((r) => {
@@ -1231,9 +1274,46 @@ function SetPickupScreen({ tt, dark, pickup, pickupLocating, onRelocate, onManua
   // Titik GPS siap (mount atau baru tiba): tombol langsung aktif dan
   // nama jalan dicari saat itu juga — tanpa wajib menggeser peta.
   const labelPosRef = useRef(null);
+  const applyDisplay = useCallback((disp) => {
+    displayRef.current = disp;
+    pendingDispRef.current = null;
+    lastCamRef.current = Date.now();
+    setCenter(disp);
+    setFocusNonce(Date.now());
+  }, []);
   useEffect(() => {
     if (!pickup || movedRef.current) return;
-    setCenter({ lat: pickup.lat, lng: pickup.lng });
+    const disp = dispOf(pickup);
+    if (!displayRef.current) {
+      // Titik pertama tiba sesudah mount: tampilkan + geser
+      // kamera sekali ke sana.
+      applyDisplay(disp);
+    } else {
+      const dist = distanceMeters(
+        { lat: displayRef.current.lat, lon: displayRef.current.lng },
+        { lat: disp.lat, lon: disp.lng }
+      );
+      if (dist >= 5) {
+        const wait = 2500 - (Date.now() - lastCamRef.current);
+        if (dist >= 25 || wait <= 0) {
+          clearTimeout(camTimerRef.current);
+          applyDisplay(disp);
+        } else {
+          // Tahan dulu: terapkan estimasi TERBARU sekali saja
+          // sesudah jeda, bukan flyTo berulang tiap sampel.
+          pendingDispRef.current = disp;
+          clearTimeout(camTimerRef.current);
+          camTimerRef.current = setTimeout(() => {
+            if (!movedRef.current && pendingDispRef.current) {
+              applyDisplay(pendingDispRef.current);
+            }
+          }, wait);
+        }
+      } else {
+        pendingDispRef.current = null;
+        clearTimeout(camTimerRef.current);
+      }
+    }
     // Penyempurnaan GPS menggeser titik live: label jalan
     // diperbarui hanya bila titik berpindah berarti (>15 m)
     // dari posisi label terakhir, tanpa spam reverse geocode.
@@ -1249,14 +1329,17 @@ function SetPickupScreen({ tt, dark, pickup, pickupLocating, onRelocate, onManua
       if (!labelPosRef.current) labelPosRef.current = { lat: pickup.lat, lng: pickup.lng };
       setLabel(pickup.label);
       setAddress(pickup.address || pickup.label);
-    } else {
+    } else if (!labelPosRef.current
+      || distanceMeters(
+        { lat: labelPosRef.current.lat, lon: labelPosRef.current.lng },
+        { lat: pickup.lat, lon: pickup.lng }
+      ) > 15) {
+      // Label masih cadangan "Lokasi saya" (jalan tak bernama /
+      // geocode kosong — tetap jujur, tidak mengarang): coba
+      // lagi hanya bila titik bergeser berarti, bukan tiap
+      // sampel GPS (spam TomTom + label berkedip).
       labelPosRef.current = { lat: pickup.lat, lng: pickup.lng };
       applyReverse(pickup.lat, pickup.lng);
-    }
-    // Hanya geser kamera bila titik tiba SESUDAH mount; mount awal
-    // memakai initialCenter peta (tanpa kedip zoom blur).
-    if (center && (Math.abs(center.lat - pickup.lat) > 1e-6 || Math.abs(center.lng - pickup.lng) > 1e-6)) {
-      setFocusNonce(Date.now());
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pickup]);
@@ -1273,6 +1356,11 @@ function SetPickupScreen({ tt, dark, pickup, pickupLocating, onRelocate, onManua
         || distanceMeters({ lat: pickup.lat, lon: pickup.lng }, { lat: c.lat, lon: c.lng }) > 5));
     if (!userMoved) return;
     movedRef.current = true;
+    setManualMoved(true);
+    clearTimeout(camTimerRef.current);
+    pendingDispRef.current = null;
+    displayRef.current = c;
+    lastCamRef.current = Date.now();
     if (onManualMove) onManualMove();
     setPinState("settling");
     clearTimeout(settleTimerRef.current);
@@ -1284,7 +1372,10 @@ function SetPickupScreen({ tt, dark, pickup, pickupLocating, onRelocate, onManua
     }, 450);
   }
 
-  useEffect(() => () => clearTimeout(settleTimerRef.current), []);
+  useEffect(() => () => {
+    clearTimeout(settleTimerRef.current);
+    clearTimeout(camTimerRef.current);
+  }, []);
 
   // Tombol target: satu-satunya jalan mereset titik manual kembali
   // ke titik GPS. Kamera terbang ke pickup (padding pin membuat
@@ -1294,8 +1385,10 @@ function SetPickupScreen({ tt, dark, pickup, pickupLocating, onRelocate, onManua
   function onTargetPickup() {
     if (!pickup?.mine) return;
     movedRef.current = false;
+    setManualMoved(false);
     setPinState("idle");
-    setCenter({ lat: pickup.lat, lng: pickup.lng });
+    clearTimeout(camTimerRef.current);
+    applyDisplay(dispOf(pickup));
     if (pickup.label && pickup.label !== tt("tbk.myLocation")) {
       setLabel(pickup.label);
       setAddress(pickup.address || pickup.label);
@@ -1303,13 +1396,29 @@ function SetPickupScreen({ tt, dark, pickup, pickupLocating, onRelocate, onManua
       geocodedForRef.current = "";
       applyReverse(pickup.lat, pickup.lng);
     }
-    setFocusNonce(Date.now());
     // Sekalian akuratkan ulang GPS target 4 m; fix membaik
     // menyinkronkan center/chip lewat efek pickup di atas.
     if (onRelocate) onRelocate();
   }
 
   const shownLabel = label && label !== tt("tbk.myLocation") ? label : "";
+  // Titik posisi/lingkaran akurasi/denyut memakai koordinat
+  // tampil yang stabil (bukan estimasi mentah tiap sampel);
+  // saat manual, titik posisi tetap di posisi GPS tampil,
+  // bukan mengikuti pin manual.
+  const selfPoint = manualMoved && pickup ? dispOf(pickup) : center;
+  const mapAccuracy = useMemo(() => (pickup?.mine && pickup.accuracy && selfPoint
+    ? { lat: selfPoint.lat, lon: selfPoint.lng, radiusM: Math.ceil(pickup.accuracy) } : null),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [pickup?.mine, pickup?.accuracy, selfPoint?.lat, selfPoint?.lng]);
+  const mapSelf = useMemo(() => (pickup?.mine && selfPoint
+    ? { lat: selfPoint.lat, lon: selfPoint.lng, label: tt("tbk.myLocation") } : null),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [pickup?.mine, selfPoint?.lat, selfPoint?.lng]);
+  const mapPulse = useMemo(() => (pickup?.mine && selfPoint
+    ? { lat: selfPoint.lat, lon: selfPoint.lng } : null),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [pickup?.mine, selfPoint?.lat, selfPoint?.lng]);
   return (
     <div className="tbk-setpickup">
       <div className="tbk-map-full">
@@ -1319,13 +1428,16 @@ function SetPickupScreen({ tt, dark, pickup, pickupLocating, onRelocate, onManua
           initialCenter={center ? { lat: center.lat, lon: center.lng } : null}
           initialZoom={15.5}
           focusPoint={center && focusNonce ? { lat: center.lat, lon: center.lng, nonce: focusNonce } : null}
-          accuracyCircle={pickup?.mine && pickup.accuracy ? { lat: pickup.lat, lon: pickup.lng, radiusM: pickup.accuracy } : null}
-          selfLocation={pickup?.mine ? { lat: pickup.lat, lon: pickup.lng, label: tt("tbk.myLocation") } : null}
+          accuracyCircle={mapAccuracy}
+          selfLocation={mapSelf}
           selfCompact
-          pulsePoint={pickup?.mine ? { lat: pickup.lat, lon: pickup.lng } : null}
+          pulsePoint={mapPulse}
           onMoveEnd={onMoveEnd}
           onUserMoveStart={() => {
             movedRef.current = true;
+            setManualMoved(true);
+            clearTimeout(camTimerRef.current);
+            pendingDispRef.current = null;
             if (onManualMove) onManualMove();
             clearTimeout(settleTimerRef.current);
             setPinState("dragging");
@@ -1363,16 +1475,18 @@ function SetPickupScreen({ tt, dark, pickup, pickupLocating, onRelocate, onManua
             <Icon name="note" size={27} />
           </button>
         </div>
-        <AccuracyChip tt={tt} pickup={center && pickup
-          && Math.abs(center.lat - pickup.lat) < 1e-6
-          && Math.abs(center.lng - pickup.lng) < 1e-6 ? pickup : null} />
+        <AccuracyChip tt={tt} pickup={!manualMoved ? pickup : null} />
         <button
           type="button" className="tbk-cta" disabled={!center}
           onClick={() => center && onConfirm({
             address: address || shownLabel || tt("tbk.myLocation"),
             label: shownLabel || address || tt("tbk.myLocation"),
-            lat: center.lat, lng: center.lng,
-            mine: Boolean(pickup?.mine && Math.abs(center.lat - pickup.lat) < 1e-6 && Math.abs(center.lng - pickup.lng) < 1e-6),
+            // Belum manual: konfirmasi estimasi GPS terbaik di
+            // belakang layar (bisa <=5 m dari titik tampil yang
+            // ditahan deadband); manual: titik pin persis.
+            lat: !manualMoved && pickup?.mine ? pickup.lat : center.lat,
+            lng: !manualMoved && pickup?.mine ? pickup.lng : center.lng,
+            mine: Boolean(!manualMoved && pickup?.mine),
             accuracy: pickup?.accuracy ?? null,
           })}
         >{tt("tbk.confirmPickup")}</button>
@@ -1795,8 +1909,8 @@ function ServiceScreen(props) {
     : displayMethod === "QRIS" ? tt("tbk.qrisHint") : tt("tbk.cashFooterSub");
 
   const mapPickup = useMemo(
-    () => (pickup ? { lat: pickup.lat, lon: pickup.lng, label: pickup.label } : null),
-    [pickup?.lat, pickup?.lng, pickup?.label],
+    () => (pickup ? { lat: pickup.displayLat ?? pickup.lat, lon: pickup.displayLng ?? pickup.lng, label: pickup.label } : null),
+    [pickup?.lat, pickup?.lng, pickup?.displayLat, pickup?.displayLng, pickup?.label],
   );
   const mapDest = useMemo(
     () => (destination ? { lat: destination.lat, lon: destination.lng, label: destination.label } : null),
@@ -1804,8 +1918,8 @@ function ServiceScreen(props) {
   );
   const mapAccuracy = useMemo(
     () => (pickup?.mine && pickup.accuracy
-      ? { lat: pickup.lat, lon: pickup.lng, radiusM: pickup.accuracy } : null),
-    [pickup?.mine, pickup?.accuracy, pickup?.lat, pickup?.lng],
+      ? { lat: pickup.displayLat ?? pickup.lat, lon: pickup.displayLng ?? pickup.lng, radiusM: Math.ceil(pickup.accuracy) } : null),
+    [pickup?.mine, pickup?.accuracy, pickup?.lat, pickup?.lng, pickup?.displayLat, pickup?.displayLng],
   );
   const mapFitPadding = useMemo(() => {
     const viewH = typeof window !== "undefined"

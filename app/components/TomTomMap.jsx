@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { MADIUN_CENTER, MADIUN_ZOOM, loadTomTomMap, isTomTomConfigured, tomtomMapStyle } from "../lib/tomtom";
+import { MADIUN_CENTER, MADIUN_ZOOM, loadTomTomMap, isTomTomConfigured, tomtomMapStyle, distanceMeters } from "../lib/tomtom";
 import { useLanguage } from "./LanguageProvider";
 
 // Peta TomTom: tile raster TomTom dirender MapLibre GL JS (CDN saat
@@ -181,6 +181,9 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
   // Seretan pengguna yang sedang berlangsung (dragstart ber-
   // originalEvent) — dibaca moveend berikutnya lalu direset.
   const userDraggedRef = useRef(false);
+  // Pengguna sedang menyentuh peta (seret/cubit): gerak kamera
+  // programatik ditahan supaya tidak melawan jari (jumping).
+  const userInteractingRef = useRef(false);
   const refitSeenRef = useRef(null);
   const fitPaddingRef = useRef(fitPadding);
   fitPaddingRef.current = fitPadding;
@@ -257,8 +260,14 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
         map.on("dragstart", (e) => {
           if (!e?.originalEvent) return;
           userDraggedRef.current = true;
+          userInteractingRef.current = true;
           if (userMoveStartRef.current) userMoveStartRef.current();
         });
+        map.on("dragend", () => { userInteractingRef.current = false; });
+        map.on("zoomstart", (e) => {
+          if (e?.originalEvent) userInteractingRef.current = true;
+        });
+        map.on("zoomend", () => { userInteractingRef.current = false; });
         map.on("moveend", (e) => {
           const dragged = userDraggedRef.current;
           userDraggedRef.current = false;
@@ -410,10 +419,18 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
     if (!mapReady || !map || !focusPoint || !focusPoint.nonce) return;
     if (focusHoldRef.current === focusPoint.nonce) return;
     focusHoldRef.current = focusPoint.nonce;
-    map.flyTo({
+    // Pengguna sedang menyentuh peta: jangan lawan jarinya.
+    if (userInteractingRef.current) return;
+    const c = map.getCenter();
+    // Sudah di titik itu (<2 m): kamera diam, tidak ada animasi.
+    if (distanceMeters({ lat: c.lat, lon: c.lng }, focusPoint) < 2) return;
+    // Ease pendek sekali, zoom pengguna dipertahankan (flyTo lama
+    // memaksa zoom <=16 tiap update GPS: peta terasa jumping
+    // masuk-keluar). Zoom hanya dinaikkan bila masih terlalu jauh.
+    map.easeTo({
       center: [focusPoint.lon, focusPoint.lat],
-      zoom: Math.min(16, Math.max(map.getZoom(), 15.5)),
-      duration: 600,
+      ...(map.getZoom() < 15.5 ? { zoom: 15.5 } : {}),
+      duration: 450,
     });
   }, [focusPoint, mapReady]);
 
@@ -555,8 +572,48 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
   const driversKey = (Array.isArray(onlineDrivers) ? onlineDrivers : [])
     .map((d) => `${d?.lat},${d?.lng},${d?.vehicle_type}`).join(";");
   const accuracyKey = accuracyCircle
-    ? `${accuracyCircle.lat},${accuracyCircle.lon},${accuracyCircle.radiusM}` : "";
+    ? `${accuracyCircle.lat},${accuracyCircle.lon},${Math.ceil(accuracyCircle.radiusM)}` : "";
   const focusNonce = focusPoint?.nonce || null;
+
+  // Lingkaran akurasi diperbarui lewat setData pada source yang
+  // sama, bukan hapus+buat ulang layer tiap update GPS (kedip
+  // jumping). Radius dibulatkan ke meter penuh di kunci efek.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map) return;
+    const valid = accuracyCircle && Number.isFinite(accuracyCircle.radiusM) && accuracyCircle.radiusM > 0;
+    const data = valid
+      ? {
+          type: "Feature",
+          geometry: {
+            type: "Polygon",
+            coordinates: [accuracyCircleCoords(accuracyCircle.lat, accuracyCircle.lon, Math.ceil(accuracyCircle.radiusM))],
+          },
+        }
+      : { type: "FeatureCollection", features: [] };
+    try {
+      if (map.getSource("tt-accuracy")) {
+        map.getSource("tt-accuracy").setData(data);
+      } else {
+        map.addSource("tt-accuracy", { type: "geojson", data });
+      }
+      const accEmphasis = centerPinRatio != null;
+      if (!map.getLayer("tt-accuracy-fill")) {
+        map.addLayer({ id: "tt-accuracy-fill", type: "fill", source: "tt-accuracy", paint: { "fill-color": pal.accuracyFill, "fill-opacity": accEmphasis ? 0.18 : 0.15 } });
+        map.addLayer({ id: "tt-accuracy-line", type: "line", source: "tt-accuracy", paint: { "line-color": pal.accuracyLine, "line-width": accEmphasis ? 2 : 1.5, "line-opacity": accEmphasis ? 0.7 : 0.55 } });
+      } else {
+        map.setPaintProperty("tt-accuracy-fill", "fill-color", pal.accuracyFill);
+        map.setPaintProperty("tt-accuracy-fill", "fill-opacity", accEmphasis ? 0.18 : 0.15);
+        map.setPaintProperty("tt-accuracy-line", "line-color", pal.accuracyLine);
+        map.setPaintProperty("tt-accuracy-line", "line-width", accEmphasis ? 2 : 1.5);
+        map.setPaintProperty("tt-accuracy-line", "line-opacity", accEmphasis ? 0.7 : 0.55);
+      }
+      ["tt-self-halo", "tt-self-white", "tt-self-core"].forEach((id) => {
+        if (map.getLayer(id)) map.moveLayer(id);
+      });
+    } catch { /* style belum siap: efek berikutnya memasang lagi */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accuracyKey, mapReady, monoOn, dark]);
 
   // Gambar marker + rute, lalu pindah/zoom peta ke titik/rute.
   useEffect(() => {
@@ -568,28 +625,8 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
     if (map.getLayer("tt-route-blue")) map.removeLayer("tt-route-blue");
     if (map.getLayer("tt-route-casing")) map.removeLayer("tt-route-casing");
     if (map.getSource("tt-route")) map.removeSource("tt-route");
-    if (map.getLayer("tt-accuracy-line")) map.removeLayer("tt-accuracy-line");
-    if (map.getLayer("tt-accuracy-fill")) map.removeLayer("tt-accuracy-fill");
-    if (map.getSource("tt-accuracy")) map.removeSource("tt-accuracy");
-    // Lingkaran radius akurasi GPS di bawah garis rute + marker.
-    // Sengaja TIDAK masuk bounds: kamera tidak melebar karenanya.
-    if (accuracyCircle && Number.isFinite(accuracyCircle.radiusM) && accuracyCircle.radiusM > 0) {
-      map.addSource("tt-accuracy", {
-        type: "geojson",
-        data: {
-          type: "Feature",
-          geometry: {
-            type: "Polygon",
-            coordinates: [accuracyCircleCoords(accuracyCircle.lat, accuracyCircle.lon, accuracyCircle.radiusM)],
-          },
-        },
-      });
-      // Layar Set lokasi jemput (centerPinRatio): lingkaran akurasi
-      // radius asli dibuat lebih terbaca; layar lain tetap lama.
-      const accEmphasis = centerPinRatio != null;
-      map.addLayer({ id: "tt-accuracy-fill", type: "fill", source: "tt-accuracy", paint: { "fill-color": pal.accuracyFill, "fill-opacity": accEmphasis ? 0.18 : 0.15 } });
-      map.addLayer({ id: "tt-accuracy-line", type: "line", source: "tt-accuracy", paint: { "line-color": pal.accuracyLine, "line-width": accEmphasis ? 2 : 1.5, "line-opacity": accEmphasis ? 0.7 : 0.55 } });
-    }
+    // Lingkaran akurasi diurus efek setData tersendiri di atas;
+    // sengaja TIDAK masuk bounds: kamera tidak melebar karenanya.
     const bounds = [];
     if (pickup) {
       const m = new maplibregl.Marker({
@@ -701,7 +738,7 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
       if (map.getLayer(id)) map.moveLayer(id);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pickupKey, destKey, routeKey, mapReady, driversKey, accuracyKey, focusNonce, preserveCamera, cameraKey, pinStyle, monoOn, dark]);
+  }, [pickupKey, destKey, routeKey, mapReady, driversKey, focusNonce, preserveCamera, cameraKey, pinStyle, monoOn, dark]);
 
   return (
     <div className="tt-map-wrap" style={{ height }}>
