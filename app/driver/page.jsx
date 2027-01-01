@@ -15,7 +15,7 @@ export async function generateMetadata() {
 // (Andrea, 11 Des 2026): background PUTIH, logo di pojok kiri atas,
 // versi "v1.0" di pojok kanan atas, kartu ilustrasi driver, sapaan
 // rata kiri, tombol Masuk (biru, pill) + Daftar (outline biru),
-// catatan status, dan © 2026 Tinulung di bawah. HANYA pola layout
+// catatan status, dan footer © Tinulung di bawah. HANYA pola layout
 // GoPartner yang dipakai — bukan warna hijau, logo, teks, atau
 // aset Gojek. Ilustrasi driver dibuat sendiri (biru Tinulung).
 // Daftar DIWAJIBKAN dulu: dashboard tidak ditautkan di sini,
@@ -25,6 +25,8 @@ export async function generateMetadata() {
 export default async function DriverLanding() {
   const lang = await getServerLang();
   const d = driverDict[lang] || driverDict.id;
+  // Tahun footer berjalan (Asia/Jakarta), bukan hardcode.
+  const year = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Jakarta", year: "numeric" }).format(new Date());
   return (
     <div
       className="drv-landing drv2-page"
@@ -80,7 +82,7 @@ export default async function DriverLanding() {
           {d["drv.landing.welcome.registerNote"]}
         </p>
         <p style={{ fontSize: "0.8rem", fontWeight: 600, color: "#5b6b80", textAlign: "center", margin: "auto 0 0", paddingTop: "1.5rem" }}>
-          {d["drv.landing.welcome.rights"]}
+          {d["drv.landing.welcome.rights"].replace("{year}", year)}
         </p>
       </div>
     </div>

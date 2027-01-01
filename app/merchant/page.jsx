@@ -8,7 +8,7 @@ import { MrcIcon } from "./icons";
 // (app/driver/page.jsx): background PUTIH, logo di pojok kiri atas,
 // versi "v1.0" di pojok kanan atas, kartu gambar, sapaan rata kiri,
 // tombol Masuk (biru, pill) + Daftar (outline biru), catatan status,
-// ketentuan kemitraan + syarat pendaftaran, dan © 2026 Tinulung di
+// ketentuan kemitraan + syarat pendaftaran, dan footer © Tinulung di
 // bawah. Identitas biru Tinulung (#274BA7 → #1B9BFF); logo wordmark
 // dan foto makanan memakai aset yang sudah ada di public/.
 // Ketentuan yang ditampilkan adalah keputusan Andrea (11 Des 2026):
@@ -21,6 +21,8 @@ import { MrcIcon } from "./icons";
 export default async function MerchantLanding() {
   const lang = await getServerLang();
   const d = merchantDict[lang] || merchantDict.id;
+  // Tahun footer berjalan (Asia/Jakarta), bukan hardcode.
+  const year = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Jakarta", year: "numeric" }).format(new Date());
   const terms = [
     ["percent", "mrc.landing.terms.commissionTitle", "mrc.landing.terms.commissionText"],
     ["bank", "mrc.landing.terms.payoutTitle", "mrc.landing.terms.payoutText"],
@@ -79,7 +81,7 @@ export default async function MerchantLanding() {
         {d["mrc.landing.registerNote"]}
       </p>
       <p style={{ fontSize: 12.5, color: "#98A2B3", textAlign: "center", margin: "22px 0 0" }}>
-        {d["mrc.landing.rights"]}
+        {d["mrc.landing.rights"].replace("{year}", year)}
       </p>
     </div>
   );

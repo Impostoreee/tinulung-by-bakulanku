@@ -19,7 +19,7 @@ export const merchantDict = {
     "mrc.landing.cta.register": "Daftar jadi merchant",
     "mrc.landing.registerNote":
       "Klik Daftar untuk mulai pendaftaran warungmu, lalu pantau status verifikasinya di dashboard merchant.",
-    "mrc.landing.rights": "© 2026 Tinulung.",
+    "mrc.landing.rights": "© {year} Tinulung.",
     "mrc.landing.terms.title": "Ketentuan kemitraan",
     "mrc.landing.terms.commissionTitle": "Komisi 10%",
     "mrc.landing.terms.commissionText":
@@ -732,7 +732,7 @@ export const merchantDict = {
     "mrc.landing.cta.register": "Register as a merchant",
     "mrc.landing.registerNote":
       "Tap Register to start registering your eatery, then track its verification status in the merchant dashboard.",
-    "mrc.landing.rights": "© 2026 Tinulung.",
+    "mrc.landing.rights": "© {year} Tinulung.",
     "mrc.landing.terms.title": "Partnership terms",
     "mrc.landing.terms.commissionTitle": "10% commission",
     "mrc.landing.terms.commissionText":

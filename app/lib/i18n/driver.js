@@ -19,7 +19,7 @@ export const driverDict = {
     "drv.landing.welcome.text": "Masuk untuk mulai menerima order.",
     "drv.landing.welcome.registerNote":
       "Klik Daftar untuk mulai atau lanjutkan pendaftaranmu, dan lihat status pendaftaranmu.",
-    "drv.landing.welcome.rights": "© 2026 Tinulung.",
+    "drv.landing.welcome.rights": "© {year} Tinulung.",
     // Banner promo saldo bonus (konsep saldo driver, 11 Des 2026):
     // kartu kuning krem + chip kecil, TANPA deskripsi. Hanya tampil
     // bila GET /drivers/promo-status menjawab active.
@@ -94,13 +94,13 @@ export const driverDict = {
     "drv.register.standard": "Motor standar",
     "drv.register.comfort": "Motor besar (Comfort)",
     "drv.register.comfortHint":
-      "Motor besar: NMAX, PCX, Aerox, ADV, Vario 160, dan sekelasnya. Driver Comfort bisa mengambil order T-Bike Comfort.",
+      "Motor besar (NMAX, PCX, Aerox, ADV, Vario 160, sekelasnya) bisa mengambil order T-Bike Comfort.",
     // Kelas mobil Biasa/XL (11 Des 2026, Andrea): hanya bila kendaraan Mobil.
     "drv.register.carClass": "Kelas mobil",
     "drv.register.carStandard": "Mobil Biasa",
     "drv.register.carXl": "Mobil XL",
     "drv.register.carClassHint":
-      "Mobil XL: kabin lebih lega, maks. 6 penumpang. Driver XL bisa mengambil order Mobil Hemat dan Mobil XL; Mobil Biasa hanya order Mobil Hemat.",
+      "Mobil XL maks. 6 penumpang; driver XL bisa mengambil order Mobil Hemat dan Mobil XL, Mobil Biasa hanya Mobil Hemat.",
     "drv.register.brand": "Merk & tipe kendaraan",
     "drv.register.brandPh": "cth. Honda Vario 160",
     "drv.register.plate": "Plat nomor",
@@ -928,7 +928,7 @@ export const driverDict = {
     "drv.landing.welcome.text": "Sign in to start receiving orders.",
     "drv.landing.welcome.registerNote":
       "Tap Register to start or continue signing up, and view your registration status.",
-    "drv.landing.welcome.rights": "© 2026 Tinulung.",
+    "drv.landing.welcome.rights": "© {year} Tinulung.",
     // Bonus-balance promo banner (driver balance concept, 11 Dec
     // 2026): cream-yellow card + small chip, NO description. Shown
     // only when GET /drivers/promo-status answers active.
@@ -1003,13 +1003,13 @@ export const driverDict = {
     "drv.register.standard": "Standard motorbike",
     "drv.register.comfort": "Big motorbike (Comfort)",
     "drv.register.comfortHint":
-      "Big motorbikes: NMAX, PCX, Aerox, ADV, Vario 160, and similar. Comfort drivers can take T-Bike Comfort orders.",
+      "Big motorbikes (NMAX, PCX, Aerox, ADV, Vario 160, and similar) can take T-Bike Comfort orders.",
     // Car class Standard/XL (11 Dec 2026): only when the vehicle is a car.
     "drv.register.carClass": "Car class",
     "drv.register.carStandard": "Standard car",
     "drv.register.carXl": "XL car",
     "drv.register.carClassHint":
-      "XL car: roomier cabin, up to 6 passengers. XL drivers can take both Mobil Hemat and Mobil XL orders; standard cars only take Mobil Hemat orders.",
+      "XL cars seat up to 6; XL drivers can take Mobil Hemat and Mobil XL orders, standard cars only Mobil Hemat.",
     "drv.register.brand": "Vehicle brand & model",
     "drv.register.brandPh": "e.g. Honda Vario 160",
     "drv.register.plate": "Plate number",

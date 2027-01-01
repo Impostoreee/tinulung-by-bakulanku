@@ -8,6 +8,17 @@ import { driverDict } from "../../lib/i18n/driver";
 import { DRIVER_REGISTRATION_VEHICLE_TYPES } from "../../lib/tinulung-driver-registration";
 import DriverPromoBanner from "../DriverPromoBanner";
 
+// Hint kategori kendaraan: blok penuh yang membungkus rapi di layar
+// sempit (1 Jan 2027: keterangan Comfort terlihat terpotong).
+const VEHICLE_HINT_STYLE = {
+  display: "block",
+  color: "#5b6b8c",
+  lineHeight: 1.5,
+  marginTop: "0.35rem",
+  overflowWrap: "break-word",
+  whiteSpace: "normal",
+};
+
 // Formulir pendaftaran driver. POST /api/tinulung/drivers.
 // Sukses → server langsung membuat sesi DRIVER (cookie httpOnly,
 // OTP pendaftaran sudah membuktikan nomor) + cache id di
@@ -394,7 +405,7 @@ export default function DriverDaftar() {
               <option value="standard">{td("drv.register.carStandard")}</option>
               <option value="xl">{td("drv.register.carXl")}</option>
             </select>
-            <small style={{ color: "#5b6b8c" }}>{td("drv.register.carClassHint")}</small>
+            <small style={VEHICLE_HINT_STYLE}>{td("drv.register.carClassHint")}</small>
           </div>
         )}
         {/* Kategori motor — dropdown (11 Des 2026, Andrea: "buat kategori
@@ -408,7 +419,7 @@ export default function DriverDaftar() {
               <option value="standard">{td("drv.register.standard")}</option>
               <option value="comfort">{td("drv.register.comfort")}</option>
             </select>
-            <small style={{ color: "#5b6b8c" }}>{td("drv.register.comfortHint")}</small>
+            <small style={VEHICLE_HINT_STYLE}>{td("drv.register.comfortHint")}</small>
           </div>
         )}
         <div className="field"><label>{td("drv.register.brand")}</label><input value={form.vehicle_brand} onChange={(e) => set("vehicle_brand", e.target.value)} placeholder={td("drv.register.brandPh")} /></div>
