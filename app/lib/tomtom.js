@@ -659,7 +659,7 @@ export async function locateMe() {
 // menampilkan pesan jujur dan TIDAK mengubah titik jemput lama.
 // Lokasi hanya dipakai untuk titik jemput order ini, tidak disimpan
 // atau dikirim ke tempat baru.
-export async function locatePrecise(fallbackLabel = "Lokasi saya", onFix = null) {
+export async function locatePrecise(fallbackLabel = "Lokasi saya", onFix = null, opts = null) {
   if (typeof navigator === "undefined" || !navigator.geolocation) {
     return { error: "unsupported" };
   }
@@ -673,6 +673,15 @@ export async function locatePrecise(fallbackLabel = "Lokasi saya", onFix = null)
   // bila belum ada fix sama sekali). onFix({lat,lon,accuracy})
   // dipanggil tiap fix terbaik membaik supaya UI bisa menggeser
   // titik jemput live selagi menajam, tanpa reverse geocode.
+  // Opsi targetAccuracyM (T-Bike/T-Car, Diioskyy 1 Jan 2027:
+  // maksimal 4 m supaya driver tidak salah alamat): jangan
+  // berhenti di 15/50 m, terus cari fix terbaik sampai <=target
+  // atau batas maxWaitMs sejak fix pertama (bawaan 30 detik).
+  // Bila target tidak tercapai, fix TERBAIK apa adanya yang
+  // dipakai — akurasi tidak pernah dipalsukan jadi target.
+  const targetM = Number(opts?.targetAccuracyM) > 0 ? Number(opts.targetAccuracyM) : null;
+  const maxWaitMs = Number(opts?.maxWaitMs) > 0 ? Number(opts.maxWaitMs) : (targetM ? 30000 : 20000);
+  const hardMs = targetM ? maxWaitMs + 5000 : 25000;
   const result = await new Promise((resolve) => {
     let best = null;
     let done = false;
@@ -688,7 +697,7 @@ export async function locatePrecise(fallbackLabel = "Lokasi saya", onFix = null)
     };
     const hardTimer = setTimeout(
       () => finish(best ? { pos: best } : { err: { code: 3 } }),
-      25000
+      hardMs
     );
     let softTimer = null;
     let midTimer = null;
@@ -714,16 +723,22 @@ export async function locatePrecise(fallbackLabel = "Lokasi saya", onFix = null)
           firstFixAt = Date.now();
           // Batas luar sejak fix pertama: 20 detik, cukup untuk
           // GPS menajam dari fix kasar ratusan meter.
-          softTimer = setTimeout(() => finish({ pos: best }), 20000);
-          // 8 detik sejak fix pertama: selesai hanya bila sudah
-          // cukup baik (<=50 m); masih kasar -> lanjut ke 20 detik.
-          midTimer = setTimeout(() => {
-            if (Number(best?.coords.accuracy) <= 50) finish({ pos: best });
-          }, 8000);
+          softTimer = setTimeout(() => finish({ pos: best }), maxWaitMs);
+          if (!targetM) {
+            // 8 detik sejak fix pertama: selesai hanya bila sudah
+            // cukup baik (<=50 m); masih kasar -> lanjut ke 20 detik.
+            midTimer = setTimeout(() => {
+              if (Number(best?.coords.accuracy) <= 50) finish({ pos: best });
+            }, 8000);
+          }
         }
         const bestAcc = Number(best.coords.accuracy);
         const sinceFirst = Date.now() - firstFixAt;
-        if (Number.isFinite(bestAcc) && bestAcc <= 15 && Date.now() - startedAt >= 1200) {
+        if (targetM) {
+          if (Number.isFinite(bestAcc) && bestAcc <= targetM && Date.now() - startedAt >= 1200) {
+            finish({ pos: best });
+          }
+        } else if (Number.isFinite(bestAcc) && bestAcc <= 15 && Date.now() - startedAt >= 1200) {
           finish({ pos: best });
         } else if (Number.isFinite(bestAcc) && bestAcc <= 50 && sinceFirst >= 8000) {
           // Sudah cukup baik dan jendela 8 detik lewat: selesai.
@@ -737,7 +752,7 @@ export async function locatePrecise(fallbackLabel = "Lokasi saya", onFix = null)
         // timeout/unavailable sesaat: tetap menunggu fix sampai
         // batas keras, GPS kadang pulih sendiri.
       },
-      { enableHighAccuracy: true, timeout: 25000, maximumAge: 0 }
+      { enableHighAccuracy: true, timeout: hardMs, maximumAge: 0 }
     );
   });
   if (!result.pos) {

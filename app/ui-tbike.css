@@ -1436,3 +1436,77 @@ html:has(.tbk-app), body:has(.tbk-app) {
 .tbk-accuracy-warn { color: var(--tbk-muted); font-weight: 600; }
 .tbk-setpickup-sheet .tbk-accuracy-chip { margin-top: 12px; }
 .tbk-main-card .tbk-accuracy-chip { margin: 10px 0 2px; }
+
+/* Animasi pin jemput (Diioskyy 1 Jan 2027, referensi aplikasi
+   lain versi monokrom): saat peta digeser pin terangkat, garis
+   titik-titik vertikal menghubungkan ujung pin ke titik persis,
+   titik tanah mengecil; berhenti = turun memantul lembut sekali.
+   Ujung pin tetap titik koordinat terkonfirmasi (33% layar). */
+.tbk-center-pin {
+  transform-origin: 50% 100%;
+  transition: transform .18s ease-out;
+  will-change: transform;
+}
+.tbk-center-pin--dragging {
+  transform: translate(-50%, calc(-100% - 16px)) scale(1.07);
+}
+.tbk-center-pin--settling {
+  animation: tbk-pin-settle .46s ease-out;
+}
+@keyframes tbk-pin-settle {
+  0% { transform: translate(-50%, calc(-100% - 16px)) scale(1.07); }
+  55% { transform: translate(-50%, calc(-100% + 2px)) scale(.99); }
+  78% { transform: translate(-50%, calc(-100% - 3px)) scale(1.01); }
+  100% { transform: translate(-50%, -100%) scale(1); }
+}
+.tbk-center-pin-guide {
+  position: absolute; left: 50%; top: 100%;
+  width: 0; height: 0; margin-left: -1px;
+  border-left: 2px dotted var(--tbk-cta);
+  opacity: 0;
+  transition: height .18s ease-out, opacity .18s ease-out;
+}
+.tbk-center-pin--dragging .tbk-center-pin-guide,
+.tbk-center-pin--settling .tbk-center-pin-guide {
+  height: 16px; opacity: .85;
+}
+.tbk-center-pin-ground {
+  position: absolute; left: 50%; top: calc(100% + 14px);
+  width: 14px; height: 5px; border-radius: 50%;
+  background: rgba(17, 17, 17, .35);
+  transform: translate(-50%, -50%) scale(1);
+  opacity: 0;
+  transition: transform .18s ease-out, opacity .18s ease-out;
+}
+.tbk-dark .tbk-center-pin-ground { background: rgba(255, 255, 255, .4); }
+.tbk-center-pin--dragging .tbk-center-pin-ground {
+  opacity: 1; transform: translate(-50%, -50%) scale(.55);
+}
+.tbk-center-pin--settling .tbk-center-pin-ground { opacity: .7; }
+.tbk-center-pin-label {
+  position: absolute; left: 50%; top: calc(100% + 22px);
+  transform: translateX(-50%);
+  background: var(--tbk-card); color: var(--tbk-ink);
+  border: 1px solid var(--tbk-line); border-radius: 999px;
+  padding: 3px 10px; font-size: 12px; font-weight: 700;
+  white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, .14);
+}
+.tbk-center-pin--dragging .tbk-center-pin-label { opacity: .92; }
+.tbk-setpickup-target { position: absolute; right: 16px; top: -58px; z-index: 6; }
+/* Denyut titik posisi di layar jemput: kecil monokrom, bukan
+   radar 220px layar mencari driver. */
+.tbk-setpickup .tt-pulse-marker span {
+  width: 76px; height: 76px;
+  background: rgba(17, 17, 17, .20);
+}
+.tbk-dark .tbk-setpickup .tt-pulse-marker span {
+  background: rgba(255, 255, 255, .22);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tbk-center-pin,
+  .tbk-center-pin-guide,
+  .tbk-center-pin-ground { transition: none; }
+  .tbk-center-pin--dragging { transform: translate(-50%, -100%); }
+  .tbk-center-pin--settling { animation: none; }
+  .tbk-setpickup .tt-pulse-marker span { animation: none; opacity: .16; }
+}

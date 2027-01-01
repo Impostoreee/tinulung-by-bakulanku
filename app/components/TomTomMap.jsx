@@ -165,7 +165,7 @@ function accuracyCircleCoords(lat, lon, radiusM) {
 // gerakan programatik (flyTo GPS, resize, padding) tidak punya
 // originalEvent, gerakan seret pengguna punya — pemanggil hanya
 // menandai titik manual untuk seretan pengguna sungguhan.
-export default function TomTomMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick, fitPadding = 40, onlineDrivers = [], accuracyCircle = null, focusPoint = null, preserveCamera = false, cameraKey = null, oneFingerPan = false, hideControls = false, onMoveEnd = null, onUserMoveStart = null, centerPinRatio = null, refitNonce = null, centerOnce = false, initialCenter = null, initialZoom = null, pinStyle = null, selfLocation = null, pulsePoint = null, mono = null }) {
+export default function TomTomMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick, fitPadding = 40, onlineDrivers = [], accuracyCircle = null, focusPoint = null, preserveCamera = false, cameraKey = null, oneFingerPan = false, hideControls = false, onMoveEnd = null, onUserMoveStart = null, centerPinRatio = null, refitNonce = null, centerOnce = false, initialCenter = null, initialZoom = null, pinStyle = null, selfLocation = null, selfCompact = false, pulsePoint = null, mono = null }) {
   const { t, lang } = useLanguage();
   const elRef = useRef(null);
   const mapRef = useRef(null);
@@ -466,17 +466,20 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
       } else {
         map.addSource("tt-self", { type: "geojson", data });
       }
+      // selfCompact (layar Set lokasi jemput): titik posisi kecil
+      // supaya tidak menutupi ujung pin; layar lain ukuran lama.
+      const selfR = selfCompact ? { halo: 17, white: 10, core: 7, stroke: 3 } : { halo: 30, white: 18, core: 14, stroke: 5 };
       if (!map.getLayer("tt-self-halo")) {
-        map.addLayer({ id: "tt-self-halo", type: "circle", source: "tt-self", paint: { "circle-radius": 30, "circle-color": pal.self, "circle-opacity": 0.28 } });
-        map.addLayer({ id: "tt-self-white", type: "circle", source: "tt-self", paint: { "circle-radius": 18, "circle-color": pal.ring, "circle-opacity": 1 } });
-        map.addLayer({ id: "tt-self-core", type: "circle", source: "tt-self", paint: { "circle-radius": 14, "circle-color": pal.self, "circle-opacity": 1, "circle-stroke-color": pal.ring, "circle-stroke-width": 5 } });
+        map.addLayer({ id: "tt-self-halo", type: "circle", source: "tt-self", paint: { "circle-radius": selfR.halo, "circle-color": pal.self, "circle-opacity": 0.28 } });
+        map.addLayer({ id: "tt-self-white", type: "circle", source: "tt-self", paint: { "circle-radius": selfR.white, "circle-color": pal.ring, "circle-opacity": 1 } });
+        map.addLayer({ id: "tt-self-core", type: "circle", source: "tt-self", paint: { "circle-radius": selfR.core, "circle-color": pal.self, "circle-opacity": 1, "circle-stroke-color": pal.ring, "circle-stroke-width": selfR.stroke } });
       } else {
         // Layer dari versi sebelumnya dalam sesi yang sama: paksa
         // ukuran baru, jangan tertahan radius lama.
-        map.setPaintProperty("tt-self-halo", "circle-radius", 30);
-        map.setPaintProperty("tt-self-white", "circle-radius", 18);
-        map.setPaintProperty("tt-self-core", "circle-radius", 14);
-        map.setPaintProperty("tt-self-core", "circle-stroke-width", 5);
+        map.setPaintProperty("tt-self-halo", "circle-radius", selfR.halo);
+        map.setPaintProperty("tt-self-white", "circle-radius", selfR.white);
+        map.setPaintProperty("tt-self-core", "circle-radius", selfR.core);
+        map.setPaintProperty("tt-self-core", "circle-stroke-width", selfR.stroke);
         map.setPaintProperty("tt-self-halo", "circle-color", pal.self);
         map.setPaintProperty("tt-self-white", "circle-color", pal.ring);
         map.setPaintProperty("tt-self-core", "circle-color", pal.self);
@@ -489,6 +492,12 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
       });
     } catch { /* style belum siap: efek berikutnya memasang lagi */ }
     if (!valid) {
+      if (selfMarkerRef.current) { selfMarkerRef.current.remove(); selfMarkerRef.current = null; }
+      return;
+    }
+    if (selfCompact) {
+      // Titik ringkas cukup layer GeoJSON; marker DOM 60px akan
+      // menutupi ujung pin jemput.
       if (selfMarkerRef.current) { selfMarkerRef.current.remove(); selfMarkerRef.current = null; }
       return;
     }
@@ -511,7 +520,7 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
       map.setCenter([Number(selfLocation.lon), Number(selfLocation.lat)]);
       if (map.getZoom() < 15.5) map.setZoom(15.5);
     }
-  }, [selfLocation, mapReady, centerOnce, monoOn, dark]);
+  }, [selfLocation, selfCompact, mapReady, centerOnce, monoOn, dark]);
 
   // Denyut radar mencari driver (video 20:22 WIB): marker MapLibre
   // di KOORDINAT jemput, bukan lapisan tetap di tengah layar —
@@ -575,8 +584,11 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
           },
         },
       });
-      map.addLayer({ id: "tt-accuracy-fill", type: "fill", source: "tt-accuracy", paint: { "fill-color": pal.accuracyFill, "fill-opacity": 0.15 } });
-      map.addLayer({ id: "tt-accuracy-line", type: "line", source: "tt-accuracy", paint: { "line-color": pal.accuracyLine, "line-width": 1.5, "line-opacity": 0.55 } });
+      // Layar Set lokasi jemput (centerPinRatio): lingkaran akurasi
+      // radius asli dibuat lebih terbaca; layar lain tetap lama.
+      const accEmphasis = centerPinRatio != null;
+      map.addLayer({ id: "tt-accuracy-fill", type: "fill", source: "tt-accuracy", paint: { "fill-color": pal.accuracyFill, "fill-opacity": accEmphasis ? 0.18 : 0.15 } });
+      map.addLayer({ id: "tt-accuracy-line", type: "line", source: "tt-accuracy", paint: { "line-color": pal.accuracyLine, "line-width": accEmphasis ? 2 : 1.5, "line-opacity": accEmphasis ? 0.7 : 0.55 } });
     }
     const bounds = [];
     if (pickup) {
