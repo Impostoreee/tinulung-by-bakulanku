@@ -88,6 +88,8 @@ export const driverDict = {
     "drv.register.engkel": "Engkel (CDE)",
     "drv.register.cdd": "CDD",
     "drv.register.fuso": "Fuso",
+    "drv.register.largeVehicleClosed":
+      "Pendaftaran kendaraan besar T-Delivere (Pickup, Van, Box, Engkel, CDD, Fuso) belum dibuka.",
     "drv.register.motorCategory": "Kategori motor",
     "drv.register.standard": "Motor standar",
     "drv.register.comfort": "Motor besar (Comfort)",
@@ -995,6 +997,8 @@ export const driverDict = {
     "drv.register.engkel": "Engkel (CDE)",
     "drv.register.cdd": "CDD",
     "drv.register.fuso": "Fuso",
+    "drv.register.largeVehicleClosed":
+      "Registration for large T-Delivere vehicles (Pickup, Van, Box, Engkel, CDD, Fuso) is not open yet.",
     "drv.register.motorCategory": "Motorbike category",
     "drv.register.standard": "Standard motorbike",
     "drv.register.comfort": "Big motorbike (Comfort)",

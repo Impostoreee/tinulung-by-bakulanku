@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { apiFetch, setDriverSession } from "../../lib/tinulung-api";
 import { useLanguage } from "../../components/LanguageProvider";
 import { driverDict } from "../../lib/i18n/driver";
+import { DRIVER_REGISTRATION_VEHICLE_TYPES } from "../../lib/tinulung-driver-registration";
 import DriverPromoBanner from "../DriverPromoBanner";
 
 // Formulir pendaftaran driver. POST /api/tinulung/drivers.
@@ -249,9 +250,9 @@ export default function DriverDaftar() {
         phone,
         email: form.email.trim() || null,
         vehicle_type: form.vehicle_type,
-        // Kategori dipakai ulang per jenis: MOTOR → standard/comfort,
-        // MOBIL → standard (Biasa)/xl (XL); lainnya selalu standard.
-        vehicle_category: form.vehicle_type === "MOTOR" || form.vehicle_type === "MOBIL" ? form.vehicle_category : "standard",
+        // Kategori per jenis: MOTOR → standard/comfort,
+        // MOBIL → standard (Biasa)/xl (XL).
+        vehicle_category: form.vehicle_category,
         vehicle_brand: form.vehicle_brand.trim(),
         vehicle_plate: form.plate.trim().toUpperCase(),
         password: form.password,
@@ -366,17 +367,21 @@ export default function DriverDaftar() {
         <div className="field"><label>{td("drv.register.email")}</label><input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} placeholder="nama@email.com" /></div>
         <div className="field"><label>{td("drv.register.password")}</label><input type="password" value={form.password} onChange={(e) => set("password", e.target.value)} autoComplete="new-password" /><small style={{ color: "#5b6b8c" }}>{td("drv.register.passwordHint")}</small></div>
         <div className="field"><label>{td("drv.register.passwordConfirm")}</label><input type="password" value={form.passwordConfirm} onChange={(e) => set("passwordConfirm", e.target.value)} autoComplete="new-password" /></div>
-        {/* Jenis kendaraan — dropdown (11 Des 2026, Andrea: "biar rapi"),
-            menggantikan chip-chip Motor/Mobil/Pickup/Van/Box/Engkel/CDD/Fuso. */}
+        {/* Jenis kendaraan — dropdown (11 Des 2026, Andrea: "biar rapi").
+            Sejak 1 Jan 2027 hanya Motor/Mobil: pendaftaran kendaraan
+            besar T-Delivere belum dibuka (fokus T-Bike/T-Car), server
+            juga menolak jenis besar. Daftarnya dari konstanta bersama
+            tinulung-driver-registration.js supaya UI dan server sama. */}
         <div className="field">
           <label>{td("drv.register.vehicleType")}</label>
           <select value={form.vehicle_type} onChange={(e) => setVehicleType(e.target.value)}>
-            {["MOTOR", "MOBIL", "PICKUP", "VAN", "BOX", "ENGKEL", "CDD", "FUSO"].map((t) => (
+            {DRIVER_REGISTRATION_VEHICLE_TYPES.map((t) => (
               <option key={t} value={t}>
-                {td(`drv.register.${{ MOTOR: "motor", MOBIL: "car", PICKUP: "pickup", VAN: "van", BOX: "box", ENGKEL: "engkel", CDD: "cdd", FUSO: "fuso" }[t]}`)}
+                {td(`drv.register.${{ MOTOR: "motor", MOBIL: "car" }[t]}`)}
               </option>
             ))}
           </select>
+          <small style={{ color: "#5b6b8c" }}>{td("drv.register.largeVehicleClosed")}</small>
         </div>
         {/* Kelas mobil Biasa/XL — hanya bila kendaraan Mobil (11 Des 2026,
             Andrea). Mobil XL (maks. 6 penumpang) bisa mengambil order

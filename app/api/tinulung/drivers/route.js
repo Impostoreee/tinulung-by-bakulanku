@@ -31,10 +31,15 @@ import {
   requestMeta,
 } from "../../../lib/tinulung-auth.js";
 import { consumeRegistrationProof, isRegistrationProofToken } from "../../../lib/tinulung-otp.js";
+import { driverRegistrationVehicleError } from "../../../lib/tinulung-driver-registration.js";
 import { query, withTransaction } from "../../../lib/tinulung-db.js";
 import { assertDeviceNotBlocked, recordDeviceSignal, normalizeDeviceSignals } from "../../../lib/tinulung-fake-order.js";
 
-const VEHICLE_TYPES = ["MOTOR", "MOBIL", "PICKUP", "VAN", "BOX", "ENGKEL", "CDD", "FUSO"];
+// Jenis kendaraan pendaftaran baru hanya MOTOR/MOBIL sejak 1 Jan 2027:
+// kendaraan besar T-Delivere (PICKUP/VAN/BOX/ENGKEL/CDD/FUSO) ditutup
+// sementara, ditegakkan di server lewat konstanta bersama
+// tinulung-driver-registration.js (halaman Daftar membaca yang sama).
+// Driver kendaraan besar yang sudah terdaftar tidak disentuh.
 // Kategori kendaraan: 'standard' (semua kendaraan), 'comfort' (motor
 // besar: NMAX, PCX, Aerox, ADV, Vario 160, dsb. — hanya MOTOR),
 // 'xl' (Mobil XL, maks. 6 penumpang — hanya MOBIL, 11 Des 2026).
@@ -59,7 +64,11 @@ export async function POST(request) {
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return fail(serverErr(lang, "srv.driver.email_invalid"), 400, "INVALID_EMAIL");
   }
-  if (!VEHICLE_TYPES.includes(vehicleType)) {
+  const vehicleError = driverRegistrationVehicleError(vehicleType);
+  if (vehicleError === "closed") {
+    return fail(serverErr(lang, "srv.driver.vehicle_type_closed"), 400, "VEHICLE_TYPE_CLOSED");
+  }
+  if (vehicleError) {
     return fail(serverErr(lang, "srv.driver.vehicle_type"), 400, "INVALID_VEHICLE");
   }
   if (!VEHICLE_CATEGORIES.includes(vehicleCategory)) {

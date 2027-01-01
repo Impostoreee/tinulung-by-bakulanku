@@ -289,7 +289,9 @@ export const serverErrorDict = {
     "srv.driver.phone_invalid":
       "phone wajib nomor HP Indonesia valid (cth. 812xxxx / +62812xxxx).",
     "srv.driver.email_invalid": "email tidak valid.",
-    "srv.driver.vehicle_type": "vehicle_type harus MOTOR, MOBIL, PICKUP, VAN, BOX, ENGKEL, CDD, atau FUSO.",
+    "srv.driver.vehicle_type": "vehicle_type harus MOTOR atau MOBIL.",
+    "srv.driver.vehicle_type_closed":
+      "Pendaftaran kendaraan besar T-Delivere (Pickup, Van, Box, Engkel, CDD, Fuso) belum dibuka. Saat ini pendaftaran hanya untuk Motor dan Mobil.",
     "srv.driver.vehicle_category":
       "vehicle_category harus standard, comfort, atau xl.",
     "srv.driver.comfort_motor_only":
@@ -1122,7 +1124,9 @@ export const serverErrorDict = {
     "srv.driver.phone_invalid":
       "phone must be a valid Indonesian phone number (e.g. 812xxxx / +62812xxxx).",
     "srv.driver.email_invalid": "email is not valid.",
-    "srv.driver.vehicle_type": "vehicle_type must be MOTOR, MOBIL, PICKUP, VAN, BOX, ENGKEL, CDD, or FUSO.",
+    "srv.driver.vehicle_type": "vehicle_type must be MOTOR or MOBIL.",
+    "srv.driver.vehicle_type_closed":
+      "Registration for large T-Delivere vehicles (Pickup, Van, Box, Engkel, CDD, Fuso) is not open yet. Registration is currently only for motorbikes and cars.",
     "srv.driver.vehicle_category":
       "vehicle_category must be standard, comfort, or xl.",
     "srv.driver.comfort_motor_only":
