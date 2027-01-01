@@ -1,12 +1,19 @@
-// Anti fake-order Tinulung (keputusan Andrea 11 Des 2026 23:56 WIB).
-// Tinulung TIDAK menanggung order palsu. Driver melaporkan fake
-// order -> akun pelanggan pelaku diblokir OTOMATIS (tanpa menunggu
-// admin): login semua jalur ditolak, sesi aktif dicabut, order baru
-// ditolak, dan device_id + fingerprint + IP masuk daftar blokir
-// supaya tidak bisa daftar ulang dari perangkat yang sama.
+// Anti fake-order Tinulung HYBRID (keputusan Diioskyy 1 Jan 2027
+// 22.00 WIB, menggantikan blokir langsung 11 Des 2026).
+// Laporan pertama: trip diakhiri, akun customer dibatasi sementara
+// membuat order baru (maks 7 hari, terangkat otomatis sesudahnya)
+// dan laporan masuk antrean review admin; login tetap boleh.
+// Laporan kedua dari driver BERBEDA (laporan sebelumnya tidak
+// ditolak admin) atau konfirmasi admin: blokir permanen otomatis —
+// login ditolak, sesi dicabut, device_id + fingerprint masuk daftar
+// blokir supaya tidak bisa daftar ulang dari perangkat yang sama.
+// Laporan berulang dari driver yang sama tidak sendirian memicu
+// blokir permanen; masuk review/eskalasi admin.
 // IP cocok SAJA tidak menolak pendaftaran/login (IP bersama/NAT
 // operator seluler Indonesia bisa memblokir orang tak bersalah) —
 // IP hanya dicatat/ditandai untuk admin.
+// Bila migrasi 054 belum jalan, jalur lama (blokir langsung) tetap
+// dipakai supaya deployment tidak rusak urutan.
 import { query, withTransaction } from "./tinulung-db.js";
 import { clientIp } from "./tinulung-auth-rate-limit.js";
 import { cancelOrderInTx } from "./tinulung-helpers.js";
@@ -17,6 +24,34 @@ export const FAKE_ORDER_REASONS = [
   "REFUSED_PAY",
   "OTHER",
 ];
+
+export const FAKE_ORDER_RESTRICTION_DAYS = 7;
+
+// Keputusan murni hybrid dari laporan-laporan SEBELUMNYA terhadap
+// customer yang sama. Laporan DISMISSED tidak dihitung. Ada laporan
+// terhitung dari driver berbeda -> BLOCK (permanen). Hanya dari
+// driver yang sama -> ESCALATE (review admin, batasan diperbarui).
+// Belum ada laporan terhitung -> REVIEW (batasan sementara).
+export function decideFakeOrderAction(priorReports = [], driverId) {
+  const counted = (priorReports || []).filter(
+    (r) => r && String(r.review_status ?? "PENDING").toUpperCase() !== "DISMISSED",
+  );
+  if (counted.some((r) => String(r.driver_id) !== String(driverId))) return "BLOCK";
+  if (counted.length > 0) return "ESCALATE";
+  return "REVIEW";
+}
+
+export function restrictionUntilFrom(now = new Date()) {
+  return new Date(now.getTime() + FAKE_ORDER_RESTRICTION_DAYS * 24 * 60 * 60 * 1000);
+}
+
+// Batasan sementara aktif hanya sampai waktunya; lewat 7 hari
+// terangkat otomatis tanpa perlu admin/cron.
+export function isOrderRestricted(restrictedUntil, now = new Date()) {
+  if (!restrictedUntil) return false;
+  const until = restrictedUntil instanceof Date ? restrictedUntil : new Date(restrictedUntil);
+  return Number.isFinite(until.getTime()) && until.getTime() > now.getTime();
+}
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FINGERPRINT_RE = /^[0-9a-f]{16,64}$/i;
@@ -54,6 +89,99 @@ function runner(client) {
 
 function isMissingTable(err) {
   return err && (err.code === "42P01" || err.code === "42703");
+}
+
+// Migrasi 054 sudah jalan? Probe dalam savepoint supaya transaksi
+// tidak rusak bila kolom hybrid belum ada (jalur lama tetap aman).
+async function hasHybridColumns(q) {
+  await q("SAVEPOINT fake_order_hybrid_probe");
+  try {
+    await q(
+      `SELECT review_status FROM tinulung_fake_order_reports LIMIT 0`,
+    );
+    await q(
+      `SELECT order_restricted_until FROM tinulung_users LIMIT 0`,
+    );
+    await q("RELEASE SAVEPOINT fake_order_hybrid_probe");
+    return true;
+  } catch (err) {
+    if (!isMissingTable(err)) throw err;
+    await q("ROLLBACK TO SAVEPOINT fake_order_hybrid_probe");
+    await q("RELEASE SAVEPOINT fake_order_hybrid_probe");
+    return false;
+  }
+}
+
+// Blokir permanen akun + cabut sesi + daftar blokir perangkat
+// (perilaku lama, kini hanya untuk laporan kedua driver berbeda
+// atau konfirmasi admin).
+async function blockCustomerPermanently(q, { customerId, orderId, reportId, reason, hybrid }) {
+  await q(
+    hybrid
+      ? `UPDATE tinulung_users
+            SET blocked_at = COALESCE(blocked_at, now()), blocked_reason = $2,
+                order_restricted_until = NULL, order_restriction_reason = NULL
+          WHERE id = $1`
+      : `UPDATE tinulung_users SET blocked_at = COALESCE(blocked_at, now()), blocked_reason = $2 WHERE id = $1`,
+    [customerId, `Fake order ${reason}`],
+  );
+  await q(
+    `UPDATE tinulung_sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`,
+    [customerId],
+  );
+  const { rows: signals } = await q(
+    `SELECT device_id, fingerprint, ip_address FROM tinulung_device_signals
+      WHERE order_id = $1 OR user_id = $2
+      ORDER BY created_at DESC LIMIT 20`,
+    [orderId, customerId],
+  );
+  const deviceIds = [...new Set(signals.map((s) => s.device_id).filter(Boolean))];
+  const fingerprints = [...new Set(signals.map((s) => s.fingerprint).filter(Boolean))];
+  const ips = [...new Set(signals.map((s) => s.ip_address).filter(Boolean))];
+  const combos = [];
+  if (deviceIds.length === 0 && fingerprints.length === 0 && ips.length === 0) {
+    combos.push([null, null, null]);
+  } else {
+    for (const d of deviceIds.length ? deviceIds : [null]) {
+      for (const f of fingerprints.length ? fingerprints : [null]) {
+        combos.push([d, f, ips[0] ?? null]);
+      }
+    }
+    for (const ip of ips.slice(1)) combos.push([null, null, ip]);
+  }
+  for (const [d, f, ip] of combos) {
+    await q(
+      `INSERT INTO tinulung_blocklist (user_id, report_id, device_id, fingerprint, ip_address)
+       VALUES ($1,$2,$3,$4,$5)`,
+      [customerId, reportId, d, f, ip],
+    );
+  }
+}
+
+// Penegakan server batasan sementara: dipanggil sebelum order baru
+// dibuat. Login tidak dibatasi. Migrasi 054 belum jalan -> lolos
+// (akun terblokir permanen tetap ditolak jalur auth existing).
+export async function assertOrderNotRestricted(customerId, client = null) {
+  const q = runner(client);
+  let rows;
+  try {
+    ({ rows } = await q(
+      `SELECT order_restricted_until FROM tinulung_users WHERE id = $1 LIMIT 1`,
+      [customerId],
+    ));
+  } catch (err) {
+    if (isMissingTable(err)) return null;
+    throw err;
+  }
+  const until = rows[0]?.order_restricted_until ?? null;
+  if (isOrderRestricted(until)) {
+    const err = new Error("Akun sementara dibatasi membuat pesanan.");
+    err.code = "ORDER_RESTRICTED";
+    err.status = 403;
+    err.restrictedUntil = until;
+    throw err;
+  }
+  return null;
 }
 
 // Cek daftar blokir untuk sinyal perangkat. Tabel belum ada
@@ -110,23 +238,18 @@ export async function recordDeviceSignal({ userId = null, orderId = null, device
   }
 }
 
-// Laporan fake order oleh driver + blokir otomatis + MENGAKHIRI trip
-// dalam satu transaksi (klaster C poin 11-server, 12 Des 2026):
-// order aktif (ASSIGNED/ARRIVED/IN_TRIP — fake-order adalah satu-
-// satunya jalur yang boleh membatalkan dari IN_TRIP) diakhiri sebagai
-// CANCELLED dengan cancel_reason 'FAKE_ORDER' lewat pola batal
-// existing (cancelOrderInTx): refund penuh Saldo pelanggan bila sudah
-// bayar di awal, voucher/kuota promo kembali, dan TIDAK ADA potongan
-// saldo driver untuk order itu (potongan hanya dicatat saat COMPLETED,
-// yang tidak pernah terjadi). Talangan Tunai T-Food dicatat apa adanya
-// — tidak ada kredit kompensasi ke driver/merchant. Driver bebas:
-// tidak lagi terkunci trip, bisa offline / menerima order lagi.
-// Order yang sudah CANCELLED sebelum laporan: tidak diapa-apakan lagi.
-// Order COMPLETED: laporan + blokir tetap dicatat, order tidak diubah.
-// Idempoten per order+driver: laporan kedua mengembalikan laporan
-// yang sama tanpa memblokir ulang — TAPI pengakhiran order tetap
-// dicoba (laporan pertama bisa saja masuk sebelum perbaikan ini).
-// client opsional untuk uji (fake client dengan penanda SQL).
+// Laporan fake order oleh driver + keputusan hybrid + MENGAKHIRI
+// trip dalam satu transaksi. Order aktif (ASSIGNED/ARRIVED/IN_TRIP —
+// fake-order adalah satu-satunya jalur yang boleh membatalkan dari
+// IN_TRIP) diakhiri sebagai CANCELLED cancel_reason 'FAKE_ORDER'
+// lewat pola batal existing (cancelOrderInTx): refund penuh Saldo
+// pelanggan bila sudah bayar di awal, voucher/kuota promo kembali,
+// dan TIDAK ADA potongan saldo driver untuk order itu. Driver bebas
+// menerima order lagi. Order yang sudah CANCELLED: tidak diubah.
+// Order COMPLETED: laporan tetap dicatat, order tidak diubah.
+// Idempoten per order+driver: laporan ulang mengembalikan laporan
+// yang sama tanpa tindakan ulang — TAPI pengakhiran order tetap
+// dicoba. client opsional untuk uji (fake client penanda SQL).
 export async function reportFakeOrder({ orderId, driverId, reason, note = null }, client = null) {
   if (!FAKE_ORDER_REASONS.includes(reason)) {
     const err = new Error("Alasan laporan tidak valid.");
@@ -147,12 +270,40 @@ export async function reportFakeOrder({ orderId, driverId, reason, note = null }
       err.code = "ORDER_NOT_FOUND";
       throw err;
     }
+    const hybrid = await hasHybridColumns(q);
+    // Lock baris customer: dua laporan bersamaan dari driver berbeda
+    // tidak boleh sama-sama terbaca sebagai "laporan pertama".
+    await q(`SELECT id FROM tinulung_users WHERE id = $1 FOR UPDATE`, [order.customer_id]);
+    let priorReports = [];
+    if (hybrid) {
+      const { rows } = await q(
+        `SELECT driver_id, review_status FROM tinulung_fake_order_reports
+          WHERE customer_id = $1 AND NOT (order_id = $2 AND driver_id = $3)`,
+        [order.customer_id, orderId, driverId],
+      );
+      priorReports = rows;
+    }
+    const action = hybrid ? decideFakeOrderAction(priorReports, driverId) : "BLOCK";
+    const restrictedUntil = action === "BLOCK" ? null : restrictionUntilFrom();
     const { rows: inserted } = await q(
-      `INSERT INTO tinulung_fake_order_reports (order_id, driver_id, customer_id, reason, note)
-       VALUES ($1,$2,$3,$4,$5)
-       ON CONFLICT (order_id, driver_id) DO NOTHING
-       RETURNING *`,
-      [orderId, driverId, order.customer_id, reason, note],
+      hybrid
+        ? `INSERT INTO tinulung_fake_order_reports
+             (order_id, driver_id, customer_id, reason, note, review_status, restriction_until,
+              reviewed_at, reviewed_by)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+           ON CONFLICT (order_id, driver_id) DO NOTHING
+           RETURNING *`
+        : `INSERT INTO tinulung_fake_order_reports (order_id, driver_id, customer_id, reason, note)
+           VALUES ($1,$2,$3,$4,$5)
+           ON CONFLICT (order_id, driver_id) DO NOTHING
+           RETURNING *`,
+      hybrid
+        ? [orderId, driverId, order.customer_id, reason, note,
+           action === "BLOCK" ? "CONFIRMED" : "PENDING",
+           restrictedUntil ? restrictedUntil.toISOString() : null,
+           action === "BLOCK" ? new Date().toISOString() : null,
+           action === "BLOCK" ? "system:second-report" : null]
+        : [orderId, driverId, order.customer_id, reason, note],
     );
     const alreadyReported = inserted.length === 0;
     let report = inserted[0] ?? null;
@@ -164,41 +315,19 @@ export async function reportFakeOrder({ orderId, driverId, reason, note = null }
       report = existing[0];
     }
     if (!alreadyReported) {
-      // Blokir akun pelaku + cabut semua sesi aktifnya.
-      await q(
-        `UPDATE tinulung_users SET blocked_at = COALESCE(blocked_at, now()), blocked_reason = $2 WHERE id = $1`,
-        [order.customer_id, `Fake order ${reason}`],
-      );
-      await q(
-        `UPDATE tinulung_sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`,
-        [order.customer_id],
-      );
-      // Sinyal perangkat pelaku: dari order ini + sinyal akun terakhir.
-      const { rows: signals } = await q(
-        `SELECT device_id, fingerprint, ip_address FROM tinulung_device_signals
-          WHERE order_id = $1 OR user_id = $2
-          ORDER BY created_at DESC LIMIT 20`,
-        [orderId, order.customer_id],
-      );
-      const deviceIds = [...new Set(signals.map((s) => s.device_id).filter(Boolean))];
-      const fingerprints = [...new Set(signals.map((s) => s.fingerprint).filter(Boolean))];
-      const ips = [...new Set(signals.map((s) => s.ip_address).filter(Boolean))];
-      const combos = [];
-      if (deviceIds.length === 0 && fingerprints.length === 0 && ips.length === 0) {
-        combos.push([null, null, null]);
+      if (action === "BLOCK") {
+        await blockCustomerPermanently(q, {
+          customerId: order.customer_id, orderId, reportId: report.id, reason, hybrid,
+        });
       } else {
-        for (const d of deviceIds.length ? deviceIds : [null]) {
-          for (const f of fingerprints.length ? fingerprints : [null]) {
-            combos.push([d, f, ips[0] ?? null]);
-          }
-        }
-        for (const ip of ips.slice(1)) combos.push([null, null, ip]);
-      }
-      for (const [d, f, ip] of combos) {
+        // REVIEW/ESCALATE: batasi sementara membuat order baru,
+        // login tetap boleh, sesi tidak dicabut, perangkat tidak
+        // masuk daftar blokir. Kedaluwarsa otomatis sesudah 7 hari.
         await q(
-          `INSERT INTO tinulung_blocklist (user_id, report_id, device_id, fingerprint, ip_address)
-           VALUES ($1,$2,$3,$4,$5)`,
-          [order.customer_id, report.id, d, f, ip],
+          `UPDATE tinulung_users
+              SET order_restricted_until = $2, order_restriction_reason = $3
+            WHERE id = $1`,
+          [order.customer_id, restrictedUntil.toISOString(), `Fake order ${reason} (review)`],
         );
       }
     }
@@ -248,7 +377,83 @@ export async function reportFakeOrder({ orderId, driverId, reason, note = null }
         orderEnded = false;
       }
     }
-    return { report, alreadyReported, orderEnded, orderStatus, refunded };
+    return {
+      report, alreadyReported, orderEnded, orderStatus, refunded,
+      action: alreadyReported ? null : action,
+      restrictedUntil: alreadyReported ? null : restrictedUntil,
+    };
+  };
+  return client ? run(client) : withTransaction(run);
+}
+
+// Review admin atas laporan PENDING — wajib alasan tercatat.
+// CONFIRM: blokir permanen akun + perangkat. DISMISS: batasan
+// sementara terangkat (bila tidak ada laporan PENDING lain) dan
+// laporan ini tidak dihitung untuk kejadian berikutnya.
+export async function reviewFakeOrderReport(
+  { reportId, adminLabel, reason, decision }, client = null,
+) {
+  const clean = String(reason ?? "").trim();
+  if (clean.length < 3) {
+    const err = new Error("Alasan review wajib diisi.");
+    err.code = "INVALID_REASON";
+    throw err;
+  }
+  const normalized = String(decision ?? "").trim().toUpperCase();
+  if (!["CONFIRM", "DISMISS"].includes(normalized)) {
+    const err = new Error("Keputusan review tidak valid.");
+    err.code = "INVALID_DECISION";
+    throw err;
+  }
+  const run = async (c) => {
+    const q = runner(c);
+    if (!(await hasHybridColumns(q))) {
+      const err = new Error("Fitur review belum tersedia.");
+      err.code = "FAKE_ORDER_UNAVAILABLE";
+      throw err;
+    }
+    const { rows } = await q(
+      `SELECT * FROM tinulung_fake_order_reports WHERE id = $1 FOR UPDATE`,
+      [reportId],
+    );
+    const report = rows[0];
+    if (!report) {
+      const err = new Error("Laporan tidak ditemukan.");
+      err.code = "REPORT_NOT_FOUND";
+      throw err;
+    }
+    if (String(report.review_status).toUpperCase() !== "PENDING") {
+      return { report, alreadyReviewed: true };
+    }
+    await q(`SELECT id FROM tinulung_users WHERE id = $1 FOR UPDATE`, [report.customer_id]);
+    const { rows: updated } = await q(
+      `UPDATE tinulung_fake_order_reports
+          SET review_status = $2, reviewed_at = now(), reviewed_by = $3, review_reason = $4
+        WHERE id = $1
+        RETURNING *`,
+      [reportId, normalized === "CONFIRM" ? "CONFIRMED" : "DISMISSED", adminLabel, clean],
+    );
+    if (normalized === "CONFIRM") {
+      await blockCustomerPermanently(q, {
+        customerId: report.customer_id, orderId: report.order_id,
+        reportId: report.id, reason: report.reason, hybrid: true,
+      });
+    } else {
+      const { rows: pending } = await q(
+        `SELECT id FROM tinulung_fake_order_reports
+          WHERE customer_id = $1 AND review_status = 'PENDING' LIMIT 1`,
+        [report.customer_id],
+      );
+      if (pending.length === 0) {
+        await q(
+          `UPDATE tinulung_users
+              SET order_restricted_until = NULL, order_restriction_reason = NULL
+            WHERE id = $1 AND blocked_at IS NULL`,
+          [report.customer_id],
+        );
+      }
+    }
+    return { report: updated[0] ?? report, alreadyReviewed: false };
   };
   return client ? run(client) : withTransaction(run);
 }
@@ -283,8 +488,14 @@ export async function unblockAccount({ blocklistId, adminLabel, reason }, client
       [blocklistId, adminLabel, clean, entry.user_id],
     );
     if (entry.user_id) {
+      const hybrid = await hasHybridColumns(q);
       await q(
-        `UPDATE tinulung_users SET blocked_at = NULL, blocked_reason = NULL WHERE id = $1`,
+        hybrid
+          ? `UPDATE tinulung_users
+                SET blocked_at = NULL, blocked_reason = NULL,
+                    order_restricted_until = NULL, order_restriction_reason = NULL
+              WHERE id = $1`
+          : `UPDATE tinulung_users SET blocked_at = NULL, blocked_reason = NULL WHERE id = $1`,
         [entry.user_id],
       );
     }

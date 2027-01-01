@@ -14,8 +14,8 @@ function useTd() {
   };
 }
 
-// Peringatan fake-order untuk driver (keputusan Andrea 11 Des 2026
-// 23:56 WIB): Tinulung tidak menanggung order palsu.
+// Peringatan fake-order untuk driver (hybrid, Diioskyy 1 Jan 2027):
+// Tinulung tidak menanggung order palsu.
 export function FakeOrderWarning({ cash = false }) {
   const td = useTd();
   return (
@@ -28,8 +28,9 @@ export function FakeOrderWarning({ cash = false }) {
 
 const REASONS = ["UNREACHABLE", "ADDRESS_NOT_FOUND", "REFUSED_PAY", "OTHER"];
 
-// Tombol + modal "Laporkan order palsu". Laporan masuk = akun
-// pelanggan diblokir otomatis oleh server.
+// Tombol + modal "Laporkan order palsu". Laporan pertama masuk
+// review admin + batasan sementara; blokir permanen hanya laporan
+// kedua driver berbeda atau konfirmasi admin.
 export function FakeOrderReportButton({ orderId }) {
   const td = useTd();
   const [open, setOpen] = useState(false);
@@ -39,7 +40,7 @@ export function FakeOrderReportButton({ orderId }) {
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
   if (!orderId) return null;
-  if (done) return <p className="fake-done">{td("drv.fake.done")}</p>;
+  if (done) return <p className="fake-done">{typeof done === "string" ? done : td("drv.fake.done")}</p>;
 
   async function submit() {
     if (!reason || busy) return;
@@ -51,7 +52,7 @@ export function FakeOrderReportButton({ orderId }) {
     });
     setBusy(false);
     if (r.ok) {
-      setDone(true);
+      setDone(r.data?.message || true);
       setOpen(false);
     } else {
       setError(r.error || td("drv.fake.failed"));

@@ -42,7 +42,7 @@ import {
 import { getServerLang } from "../../../lib/i18n/server";
 import { serverErr, promoErrorMessage } from "../../../lib/i18n/server-errors";
 import { requireCustomer, isAdmin } from "../../../lib/tinulung-auth.js";
-import { assertDeviceNotBlocked, recordDeviceSignal, normalizeDeviceSignals } from "../../../lib/tinulung-fake-order.js";
+import { assertDeviceNotBlocked, assertOrderNotRestricted, recordDeviceSignal, normalizeDeviceSignals } from "../../../lib/tinulung-fake-order.js";
 import { clientIp } from "../../../lib/tinulung-auth-rate-limit.js";
 import { query, withTransaction } from "../../../lib/tinulung-db.js";
 import { resolveServiceKey, calculateFare, FALLBACK_TARIFFS, DERIVED_TARIFFS, APP_FEE, getCommissionPercent } from "../../../lib/tinulung-fare.js";
@@ -134,6 +134,25 @@ export async function POST(request) {
     } catch (err) {
       return dbErrorResponse(err, lang);
     }
+  }
+
+  // Batasan sementara fake-order hybrid (laporan pertama): login
+  // boleh, membuat order baru ditolak server sampai batasan
+  // terangkat admin atau kedaluwarsa 7 hari. Replay idempoten order
+  // yang sudah tercipta di atas tidak kena batasan ini.
+  try {
+    await assertOrderNotRestricted(customer.id);
+  } catch (err) {
+    if (err.code === "ORDER_RESTRICTED") {
+      return fail(
+        serverErr(lang, "srv.fake_order.order_restricted", {
+          until: new Date(err.restrictedUntil).toLocaleString(lang === "en" ? "en-GB" : "id-ID", { timeZone: "Asia/Jakarta" }),
+        }),
+        403,
+        "ORDER_RESTRICTED",
+      );
+    }
+    return dbErrorResponse(err, lang);
   }
 
   const serviceKey = resolveServiceKey(body.service_type, body.variant);

@@ -27,6 +27,14 @@ export const serverErrorDict = {
     "srv.fake_order.reported": "Laporan diterima. Akun pelanggan tersebut telah diblokir.",
     "srv.fake_order.reported_ended":
       "Laporan diterima. Akun pelanggan tersebut telah diblokir dan order diakhiri — kamu bebas menerima order lain.",
+    "srv.fake_order.reported_review":
+      "Laporan diterima dan masuk antrean review admin. Akun pelanggan dibatasi sementara membuat pesanan.",
+    "srv.fake_order.reported_ended_review":
+      "Laporan diterima dan masuk antrean review admin. Order diakhiri — kamu bebas menerima order lain.",
+    "srv.fake_order.order_restricted":
+      "Akunmu sementara dibatasi membuat pesanan sampai {until} karena ada laporan yang sedang ditinjau. Hubungi CS Tinulung bila ini keliru.",
+    "srv.fake_order.review_reason_required": "Alasan review wajib diisi.",
+    "srv.fake_order.report_not_found": "Laporan tidak ditemukan.",
     "srv.driver_cancel.reason_required": "Alasan membatalkan order wajib diisi.",
     "srv.driver_cancel.too_late":
       "Perjalanan sudah berjalan, order tidak bisa dibatalkan. Bila ini order palsu, gunakan laporan order palsu.",
@@ -849,6 +857,14 @@ export const serverErrorDict = {
     "srv.fake_order.reported": "Report received. That customer's account has been blocked.",
     "srv.fake_order.reported_ended":
       "Report received. That customer's account has been blocked and the order has been ended — you are free to take other orders.",
+    "srv.fake_order.reported_review":
+      "Report received and queued for admin review. The customer's account is temporarily restricted from placing orders.",
+    "srv.fake_order.reported_ended_review":
+      "Report received and queued for admin review. The order has been ended — you are free to take other orders.",
+    "srv.fake_order.order_restricted":
+      "Your account is temporarily restricted from placing orders until {until} while a report is reviewed. Contact Tinulung support if this is a mistake.",
+    "srv.fake_order.review_reason_required": "A review reason is required.",
+    "srv.fake_order.report_not_found": "Report not found.",
     "srv.driver_cancel.reason_required": "A reason for cancelling the order is required.",
     "srv.driver_cancel.too_late":
       "The trip is already under way, so the order cannot be cancelled. If this is a fake order, use the fake-order report.",

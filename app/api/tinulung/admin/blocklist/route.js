@@ -1,4 +1,4 @@
-// Admin — daftar blokir anti fake-order (migrasi 044).
+// Admin — daftar blokir + antrean review fake-order hybrid (054).
 // GET: entri blokir + akun pelaku + pelapor + order + alasan +
 // device/IP. Hanya admin; info ini tidak pernah tampil ke
 // pelanggan/driver lain.
@@ -27,7 +27,29 @@ export async function GET(request) {
         ORDER BY b.active DESC, b.created_at DESC
         LIMIT 200`,
     );
-    return ok({ blocklist: rows });
+    // Antrean review laporan PENDING (+ riwayat terakhir). Bila
+    // migrasi 054 belum jalan, antrean kosong — daftar blokir tetap
+    // tampil apa adanya.
+    let reports = [];
+    try {
+      const r = await query(
+        `SELECT r.id, r.order_id, r.reason, r.note, r.created_at,
+                r.review_status, r.reviewed_at, r.reviewed_by, r.review_reason,
+                r.restriction_until,
+                u.name AS customer_name, u.email AS customer_email, u.phone AS customer_phone,
+                u.order_restricted_until,
+                d.name AS driver_name
+           FROM tinulung_fake_order_reports r
+           LEFT JOIN tinulung_users u ON u.id = r.customer_id
+           LEFT JOIN tinulung_drivers d ON d.id = r.driver_id
+          ORDER BY (r.review_status = 'PENDING') DESC, r.created_at DESC
+          LIMIT 200`,
+      );
+      reports = r.rows;
+    } catch (err) {
+      if (err.code !== "42P01" && err.code !== "42703") throw err;
+    }
+    return ok({ blocklist: rows, reports });
   } catch (err) {
     if (err.code === "42P01" || err.code === "42703") {
       return fail(serverErr(lang, "srv.fake_order.unavailable"), 503, "FAKE_ORDER_UNAVAILABLE");
