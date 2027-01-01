@@ -191,4 +191,11 @@ export const homeEn = {
   "home.payCashBody": "Pay directly when the trip ends.",
   "home.payQrisBody": "Scan the QR code from any e-wallet or mobile banking app.",
   "home.payBalanceBody": "The same balance as your shop account at bakulanku.web.id.",
+  "home.installTitle": "Install the Tinulung app",
+  "home.installSub": "Open it faster from your phone home screen.",
+  "home.installCta": "Install",
+  "home.installBusy": "Installing…",
+  "home.installAria": "Install the Tinulung app to your home screen",
+  "home.installDismiss": "Dismiss the install offer",
+  "home.installIosHelp": "Tap the Share button in Safari, then choose Add to Home Screen.",
 };

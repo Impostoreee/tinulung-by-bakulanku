@@ -8,6 +8,7 @@ import ServiceIcon from "../../components/ServiceIcon";
 import { useLogout } from "../../components/AuthMenu";
 import { useLanguage } from "../../components/LanguageProvider";
 import OtpBoxes from "../../components/OtpBoxes";
+import InstallApp from "../../components/InstallApp";
 
 // Halaman Profil pelanggan — pola tampilan Profil Gojek, identitas
 // biru Tinulung (bukan kuning/hijau Gojek, bukan nama Gojek).
@@ -539,6 +540,10 @@ export default function DashboardProfil() {
             Indonesia/English di sana) — sama seperti pratinjau,
             tidak ada dua tempat mengubah hal yang sama. */}
         <Row icon="settings" tone="gray" label={t("dash.settings.title")} sub={t("dash.settings.sub")} href="/dashboard/pengaturan" />
+        {/* Pasang aplikasi PWA (Diioskyy 1 Jan 2027): baris manual
+            tetap ada selama bisa dipasang, sembunyi bila sudah
+            terpasang/tidak didukung. */}
+        <InstallApp variant="row" />
       </Section>
 
       <Section title={t("dash.profile.section.activity")}>

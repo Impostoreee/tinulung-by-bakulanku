@@ -191,4 +191,11 @@ export const homeId = {
   "home.payCashBody": "Bayar langsung saat perjalanan selesai.",
   "home.payQrisBody": "Scan QR dari e-wallet dan mobile banking apa pun.",
   "home.payBalanceBody": "Saldo yang sama dengan akun tokomu di bakulanku.web.id.",
+  "home.installTitle": "Pasang aplikasi Tinulung",
+  "home.installSub": "Buka lebih cepat dari layar utama HP-mu.",
+  "home.installCta": "Pasang",
+  "home.installBusy": "Memasang…",
+  "home.installAria": "Pasang aplikasi Tinulung ke layar utama",
+  "home.installDismiss": "Tutup tawaran pasang aplikasi",
+  "home.installIosHelp": "Ketuk tombol Bagikan di Safari, lalu pilih Tambah ke Layar Utama.",
 };

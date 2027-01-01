@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import AddressInput from "./AddressInput";
 import NotificationBell from "./NotificationBell";
+import InstallApp from "./InstallApp";
 import ServiceIcon, { PastelServiceIcon } from "./ServiceIcon";
 import { fetchSavedPlaces } from "./savedPlaces";
 import { getSession, getAccount, getBalance, setBalance as cacheBalance, syncSessionFromServer } from "../lib/dashboard";
@@ -728,6 +729,11 @@ export default function BerandaHome() {
         </span>
         <ServiceIcon name="chevron" size={18} />
       </Link>
+
+      {/* 6b. Pasang aplikasi PWA (Diioskyy 1 Jan 2027): kartu
+          monokrom yang bisa ditutup, sembunyi bila sudah
+          terpasang/ditolak baru-baru ini/tidak didukung. */}
+      <InstallApp variant="card" />
 
       {/* 7. Alamat terakhir asli; tamu tidak melihat bagian ini. */}
       {loggedIn && !quickSettled && (

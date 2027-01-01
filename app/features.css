@@ -2298,3 +2298,47 @@ html.drv-scroll main.content { background: var(--drv2-surface-soft, #f3f6fa); po
 .drv2-work-list { white-space: pre-wrap; overflow-wrap: anywhere; }
 .drv2-work-clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .drv2-sheet { max-height: min(calc(100% - 82px), calc(100dvh - 150px)); }
+
+/* Tombol Pasang aplikasi PWA customer (Diioskyy 1 Jan 2027):
+   monokrom, masuk halus, hormat prefers-reduced-motion. */
+.install-app-card {
+  display: flex; align-items: center; gap: 12px;
+  margin: 14px 0 2px; padding: 14px;
+  border: 1px solid var(--line, #e5e5e5); border-radius: 16px;
+  background: var(--surface, #fff); color: var(--ink, #111);
+  animation: install-app-in .35s ease both;
+}
+@keyframes install-app-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.install-app-icon {
+  width: 44px; height: 44px; flex: none; display: grid; place-items: center;
+  border-radius: 999px; background: var(--chip, #f2f2f2); color: var(--ink, #111);
+}
+.install-app-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.install-app-main b { font-size: 14.5px; }
+.install-app-main > span { font-size: 12.5px; color: var(--muted, #666); }
+.install-app-btn {
+  flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px;
+  background: var(--ink, #111); color: var(--surface, #fff);
+  font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.install-app-btn:disabled { opacity: .55; cursor: default; }
+.install-app-btn:focus-visible, .install-app-close:focus-visible, .install-app-row:focus-visible {
+  outline: 2px solid var(--ink, #111); outline-offset: 2px;
+}
+.install-app-close {
+  flex: none; width: 44px; height: 44px; display: grid; place-items: center;
+  border: 0; border-radius: 999px; background: none; color: var(--muted, #666);
+  cursor: pointer;
+}
+.install-app-row { width: 100%; font: inherit; text-align: left; cursor: pointer; }
+.install-app-ios {
+  display: flex; align-items: flex-start; gap: 8px; margin: 8px 0 0;
+  font-size: 12.5px; line-height: 1.45; color: var(--muted, #666);
+}
+.install-app-row-wrap .install-app-ios { padding: 0 16px 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .install-app-card { animation: none; }
+}

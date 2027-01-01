@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { LanguageProvider } from "./LanguageProvider";
 import { ThemeProvider } from "./ThemeProvider";
+import { initPwaInstallCapture } from "../lib/pwa-install";
 
 // PERFORMA (12 Des 2026): chrome pelanggan (sidebar/drawer/menu
 // bawah/header akun) + kamus bahasa lengkap hanya dimuat dinamis
@@ -32,6 +33,11 @@ const BARE_ROUTES = ["/", "/masuk", "/daftar", "/dashboard/masuk", "/dashboard/d
 
 function AppShellInner({ driverHost, merchantHost, children }) {
   const pathname = usePathname();
+  // PWA customer (Diioskyy 1 Jan 2027): tangkap beforeinstallprompt
+  // sejak shell customer mount + daftarkan service worker customer,
+  // supaya tombol "Pasang aplikasi" di Beranda/Profil tidak
+  // kehilangan event-nya. Portal tidak lewat sini.
+  useEffect(() => { initPwaInstallCapture(); }, []);
   const isDriver =
     driverHost || pathname === "/driver" || pathname.startsWith("/driver/");
   const isMerchant =

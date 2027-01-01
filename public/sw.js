@@ -1,7 +1,9 @@
-// Service worker Tinulung — HANYA untuk notifikasi push tawaran order
-// driver. Sengaja TIDAK ada handler `fetch` / cache offline: aplikasi
-// tetap dimuat dari jaringan seperti biasa; SW ini tidak mengubah
-// pemuatan halaman apa pun.
+// Service worker Tinulung — notifikasi push tawaran order driver
+// + syarat installability PWA customer (Diioskyy 1 Jan 2027).
+// Handler `fetch` sengaja pass-through TANPA cache offline:
+// aplikasi tetap dimuat dari jaringan seperti biasa; SW ini tidak
+// mengubah pemuatan halaman apa pun, hanya memenuhi kriteria
+// Chrome agar tombol "Pasang aplikasi" bisa muncul.
 //   push              -> tampilkan notifikasi (judul + isi dari server,
 //                        sudah terenkripsi end-to-end; push service
 //                        hanya melihat ciphertext).
@@ -51,3 +53,8 @@ self.addEventListener("notificationclick", (event) => {
     })(),
   );
 });
+
+// Fetch pass-through (lihat catatan di atas): tidak memanggil
+// respondWith, jadi browser memuat dari jaringan persis seperti
+// tanpa service worker.
+self.addEventListener("fetch", () => {});
