@@ -24,7 +24,7 @@ import { getAccount, getSession, syncSessionFromServer } from "../lib/dashboard"
 import { apiFetch, customerHeaders } from "../lib/tinulung-api";
 import {
   locatePrecise, readPrecisePickup, refinePickupEstimate, routeVia, savePrecisePickup,
-  geocodeAddress, reverseGeocode, distanceMeters, createAccuracyDisplayStabilizer,
+  geocodeAddress, reverseGeocode, distanceMeters,
 } from "../lib/tomtom";
 import { PROMOS, findPromo, promoAppliesToService, promoMeetsMinOrder, calculateDiscount } from "../lib/promos";
 import { fetchSavedPlaces } from "./savedPlaces";
@@ -912,38 +912,9 @@ export default function TBikeApp() {
 // ilustrasi langit/kampanye dibuang), banner voucher chip abu,
 // kartu berisi peta mini abu + cari inline + chip simpan +
 // riwayat. Pull-to-refresh elastis dipertahankan.
-// Chip akurasi GPS asli titik jemput "mine" (Andrea 19 Des 2026:
-// titik meleset jauh tanpa angka akurasi terlihat). Monokrom,
-// bukan tombol; peringatan jujur bila >100 m.
-function AccuracyChip({ tt, pickup }) {
-  const rawAcc = pickup?.mine && Number.isFinite(Number(pickup.accuracy))
-    ? Number(pickup.accuracy) : null;
-  // Angka tampil distabilkan hysteresis (band 0,5 m + bertahan
-  // 2 sampel) supaya tidak berkedip naik-turun tiap sampel GPS;
-  // tetap jujur: akurasi asli >4 m tidak pernah tampil <=4 m.
-  // Stabilizer hanya diberi makan saat nilai asli berubah,
-  // bukan tiap render.
-  const stabRef = useRef(null);
-  if (!stabRef.current) stabRef.current = createAccuracyDisplayStabilizer();
-  const fedRef = useRef({ raw: null, shown: null });
-  if (rawAcc == null) {
-    stabRef.current.reset();
-    fedRef.current = { raw: null, shown: null };
-    return null;
-  }
-  if (fedRef.current.raw !== rawAcc) {
-    fedRef.current = { raw: rawAcc, shown: stabRef.current.push(rawAcc) };
-  }
-  const acc = fedRef.current.shown ?? Math.ceil(rawAcc);
-  return (
-    <div className="tbk-accuracy-chip" role="status">
-      <span>{tt(pickup.estimated ? "tbk.accuracyEstimated" : "tbk.accuracy", { m: acc })}</span>
-      {rawAcc > PICKUP_TARGET_ACCURACY_M && <span className="tbk-accuracy-warn">{tt("tbk.imprecise")}</span>}
-      {rawAcc > PICKUP_TARGET_ACCURACY_M && <span className="tbk-accuracy-warn">{tt("tbk.gpsTip")}</span>}
-    </div>
-  );
-}
-
+// Kotak/chip info akurasi GPS dihapus dari semua layar customer
+// (Diioskyy 1 Jan 2027); logika GPS target <=4 m tetap jalan
+// di belakang layar, akurasi hanya tidak ditampilkan lagi.
 function HomeScreen({ tt, lang, dark, firstName, greetKey, pickup, recentPlaces, savedPlaces, onBookmark, onPickPlace, homePlace, officePlace, onBack, onSetPickup, onPickRecent, onSaveChip, onVoucher }) {
   const scrollRef = useRef(null);
   const pullRef = useRef({ startY: null, dy: 0 });
@@ -1074,7 +1045,6 @@ function HomeScreen({ tt, lang, dark, firstName, greetKey, pickup, recentPlaces,
             />
           </div>
         </div>
-        <AccuracyChip tt={tt} pickup={pickup} />
 
         <form
           className="tbk-search-row"
@@ -1979,7 +1949,6 @@ function ServiceScreen(props) {
             </button>
           )}
         </div>
-        <AccuracyChip tt={tt} pickup={pickup} />
         {tab === "car" && (
           <button type="button" className="tbk-split-banner" onClick={onSplit}>
             <Icon name="scissors" size={19} />
