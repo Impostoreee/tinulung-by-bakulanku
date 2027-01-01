@@ -7,6 +7,12 @@
 // Field di sini hanya yang memang tampil/validasi di UI: id, nama,
 // varian, jenis, deskripsi, meta, batas jarak/berat, flag belanja.
 // Batas jarak tetap ditegakkan ulang server saat order dibuat.
+// comingSoon (1 Jan 2027, Diioskyy): fokus sementara hanya T-Bike
+// dan T-Car, jadi semua varian T-Delivere, T-Food, T-Mart, dan
+// T-Shop ditandai comingSoon — tampil abu-abu berlabel "Coming
+// Soon" dan tidak bisa dipesan dari UI customer (wizard, katalog,
+// kalkulator, fare-quote). Layanan/tarif/rutenya tidak dihapus;
+// untuk membuka lagi, hapus flag comingSoon varian itu.
 export const SERVICES_PUBLIC = [
   {
     "id": "motor",
@@ -72,6 +78,7 @@ export const SERVICES_PUBLIC = [
   },
   {
     "id": "dmotor",
+    "comingSoon": true,
     "name": "T-Delivere",
     "variant": "Delivery Motor",
     "kind": "Delivery",
@@ -82,6 +89,7 @@ export const SERVICES_PUBLIC = [
   },
   {
     "id": "dmobil",
+    "comingSoon": true,
     "name": "T-Delivere",
     "variant": "Delivery Mobil",
     "kind": "Delivery",
@@ -92,6 +100,7 @@ export const SERVICES_PUBLIC = [
   },
   {
     "id": "dhemat",
+    "comingSoon": true,
     "name": "T-Delivere",
     "variant": "Delivery Hemat",
     "kind": "Delivery",
@@ -103,6 +112,7 @@ export const SERVICES_PUBLIC = [
   },
   {
     "id": "dpickup",
+    "comingSoon": true,
     "name": "T-Delivere",
     "variant": "Pickup",
     "kind": "Delivery",
@@ -113,6 +123,7 @@ export const SERVICES_PUBLIC = [
   },
   {
     "id": "dbox",
+    "comingSoon": true,
     "name": "T-Delivere",
     "variant": "Small Box",
     "kind": "Delivery",
@@ -123,6 +134,7 @@ export const SERVICES_PUBLIC = [
   },
   {
     "id": "dvan",
+    "comingSoon": true,
     "name": "T-Delivere",
     "variant": "Van",
     "kind": "Delivery",
@@ -133,6 +145,7 @@ export const SERVICES_PUBLIC = [
   },
   {
     "id": "dcde",
+    "comingSoon": true,
     "name": "T-Delivere",
     "variant": "Engkel (CDE)",
     "kind": "Delivery",
@@ -143,6 +156,7 @@ export const SERVICES_PUBLIC = [
   },
   {
     "id": "dcdd",
+    "comingSoon": true,
     "name": "T-Delivere",
     "variant": "CDD",
     "kind": "Delivery",
@@ -153,6 +167,7 @@ export const SERVICES_PUBLIC = [
   },
   {
     "id": "dfuso",
+    "comingSoon": true,
     "name": "T-Delivere",
     "variant": "Fuso",
     "kind": "Delivery",
@@ -163,6 +178,7 @@ export const SERVICES_PUBLIC = [
   },
   {
     "id": "tmart",
+    "comingSoon": true,
     "name": "T-Mart",
     "variant": "Belanja harian",
     "kind": "Belanja",
@@ -174,6 +190,7 @@ export const SERVICES_PUBLIC = [
   },
   {
     "id": "tshop",
+    "comingSoon": true,
     "name": "T-Shop",
     "variant": "Personal shopper",
     "kind": "Belanja",
@@ -185,6 +202,7 @@ export const SERVICES_PUBLIC = [
   },
   {
     "id": "tfood",
+    "comingSoon": true,
     "name": "T-Food",
     "variant": "Pemesanan makanan",
     "kind": "Makanan",

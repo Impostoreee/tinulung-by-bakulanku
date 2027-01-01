@@ -62,7 +62,7 @@ export default async function Layanan() {
   const belanja = SERVICES.filter((s) => s.kind === "Belanja");
   const food = SERVICES.filter((s) => s.kind === "Makanan");
   const Card = ({ s }) => (
-    <div className="svc-row" style={{ cursor: "default" }}>
+    <div className={`svc-row${s.comingSoon ? " svc-coming-soon" : ""}`} style={{ cursor: "default" }} aria-disabled={s.comingSoon || undefined} aria-label={s.comingSoon ? `${s.name} — ${t(lang, "home.soon")}` : undefined}>
       <PastelServiceIcon name={SERVICE_ICON[s.id]} tone={SERVICE_TONE[s.id] || "blue"} size={24} />
       <span className="svc-row-body">
         <span className="svc-row-head">

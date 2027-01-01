@@ -23,7 +23,7 @@ export const homeEn = {
   "home.bookMart": "Book T-Mart",
   "home.bookShop": "Book T-Shop",
   "home.from": "From",
-  "home.soon": "Coming soon",
+  "home.soon": "Coming Soon",
   "home.checkFares": "Check fares",
   "home.more": "More",
   "home.greetMorning": "Good morning, {name}",

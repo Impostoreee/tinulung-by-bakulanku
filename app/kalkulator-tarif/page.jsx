@@ -41,7 +41,7 @@ export default async function KalkulatorTarif() {
           <thead><tr><th>{t(lang, "home.fareColService")}</th><th>{t(lang, "home.fareColStatus")}</th><th>5 km</th><th>10 km</th></tr></thead>
           <tbody>
             {SERVICES.map((s) => (
-              <tr key={s.id}><td><strong>{s.name}</strong><br /><span className="wz-muted" style={{ fontSize: "0.85rem" }}>{t(lang, `home.variant.${s.id}`)}</span></td><td><span className="badge"><span className="dot" /> {s.comingSoon ? t(lang, "home.soon") : t(lang, "home.calcAvailable")}</span></td><td><strong>{s.comingSoon || totals5.get(s.id) == null ? <span className="wz-fare-pending">{t(lang, "home.farePending")}</span> : rupiah(totals5.get(s.id))}</strong></td><td><strong>{s.comingSoon || totals10.get(s.id) == null ? <span className="wz-fare-pending">{t(lang, "home.farePending")}</span> : rupiah(totals10.get(s.id))}</strong></td></tr>
+              <tr key={s.id} className={s.comingSoon ? "svc-coming-soon" : undefined} aria-disabled={s.comingSoon || undefined}><td><strong>{s.name}</strong><br /><span className="wz-muted" style={{ fontSize: "0.85rem" }}>{t(lang, `home.variant.${s.id}`)}</span></td><td><span className="badge"><span className="dot" /> {s.comingSoon ? t(lang, "home.soon") : t(lang, "home.calcAvailable")}</span></td><td><strong>{s.comingSoon || totals5.get(s.id) == null ? <span className="wz-fare-pending">{t(lang, "home.farePending")}</span> : rupiah(totals5.get(s.id))}</strong></td><td><strong>{s.comingSoon || totals10.get(s.id) == null ? <span className="wz-fare-pending">{t(lang, "home.farePending")}</span> : rupiah(totals10.get(s.id))}</strong></td></tr>
             ))}
           </tbody>
         </table>
@@ -51,7 +51,7 @@ export default async function KalkulatorTarif() {
           kecil supaya tidak ada kolom yang terpotong di tepi layar. */}
       <div className="fare-cards wz-fare-cards">
         {SERVICES.map((s) => (
-          <div className="card ui-card fare-card wz-fare-card" key={s.id}>
+          <div className={`card ui-card fare-card wz-fare-card${s.comingSoon ? " svc-coming-soon" : ""}`} key={s.id} aria-disabled={s.comingSoon || undefined}>
             <div className="fare-card-head wz-fare-card-head">
               <PastelServiceIcon name={SERVICE_ICON[s.id]} tone={SERVICE_TONE[s.id] || "blue"} size={24} />
               <div className="wz-fare-name"><strong>{s.name}</strong><br /><span className="wz-muted" style={{ fontSize: "0.85rem" }}>{t(lang, `home.variant.${s.id}`)}</span></div>

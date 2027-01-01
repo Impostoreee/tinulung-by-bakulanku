@@ -716,6 +716,26 @@ a.svc-row:hover, button.svc-row:hover { border-color: var(--blue2); text-decorat
 .svc-row.disabled { cursor: default; opacity: 0.85; }
 .svc-row.disabled:hover { border-color: var(--line); }
 
+/* Layanan Coming Soon (1 Jan 2027, Diioskyy): selain T-Bike/T-Car
+   tampil abu-abu (ikon + teks grayscale, redup) berlabel "Coming
+   Soon" dan tidak bisa diklik. Kelas bersama untuk ubin Beranda,
+   Semua Layanan, katalog, dashboard, kalkulator, dan wizard. */
+.svc-coming-soon {
+  filter: grayscale(1);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.svc-coming-soon:hover { text-decoration: none; }
+.svc-soon-label {
+  display: inline-block;
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  color: var(--muted, #6b7280);
+  white-space: nowrap;
+}
+
 /* Tab pill ala sub-nav Gojek: dipakai untuk kategori layanan dan
    cara bayar (menggantikan <select> native di form pesan). */
 .pill-tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; }

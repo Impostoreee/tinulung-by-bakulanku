@@ -60,15 +60,16 @@ export function parseLng(value) {
 
 // Grid layanan 3 kolom × 2 baris persis pratinjau rebuild
 // monokrom (18 Des 2026): T-Bike, T-Car, T-Delivere, T-Food,
-// T-Mart, T-Shop — semua menaut ke tujuan nyata yang sudah ada
-// (T-Mart/T-Shop memang tersedia lewat wizard /pesan-cepat).
+// T-Mart, T-Shop. Sejak 1 Jan 2027 (Diioskyy) fokus sementara
+// hanya T-Bike/T-Car: empat layanan lain tampil abu-abu berlabel
+// "Coming Soon" dan tidak bisa diklik (bukan tautan).
 const SERVICE_GRID = [
   { key: "bike", label: "T-Bike", icon: "motor", href: "/t-bike", aria: "home.bookBike" },
   { key: "car", label: "T-Car", icon: "car", href: "/t-bike?tab=car", aria: "home.bookCar" },
-  { key: "delivere", label: "T-Delivere", icon: "box", href: "/t-delivere", aria: "home.bookDelivere" },
-  { key: "food", label: "T-Food", icon: "food", href: "/t-food", aria: "home.bookFood" },
-  { key: "mart", label: "T-Mart", icon: "store", href: "/pesan-cepat?service=tmart", aria: "home.bookMart" },
-  { key: "shop", label: "T-Shop", icon: "bag", href: "/pesan-cepat?service=tshop", aria: "home.bookShop" },
+  { key: "delivere", label: "T-Delivere", icon: "box", comingSoon: true },
+  { key: "food", label: "T-Food", icon: "food", comingSoon: true },
+  { key: "mart", label: "T-Mart", icon: "store", comingSoon: true },
+  { key: "shop", label: "T-Shop", icon: "bag", comingSoon: true },
 ];
 
 // Beranda rebuild monokrom (Andrea 18 Des 2026, pratinjau
@@ -102,7 +103,7 @@ export default function BerandaHome() {
   useEffect(() => {
     const conn = navigator.connection;
     if (conn?.saveData || /(^|-)2g$/.test(conn?.effectiveType || "")) return undefined;
-    const routes = ["/t-bike", "/t-food", "/t-delivere", "/pesan-cepat"];
+    const routes = ["/t-bike", "/pesan-cepat"];
     const run = () => routes.forEach((r) => router.prefetch(r));
     if (typeof window.requestIdleCallback === "function") {
       const id = window.requestIdleCallback(run, { timeout: 3000 });
@@ -701,7 +702,13 @@ export default function BerandaHome() {
 
       {/* 5. Grid 3 kolom 6 ubin layanan. */}
       <nav className="rb-tiles" aria-label={t("home.services")}>
-        {SERVICE_GRID.map((s) => (
+        {SERVICE_GRID.map((s) => s.comingSoon ? (
+          <div key={s.key} className="rb-tile svc-coming-soon" aria-disabled="true" aria-label={`${s.label} — ${t("home.soon")}`}>
+            <PastelServiceIcon name={s.icon} size={28} />
+            <span>{s.label}</span>
+            <span className="svc-soon-label">{t("home.soon")}</span>
+          </div>
+        ) : (
           <Link key={s.key} className="rb-tile" href={s.href} prefetch aria-label={t(s.aria)}>
             <PastelServiceIcon name={s.icon} size={28} />
             <span>{s.label}</span>

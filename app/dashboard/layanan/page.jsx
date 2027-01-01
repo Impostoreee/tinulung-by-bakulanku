@@ -13,12 +13,10 @@ import ServiceIcon, { PastelServiceIcon } from "../../components/ServiceIcon";
 //
 // Grid "Layanan utama" = 6 layanan (kunci ?service= sama persis
 // dengan ubin Beranda / TILE_GROUPS QuickOrder) + Promo + Poin.
-// Baris "Layanan lainnya": T-Delivere Pickup & Truck memakai
-// ?service=dmotor&svc=<varian persis> (?svc= divalidasi terhadap
-// SERVICES di app/pesan-cepat/page.jsx; dpickup = Pickup,
-// dcde = Engkel/CDE sebagai truk pertama), Kalkulator Tarif dan
-// Wilayah Layanan ke halaman publiknya, Bantuan & Laporan ke
-// /tanya-jawab (HelpCenter: Bantuan + Laporan saya).
+// Baris "Layanan lainnya": T-Delivere Pickup & Truck tampil
+// Coming Soon abu-abu sejak 1 Jan 2027 (tidak menaut), Kalkulator
+// Tarif dan Wilayah Layanan ke halaman publiknya, Bantuan &
+// Laporan ke /tanya-jawab (HelpCenter: Bantuan + Laporan saya).
 //
 // Poin ASLI dari GET /api/tinulung/points (pola Dompet/Beranda:
 // points_balance). Belum masuk -> kartu poin jadi ajakan masuk
@@ -44,13 +42,17 @@ import ServiceIcon, { PastelServiceIcon } from "../../components/ServiceIcon";
 
 // Ubin layanan utama — label layanan tidak diterjemahkan (kontrak
 // i18n dashboard); Promo/Poin memakai kunci kamus.
+// Sejak 1 Jan 2027 (Diioskyy) fokus sementara hanya T-Bike/T-Car:
+// T-Delivere, T-Food, T-Mart, T-Shop tampil abu-abu berlabel
+// "Coming Soon" dan tidak bisa diklik. Promo/Poin bukan layanan,
+// tetap normal.
 const MAIN_TILES = [
   { key: "bike", label: "T-Bike", icon: "motor", tone: "blue", href: "/t-bike" },
   { key: "car", label: "T-Car", icon: "car", tone: "sky", href: "/t-bike?tab=car" },
-  { key: "delivere", label: "T-Delivere", icon: "box", tone: "violet", href: "/t-delivere" },
-  { key: "food", label: "T-Food", icon: "food", tone: "peach", href: "/t-food" },
-  { key: "mart", label: "T-Mart", icon: "store", tone: "teal", href: "/pesan-cepat?service=tmart" },
-  { key: "shop", label: "T-Shop", icon: "bag", tone: "pink", href: "/pesan-cepat?service=tshop" },
+  { key: "delivere", label: "T-Delivere", icon: "box", tone: "violet", comingSoon: true },
+  { key: "food", label: "T-Food", icon: "food", tone: "peach", comingSoon: true },
+  { key: "mart", label: "T-Mart", icon: "store", tone: "teal", comingSoon: true },
+  { key: "shop", label: "T-Shop", icon: "bag", tone: "pink", comingSoon: true },
   { key: "promo", labelKey: "dash.services.promo", icon: "percent", tone: "yellow", href: "/dashboard/promo" },
   { key: "points", labelKey: "dash.services.points", icon: "star", tone: "yellow", href: "/dashboard/dompet#tukar-poin" },
 ];
@@ -63,7 +65,7 @@ const OTHER_ROWS = [
     subKey: "dash.services.pickupSub",
     icon: "truck",
     tone: "violet",
-    href: "/t-delivere?svc=dpickup",
+    comingSoon: true,
   },
   {
     key: "truck",
@@ -71,7 +73,7 @@ const OTHER_ROWS = [
     subKey: "dash.services.truckSub",
     icon: "truck",
     tone: "blue",
-    href: "/t-delivere?svc=dcde",
+    comingSoon: true,
   },
   {
     key: "calculator",
@@ -143,7 +145,13 @@ export default function DashboardLayanan() {
       {/* Layanan utama: grid 4 kolom ubin pastel (kelas Beranda). */}
       <h2 className="ui-section-title wz-all-sec wz-all-sec--first">{t("dash.services.main")}</h2>
       <div className="hb-grid wz-all-grid">
-        {MAIN_TILES.map((tile) => (
+        {MAIN_TILES.map((tile) => tile.comingSoon ? (
+          <div key={tile.key} className="hb-tile wz-all-tile svc-coming-soon" aria-disabled="true" aria-label={`${tile.label} — ${t("home.soon")}`}>
+            <PastelServiceIcon name={tile.icon} tone={tile.tone} size={26} />
+            <span className="hb-tile-name wz-all-tile-name">{tile.label}</span>
+            <span className="svc-soon-label">{t("home.soon")}</span>
+          </div>
+        ) : (
           <Link key={tile.key} className="hb-tile wz-all-tile" href={tile.href}>
             <PastelServiceIcon name={tile.icon} tone={tile.tone} size={26} />
             <span className="hb-tile-name wz-all-tile-name">{tile.label || t(tile.labelKey)}</span>
@@ -154,7 +162,16 @@ export default function DashboardLayanan() {
       {/* Layanan lainnya: baris kartu pola Profil + ubin pastel. */}
       <h2 className="ui-section-title wz-all-sec">{t("dash.services.other")}</h2>
       <div className="wz-all-list">
-        {OTHER_ROWS.map((row) => (
+        {OTHER_ROWS.map((row) => row.comingSoon ? (
+          <div key={row.key} className="wz-all-row svc-coming-soon" aria-disabled="true" aria-label={`${t(row.labelKey)} — ${t("home.soon")}`}>
+            <PastelServiceIcon name={row.icon} tone={row.tone} size={24} />
+            <span className="wz-all-row-main">
+              <span className="wz-all-row-title">{t(row.labelKey)}</span>
+              <span className="wz-all-row-sub">{t(row.subKey)}</span>
+            </span>
+            <span className="svc-soon-label">{t("home.soon")}</span>
+          </div>
+        ) : (
           <Link key={row.key} className="wz-all-row" href={row.href}>
             <PastelServiceIcon name={row.icon} tone={row.tone} size={24} />
             <span className="wz-all-row-main">

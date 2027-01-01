@@ -640,8 +640,13 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
   // (Hanya tanpa initialService — kelompok ubin tidak punya kategori.)
   useEffect(() => {
     if (groupIds) return;
-    if (!visibleServices.some((s) => s.id === svcId)) {
-      setSvcId(visibleServices[0].id);
+    // Pindah ke layanan aktif pertama bila pilihan sekarang tidak
+    // tampil di kategori ini atau Coming Soon (selain T-Bike/T-Car),
+    // supaya wizard tidak terkunci di layanan yang belum bisa dipesan.
+    const current = visibleServices.find((s) => s.id === svcId);
+    if (!current || current.comingSoon) {
+      const firstActive = visibleServices.find((s) => !s.comingSoon);
+      setSvcId((firstActive || visibleServices[0]).id);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [category]);
@@ -2339,8 +2344,9 @@ export default function QuickOrder({ showOrderOptions = true, initialService = n
                 <button
                   key={s.id}
                   type="button"
-                  className="qo-ride"
+                  className={`qo-ride${s.comingSoon ? " svc-coming-soon" : ""}`}
                   aria-pressed={s.id === svcId}
+                  aria-disabled={s.comingSoon || undefined}
                   disabled={unavailable}
                   onClick={() => setSvcId(s.id)}
                   // Terpilih monokrom: latar chip abu + border ink

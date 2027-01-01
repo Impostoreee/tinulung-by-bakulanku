@@ -23,7 +23,7 @@ export const homeId = {
   "home.bookMart": "Pesan T-Mart",
   "home.bookShop": "Pesan T-Shop",
   "home.from": "Mulai",
-  "home.soon": "Segera",
+  "home.soon": "Coming Soon",
   "home.checkFares": "Cek tarif",
   "home.more": "Lainnya",
   "home.greetMorning": "Selamat pagi, {name}",

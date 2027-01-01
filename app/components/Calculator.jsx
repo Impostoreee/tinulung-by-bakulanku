@@ -68,7 +68,7 @@ export default function Calculator() {
       <p>{t("home.calcIntro")}</p>
       <div className="svc-row calc-picker wz-calc-picker">
         {SERVICES.map((s) => (
-          <button key={s.id} type="button" aria-pressed={s.id === svcId} className={`svc-chip wz-calc-chip${s.id === svcId ? " active" : ""}`} onClick={() => pickService(s)}>
+          <button key={s.id} type="button" aria-pressed={s.id === svcId} aria-disabled={s.comingSoon || undefined} disabled={Boolean(s.comingSoon)} className={`svc-chip wz-calc-chip${s.id === svcId ? " active" : ""}${s.comingSoon ? " svc-coming-soon" : ""}`} onClick={() => pickService(s)}>
             <PastelServiceIcon name={SERVICE_ICON[s.id]} tone={SERVICE_TONE[s.id] || "blue"} size={24} />
             <span className="nm">{s.name}</span>
             <span className="wz-calc-variant">{t(`home.variant.${s.id}`)}</span>

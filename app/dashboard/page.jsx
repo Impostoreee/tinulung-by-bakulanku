@@ -95,17 +95,25 @@ export default function DashboardHome() {
       </div>
       <h2>{t("order.dashServices")}</h2>
       <div className="svc-list">
-        {SERVICES.map((s) => (
-          <Link className="svc-row" key={s.id} href={`/pesan-cepat?service=${TILE_GROUP[s.id] || "motor"}&svc=${s.id}`}>
-            <span className="svc-row-icon tint-blue"><ServiceIcon name={SERVICE_ICON[s.id]} size={26} /></span>
-            <span className="svc-row-body">
-              <span className="svc-row-name">{s.name}</span>
-              <span className="svc-row-variant">{t(`home.variant.${s.id}`)}</span>
-            </span>
-            <span className="svc-row-price">{s.comingSoon ? t("home.soon") : fareQuotes.get(quoteKey(s.id, 5))?.available ? <>{t("order.dashFrom").replace("{amount}", rupiah(fareQuotes.get(quoteKey(s.id, 5)).totalWithAppFee))}<small>{t("order.dashFromDistance")}</small></> : <small>{t("home.fareQuoteLoading")}</small>}</span>
-            <span className="svc-row-chev"><ServiceIcon name="chevron" size={22} /></span>
-          </Link>
-        ))}
+        {SERVICES.map((s) => {
+          const inner = (
+            <>
+              <span className="svc-row-icon tint-blue"><ServiceIcon name={SERVICE_ICON[s.id]} size={26} /></span>
+              <span className="svc-row-body">
+                <span className="svc-row-name">{s.name}</span>
+                <span className="svc-row-variant">{t(`home.variant.${s.id}`)}</span>
+              </span>
+              <span className="svc-row-price">{s.comingSoon ? t("home.soon") : fareQuotes.get(quoteKey(s.id, 5))?.available ? <>{t("order.dashFrom").replace("{amount}", rupiah(fareQuotes.get(quoteKey(s.id, 5)).totalWithAppFee))}<small>{t("order.dashFromDistance")}</small></> : <small>{t("home.fareQuoteLoading")}</small>}</span>
+              {!s.comingSoon && <span className="svc-row-chev"><ServiceIcon name="chevron" size={22} /></span>}
+            </>
+          );
+          // Coming Soon (selain T-Bike/T-Car): abu-abu, bukan tautan.
+          return s.comingSoon ? (
+            <div className="svc-row svc-coming-soon" key={s.id} aria-disabled="true" aria-label={`${s.name} — ${t("home.soon")}`}>{inner}</div>
+          ) : (
+            <Link className="svc-row" key={s.id} href={`/pesan-cepat?service=${TILE_GROUP[s.id] || "motor"}&svc=${s.id}`}>{inner}</Link>
+          );
+        })}
       </div>
       <h2>{t("order.dashQuick")}</h2>
       {/* Form order lokal lama dihapus (order palsu tanpa API): pesan
