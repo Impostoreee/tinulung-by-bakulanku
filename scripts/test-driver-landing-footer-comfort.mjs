@@ -16,6 +16,10 @@ function cekBenar(nama, kondisi) {
   cek(nama, Boolean(kondisi), true);
 }
 
+// Sapaan landing driver Bahasa Indonesia "Halo", Inggris tetap "Hi".
+cek("sapaan driver id", driverDict.id["drv.landing.welcome.title"], "Halo, Mitra Driver! Siap narik?");
+cek("sapaan driver en", driverDict.en["drv.landing.welcome.title"], "Hi, Driver-partner! Ready to hit the road?");
+
 // Footer memakai placeholder {year}, bukan tahun hardcode.
 for (const lang of ["id", "en"]) {
   cek(`footer driver ${lang}`, driverDict[lang]["drv.landing.welcome.rights"], "© {year} Tinulung.");

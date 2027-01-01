@@ -15,7 +15,7 @@ export const driverDict = {
 
     // Layar sambutan ala GoPartner (11 Des 2026): kartu sambutan
     // jadi tampilan awal portal driver — daftar diwajibkan dulu.
-    "drv.landing.welcome.title": "Hi, Mitra Driver! Siap narik?",
+    "drv.landing.welcome.title": "Halo, Mitra Driver! Siap narik?",
     "drv.landing.welcome.text": "Masuk untuk mulai menerima order.",
     "drv.landing.welcome.registerNote":
       "Klik Daftar untuk mulai atau lanjutkan pendaftaranmu, dan lihat status pendaftaranmu.",
