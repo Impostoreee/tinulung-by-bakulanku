@@ -639,6 +639,127 @@ export async function reverseGeocode(lat, lon) {
   return null;
 }
 
+
+// Estimator posisi GPS multi-sampel (T-Bike/T-Car, Diioskyy
+// 1 Jan 2027: akurasi jemput maksimal 4 m, hasil uji HP ±6 m).
+// Browser tidak bisa memaksa sensor GPS; yang dibenahi adalah
+// estimasinya: sampel segar digabung berbobot inverse-variance
+// (1/accuracy^2, sampel lama meluruh), outlier lonjakan jauh
+// ditolak, dan jendela direset bila perangkat benar-benar
+// berpindah (dua sampel berurutan konsisten di tempat baru,
+// atau kecepatan nyata) supaya titik tidak tertinggal.
+// Akurasi estimasi = 2 x galat baku teoretis gabungan
+// (sqrt(1/sum bobot)); faktor 2 karena galat GPS antar-sampel
+// berkorelasi (bias multipath tidak hilang oleh rata-rata),
+// jadi angka ini tidak pernah sekadar target 4 m.
+export function createGpsEstimator(opts = null) {
+  const windowMs = Number(opts?.windowMs) > 0 ? Number(opts.windowMs) : 45000;
+  const decayMs = Number(opts?.decayMs) > 0 ? Number(opts.decayMs) : 20000;
+  let origin = null;
+  let samples = [];
+  let pendingJump = null;
+
+  const toXY = (lat, lon) => ({
+    x: (lon - origin.lon) * 111320 * Math.cos((origin.lat * Math.PI) / 180),
+    y: (lat - origin.lat) * 110540,
+  });
+  const toLatLon = (x, y) => ({
+    lat: origin.lat + y / 110540,
+    lon: origin.lon + x / (111320 * Math.cos((origin.lat * Math.PI) / 180)),
+  });
+
+  function estimate() {
+    if (!samples.length) return null;
+    const newest = samples[samples.length - 1].ts;
+    let sw = 0, sx = 0, sy = 0, bestAcc = Infinity;
+    for (const sm of samples) {
+      const age = Math.max(0, newest - sm.ts);
+      const w = Math.exp(-age / decayMs) / (Math.max(sm.accuracy, 1) ** 2);
+      sw += w; sx += w * sm.x; sy += w * sm.y;
+      if (sm.accuracy < bestAcc) bestAcc = sm.accuracy;
+    }
+    const x = sx / sw, y = sy / sw;
+    let sr = 0;
+    for (const sm of samples) {
+      const age = Math.max(0, newest - sm.ts);
+      const w = Math.exp(-age / decayMs) / (Math.max(sm.accuracy, 1) ** 2);
+      sr += w * ((sm.x - x) ** 2 + (sm.y - y) ** 2);
+    }
+    const spreadM = Math.sqrt(sr / sw);
+    const estAcc = samples.length >= 3
+      ? Math.min(bestAcc, Math.max(2 * Math.sqrt(1 / sw), spreadM / Math.sqrt(samples.length)))
+      : bestAcc;
+    const { lat, lon } = toLatLon(x, y);
+    return {
+      lat, lon, x, y,
+      accuracy: estAcc,
+      sensorAccuracy: bestAcc,
+      samples: samples.length,
+      spanMs: newest - samples[0].ts,
+      spreadM,
+      estimated: samples.length >= 3,
+    };
+  }
+
+  function add(sample) {
+    const lat = Number(sample?.lat), lon = Number(sample?.lon);
+    const acc = Number(sample?.accuracy);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return estimate();
+    const accuracy = Number.isFinite(acc) && acc > 0 ? acc : 50;
+    const ts = Number(sample?.ts) > 0 ? Number(sample.ts) : Date.now();
+    const speed = Number(sample?.speed);
+    if (!origin) origin = { lat, lon };
+    const { x, y } = toXY(lat, lon);
+    const cur = estimate();
+    if (cur) {
+      const dist = Math.hypot(x - cur.x, y - cur.y);
+      const jumpLimit = Math.max(25, 3.5 * Math.hypot(accuracy, cur.sensorAccuracy));
+      const moving = Number.isFinite(speed) && speed > 2.5 && dist > Math.max(15, 2 * accuracy);
+      if (dist > jumpLimit || moving) {
+        // Lonjakan jauh: outlier tunggal ditolak; dua sampel
+        // berurutan yang konsisten di tempat baru = perangkat
+        // berpindah, jendela direset ke tempat baru.
+        if (pendingJump && Math.hypot(x - pendingJump.x, y - pendingJump.y) <= Math.max(15, 2 * accuracy)) {
+          origin = { lat, lon };
+          samples = [];
+          pendingJump = null;
+          const fresh = toXY(lat, lon);
+          samples.push({ ...fresh, accuracy, ts });
+          return estimate();
+        }
+        pendingJump = { x, y };
+        return cur;
+      }
+    }
+    pendingJump = null;
+    samples.push({ x, y, accuracy, ts });
+    samples = samples.filter((sm) => ts - sm.ts <= windowMs).slice(-90);
+    return estimate();
+  }
+
+  return {
+    add,
+    estimate,
+    reset() { origin = null; samples = []; pendingJump = null; },
+  };
+}
+
+// Snap titik jemput ke titik jalan hasil reverse geocode TomTom
+// HANYA bila aman: hasil geocode asli berlabel jalan dan titik
+// jalannya <=20 m dari estimasi GPS. Lebih jauh dari itu titik
+// GPS dipertahankan apa adanya (driver berhenti di titik yang
+// customer lihat, bukan titik alamat karangan).
+export function snapToRoadPoint(estimate, place, maxM = 20) {
+  if (!estimate || !place?.geocoded || !place.street) return null;
+  const lat = Number(place.lat), lon = Number(place.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  const dist = distanceMeters(
+    { lat: estimate.lat, lon: estimate.lon },
+    { lat, lon }
+  );
+  return dist <= maxM ? { lat, lon, distM: dist } : null;
+}
+
 // Lokasi perangkat (bila diizinkan pengguna): geolokasi + balik geocoding
 // supaya kolom jemput terisi otomatis dan jarak rute bisa dihitung
 // TomTom tanpa menunggu pengguna mengetik jemput manual. Mengembalikan
@@ -684,6 +805,10 @@ export async function locatePrecise(fallbackLabel = "Lokasi saya", onFix = null,
   const hardMs = targetM ? maxWaitMs + 5000 : 25000;
   const result = await new Promise((resolve) => {
     let best = null;
+    // Mode target (jemput T-Bike/T-Car): gabung semua sampel
+    // segar lewat estimator multi-sampel, bukan satu fix terbaik.
+    const estimator = targetM ? createGpsEstimator() : null;
+    let lastEstimate = null;
     let done = false;
     const startedAt = Date.now();
     const finish = (value) => {
@@ -695,10 +820,10 @@ export async function locatePrecise(fallbackLabel = "Lokasi saya", onFix = null,
       clearTimeout(midTimer);
       resolve(value);
     };
-    const hardTimer = setTimeout(
-      () => finish(best ? { pos: best } : { err: { code: 3 } }),
-      hardMs
+    const finishBest = () => finish(
+      lastEstimate ? { estimate: lastEstimate } : best ? { pos: best } : { err: { code: 3 } }
     );
+    const hardTimer = setTimeout(finishBest, hardMs);
     let softTimer = null;
     let midTimer = null;
     let firstFixAt = null;
@@ -707,23 +832,45 @@ export async function locatePrecise(fallbackLabel = "Lokasi saya", onFix = null,
         const acc = Number(pos.coords.accuracy);
         const improved = !best
           || (Number.isFinite(acc) && acc < Number(best.coords.accuracy));
-        if (improved) {
-          best = pos;
-          if (onFix) {
-            try {
-              onFix({
-                lat: pos.coords.latitude,
-                lon: pos.coords.longitude,
-                accuracy: Number.isFinite(acc) ? acc : null,
-              });
-            } catch {}
+        if (improved) best = pos;
+        if (estimator) {
+          const est = estimator.add({
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude,
+            accuracy: Number.isFinite(acc) ? acc : null,
+            ts: pos.timestamp || Date.now(),
+            speed: pos.coords.speed,
+          });
+          if (est) {
+            const moved = !lastEstimate
+              || distanceMeters(lastEstimate, est) > 0.5
+              || Math.abs((lastEstimate.accuracy || 0) - est.accuracy) > 0.3;
+            lastEstimate = est;
+            if (moved && onFix) {
+              try {
+                onFix({
+                  lat: est.lat, lon: est.lon,
+                  accuracy: est.accuracy,
+                  sensorAccuracy: est.sensorAccuracy,
+                  estimated: est.estimated,
+                });
+              } catch {}
+            }
           }
+        } else if (improved && onFix) {
+          try {
+            onFix({
+              lat: pos.coords.latitude,
+              lon: pos.coords.longitude,
+              accuracy: Number.isFinite(acc) ? acc : null,
+            });
+          } catch {}
         }
         if (!firstFixAt) {
           firstFixAt = Date.now();
           // Batas luar sejak fix pertama: 20 detik, cukup untuk
           // GPS menajam dari fix kasar ratusan meter.
-          softTimer = setTimeout(() => finish({ pos: best }), maxWaitMs);
+          softTimer = setTimeout(finishBest, maxWaitMs);
           if (!targetM) {
             // 8 detik sejak fix pertama: selesai hanya bila sudah
             // cukup baik (<=50 m); masih kasar -> lanjut ke 20 detik.
@@ -735,8 +882,12 @@ export async function locatePrecise(fallbackLabel = "Lokasi saya", onFix = null,
         const bestAcc = Number(best.coords.accuracy);
         const sinceFirst = Date.now() - firstFixAt;
         if (targetM) {
-          if (Number.isFinite(bestAcc) && bestAcc <= targetM && Date.now() - startedAt >= 1200) {
-            finish({ pos: best });
+          const estReady = lastEstimate && lastEstimate.estimated
+            && lastEstimate.samples >= 8 && lastEstimate.spanMs >= 8000
+            && lastEstimate.accuracy <= targetM;
+          if (Date.now() - startedAt >= 1200
+            && ((Number.isFinite(bestAcc) && bestAcc <= targetM) || estReady)) {
+            finishBest();
           }
         } else if (Number.isFinite(bestAcc) && bestAcc <= 15 && Date.now() - startedAt >= 1200) {
           finish({ pos: best });
@@ -747,7 +898,7 @@ export async function locatePrecise(fallbackLabel = "Lokasi saya", onFix = null,
         }
       },
       (err) => {
-        if (best) finish({ pos: best });
+        if (best || lastEstimate) finishBest();
         else if (err && err.code === 1) finish({ err });
         // timeout/unavailable sesaat: tetap menunggu fix sampai
         // batas keras, GPS kadang pulih sendiri.
@@ -755,22 +906,31 @@ export async function locatePrecise(fallbackLabel = "Lokasi saya", onFix = null,
       { enableHighAccuracy: true, timeout: hardMs, maximumAge: 0 }
     );
   });
-  if (!result.pos) {
+  if (!result.pos && !result.estimate) {
     const code = result.err && result.err.code;
     return { error: code === 1 ? "denied" : code === 3 ? "timeout" : "unavailable" };
   }
-  const { latitude, longitude, accuracy } = result.pos.coords;
+  const est = result.estimate || null;
+  const latitude = est ? est.lat : result.pos.coords.latitude;
+  const longitude = est ? est.lon : result.pos.coords.longitude;
+  const accuracy = est ? est.accuracy : result.pos.coords.accuracy;
   const place = await reverseGeocode(latitude, longitude).catch(() => null);
+  // Snap aman ke titik jalan TomTom (<=20 m, label jalan asli)
+  // hanya di jalur target jemput; selain itu koordinat GPS persis.
+  const snapped = targetM ? snapToRoadPoint({ lat: latitude, lon: longitude }, place) : null;
   return {
     place: {
       label: place ? place.label : fallbackLabel,
       short: place ? place.short : fallbackLabel,
       street: place ? place.street : null,
       geocoded: Boolean(place),
-      lat: latitude,
-      lon: longitude,
+      lat: snapped ? snapped.lat : latitude,
+      lon: snapped ? snapped.lon : longitude,
     },
     accuracy: Number.isFinite(accuracy) ? accuracy : null,
+    sensorAccuracy: est ? est.sensorAccuracy : (Number.isFinite(accuracy) ? accuracy : null),
+    estimated: Boolean(est?.estimated),
+    snappedToRoad: Boolean(snapped),
   };
 }
 
@@ -779,19 +939,101 @@ export async function locatePrecise(fallbackLabel = "Lokasi saya", onFix = null,
 // mengatur ambang perpindahan/jeda reverse geocode supaya hemat
 // baterai dan tidak spam TomTom. Mengembalikan fungsi berhenti;
 // WAJIB dipanggil saat halaman ditinggalkan.
-export function watchPrecise(onPos, onError) {
+export function watchPrecise(onPos, onError, opts = null) {
   if (typeof navigator === "undefined" || !navigator.geolocation) return () => {};
+  const maximumAge = Number.isFinite(Number(opts?.maximumAge)) ? Number(opts.maximumAge) : 5000;
   const id = navigator.geolocation.watchPosition(
     (pos) =>
       onPos({
         lat: pos.coords.latitude,
         lon: pos.coords.longitude,
         accuracy: Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null,
+        speed: pos.coords.speed,
+        ts: pos.timestamp || Date.now(),
       }),
     (err) => onError && onError(err && err.code === 1 ? "denied" : "unavailable"),
-    { enableHighAccuracy: true, timeout: 20000, maximumAge: 5000 }
+    { enableHighAccuracy: true, timeout: 20000, maximumAge }
   );
   return () => navigator.geolocation.clearWatch(id);
+}
+
+// Penyempurnaan berlanjut titik jemput T-Bike/T-Car selama layar
+// Set lokasi jemput terbuka (Diioskyy 1 Jan 2027): sesudah hasil
+// awal locatePrecise, GPS segar (maximumAge 0) terus digabung
+// estimator sampai akurasi sensor <=target, estimasi stabil
+// <=target, atau batas total tercapai — lalu berhenti sendiri
+// supaya baterai tidak terkuras. onEstimate({lat, lon, accuracy,
+// sensorAccuracy, estimated, final}) dipanggil live; panggilan
+// final menyertakan label hasil reverse geocode + snap aman
+// <=20 m ke titik jalan bila ada. Mengembalikan fungsi berhenti;
+// WAJIB dipanggil saat layar ditutup/titik jadi manual.
+export function refinePickupEstimate(onEstimate, opts = null) {
+  const targetM = Number(opts?.targetAccuracyM) > 0 ? Number(opts.targetAccuracyM) : 4;
+  const maxMs = Number(opts?.maxMs) > 0 ? Number(opts.maxMs) : 60000;
+  const estimator = createGpsEstimator();
+  if (opts?.seed && Number.isFinite(Number(opts.seed.lat))) {
+    estimator.add({
+      lat: Number(opts.seed.lat), lon: Number(opts.seed.lon),
+      accuracy: Number(opts.seed.accuracy) || 15, ts: Date.now(),
+    });
+  }
+  let stopped = false;
+  let lastSent = null;
+  const startedAt = Date.now();
+
+  const emit = (est, final, place = null, snapped = null) => {
+    if (!est || !onEstimate) return;
+    try {
+      onEstimate({
+        lat: snapped ? snapped.lat : est.lat,
+        lon: snapped ? snapped.lon : est.lon,
+        accuracy: est.accuracy,
+        sensorAccuracy: est.sensorAccuracy,
+        estimated: est.estimated,
+        final: Boolean(final),
+        label: place ? place.label : null,
+        short: place ? place.short : null,
+        snappedToRoad: Boolean(snapped),
+      });
+    } catch {}
+  };
+
+  const stopWatch = watchPrecise((pos) => {
+    if (stopped) return;
+    const est = estimator.add(pos);
+    if (!est) return;
+    const moved = !lastSent
+      || distanceMeters(lastSent, est) > 0.5
+      || Math.abs((lastSent.accuracy || 0) - est.accuracy) > 0.3;
+    if (moved) { lastSent = est; emit(est, false); }
+    const sensorReady = est.sensorAccuracy <= targetM;
+    const estReady = est.estimated && est.samples >= 8
+      && est.spanMs >= 8000 && est.accuracy <= targetM;
+    if (sensorReady || estReady) finish(est);
+  }, null, { maximumAge: 0 });
+
+  const timer = setTimeout(() => {
+    const est = estimator.estimate();
+    if (est) finish(est);
+    else stop();
+  }, maxMs);
+
+  function stop() {
+    if (stopped) return;
+    stopped = true;
+    clearTimeout(timer);
+    stopWatch();
+  }
+
+  async function finish(est) {
+    if (stopped) return;
+    stop();
+    const place = await reverseGeocode(est.lat, est.lon).catch(() => null);
+    const snapped = snapToRoadPoint(est, place);
+    emit(est, true, place, snapped);
+  }
+
+  return stop;
 }
 
 // Titik jemput presisi terakhir dari Beranda, disimpan di

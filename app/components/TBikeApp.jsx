@@ -23,7 +23,7 @@ import { useTheme } from "./ThemeProvider";
 import { getAccount, getSession, syncSessionFromServer } from "../lib/dashboard";
 import { apiFetch, customerHeaders } from "../lib/tinulung-api";
 import {
-  locatePrecise, readPrecisePickup, routeVia, savePrecisePickup,
+  locatePrecise, readPrecisePickup, refinePickupEstimate, routeVia, savePrecisePickup,
   geocodeAddress, reverseGeocode, distanceMeters,
 } from "../lib/tomtom";
 import { PROMOS, findPromo, promoAppliesToService, promoMeetsMinOrder, calculateDiscount } from "../lib/promos";
@@ -60,6 +60,7 @@ function placeOf(p) {
     lat, lng,
     mine: Boolean(p.mine),
     accuracy: Number.isFinite(Number(p.accuracy)) ? Number(p.accuracy) : null,
+    estimated: Boolean(p.estimated),
   };
 }
 
@@ -163,6 +164,9 @@ export default function TBikeApp() {
   const [walletBalance, setWalletBalance] = useState(null);
   const [pointsBalance, setPointsBalance] = useState(null);
   const [pickupLocating, setPickupLocating] = useState(false);
+  const [pickupManual, setPickupManual] = useState(false);
+  const [refineNonce, setRefineNonce] = useState(0);
+  const pickupManualRef = useRef(false);
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -270,7 +274,7 @@ export default function TBikeApp() {
       setPickup({
         address: cur?.address || t("tbk.myLocation"),
         label: cur?.label || t("tbk.myLocation"),
-        lat: fix.lat, lng: fix.lon, mine: true, accuracy: fix.accuracy,
+        lat: fix.lat, lng: fix.lon, mine: true, accuracy: fix.accuracy, estimated: Boolean(fix.estimated),
       });
     };
     locatePrecise(t("tbk.myLocation"), onFix, { targetAccuracyM: PICKUP_TARGET_ACCURACY_M, maxWaitMs: 30000 }).then((res) => {
@@ -282,12 +286,48 @@ export default function TBikeApp() {
       savePrecisePickup(res.place, res.accuracy);
       setPickup({
         address: res.place.label || "", label: res.place.short || res.place.label || "",
-        lat: res.place.lat, lng: res.place.lon, mine: true, accuracy: res.accuracy,
+        lat: res.place.lat, lng: res.place.lon, mine: true, accuracy: res.accuracy, estimated: Boolean(res.estimated),
       });
     }).catch(() => { if (!cancelled) setPickupLocating(false); });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Penyempurnaan berlanjut selama layar Set lokasi jemput
+  // terbuka dan titik belum manual (Diioskyy 1 Jan 2027: hasil
+  // awal ±6 m belum cukup): GPS segar digabung estimator sampai
+  // <=4 m atau 60 detik tambahan (total pencarian ~90 detik),
+  // lalu berhenti sendiri. Titik manual menghentikannya lewat
+  // pickupManual; tombol target memulai ulang lewat refineNonce.
+  useEffect(() => {
+    if (screen !== "setpickup" || pickupLocating || pickupManual) return undefined;
+    const cur = pickupRef.current;
+    if (!cur?.mine || !(Number(cur.accuracy) > PICKUP_TARGET_ACCURACY_M)) return undefined;
+    let cancelled = false;
+    const stop = refinePickupEstimate((est) => {
+      if (cancelled || pickupManualRef.current) return;
+      const now = pickupRef.current;
+      if (!now?.mine) return;
+      setPickup({
+        address: est.label || now.address || tt("tbk.myLocation"),
+        label: est.short || now.label || tt("tbk.myLocation"),
+        lat: est.lat, lng: est.lon, mine: true,
+        accuracy: est.accuracy, estimated: Boolean(est.estimated),
+      });
+      if (est.final) savePrecisePickup(
+        { label: est.label || now.address, short: est.short || now.label, lat: est.lat, lon: est.lon },
+        est.accuracy
+      );
+    }, {
+      targetAccuracyM: PICKUP_TARGET_ACCURACY_M,
+      maxMs: 60000,
+      seed: { lat: cur.lat, lon: cur.lng, accuracy: cur.accuracy },
+    });
+    return () => { cancelled = true; stop(); };
+    // pickup sengaja tidak jadi dependensi: seed cukup sekali
+    // per masuk layar/target, update live lewat pickupRef.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screen, pickupLocating, pickupManual, refineNonce]);
 
   // Alamat tersimpan + tujuan terakhir asli + saldo + poin asli.
   useEffect(() => {
@@ -634,13 +674,16 @@ export default function TBikeApp() {
     // jemput, tidak menghitung ulang rute, dan tidak ada flyTo
     // jemput yang bergantian zoom dengan fit rute (20:22 WIB).
     setRefitNonce(Date.now());
+    pickupManualRef.current = false;
+    setPickupManual(false);
+    setRefineNonce(Date.now());
     const onFix = (fix) => {
       const cur = pickupRef.current;
       if (cur && !cur.mine) return;
       setPickup({
         address: cur?.address || tt("tbk.myLocation"),
         label: cur?.label || tt("tbk.myLocation"),
-        lat: fix.lat, lng: fix.lon, mine: true, accuracy: fix.accuracy,
+        lat: fix.lat, lng: fix.lon, mine: true, accuracy: fix.accuracy, estimated: Boolean(fix.estimated),
       });
     };
     locatePrecise(tt("tbk.myLocation"), onFix, { targetAccuracyM: PICKUP_TARGET_ACCURACY_M, maxWaitMs: 30000 }).then((res) => {
@@ -650,7 +693,7 @@ export default function TBikeApp() {
       if (cur && !cur.mine) return;
       setPickup({
         address: res.place.label || "", label: res.place.short || res.place.label || "",
-        lat: res.place.lat, lng: res.place.lon, mine: true, accuracy: res.accuracy,
+        lat: res.place.lat, lng: res.place.lon, mine: true, accuracy: res.accuracy, estimated: Boolean(res.estimated),
       });
     }).catch(() => {});
   }
@@ -698,6 +741,7 @@ export default function TBikeApp() {
         <SetPickupScreen
           tt={tt} dark={dark} pickup={pickup} pickupLocating={pickupLocating}
           onRelocate={onTarget}
+          onManualMove={() => { pickupManualRef.current = true; setPickupManual(true); }}
           onBack={() => setScreen(destination ? "service" : "home")}
           onEdit={() => { setSearchMode("pickup"); setScreen("search"); }}
           onNote={() => showNotice(tt("tbk.noteUnavailable"))}
@@ -864,8 +908,9 @@ function AccuracyChip({ tt, pickup }) {
   if (acc == null) return null;
   return (
     <div className="tbk-accuracy-chip" role="status">
-      <span>{tt("tbk.accuracy", { m: acc })}</span>
+      <span>{tt(pickup.estimated ? "tbk.accuracyEstimated" : "tbk.accuracy", { m: acc })}</span>
       {rawAcc > PICKUP_TARGET_ACCURACY_M && <span className="tbk-accuracy-warn">{tt("tbk.imprecise")}</span>}
+      {rawAcc > PICKUP_TARGET_ACCURACY_M && <span className="tbk-accuracy-warn">{tt("tbk.gpsTip")}</span>}
     </div>
   );
 }
@@ -1159,7 +1204,7 @@ function SearchScreen({ tt, mode, pickup, recentPlaces, savedPlaces, onBack, onS
 }
 
 // ---------- Layar 2: Set lokasi jemput ----------
-function SetPickupScreen({ tt, dark, pickup, pickupLocating, onRelocate, onBack, onEdit, onNote, onConfirm }) {
+function SetPickupScreen({ tt, dark, pickup, pickupLocating, onRelocate, onManualMove, onBack, onEdit, onNote, onConfirm }) {
   const [center, setCenter] = useState(pickup ? { lat: pickup.lat, lng: pickup.lng } : null);
   const [label, setLabel] = useState(pickup?.label || pickup?.address || "");
   const [address, setAddress] = useState(pickup?.address || "");
@@ -1185,13 +1230,27 @@ function SetPickupScreen({ tt, dark, pickup, pickupLocating, onRelocate, onBack,
 
   // Titik GPS siap (mount atau baru tiba): tombol langsung aktif dan
   // nama jalan dicari saat itu juga — tanpa wajib menggeser peta.
+  const labelPosRef = useRef(null);
   useEffect(() => {
     if (!pickup || movedRef.current) return;
     setCenter({ lat: pickup.lat, lng: pickup.lng });
-    if (pickup.label && pickup.label !== tt("tbk.myLocation")) {
+    // Penyempurnaan GPS menggeser titik live: label jalan
+    // diperbarui hanya bila titik berpindah berarti (>15 m)
+    // dari posisi label terakhir, tanpa spam reverse geocode.
+    const labelStale = labelPosRef.current
+      && distanceMeters(
+        { lat: labelPosRef.current.lat, lon: labelPosRef.current.lng },
+        { lat: pickup.lat, lon: pickup.lng }
+      ) > 15;
+    if (labelStale) {
+      labelPosRef.current = { lat: pickup.lat, lng: pickup.lng };
+      applyReverse(pickup.lat, pickup.lng);
+    } else if (pickup.label && pickup.label !== tt("tbk.myLocation")) {
+      if (!labelPosRef.current) labelPosRef.current = { lat: pickup.lat, lng: pickup.lng };
       setLabel(pickup.label);
       setAddress(pickup.address || pickup.label);
     } else {
+      labelPosRef.current = { lat: pickup.lat, lng: pickup.lng };
       applyReverse(pickup.lat, pickup.lng);
     }
     // Hanya geser kamera bila titik tiba SESUDAH mount; mount awal
@@ -1214,6 +1273,7 @@ function SetPickupScreen({ tt, dark, pickup, pickupLocating, onRelocate, onBack,
         || distanceMeters({ lat: pickup.lat, lon: pickup.lng }, { lat: c.lat, lon: c.lng }) > 5));
     if (!userMoved) return;
     movedRef.current = true;
+    if (onManualMove) onManualMove();
     setPinState("settling");
     clearTimeout(settleTimerRef.current);
     settleTimerRef.current = setTimeout(() => setPinState("idle"), 480);
@@ -1266,6 +1326,7 @@ function SetPickupScreen({ tt, dark, pickup, pickupLocating, onRelocate, onBack,
           onMoveEnd={onMoveEnd}
           onUserMoveStart={() => {
             movedRef.current = true;
+            if (onManualMove) onManualMove();
             clearTimeout(settleTimerRef.current);
             setPinState("dragging");
           }}

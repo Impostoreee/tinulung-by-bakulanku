@@ -22,6 +22,8 @@ export const tbikeId = {
   "tbk.locating": "Mencari lokasi…",
   "tbk.accuracy": "Akurasi ±{m} m",
   "tbk.imprecise": "Belum maksimal 4 m, geser pin ke titik persis di jalan bila perlu",
+  "tbk.accuracyEstimated": "Akurasi ±{m} m (estimasi)",
+  "tbk.gpsTip": "Tips: di luar ruangan dan lokasi presisi aktif membuat GPS lebih akurat",
   "tbk.setPickup": "Set lokasi jemput",
   "tbk.pickupPoint": "Titik jemput",
   "tbk.confirmPickup": "Konfirmasi titik jemput",

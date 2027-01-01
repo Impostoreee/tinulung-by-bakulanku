@@ -22,6 +22,8 @@ export const tbikeEn = {
   "tbk.locating": "Finding your location…",
   "tbk.accuracy": "Accuracy ±{m} m",
   "tbk.imprecise": "Not yet within 4 m, drag the pin to the exact roadside point if needed",
+  "tbk.accuracyEstimated": "Accuracy ±{m} m (estimate)",
+  "tbk.gpsTip": "Tip: being outdoors with precise location on makes GPS more accurate",
   "tbk.setPickup": "Set pickup location",
   "tbk.pickupPoint": "Pickup point",
   "tbk.confirmPickup": "Confirm pickup point",
