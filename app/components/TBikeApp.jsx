@@ -131,7 +131,17 @@ export default function TBikeApp() {
     || (tabParam === "car" ? "hemat" : "motor");
 
   const [authed, setAuthed] = useState(null);
-  const [screen, setScreen] = useState("home"); // home|search|setpickup|service
+  const [screen, setScreenRaw] = useState("home"); // home|search|setpickup|service|searching
+  // Arah transisi layar (batch 3): maju geser dari kanan, mundur
+  // (Back/kembali ke layar berurutan lebih awal) dari kiri.
+  const [navBack, setNavBack] = useState(false);
+  const screenRef = useRef("home");
+  const setScreen = useCallback((next) => {
+    const rank = { home: 0, search: 1, setpickup: 1, service: 2, searching: 3 };
+    setNavBack((rank[next] ?? 0) < (rank[screenRef.current] ?? 0));
+    screenRef.current = next;
+    setScreenRaw(next);
+  }, []);
   const [searchMode, setSearchMode] = useState("dest"); // dest|pickup|stop|save-home|save-office
   const [tab, setTab] = useState(findTbkService(initialService).tab);
   const [selectedService, setSelectedService] = useState(initialService);
@@ -865,7 +875,7 @@ export default function TBikeApp() {
   const greetKey = hour < 4 ? "tbk.greetNight" : hour < 11 ? "tbk.greetMorning" : hour < 15 ? "tbk.greetNoon" : hour < 19 ? "tbk.greetAfternoon" : "tbk.greetNight";
 
   return (
-    <div className={`tbk-app${dark ? " tbk-dark" : ""}`}>
+    <div className={`tbk-app${dark ? " tbk-dark" : ""}${navBack ? " tbk-nav-back" : ""}`}>
       {screen === "home" && (
         <HomeScreen
           tt={tt} lang={lang} dark={dark}
@@ -2071,6 +2081,7 @@ function ServiceScreen(props) {
           accuracyCircle={mapAccuracy}
           focusPoint={focusPoint}
           refitNonce={refitNonce || null}
+          animateRoute
         />
       </div>
       <div className="tbk-map-dim" ref={dimRef} aria-hidden="true" />

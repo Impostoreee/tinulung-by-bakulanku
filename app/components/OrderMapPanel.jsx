@@ -131,6 +131,8 @@ export default function OrderMapPanel({
         accuracyCircle={accuracyCircle}
         focusPoint={focusPoint}
         mono
+        smoothDrivers
+        animateRoute
       />
       {(showTools || darkOnly) && (
         <div className={`map-tools${locate ? " map-tools--stack" : ""}`}>

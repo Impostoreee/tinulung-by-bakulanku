@@ -230,6 +230,8 @@ export default function TrackTripPage({ params }) {
                 onlineDrivers={onlineDrivers}
                 dark={theme === "dark"}
                 mono
+                smoothDrivers
+                animateRoute
               />
             </div>
           )}

@@ -104,6 +104,33 @@ export default function SearchingDriverScreen({
     };
   }, []);
   const dragRef = useRef(null);
+  const confirmRef = useRef(null);
+  const cancelBtnRef = useRef(null);
+  // Dialog konfirmasi batal: fokus masuk ke tombol aman (Tidak),
+  // Tab berputar di dialog, Escape menutup tanpa membatalkan,
+  // fokus kembali ke tombol Batalkan booking saat ditutup.
+  useEffect(() => {
+    if (!confirmCancel) return undefined;
+    const dialog = confirmRef.current;
+    const opener = cancelBtnRef.current;
+    const noBtn = dialog?.querySelector(".srch-confirm-no");
+    noBtn?.focus({ preventScroll: true });
+    const onKey = (e) => {
+      if (e.key === "Escape") { if (!cancelling) setConfirmCancel(false); return; }
+      if (e.key !== "Tab" || !dialog) return;
+      const els = [...dialog.querySelectorAll("button:not([disabled])")];
+      if (!els.length) return;
+      const first = els[0]; const last = els[els.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      else if (!dialog.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("keydown", onKey, true);
+      if (opener && document.contains(opener)) opener.focus({ preventScroll: true });
+    };
+  }, [confirmCancel, cancelling]);
   const sheetRef = useRef(null);
 
   // Ukur tinggi isi sheet nyata: detent peek menyisakan 132px +
@@ -330,12 +357,13 @@ export default function SearchingDriverScreen({
           role="button"
           tabIndex={0}
           aria-expanded={expanded}
+          aria-label={title}
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setExpanded((v) => !v); }}
         >
           <span className="srch-handle" aria-hidden="true" />
           <span className="srch-status-card">
             <VehicleArt kind={vehicleKind} />
-            <span className="srch-status-text" key={`${title}|${sub}`}>
+            <span className="srch-status-text" key={`${title}|${sub}`} role="status" aria-live="polite">
               <strong>{title}</strong>
               <small>{sub}</small>
             </span>
@@ -398,6 +426,7 @@ export default function SearchingDriverScreen({
             </button>
           ) : (
             <button
+              ref={cancelBtnRef}
               type="button"
               className="srch-cancel-btn"
               onPointerDown={(e) => e.stopPropagation()}
@@ -412,6 +441,7 @@ export default function SearchingDriverScreen({
       {confirmCancel && (
         <div className="srch-confirm-backdrop" onClick={() => !cancelling && setConfirmCancel(false)}>
           <div
+            ref={confirmRef}
             className="srch-confirm"
             role="alertdialog"
             aria-modal="true"

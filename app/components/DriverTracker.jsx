@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { MADIUN_CENTER, MADIUN_ZOOM, loadTomTomMap, isTomTomConfigured, tomtomMapStyle, routeVia } from "../lib/tomtom";
 import { apiFetch, TRACK_POLL_MS, customerHeaders } from "../lib/tinulung-api";
 import { useTinulungRealtime } from "../lib/tinulung-realtime-client";
+import { interpolatePoint, prefersReducedMotion, shouldAnimateMove } from "../lib/map-motion";
 import FreshnessBadge from "./FreshnessBadge";
 import { useLanguage } from "./LanguageProvider";
 import { useTheme } from "./ThemeProvider";
@@ -322,14 +323,20 @@ export default function DriverTracker({ orderId, pickup = null, dest = null, sto
       driverElRef.current.innerHTML = driverInnerHtml(driverPos.bearing, t("dash.tracker.driverLabel"));
     }
     const from = posRef.current || to;
+    if (animRef.current) cancelAnimationFrame(animRef.current);
+    // Batch 3: lompatan jauh (koreksi GPS) snap, reduced-motion snap.
+    if (prefersReducedMotion() || !shouldAnimateMove(from, to)) {
+      markerRef.current.setLngLat([to.lon, to.lat]);
+      posRef.current = to;
+      return undefined;
+    }
     const start = performance.now();
     const duration = 1000;
-    if (animRef.current) cancelAnimationFrame(animRef.current);
     function step(now) {
       const p = Math.min(1, (now - start) / duration);
-      const lat = from.lat + (to.lat - from.lat) * p;
-      const lon = from.lon + (to.lon - from.lon) * p;
-      markerRef.current.setLngLat([lon, lat]);
+      const cur = interpolatePoint(from, to, p);
+      markerRef.current.setLngLat([cur.lon, cur.lat]);
+      posRef.current = cur;
       if (p < 1) animRef.current = requestAnimationFrame(step);
       else posRef.current = to;
     }

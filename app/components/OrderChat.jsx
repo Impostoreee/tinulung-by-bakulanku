@@ -462,7 +462,7 @@ export default function OrderChat({ orderId, role = "customer", orderStatus = nu
           {loadOlderError && <p className="ui-meta">{t("dash.orderchat.loadOlderFailed")}</p>}
         </div>
       )}
-      <div className="chat-list" ref={listRef}>
+      <div className="chat-list" ref={listRef} role="log" aria-live="polite" aria-label={t("dash.orderchat.title")}>
         {[...messages, ...notices]
           .slice()
           .sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0))
@@ -508,6 +508,7 @@ export default function OrderChat({ orderId, role = "customer", orderStatus = nu
             <path d="M21.4 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.2-9.19a4 4 0 0 1 5.65 5.66l-9.2 9.19a2 2 0 0 1-2.82-2.83l8.49-8.48" />
           </svg>
           <input
+            aria-label={t("dash.orderchat.attachLabel")}
             type="file"
             accept={ATTACHMENT_ACCEPT}
             style={{ display: "none" }}
@@ -547,7 +548,7 @@ export default function OrderChat({ orderId, role = "customer", orderStatus = nu
           </button>
         </p>
       )}
-      {error && <p className="chat-error">{error}</p>}
+      {error && <p className="chat-error" role="alert">{error}</p>}
     </div>
     </>
   );

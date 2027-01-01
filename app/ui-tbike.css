@@ -1559,3 +1559,17 @@ html:has(.tbk-app), body:has(.tbk-app) {
   .tbk-home, .tbk-search, .tbk-setpickup, .tbk-service, .tbk-voucher-page,
   .tbk-offline-banner { animation: none; }
 }
+
+/* Batch poles 3: arah transisi mundur (Back) dari kiri. */
+.tbk-nav-back .tbk-home, .tbk-nav-back .tbk-search,
+.tbk-nav-back .tbk-setpickup, .tbk-nav-back .tbk-service,
+.tbk-nav-back .tbk-voucher-page { animation-name: tbk-screen-in-back; }
+@keyframes tbk-screen-in-back {
+  from { opacity: 0; transform: translateX(-14px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tbk-nav-back .tbk-home, .tbk-nav-back .tbk-search,
+  .tbk-nav-back .tbk-setpickup, .tbk-nav-back .tbk-service,
+  .tbk-nav-back .tbk-voucher-page { animation: none; }
+}

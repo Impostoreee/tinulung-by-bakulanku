@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { MADIUN_CENTER, MADIUN_ZOOM, loadTomTomMap, isTomTomConfigured, tomtomMapStyle, distanceMeters } from "../lib/tomtom";
+import { interpolatePoint, prefersReducedMotion, routeSlice, shouldAnimateMove } from "../lib/map-motion";
 import { useLanguage } from "./LanguageProvider";
 
 // Peta TomTom: tile raster TomTom dirender MapLibre GL JS (CDN saat
@@ -165,7 +166,7 @@ function accuracyCircleCoords(lat, lon, radiusM) {
 // gerakan programatik (flyTo GPS, resize, padding) tidak punya
 // originalEvent, gerakan seret pengguna punya — pemanggil hanya
 // menandai titik manual untuk seretan pengguna sungguhan.
-export default function TomTomMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick, fitPadding = 40, onlineDrivers = [], accuracyCircle = null, focusPoint = null, preserveCamera = false, cameraKey = null, oneFingerPan = false, hideControls = false, onMoveEnd = null, onUserMoveStart = null, centerPinRatio = null, refitNonce = null, centerOnce = false, initialCenter = null, initialZoom = null, pinStyle = null, selfLocation = null, selfCompact = false, pulsePoint = null, mono = null }) {
+export default function TomTomMap({ pickup, dest, route, height = 340, dark = false, pickMode = null, onMapClick, fitPadding = 40, onlineDrivers = [], accuracyCircle = null, focusPoint = null, preserveCamera = false, cameraKey = null, oneFingerPan = false, hideControls = false, onMoveEnd = null, onUserMoveStart = null, centerPinRatio = null, refitNonce = null, centerOnce = false, initialCenter = null, initialZoom = null, pinStyle = null, selfLocation = null, selfCompact = false, pulsePoint = null, mono = null, smoothDrivers = false, animateRoute = false }) {
   const { t, lang } = useLanguage();
   const elRef = useRef(null);
   const mapRef = useRef(null);
@@ -216,6 +217,12 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
   // posisi terbaru (cache/GPS/heartbeat).
   const selfMarkerRef = useRef(null);
   const pulseMarkerRef = useRef(null);
+  // Batch poles 3 (opt-in customer): marker driver persisten yang
+  // diinterpolasi antar update + animasi garis rute progresif.
+  // Tanpa prop ini perilaku lama (gambar ulang) tidak berubah.
+  const driverMarkersRef = useRef(new Map());
+  const driverAnimRef = useRef(new Map());
+  const routeAnimRef = useRef(null);
 
   useEffect(() => {
     if (mono == null && elRef.current?.closest?.(".rb-customer")) setMonoAuto(true);
@@ -374,6 +381,11 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
       markersRef.current = [];
       if (selfMarkerRef.current) { selfMarkerRef.current.remove(); selfMarkerRef.current = null; }
       if (pulseMarkerRef.current) { pulseMarkerRef.current.remove(); pulseMarkerRef.current = null; }
+      driverAnimRef.current.forEach((id) => cancelAnimationFrame(id));
+      driverAnimRef.current.clear();
+      driverMarkersRef.current.forEach((m) => m.remove());
+      driverMarkersRef.current.clear();
+      if (routeAnimRef.current) cancelAnimationFrame(routeAnimRef.current);
       if (map) {
         map.remove();
         map = null;
@@ -549,6 +561,11 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
     if (!mapReady || !map || typeof window === "undefined" || !window.maplibregl) return;
     if (!pulseKey) {
       if (pulseMarkerRef.current) { pulseMarkerRef.current.remove(); pulseMarkerRef.current = null; }
+      driverAnimRef.current.forEach((id) => cancelAnimationFrame(id));
+      driverAnimRef.current.clear();
+      driverMarkersRef.current.forEach((m) => m.remove());
+      driverMarkersRef.current.clear();
+      if (routeAnimRef.current) cancelAnimationFrame(routeAnimRef.current);
       return;
     }
     const [lat, lon] = pulseKey.split(",").map(Number);
@@ -571,6 +588,60 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
     ? `${route.length}:${route[0]}:${route[Math.floor(route.length / 2)]}:${route[route.length - 1]}` : "";
   const driversKey = (Array.isArray(onlineDrivers) ? onlineDrivers : [])
     .map((d) => `${d?.lat},${d?.lng},${d?.vehicle_type}`).join(";");
+
+  // Marker driver halus (opt-in smoothDrivers, layar customer):
+  // marker persisten per indeks+jenis kendaraan, posisi
+  // diinterpolasi ~900 ms antar update. Lompatan jauh snap,
+  // reduced-motion snap, animasi dibatalkan saat unmount/update baru.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!smoothDrivers || !mapReady || !map || typeof window === "undefined" || !window.maplibregl) return undefined;
+    const list = (Array.isArray(onlineDrivers) ? onlineDrivers : [])
+      .filter((d) => d && Number.isFinite(d.lat) && Number.isFinite(d.lng));
+    const seen = new Set();
+    list.forEach((d, i) => {
+      const key = `${i}:${d.vehicle_type || ""}`;
+      seen.add(key);
+      const to = { lat: d.lat, lon: d.lng };
+      let marker = driverMarkersRef.current.get(key);
+      if (!marker) {
+        marker = new window.maplibregl.Marker({ element: driverIconElement(d.vehicle_type, palRef.current), anchor: "center" })
+          .setLngLat([to.lon, to.lat]).addTo(map);
+        marker.__pos = to;
+        driverMarkersRef.current.set(key, marker);
+        return;
+      }
+      const from = marker.__pos || to;
+      if (driverAnimRef.current.has(key)) cancelAnimationFrame(driverAnimRef.current.get(key));
+      if (prefersReducedMotion() || !shouldAnimateMove(from, to)) {
+        marker.setLngLat([to.lon, to.lat]);
+        marker.__pos = to;
+        return;
+      }
+      const start = performance.now();
+      const duration = 900;
+      const step = (now) => {
+        const p = Math.min(1, (now - start) / duration);
+        const cur = interpolatePoint(from, to, p);
+        marker.setLngLat([cur.lon, cur.lat]);
+        marker.__pos = cur;
+        if (p < 1) driverAnimRef.current.set(key, requestAnimationFrame(step));
+        else { marker.__pos = to; driverAnimRef.current.delete(key); }
+      };
+      driverAnimRef.current.set(key, requestAnimationFrame(step));
+    });
+    driverMarkersRef.current.forEach((marker, key) => {
+      if (!seen.has(key)) {
+        if (driverAnimRef.current.has(key)) cancelAnimationFrame(driverAnimRef.current.get(key));
+        driverAnimRef.current.delete(key);
+        marker.remove();
+        driverMarkersRef.current.delete(key);
+      }
+    });
+    return undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [driversKey, smoothDrivers, mapReady, monoOn, dark]);
+
   const accuracyKey = accuracyCircle
     ? `${accuracyCircle.lat},${accuracyCircle.lon},${Math.ceil(accuracyCircle.radiusM)}` : "";
   const focusNonce = focusPoint?.nonce || null;
@@ -654,19 +725,37 @@ export default function TomTomMap({ pickup, dest, route, height = 340, dark = fa
     // Ikon driver online di sekitar titik jemput (hanya ikon, tanpa
     // nama/plat). Sengaja TIDAK masuk bounds — peta tidak ikut
     // melebar/zoom-out hanya karena ada driver di tepi radius.
-    (Array.isArray(onlineDrivers) ? onlineDrivers : []).forEach((d) => {
+    (smoothDrivers ? [] : (Array.isArray(onlineDrivers) ? onlineDrivers : [])).forEach((d) => {
       if (!d || !Number.isFinite(d.lat) || !Number.isFinite(d.lng)) return;
       const m = new maplibregl.Marker({ element: driverIconElement(d.vehicle_type, pal), anchor: "center" })
         .setLngLat([d.lng, d.lat])
         .addTo(map);
       markersRef.current.push(m);
     });
+    if (routeAnimRef.current) { cancelAnimationFrame(routeAnimRef.current); routeAnimRef.current = null; }
     if (route && route.length > 1) {
       const coords = route.map(([lat, lon]) => [lon, lat]);
+      const progressive = animateRoute && !prefersReducedMotion();
       map.addSource("tt-route", {
         type: "geojson",
-        data: { type: "Feature", geometry: { type: "LineString", coordinates: coords } },
+        data: { type: "Feature", geometry: { type: "LineString", coordinates: progressive ? routeSlice(route, 0).map(([lat, lon]) => [lon, lat]) : coords } },
       });
+      if (progressive) {
+        const start = performance.now();
+        const duration = 700;
+        const step = (now) => {
+          const p = Math.min(1, (now - start) / duration);
+          try {
+            map.getSource("tt-route")?.setData({
+              type: "Feature",
+              geometry: { type: "LineString", coordinates: routeSlice(route, p).map(([lat, lon]) => [lon, lat]) },
+            });
+          } catch { /* source sudah diganti */ }
+          if (p < 1) routeAnimRef.current = requestAnimationFrame(step);
+          else routeAnimRef.current = null;
+        };
+        routeAnimRef.current = requestAnimationFrame(step);
+      }
       // Casing putih di bawah garis biru supaya garis rute BIRU terbaca
       // jelas di atas jalan.
       if (pinStyle === "preview") {
