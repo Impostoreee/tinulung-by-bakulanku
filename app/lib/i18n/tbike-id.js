@@ -181,5 +181,7 @@ export const tbikeId = {
   "tbk.voucherNotEligible": "Voucher ini belum bisa dipakai untuk perjalanan ini.",
   "tbk.voucherCheckFailed": "Kelayakan voucher belum bisa dicek. Pilihan di bawah berdasarkan syarat vouchernya.",
   "tbk.promoCodeUnavailable": "Kode promo belum bisa dimasukkan manual. Pilih voucher yang tersedia di bawah.",
+  "tbk.offline": "Koneksi terputus. Periksa internetmu, pilihanmu tetap tersimpan.",
+  "tbk.dispatchRetryFailed": "Mencari driver lagi belum berhasil. Coba lagi ya.",
   "tbk.scheduleTooSoon": "Pilih waktu jemput minimal 5 menit dari sekarang.",
 };

@@ -12,7 +12,9 @@ for (const k of [...app.matchAll(/"(tbk\.[A-Za-z0-9_.]+)"/g)].map((m) => m[1]))
   if (!id.has(k)) fail(`kunci i18n hilang: ${k}`);
 if (/AccuracyChip|tbk-accuracy-chip/.test(app + css)) fail("chip akurasi tidak boleh kembali");
 if (/[\u{1F300}-\u{1FAFF}]/u.test(app)) fail("ikon emoji di TBikeApp");
-for (const needle of ["swapPoints", "tbk-auth-skeleton", "tbk-spinner", 'e.key !== "Escape"', "voucherCheckFailed"])
+for (const needle of ["swapPoints", "tbk-auth-skeleton", "tbk-spinner", 'e.key !== "Escape"', "voucherCheckFailed", "tbk-offline-banner", "tbk-draft", "popstate", "tbkScreen", "retryDispatchLock", 'e.key !== "Tab"'])
   if (!app.includes(needle)) fail(`fitur poles hilang: ${needle}`);
 if (!css.includes("prefers-reduced-motion")) fail("reduced-motion hilang");
+for (const needle of ["tbk-offline-banner", "tbk-screen-in"])
+  if (!css.includes(needle)) fail(`gaya batch 2 hilang: ${needle}`);
 console.log("test-tbike-customer-polish OK");

@@ -1537,3 +1537,25 @@ html:has(.tbk-app), body:has(.tbk-app) {
   .tbk-spinner { animation: none; border-top-color: rgba(255,255,255,.35); }
   .tbk-swap-btn:active { transform: none; }
 }
+
+/* Batch poles 2: banner offline + transisi antar layar internal. */
+.tbk-offline-banner {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  top: calc(10px + env(safe-area-inset-top)); z-index: 90;
+  max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 999px;
+  background: var(--tbk-ink); color: var(--tbk-bg, #fff);
+  font-size: 13.5px; font-weight: 600; text-align: center;
+  box-shadow: 0 8px 24px rgba(0,0,0,.28);
+  animation: tbk-toast-in .28s cubic-bezier(.22,1,.36,1);
+}
+.tbk-home, .tbk-search, .tbk-setpickup, .tbk-service, .tbk-voucher-page {
+  animation: tbk-screen-in .3s cubic-bezier(.22,1,.36,1);
+}
+@keyframes tbk-screen-in {
+  from { opacity: 0; transform: translateX(14px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tbk-home, .tbk-search, .tbk-setpickup, .tbk-service, .tbk-voucher-page,
+  .tbk-offline-banner { animation: none; }
+}

@@ -181,5 +181,7 @@ export const tbikeEn = {
   "tbk.voucherNotEligible": "This voucher can't be used for this trip yet.",
   "tbk.voucherCheckFailed": "Voucher eligibility couldn't be checked. The options below follow each voucher's terms.",
   "tbk.promoCodeUnavailable": "Promo codes can't be entered manually yet. Pick an available voucher below.",
+  "tbk.offline": "Connection lost. Check your internet, your choices are saved.",
+  "tbk.dispatchRetryFailed": "Finding a driver again didn't work. Please try again.",
   "tbk.scheduleTooSoon": "Choose a pickup time at least 5 minutes from now.",
 };

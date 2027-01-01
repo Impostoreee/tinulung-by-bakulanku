@@ -173,6 +173,11 @@ export default function TBikeApp() {
   const [createdOrderId, setCreatedOrderId] = useState(null);
   const [searching, setSearching] = useState(null); // {orderId, dispatchFailed}
   const [tabSkeleton, setTabSkeleton] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const draftRestoredRef = useRef(false);
+  const navInitRef = useRef(false);
+  const navPopRef = useRef(false);
+  const retryDispatchLock = useRef(false);
   const [refitNonce, setRefitNonce] = useState(0);
   const [focusPoint, setFocusPoint] = useState(null);
   const routeSeq = useRef(0);
@@ -226,6 +231,114 @@ export default function TBikeApp() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [sheet, voucherOpen]);
+
+  // Koneksi putus: banner jujur, pulih sendiri saat online lagi.
+  useEffect(() => {
+    const sync = () => setOffline(!navigator.onLine);
+    sync();
+    window.addEventListener("online", sync);
+    window.addEventListener("offline", sync);
+    return () => { window.removeEventListener("online", sync); window.removeEventListener("offline", sync); };
+  }, []);
+
+  // Focus-trap sheet/halaman voucher: Tab berputar di dalam,
+  // fokus awal masuk dialog, fokus kembali ke pembuka saat tutup.
+  useEffect(() => {
+    if (!sheet && !voucherOpen) return undefined;
+    const opener = document.activeElement;
+    const dialog = document.querySelector('.tbk-app [role="dialog"], .tbk-app .tbk-voucher-page');
+    if (!dialog) return undefined;
+    const focusables = () => [...dialog.querySelectorAll(
+      'button:not(:disabled), input:not(:disabled), [href], [tabindex]:not([tabindex="-1"])',
+    )].filter((el) => el.offsetParent !== null);
+    const first = focusables()[0];
+    if (first) first.focus({ preventScroll: true });
+    const onKey = (e) => {
+      if (e.key !== "Tab") return;
+      const els = focusables();
+      if (!els.length) return;
+      const firstEl = els[0];
+      const lastEl = els[els.length - 1];
+      if (e.shiftKey && document.activeElement === firstEl) { e.preventDefault(); lastEl.focus(); }
+      else if (!e.shiftKey && document.activeElement === lastEl) { e.preventDefault(); firstEl.focus(); }
+      else if (!dialog.contains(document.activeElement)) { e.preventDefault(); firstEl.focus(); }
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("keydown", onKey, true);
+      if (opener && document.contains(opener)) opener.focus?.({ preventScroll: true });
+    };
+  }, [sheet, voucherOpen]);
+
+  // Tombol Back browser/HP: tutup sheet/voucher dulu, lalu mundur
+  // layar internal satu langkah; titik jemput/tujuan tidak hilang.
+  // Entri riwayat internal ditandai state.tbkScreen; navigasi
+  // Next.js di luar komponen ini tidak disentuh.
+  useEffect(() => {
+    if (!navInitRef.current) {
+      navInitRef.current = true;
+      try { window.history.replaceState({ ...(window.history.state || {}), tbkScreen: screen }, ""); } catch { /* abaikan */ }
+      return;
+    }
+    if (navPopRef.current) { navPopRef.current = false; return; }
+    try { window.history.pushState({ tbkScreen: screen, tbkSheet: sheet, tbkVoucher: voucherOpen }, ""); } catch { /* abaikan */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screen, sheet, voucherOpen]);
+  useEffect(() => {
+    const onPop = (e) => {
+      const st = e.state;
+      if (!st || !("tbkScreen" in st)) return;
+      navPopRef.current = true;
+      if (sheet || voucherOpen) { setSheet(null); setVoucherOpen(false); return; }
+      const target = st.tbkScreen;
+      if (target && target !== screen && target !== "searching") setScreen(target);
+      else if (screen === "searching") {
+        // Sedang mencari driver: Back tidak membatalkan/meninggalkan
+        // order diam-diam; tetap di layar ini.
+        try { window.history.pushState({ tbkScreen: "searching" }, ""); } catch { /* abaikan */ }
+        navPopRef.current = false;
+      }
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [screen, sheet, voucherOpen]);
+
+  // Draft alur (tujuan, singgahan, layanan, pembayaran, promo,
+  // jadwal) disimpan lokal sesi ini: refresh di tengah alur tidak
+  // menghilangkan pilihan. Kedaluwarsa 2 jam, dibersihkan sesudah
+  // order tercipta. Titik jemput GPS tetap dari GPS segar.
+  useEffect(() => {
+    if (draftRestoredRef.current) return;
+    draftRestoredRef.current = true;
+    try {
+      const raw = sessionStorage.getItem("tbk-draft");
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (!d || Date.now() - d.at > 2 * 60 * 60 * 1000) { sessionStorage.removeItem("tbk-draft"); return; }
+      if (d.destination?.lat != null) setDestination(d.destination);
+      if (Array.isArray(d.stops)) setStops(d.stops.slice(0, MAX_STOPS));
+      if (d.selectedService && findTbkService(d.selectedService)) {
+        setSelectedService(d.selectedService);
+        setTab(findTbkService(d.selectedService).tab);
+      }
+      if (d.paymentMethod && d.paymentMethod !== "QRIS") setPaymentMethod(d.paymentMethod);
+      if (d.promoId) setPromoId(d.promoId);
+      if (d.scheduledAt) setScheduledAt(new Date(d.scheduledAt));
+      if (d.destination?.lat != null) setScreen("service");
+    } catch { /* draft rusak diabaikan */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!draftRestoredRef.current) return;
+    try {
+      if (createdOrderId) { sessionStorage.removeItem("tbk-draft"); return; }
+      if (!destination) return;
+      sessionStorage.setItem("tbk-draft", JSON.stringify({
+        at: Date.now(), destination, stops, selectedService,
+        paymentMethod, promoId, scheduledAt: scheduledAt ? scheduledAt.toISOString() : null,
+      }));
+    } catch { /* penyimpanan penuh/ditolak: alur tetap jalan */ }
+  }, [destination, stops, selectedService, paymentMethod, promoId, scheduledAt, createdOrderId]);
 
   // Layar berganti: nolkan geseran horizontal sisa Safari.
   useEffect(() => { window.scrollTo(0, 0); }, [screen]);
@@ -858,8 +971,13 @@ export default function TBikeApp() {
           dark={dark}
           dispatchFailed={searching.dispatchFailed}
           onRetryDispatch={async () => {
-            const r = await apiFetch("/dispatch", { method: "POST", headers: customerHeaders(), body: { order_id: searching.orderId } }).catch(() => null);
-            if (r?.ok) setSearching((prev) => ({ ...prev, dispatchFailed: false }));
+            if (retryDispatchLock.current) return;
+            retryDispatchLock.current = true;
+            try {
+              const r = await apiFetch("/dispatch", { method: "POST", headers: customerHeaders(), body: { order_id: searching.orderId } }).catch(() => null);
+              if (r?.ok) setSearching((prev) => ({ ...prev, dispatchFailed: false }));
+              else showNotice(tt("tbk.dispatchRetryFailed"));
+            } finally { retryDispatchLock.current = false; }
           }}
           onAssigned={(o) => router.push(`/dashboard/aktivitas?order=${encodeURIComponent(o.id)}`)}
           onGoHome={() => router.push("/beranda")}
@@ -935,6 +1053,7 @@ export default function TBikeApp() {
           </div>
         </div>
       )}
+      {offline ? <div className="tbk-offline-banner" role="alert">{tt("tbk.offline")}</div> : null}
       {notice ? <div className={`tbk-toast${screen === "service" ? " tbk-toast--service" : ""}`} role="status">{notice}</div> : null}
     </div>
   );
